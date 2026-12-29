@@ -1,18 +1,16 @@
 # Testing
 
-The Node harness in `tests/harness/` answers two questions without a human:
+For day-to-day changes, [set up the harness](#setup) and run [`check.js`](#while-you-work) before you push.
+The harness lives in `tests/harness/` and requires Node 24 or newer on Windows or Linux.
 
-1. **Is this translated packet a valid packet of the client's version?** `validate` parses a
-   packet stream with minecraft-protocol's codecs for that version and fails any packet that
-   doesn't parse or leaves bytes over.
-2. **Can a bot join Calcite and play?** `refract-e2e` starts a temporary Calcite server
-   with the packaged plugin and connects a mineflayer client directly. Each version gets
-   a separate server directory and a fresh world.
+| What you want to check | How |
+|---|---|
+| Will this version read the translated packet? | [`validate`](#validate) reads a packet stream with that version's minecraft-protocol codecs. It fails if a packet cannot be parsed or leaves bytes over. Make streams with [`fixtures`](#fixtures) or [`capture`](#capture). |
+| Can a player join and play? | [`refract-e2e`](#direct-plugin-sessions) starts a temporary Calcite server with the packaged plugin. A mineflayer bot connects directly. Each version gets a separate server directory and a fresh world. |
+| What does a player see? | [Run Mojang's own game](#real-client-checks). |
+| How do I record the result? | Follow [Recording compatibility](#recording-compatibility). |
 
-`fixtures` and `capture` make the packet streams the first question needs. `backend`, `bot`, and the
-port allocator also work independently.
-
-Everything is Node (24 or newer), and runs on Windows and Linux.
+You can also run [`backend`](#backend), [`bot`](#bot) and the [port allocator](#ports) independently.
 
 ## Setup
 
@@ -63,11 +61,17 @@ clientbound packets, and 1.9 to 1.8 fails 16 of 69: the work still to do.
 node tests/harness/bin/check.js
 ```
 
-checks what your branch and your uncommitted changes can have broken ([below](#what-a-change-reaches)), and nothing else: formatting, `calx check`, the Calx and Node tests, the sweeps, the tables and the pages. The
-nearest tests go first, and the first fault ends it and is printed. When all is well it prints one line, and one every half minute until then. It is what you run before a push. `ci` checks the same on both systems, and `main` everything.
+Run this before every push. It checks [what your branch and uncommitted edits can affect](#what-a-change-reaches).
+This includes formatting, `calx check`, Calx and Node tests, sweeps, tables and pages.
+It starts with the checks closest to your edit, reports progress every half minute and stops at the first failure.
+A successful run ends with a one-line summary. CI checks both platforms. On `main` it checks everything.
 
-**When a change reaches more than 16 versions, the sweeps look at one of each kind here** (`KINDS` in `lib/reach.js`, twelve of them, and the newest), and the last line says how many are left and to whom. When something other than steps has changed, `ci` sweeps them all before anything is merged.
-When only steps have, `ci` takes the same few and `main` sweeps the rest minutes after the merge ([why](CI.md#only-what-a-change-reaches)). With `--every-version` you see them before. All of them for every change took most of the time of a machine that ten threads share. The tests of the engine run for every version as ever.
+**If more than 16 versions need a sweep**, the local run takes one of each of the twelve kinds in `lib/reach.js` (`KINDS`), plus the newest version.
+The summary says how many remain and where they run. This keeps the machine available to the ten threads that share it.
+
+- If you changed only steps, `ci` checks the same selection. The rest run on `main` minutes after merge. [Why CI chooses these versions](CI.md#only-what-a-change-reaches).
+- For other changes, `ci` sweeps every affected version before merge.
+- Use `--every-version` to see all results locally. Engine tests still cover every version.
 
 | Option | What |
 |---|---|
@@ -80,9 +84,11 @@ When only steps have, `ci` takes the same few and `main` sweeps the rest minutes
 | `--games <folder>` | The code of the games in it reads [every value a server can send](#what-the-games-themselves-read) too, for the versions that are swept. `REFRACT_GAMES` says the same. `ci` doesn't run this for a pull request, only the nightly does. It needs Java 25 |
 | `--all` | Everything `ci` runs, on this system |
 
-**It does nothing twice.** What passed is remembered by the sum of every file the check hangs on, the compiler and its options, and all worktrees of a machine share that. So a check another worktree has run on the same
-contents is done, and after an edit only what hangs on that edit runs again. They share what Calx compiled as well: `--no-line` leaves the folder's path out of the C, which makes it the same in every worktree, and `CALX_CACHE_MB` keeps
-more than the 64 programs Calx keeps by itself.
+**Passing checks are shared across worktrees.** The cache key includes the contents of each input file, the compiler and its options.
+After an edit, only checks that depend on it run again.
+
+Worktrees also share compiled programs. `--no-line` keeps worktree paths out of generated C, so the same source produces identical C across worktrees.
+`CALX_CACHE_MB` lets Calx keep more than its usual 64 programs.
 
 **The engine's tests are one program there** (`lib/test-program.js`). `calx test` takes one file, and builds the whole engine around it. A change in `wire.calx` reaches 270 such files, and started the compiler as many times. So a copy of the engine is written to `build/check/tests` in which a test is a function other modules may call, with one more module that calls them all. That is compiled once, with `-O1`, as five files took most of the time and take a third of it that
 way. What Calx checks of a program's memory stays in. The tests of a file run one after another in one process, but for those five. The nearest three files go first and don't wait for a turn in the queue, and all others follow. **What fails there is a fault**: it says which test, where and why, and which `calx test` shows the calls that led there. Only a
@@ -170,9 +176,15 @@ node tests/harness/bin/wait.js 385 391 51181749832    # several side by side
 node tests/harness/bin/wait.js --now 385 391    # how they stand, and why one is red, without waiting
 ```
 
-ends at the first red job (of each, when there are several) and prints the end of the step that failed, without what passed, or one line when all is well. Its exit status is 1 or 0. It says at once when there is nothing to wait for: the branch isn't pushed, or it conflicts with `main`, and then
-GitHub runs no checks and doesn't say so. For some seconds after a push GitHub still names the commit before, whose checks may be green. So the branch itself is asked which commit it is at, and the answer is always about
-that one. If another one is pushed while you wait, that is an error too: ask again. A green pull request that conflicts by the end stays open whatever it was told, so that is an error too, and one that isn't told to merge is named. Run it in the background and do something else. `--all` goes on to the end. Asking again for what hasn't changed doesn't count against GitHub's hourly limit, which all threads share, so use this and no loop of your own.
+Run `wait.js` in the background. Give it several pull requests or runs at once to share GitHub's hourly quota.
+Checking for an unchanged result does not count against that quota. Do not write a polling loop.
+
+- By default, it stops at the first failed job for each request or run and prints the end of the failed step. Use `--all` to wait for every job.
+- On success, it prints one line and exits with status 0. On failure, it exits with status 1.
+- If you have not pushed the branch or it conflicts with `main`, GitHub runs no checks. The command tells you immediately.
+- Just after a push, GitHub can still show passing checks from the previous commit. The command reads the branch's current commit directly.
+  If someone pushes again while you wait, it reports an error. Run it again for the new commit.
+- A conflict at the end prevents a merge even if every check passed. The command treats that as an error and also flags pull requests without auto-merge.
 
 ## Merging main
 
@@ -180,18 +192,28 @@ that one. If another one is pushed while you wait, that is an error too: ask aga
 node tests/harness/bin/merge-main.js --github && node tests/harness/bin/check.js
 ```
 
-merges `origin/main` into your branch and makes again what programs make: the mapping tables, the packs, the pages in `docs/`. Don't take one side of those by hand and don't look up who makes them, as `lib/made.js` has that, with the order. With `--github` your machine makes only what takes a second or two, and [GitHub the rest](#on-github).
+This merges `origin/main` into your branch, regenerates mapping tables, packs and pages in `docs/` as needed and checks the result.
+The script knows which programs to run and in what order from `lib/made.js`. Never resolve a generated file by hand.
+With `--github`, quick jobs run locally and [GitHub handles the rest](#on-github).
 
-- **A made file is made again only where both sides changed what it is made from**, by the ties of the next section. Otherwise the one there is right already. The pages that are measured with the translator (`ENTITIES.md`, `SOUNDS.md`, `ITEMS.md`) are made again when git can't merge them, and `check.js` says when one is out of date.
-- **The compatibility pages** (`COMPATIBILITY.md`, `BLOCKS.md`, `compatibility.svg` and the table in `README.md`) become those of `main`, whatever the branch had, so it no longer changes them ([why](CI.md#the-compatibility-pages)).
-- **Of two additions in the same place both are kept**, those of `main` first: facts in `docs/what-differs.json` in the order of their versions, rows of a table, names in one long line of code. It prints each one, so have a look. Two that are alike are left to you, as one may be an earlier state of the other, and so is everything else in code.
-- **What is left it names.** Mend that, run it again, and it goes on from there. `git merge --abort` takes all of it back at any time.
+**How the script resolves conflicts**
 
-Of the last 200 merges before 23 December 105 had conflicts, most often in made files. Seven of those were done again with this. Six came out as they were committed, in 7 to 37 seconds. In the seventh two facts stood in another order, and one spot in the code was left to a person. A file that a new program makes goes into `lib/made.js`; a test finds one that says "GENERATED by" and isn't there.
+- **Generated files.** When both branches changed the inputs, the script rebuilds the output. Otherwise it keeps the result from the side that changed.
+  It rebuilds `ENTITIES.md`, `SOUNDS.md` and `ITEMS.md` when Git cannot merge them. `check.js` catches outdated reports.
+- **Compatibility pages.** The script [keeps the copies from main](CI.md#the-compatibility-pages) for `COMPATIBILITY.md`, `BLOCKS.md`, `compatibility.svg` and the version table in `README.md`.
+- **Two additions at the same spot.** It keeps both, with `main` first. This covers table rows, names on a long line of code and entries in `docs/what-differs.json`, which it sorts by version.
+  Review each result it prints. It leaves similar additions for you because one might replace the other. It also leaves other code conflicts for you.
+- **Unresolved conflicts.** Fix the files it names and run the same command again. To undo the merge, run `git merge --abort`.
+
+Of the last 200 merges before 23 December, 105 had conflicts, usually in generated files. We replayed seven.
+Six matched the committed result in 7 to 37 seconds. In the seventh, two notes changed order and one code conflict needed a person.
+
+Register new generators in `lib/made.js`. A test flags files marked "GENERATED by" that have no entry.
 
 ### On GitHub
 
-The packs take up to 7 GB and every processor of the machine they are made on, and the pages that are measured minutes. GitHub makes them in the meantime, and any number of branches at once:
+Building packs uses all processors and up to 7 GB of memory. The measured reports can take minutes.
+Use `--github` to run these jobs on GitHub while you work. Multiple branches can build at once.
 
 ```sh
 node tests/harness/bin/merge-main.js --github         # while merging main
@@ -199,10 +221,18 @@ node tests/harness/bin/made.js --github               # what hangs on something 
 node tests/harness/bin/made.js --github docs/ITEMS.md engine/gen/loudness.calx    # those files, by whatever makes them
 ```
 
-It waits for the run and puts the files in place, staged, as if they had been made here. `merge-main.js` then commits the merge, and `made.js` leaves the commit to you. Commit your change before `made.js`, since GitHub makes them from that. Stop it whenever you like: the same command goes on with the run there is, for a day. When a program fails, or ends well without having written any of its files, it says so, and puts in place what the others made. Mend it and run the same again: it only makes what is left, and what hangs on something you have changed since. You can go on working while it waits. A made file you have changed meanwhile stays as you have it, and it names that one.
-Without `--github` both do it here. `made.js` names no page that is measured by itself, as nearly every change could reach those: `check.js` says when one is out of date.
+**Commit your edits before running `made.js --github`.** Both commands wait for the run and stage the results.
+`merge-main.js` commits the merge. With `made.js`, you commit the changes yourself.
 
-What goes there is a commit with what is in the index, on a branch `made/…` that is gone again as soon as the run has begun. [`made.yml`](../../.github/workflows/made.yml) runs the programs on a machine that fetches the games from Mojang and is gone afterwards. What comes back are only the files that `lib/made.js` knows, which are in the repository anyway: another one fails the run there, and isn't taken here. GitHub keeps them for a day.
+- You can keep working. If you edit a generated file during the run, the script names it and leaves your copy alone.
+- If you stop the command, repeat it within a day to resume the same run.
+- If a generator fails or writes none of its files, the script reports it and stages the other results.
+  Fix the problem and repeat the command. It rebuilds only missing outputs and those affected by new edits.
+- Without `--github`, both commands run locally. Name measured reports explicitly with `made.js`. Almost any edit could affect them, so use `check.js` to find stale reports.
+
+**What GitHub receives.** The script pushes a commit built from the index to a temporary `made/…` branch.
+It deletes that branch as soon as the run starts. [`made.yml`](../../.github/workflows/made.yml) downloads the games from Mojang on a temporary runner.
+It returns only repository files listed in `lib/made.js`. An unexpected file fails the run and stays off your machine. GitHub keeps the results for a day.
 
 ## What a change reaches
 

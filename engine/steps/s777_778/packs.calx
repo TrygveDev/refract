@@ -37,8 +37,8 @@
 ///
 /// The newer sounds go out in the same offer (`textures.sounds`), if the host has them by then: up to 1.20.2 in one pack with
 /// the textures, from 1.20.3 on in a second one right behind, which the game asks about and loads together with the
-/// first. A client that can't fetch that one pack is offered the textures alone. The client is only told to play
-/// newer sounds once it says it has them (`Ctx.sounding`).
+/// first. A client that holds one pack and couldn't fetch it is offered it once more if it knew soon (`SOON`), and then the textures alone, which are a small part
+/// of it. The client is only told to play newer sounds once it says it has them (`Ctx.sounding`).
 ///
 /// From 1.20.3 to 1.21.5 the largest music discs come in a third pack, and nobody waits for it. A game fetches a pack while its player goes on playing, and starts to use it,
 /// with the loading screen in front, only when it has all it was offered. If one is taken back by then the game still ends the download and keeps the file, but starts nothing. So
@@ -47,12 +47,17 @@
 /// own files, and is loaded with them.
 ///
 /// A client may have lost it since, as a game keeps the last 20 packs of all servers. So that nobody waits then either, the address it is offered with leads nowhere: the client says at once that
-/// it couldn't fetch it, and gives up the others that came along, as games do. Those it is offered once more after `PAUSE`, most of them from its own files. The server hears nothing of that.
+/// it couldn't fetch it, and gives up the others that came along, as games do. Those it is offered once more, as after any download that failed (see below), or at once while it isn't in the
+/// world yet (`anew`). Most of them come from its own files, and the server hears nothing of that.
 ///
 /// A client that couldn't fetch the textures is offered them once more, as a line can break off. The player isn't asked again, as they said yes.
 /// From 1.20.3 on the game now and then drops a download by itself: the thread that fetches goes through the game's notices while another one
 /// comes, and that a download failed is such a notice. So there the second offer waits about a second (`PAUSE`). Up to 1.20.2 it goes out at once, as
 /// from 1.17 on the game says over the whole screen that it failed, until it fetches again.
+///
+/// A game from 1.20.3 on loads the packs it was offered only when it has all of them. If one can't be fetched, it gives up all others it hasn't loaded yet: the textures go with
+/// the sounds, and the server's own pack with either. So it is offered all it lacks then in one go (`comes_again`, `offer_again`), which is one loading screen, and most of it
+/// comes from its own files. A pack that failed twice, or the sounds after `SOON`, is left out, and the others come without it.
 ///
 /// From `login` until the client has answered, the engine keeps back what the server sends
 /// (`Ctx.hold`): a chunk that left before the answer would show the old stand-ins until the client
@@ -132,6 +137,13 @@ const SAYS_IT_FAILED: i32 = 755
 /// a pack it couldn't fetch is closed for the last time. Each time takes three ticks.
 pub const PAUSE: i32 = 7
 
+/// Within how many ticks a client has to say that it couldn't fetch the pack with the newer sounds, to be offered it once more. That pack is many times as large
+/// as the one without them, and the player waits for it. Who waited longer has a line on which it would take as long again, and may break off again.
+pub const SOON: i64 = 200
+
+/// How often a client from 1.20.3 on is offered once more what it lacks. The discs may be gone, and the textures and the sounds may each fail twice, and never together.
+const ROUNDS: i32 = 4
+
 /// Refract's pack, in the packets that name it.
 pub const PACK: Uuid = Uuid { most: 0x5E7A0C1B6F2D4E83, least: -0x5B2C7D1E4F3A6B99 }
 
@@ -167,6 +179,8 @@ pub fn setting_for(client: i32) -> str {
 /// After `login`: whether there is a pack to offer.
 pub fn joined(ctx: mut Ctx<Store>) {
     ctx.store.look.entered = true
+    // Whom the server sent through its configuration meanwhile the host can't have come back to.
+    if ctx.store.look.pause > 0 { ctx.store.look.pause = PAUSE }
     match ctx.store.look.phase {
         Phase.Off => {
             if waits(ctx) {
@@ -345,39 +359,90 @@ fn arrived(ctx: mut Ctx<Store>) ! Error {
 
 // The last to come lies on top, so the others come once more after Refract's.
 fn others_on_top(ctx: mut Ctx<Store>) {
-    for at in 0usize..ctx.store.look.others.len() {
-        ctx.store.look.others[at].again = true
-        push_other(mut ctx, at)
-    }
+    for at in 0usize..ctx.store.look.others.len() { push_again(mut ctx, at) }
+}
+
+fn push_again(ctx: mut Ctx<Store>, at: usize) {
+    ctx.store.look.others[at].again = true
+    push_other(mut ctx, at)
 }
 
 fn offer(ctx: mut Ctx<Store>) {
-    ctx.store.look.twice = false
+    ctx.store.look.failed.clear()
+    ctx.store.look.given_up.clear()
+    ctx.store.look.rounds = 0
     ctx.store.look.pause = 0
-    let sounds = ctx.sound_pack()
+    ctx.store.look.resounded = false
     let several = ctx.words.client >= SEVERAL_PACKS
-    if several and ctx.store.look.songs == Songs.Unsaid {
-        if let discs = ctx.disc_pack() {
-            push(mut ctx, discs.id, discs.url, discs.sha1)
-            ctx.store.look.songs = Songs.Offered
-            ctx.store.look.discs = some(discs.id)
-        }
-    }
-    if several or sounds == none { offer_textures(mut ctx) }
-    if let served = sounds {
-        push(mut ctx, if several { SOUNDS } else { PACK }, served.url, served.sha1)
-        ctx.store.look.sounds = not several
-    }
+    if several and ctx.store.look.songs == Songs.Unsaid { offer_discs(mut ctx) }
+    if several or ctx.sound_pack() == none { offer_textures(mut ctx) }
+    ctx.store.look.sounds = offer_sounds(mut ctx) and not several
     ctx.store.look.phase = Phase.Offered
     if ctx.store.look.invited {
         ctx.remember(String(TRYING))
     }
 }
 
-// Offers a client that couldn't fetch it the pack once more.
+// Offers the pack with the largest music discs to a client that should have it from a visit before.
+fn offer_discs(ctx: mut Ctx<Store>) {
+    let discs = ctx.disc_pack() else return
+    push(mut ctx, discs.id, discs.url, discs.sha1)
+    ctx.store.look.songs = Songs.Offered
+    ctx.store.look.discs = some(discs.id)
+}
+
+// Offers the pack with the newer sounds, if there is one: up to 1.20.2 the textures are in it too.
+fn offer_sounds(ctx: mut Ctx<Store>) -> bool {
+    let served = ctx.sound_pack() else return false
+    let id = if ctx.words.client >= SEVERAL_PACKS { SOUNDS } else { PACK }
+    push(mut ctx, id, served.url, served.sha1)
+    return true
+}
+
+// Whether a client that couldn't fetch the pack with the newer sounds is to be offered it once more.
+fn once_more(ctx: mut Ctx<Store>) -> bool {
+    if ctx.store.look.resounded or ctx.now() - ctx.store.look.since > SOON { return false }
+    ctx.store.look.resounded = true
+    return true
+}
+
+// The client couldn't fetch one of Refract's packs, or gave it up because it couldn't fetch another that was offered along with it. Whether it is offered
+// this one once more: when `PAUSE` is over, with all else it lacks by then, so that it loads them at once.
+fn comes_again(ctx: mut Ctx<Store>, id: Uuid, action: i32) -> bool {
+    if ctx.words.client < SEVERAL_PACKS or (action != FAILED and action != DISCARDED) { return false }
+    if ctx.store.look.pause == 0 {
+        ctx.store.look.pause = PAUSE
+        if ctx.state == State.Play { ctx.come_back() }
+    }
+    if action == FAILED {
+        ctx.store.look.failed.push(id)
+        // The sounds aren't worth another long wait.
+        if id == SOUNDS and ctx.now() - ctx.store.look.since > SOON { ctx.store.look.failed.push(id) }
+    }
+    if failed_twice(ctx, id) or ctx.store.look.rounds >= ROUNDS { return false }
+    ctx.store.look.given_up.push(id)
+    return true
+}
+
+fn failed_twice(ctx: Ctx<Store>, id: Uuid) -> bool {
+    return ctx.store.look.failed.filter(|one| one == id).len() > 1usize
+}
+
+// Offers a client that holds several packs those it lacks once more.
 fn offer_again(ctx: mut Ctx<Store>) {
-    offer_textures(mut ctx)
-    others_on_top(mut ctx)
+    let all = ctx.store.look.given_up.copy()
+    ctx.store.look.given_up.clear()
+    ctx.store.look.rounds += 1
+    // Refract may have taken its look back meanwhile.
+    let textures = all.contains(PACK) and ctx.store.look.phase == Phase.Offered
+    let discs = if let id = ctx.store.look.discs { all.contains(id) } else { false }
+    if discs { offer_discs(mut ctx) }
+    if textures { offer_textures(mut ctx) }
+    if all.contains(SOUNDS) { _ = offer_sounds(mut ctx) }
+    // The server's own lie on top of the textures, and the client may have given up those too.
+    for at in 0usize..ctx.store.look.others.len() {
+        if textures or all.contains(ctx.store.look.others[at].id) { push_again(mut ctx, at) }
+    }
 }
 
 // The client couldn't fetch a pack of Refract's, and what the game shows of that over the whole screen goes away, as the server closes a window. From 1.13 to 1.16.5 it is
@@ -402,7 +467,7 @@ fn asks_no_more(ctx: mut Ctx<Store>, at: usize) {
     ctx.come_back()
 }
 
-// The host has come back. The last time the second offer goes out, or for a client that holds one pack the question goes away.
+// The host has come back. The last time what the client lacks is offered once more, or for a client that holds one pack the question goes away.
 fn paused(ctx: mut Ctx<Store>) {
     if ctx.store.look.pause == 0 { return }
     ctx.store.look.pause -= 1
@@ -410,11 +475,7 @@ fn paused(ctx: mut Ctx<Store>) {
         ctx.come_back()
     } else if ctx.words.client < SEVERAL_PACKS {
         uncover(mut ctx)
-    } else if not ctx.store.look.given_up.is_empty() {
-        let all = ctx.store.look.given_up.copy()
-        ctx.store.look.given_up.clear()
-        for id in all { offer_anew(mut ctx, id) }
-    } else if ctx.store.look.phase == Phase.Offered {
+    } else {
         offer_again(mut ctx)
     }
 }
@@ -671,6 +732,9 @@ fn about_discs(ctx: mut Ctx<Store>, id: Uuid, action: i32) {
         ctx.to_client("remove_resource_pack", w)
     } else if action == FAILED {
         ctx.store.look.songs = Songs.Gone
+    } else if action == DISCARDED {
+        // It has it, and gave it up because it couldn't fetch another.
+        ctx.store.look.given_up.push(id)
     } else if action == LOADED {
         ctx.store.discs = true
         let sounds = ctx.store.sounding
@@ -678,36 +742,19 @@ fn about_discs(ctx: mut Ctx<Store>, id: Uuid, action: i32) {
     }
 }
 
-// The client has given up the pack `id` because it lost the one with the discs. False says that nobody knows that one. It is offered it anew about a second later, as after
-// any download that failed. But on the way in the server may wait for its own, and the host can't come back, so there it comes at once.
-fn gave_up(ctx: mut Ctx<Store>, id: Uuid) -> bool {
-    if id != PACK and id != SOUNDS and not ctx.store.look.others.any(|other| other.id == id) { return false }
-    if ctx.state != State.Play {
-        offer_anew(mut ctx, id)
+// The client has given up the pack `id` on its way in, because it lost the one with the discs. There the server may wait for its own, and the host can't come back, so
+// it is offered it anew at once, and not after `PAUSE`. False says that this isn't one to offer.
+fn anew(ctx: mut Ctx<Store>, id: Uuid) -> bool {
+    if id == SOUNDS { return offer_sounds(mut ctx) }
+    if id == PACK {
+        // Refract may have taken its look back meanwhile.
+        if ctx.store.look.phase != Phase.Offered { return false }
+        offer_textures(mut ctx)
         return true
     }
-    if ctx.store.look.given_up.is_empty() {
-        ctx.store.look.pause = PAUSE
-        ctx.come_back()
-    }
-    ctx.store.look.given_up.push(id)
-    ctx.hold_on(HOLD_TICKS)
+    let at = ctx.store.look.others.position(|other| other.id == id) else return false
+    push_other(mut ctx, at)
     return true
-}
-
-fn offer_anew(ctx: mut Ctx<Store>, id: Uuid) {
-    // Refract may have taken its look back meanwhile.
-    if (id == PACK or id == SOUNDS) and ctx.store.look.phase != Phase.Offered { return }
-    if id == PACK {
-        offer_textures(mut ctx)
-    } else if id == SOUNDS {
-        let served = ctx.sound_pack() else return
-        push(mut ctx, SOUNDS, served.url, served.sha1)
-    } else {
-        let at = ctx.store.look.others.position(|other| other.id == id) else return
-        push_other(mut ctx, at)
-    }
-    ctx.hold_on(HOLD_TICKS)
 }
 
 // The client will have the one at `url` in the place of what it has. Offers it the pack made of that one and Refract's, and is false if there
@@ -721,6 +768,7 @@ fn instead(ctx: mut Ctx<Store>, id: Uuid, url: String) -> bool ! Error {
     ctx.store.look.others = [Other { id: id, url: url.copy(), sha1: sha1.copy(), rest: rest }]
     // It takes the place of the one with the sounds in it.
     ctx.store.look.sounds = false
+    ctx.store.look.resounded = false
     sounding(mut ctx, false)
     let may = ctx.flag(setting_for(ctx.words.client)) and (is_there(ctx) or (ctx.pack_coming() and pack_for(ctx.words.client) != none))
     if not may or ctx.number("newer_textures_joined_mb") <= 0 {
@@ -781,7 +829,8 @@ fn joined_answer(ctx: mut Ctx<Store>, id: Uuid, at: usize, action: i32) ! Error 
         let other = ctx.store.look.others[at].copy()
         // One with the newer sounds is many times as large as the one without them.
         if ctx.store.look.sounds {
-            if let made = ctx.joined_pack(other.url, other.sha1, sounds: false) {
+            let again = once_more(mut ctx)
+            if let made = ctx.joined_pack(other.url, other.sha1, sounds: again) {
                 offer_in_place(mut ctx, made)
                 return
             }
@@ -794,6 +843,7 @@ fn joined_answer(ctx: mut Ctx<Store>, id: Uuid, at: usize, action: i32) ! Error 
     }
     tell_server(mut ctx, id, action)
     if action == ACCEPTED or action == DOWNLOADED {
+        if action == ACCEPTED { ctx.store.look.since = ctx.now() }
         return
     }
     if action == LOADED { asks_no_more(mut ctx, at) }
@@ -926,11 +976,12 @@ impl Handler<Store> for Answer {
             return
         }
         if ctx.store.look.songs == Songs.Gone {
-            if action == DISCARDED and gave_up(mut ctx, id) { return }
+            if action == DISCARDED and ctx.state != State.Play and anew(mut ctx, id) { return }
             if action == ACCEPTED { ctx.store.look.songs = Songs.Lost }
         }
         if id == SOUNDS {
-            if action != ACCEPTED and action != DOWNLOADED { sounding(mut ctx, action == LOADED) }
+            if action == ACCEPTED { ctx.store.look.since = ctx.now() }
+            if action != ACCEPTED and action != DOWNLOADED and not comes_again(mut ctx, id, action) { sounding(mut ctx, action == LOADED) }
             return
         }
         if id != PACK {
@@ -939,8 +990,15 @@ impl Handler<Store> for Answer {
                 return
             }
             if action == DISCARDED {
-                // One the server took away, or it is there once more: neither says anything about the one the client has now.
-                if let at = ctx.store.look.others.position(|other| other.id == id and other.again) { ctx.store.look.others[at].again = false } else { ctx.pass() }
+                // The client may have given it up because of one of Refract's.
+                if not ctx.store.look.given_up.contains(id) { ctx.store.look.given_up.push(id) }
+                if let at = ctx.store.look.others.position(|other| other.id == id and other.again) {
+                    // It is there once more, so this says nothing about the one the client has now.
+                    ctx.store.look.others[at].again = false
+                } else if ctx.store.look.pause == 0 or ctx.state != State.Play {
+                    // One the server took away. On the way in the server may wait for this word, and the client has its pack back in the world.
+                    ctx.pass()
+                }
                 return
             }
             tell_server(mut ctx, id, action)
@@ -962,30 +1020,32 @@ impl Handler<Store> for Answer {
         }
         // Where the client holds one pack and another was offered since, that one's answer counts.
         let replaced = ctx.words.client < SEVERAL_PACKS and not ctx.store.look.others.is_empty()
+        if action == ACCEPTED { ctx.store.look.since = ctx.now() }
         if ctx.store.look.phase == Phase.Off or action == ACCEPTED or action == DOWNLOADED or replaced {
             return
         }
         // From 1.17 on the player has to know, if the second try fails too.
         if action == FAILED and ctx.words.client < SAYS_IT_FAILED { uncover(mut ctx) }
         if ctx.store.look.sounds {
+            if action == FAILED and once_more(mut ctx) and offer_sounds(mut ctx) { return }
             ctx.store.look.sounds = false
             if action == FAILED {
                 // It is many times as large as the one without them.
-                ctx.store.look.twice = true
+                ctx.store.look.failed.push(PACK)
                 offer_textures(mut ctx)
                 return
             }
             sounding(mut ctx, action == LOADED)
         }
-        if action == FAILED and ctx.store.look.phase == Phase.Offered and not ctx.store.look.twice {
-            ctx.store.look.twice = true
-            if ctx.words.client < SEVERAL_PACKS {
-                offer_again(mut ctx)
-            } else {
-                ctx.store.look.pause = PAUSE
-                if ctx.state == State.Play { ctx.come_back() }
+        if ctx.store.look.phase == Phase.Offered {
+            if comes_again(mut ctx, id, action) { return }
+            if action == FAILED and ctx.words.client < SEVERAL_PACKS {
+                ctx.store.look.failed.push(PACK)
+                if not failed_twice(ctx, PACK) {
+                    offer_textures(mut ctx)
+                    return
+                }
             }
-            return
         }
         ctx.store.look.refused = action == DECLINED
         if action == LOADED {

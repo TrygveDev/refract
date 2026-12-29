@@ -2,40 +2,47 @@
 
 ## Current target
 
-One native plugin on current Calcite. See the [install guide](../../plugin/README.md).
-Every [version](https://github.com/TrygveDev/refract/releases) is one `refract.calcite`, and
-`plugin/get-sdk.sh` pins the host revision the plugin is built and tested against. The next goal is that every item
-and block of 26.4.1 looks right and works on every client from 1.8 to 26.4.
+The next goal is for every block and item from 26.4.1 to look right and work on every version from 1.8 to 26.4.
+
+Each [release](https://github.com/TrygveDev/refract/releases) ships one native plugin, `refract.calcite`, for current Calcite.
+See the [install guide](../../plugin/README.md). The build and tests use the host revision in `plugin/get-sdk.sh`.
 
 ## Remaining work
 
-One section per area. Each entry says what a player notices, on which versions, how sure that is, and where a fix starts:
+Look up the area you are working on. Each entry tells you what players notice, which versions it affects and where to start a fix.
 
-- **measured**: seen in Mojang's own client, or with a bot against Calcite
-- **read in code**: follows from our code, the tables or the client's own files, not tried in play
-- **suspected**: a lead nobody has followed yet
+| Evidence | What we know |
+|---|---|
+| **measured** | We saw it in Mojang's own game or with a bot on Calcite. |
+| **read in code** | We found it in our code, the tables or the game's files. We have not tried it in play. |
+| **suspected** | Nobody has checked this lead yet. |
 
-Take an entry out in the pull request that fixes it, and add what you find. What a player notices in ordinary play also has a line in
-`docs/what-differs.json`, from which the [table of all versions](../COMPATIBILITY.md) is made ([how](TESTING.md#the-numbers-on-that-page)).
+Add new findings here. Remove an entry in the pull request that fixes it.
+For differences players notice in ordinary play, also update `docs/what-differs.json`.
+It supplies the [version table](../COMPATIBILITY.md). See [how the table works](TESTING.md#the-numbers-on-that-page).
 
-What somebody saw who looked at whole evenings in Mojang's own games, worst first, is in [EVENINGS](EVENINGS.md).
+For differences we found by comparing screenshots of a whole evening in Mojang's own game, see [Evenings](EVENINGS.md). The worst problems come first.
 
 ### Textures
 
-- **1.8 shows 209 of the 948 newer blocks as themselves**: 63 on states to spare, 45 such as banners and heads by the data beside them, and 101 whole blocks, near the player, by
-  [armor stands that hold up a picture for each side](LEGACY_TEXTURES.md#whole-blocks-on-18). None of those states is left that anything newer could use ([why](LEGACY_TEXTURES.md#18-to-1122)), and
-  the stands carry whole blocks and one lantern only: no stairs, slabs, plants or doors. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md).
-  - A falling block would show any state and needs no item, but no state is left for it. And one that is hidden in the block below or behind what it shows would take that block's clicks: the game makes the box of
-    every entity 0.1 larger when it looks for what one points at (`Entity.getCollisionBorderSize`, *read in the 1.8.9 jar*), so it stands out by 0.09 at the sides and 0.08 on top.
-- **On 1.8 every lantern is an iron one that hangs**, near the player and with the pack. One that stands has its chain on too, as there is one item for a picture that is no whole block, and nearly all lanterns that the
-  game itself builds with hang (308 of 360 in its structures). The torch under it still has its flame, which shows on top, as up to 1.13.2. *Seen* in Mojang's own 1.8.9 and 1.8.3 beside 26.4.1 (runs 52236907234 and 52236883773).
+- **With the pack, 1.8 shows 210 of the 948 newer blocks with their own look.** *Measured.* The [block report](../BLOCK_LOOKS.md) lists the rest and explains why.
+  - 63 use spare states. [No useful spare states remain](LEGACY_TEXTURES.md#18-to-1122).
+  - 46 already look right. Some, such as banners and heads, use extra block data.
+  - 101 full blocks use [armor stands with one picture per side](LEGACY_TEXTURES.md#whole-blocks-on-18) up close. The stands can show full blocks and one lantern. They cannot show stairs, slabs, plants or doors.
+  - A falling block could show any state without an item, but no state is free. Hiding it below or behind a block would also intercept clicks.
+    When you aim, 1.8.9 expands each entity's box by 0.1 (`Entity.getCollisionBorderSize`, *read in the 1.8.9 jar*).
+    That leaves 0.09 sticking out on the sides and 0.08 on top.
+- **On 1.8, every nearby lantern looks like a hanging iron lantern with the pack.** Even a standing lantern has a chain.
+  Only one item can carry a picture for a shape other than a full block. Of the 360 lanterns in the game's structures, 308 hang.
+  The torch underneath still shows a flame on top, as it does through 1.13.2.
+  *Seen* in Mojang's own 1.8.9 and 1.8.3 beside 26.4.1 (runs 52236907234 and 52236883773).
 - **On 1.8 a campfire's flames stand still** with the pack, and it doesn't smoke: that game moves a picture only if all of it has the same holes.
 - **On 1.8 a solid block comes a round trip late right under a block with such a stand, and beside a log that lies.** The game puts nothing there by itself and doesn't say what was clicked, so [Refract works it out](LEGACY_TEXTURES.md#whole-blocks-on-18).
   On top of all of them and beside all others it is there at once. Against a brewing stand nothing goes down there, as that game gives it one of two boxes by what was asked for last. Start: `engine/in_the_way.calx`.
-- **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 873 of 933 newer blocks as
-  themselves, 1.12.2 804 of 863, 1.13.2 673 of 713, 1.14.4 622 of 635, 1.16.5 544 of 548, 1.18.2 412 of 413 and 1.21.1 all 251. They are there for the nearest blocks: 1,024 displays at most, up to 256 blocks
+- **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 874 of 933 newer blocks as
+  themselves, 1.12.2 805 of 863, 1.13.2 673 of 713, 1.14.4 622 of 635, 1.16.5 544 of 548, 1.18.2 all 413 and 1.21.1 all 251. They are there for the nearest blocks: 1,024 displays at most, up to 256 blocks
   away, and up to 1.19.3 512 stands, up to 32. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
-  as something else is hanging signs up to 1.13.2, chains up to 1.16.1 (the iron one up to 1.15.2), pointed dripstone, sulfur spikes and grindstones up to 1.13.2, dripstone and spikes that stand in water up to 1.16.5, and most of an icicle up to 1.19.3. For the others that are smaller than their stand-in
+  as something else is hanging signs up to 1.13.2, chains up to 1.16.1 (the iron one up to 1.15.2), pointed dripstone, sulfur spikes and grindstones up to 1.13.2, dripstone and spikes that stand in water and most of an icicle up to 1.16.5. For the others that are smaller than their stand-in
   the client [gets something else under them](LEGACY_TEXTURES.md#something-else-under-a-coat). What keeps these from it: a chain and a grindstone need something as thin and as hard to walk into,
   and the words on a hanging sign belong to the sign under it, which takes a wood to lend, and up to 1.13.2 all signs are of one ([more](LEGACY_TEXTURES.md#signs-that-hang)). *Measured.*
 - **A sign of a newer wood that hangs is one of oak or birch while the player writes on it** on 1.19.3 and 1.19.4, with the pack too, as the game's editor draws it by its wood. And a jungle one that hangs is one of oak farther off than the pack's displays reach, and shows only once the server has
@@ -192,7 +199,7 @@ packets. What is left:
   - An ice crystal has the form of an amethyst cluster and a red shrub that of a bush. All their states are in use, and 27 % of the cluster and 19 % of the bush would show in the holes of a display (`tools/textures/beside.json`). Displays over every real cluster would make room, but one a player puts down would be missing until the server has answered. So they can't have both, and these leave the count.
   - Snow has a straw bed's height at its foot, two layers to aim at and three to stand on, and is two pixels off in the other each time. The trapdoor the bed goes as is one pixel off in both, so nothing is nearer.
 - **Five newer blocks act a little otherwise on every older version**, also on the newest of them ([counted](../BLOCKS.md)). A straw bed is 4 and 5 pixels high, and the player lies and stands on a trapdoor of 3.
-  A shelf mushroom has a small body on the wall, and one walks through it. An icicle is thicker than the lightning rod most of it goes on, by up to a quarter of a block on each side, and thinner than a cactus. The server is told that who walks against one stands beside it, so nobody is put back. In a thunderstorm the game makes sparks at a rod with nothing above it, so also at the tip of an icicle that stands under the open sky (`LightningRodBlock.animateTick`, *read in the 1.21.8 jar*). An ice crystal is two pixels higher than the bud under it. A red shrub is aimed at like a
+  A shelf mushroom has a small body on the wall, and one walks through it. An icicle is thicker than the lightning rod most of it goes on from 1.17 on, by up to a quarter of a block on each side, and thinner than a cactus. The server is told that who walks against one stands beside it, so nobody is put back. In a thunderstorm the game makes sparks at a rod with nothing above it, so also at the tip of an icicle that stands under the open sky (`LightningRodBlock.animateTick`, *read in the 1.21.8 jar*). An ice crystal is two pixels higher than the bud under it. A red shrub is aimed at like a
   sapling, two pixels narrower on each side: only a bush has its outline, and a fifth of that would show between the twigs. *Measured.*
   - The item of a shelf mushroom is a rabbit hide in the player's game, so the mushroom is there once the server has answered. A tripwire hook goes where it does, but the game takes back what it knows of a new hook in the same moment, so a real one would flash
     there (*read* in the 26.2 and 26.3 jars). And who lands on a shelf mushroom bounces from 26.3 on, which is that game's own to do (*read in code*).
@@ -210,10 +217,10 @@ packets. What is left:
   - Dripstone, an icicle and a sulfur spike are a wall of cobblestone up to 1.13.2, whose only other one is mossy. From 1.14 to 1.16.5 they are walls of granite, diorite and sandstone (`sent_as` in `engine/textures/alike.calx`), posts as thick at the tip as at the foot. *Seen*, scene `spikes.json`. With the pack dripstone and
     spikes there look as they are and are bamboo to who touches them: up to 4.5 pixels thinner than a thick one on each side, so a player can lean into it a little, and with bamboo's sound. No bamboo stands in water, so what does is a wall still. *Seen*, scene `leaning-spikes.json`.
   - Leaf litter is a dead bush up to 1.21.4. A brown carpet is as flat, but one steps up onto it.
-- **The thick part of an icicle and the ground around it are a tenth darker** from 1.19.4 to 1.21.5, and in water up to 1.21.8 (*measured* in pictures: 168 against 188 of 255, and 141 against 158). A chorus flower or leaves lie under it there, and a game takes both
+- **The thick part of an icicle and the ground around it are a tenth darker** from 1.17 to 1.21.5, and in water up to 1.21.8 (*measured* in pictures: 168 against 188 of 255, and 141 against 158). A chorus flower or leaves lie under it there, and a game takes both
   for whole blocks that keep out light. A cactus doesn't, but up to 1.21.5 a dried ghast has all 15 of its free ages, and every other block of that size keeps out light, is drawn by the game's code or answers a click.
 - **What has no look of its own with the pack yet**, what is met most first: chains up to 1.15.2, hanging signs up to 1.13.2, a grindstone up to 1.13.2, soul fire up to 1.12.2, pointed dripstone
-  and sulfur spikes up to 1.13.2, and in water up to 1.16.5, icicles up to 1.19.3. A coat needs a state under it that is as large to who touches it and that no real block looks like. For dripstone that is a stalk of bamboo, which there is
+  and sulfur spikes up to 1.13.2, and in water up to 1.16.5, icicles up to 1.16.5. A coat needs a state under it that is as large to who touches it and that no real block looks like. For dripstone that is a stalk of bamboo, which there is
   from 1.14 on and never in water. Signs up to 1.13.2 are of one wood, so none can be lent. Not tried yet: the states of 1.9 to 1.12.2 that the game's own file leaves out, such as the decay of leaves, and what the letters of a hanging sign on 1.13 would need.
 - **A chain is iron bars** from 1.9 to 1.15.2, with the pack and without (`sent_as` in `engine/textures/alike.calx`). One that hangs is as thin as it should be, and a player stops at it, jumps onto it and digs it as in 26.4.1. But bars are lighter,
   a copper chain is gray, and a chain that lies is a grille as high as a block. Up to 1.12.2 chains beside each other or beside a wall grow together, which that game works out by itself. The item is still a nether brick fence, so that is what a player who puts down

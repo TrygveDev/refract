@@ -1,33 +1,55 @@
 # Newer textures on older clients
 
-An older game has no picture of a newer block, so Refract sends it the closest old one: leaf litter
-reaches 1.8.9 as a dead bush. This is about showing the newer look instead, with a resource pack
-Refract offers when a player joins: what is possible on which versions, what it costs, and how
-`newer_textures` works.
+On 1.8.9, leaf litter looks like a dead bush. That is the closest block the game knows.
+With `newer_textures`, Refract can offer a resource pack when you join. The pack gives newer blocks and items their own look where your game allows it.
 
-Checked on 2026-12-21 against Mojang's clients (decompiled, 1.8 to 26.4.1), Calcite at `2d096022` (`a72680fb` or `4a01b34d` where it says so), and
-Mojang's terms as they stood that day. "Real client" means Mojang's own client in the `real-client`
-workflow, with somebody looking at its screenshots.
+**What goes into the pack**
 
-**The owner's choice, 2026-12-21:** Minecraft's own textures, option B of section 5, done by the plugin
-itself. It fetches them from Mojang the first time a server starts. Nothing of Mojang's goes in the
-repository, the plugin file, a release, a CI cache or an artifact, screenshots with their textures included.
+On 2026-12-21 the owner chose option B in [section 5](#5-whose-textures). The plugin itself fetches Minecraft's textures from Mojang the first time the server starts.
+Keep Mojang's files out of the repository, plugin, releases, CI caches and artifacts. This includes screenshots showing those textures.
+
+**What we checked**
+
+On 2026-12-21 we checked Mojang's decompiled clients from 1.8 to 26.4.1, the terms in effect that day and Calcite at `2d096022`
+(`a72680fb` or `4a01b34d` where noted). A “real client” check means someone reviewed screenshots from Mojang's own game in the `real-client` workflow.
 
 ## The short answer
 
-- **Every missing item has its own look on 1.14 and newer.** 809 items on 1.14.4, 28 on 26.3, with
-  Minecraft's own models and textures.
-- **On 1.9 to 1.13.2 nearly every one has too**: 880 of 896 on 1.13.2 and all but 16 or 17 of about 1,050 on the older ones. A block, food or anything
-  else the game itself does something with is [its stand-in while the player holds it](#in-the-hand), because being usable goes before looks.
-- **Blocks are harder.** A game has only so many states to spare. 1.13.2 shows 251 of the 713 blocks it lacks that way, 1.14.4 246 of 635, 1.16.5
-  211 of 548, 1.18.2 164 of 413, 1.20.1 112 of 308, 1.21.1 69 of 251, 1.21.11 42 of 145 and 26.3 17 of 25: full cubes, leaves, plants, flat things, doors, trapdoors and fence gates.
-- **On 1.8 to 1.12.2 there is room for few.** 1.8.9 shows 63 of the 948 blocks it lacks that way and 1.12.2 97 of 863, those that
-  players meet most in the wild: deepslate and its ores, blackstone, basalt, mud, sculk, nylium, and from 1.9 on leaves and flowers. 101 more have it on 1.8 by [stands with a picture on the head](#whole-blocks-on-18), near the player: planks, concrete, bricks, logs.
-- **From 1.9 on many of the others are drawn over their stand-ins** ([how](#displays-over-a-stand-in)): stairs, slabs, walls, fences and more, and up to 1.19.3 whole blocks too. With
-  them 1.9.4 shows 873 of 933, 1.12.2 804 of 863 and 1.13.2 673 of 713. That is for what is near the player. [BLOCK_LOOKS](../BLOCK_LOOKS.md) lists every block with the reason.
-- **1.8 has a setting of its own, off.** 1.8.7 to 1.8.9 crash when a player says yes to a server's pack and
-  their game folder has no `server-resource-packs`. That is a fault in Mojang's code. So each player on 1.8 chooses, in the chat.
-- **The operator sets nothing.** The plugin makes the packs and Calcite serves them on the game's own port.
+The plugin builds the packs. Calcite serves them on the game port. Server owners need no extra setup.
+
+**On 1.8 the pack is off by default.** Players can turn it on in chat. Minecraft 1.8.7 to 1.8.9 crashes if a player accepts a server pack
+without a `server-resource-packs` folder in their game directory. The bug is in the game.
+
+**Items**
+
+- From 1.14, every missing item has its own model and texture. That covers 809 items on 1.14.4 and 28 on 26.3.
+- On 1.13.2, 880 of 896 missing items have their own look. On 1.9 to 1.12.2, all but 16 or 17 of about 1,050 do.
+  When the game handles an action itself, as with blocks or food, Refract [shows the stand-in while you hold the item](#in-the-hand) so you can use it.
+
+**Blocks**
+
+The game has a limited number of spare block states. Refract uses them for full cubes, leaves, plants, flat blocks, doors, trapdoors and fence gates.
+On 1.8 to 1.12.2 it gives priority to blocks players often see in the world, including deepslate and its ores, blackstone, basalt, mud, sculk and nylium.
+From 1.9 that also includes leaves and flowers.
+
+| Version | Missing blocks shown with spare states |
+|---|---:|
+| 1.8.9 | 63 of 948 |
+| 1.12.2 | 97 of 863 |
+| 1.13.2 | 251 of 713 |
+| 1.14.4 | 246 of 635 |
+| 1.16.5 | 213 of 548 |
+| 1.18.2 | 166 of 413 |
+| 1.20.1 | 114 of 308 |
+| 1.21.1 | 71 of 251 |
+| 1.21.11 | 42 of 145 |
+| 26.3 | 17 of 25 |
+
+**Up close**, 1.8 can show 101 more blocks, including planks, concrete, bricks and logs, using [pictures on armor stands](#whole-blocks-on-18).
+
+From 1.9, Refract can [draw more blocks over their stand-ins](#displays-over-a-stand-in). These include stairs, slabs, walls, fences and, through 1.19.3, whole blocks.
+That brings the totals up close to 874 of 933 on 1.9.4, 805 of 863 on 1.12.2 and 673 of 713 on 1.13.2.
+The [block appearance report](../BLOCK_LOOKS.md) lists every block and explains the limits.
 
 ## 1. Getting a pack to the player
 
@@ -107,8 +129,13 @@ there, and a newer item would look like the owner's number 50. So the plugin rea
 - **A download that fails is tried once more**, once a join, and the game doesn't ask again (`Answer` in `engine/steps/s777_778/packs.calx`). Only up to 1.19.4 one that was told its server as it started asks anew, as it has forgotten the yes. A line can break off, and from 1.20.3 on
   the game now and then drops a download by itself: the thread that fetches goes through the game's notices while another one comes, and logs a `ConcurrentModificationException` (*seen* on 1.21.3, runs 52287164771 and 52374057700). That a download failed is such a
   notice, and a second offer right behind it was dropped for that on 1.20.4 (run 52380839803). So from 1.20.3 on it waits about a second. Up to 1.20.2 it goes out at once: from 1.17 on the game says over the whole screen that the pack couldn't be applied, and
-  that goes away when it fetches again. Who said no isn't asked again. A server's own pack goes out behind Refract's once more, so that it stays on top. The game has it already, and the server hears nothing of it. The pack with the newer sounds has one try
-  only, and 1.8.9 takes half a pack for a whole one if the sender hangs up politely.
+  that goes away when it fetches again. Who said no isn't asked again. A server's own pack goes out behind Refract's once more, so that it stays on top. The game has it already, and the server hears nothing of it. Up to 1.20.2 the pack with the newer
+  sounds and the textures in one comes once more too, if the game said within ten seconds after the player's yes that it broke off (`SOON`), and then the textures alone. It is many times as large as those, so who waited longer has a line on which it would take as long
+  again. And 1.8.9 takes half a pack for a whole one if the sender hangs up politely.
+- **From 1.20.3 on a game that can't fetch one pack gives up all others it was offered along with it** and hasn't loaded yet: the game says `FAILED` for the one and `DISCARDED` for the rest. So a player whose download of the sounds broke off had no textures either until they joined
+  again, in 0.3.0 and 0.4.0 too (*seen* on 1.20.4 and 1.21.4, run 52408865324). When the textures broke off once the sounds were gone (run 52408840730), and when they did twice, so was the server's own pack (run 52409012484). Now the
+  game is offered all it lacks in one go, about a second after it said so, and loads it with one loading screen. What it had fetched comes from its own files. The textures and the sounds have two tries each, the sounds only one if the game took more than ten seconds to say so. What fails after that
+  is left out, and the others come without it. The game fetches the packs of one offer in an order of its own: the sounds before the textures.
 - **A download that breaks off in the world leaves something over the whole screen**, and only the next download takes it away. From 1.13.2 to 1.16.5 it is how far the download was, which no key closes, and from 1.17 to 1.20.2 the question *Proceed* or
   *Disconnect*. On a server with a pack of its own, a game that can't fetch [the one of both](#one-pack-out-of-the-servers-and-ours) gets the server's own back from its cache, without a download. So the player stood behind it until they joined again, in 0.4.0 too (*seen* on
   1.13.2, 1.14.4, 1.15.2 and 1.16.5, run 52385990138, and not on 1.8.9 and 1.12.2). Refract closes it now, as a server closes a window (`uncover` in `engine/steps/s777_778/packs.calx`). From 1.19.4 on the game
@@ -206,7 +233,7 @@ shows it, over [a sapling nobody sees](#something-else-under-a-coat).
 **An icicle goes on a lightning rod** from 1.21.9 on, its thicker parts on a cactus and the root of a wet one on wet leaves. No older block has its body: a rod is up to a quarter of a block thinner on each side. The rod stands
 in the middle of the icicle and is as high, so the server is told that the player is beside it or on top of it, as with a carpet below. Its stand-in, dripstone, is moved a little by where it is, and an icicle isn't.
 The rule is for posts alone (`posts` in `match.js`): room on each side, at most 4.5 pixels thinner and two thicker there, and at most one lower.
-From 1.19.4 to 1.21.8 there is no rod with wax to lend, so displays show the icicle, over a rod that hangs down and was just struck (`struckRod` in `under.js`). A real one of those is shown as one that wasn't, so it hangs there without the white it is drawn in for eight ticks.
+From 1.17 to 1.21.8 there is no rod with wax to lend, so displays or armor stands show the icicle, over a rod that hangs down and was just struck (`struckRod` in `under.js`). A real one of those is shown as one that wasn't, so it hangs there without the white it is drawn in for eight ticks.
 The thick parts have a cactus, a chorus flower or leaves under them. What flies off an icicle is ice there too, so where such a block is lent to others it gets one of its own (`freezing`).
 
 **What is dark doesn't go on what shines.** The game works out light by itself when a block changes, so two potted plants on copper lanterns lit up the room they were put in.
@@ -258,7 +285,7 @@ would put them on, and so do the two swords whose wear is full.
 | **What else the game draws by code**: copper chests, golem statues, a piglin's head, a decorated pot, the bell in its frame, the book on a lectern, and shulker boxes where the game has none | Mojang's files have the pictures for those and no model. `tools/textures/code.js` puts one together of boxes for each, as large and in the place the game's own classes have them (26.4.1 jar), with a chest's two halves and a statue's four poses. `withShapes` gives the newest game's jar with these in it, so that everything else treats them as any other model, and with a chest and a skull of the old kind, to tell whether the coat hides those. That is up to 1.21.8, as 1.21.9 has them all. A lectern has its book up to 1.12.2. On 1.13 it goes on states, and one with a book would take four more, which are those of copper grates |
 | **A chest opens its lid** when somebody looks into it, and the old one under the coat would open its lid through the coat | A chest under a coat is told that nobody looks into it (`BlockAction` in `clientbound.calx`). From 1.19.4 on the lid of the coat is a display of its own, which is turned around its hinge (`Laid.lifts` in `laid.calx`, `lift` in `coats.calx`). While it is up the client has a state below that is drawn as nothing, or the old lid would be seen in the open chest, and gets the chest back when it is down (`Laid.shut`). Nothing of that kind has the form of a chest, so for who stands on the chest the lid stays shut, as it does up to 1.19.3 |
 | **A plant on an armor stand was darker and fuller than in the ground**, up to 1.19.3. Up to 1.14.4 a game draws both sides of all that is worn, and Mojang's plants have each leaf twice, once from each side, so one picture of a leaf filled the holes of the other. And what is worn has the light of the side it looks to, where the block of a plant has all of it: 0.74 for the north and south, 0.5 for the east and west (`minecraft_mix_light` in `light.glsl`, 1.17.1 jar, *seen* for a bush, run 52214267696, and for dripstone, runs 52274075594 and 52274080260). One of two planes from corner to corner looks both ways at once, and the rounding of the game says which it is (`FaceBakery.calculateFacing`). So one of the two was a third darker than the other from 1.13 to 1.19.3 (*seen*, runs 52283125548 and 52283129617) | A leaf has its picture on one side only up to 1.14.4, so from behind one sees it mirrored, and up to 1.19.3 one that is brighter by as much as the north has too little (`backs` and `leafy` in `coats.js`, `ONE_SIDE` in `files.js`), but for some [that are darker still](#seen-planes-on-a-stand). From 1.13 on such a plane is written down the way that comes to the north or south: it stands where it did, but is flat in x and not in z before it leans, or leans by -45 degrees and not by 45 (`FLAT_X`, `LEANS_BACK`). Which way that is was asked of the games' own classes, for each of the 14 such planes that coats have: from 1.15 on all come out right, on 1.14.4 and before 1.13 all but one side of a lantern's ring, on 1.13 all but one side of a calibrated sculk sensor. That is so for amethyst, crystals of ice, what is in a pot, the rings of lanterns, copper chains, campfires, vines of the Nether, dripstone and sulfur spikes. A crystal on a wall has one leaf that looks up, and keeps its picture. A dot gets brighter only as far as its strongest color can, or blue ice turns pale green. So what is white or nearly so stays at three quarters, as most of an ice crystal does. By day on 1.12.2 amethyst went from 74 to 86 % of what 26.4.1 has, and the petals of a torchflower from 72 to 80 % of what 1.14.4 has (*measured* in the pictures of runs 52289305493 and 52367647508). On 1.13.2, 1.14.4 and 1.16.5 amethyst went from 73 to 75 up to 83 or 84 %, and what is in a pot on 1.16.5 and 1.19.3 from 71 to 76 and from 74 to 78 % (runs 52289209187 and 52371942594) |
-| **A whole block on armor stands has no soft shade** where it meets others, as an item has none. A beehive's front was as bright at the foot as at the top, 123 where 1.13.2 has 97 (*seen*, 1.12.2, run 52250678145). That goes for all whole blocks with a coat, up to 1.12.2 most of them | Left. Painted into the picture, the shade would be there too where a block stands free |
+| **A whole block on armor stands has no soft shade** where it meets others, as an item has none. A beehive's front was as bright at the foot as at the top, 123 where 1.13.2 has 97 (*seen*, 1.12.2, run 52250678145). That goes for all whole blocks with a coat, up to 1.12.2 most of them. One that has a state of its own has the shade: the front of resin bricks was up to 15 of 255 off 26.4.1 as a coat, and is 4 off since they are lent one on 1.9 to 1.12.2 (*measured*, run 52406822256). But what goes as a chorus flower casts none on the ground beside it, as resin bricks do on 1.12 to 1.12.2: the litter there is up to 10 brighter than it was | Left. Painted into the picture, the shade would be there too where a block stands free |
 | **These games turn a box around one axis only, by steps of 22.5 degrees** | A statue's arms and legs are up to 9 degrees off. A piglin's head on the ground that isn't turned by a whole quarter has ears that lean two ways, so there the armor stand turns the whole head (`spun` in `code.js`). A pot shows plain sides, whatever sherds it is made of: the state doesn't say |
 
 #### Something else under a coat
@@ -1030,6 +1057,7 @@ What was looked at:
 | **Shelf mushrooms, and a real tripwire beside them**, in Mojang's own 1.13.2, 1.17.1, 1.19.2, 1.20.1, 1.21.3, 1.21.8 and 26.2 beside 26.4.1 (scene `shelf-mushrooms.json`, run 51319044043, all nine pictures of each read) | The mushrooms look the same on all: small and large, one above the other, from below, from above and around a trunk. The string hangs between its hooks, pulls them when the player stands in it, and lets go of them when it is cut |
 | **Icicles and brittle ice**, in Mojang's own 26.3, 26.2, 26.1.2, 1.21.11 and 1.21.10 beside 26.4.1 (scene `ice-and-calcite.json`, runs 52186818420 and 52186853278), brittle ice in 1.21.8 and 1.19.4 too, and 26.3 and 26.2 without the pack (run 52186821322), all pictures of the ice read | The same as in 26.4.1: icicles that hang, stand and meet, their roots from below, in water and at night, and brittle ice of all four ages, beside ice, around a block one sees through it, and with a hole in it. The outline of an icicle is larger or smaller than itself. A player who walks against one stops at it, and one whose middle is dug away falls and leaves its tip. Without the pack they are dripstone and ice, as before |
 | **Icicles on 1.19.4 to 1.21.8**, in Mojang's own 1.21.3, 1.21.4, 1.21.5, 1.21.6 and 1.21.8 beside 26.4.1 (scene `icicles-in-play.json`, run 52379664833), and at 100 ms in 1.19.4, 1.20.4, 1.21.1, 1.21.4 and 1.21.8 (run 52379669584), all pictures read | The same as in 26.4.1: hanging, standing, meeting, with rime, in water, walked against, stood on, dug and put down. What flies off is ice. The thick part and the ground around it are a tenth darker up to 1.21.5 |
+| **Icicles on 1.17 to 1.19.3**, in Mojang's own 1.17.1, 1.18.2, 1.19.2 and 1.19.3 beside 26.4.1 (scenes `icicles-in-play.json`, run 52405296466, and `falling-spikes.json`, run 52405300345), the pictures of who walks against one, digs it, puts one down, hangs one up and swims beside one read | Each has its own form where it stood as dripstone, and nothing stays behind when it is gone. They are grayer than in 26.4.1, as [all that an armor stand wears](#seen-planes-on-a-stand), and one that falls is dripstone on its way down |
 | **Ice crystals**, in Mojang's own 26.3, 1.21.11, 1.21.8 and 1.19.4 beside 26.4.1 (the same scene, run 52190145207, the picture of all six ways read) | Themselves on every side of a block, where they had the pink tips of an amethyst cluster in run 52186818420. How bright they are, and the dots of the bud that showed, is [further down](#seen-crossed-planes) |
 | **Farther than 32 blocks**, in Mojang's own 26.3, 1.21.11 and 1.19.4 beside 26.4.1 (scene `ice-and-calcite.json`, run 52187197675, its pictures from 45 and 80 blocks read) | Walls, stairs and the cracks of brittle ice have their own look there too, a little grainier than in 26.4.1, which smooths the pictures of blocks far away and not those of displays. Near by nothing changed |
 | **Poplar signs that hang**, in Mojang's own 26.2, 26.1.2, 1.21.11, 1.21.4, 1.20.1, 1.19.4 and 1.19.3 beside 26.4.1 (scene `signs-of-every-wood.json`, run 52192905375, and 26.2 and 1.19.4 without the pack, run 52195041463, the pictures of hanging signs of each read) | The same as in 26.4.1 from 1.20.1 on: turned all 16 ways, from a whole block and from a narrow one, with the words on both sides. On 1.19.3 and 1.19.4 two lost their words from ten blocks away, so there such a sign keeps its stand-in. Without the pack it is one of oak with its words, as before |
@@ -1430,6 +1458,7 @@ to be offered it while its player plays, it would load it at once, behind the lo
 
 - For that the pack is offered from an address where nothing is, so the game has it at once or not at all, and nobody waits for a download. A game drops all packs it was offered along with one that fails, so they are offered once more a second later, without a question, as after any download that fails.
   The player has the textures and the sounds that much later than usual, and their game fetches the discs again while they play. That is what happens to somebody who empties their game's folder, or plays on another computer.
+- If it is the download of another pack that breaks off, the game drops the discs' too. They are offered once more along with what is missing, and the game still has the file (engine tests on all six).
 - A game keeps a file by its SHA-1 and the UUID it was offered under, and keeps the newest 20. The UUID is this server's own, or a game that had been on another server with Refract would have the file already.
 - After a restart in place Calcite can't tell in a connection's first frames whose it is. So the process before it hands that on together with the packs the game has (`kept_of` in `plugin/refract_plugin.calx`), and the discs go on as they are.
 - It needs `data_folder`, as a connection has to know at once whether its player's game has the file. Without that capability the discs' pack isn't made, and all is as it was.

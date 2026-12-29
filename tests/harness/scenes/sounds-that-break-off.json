@@ -1,0 +1,14 @@
+{
+  "blocks": ["pale_moss_block", "resin_block", "sulfur", "resin_bricks", "poplar_planks"],
+  "items": ["diamond", "copper_sword", "ice_crystal", "copper_nugget", "music_disc_flurry", "resin_block", "sulfur", "copper_spear", "copper_chest"],
+  "steps": [
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 1, 9]},
+    {"command": "item replace entity {player} hotbar.0 with minecraft:ice_crystal"},
+    {"key": "1"},
+    {"wait": 1500},
+    {"shot": "ice crystal in the hand"},
+    {"command": "playsound minecraft:entity.happy_ghast.ambient neutral {player} 0 -60 0"}, {"hears": "entity.happy_ghast.ambient"},
+    {"command": "playsound minecraft:entity.copper_golem.spin neutral {player} 0 -60 0"}, {"hears": "entity.copper_golem.spin"},
+    {"command": "playsound minecraft:entity.cow.hurt neutral {player} 0 -60 0"}, {"hears": "entity.cow.hurt"}
+  ]
+}

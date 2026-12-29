@@ -2,19 +2,18 @@
 
 # Every sound on every version
 
-Each of the 2,049 sounds of 26.4.1 goes through the same steps as a player's connection, and what comes out is read as that
-client would. This is **schema-checked**. [TESTING.md](dev/TESTING.md#every-sound) says how to run it, and
-[MAPPINGS.md](dev/MAPPINGS.md#sounds) how a stand-in is chosen. Nobody has listened to every one of them.
+Find your version to see how many sounds match 26.4.1. Each of the 2,049 sounds goes through the same steps as a player connection.
+The results are **schema-checked**. We read the data the way your game does. We have not listened to every sound.
+See [how to run the check](dev/TESTING.md#every-sound) and [how Refract picks a stand-in](dev/MAPPINGS.md#sounds).
 
 ## How many
 
-**The same recordings** also counts a sound that an older game has under another name, and one the client has among its files
-without a number for it, which is then played by its name. **From the pack** are those a player hears as they are who said yes to
-[the resource pack](../plugin/README.md#newer-sounds) and comes for the second time: the server fetches the recordings from Mojang, and the pack has them. The last
-column is what they weigh, which a player downloads once. From 1.20.3 to 1.21.5 the largest music discs come in a pack of their own, which the game fetches while its player
-goes on playing, and has from the next visit on. A **stand-in** is another sound, as near as there is one, and played
-about as loud as the real one, which was measured in Mojang's recordings. The rest is
-silence: no sound is better than a wrong one. Without the pack those it has are stand-ins or silence too.
+- **The same recordings** includes sounds your game knows by another name. If it has the recording but no number for it, Refract plays it by name.
+- **From the pack** counts recordings you hear from your second visit if you accept [the resource pack](../plugin/README.md#newer-sounds).
+  The server gets the recordings from Mojang. The last column shows how much you download once.
+  On 1.20.3 to 1.21.5, the largest music discs have their own pack. Your game downloads it while you play, and you hear them from your next visit.
+- **Stand-in** means you hear the closest suitable sound at about the same volume. We measured the volume in Mojang's recordings.
+- **Nothing** means there is no suitable sound. Without the pack, you also hear a stand-in or silence for the sounds in **From the pack**.
 
 | Client | The same recordings | From the pack | Stand-in | Nothing | The pack's sounds |
 |---|---|---|---|---|---|
@@ -48,17 +47,17 @@ silence: no sound is better than a wrong one. Without the pack those it has are 
 | 26.3 | 1993 | 56 | 0 | 0 | 2.3 MB |
 | 26.4 | 2049 | 0 | 0 | 0 |  |
 
-**What a game plays by itself stays its own**, with or without the pack: your own steps, the blocks you dig and place, and a block that breaks. Your game takes these
-from the block it shows. So deepslate that looks like stone sounds like stone under your own feet, and like deepslate under everybody else's.
+**Your game chooses the sounds for your own footsteps and for digging, placing and breaking blocks.** It uses the block you see, even with the pack.
+If deepslate looks like stone, your own steps sound like stone. Other players' steps on it sound like deepslate.
 
-1.8 calls its sounds something else altogether. Which of them play the same recordings is in `tools/registries/sounds-1.8.txt`, read out of Mojang's
-own lists. Its players turn [the pack](../plugin/README.md#newer-textures-on-18) on themselves.
+On 1.8 you turn on [the pack](../plugin/README.md#newer-textures-on-18) yourself. This version uses different sound names.
+We matched the recordings using Mojang's lists. See `tools/registries/sounds-1.8.txt`.
 
 ## What is heard in place of what
 
-Without the pack, or where it hasn't the sound. By whose sound it is, for the clients that lack it, from 1.9 on: 1.8 hears its own name for
-what is said of 1.9 (`engine/steps/s047_107/sounds.calx`). A `*` is the same end as the sound's own: `block.wood.*` for
-`break` is `block.wood.break`.
+Look up a missing sound here if you play without the pack or the pack lacks it. The table starts at 1.9.
+For 1.8, Refract translates the 1.9 sound to its older name (`engine/steps/s047_107/sounds.calx`).
+Replace `*` with the original ending. For example, `block.wood.*` with `break` becomes `block.wood.break`.
 
 | Whose | Which | Heard as |
 |---|---|---|

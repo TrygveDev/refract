@@ -19,7 +19,7 @@ import { asDrawn, compareLooks, looksOf, recordedLooks } from '../lib/real-clien
 import { allTurnedUp, asksWhatIsHeard, earsFor, recordingsOf, soundLines } from '../lib/real-client/heard.js'
 import { connects, errors, inScene, inWords, newTroubles, rawKeys, troubles, withoutBroken, withoutLateItems, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
-import { ANSWERS, BY_CHAT, COPIED, DISCS_MADE, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAID_OF_A_PACK, SAYS_IT_FAILED, SEVERAL_PACKS, SOUNDS_MADE, SOUNDS_WITH_OWN, THINKS_MS, answerPack, expected, itemsOf, kindOf, largestDiscs, newerSounds, ownFiles, ownPack, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
+import { ANSWERS, BY_CHAT, COPIED, DISCS_MADE, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAID_OF_A_PACK, SAYS_IT_FAILED, SEVERAL_PACKS, SOUNDS_MADE, SOUNDS_WITH_OWN, THINKS_MS, answerPack, breaker, expected, isAnswer, itemsOf, kindOf, largestDiscs, newerSounds, ownFiles, ownPack, packFor, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
 import { another } from '../lib/real-client/other.js'
 import { Crowd, besideEachOther, waits } from '../lib/real-client/waits.js'
 import { onlineChat, startAccount, startKeys, takesAccount, takesChatKey } from '../lib/real-client/account.js'
@@ -68,7 +68,7 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
   --latency <ms>        how late each way is, default 0. 100/10: and the way to the game carries 10 Mbit/s
   --pack <what>         wait for Refract's resource packs, and when the game asks about one say yes or
                         no. broken: say yes, and the download fails. once: say yes, and the first download
-                        breaks off. own: say yes, on a server that
+                        breaks off. sounds/sounds, own-sounds/textures+sounds: these break off, each as often as it is there. own: say yes, on a server that
                         has a pack of its own, with pink diamonds, and where a player with a game that
                         holds only one pack has been before. plugin: the same with another plugin that has
                         files for the game, in a scene with "beside": ["pack"]. early: say yes, and join
@@ -107,7 +107,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
   try {
     stage('the server and its packs')
     const dir = path.join(work, `server-${kind}`)
-    if (pack?.answer === 'own') own = await serveOwn(port + 2, ownPack(version, pack.changes))
+    if (pack?.answer === 'own') own = await serveOwn(port + 2, pack.dead ? undefined : ownPack(version, pack.changes))
     const joined = new RegExp(`${name}.* joined the game`)
     // The last parts of the file the packs are made from are there two seconds after the player, who waits for the
     // pack until then. All of it at that point is too much for a machine that draws the game with its processor.
@@ -117,7 +117,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const early = late || pack?.comes === 'early'
     let comes
     const came = new Promise(resolve => { comes = resolve })
-    if (early) mojang = await slowMojang(port + 3, () => came.then(() => sleep(late ? 8000 : 2000)), { atOnce: 8, most: 8800 })
+    if (early) mojang = await slowMojang(port + 3, () => came.then(() => sleep(late ? 8000 : 2000)), { atOnce: 16, most: 8800 })
     server = await startServer({ port, dir, logFile: serverLog, properties: own?.properties, source: mojang?.source })
     if (early) server.waitFor(joined, 600000).then(comes, () => {})
     else if (pack) await server.waitFor(READY, 60000)
@@ -156,7 +156,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       starting = false
       await client.joinByMenu(() => within(30000, () => !covered())).catch(e => log(`it could not join by its menu: ${e.message}`))
     }
-    gate = await startGate({ port: port + 1, to, latencyMs, mbit, open, losePacks: pack?.answer === 'broken', breaks: pack?.breaks })
+    gate = await startGate({ port: port + 1, to, latencyMs, mbit, open, losePacks: pack?.answer === 'broken', breaks: pack?.breaks && breaker(pack.breaks, packFor(version).sha1) })
     // 1.8.7 to 1.8.9 crash on their first server pack if this folder is missing (docs/dev/LEGACY_TEXTURES.md).
     const game = path.join(work, `client-${kind}`, 'game')
     if (others !== null) crowd = new Crowd({ count: others, port: port + 4, to, protocol: toProtocol(version), line: { latencyMs, mbit, road: gate.road }, log })
@@ -184,6 +184,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const picture = (name) => { display.shot(path.join(out, 'shots', name)); report.shots.push(name) }
     let questions = 0
     const loadedMs = []
+    const faults = []
     // Where in the client's log the last pack was loaded.
     let loadedAt = 0
     const loads = async (from, why) => {
@@ -229,7 +230,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       await sleep(1000)
       picture(`00-question-${questions}-answered.png`)
       if (pack.answer === 'no') return
-      if (pack.answer === 'broken') {
+      if (want.none || pack.answer === 'broken') {
         // Both tries. A game that says so asks then whether the player goes on: once, as the second fetch takes that away.
         await within(10000, () => gate.packs.length >= want.fetched)
         await sleep(1500)
@@ -238,7 +239,11 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
         return
       }
       // What follows is about the game with the pack, so not before it has it.
-      await loads(from, 'the client said yes and had not loaded the pack a minute later')
+      await loads(from, 'the client said yes and had not loaded the pack a minute later').catch((e) => {
+        // The scene then shows what a player is left with whose download broke off.
+        if (!pack.breaks && !pack.dead) throw e
+        faults.push(e.message)
+      })
       if (pack.breaks && pack.answer !== 'own') await afterAll()
       loadedMs.push(Date.now() - asked)
       await sleep(500)
@@ -300,8 +305,11 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     }
     await hears().finally(() => { report.joinedMs = Date.now() - began })
     if (pack) {
-      const wrong = []
+      const wrong = [...faults]
       if (gate.packs.length !== want.fetched) wrong.push(`the client fetched ${gate.packs.length} of Refract's packs, not ${want.fetched}`)
+      // Refract offers the one that broke off once more, and no other in its place. A game fetches those of one offer in an order of its own.
+      const names = gate.packs.map(name => name.startsWith(packFor(version)?.sha1) ? 'textures' : 'sounds').sort().join(', ')
+      if (want.packs && names !== [...want.packs].sort().join(', ')) wrong.push(`the client fetched ${names}`)
       const at = (line) => server.lines.findIndex(l => line.test(l))
       if (early && at(READY) >= 0 && at(READY) < at(joined)) wrong.push('the packs were ready before the client joined')
       if (client.lines.some(l => DROPPED.test(l))) wrong.push('the client dropped all packs, as it could not read one')
@@ -503,7 +511,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     report.checks.push({ name: 'newer blocks and items look as they should', ok: !wrong.length, error: wrong.join('; ') || null, notes: { places, most, lateMs } })
   }
   // The downloads this run has fail.
-  const broken = pack?.answer === 'broken' ? 2 : pack?.breaks ?? 0
+  const broken = pack?.answer === 'broken' ? 2 : pack?.dead ? 1 : pack?.breaks?.length ?? 0
   if (untouched) {
     const changes = player?.worldChanges ?? []
     const { kept: told, late } = withoutLateItems(withoutBroken(withoutUnread((client?.lines ?? []).slice(0, played), leaves), broken), version)
@@ -605,7 +613,7 @@ run(async () => {
   if (versions.length !== 1) throw new Error('several versions at once are for the scenarios together, each-other and pairs, and for one scene')
   // The hidden display has the slot's number, so two games on one machine have one each.
   const { backend: port, slot: number } = portsFor(values.slot)
-  if (values.pack && !ANSWERS.includes(values.pack)) throw new Error(`--pack is one of ${ANSWERS.join(', ')}`)
+  if (values.pack && !isAnswer(values.pack)) throw new Error(`--pack is one of ${ANSWERS.join(', ')}, or like sounds/textures+sounds`)
   const untouched = values.scenario.trim() === 'tour'
   if (!untouched && values.scenario.split(',').some(s => s.trim() === 'tour')) throw new Error('the tour goes alone: it is about a server with nothing set up')
   if (untouched && (values.settings || values.pack)) throw new Error('the tour takes no --settings and no --pack')

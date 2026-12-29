@@ -41,13 +41,12 @@ test('a vine that hangs on nothing lies under what is climbed, up to 1.12.2', ()
   assert.deepEqual(setAside([], [vine(3, {}, null)]).empty, [])
 })
 
-test('a rod that hangs down and was struck lies under icicles, from 1.19.4 on and up to where there are rods with wax', () => {
+test('a rod that hangs down and was struck lies under icicles, up to where there are rods with wax', () => {
   const rod = (id, powered, waterlogged = 'false', facing = 'down') => ({ ...carrier(id, 'LightningRodBlock', { facing, powered, waterlogged }), block: 'lightning_rod', wet: waterlogged === 'true' })
   const all = [rod(0, 'true', 'false', 'up'), rod(1, 'true', 'true'), rod(2, 'false', 'true'), rod(3, 'true'), rod(4, 'false')]
-  const set = (protocol, states = all) => setAside([], states, id => id + 100, protocol).empty.map(({ carrier: c, bits }) => [c.id, c.to, c.as, !!c.wet, bits])
-  const both = [[3, 4, 103, false, 'block/icicle_side'], [1, 2, 101, true, 'block/icicle_side']]
-  assert.deepEqual([set(762), set(772), set(761)], [both, both, []])
-  assert.deepEqual(set(773, [...all, { ...carrier(5, 'LightningRodBlock'), block: 'waxed_lightning_rod' }]), [])
+  const set = states => setAside([], states, id => id + 100).empty.map(({ carrier: c, bits }) => [c.id, c.to, c.as, !!c.wet, bits])
+  assert.deepEqual(set(all), [[3, 4, 103, false, 'block/icicle_side'], [1, 2, 101, true, 'block/icicle_side']])
+  assert.deepEqual(set([...all, { ...carrier(5, 'LightningRodBlock'), block: 'waxed_lightning_rod' }]), [])
 })
 
 test('a thin block hangs over another thin one, though the player bumps into it a little beside', () => {
