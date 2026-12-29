@@ -9,6 +9,7 @@
   {"up_to": "1.21.10", "from": "1.9", "what": "with the pack, a spear points in the direction the player's body faces even when they look elsewhere", "how": "measured"},
   {"up_to": "1.21.10", "from": "1.21.2", "what": "without the pack, you cannot see yourself charging a spear on foot", "how": "read in code"},
   {"up_to": "1.21.10", "from": "1.9", "what": "with the pack, your arm hangs too low in third person while you charge a spear on foot", "how": "measured"},
+  {"up_to": "1.21.10", "from": "1.9", "what": "with the pack, a rider's raised spear points a little too high in third person", "how": "its own game"},
   {"up_to": "1.21.10", "from": "1.9", "what": "the bar on a saddled nautilus does not show the two seconds between dashes", "how": "its own game"},
   {"up_to": "1.21.8", "from": "1.19", "what": "without the pack, shelves briefly flip down when clicked", "how": "measured"},
   {"up_to": "1.21.8", "from": "1.21.6", "what": "with the pack, a copper golem statue in water shows no cracks as you mine it", "how": "measured"},
