@@ -28,12 +28,13 @@
 ///
 /// What rides a display that rides nothing itself is where that is, and things made of many displays are one
 /// that carries the others. So they aren't riders for the client, and each has its own place. On anything else
-/// a display has to ride for the client too, as that moves by itself: its text is one line then, and a block a
+/// a display has to ride for the client too, as that moves by itself: its text is on a pile of things nobody sees then (`captions`), and a block a
 /// dropped one.
 module steps.s761_762.displays
 
 import step.{Ctx}
 import steps.s761_762.areas.{INTERACTION, area, cleared}
+import steps.s761_762.captions.{CLOUDS, all_shine, captions, uncaptioned}
 import steps.s761_762.display.{Form, Kind, MOST_DEEP, NORTH, Shown, Vec3, quarters}
 import steps.s761_762.heads.{on_head}
 import steps.s761_762.lines.{lines}
@@ -304,6 +305,7 @@ pub fn remove(ctx: mut Ctx<Store>, entity: i32) -> List<i32> ! Error {
         gone.extend(last.others.copy())
         if let id = last.dropped { gone.push(id) }
         gone.extend(cleared(mut ctx, mut last))
+        gone.extend(uncaptioned(mut last))
     }
     return gone
 }
@@ -325,6 +327,7 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
     if burns != shown.burns {
         shown.burns = burns
         for i in 0usize..shown.others.len() + 1usize { shines(mut ctx, shown.id(entity, i), burns) }
+        all_shine(mut ctx, shown)
     }
     if shown.kind == Kind.Text {
         try text(mut ctx, entity, mut shown, form == Form.Lines, changed)
@@ -373,8 +376,24 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
     }
 }
 
-// The same for text, which is `drawn` or not: a stand for each line.
-fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, drawn: bool, changed: bool) ! Error {
+// The same for text, which is `drawn` or not: a stand for each line, or what is over who carries it. 1.8 has nothing to lift that with, and has one line on the stand itself.
+fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed: bool) ! Error {
+    let rides = shown.vehicle != none and ctx.words.client >= CLOUDS
+    let drawn = wants and not rides
+    let before = shown.perch()
+    if rides {
+        if wants and (changed or shown.words.is_empty()) {
+            try ctx.r.work(parsing_work(shown.text))
+            shown.words = lines(shown.text, shown.width, false)
+        }
+        let all = if wants { shown.words.copy() } else { [] }
+        try captions(mut ctx, mut shown, all)
+    } else if not shown.words.is_empty() {
+        shown.words = []
+        let gone = uncaptioned(mut shown)
+        if not gone.is_empty() { destroy(mut ctx, gone) }
+    }
+    if shown.perch() != before { seats(mut ctx, entity, shown) }
     let had = shown.lines.len()
     let blank = had == 1usize and shown.lines[0] == ""
     var wanted: List<String> = [String()]
@@ -430,7 +449,7 @@ fn place(r: mut Reader) -> Vec3 ! Error {
 fn seats(ctx: mut Ctx<Store>, entity: i32, shown: Shown) {
     var on = List<i32>()
     if let id = shown.dropped { on.push(id) }
-    if let id = shown.perch() { on.push(id) }
+    on.extend(shown.perch())
     on.extend(shown.riders.copy())
     if shown.vehicle != none { if let displays = ctx.store.displays.carried.find(entity) { on.extend(displays.copy()) } }
     ride(mut ctx, entity, on)

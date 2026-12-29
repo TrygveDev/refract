@@ -1,0 +1,178 @@
+/// Text that rides a mob or a player, which is how plugins write over somebody's head, for a client before 1.19.4.
+///
+/// The server has a rider on top of who carries it. An older client has it at three quarters of their height, and the name of a stand there would be in the face of a player. Nobody can tell it how high up a
+/// rider is. But things can ride on things, and two that nobody sees or can hit lift what is on them:
+///
+/// - A potion cloud without a radius is half a block high, so it lifts by 0.375.
+/// - The fangs of an evoker, from 1.11 on, are 0.8 high and lift by 0.6. A game draws them once it is told that they bite, and it isn't.
+///
+/// A name is half a block above the top of who has it. That is a marker, which has no height, or a cloud. So the lines of a text ride on a pile of clouds, some by way of fangs, each where it is as near as can be to where 1.19.4 draws it.
+/// That is less than a tenth of a block off. Without the fangs there is room for a line in every three eighths of a block, and not in every quarter.
+///
+/// It is where it belongs over who stands or sneaks. Over who glides, swims or lies it is up to a third of a block too high, as a rider sinks less there than it does now.
+module steps.s761_762.captions
+
+import step.{Ctx}
+import steps.s761_762.display.{Caption, NAME_OVER, Rung, Shown}
+import steps.s761_762.stands.{cloud, destroy, line, put, ride, shines, stand}
+import steps.s761_762.store.{Store}
+import wire.{Uuid}
+
+/// The first client with potion clouds, 1.9, and the first with fangs, 1.11.
+pub const CLOUDS: i32 = 107
+const FANGS: i32 = 315
+
+/// 1.19.4's entity types (registry reports).
+const CLOUD: i32 = 1
+const EVOKER_FANGS: i32 = 32
+
+/// How far each of them lifts, which is three quarters of its height (`Entity.getPassengersRidingOffset`), and how high a cloud is.
+const CLOUD_LIFTS: f64 = 0.375
+const FANGS_LIFT: f64 = 0.6
+const CLOUD_HIGH: f64 = 0.5
+
+/// How much higher a rider of a player is now: 1.8 and not three quarters of that. It is as much for most mobs, and for the others it goes by the clouds a click area needs (`areas.lift`).
+const HIGHER: f64 = 0.45
+
+/// How near a line may come to the one below it. The dark behind a name is a quarter of a block high.
+const APART: f64 = 0.22
+/// More lines than this aren't shown, and more clouds than this never needed.
+const MOST: usize = 10
+const MOST_CLOUDS: i32 = 16
+
+// How high above the display's stand a name on `r` is, and how many things that takes besides the clouds below.
+fn up(r: Rung) -> f64 { return f64(r.clouds) * CLOUD_LIFTS + (if r.fangs { FANGS_LIFT } else { 0.0 }) + (if r.on_a_cloud { CLOUD_HIGH } else { 0.0 }) + NAME_OVER }
+fn costs(r: Rung) -> f64 { return (if r.fangs { 1.0 } else { 0.0 }) + (if r.on_a_cloud and not r.fangs { 0.0 } else { 1.0 }) }
+
+// Where each line goes that is to be `wanted` high, from the highest to the lowest: as near as can be, and none in another. Where two are as near it is the one that takes less.
+fn rungs(wanted: List<f64>, fangs: bool) -> List<Rung> {
+    var out = List<Rung>()
+    var free = f64.NEG_INFINITY
+    for i in 0usize..wanted.len() {
+        let to = wanted[wanted.len() - 1usize - i]
+        var best = Rung { clouds: MOST_CLOUDS }
+        var worst = f64.INFINITY
+        for clouds in 0..MOST_CLOUDS {
+            for (bites, on_a_cloud) in [(false, false), (false, true), (true, false), (true, true)] {
+                if bites and not fangs { continue }
+                let one = Rung { clouds: clouds, fangs: bites, on_a_cloud: on_a_cloud }
+                let far = (up(one) - to.max(free)).abs() + costs(one) * 0.01
+                if up(one) < free or far >= worst { continue }
+                best = one
+                worst = far
+            }
+        }
+        free = up(best) + APART
+        out.push(best)
+    }
+    out.reverse()
+    return out
+}
+
+/// Brings what the client has over who carries `shown` in line with `words`, its lines from the top. Empty ones aren't shown.
+pub fn captions(ctx: mut Ctx<Store>, shown: mut Shown, words: List<String>) ! Error {
+    let clouds = i32(match ctx.store.displays.root(shown) { some(id) => ctx.store.displays.lifts.get(id) ?? 1, none => 1 })
+    let rise = if clouds == 1 { HIGHER } else { f64(clouds) * CLOUD_LIFTS }
+    var its = List<String>()
+    var wanted = List<f64>()
+    for (i, one) in words.enumerate() {
+        if one == "" or its.len() == MOST { continue }
+        its.push(one.copy())
+        wanted.push(shown.line(i, words.len()).1 - shown.at.1 + NAME_OVER + rise)
+    }
+    let places = rungs(wanted, ctx.words.client >= FANGS)
+    if places == shown.captions.map(|c| c.rung) {
+        for i in 0usize..its.len() {
+            if shown.captions[i].words == its[i] { continue }
+            line(mut ctx, shown.captions[i].id, its[i], false)
+            shown.captions[i].words = its[i].copy()
+        }
+        return
+    }
+    let gone = uncaptioned(mut shown)
+    if not gone.is_empty() { destroy(mut ctx, gone) }
+    // The pile, and what is on each of its clouds. The first of these is what is on the display's own stand.
+    var high = 0
+    for one in places { high = high.max(one.clouds + (if one.on_a_cloud and not one.fangs { 1 } else { 0 })) }
+    var pile = List<i32>()
+    var on: List<List<i32>> = [[]]
+    for i in 0..high {
+        let name = places.position(|p| p.clouds == i and p.on_a_cloud and not p.fangs)
+        let id = try comes(mut ctx, mut shown, CLOUD)
+        cloud(mut ctx, id, if let which = name { its[which].copy() } else { String() }, shown.burns)
+        on[usize.wrap(i)].push(id)
+        pile.push(id)
+        on.push([])
+    }
+    for (i, one) in places.enumerate() {
+        let level = usize.wrap(one.clouds)
+        if one.on_a_cloud and not one.fangs {
+            shown.captions.push(Caption { id: pile[level], words: its[i].copy(), rung: one })
+            continue
+        }
+        var under: i32? = none
+        if one.fangs {
+            let id = try comes(mut ctx, mut shown, EVOKER_FANGS)
+            on[level].push(id)
+            under = some(id)
+        }
+        var id = 0
+        if one.on_a_cloud {
+            id = try comes(mut ctx, mut shown, CLOUD)
+            cloud(mut ctx, id, its[i], shown.burns)
+        } else {
+            id = ctx.store.displays.id()
+            try stand(mut ctx, id, uuid(shown), shown.at)
+            shown.pile.push(id)
+            line(mut ctx, id, its[i], true, shown.burns)
+        }
+        if let below = under { ride(mut ctx, below, [id]) } else { on[level].push(id) }
+        shown.captions.push(Caption { id: id, words: its[i].copy(), rung: one })
+    }
+    for (i, id) in pile.enumerate() { if not on[i + 1usize].is_empty() { ride(mut ctx, id, on[i + 1usize]) } }
+    shown.perched = on[0].copy()
+}
+
+/// Forgets what is over who carries `shown`. Returns the IDs the client still has.
+pub fn uncaptioned(shown: mut Shown) -> List<i32> {
+    let gone = shown.pile.copy()
+    shown.pile = []
+    shown.captions = []
+    shown.perched = []
+    return gone
+}
+
+/// Has all lines burn, or none of them.
+pub fn all_shine(ctx: mut Ctx<Store>, shown: Shown) { for one in shown.captions { shines(mut ctx, one.id, shown.burns) } }
+
+// The UUID of the next thing of the pile. The stands of a text that rides nothing have others (`displays.text`), as the client may still have those.
+fn uuid(shown: Shown) -> Uuid { return Uuid { most: shown.uuid.most ^ (-1 - i64.wrap(shown.pile.len())), least: ~shown.uuid.least } }
+
+// A new thing of the pile, of 1.19.4's type `kind`.
+fn comes(ctx: mut Ctx<Store>, shown: mut Shown, kind: i32) -> i32 ! Error {
+    let id = ctx.store.displays.id()
+    try put(mut ctx, id, uuid(shown), kind, shown.at)
+    shown.pile.push(id)
+    return id
+}
+
+@test
+fn every_line_is_near_where_it_belongs_and_none_in_another() {
+    for fangs in [true, false] {
+        for n in 1usize..7 {
+            // The lowest from the height of a stand's name up to a block and a half higher, a quarter of a block between two. Between the names of two stands with one cloud below the second there is nothing.
+            for step in 0..31 {
+                var wanted = List<f64>()
+                for i in 0usize..n { wanted.push(0.6 + f64(step) * 0.05 + f64.nearest(n - 1usize - i) * 0.25) }
+                let all = rungs(wanted, fangs)
+                for (i, one) in all.enumerate() {
+                    let off = up(one) - wanted[i]
+                    // With clouds alone they are farther apart the more there are.
+                    let most = (if wanted[n - 1usize] < 0.875 { 0.19 } else { 0.13 }) + (if fangs { 0.0 } else { f64.nearest(n - 1usize - i) * 0.125 })
+                    assert(off.abs() < most, "{fangs}, {i} of {n} from {wanted[n - 1usize]}: {off}")
+                    if i > 0usize { assert(up(all[i - 1usize]) - up(one) > 0.2199, "{fangs} {n} {step}") }
+                }
+            }
+        }
+    }
+}

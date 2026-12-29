@@ -18,6 +18,8 @@ const NAME: u8 = 2
 const NAME_SHOWS: u8 = 3
 const STACK: u8 = 8
 const STAND_FLAGS: u8 = 15
+/// `AreaEffectCloud`'s radius (1.19.3 jar).
+const RADIUS: u8 = 8
 const HEAD_POSE: u8 = 16
 pub const INVISIBLE: u8 = 0x20
 pub const GLOWING: u8 = 0x40
@@ -133,6 +135,31 @@ pub fn posture(ctx: mut Ctx<Store>, entity: i32, small: bool, pose: Vec3) {
     w.f32(f32.nearest(x))
     w.f32(f32.nearest(y))
     w.f32(f32.nearest(z))
+    w.u8(v120.END)
+    ctx.to_client("entity_metadata", w)
+}
+
+/// A potion cloud without a radius, which nobody sees, with a name that shows if there are `words`.
+pub fn cloud(ctx: mut Ctx<Store>, id: i32, words: String, burns: bool) {
+    var w = Writer.new()
+    w.varint(id)
+    w.u8(RADIUS)
+    w.varint(v120.S_FLOAT)
+    w.f32(0.0f32)
+    if words != "" {
+        if burns {
+            w.u8(FLAGS)
+            w.varint(v120.S_BYTE)
+            w.u8(INVISIBLE | BURNS)
+        }
+        w.u8(NAME)
+        w.varint(v120.S_OPTIONAL_COMPONENT)
+        w.present(true)
+        w.string(words, MAX_STRING)
+        w.u8(NAME_SHOWS)
+        w.varint(v120.S_BOOLEAN)
+        w.bool(true)
+    }
     w.u8(v120.END)
     ctx.to_client("entity_metadata", w)
 }
