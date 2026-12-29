@@ -1737,10 +1737,12 @@ impl Translator {
         let routes = self.routes.copy()
         let packets = routes.value.packs else return
         let joined = self.packs.joined(packets)
-        if joined.is_empty() { return }
+        let had = self.packs.had()
+        if had.is_empty() { return }
         // Behind the host's own, which it has looked at since.
         var settings = self.session.settings.value.copy()
         settings.joined.extend(joined)
+        settings.had = had
         self.configure(settings)
     }
 

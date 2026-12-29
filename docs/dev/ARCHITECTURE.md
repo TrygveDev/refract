@@ -588,6 +588,26 @@ Players can return a second after the restart, before the new process has that p
 The buffer also records where to find it and which server pack it replaces (address and SHA-1).
 `Packs.joined` uses that information to offer the combined pack in place of the server pack.
 
+### What a restart in place hands on
+
+Calcite hands on more than the connections: everything a plugin keeps for the session (`LIFETIME_SESSION`), its tasks, and the packs it serves. It does so when the server restarts in place and when it loads a plugin again.
+The next Refract can be another one, because an owner has put a newer file in the place of the older one. `engine/swap.calx` makes that safe:
+
+1. `build_mark` is made of the version and checksums of what the build carries: the packs and their looks, the sounds, and the pieces the packs are made from. Two builds with the same version have different marks when any of that differs.
+2. As the plugin is loaded, before it reads anything, it compares that with the mark of the one that kept the rest. If it is another one, or there is none, everything that was kept is thrown away and every pack is taken back. All goes on as after a stop.
+3. What a player has loaded is still known, by its SHA-1. The newer packs are offered to the ones who are there as soon as they are made. The sounds come when they join again, and up to 1.13.2 the textures too: such a game can [stand still for good](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours) when it takes a pack off in the world.
+
+What is kept needs a name in `NAMES` there, and `swap.test.js` fails without it. These are read by any Refract:
+
+| What | Why another one may read it |
+|---|---|
+| The packs a client has (`kept_packs`) | They go by their SHA-1, and the first byte says the format. |
+| How far the textures are (`textures_making`) | Only the number of the run is read, and all else begins anew. |
+| The numbers of the tasks | Calcite hands on the tasks too. |
+| Whether a player wants the pack on 1.8 | That is a word, and saved for good. |
+
+Versions up to 0.4.0 look at none of this. What we keep and serve has other names than theirs, so an owner who goes back finds nothing of ours either.
+
 Status requests use the announced protocol without constructing a chain; the server list's text is
 adapted on its own. A refusal at login gets a chain for that one text. For logins,
 Calcite checks the profile. The plugin adapts the hello, compression, success and

@@ -166,9 +166,9 @@ impl Job {
 }
 
 /// The name under which the server serves the pack with the sounds for clients of `protocol`, the first of those that share it. One that has a pack of
-/// the server's own in it has a dot and the mark of that one behind it.
+/// the server's own in it has a dot and the mark of that one behind it. Up to 0.4.0 it was `sounds.` (`swap`).
 pub fn name_for(protocol: i32) -> String {
-    return "sounds.{protocol}"
+    return "recordings.{protocol}"
 }
 
 /// Whether a game of `protocol` holds only one of a server's packs, so that the sounds have to share it.
@@ -1175,7 +1175,7 @@ impl Pretend {
     // Whether players on 1.20.2 get a pack that has all three in it.
     fn has_all(self, there: joining.Pretend) -> bool {
         let url = there.done[0].0.copy()
-        let path = self.serves.find("sounds.764.{mark_of(url)}") else return false
+        let path = self.serves.find("{name_for(764)}.{mark_of(url)}") else return false
         let (all, both) = (self.files[path].copy(), there.served(764, url))
         // Its files and its list both begin like those of the one without the sounds.
         let (first, second) = (own_of(both)!, own_of(all)!)

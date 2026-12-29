@@ -81,6 +81,8 @@ pub struct Settings {
     /// Not the operator's either: the packs the host has for this client that are made of the server's own and
     /// Refract's (`textures.joined`).
     pub joined: List<Joined> = []
+    /// Nor this: the packs the client had as the server restarted under it (`kept_packs.Packs.had`).
+    pub had: List<Joined> = []
     /// Nor this: the pack with the newer sounds, if the host has it for this client (`textures.sounds`).
     pub sounds: Served? = none
     /// Nor this: who the player is, once the server has let them in.

@@ -1079,7 +1079,8 @@ an empty one, and they are let in with the usual stand-ins. Who was let in for t
 | Joins while the packs are made, and it takes longer, or the server is too busy to say so within a second | In the world, as soon as theirs is there. After a yes the blocks around them, the items they have and the newer mobs in sight change (below). |
 | Joins on 1.8, where the chat tells of the pack | The message comes when the pack is there, and the offer after a yes |
 | Joins a server with a pack of its own, on 1.20.3 or newer, while the packs are made | As without one. The last to come lies on top, so the server's own goes out once more right behind it. The game has that one already and doesn't fetch it again, the player isn't asked, and the server hears nothing of it |
-| Joins a server with a pack of its own, on 1.20.2 or older | The first player of a version gets the server's pack at once, and in the world the one that the two are [made into](#one-pack-out-of-the-servers-and-ours), without a question. Everyone after them gets that at once |
+| Joins a server with a pack of its own, on 1.14 to 1.20.2 | The first player of a version gets the server's pack at once, and in the world the one that the two are [made into](#one-pack-out-of-the-servers-and-ours), without a question. Everyone after them gets that at once |
+| Joins a server with a pack of its own, on 1.13.2 or older | The first player of a version gets the server's pack at once, and the one of both the next time they join. Everyone after them gets that at once |
 
 **A pack that comes in the world.** What the game has by then was sent with the usual stand-ins, and would keep them. So once the game has the pack, Refract calls `connection_resend`
 ([Calcite #1517](https://github.com/ellipog/calcite/pull/1517), plugin API 1.16), and Calcite sends the chunks around the player and the items they have once more, the nearest chunks first, at most 64 a tick and at
@@ -1458,11 +1459,16 @@ the copy that 1.20.3 to 1.21.8 get of such a pack, which has none of Refract's o
 Only a plain zip is taken. One that is encrypted, in several parts or in the 64-bit form, or has no `pack.mcmeta` or two, goes out alone as it is.
 
 **When.** The first player of a version gets the server's pack alone and starts the work, and so does whoever comes before it is done. When the joined pack is served, `joining.calx` tells each of
-them on their own connection (`tell_later`), 64 at once and the next a second later, and the step offers it in the place of the one they have. These games ask no second question after a yes, unless a launcher told them their server
+them on their own connection (`tell_later`), 64 at once and the next a second later, and from 1.14 on the step offers it in the place of the one they have. These games ask no second question after a yes, unless a launcher told them their server
 at start, so it is fetched at once, the server hears nothing twice, and the blocks and items around the player are [sent once more](#how-it-works). Who said no hears nothing. A game that can't fetch it is
 offered the server's own again. Everyone after them gets both at once. What it was made of is kept in `textures/joined`: `known.txt` has the address of each such pack, and for each version
 the SHA-1 of the server's list and of the joined pack. At the next start the plugin [looks into the server's pack](#2-other-packs-refusals-and-failures) again and puts last time's joined one up if nothing has changed, before anybody has joined.
 If the server's pack has changed, the joined one is made again and the old one deleted.
+
+**Up to 1.13.2 no other pack comes in the world while the game has one on** (`TAKES_ONE` in `packs.calx`). Before it loads another, the game takes off the one it has, and a sound that begins in that moment finds no file. The library that plays the sounds can then stand still for good, and
+the game with it. *Seen* on 1.12.2: a player who was there through an update of Refract said yes to the newer pack, and the game stood still as it played the click of the button (runs 52499824123 and 52499823969). A third one went on (52499824275). A game that its launcher told the server at start asks that
+question, and one that joined from the list doesn't, but any sound can come at such a time. 1.8 to 1.13.2 come with the same sound library, by Mojang's lists of what each version needs, and 1.14 with another. So who has the server's own pack or that of an older Refract keeps it until they leave, with
+the usual stand-ins, and has the right one when they join again. A pack that the server itself sends goes to them as ever.
 
 **How.** `joining.calx` takes the server's pack in pieces, one a call, and never has a word for each of its files, which can be tens of thousands:
 

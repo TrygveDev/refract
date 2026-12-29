@@ -86,8 +86,9 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
 - **A pack of the server's own over 25 MB**, or over what the owner has set, 50 at most, goes to players on 1.20.2 and older without the newer textures. Why, and how smaller ones are joined, is in
   [LEGACY_TEXTURES](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours).
 - **The first player on 1.20.3 to 1.21.8 beside a server's own pack of an old format** plays that visit without the newer textures. Those games hold both packs, but
-  need a copy of the server's with a format they can read, and it is made when the first of them comes. Up to 1.20.2 they get it while they play. Begun on the
+  need a copy of the server's with a format they can read, and it is made when the first of them comes. On 1.14 to 1.20.2 they get it while they play, and up to 1.13.2 [the next time they join](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours). Begun on the
   branch `textures/copy-while-playing`.
+- **The first call that fetches the textures runs past 10 ms after a restart in place with 52 players**, once: 10.08 and 10.22 ms, and 10.03 ms with 0.4.0 (run 52499304221). It costs one of five faults, and the textures were ready 32 seconds later. *Measured.* Start: `plugin/textures.calx`.
 - **Cauldrons of lava and powder snow don't match the others** up to 1.12.2: the pack gives them today's sides, and the empty one and the one with water have that game's own. *Seen* on 1.10.2 and 1.11.2 (run 52277201871). The
   recipe could take the sides from the game's own cauldron there.
 - **Three items are lit a little differently in a slot** up to 1.16.5: `calibrated_sculk_sensor`, `shelf_mushroom` and `decorated_pot`.

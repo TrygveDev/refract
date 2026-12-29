@@ -27,6 +27,7 @@ gh run download <run id> -D out        # one folder per version
 | `budget` | With `tour`: a call of Refract that takes more milliseconds than this is a fault. Each report has the slowest call anyway (`profile`). |
 | `ref` | The branch, tag or commit to build Refract from. Empty means the branch the workflow runs on. |
 | `scenario` | `join`, `survival` or both, `tour` ([below](#the-tour)), `online-chat` or `online-chat-any` ([below](#on-a-server-in-online-mode)), `velocity` ([below](#between-two-servers-behind-velocity)), `restart` ([below](#through-a-restart)), or the path of a scene file on the workflow's branch, such as `tests/harness/scenes/textures.json`. |
+| `against` | For a scene with the step `update`: the number of the run of this workflow with the older build. A run with `ref=v0.4.0` has that release's. |
 | `scene` | A scene as JSON, played instead of the scenario. |
 | `together` | `true` to have all of `versions`, two to five, on one server and one machine, in place of the scenario ([below](#several-at-once)). |
 | `settings` | Refract's `config.toml`, with `\n` between lines. Empty means debug mode with the packet trace, and without `pack` also `newer_textures = false`, since nobody would answer the game's question then. In debug mode a chunk goes through the steps one by one, and without it in one piece, as on a server somebody plays on: `newer_textures_1_8 = true` with `pack=yes`, or `newer_textures = false` without, plays a scene that way. |
@@ -225,6 +226,18 @@ That takes [a game that keeps its pack](ARCHITECTURE.md#the-plugin). In a run a 
 1.18.2 on these machines, which draw without a graphics card and run two games at once. 1.18.2 answered after 32 seconds, and as Refract waits for 30 it lost its newer textures. 1.15.2 got only 1.1 blocks far
 in the time the others walk 5.
 
+## Through an update
+
+```sh
+gh workflow run real-client.yml -f ref=v0.4.0 -f versions=1.20.4 -f control=false     # gives a run with the older build
+gh workflow run real-client.yml -f versions=1.20.4,1.21.4,1.12.2 -f control=false -f scenario=tests/harness/scenes/update-from-older.json -f pack=sounds -f against=<that run>
+```
+
+The server begins with the older Refract, and the player sees newer blocks, boats and mobs. Then the owner puts this build in its place and restarts it with the player still there. They have to get the newer textures without an
+error, look at the same things again, and join once more. Up to 1.13.2 they have to keep the pack they have until they join again, and the run fails if the game loads anything before that. What the older one did wrong before that is in the report under `older` and doesn't count. With `pack=own` the server has a pack of its own too.
+To see an owner go back, build with `ref=v0.4.0` and give the newer run as `against`. Up to 1.13.2 that is red, as 0.4.0 does offer its pack in the world. A restart in place hands on all that a plugin keeps in memory and the packs it serves, so a
+stop and a start don't show what this does ([what a restart in place hands on](ARCHITECTURE.md#what-a-restart-in-place-hands-on)).
+
 ## Scenes
 
 The `evening-` scenes play what a player does on a first evening, and [EVENINGS](EVENINGS.md) has what was wrong in them.
@@ -285,6 +298,7 @@ where that is `0 -60 0`. The world is flat unless the scene says otherwise, and 
 | `{"film": "name", "part": [480, 270], "commands": ["setblock ...", 250]}` | Every picture the game draws while these server commands run, on one sheet, in order from the left and from the top. A long one goes on in another, `name 2`. A number is a wait in ms, and `part` how much around the middle of the screen is kept, in pixels. For what is wrong for one or two pictures only, which a `shot` never catches. `ms` in the notes says when each came. 200 at most. |
 | `{"record": "up the tower", "marks": "teleport_confirm"}`, `{"cut": 1}` | Films the screen while the next steps run, for what is over before a picture is taken: every picture the game draws, up to some 60 a second. `cut` ends the film and writes `film-up-the-tower-all.png`, 54 small pictures spread over all of it with their milliseconds. Each line of the server's log that fits `marks` gives a sheet more, with every picture from 250 ms before it to 1.6 s after. `max_fps` says how many the game may draw. With `"late": 200` the player gets a line of chat every 200 ms, and `late` in the notes says how many milliseconds each took to be in the game's log: what a crowded line does to everything else. |
 | `{"hears": "entity.sniffer.hurt"}` | Fails unless the game's log says within five seconds (`"within"`: milliseconds) that it played what the newest game plays for that sound, since the last step that could make one. With `"times": 1` it listens for a second more and fails if the sound came twice: a game that plays something by itself must not be told as well. A list of sounds is for one that older games have another recording for: any of them will do. `tests/harness/scenes/pack-sounds.json` with `pack=own` plays two sounds out of a server's pack. |
+| `{"update": 1}` | Puts this build in the place of the older one the server began with (`against`), restarts it in place as the owner's `restart` does on Linux, and waits until the new packs are made and the player who is still there has fetched the textures ([below](#through-an-update)). |
 | `{"expect": "block 2 -60 0 minecraft:air"}` | Asks the server `execute if ...` and fails if it says no. |
 
 ## What comes back

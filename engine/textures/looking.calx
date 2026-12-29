@@ -266,6 +266,13 @@ fn piece_file(piece: usize) -> String {
     return "{FOLDER}/{piece}.bin"
 }
 
+/// Every name under which something is remembered.
+pub fn all_names() -> List<String> {
+    var out: List<String> = [String(NOW), String(WORK)]
+    for job in 0usize..JOBS { out.push(answer_of(job)) }
+    return out
+}
+
 fn answer_of(job: usize) -> String {
     return "{NOW} {job}"
 }
