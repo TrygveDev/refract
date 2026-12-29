@@ -61,9 +61,9 @@ const CLICKS = [
   { item: 'glow_ink_sac', on: 'oak_sign[rotation=4]{front_text:{messages:["a","","",""]}}', becomes: 'oak_sign{front_text:{has_glowing_text:1b}}' },
   { item: 'red_dye', on: 'oak_sign[rotation=4]{front_text:{messages:["a","","",""]}}', becomes: 'oak_sign{front_text:{color:"red"}}' },
   { item: 'cherry_boat', on: 'grass_block', boat: true },
-  { item: 'cod_bucket', on: 'grass_block', above: 'water', pours: true },
-  // With the pack its bucket is a boat up to 1.16.5, which the game does no more with than move the arm.
+  // With the pack its bucket is a boat up to 1.16.5, which the game does no more with than move the arm. Water washes it away, so it goes before the fish.
   { item: 'powder_snow_bucket', on: 'stone', above: 'powder_snow' },
+  { item: 'cod_bucket', on: 'grass_block', above: 'water', pours: true },
   { item: 'raw_copper', on: null, other: true },
   { item: 'goat_horn', on: null },
   { item: 'spyglass', on: null }
