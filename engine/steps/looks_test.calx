@@ -4204,7 +4204,7 @@ fn model_of(coats: Coats, state: i32) -> i32 {
 
 @test
 fn a_light_block_has_a_mark_while_the_player_holds_one() ! Error {
-    for client in [404, 477, 498, 573, 578, 735, 736, 751, 754, 755] {
+    for client in [47, 477, 498, 573, 578, 735, 736, 751, 754, 755] {
         let coats = looks_for(client).coats
         let has = client >= 477 and client <= 754
         for state in LIGHTS.0..LIGHTS.0 + LIGHTS.1 { assert((coats.count(state) == 1) == has, "{client}: {state}") }
@@ -4279,6 +4279,59 @@ fn a_light_block_has_a_mark_while_the_player_holds_one() ! Error {
             gone.extend(rig.names())
         }
         assert(gone.contains("spawn_entity"), "{client}: {gone}")
+    }
+}
+
+// Whether a stand is told to wear what shows model `number`, in the packets `got` of a client that goes by how worn an item is. How many stands came, and how many went.
+fn stood_in(client: i32, got: List<(String, List<u8>)>, number: i32) -> (bool, usize, usize) {
+    var w = Writer.new()
+    if client < 393 {
+        w.u8(1)
+        w.i16(i16.wrap(number))
+    } else { w.i32(number) }
+    let says = "{if client < 393 { String() } else { hex_text("Damage") }}{to_hex(w.into_bytes())}"
+    let came = got.filter(|p| p.0.starts_with("spawn_entity")).len()
+    return (got.any(|p| p.0 == "entity_equipment" and to_hex(p.1).contains(says)), came, got.filter(|p| p.0 == "entity_destroy").len())
+}
+
+@test
+fn before_1_14_a_stand_has_the_mark_of_a_light_block() ! Error {
+    for client in [107, 110, 210, 316, 340, 393, 404] {
+        let coats = looks_for(client).coats
+        for state in LIGHTS.0..LIGHTS.0 + LIGHTS.1 { assert(coats.count(state) == 1 and coats.lies(state) == none, "{client}: {state}") }
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        _ = rig.answer(LOADED)
+        var at = Writer.new()
+        for v in [2.5, 70.0, 1.5] { at.f64(v) }
+        at.u8(1)
+        _ = rig.does("position", at)
+        // In water it is the same one, as a stand leaves no bubbles.
+        let (dry, wet) = (LIGHTS.0 + 15, LIGHTS.0 + 14)
+        assert(model_of(coats, dry) == model_of(coats, wet) and model_of(coats, dry) != model_of(coats, dry + 2), "{client}")
+        assert(stood_in(client, try laid_with(mut rig, dry), model_of(coats, dry)) == (false, 0usize, 0usize), "{client}")
+        var one = Writer.new()
+        one.varint(0)
+        one.varint(0)
+        one.i16(36)
+        one.varint(1)
+        one.varint(LIGHT)
+        one.raw([0, 0])
+        _ = rig.server("set_slot", one)
+        assert(stood_in(client, try told_since(mut rig), model_of(coats, dry)) == (false, 0usize, 0usize), "{client}")
+        var mode = Writer.new()
+        mode.u8(3)
+        mode.f32(1.0)
+        _ = rig.server("game_state_change", mode)
+        assert(stood_in(client, try told_since(mut rig), model_of(coats, dry)) == (true, 1usize, 0usize), "{client}")
+        // Another brightness is shown by the same.
+        assert(stood_in(client, try laid_with(mut rig, dry + 2), model_of(coats, dry + 2)) == (true, 0usize, 0usize), "{client}: another")
+        _ = rig.takes(1)
+        assert(stood_in(client, try told_since(mut rig), 0).2 == 1usize, "{client}: still there")
+        _ = rig.takes(0)
+        assert(stood_in(client, try told_since(mut rig), model_of(coats, dry + 2)) == (true, 1usize, 0usize), "{client}: not there again")
+        assert(not rig.out.wakes, "{client}")
     }
 }
 

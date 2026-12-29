@@ -4,6 +4,8 @@
 /// A game before 1.17 has no such block and no such picture. One from 1.14 on draws a snowball as whatever item it carries, and turned to the player. So with the pack it gets one without weight in the middle of each
 /// light block, with an item that looks like the picture (tools/textures/marks.js). They are coats to `laid`, which has them only while the player holds a light block.
 ///
+/// Before 1.14 a snowball is always a snowball. There an armor stand has the picture twice, one across the other, as it has any other coat.
+///
 /// In water a snowball leaves bubbles in every tick. A game has none of what is in no chunk go on, nor what rides that. So one in water rides something that is far outside the world, and stays where it is without
 /// another tick (`ClientLevel.tickNonPassenger` and `tickPassenger`, 1.14.4 and 1.16.5 jars). It has to have had two ticks before that: from 1.15 on a game draws none younger than that near the player
 /// (`ThrownItemRenderer`, 1.16.5 jar).
@@ -11,8 +13,9 @@ module steps.s777_778.marks
 
 import wire.{MAX_STRING, Writer}
 
-/// The first and the last client that gets them (`MARKED` in tools/textures/marks.js).
-pub const MARKED: (i32, i32) = (477, 754)
+/// The first and the last client that gets them, and the first that gets them as snowballs (`MARKED` and `SNOWBALLS` in tools/textures/marks.js).
+pub const MARKED: (i32, i32) = (107, 754)
+pub const SNOWBALLS: i32 = 477
 
 /// The light block as an item of 26.4.1.
 pub const LIGHT: i32 = 595

@@ -101,7 +101,7 @@
   {"up_to": "1.16.5", "from": "1.16.2", "what": "a spyglass cannot zoom if you turn off \"FOV Effects\"", "how": "read in code"},
   {"up_to": "1.16.5", "from": "1.9", "what": "with the pack, you sink into powder snow even in leather boots", "how": "measured"},
   {"up_to": "1.16.5", "from": "1.14", "what": "without the pack, icicles, dripstone and sulfur spikes look like walls", "how": "measured"},
-  {"up_to": "1.16.5", "from": "1.14", "what": "you cannot aim at light blocks. With the pack, you see them while you hold one in creative", "how": "measured"},
+  {"up_to": "1.16.5", "from": "1.9", "what": "you cannot aim at light blocks. With the pack, you see them while you hold one in creative", "how": "measured"},
   {"up_to": "1.16.1", "from": "1.16", "what": "without the pack, copper chains look like iron ones, and horizontal chains hang", "how": "its own game"},
   {"up_to": "1.16.1", "from": "1.16", "what": "signs open blank when you edit them again. Closing a blank sign erases its text", "how": "its own game"},
   {"up_to": "1.16.1", "what": "newer biomes and biomes from server data packs use the music, ambient sounds and colors of a biome your game knows", "how": "read in code"},
@@ -125,7 +125,7 @@
   {"up_to": "1.13.2", "what": "scaffolding works like a ladder. Walk against it to climb and sneak to avoid sliding down from the top", "how": "measured"},
   {"up_to": "1.13.2", "what": "you can climb weeping and twisting vines only against a wall. With the pack, the same applies to cave vines", "how": "measured"},
   {"up_to": "1.13.2", "what": "soul torches and soul lanterns give off as much light as regular ones", "how": "read in code"},
-  {"up_to": "1.13.2", "what": "light blocks stay invisible while you hold one", "how": "read in code"},
+  {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, the picture of a light block you see while holding one is two crossed ones that don't turn toward you", "how": "measured"},
   {"up_to": "1.12.2", "from": "1.9", "readme": "Beyond 32 blocks, some newer blocks look like similar older ones."},
   {"up_to": "1.12.2", "from": "1.9", "what": "with the pack, some newer blocks look like older ones from 32 blocks away, or closer if there are many nearby", "how": "measured"},
   {"up_to": "1.12.2", "from": "1.9", "what": "with the pack, mossy cobblestone walls have no moss from 32 blocks away, or closer if there are many newer blocks nearby", "how": "measured"},
@@ -167,5 +167,6 @@
   {"up_to": "1.8.9", "what": "the line below a mannequin's name is missing", "how": "its own game"},
   {"up_to": "1.8.9", "what": "an invisible click area from a plugin cannot be clicked while it rides a mob or a player", "how": "measured"},
   {"up_to": "1.8.9", "what": "a wind charge looks like a snowball and you cannot hit it away", "how": "measured"},
+  {"up_to": "1.8.9", "what": "light blocks stay invisible while you hold one", "how": "read in code"},
   {"up_to": "1.8.9", "what": "press jump twice in the air to open your elytra. Turns lag a little and hitting a wall hurts more on a slow connection", "how": "measured"}
 ]

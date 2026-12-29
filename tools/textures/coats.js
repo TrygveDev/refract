@@ -685,7 +685,7 @@ function bright (files, part) {
 const hingeOf = (newest, part) => ours(part) ? newest.json(`models/${part.model}.json`).hinge : undefined
 
 function dress (files, part) {
-  if (isMark(part)) return [[dressMark(files, part), part.wet ? MARK + 1 : MARK]]
+  if (isMark(part)) return [[dressMark(files, part, onHead(files).display?.head), part.wet ? MARK + 1 : MARK]]
   const out = []
   const { newest } = files
   const { shaded, lit = [] } = (files.protocol >= DISPLAYS && !ours(part) && bright(files, part)) || {}

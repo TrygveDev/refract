@@ -55,8 +55,11 @@ const PACKETS = /^(spawn_entity(_living)?|entity_destroy|entity_metadata|entity_
 /** The number of the model a stack shows over a block, NaN for any other stack. */
 export const numbered = value => Number(/\b141\d{5}\b/.exec(JSON.stringify(value, (_k, v) => typeof v === 'bigint' ? String(v) : v))?.[0])
 
-/** The same for one of the items `wears`, by the IDs the client has for them, whose wear says which model it has. */
-function worn ({ item }, wears) {
+/** The IDs a client before 1.14 has for the items `wears` of `shownOn`, whose wear says which model they have. Before 1.13 the tables have an item's number and its damage as one. */
+export const wornBy = (protocol, wears) => wears.map(id => below(protocol, 'item')[id]).map(id => protocol < 393 ? id >> 4 : id)
+
+/** The same as `numbered` for one of those. */
+export function worn ({ item }, wears) {
   const at = wears.indexOf(item?.itemId ?? item?.blockId)
   const wear = item?.itemDamage || item?.nbtData?.value?.Damage?.value
   return at < 0 || !item.nbtData?.value?.Unbreakable?.value ? undefined : FIRST + at * MOST_USES + wear - 1
@@ -102,8 +105,7 @@ export default {
     const own = below(protocol)
     // Up to 1.12.2 the number of a head says that it is on the floor, and nothing else of it. The tables don't have that (`state` in engine/steps/s340_393/chunk.calx).
     const numberOf = id => protocol < 393 && /_(head|skull)\[(?!.*facing)/.test(stateText(id)) ? own[id] | 1 : own[id]
-    // Before 1.13 the tables have an item's number and its damage as one.
-    const goesAs = wears.map(id => below(protocol, 'item')[id]).map(id => protocol < 393 ? id >> 4 : id)
+    const goesAs = wornBy(protocol, wears)
     // Some go as another block than the mappings say, such as a sulfur spike as a sandstone wall. A stand-in that lends itself to another block is shown as a state just like it.
     const usual = new Map([...sentAs(protocol), ...looks, ...real])
     const places = {

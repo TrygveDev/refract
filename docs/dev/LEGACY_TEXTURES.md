@@ -424,10 +424,17 @@ as whatever item it carries, and turned to the player. So with the pack there is
 - **Up to 20 blocks away.** The newest game picks places around the player by chance, the more the nearer, and shows a mark for four seconds. Up to 14 blocks off nearly every block has one, at 20 about every second and at 32 none.
 - **As large and as bright as there.** A snowball draws its item half as large, and with three quarters of the light, as it takes a side that faces the player for one that looks sideways. So the picture leans in its model, which the game takes for a side that looks up, and is turned back up as it is drawn (`MARK_MODEL`).
   It turns with the player's view. So who looks up by 45 degrees sees it with eight tenths of the light, and at 60 with seven tenths. From 60 degrees down to 30 up it has all, or nearly.
-- **In water it rides something far outside the world.** A snowball in water leaves bubbles in every tick. A game has none of what is in no chunk go on, nor of what rides that, and draws it where it was. It rides from its sixth tick on, since 1.15 and later draw none that is younger than two near the player.
+- **In water a snowball rides something far outside the world.** One in water leaves bubbles in every tick. A game has none of what is in no chunk go on, nor of what rides that, and draws it where it was. It rides from its sixth tick on, since 1.15 and later draw none that is younger than two near the player.
 - **Who aims at one hits what is behind it.** The newest game lets a player aim at light blocks as long as they hold one, and draws a frame around them. For an older one there is air.
 
-Not up to 1.13.2, where a snowball is always a snowball.
+Up to 1.13.2 a snowball is always a snowball, and nothing else that is turned to the player has a look for each brightness. So from 1.9 on an armor stand shows the picture, as it shows the coats of other blocks. It doesn't turn, and has it twice, one across the other as a flower is
+(`crossedMark`): to turn each one with the player would take a packet for every mark at every step. From straight above only the two edges show.
+
+- **As large and as bright as in the newest game.** These games give what a stand wears less light by where a side looks, and 0.74 of it to one that looks north or south. They also make the way a side looks longer when they draw it smaller that way (`GL_RESCALE_NORMAL`, 1.9.4 and 1.12.2 jars). So both pictures
+  lie nearly flat in the model, which draws them half as large that way as along their height.
+- **Each takes one of the 512 stands** there are for blocks near the player, for as long as the player holds a light block.
+
+Not on 1.8 yet.
 
 ### 1.8 to 1.12.2
 

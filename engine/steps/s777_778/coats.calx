@@ -7,7 +7,7 @@ import alike
 import nbt.tag.{Form, write}
 import step.{Ctx}
 import steps.s777_778.laid.{DISPLAYS, Laid, Place, RINGS, Said}
-import steps.s777_778.marks.{IN_WATER}
+import steps.s777_778.marks.{IN_WATER, SNOWBALLS}
 import steps.s777_778.obstacles.{lean}
 import steps.s777_778.plates.{carrier, standing}
 import steps.s777_778.store.{Store}
@@ -455,7 +455,7 @@ fn tell_of_stands(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
                 for by in [to.0 - from.0, to.1 - from.1, to.2 - from.2] { w.i16(i16.wrap(i32.saturate((by * STEPS + 0.5).floor()))) }
                 ctx.to_client_alike(MOVED, "rel_entity_move", w, [alike.number(0usize), alike.shorts(ID + 1), alike.NONE])
             },
-            Said.Shows(id, at, item, model, _, _) if model.mark > 0 => {
+            Said.Shows(id, at, item, model, _, _) if is_thrown(ctx, model) => {
                 thrown(mut w, id, (f64(at.x) + 0.5, f64(at.y) + 0.5, f64(at.z) + 0.5))
                 ctx.to_client_alike(THROWN_IN, "spawn_entity", w, [alike.thrown(0usize), alike.half(ID + 8), alike.doubles(ID + 16 + 1)])
                 w.clear()
@@ -465,7 +465,7 @@ fn tell_of_stands(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
                     ctx.come_back()
                 }
             },
-            Said.Wears(id, item, model, _) if model.mark > 0 => try pictured(mut ctx, mut w, id, item, model),
+            Said.Wears(id, item, model, _) if is_thrown(ctx, model) => try pictured(mut ctx, mut w, id, item, model),
             Said.Shows(id, at, item, model, way, leans) => {
                 let (place, by, up) = (beside(at, model.side), aside(way), feet(ctx.words.client, model.side))
                 let (dx, dz) = lean(at.x, at.z, f64(leans) / 8.0)
@@ -609,6 +609,9 @@ pub fn ride(ctx: mut Ctx<Store>) {
     }
     if ctx.store.coats.marks.waits() { ctx.come_back() }
 }
+
+// Whether a snowball shows `model`.
+fn is_thrown(ctx: Ctx<Store>, model: Model) -> bool { return model.mark > 0 and ctx.words.client >= SNOWBALLS }
 
 // `spawn_entity` of a snowball, written to `w`.
 fn thrown(w: mut Writer, id: i32, at: Place) { arrival(mut w, id, SNOWBALL, at, 0) }
