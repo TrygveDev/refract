@@ -2810,6 +2810,72 @@ fn the_players_own_spear_points_forward_while_they_charge() ! Error {
     }
 }
 
+const WOLF_ARMOR: i32 = 1027
+const HORSE_ARMOR: i32 = 1432
+const FUNGUS_ON_A_STICK: i32 = 995
+const CUBE_BUCKET: i32 = 1164
+const BUCKET: i32 = 1151
+const OAK_BOAT: i32 = 998
+
+// Up to 1.20.4 no stack can say that it wears out. Wolf armor goes as something that does and that does nothing by itself, from 1.16 on. On a mount that would steer a strider, so there it is the armor of a horse.
+@test
+fn wolf_armor_shows_how_worn_it_is_but_on_no_mount() ! Error {
+    for client in [573, 735, 754, 757, 762, 765] {
+        let plain = below(client, Registry.Item)
+        for answer in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(answer).is_empty())
+            let wears = client >= 735 and answer == LOADED
+            // Of its 64 uses 32 are gone, and of the 100 of a fungus on a stick 50 are.
+            let (rests, back) = try there_and_back(mut rig, WOLF_ARMOR, "01000320")
+            let hex = to_hex(rests)
+            assert((try item_in(rests, client)) == plain[usize.wrap(if wears { FUNGUS_ON_A_STICK } else { HORSE_ARMOR })], "{client}, {answer}: {hex}")
+            if wears { assert(hex.contains("{hex_text("Damage")}00000032"), "{client}: {hex}") }
+            assert(back == untouched(WOLF_ARMOR, "0100030120"), "{client}, {answer}: {back}")
+            for rides in [true, false] {
+                rig.out = Output.new()
+                var sits = Writer.new()
+                sits.varint(5)
+                sits.varint(if rides { 1 } else { 0 })
+                if rides { sits.varint(1) }
+                _ = rig.server("set_passengers", sits)
+                assert(rig.out.problems.is_empty(), "{client}: {rig.out.problems}")
+                let stack = at_hand(rig) else {
+                    assert(not wears, "{client}: it stays a fungus on a stick")
+                    continue
+                }
+                assert(wears and (try item_in(from_hex(stack), client)) == plain[usize.wrap(if rides { HORSE_ARMOR } else { FUNGUS_ON_A_STICK })], "{client}, {rides}: {stack}")
+                assert(rides or stack == hex, "{client}: {stack}, and was {hex}")
+                var given = Writer.new()
+                given.i16(i16.wrap(HELD))
+                given.raw(from_hex(stack))
+                rig.out = Output.new()
+                _ = rig.t.serverbound(id_of(client, Bound.Serverbound, "set_creative_slot"), given.into_bytes(), mut rig.out)
+                assert(rig.out.problems.is_empty() and to_hex(rig.out.body(rig.out.to_server[0])) == untouched(WOLF_ARMOR, "0100030120"), "{client}, {rides}: {stack}")
+            }
+        }
+    }
+}
+
+// An empty bucket takes up water, sixteen go in a slot, and a click with it moves no arm. A boat has none of that.
+@test
+fn a_bucket_with_a_sulfur_cube_is_a_boat_with_the_pack() ! Error {
+    for client in [477, 735, 762, 765, 766, 769, 773, 775] {
+        let plain = below(client, Registry.Item)
+        for answer in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(answer).is_empty())
+            let (stack, back) = try there_and_back(mut rig, CUBE_BUCKET)
+            assert((try item_in(stack, client)) == plain[usize.wrap(if answer == LOADED { OAK_BOAT } else { BUCKET })], "{client}, {answer}: {to_hex(stack)}")
+            assert(back == untouched(CUBE_BUCKET), "{client}, {answer}: {back}")
+        }
+    }
+}
+
 // How a stack of 1.21.2 to 1.21.10 says that it is held up like a shield, for an hour.
 const HELD_UP: str = "4561000003"
 
