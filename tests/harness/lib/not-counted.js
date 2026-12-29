@@ -74,7 +74,7 @@ export function listOf (all) {
     'The list updates automatically when a better match becomes possible. We do not score how close a stand-in comes.',
     'A copper golem statue, for example, could be closer without ever matching exactly.', '',
     '**What still counts as missing?** Anything we could fix, even if it is hard, too costly, a deliberate choice or still untried. If in doubt, we count it as missing.', '',
-    '- A solid block you can walk through, a block that stops you when it should not, or one that breaks too soon. A shelf mushroom on 26.2 is one example. Other blocks could fix that part even if the shape still differs.',
+    '- A solid block you can walk through, a block that stops you when it should not, or one that breaks too soon. A pale moss carpet on 1.21.1 is one example. Other blocks could fix that part even if the shape still differs.',
     '- Wildflowers on 1.21.4. Pink petals have the right outline. A display could hide them, but a field would need hundreds of displays and you would only see them up close.',
     '- A spear on 1.21.10. Raising it on foot would slow you to a fifth of your walking speed, as using any item does in this version. The game could show a raised spear on horseback.',
     '- Missing music discs. Adding them would make it take longer to join.', '',

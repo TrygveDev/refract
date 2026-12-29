@@ -41,7 +41,7 @@ const LAST_ACTION: i32 = 8
 /// The start of a dig is also watched, for a fire being put out (`clientbound.BlockChange`), and
 /// both ends of one for a client that then changes the blocks around by itself (`Look.turns`): it takes
 /// a block away at the start if that breaks it, and else when it is done. So is throwing something out of the
-/// hand (`hand`).
+/// hand (`hand`), and a hit that breaks the block for the server alone (`Obstacles.soft`).
 pub struct PlayerAction {}
 
 impl Handler<Store> for PlayerAction {
@@ -54,6 +54,7 @@ impl Handler<Store> for PlayerAction {
         let at = try ctx.r.position(ctx.from)
         if action == START_DESTROY_BLOCK {
             ctx.store.punch(at)
+            if ctx.store.digs { if let state = ctx.store.obstacles.soft(at) { ctx.breaks(at, state) } }
         } else if (action == DROP_ALL_ITEMS or action == DROP_ITEM) and ctx.store.hand.wanted {
             ctx.store.hand.toss(action == DROP_ALL_ITEMS)
         }

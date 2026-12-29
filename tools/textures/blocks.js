@@ -4,7 +4,7 @@ import { stateOf } from './data.js'
 import { apartBy, colorOf, nearest } from './far.js'
 import { fewer, least } from './fewer.js'
 import { bare, lastOf, lit, resolve, text, tint } from './files.js'
-import { OWN, match, prepare } from './match.js'
+import { OWN, hung, match, prepare } from './match.js'
 import { FLAT, joined, oldCarriers, partsOfLine, readLine, said as told, toldOf, upright } from './old.js'
 import { applies, drawer, drawings, halved, holed, locks, still, texture } from './states.js'
 import { COLORS, tintOf } from './tint.js'
@@ -53,7 +53,7 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   const seen = l => l.shape.shape !== 'none' || l.is.outline.length || now(l)?.block !== 'air'
   const answer = () => {
     for (const [b, looks] of whole) if (looks.some(seen)) b.looks = looks.filter(seen)
-    const found = match(missing, lend, now, protocol)
+    const found = hung(match(missing, lend, now, protocol), lend, now, protocol)
     for (const [b, looks] of whole) b.looks = looks
     pairUp(found.shown, lend, newest.jar, client.jar)
     return { ...found, spare: usable, empty, states, missing, pairs: pairs(found, down, up), without }

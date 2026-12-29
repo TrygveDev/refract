@@ -301,6 +301,10 @@ impl<S> Ctx<S> {
         self.effects.push(Effect.AskBlock(at))
     }
 
+    /// Tells the engine that the server breaks the block at `at`, a `state` of the server's, with the hit that begins there now. Unless the client is as quick it gets the block's end from the engine
+    /// (`dig_speed.DigSpeeds.follow`), as the server leaves that to the digger's own game.
+    pub fn breaks(mut self, at: Position, state: i32) { self.effects.push(Effect.Breaks(at, state)) }
+
     /// Asks the host for what it remembers about this player (`remember`). The answer comes later, as a
     /// `custom_payload` of the server's on the channel `MEMORY` with one string: what was remembered, nothing
     /// if nothing was, or `NO_MEMORY` if the host can't remember. A host without players never answers, and a busy
