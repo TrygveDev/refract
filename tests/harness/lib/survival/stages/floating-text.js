@@ -20,6 +20,9 @@ const SEEN = 0.625
 export const HIGHER = 0.32
 /** How far a line over somebody may be off. 1.9 and 1.10 have no fangs, and room for a line in every three eighths of a block. */
 const offBy = protocol => protocol < 315 ? 0.26 : 0.14
+/** The first client whose names can have a font, by which the pack gives a text its own size, box and shadow (engine/steps/s761_762/printed.calx). All sizes stand on one line, so the middle of a larger one is higher: by this for each time the usual size. */
+const FONTS = 735
+const HIGHER_BY_SIZE = 0.075
 
 /** The words of a name: a component as JSON or NBT, or a plain string with `§` codes. */
 export function words (name) {
@@ -32,6 +35,28 @@ export function words (name) {
   const value = v => v && typeof v === 'object' && 'type' in v && 'value' in v ? value(v.value) : v
   const m = value(name)
   return typeof m === 'object' ? (value(m.text ?? m['']) ?? '') + (value(m.extra) ?? []).map(e => words(value(e))).join('') : String(m)
+}
+
+/** What a name says that may be written in the pack's fonts: its `text` without the letters that only lead or are a box, how many times the usual `size` it has, and whether it has a `box` of its own and a `shadow`. */
+export function printed (name) {
+  const runs = []
+  const walk = (part, font) => {
+    if (typeof part === 'string') return runs.push([font, part])
+    if (Array.isArray(part)) return part.forEach((one, i) => walk(one, i ? part[0].font ?? font : font))
+    runs.push([part.font ?? font, part.text ?? ''])
+    for (const one of part.extra ?? []) walk(one, part.font ?? font)
+  }
+  let parsed
+  try { parsed = JSON.parse(name) } catch {}
+  if (!parsed || typeof parsed !== 'object' || !name.includes('refract:')) return { text: words(name), size: 1, box: false, shadow: false }
+  walk(parsed)
+  const of = prefix => runs.filter(([font]) => font?.startsWith(prefix))
+  return {
+    text: runs.filter(([font]) => font !== 'refract:text' && !font?.startsWith('refract:shadow_')).map(([, text]) => text.replace(/[\ue000-\uf8ff]/g, '')).join(''),
+    size: Number(of('refract:text_')[0]?.[0].slice('refract:text_'.length) ?? 8) / 8,
+    box: of('refract:text').some(([font, text]) => font === 'refract:text' && /[\ue100-\uf8ff]/.test(text)),
+    shadow: of('refract:shadow_').length > 0
+  }
 }
 
 /** Whether a name says `line` in the middle of spaces, which make each line as wide as the widest. The ends are alike but for one that is left over. */
@@ -57,20 +82,27 @@ export default {
     const heard = listen(client)
     const [x, y, z] = [HOME.x + 0.5, -57, HOME.z + 3.5]
     const mine = '@e[type=text_display,limit=1]'
+    const fonts = Boolean(ctx.options.packs) && protocol >= FONTS
     /** The data spells the stand `ArmorStand`, `armorstand` or `armor_stand`.
      *  The lines the client shows near `x z`, from the top, with how high the middle of each is. */
     const shown = () => Object.values(client.bot.entities)
       .filter(e => /^armor_?stand$/i.test(e.name) && Math.hypot(e.position.x - x, e.position.z - z) < 1.5)
-      .map(e => ({ text: words(nameOf(client, e.id).name), always: nameOf(client, e.id).always, hidden: Boolean(e.metadata?.[0] & 0x20), at: e.position.y - client.lift + NAME }))
+      .map(e => {
+        const { name, always } = nameOf(client, e.id)
+        const print = printed(name)
+        return { ...print, always, hidden: Boolean(e.metadata?.[0] & 0x20), at: e.position.y - client.lift + NAME + HIGHER_BY_SIZE * (print.size - 1) }
+      })
       .sort((a, b) => b.at - a.at)
-    const expect = async (what, lines, bottom) => {
+    // Without the pack, and before 1.16, a text of another `size` has letters of the usual one, and neither a `box` of its own nor a `shadow`.
+    const expect = async (what, lines, bottom, { size = 1, box = false, shadow = false } = {}) => {
+      if (!fonts) [size, box, shadow] = [1, false, false]
       const right = () => {
         const now = shown()
-        return now.length === lines.length && now.every((l, i) => amid(l.text, lines[i]) && l.always && l.hidden &&
-          (bottom === null || Math.abs(l.at - (bottom + LETTERS + (lines.length - 1 - i) * SPACING)) < NEAR))
+        return now.length === lines.length && now.every((l, i) => amid(l.text, lines[i]) && l.always && l.hidden && l.size === size && l.box === box && l.shadow === shadow &&
+          (bottom === null || Math.abs(l.at - (bottom + (LETTERS + (lines.length - 1 - i) * SPACING) * size)) < NEAR))
       }
       if (!await ctx.until(right, 1500)) {
-        ctx.problem(`${what}: the client shows ${JSON.stringify(shown())}, and should show ${JSON.stringify(lines)}${bottom === null ? '' : ` with the last line ${LETTERS} above ${bottom}`}`,
+        ctx.problem(`${what}: the client shows ${JSON.stringify(shown())}, and should show ${JSON.stringify(lines)}${bottom === null ? '' : ` ${size} times as large, with the last line ${LETTERS * size} above ${bottom}`}${box ? ', a box of its own' : ''}${shadow ? ', a shadow' : ''}`,
           ctx.packets(/entity|passengers/))
       }
     }
@@ -81,14 +113,15 @@ export default {
         const { name, always } = nameOf(client, e.id)
         if (!name || !always || !words(name) || !on.has(e.id)) return []
         const cloud = under(e.id) in LIFTS
-        return [{ text: words(name), at: lift(e.id) + (cloud ? CLOUD_NAME : NAME), seen: !cloud || Object.values(e.metadata).includes(SEEN) }]
+        const { text, size } = printed(name)
+        return [{ text, size, at: lift(e.id) + (cloud ? CLOUD_NAME : NAME) + HIGHER_BY_SIZE * (size - 1), seen: !cloud || Object.values(e.metadata).includes(SEEN) }]
       }).sort((a, b) => b.at - a.at)
     }
-    const over = async (what, lines) => {
+    const over = async (what, lines, size = 1) => {
       const right = () => {
         const now = piled()
-        return now.length === lines.length && now.every((l, i) => amid(l.text, lines[i]) && l.seen &&
-          Math.abs(l.at - (0.3 + HIGHER + LETTERS + (lines.length - 1 - i) * SPACING)) < offBy(protocol))
+        return now.length === lines.length && now.every((l, i) => amid(l.text, lines[i]) && l.seen && l.size === size &&
+          Math.abs(l.at - (0.3 + HIGHER + (LETTERS + (lines.length - 1 - i) * SPACING) * size)) < offBy(protocol))
       }
       if (!await ctx.until(right, 1500)) ctx.problem(`${what}: the client shows ${JSON.stringify(piled())} over the cow, and should show ${JSON.stringify(lines)}`, ctx.packets(/entity|passengers/))
     }
@@ -110,8 +143,11 @@ export default {
       await server.order(`tp ${mine} ${x} ${y + 1} ${z}`)
       await expect('moved up by one', ['up', 'here'], y + 1)
       await server.order(`data merge entity ${mine} {transformation:{translation:[0f,1f,0f],scale:[2f,2f,2f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}`)
-      // At twice the size the middle of two lines, 0.275 up, is 0.55 up.
-      await expect('moved and made larger by its transformation', ['up', 'here'], y + 2.275)
+      // At twice the size the middle of two lines, 0.275 up, is 0.55 up. Lines of the usual size are around that.
+      await expect('moved and made larger by its transformation', ['up', 'here'], fonts ? y + 2 : y + 2.275, { size: 2, box: true })
+      await server.order(`data merge entity ${mine} {shadow:1b,background:0}`)
+      await expect('with a shadow and without a box', ['up', 'here'], fonts ? y + 2 : y + 2.275, { size: 2, shadow: true })
+      await server.order(`data merge entity ${mine} {shadow:0b,background:1073741824}`)
       await server.order(`data merge entity ${mine} {transformation:{translation:[0f,0.3f,0f],scale:[1f,1f,1f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}`)
       await server.order(`summon cow ${x + 1} -60 ${z} {NoAI:1b,Silent:1b,Tags:["seat"]}`)
       await server.order(`ride ${mine} mount @e[tag=seat,limit=1]`)
@@ -131,6 +167,10 @@ export default {
         }
         await server.order(`ride ${mine} mount @e[tag=seat,limit=1]`)
         await over('on the cow again', ['up', 'or', 'here'])
+        if (fonts) {
+          await server.order(`data merge entity ${mine} {transformation:{translation:[0f,0.3f,0f],scale:[0.5f,0.5f,0.5f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}`)
+          await over('half as large on the cow', ['up', 'or', 'here'], 0.5)
+        }
       }
       await server.order(`kill ${mine}`)
       await server.order('kill @e[tag=seat]')
