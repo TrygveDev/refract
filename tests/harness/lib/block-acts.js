@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { blocks, stateOf, states } from '../../../tools/textures/data.js'
 import { FREE } from '../../../tools/textures/carriers.js'
-import { apart as volumes } from '../../../tools/textures/facts.js'
+import { missed, apart as volumes } from '../../../tools/textures/facts.js'
 import { above, below } from '../../../tools/textures/mappings.js'
 import { shownOn } from '../../../tools/textures/shown.js'
 import { alike } from '../../../tools/blocks/boxes.mjs'
@@ -239,22 +239,26 @@ const asMob = ([box, ...more]) => {
 /** How far off a form is: what it lacks and what it has too much. */
 const off = (ours, theirs) => volumes(ours, theirs).reduce((a, b) => a + b)
 
+/** Whether most clicks on `ours` would go past `theirs`, and more than go past `now`. No block is lent that is so (`missed` in tools/textures/match.js). */
+const goesPast = (ours, theirs, now) => missed(ours, theirs) > Math.max(0.5, missed(ours, now)) + 1e-6
+
 /**
- * What `protocol`'s game has for the block `name` of 26.4.1 that is nearer than what it goes as: { nearer, other, unfit, bad, body, outline, both, of }. `nearer` has the blocks by name, and whether one of
- * them could be lent (`offers`): each is right in something where that is wrong, and no further off in the rest. `other` are right in the one and further off in the other. In `body` of its states the block has
- * another form there to bump into, in `outline` to aim at, in `both` both, `of` how many. It is `bad` if one breaks at one click, isn't solid or can't be aimed at where the server's is, or the other way
+ * What `protocol`'s game has for the block `name` of 26.4.1 that is nearer than what it goes as: { nearer, where, other, unfit, bad, body, outline, both, of }. `nearer` has the blocks by name, and whether one of
+ * them could be lent (`offers`): each is right in something where that is wrong, or solid where that isn't, and no further off in the rest. `where` has by name the states it is that for, as [the state of 26.4.1, its form].
+ * `other` are right in the one and further off in the other. In `body` of its states the block has
+ * another form there to bump into, in `outline` to aim at, in `both` both, `of` how many. It is `bad` if one breaks at one click or can't be aimed at where the server's can, or the other way
  * round: a game has blocks for that, though of another form.
  *
  * None is nearer that breaks at one click or does something by itself (`DOES`) where the real one doesn't, nor to a bed what takes no click, or lays nobody down where somebody sleeps. `unfit` says what, by name. One that isn't solid can have its body from a mob nobody sees, if there are such (`asMob`).
  */
 export function nearerOnes (protocol, name, pack = protocol > 47) {
   const [server, theirs, down, as, all] = [shapesOf(779), shapesOf(protocol), below(protocol), shownInstead(protocol, pack), offers(protocol)]
-  const [block, digs, seen] = [blocks.get(name), digTable().get(779), new Set()]
-  const out = { nearer: new Map(), other: new Set(), unfit: new Map(), bad: false, body: 0, outline: 0, both: 0, of: 0 }
+  const [block, digs, found] = [blocks.get(name), digTable().get(779), new Map()]
+  const out = { nearer: new Map(), where: new Map(), other: new Set(), unfit: new Map(), bad: false, body: 0, outline: 0, both: 0, of: 0 }
   for (const id of counted(block, protocol)) {
     const [ours, is, quick] = [server[id], theirs[down[as.get(id) ?? id]], digs[id].hardness === 0]
     const [body, outline] = farOff(block, protocol, ours, is)
-    if ((is.touch && is.aim.length && brief().has(id)) || body > 1 || outline > 1) out.bad = true
+    if ((is.touch && is.aim.length && brief().has(id)) || outline > 1) out.bad = true
     out.body += body > 0
     out.outline += outline > 0
     out.both += body > 0 && outline > 0
@@ -262,25 +266,33 @@ export function nearerOnes (protocol, name, pack = protocol > 47) {
     if (!body && !outline) continue
     const asleep = BED.test(name) && sleptOn(stateOf(id)[1])
     const pair = `${quick} ${asleep} ${JSON.stringify([ours.hit, ours.aim, is.hit, is.aim, is.touch])}`
-    if (seen.has(pair)) continue
-    seen.add(pair)
+    if (!found.has(pair)) found.set(pair, nearerThan(ours, is, quick, asleep, body, outline))
+    for (const [who, kind] of found.get(pair)) out.where.set(who, [...out.where.get(who) ?? [], [id, kind]])
+  }
+  return out
+
+  function nearerThan (ours, is, quick, asleep, body, outline) {
+    const those = []
     const [bump, aim] = [off(ours.hit, is.hit), off(ours.aim, is.aim)]
     for (const [kind, names] of all) {
       const soon = kind.touch && !is.touch && !quick
       const [b, o] = farOff(block, protocol, ours, kind)
       const mob = b > 1 && !o && ours.hit.length > 0 && protocol >= SIZED && asMob(ours.hit)
       if ((b > body && !mob) || o > outline || (mob ? 0 : b) + o >= body + outline) continue
-      const further = (!mob && off(ours.hit, kind.hit) > bump + 1e-6) || off(ours.aim, kind.aim) > aim + 1e-6
+      const further = (!mob && off(ours.hit, kind.hit) > bump + 1e-6) || off(ours.aim, kind.aim) > aim + 1e-6 || goesPast(ours.aim, kind.aim, is.aim)
       for (const [who, free] of names) {
         const unasked = asleep && !BED.test(who) ? TURNED : BED.test(name) && UNASKED.test(who) ? PASSED : null
         if (soon || unasked || does(who) !== does(name)) {
           if (!further) out.unfit.set(who, soon ? QUICK : unasked ?? does(who) ?? `never ${does(name)}`)
         } else if (further) out.other.add(who)
-        else out.nearer.set(who, free || out.nearer.get(who) === true)
+        else {
+          out.nearer.set(who, free || out.nearer.get(who) === true)
+          those.push([who, kind])
+        }
       }
     }
+    return those
   }
-  return out
 }
 
 /**

@@ -87,7 +87,7 @@ import gen.looks.{RECIPE}
 import std.hash.{sha256}
 import std.zip.{Zip as Reading}
 import std.zlib.{crc32}
-import textures.bones.{AFLOAT, Afloat, FILLED, FROM_BEHIND, Role, UNSHADED, act_of, afloat, bones, from_behind, sheet_of, uncolored, walk_of, worn}
+import textures.bones.{AFLOAT, Afloat, FILLED, FROM_BEHIND, ON_A_HEAD, Role, act_of, afloat, bones, from_behind, sheet_of, uncolored, walk_of, worn}
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
 import textures.looks.{packs, place_of}
@@ -976,7 +976,7 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>, layout
             for axis in 0usize..3 { made_of.parts[at].pose.turn[axis] = f32.nearest(turn[axis]) }
             if let by = moved { for axis in 0usize..3 { made_of.parts[at].pose.at[axis] += f32.nearest(by[axis]) } }
         }
-        // Whether the head of an armor stand wears it, and how (`FROM_BEHIND` and what follows it), or a display shows it without shade (`UNSHADED`).
+        // Whether the head of an armor stand wears it, and how (`ON_A_HEAD` and what follows it), or a display shows it without shade (`UNSHADED`).
         let worn_as = if kind == 7 { u32.wrap(try r.varint()) } else { 0 }
         var boat: Afloat? = none
         if worn_as & AFLOAT != 0 {
@@ -1045,7 +1045,7 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>, layout
             }
             return sheet_of(made, own_walk, acts)
         }
-        if worn_as != 0 and worn_as & UNSHADED == 0 { made = worn(made, worn_as) }
+        if worn_as & ON_A_HEAD != 0 { made = worn(made, worn_as) }
         var out = List<u8>()
         for (_, model) in made { out.extend(model) }
         return if worn_as & FILLED != 0 { try uncolored(out) } else { out }

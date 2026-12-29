@@ -86,6 +86,7 @@ Two cases work differently.
 | Husk | 1.9 to 1.9.4 |
 | Ice Ball | 1.14 to 26.3 |
 | Illusioner | 1.9 to 1.11.2 |
+| Interaction | 1.9 to 1.19.3 |
 | Jungle Boat with Chest | 1.9 to 1.18.2 |
 | Llama | 1.9 to 1.10.2 |
 | Mangrove Boat | 1.9 to 1.18.2 |
@@ -122,8 +123,8 @@ Two cases work differently.
 | Vindicator | 1.9 to 1.10.2 |
 | Wandering Trader | 1.9 to 1.13.2 |
 | Warden | 1.9 to 1.18.2 |
-| Wind Charge | 1.19.4 to 1.20.4 |
-| Wind Charge of a breeze | 1.19.4 to 1.20.4 |
+| Wind Charge | 1.14 to 1.20.4 |
+| Wind Charge of a breeze | 1.14 to 1.20.4 |
 | Zoglin | 1.9 to 1.15.2 |
 | Zombie Nautilus | 1.9 to 1.21.10 |
 
@@ -360,7 +361,7 @@ Your game has these entities but cannot show some newer features or behavior.
 | Husk | kind, shaking before it is a drowned, shaking before it is a frostbite (1.8 to 1.9.4) |
 | Ice Ball | item (1.8 to 1.13.2) |
 | Illusioner | celebrating (1.8 to 1.11.2); casting (1.8 to 1.10.2); what it holds (1.11 to 1.11.2) |
-| Interaction | clicks on it while it rides a mob or a player (1.8 to 1.19.3) |
+| Interaction | clicks on it while it rides a mob or a player (1.8 to 1.8.9) |
 | Item Display | the exact size, sliding, and turning unless it is a block (1.8 to 1.19.3) |
 | Jungle Boat | shaking over bubbles (1.8 to 1.8.9) |
 | Jungle Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
