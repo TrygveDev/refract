@@ -188,10 +188,11 @@ export function afterFailures (packs, breaks) {
 /**
  * What `version` ought to do in such a run: how many questions come before the player is in the
  * world and how many after, how many packs the game then loads without a question, how many of
- * the packs on the game's port it fetches, with `own` how often it asks for the server's, with `copy` whether that is a copy, with `packs` which of them that are, and with `none` whether it has none in the end. 1.8 is offered none unless the settings say so: `untouched` for a server whose
+ * the packs on the game's port it fetches, with `own` how often it asks for the server's, with `copy` whether that is a copy, with `packs` which of them that are, and with `none` whether it has none in the end. `alone`: Refract makes no packs, and the server's own is all there is. 1.8 is offered none unless the settings say so: `untouched` for a server whose
  * settings are as they came.
  */
-export function expected (version, answer, { untouched = false, sounds = false, comes = null, breaks = [] } = {}) {
+export function expected (version, answer, { untouched = false, sounds = false, comes = null, breaks = [], alone = false } = {}) {
+  if (alone) return { early: 1, late: 0, unasked: 0, fetched: 0, own: 1 }
   const pack = untouched && toProtocol(version) === 47 ? undefined : packFor(version)
   const one = pack ? 1 : 0
   if (answer === 'late' || BY_CHAT.includes(answer)) return { early: 0, late: 0, unasked: 0, fetched: 0 }
@@ -334,12 +335,16 @@ export function zip (files) {
  * A pack a server owner could have, of our own making: a diamond is all pink in it, so a picture shows
  * at once whether the game has it. Older games keep the pictures of items in a folder of another name.
  * The items and blocks in `changes` look like that diamond too, and `changes.sounds` has a recording for each sound (heard.js).
+ * `changes.models` has models for an item by the number in its `custom_model_data`, as a pack with furniture has them: `{ "paper": { "1001": … } }`.
  */
 export const ownPack = (version, changes) => zip(ownFiles(version, changes))
 
 /** The files in it, `[path, bytes]` each. */
 export function ownFiles (version, changes = {}) {
-  const client = CLIENTS.find(c => c.protocols.includes(toProtocol(version)))
+  // The game the server itself speaks isn't in the list, as it needs nothing of Refract's. The newest one's files do for it.
+  const last = CLIENTS.at(-1)
+  const newer = toProtocol(version) > Math.max(...last.protocols)
+  const client = newer ? last : CLIENTS.find(c => c.protocols.includes(toProtocol(version)))
   if (!client) throw new Error(`tools/textures/clients.js doesn't say what a pack for ${version} looks like`)
   const pink = plain([255, 0, 200])
   // Up to 1.12.2 the folders of pictures are called otherwise, and a block without states has a word for that.
@@ -348,10 +353,20 @@ export function ownFiles (version, changes = {}) {
   const [items, blocks, only, own] = old ? ['items', 'blocks', 'normal', 'own'] : ['item', 'block', '', 'minecraft:block/own']
   const json = (value) => Buffer.from(JSON.stringify(value))
   return [
-    ['pack.mcmeta', Buffer.from(JSON.stringify({ pack: { ...meta(client.format).pack, description: 'The pack of the server itself' } }))],
+    ['pack.mcmeta', Buffer.from(JSON.stringify({ pack: { ...meta(client.format).pack, ...(newer && { max_format: 999 }), description: 'The pack of the server itself' } }))],
     ['assets/minecraft/textures/item/diamond.png', pink],
     ['assets/minecraft/textures/items/diamond.png', pink],
     ...(changes.items ?? []).map(item => [`assets/minecraft/models/item/${item}.json`, json({ parent: flat, textures: { layer0: `minecraft:${items}/diamond` } })]),
+    // 1.14 to 1.21.3 look for them in the item's model, and newer games in a file of its own.
+    ...Object.entries(changes.models ?? {}).flatMap(([item, models]) => [
+      [`assets/minecraft/models/item/${item}.json`, json({ parent: flat, textures: { layer0: `minecraft:${items}/${item}` }, overrides: Object.keys(models).map(n => ({ predicate: { custom_model_data: Number(n) }, model: `own:item/own_${n}` })) })],
+      [`assets/minecraft/items/${item}.json`, json({ model: {
+        type: 'minecraft:range_dispatch', property: 'minecraft:custom_model_data',
+        entries: Object.keys(models).map(n => ({ threshold: Number(n), model: { type: 'minecraft:model', model: `own:item/own_${n}` } })),
+        fallback: { type: 'minecraft:model', model: `minecraft:item/${item}` }
+      } })],
+      ...Object.entries(models).map(([n, model]) => [`assets/own/models/item/own_${n}.json`, json(model)])
+    ]),
     // From 1.21.11 on a block can't have an item's picture.
     ...(changes.blocks?.length ? [[`assets/minecraft/textures/${blocks}/own.png`, pink], ['assets/minecraft/models/block/own.json', json({ parent: 'minecraft:block/cube_all', textures: { all: `minecraft:${blocks}/own` } })]] : []),
     ...(changes.blocks ?? []).map(block => [`assets/minecraft/blockstates/${block}.json`, json({ variants: { [only]: { model: own } } })]),

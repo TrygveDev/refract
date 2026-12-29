@@ -1,7 +1,11 @@
 /// What an armor stand can wear to look like a block or an item, read from the table in `worn`.
 module steps.s761_762.heads
 
+import nbt.tag.{Form, read, write}
+import std.nbt.{Tag}
 import steps.s761_762.worn.{OTHERS, TURNS, WORN}
+import textures.looks.{MODEL_BASE}
+import wire.{Reader, Writer}
 
 struct Block {
     /// Its first state.
@@ -29,6 +33,31 @@ const TURNS_STAIRS: i32 = 107
 /// How `client` draws on a head what 1.19.4 draws as `kind`.
 pub fn on_head(kind: rune, client: i32) -> rune {
     return if client < TURNS_STAIRS and (kind == 'r' or kind == 'l') { 'b' } else { kind }
+}
+
+/// The first client that lights a stand without a size by the brightest block it would be in (`ArmorStand.getLightProbePosition`, 1.16.3 jar, not in the 1.16.1 one, and `likeness`
+/// goes by the same). Those before take the light at its feet, which are far below what it wears and may be in the ground.
+pub const LIGHTS_ALL: i32 = 751
+/// The first game whose items have models by a number (`custom_model_data`, 1.14).
+const NUMBERED: i32 = 477
+/// How many of those numbers are Refract's own, from `MODEL_BASE` on: its items, blocks, mobs and windows.
+const OURS: i32 = 1000000
+/// What a head doesn't show by such a number: helmets, which are worn, and a spyglass and a trident, which have another model in a hand and there.
+const WITHOUT: [i32; 9] = [752, 812, 816, 820, 824, 828, 832, 889, 1133]
+
+/// How `client` draws `item` on a head that it draws as `kind` without a tag, with the tag `r` comes to: `m` if it has a model of the server's own there.
+///
+/// Such a model is drawn as it is, with its middle where a block's is, unless it says something else for a head (`display.head`). Furniture mostly doesn't.
+/// A picture does, as its model is made from `item/generated`, but nothing in the item tells the two apart. An item that is a block stays one before `LIGHTS_ALL`, as only a block is
+/// worn there wherever it is.
+pub fn by_number(kind: rune, item: i32, client: i32, r: mut Reader) -> rune {
+    if client < NUMBERED or kind == 'h' or WITHOUT.to_list().contains(item) { return kind }
+    let tag = match read(mut r, Form.Named) { ok(it) => it, err(_) => none }
+    let root = tag else return kind
+    let Tag.Compound(fields) = root else return kind
+    let Tag.Int(number) = fields.find("CustomModelData") else return kind
+    if number == 0 or (number >= MODEL_BASE and number < MODEL_BASE + OURS) { return kind }
+    return if client < LIGHTS_ALL and kind != 'u' and kind != 'f' { 'b' } else { 'm' }
 }
 
 /// The table, read when a connection first needs it.
@@ -114,6 +143,39 @@ fn a_block_is_found_by_its_state() {
     // Air and water have none. A diamond is no block, a bone lies elsewhere and a helmet is worn.
     assert(heads.of_state(0) == none and heads.of_state(80) == none)
     for (item, kind) in [(760, 'u'), (917, 'f'), (820, 'f'), (1111, 'f')] { assert(heads.of_item(item) == kind, "{item}") }
+}
+
+// A stack's tag with nothing but the number `n` as `key`.
+fn with_int(key: str, n: i32) -> List<u8> {
+    var fields = LinkedMap<String, Tag>()
+    fields.insert(String(key), Tag.Int(n))
+    var w = Writer.new()
+    write(mut w, Form.Named, some(Tag.Compound(fields)))
+    return w.into_bytes()
+}
+
+@test
+fn a_model_of_the_servers_own_is_told_by_its_number() {
+    // Paper, a note block, a chest and a banner may each have one, from 1.14 on. A helmet, a spyglass, a trident and a mob's head have none there.
+    for (item, kind, early) in [(880, 'u', 'm'), (655, 'b', 'b'), (275, 't', 'b'), (1083, 'f', 'm')] {
+        for (client, wanted) in [(404, kind), (477, early), (736, early), (751, 'm'), (761, 'm')] {
+            var r = Reader.new(with_int("CustomModelData", 1001))
+            assert(by_number(kind, item, client, mut r) == wanted, "{item}, {client}")
+        }
+    }
+    for (item, kind) in [(820, 'f'), (889, 'f'), (1133, 'f'), (1055, 'h')] {
+        var r = Reader.new(with_int("CustomModelData", 1001))
+        assert(by_number(kind, item, 761, mut r) == kind, "{item}")
+    }
+    // Refract's own numbers are looks of newer items, which are drawn as the item is. So is one without a number.
+    for (number, wanted) in [(0, 'u'), (-1, 'm'), (MODEL_BASE - 1, 'm'), (MODEL_BASE, 'u'), (14300001, 'u'), (MODEL_BASE + OURS, 'm')] {
+        var r = Reader.new(with_int("CustomModelData", number))
+        assert(by_number('u', 880, 761, mut r) == wanted, "{number}")
+    }
+    for bytes in [with_int("Damage", 5), [0u8].to_list()] {
+        var r = Reader.new(bytes.copy())
+        assert(by_number('u', 880, 761, mut r) == 'u')
+    }
 }
 
 @test

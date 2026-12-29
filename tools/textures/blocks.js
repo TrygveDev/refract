@@ -1,5 +1,5 @@
 // The blocks of one version's pack: which states they go on, and the files that give those their looks.
-import { carriers, idle } from './carriers.js'
+import { carriers, idle, takesItems } from './carriers.js'
 import { keptForClicks } from './clicks.js'
 import { stateOf } from './data.js'
 import { apartBy, colorOf, nearest } from './far.js'
@@ -32,7 +32,7 @@ const SINCE = {
 export function chooseBlocks ({ newest, client, list, old, protocol, down, up, often, coats = false }) {
   const { spare, states } = old ? { spare: oldCarriers(client.jar, old, down), states: old } : carriers(client.jar, client.facts, list)
   // A state the mappings never give, or give as another, is no use.
-  const usable = old ? spare : spare.filter(s => down[up[s.id]] === s.id && down[up[s.to]] === s.to)
+  const usable = (old ? spare : spare.filter(s => down[up[s.id]] === s.id && down[up[s.to]] === s.to)).filter(s => !takesItems(s.facts, protocol))
   const now = look => states[down[look.states[0]]]
   const lacks = wanted(newest.jar, newest.facts, down, up, idle, protocol < SINCE.z ? halved : undefined).map(prepare)
   const unlike = block => {

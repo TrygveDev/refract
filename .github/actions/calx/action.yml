@@ -74,7 +74,7 @@ runs:
       uses: actions/cache/restore@v4
       with:
         path: ${{ runner.temp }}/calx-cache
-        key: calx-build-${{ runner.os }}-${{ runner.arch }}-${{ steps.line.outputs.name }}-${{ env.CALX_RELEASE }}-${{ hashFiles('engine/**/*.calx', 'plugin/**/*.calx', 'tools/**/*.calx') }}
+        key: calx-build-${{ runner.os }}-${{ runner.arch }}-${{ steps.line.outputs.name }}-${{ env.CALX_RELEASE }}-${{ hashFiles('engine/**/*.calx', 'plugin/**/*.calx', 'plugin/profiles/*.profdata', 'tools/**/*.calx') }}
         restore-keys: |
           calx-build-${{ runner.os }}-${{ runner.arch }}-${{ steps.line.outputs.name }}-${{ env.CALX_RELEASE }}-
     # Several jobs may need the same one at the same time. Then each builds it, and the first that is done keeps it.
