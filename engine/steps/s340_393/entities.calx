@@ -15,10 +15,16 @@ import steps.s340_393.legacy.{legacy}
 import steps.s340_393.store.{Store, new_store}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
+/// Particles of a block, in 1.13 and in 1.12.2, and the only kind up to 1.12.2 that shows nothing at all, as those games have no maker for it (`ParticleManager.registerVanillaParticles`, 1.9.4 and
+/// 1.12.2 jars). Those of air are none from 1.13 on (`TerrainParticle.Provider`, 1.14.4 jar) but black and purple before.
+const OF_A_BLOCK: i32 = 3
+const TAKE: i32 = 40
+
 fn particle(s: Store, r: mut Reader, id: i32) -> (i32, i32, i32) ! Error {
     let old = try s.down.particle(id)
-    if id == 3 or id == 20 {
-        return (old, effect_state(try state(s.down, try r.varint())), 0)
+    if id == OF_A_BLOCK or id == 20 {
+        let of = effect_state(try state(s.down, try r.varint()))
+        return if id == OF_A_BLOCK and of == 0 { (TAKE, 0, 0) } else { (old, of, 0) }
     }
     if id == 27 {
         var discard = Writer.new()
@@ -45,11 +51,12 @@ impl Handler<Store> for Particles {
         let head = try ctx.r.bytes(13usize)
         let tail = try ctx.r.bytes(20usize)
         let (old, a, b) = try particle(ctx.store, mut ctx.r, id)
+        if old == TAKE { return }
         var out = Writer.new()
         out.i32(old)
         out.raw(head)
         out.raw(tail)
-        if id == 3 or id == 20 or id == 27 { out.varint(a) }
+        if id == OF_A_BLOCK or id == 20 or id == 27 { out.varint(a) }
         if id == 27 { out.varint(b) }
         ctx.to_client("world_particles", out)
     }

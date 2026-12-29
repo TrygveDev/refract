@@ -15,6 +15,8 @@ const LIFTS = { areaeffectcloud: 0.375, evocationfangs: 0.6, evokerfangs: 0.6 }
 /** The numbers those games spawn them by that this program has no name for. */
 const THINGS = { 3: 'areaeffectcloud', 79: 'evokerfangs' }
 const CLOUD_NAME = 0.9
+/** The radius with which a cloud's name is seen as far as any. Without one it is gone from eleven blocks on. */
+const SEEN = 0.625
 const HIGHER = 0.32
 /** How far a line over somebody may be off. 1.9 and 1.10 have no fangs, and room for a line in every three eighths of a block. */
 const offBy = protocol => protocol < 315 ? 0.26 : 0.14
@@ -69,15 +71,16 @@ export default {
       return Object.values(client.bot.entities).flatMap(e => {
         const { name, always } = nameOf(client, e.id)
         if (!name || !always || !words(name) || !on.has(e.id)) return []
-        let at = under(e.id) in LIFTS ? CLOUD_NAME : NAME
+        const cloud = under(e.id) in LIFTS
+        let at = cloud ? CLOUD_NAME : NAME
         for (let id = on.get(e.id); id !== undefined; id = on.get(id)) at += LIFTS[under(id)] ?? 0
-        return [{ text: words(name), at }]
+        return [{ text: words(name), at, seen: !cloud || Object.values(e.metadata).includes(SEEN) }]
       }).sort((a, b) => b.at - a.at)
     }
     const over = async (what, lines) => {
       const right = () => {
         const now = piled()
-        return now.length === lines.length && now.every((l, i) => l.text === lines[i] &&
+        return now.length === lines.length && now.every((l, i) => l.text === lines[i] && l.seen &&
           Math.abs(l.at - (0.3 + HIGHER + LETTERS + (lines.length - 1 - i) * SPACING)) < offBy(protocol))
       }
       if (!await ctx.until(right, 1500)) ctx.problem(`${what}: the client shows ${JSON.stringify(piled())} over the cow, and should show ${JSON.stringify(lines)}`, ctx.packets(/entity|passengers/))
