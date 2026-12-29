@@ -878,7 +878,7 @@ armor (`sheet` in `files.js`), and the game colors it. It changes only the eight
 the plain ones there, and a trim of copper has the darker ones the newest game gives it on copper armor. A trim of resin looks like one of copper, as it does on all armor up to 1.21.3. The first step knows the
 server's patterns and says in `equippable` which picture it is, and the one to 1.21.1 writes the pattern out. Seen beside 26.4.1 in Mojang's own 1.20.1, 1.20.4, 1.20.6 and 1.21.1 (scene `trimmed-copper.json`, run 52192245023, every picture looked at).
 
-A trim with a pattern of a data pack's isn't in the pack. A piece with one goes as leather armor dyed like copper with that trim, as all copper armor does up to 1.19.3, and the pack has its picture on the leather too. Three things stay iron:
+A trim with a pattern of a data pack's isn't in the pack. A piece with one goes as leather armor dyed like copper with that trim, as all copper armor does up to 1.16.5, and without the pack up to 1.19.3, and the pack has its picture on the leather too. Three things stay iron:
 
 - boots with such a trim on the player's feet, as leather ones walk on powder snow
 - a horse's armor, which has no trims
@@ -894,6 +894,13 @@ Others are easier, because `set_equipment` is for their picture alone. Wherever 
 like copper ([`armor.calx`](../../engine/steps/s777_778/armor.calx)): it has the same shape, and only its straps stay brown. That is so on every version up to 1.19.3, for the
 first two of those three on 1.19.4 to 1.21.1, and for a horse from 1.14 on, which had no leather armor before. Netherite armor up to 1.15.2, a horse's from 1.14 to 1.21.1 and
 a turtle shell up to 1.12.2 go the same way, each in its own color.
+
+<a id="copper-from-1.17"></a>**Copper armor on 1.17 to 1.19.3.** It is that dyed leather to the game there too, and the pack says how the leather is drawn (`armor.js` and `shaders.js`). Its picture of leather armor is four times as wide and
+high, which looks the same, and has the picture of copper armor beside the leather, where nothing that is worn takes its dots from. What is dyed like copper is drawn from there, without the dye. A game draws the straps over the
+leather from a picture of their own, and doesn't know the dye then. So the straps are in the first picture as well, and the second isn't drawn. Leather in any other color is as it was. Leather that somebody dyes in exactly our color is
+copper too. A game with a mod that draws in its own way, such as Iris, has the dyed leather, and so has who plays without the pack.
+Seen beside 26.4.1 in Mojang's own 1.17.1, 1.18.1, 1.18.2, 1.19.2 and 1.19.3, every picture of the first two looked at: `copper-armor.json` (on stands, a zombie, a young one, one nobody can see and the player, from all sides and from 20
+blocks away, run 52413253215), `worn.json` (run 52413257279) and `dyed-armor.json` for leather that is plain or dyed (run 52413261200).
 
 Up to 1.13.2 a horse's armor is a number that only iron, gold and diamond armor have. So newer armor on a horse is sent as its usual stand-in there, whatever the pack has for the
 item: copper and leather are iron, netherite is diamond.
