@@ -94,7 +94,10 @@ export const PARTS = [
     part: 'how it moves and grows', values: ['transformation_interpolation_start_delta_ticks', 'transformation_interpolation_duration', 'pos_rot_interpolation_duration'],
     can: () => 'some', why: 'It can go on 20 times a second and not with each picture.', left: () => 'going on in steps'
   },
-  { part: 'riding', values: [], can: () => 'all', left: kind => kind === 'text' ? null : 'holding still on a mob or a player' },
+  {
+    part: 'riding', values: [], can: () => 'all',
+    left: kind => kind === 'text' ? 'text beside or behind who carries it' : 'what is beside, behind or low on who carries it, and more than eight on one mob'
+  },
   { part: 'how far it is seen', values: ['view_range'], can: () => 'all', left: () => 'being gone for who is too far away' },
   { part: 'its shadow', values: ['shadow_radius', 'shadow_strength'], can: () => 'some', why: 'Only half a block wide, under a falling block that has no look.', left: () => 'a shadow of half a block' },
   { part: 'its outline', values: ['glow_color_override'], of: ['item', 'block'], can: () => 'some', why: 'It has one of the 16 colors of a team.', left: () => 'an outline' },
@@ -123,5 +126,8 @@ export function displaysOn (protocol) {
   }))
 }
 
-/** The displays of which `protocol` shows all that its game can. They count as the others do that are shown right, and what is `never` or the rest of `some` has left the count. */
-export const allTheyCan = protocol => protocol < FIRST || protocol > LAST ? [] : [...displaysOn(protocol)].filter(([, { left }]) => !left.length).map(([type]) => type)
+/**
+ * The displays of which `protocol` shows all that its game can, each with what has left the count, as `[what, why]`. They count as the others do that are shown right.
+ */
+export const allTheyCan = protocol => new Map(protocol < FIRST || protocol > LAST ? [] : [...displaysOn(protocol)].filter(([, { left }]) => !left.length).map(([type, { never }]) =>
+  [type, PARTS.filter(p => (!p.of || p.of.includes(DISPLAYS[type])) && p.can(DISPLAYS[type], protocol) !== 'all').map(p => [`${p.part[0].toUpperCase()}${p.part.slice(1)}${never.includes(p.part) ? '' : ', in part'}`, p.why])]))

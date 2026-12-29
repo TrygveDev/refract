@@ -45,7 +45,10 @@ test('what is said to be the limit of a game is what nothing in it can bear', ()
 test('a display counts once nothing is left that its game can show', () => {
   for (const p of PROTOCOLS) {
     const done = allTheyCan(p)
-    if (p < FIRST || p > LAST) assert.deepEqual(done, [])
-    for (const type of done) assert.deepEqual(displaysOn(p).get(type).left, [])
+    if (p < FIRST || p > LAST) assert.equal(done.size, 0)
+    for (const [type, gone] of done) {
+      const { never, some, left } = displaysOn(p).get(type)
+      assert.deepEqual([left, gone.length], [[], never.length + some.length], `${type} on protocol ${p}`)
+    }
   }
 })
