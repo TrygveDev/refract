@@ -1,21 +1,22 @@
 # Newer mobs as themselves
 
-A game that lacks a mob gets another one in its place, its *stand-in*: a copper golem is a villager's child or a small iron golem, depending on the version. With Refract's pack a player on 1.9 or
-newer sees the real mob instead: its shape, its picture, the way it turns and walks. This page says how, and how to add one.
+If your game lacks a mob, Refract sends another mob in its place. We call it a *stand-in*.
+For example, a copper golem uses a baby villager or a small iron golem, depending on your version.
+From 1.9 the resource pack can show the newer mob's shape, textures and movements over that stand-in.
 
-- [What is where](#what-is-where)
-- [What a mob looks like](#what-a-mob-looks-like): made on the server, the same for everything that shows it
-- [How it is shown](#how-it-is-shown): with item displays, from 1.19.4
-- [On armor stands](#on-armor-stands): from 1.9 to 1.19.3
-- [Boats](#boats): on the head of the player who sits in them, and standing there for everybody else, from 1.9
-- [Wind charges](#wind-charges): on a snowball nobody sees, from 1.19.4 to 1.20.4
-- [Adding a mob](#adding-a-mob)
-- [What differs from the real mob](#what-differs-from-the-real-mob)
-- [What it costs](#what-it-costs)
+To support another mob, start with [Adding a mob](#adding-a-mob). Check [known differences](#what-differs-from-the-real-mob) and [what it costs](#what-it-costs).
+
+| What you need | Where to look |
+|---|---|
+| Files and responsibilities | [What is where](#what-is-where) |
+| The model the server builds for all versions | [What a mob looks like](#what-a-mob-looks-like) |
+| How players see the model | [Item displays from 1.19.4](#how-it-is-shown) or [armor stands on 1.9 to 1.19.3](#on-armor-stands) |
+| [Boats from 1.9](#boats) | On the rider's head for the rider and on a stand for everyone else |
+| [Wind charges on 1.19.4 to 1.20.4](#wind-charges) | On an invisible snowball |
 
 ## What is where
 
-What a mob looks like and how that is shown are kept apart. The first half knows nothing of entities and packets, and the second nothing of boxes and pictures.
+The model code handles boxes and textures. The code that shows the model handles entities and packets. Neither needs the details of the other.
 
 | | File | What it does |
 |---|---|---|
@@ -283,12 +284,18 @@ stands until another is three blocks nearer (`STAYS`), so that nothing changes b
 
 ## Boats
 
-A boat is no mob. Its player's own game moves it before the server knows, a game draws it although it is told to be invisible, and it has to be a boat of that game's, or nobody could row it. So [`boats.calx`](../../engine/boats.calx) has a way of its own, the same in every game from 1.9 on.
+From 1.9 on, [`boats.calx`](../../engine/boats.calx) handles boats separately. The rider's game moves the boat before the server hears about it.
+The game needs a boat it knows for rowing to work. It still draws the boat even when the server marks it invisible.
 
-**The stand-in is hidden by how it rocks.** A boat that was hit leans over as far as its damage says, for as many ticks as it is told. It is told a damage without an end, for ever, and a boat that leans over endlessly far is drawn nowhere, with its oars and with what keeps
-the water out of it. Its box stays, so it is rowed, hit, clicked and stood on as ever, and its shadow stays too. The number is infinity and not NaN: up to 1.14.4 the graphics card turns the boat, and one from NVIDIA draws it all the same with that.
+**Hiding the stand-in.** A boat rocks after a hit. The damage controls how far it tilts, and the server tells the game how long to keep it tilted.
+Refract keeps that tilt at infinity. The game stops drawing the boat, its oars and the part that keeps water out.
+Its hitbox and shadow remain. You can still row, hit, click and stand on the boat.
 
-**Armor stands wear the boat** (`bones.afloat`): one the hull, one for each oar, and one the chest. The shape and the pictures come out of Minecraft's own client as a mob's do, and how the oars go round is `AbstractBoat.animatePaddle` in eight poses (`PADDLES` in `mobs.js`).
+The value must be infinity. Through 1.14.4 the graphics card rotates the boat, and NVIDIA cards still draw it with NaN.
+
+**Drawing the new boat.** In `bones.afloat`, one armor stand carries the hull, one carries each oar and one carries the chest.
+As for mobs, the shapes and textures come from Minecraft's own client.
+`PADDLES` in `mobs.js` uses eight poses for the motion in `AbstractBoat.animatePaddle`.
 
 | | Where the stands are | Which way they stand |
 |---|---|---|

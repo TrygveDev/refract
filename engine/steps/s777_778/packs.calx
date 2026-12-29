@@ -37,8 +37,8 @@
 ///
 /// The newer sounds go out in the same offer (`textures.sounds`), if the host has them by then: up to 1.20.2 in one pack with
 /// the textures, from 1.20.3 on in a second one right behind, which the game asks about and loads together with the
-/// first. A client that can't fetch that one pack is offered the textures alone. The client is only told to play
-/// newer sounds once it says it has them (`Ctx.sounding`).
+/// first. A client that holds one pack and couldn't fetch it is offered it once more if it knew soon (`SOON`), and then the textures alone, which are a small part
+/// of it. The client is only told to play newer sounds once it says it has them (`Ctx.sounding`).
 ///
 /// A client that couldn't fetch the textures is offered them once more, as a line can break off. The player isn't asked again, as they said yes.
 /// From 1.20.3 on the game now and then drops a download by itself: the thread that fetches goes through the game's notices while another one
@@ -118,6 +118,10 @@ const SAYS_IT_FAILED: i32 = 755
 /// How often the host comes back (`step.Ctx.come_back`) before a client from 1.20.3 on is offered the pack once more, and before an older one's question about
 /// a pack it couldn't fetch is closed for the last time. Each time takes three ticks.
 pub const PAUSE: i32 = 7
+
+/// Within how many ticks a client has to say that it couldn't fetch the pack with the newer sounds, to be offered it once more. That pack is many times as large
+/// as the one without them, and up to 1.20.2 the player waits for it. Who waited longer has a line on which it would take as long again, and may break off again.
+pub const SOON: i64 = 200
 
 /// Refract's pack, in the packets that name it.
 pub const PACK: Uuid = Uuid { most: 0x5E7A0C1B6F2D4E83, least: -0x5B2C7D1E4F3A6B99 }
@@ -332,17 +336,29 @@ fn others_on_top(ctx: mut Ctx<Store>) {
 fn offer(ctx: mut Ctx<Store>) {
     ctx.store.look.twice = false
     ctx.store.look.pause = 0
-    let sounds = ctx.sound_pack()
+    ctx.store.look.resounded = false
     let several = ctx.words.client >= SEVERAL_PACKS
-    if several or sounds == none { offer_textures(mut ctx) }
-    if let served = sounds {
-        push(mut ctx, if several { SOUNDS } else { PACK }, served.url, served.sha1)
-        ctx.store.look.sounds = not several
-    }
+    if several or ctx.sound_pack() == none { offer_textures(mut ctx) }
+    ctx.store.look.sounds = offer_sounds(mut ctx) and not several
     ctx.store.look.phase = Phase.Offered
     if ctx.store.look.invited {
         ctx.remember(String(TRYING))
     }
+}
+
+// Offers the pack with the newer sounds, if there is one: up to 1.20.2 the textures are in it too.
+fn offer_sounds(ctx: mut Ctx<Store>) -> bool {
+    let served = ctx.sound_pack() else return false
+    let id = if ctx.words.client >= SEVERAL_PACKS { SOUNDS } else { PACK }
+    push(mut ctx, id, served.url, served.sha1)
+    return true
+}
+
+// Whether a client that couldn't fetch the pack with the newer sounds is to be offered it once more.
+fn once_more(ctx: mut Ctx<Store>) -> bool {
+    if ctx.store.look.resounded or ctx.now() - ctx.store.look.since > SOON { return false }
+    ctx.store.look.resounded = true
+    return true
 }
 
 // Offers a client that couldn't fetch it the pack once more.
@@ -616,6 +632,7 @@ fn instead(ctx: mut Ctx<Store>, id: Uuid, url: String) -> bool ! Error {
     ctx.store.look.others = [Other { id: id, url: url.copy(), sha1: sha1.copy(), rest: rest }]
     // It takes the place of the one with the sounds in it.
     ctx.store.look.sounds = false
+    ctx.store.look.resounded = false
     sounding(mut ctx, false)
     let may = ctx.flag(setting_for(ctx.words.client)) and (is_there(ctx) or (ctx.pack_coming() and pack_for(ctx.words.client) != none))
     if not may or ctx.number("newer_textures_joined_mb") <= 0 {
@@ -676,7 +693,8 @@ fn joined_answer(ctx: mut Ctx<Store>, id: Uuid, at: usize, action: i32) ! Error 
         let other = ctx.store.look.others[at].copy()
         // One with the newer sounds is many times as large as the one without them.
         if ctx.store.look.sounds {
-            if let made = ctx.joined_pack(other.url, other.sha1, sounds: false) {
+            let again = once_more(mut ctx)
+            if let made = ctx.joined_pack(other.url, other.sha1, sounds: again) {
                 offer_in_place(mut ctx, made)
                 return
             }
@@ -689,6 +707,7 @@ fn joined_answer(ctx: mut Ctx<Store>, id: Uuid, at: usize, action: i32) ! Error 
     }
     tell_server(mut ctx, id, action)
     if action == ACCEPTED or action == DOWNLOADED {
+        if action == ACCEPTED { ctx.store.look.since = ctx.now() }
         return
     }
     if action == LOADED { asks_no_more(mut ctx, at) }
@@ -848,12 +867,14 @@ impl Handler<Store> for Answer {
         }
         // Where the client holds one pack and another was offered since, that one's answer counts.
         let replaced = ctx.words.client < SEVERAL_PACKS and not ctx.store.look.others.is_empty()
+        if action == ACCEPTED { ctx.store.look.since = ctx.now() }
         if ctx.store.look.phase == Phase.Off or action == ACCEPTED or action == DOWNLOADED or replaced {
             return
         }
         // From 1.17 on the player has to know, if the second try fails too.
         if action == FAILED and ctx.words.client < SAYS_IT_FAILED { uncover(mut ctx) }
         if ctx.store.look.sounds {
+            if action == FAILED and once_more(mut ctx) and offer_sounds(mut ctx) { return }
             ctx.store.look.sounds = false
             if action == FAILED {
                 // It is many times as large as the one without them.

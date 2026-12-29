@@ -81,6 +81,8 @@ const ONE_GONE: i32 = 755
 /// the setting "Entity Distance".
 const DRAWN: f32 = 8.0
 
+const SURVIVAL: i32 = 0
+const ADVENTURE: i32 = 2
 const SPECTATOR: i32 = 3
 
 /// What a falling block with a coat is to the client, in 26.4: a barrier, which every game draws as nothing. Air would be gone with the next tick (`FallingBlockEntity.tick`, 1.19.4 jar).
@@ -161,6 +163,7 @@ pub fn pull(ctx: mut Ctx<Store>, at: Position, way: usize) {
 /// 1.19.3 jars). Up to 1.16.5 the pack has a picture for them that is as good as nothing then (`clearGhosts` in tools/textures/files.js). Where the server's own pack has another, and
 /// from 1.17 on, a spectator gets the stand-ins alone.
 pub fn plays(ctx: mut Ctx<Store>, mode: i32) {
+    ctx.store.digs = mode == SURVIVAL or mode == ADVENTURE
     ctx.store.coats.spectate(mode == SPECTATOR and ctx.words.client < DISPLAYS)
     haunt(mut ctx)
 }

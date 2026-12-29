@@ -171,7 +171,7 @@ fn a_chunk_that_is_read_step_by_step_has_it_too() ! Error {
 // What flies off a block that a neighbor breaks, or off one that falls, is sent as a particle or an event with the block's state.
 @test
 fn the_pieces_of_an_icicle_are_of_what_lies_under_it() ! Error {
-    for client in [762, 765, 767, 772] {
+    for client in [756, 758, 760, 761, 762, 765, 767, 772] {
         let looks = looks_for(client)
         var store = new_store()
         serve(mut store, client)

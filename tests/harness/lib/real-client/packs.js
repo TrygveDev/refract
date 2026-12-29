@@ -43,13 +43,15 @@ export const SAID_OF_A_PACK = /C>S \w+ resource_pack_receive/
  * made. `late`: the same, and that takes so long that the question comes in the middle of the scene. `asked`, on 1.8: nothing at join, and yes
  * once the scene has clicked its way there in the chat. `by-hand`, on 1.8: the player has put the pack in themselves.
  * `sounds`: yes, on a server where somebody with such a game has been before, so the newer sounds are there too. In the others they are off.
+ * `sounds-once`, up to 1.20.2: `sounds`, and the first download breaks off.
  * `own-sounds`, `own-early`, `own-late` and `own-once` are those on a server that has a pack of its own (`kindOf`). `own-first`: nobody with such a game has been
  * there, so a game that holds one pack gets the server's alone, and the one of both in the world.
  */
-export const ANSWERS = ['yes', 'no', 'broken', 'once', 'own', 'plugin', 'early', 'late', 'asked', 'by-hand', 'sounds', 'own-sounds', 'own-early', 'own-late', 'own-first', 'own-once']
+export const ANSWERS = ['yes', 'no', 'broken', 'once', 'own', 'plugin', 'early', 'late', 'asked', 'by-hand', 'sounds', 'sounds-once', 'own-sounds', 'own-early', 'own-late', 'own-first', 'own-once']
 
 /** What one of `ANSWERS` comes down to: what the player does, whether the newer sounds are there, and when the player comes if that is before the packs are ready. */
 export function kindOf (answer) {
+  if (answer === 'sounds-once') return { ...kindOf('once'), sounds: true }
   const [, own, more] = /^(own)-(.+)$/.exec(answer) ?? []
   const when = more ?? answer
   return { answer: own ?? answer, sounds: when === 'sounds', comes: ['early', 'late', 'first'].includes(when) ? when : null, ...(when === 'once' && { breaks: 1 }) }
