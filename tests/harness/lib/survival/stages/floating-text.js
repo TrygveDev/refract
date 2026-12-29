@@ -7,7 +7,7 @@ import { nameOf } from './mob-names.js'
 
 /** How far the middle of a name is above the feet of a marker, and the middle of a display's last line above the display. */
 const NAME = 0.4
-const LETTERS = 0.15
+const LETTERS = 0.125
 const SPACING = 0.25
 const NEAR = 0.05
 /** How much what rides on each of them is lifted, how far the middle of a cloud's name is above its feet, and how much higher a rider of a cow is now than it was. */
@@ -143,10 +143,10 @@ export default {
       await server.order(`tp ${mine} ${x} ${y + 1} ${z}`)
       await expect('moved up by one', ['up', 'here'], y + 1)
       await server.order(`data merge entity ${mine} {transformation:{translation:[0f,1f,0f],scale:[2f,2f,2f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}`)
-      // At twice the size the middle of two lines, 0.275 up, is 0.55 up. Lines of the usual size are around that.
-      await expect('moved and made larger by its transformation', ['up', 'here'], fonts ? y + 2 : y + 2.275, { size: 2, box: true })
+      // At twice the size the middle of two lines, 0.25 up, is 0.5 up. Lines of the usual size are around that.
+      await expect('moved and made larger by its transformation', ['up', 'here'], fonts ? y + 2 : y + 2.25, { size: 2, box: true })
       await server.order(`data merge entity ${mine} {shadow:1b,background:0}`)
-      await expect('with a shadow and without a box', ['up', 'here'], fonts ? y + 2 : y + 2.275, { size: 2, shadow: true })
+      await expect('with a shadow and without a box', ['up', 'here'], fonts ? y + 2 : y + 2.25, { size: 2, shadow: true })
       await server.order(`data merge entity ${mine} {shadow:0b,background:1073741824}`)
       await server.order(`data merge entity ${mine} {transformation:{translation:[0f,0.3f,0f],scale:[1f,1f,1f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}`)
       await server.order(`summon cow ${x + 1} -60 ${z} {NoAI:1b,Silent:1b,Tags:["seat"]}`)

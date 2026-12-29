@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { alpha } from './states.js'
-import { BOXED, BOXES, FAR, LEADS, NEAR, OPAQUE, SHADED, SIZES, WIDE, dressTexts, picture, scaled } from './texts.js'
+import { BOXED, BOXES, FAR, LEADS, LINES, NEAR, OPAQUE, SHADED, SIZES, WIDE, dressTexts, picture, scaled } from './texts.js'
 
 const newest = { json: () => ({ providers: [{ type: 'bitmap', file: 'minecraft:font/a.png', ascent: 7, chars: ['AB'] }, { type: 'bitmap', file: 'minecraft:font/b.png', height: 12, ascent: 10, chars: ['é'] }] }) }
 const packed = protocol => {
@@ -50,10 +50,10 @@ test('a letter that leads does so by as many dots on every game', () => {
 test('a box is as high as a line, and as wide and as opaque as its letter says', () => {
   const all = packed(758)
   const boxes = fontOf(all, 'text').filter(p => p.file.includes('/box_'))
-  assert.equal(boxes.length, 2 * BOXED.length)
+  assert.equal(boxes.length, BOXED.length)
   for (const [i, { file, height, ascent, chars }] of boxes.entries()) {
-    const size = BOXED[Math.floor(i / 2)]
-    assert.equal(height, Math.round((10 + i % 2) * size / 8))
+    const size = BOXED[i]
+    assert.equal(height, Math.round(10 * size / 8))
     assert.equal(ascent, size)
     assert.ok(ascent <= height)
     assert.equal(chars[0].codePointAt(0), BOXES + i * OPAQUE.length * WIDE.length)
@@ -65,7 +65,26 @@ test('a box is as high as a line, and as wide and as opaque as its letter says',
       for (const y of [n * height, (n + 1) * height - 1]) assert.deepEqual([at(0, y), at(wide - 1, y), wide < 32 ? at(wide, y) : 0], [a, a, 0])
     }
   }
-  assert.ok(BOXES + boxes.length * OPAQUE.length * WIDE.length < 0xF900, 'no language has any of these letters')
+  assert.ok(BOXES + boxes.length * OPAQUE.length * WIDE.length <= LINES, 'no letter is two things')
+})
+
+test('a line under words is below their foot, one through them above it, and those of a shadow lower', () => {
+  const all = packed(758)
+  const lines = fontOf(all, 'text').filter(p => p.file.includes('/line_'))
+  assert.equal(lines.length, 4 * BOXED.length)
+  for (const [i, { file, height, ascent, chars }] of lines.entries()) {
+    const size = BOXED[Math.floor(i / 4)]
+    const thick = Math.max(Math.round(size / 8), 1)
+    const [through, shadow] = [i % 2 === 1, i % 4 >= 2]
+    assert.equal(ascent, (through ? Math.round(3.5 * size / 8) : 0 - Math.round(size / 8)) - (shadow ? thick : 0))
+    assert.ok(ascent <= height)
+    assert.equal(chars[0].codePointAt(0), LINES + i * WIDE.length)
+    const { width, height: high, at } = alpha(Buffer.from(all.get(`assets/refract/textures/${file.replace('refract:', '')}`).base64, 'base64'))
+    assert.deepEqual([width, high], [32, height * WIDE.length])
+    // As thick as a dot of its letters, and nothing below.
+    for (const [n, wide] of WIDE.entries()) for (let y = 0; y < height; y++) assert.deepEqual([at[(n * height + y) * 32], at[(n * height + y) * 32 + wide - 1]], y < thick ? [255, 255] : [0, 0])
+  }
+  assert.ok(LINES + lines.length * WIDE.length < 0xF900, 'no language has any of these letters')
 })
 
 test('a picture of ours is one the game can read', () => {

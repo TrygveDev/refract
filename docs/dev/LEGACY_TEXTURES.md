@@ -428,6 +428,7 @@ pack has 22 fonts for 1.16 to 1.19.3 (`tools/textures/texts.js`), and the engine
   has it, to half a dot. From 1.19 on a font can say how far such a letter leads. Before that it is one of a picture with less than no height, drawn 800 blocks away.
 - **A box is made of plain rectangles**, 1 to 32 dots wide, of four strengths, with the color of the text they are in. The game draws one of its own from one dot before a name to one behind it. A name that leads back to less than nothing has none, as its sides are the wrong way round.
 - **A shadow is the text once more**, darker and a dot lower, written first. Six sizes have one.
+- **Lines under and through words are low boxes.** A game draws its own a hundredth of a dot behind the letters, so a box of ours hid them (*seen* on 1.16.1 to 1.19.3, run 52485958687).
 - **What those letters can't say has the usual size**: letters the game takes from elsewhere, such as Chinese ones, words the game finds by itself, such as the name of a key, and a font of a server's own. It still gets its box.
 - **They make the pack 130 to 140 kB larger**, of 3.2 to 4.3 MB. Each font is loaded into the game with a picture of its own for its letters, about 0.8 MB.
 

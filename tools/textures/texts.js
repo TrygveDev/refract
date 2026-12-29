@@ -5,6 +5,7 @@
 //   only lead on or back, and the engine puts them between the others.
 // - **Shadows**: the same letters once more, as much lower as a shadow is. The engine writes the text in them first, in a darker color, leads back and writes it again.
 // - **Boxes**: plain rectangles, 1 to 32 dots wide, which the engine puts beside each other. A line of text that leads back to less than nothing has no box of the game's own.
+// - **Lines under and through words**: low ones of those. A game draws its own a little behind the letters, so a box of ours hides them.
 //
 // Letters before 1.19 that lead anywhere are ones of a picture that has less than no height. From 1.19 on a font can say it.
 import { crc32, deflateSync } from 'node:zlib'
@@ -32,9 +33,13 @@ export const NEAR = [-2, -1, 0, 1, 2, 3, 4, 8, 16]
 export const BOXES = 0xE100
 export const OPAQUE = [32, 64, 128, 255]
 export const WIDE = [1, 2, 4, 8, 16, 32]
-/** How high a box is in dots of the usual size, behind a line with another below it, and behind the last. It begins one above the letters. */
-const HIGH = [10, 11]
+/** How high a box is in dots of the usual size. It begins one above the letters, and the next line's right below it. */
+const HIGH = 10
 const ABOVE = 8
+
+/** The first letter of the lines: for each size those under words, through words, and both once more for a shadow. How far above the foot of the letters each begins, in dots of the usual size (`Font.PreparedTextBuilder.accept`, 26.4.1 jar). */
+export const LINES = 0xE400
+const LINED = [-1, 3.5]
 
 /** `n` dots of the usual size in one of `size`. */
 export const scaled = (n, size) => Math.round(n * size / USUAL)
@@ -69,8 +74,14 @@ export function dressTexts (files) {
   })
   for (const size of SIZES) files.put(`assets/refract/font/text_${size}.json`, letters(size, 0))
   for (const size of SHADED) files.put(`assets/refract/font/shadow_${size}.json`, letters(size, Math.max(scaled(1, size), 1)))
-  const boxes = BOXED.flatMap((size, i) => HIGH.map((n, last) => ({ size, high: scaled(n, size), first: BOXES + (i * HIGH.length + last) * OPAQUE.length * WIDE.length })))
+  const boxes = BOXED.map((size, i) => ({ size, high: scaled(HIGH, size), first: BOXES + i * OPAQUE.length * WIDE.length }))
   for (const high of new Set(boxes.map(b => b.high))) files.put(of(`font/text/box_${high}.png`), bytes(picture(WIDE.at(-1), OPAQUE.flatMap((_, a) => WIDE.map(wide => [wide, a])), high)))
+  // No letter may begin higher above its foot than it is high. So one through words has nothing below its line.
+  const lines = BOXED.flatMap((size, i) => [false, true].flatMap((shadow, s) => LINED.map((up, n) => {
+    const [thick, ascent] = [Math.max(scaled(1, size), 1), up < 0 ? 0 - scaled(-up, size) : scaled(up, size)]
+    return { thick, high: Math.max(ascent, thick), ascent: shadow ? ascent - thick : ascent, first: LINES + ((i * 2 + s) * LINED.length + n) * WIDE.length }
+  })))
+  for (const { thick, high } of lines) files.put(of(`font/text/line_${high}_${thick}.png`), bytes(picture(WIDE.at(-1), WIDE.map(wide => [wide, OPAQUE.length - 1]), high, thick)))
   files.put('assets/refract/font/text.json', text({
     providers: [
       ...leads(FAR, protocol),
@@ -80,13 +91,20 @@ export function dressTexts (files) {
         height: high,
         ascent: scaled(ABOVE, size),
         chars: Array.from({ length: OPAQUE.length * WIDE.length }, (_, n) => String.fromCodePoint(first + n))
+      })),
+      ...lines.map(({ thick, high, ascent, first }) => ({
+        type: 'bitmap',
+        file: `refract:font/text/line_${high}_${thick}.png`,
+        height: high,
+        ascent,
+        chars: WIDE.map((_, n) => String.fromCodePoint(first + n))
       }))
     ]
   }))
 }
 
-/** A PNG `width` wide, with `high` rows for each of `rows`, [how many of its dots are white from the left on, which of `OPAQUE` they are]. The rest is nothing. */
-export function picture (width, rows, high) {
+/** A PNG `width` wide, with `high` rows for each of `rows`, [how many of its dots are white from the left on, which of `OPAQUE` they are], in the first `thick` of them. The rest is nothing. */
+export function picture (width, rows, high, thick = high) {
   const chunk = (type, body) => {
     const all = Buffer.concat([Buffer.from(type), body])
     const out = Buffer.alloc(all.length + 8)
@@ -100,7 +118,7 @@ export function picture (width, rows, high) {
   head.writeUInt32BE(rows.length * high, 4)
   // Eight bits for a dot, which is the number of its color in a list.
   head.set([8, 3], 8)
-  const dots = rows.flatMap(([wide, a]) => Array.from({ length: high }, () => [0, ...Array.from({ length: width }, (_, x) => x < wide ? a + 1 : 0)])).flat()
+  const dots = rows.flatMap(([wide, a]) => Array.from({ length: high }, (_, y) => [0, ...Array.from({ length: width }, (_, x) => x < wide && y < thick ? a + 1 : 0)])).flat()
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
     chunk('IHDR', head),

@@ -117,7 +117,7 @@ fn in_print(all: Text, parts: List<(usize, usize)>, layout: Layout) -> (List<Str
     var most = 0
     for one in lengths { most = most.max(one) }
     // The box begins a dot before the letters and ends where the longest line does, which has one behind its last letter (`TextDisplayRenderer.submitInner`, 26.4.1 jar).
-    let left = -(most / 2)
+    let left = -f64(most) / 2.0
     var out = List<String>()
     for (i, row) in rows.enumerate() {
         let aside = match layout.side {
@@ -125,7 +125,7 @@ fn in_print(all: Text, parts: List<(usize, usize)>, layout: Layout) -> (List<Str
             Side.Right => f64(most - lengths[i]),
             Side.Middle => f64(most) / 2.0 - f64(lengths[i]) / 2.0,
         }
-        out.push(print_line(row, how, f64(left + 1) + aside, (left, left + most + 1), i + 1usize == rows.len()))
+        out.push(print_line(row, how, left + 1.0 + aside, (left, left + f64(most) + 1.0)))
     }
     return some((out, how.size))
 }

@@ -1,8 +1,8 @@
 /// Where a display is, what a client before 1.19.4 can show of it, and where that goes. `displays` says it
 /// in packets.
 ///
-/// 1.19.4 draws a text display's lines every 10 pixels of 1/40 block, the last one right above the display's
-/// position (`TextDisplayRenderer.renderInner`), its letters 2 to 10 pixels up. A name has the top of its
+/// 26.4.1 draws a text display's lines every 10 pixels of 1/40 block, the last one right above the display's
+/// position (`TextDisplayRenderer.submitInner`), its letters 1 to 9 pixels up. A name has the top of its
 /// letters half a block above a marker's feet (`EntityRenderer.renderNameTag`, the same from 1.8 to 1.19.3).
 ///
 /// A block display has its block's corner at the display, an item display the middle of its item, turned
@@ -36,8 +36,8 @@ const SPACING: f64 = 0.25
 const NAME_AT: f64 = 0.4
 /// How large a dot of a letter is.
 const DOT: f64 = 0.025
-/// The middle of the letters of a display's last line, above the display.
-const LETTERS_AT: f64 = 0.15
+/// The middle of the letters of a display's last line, above the display. 1.19.4 has it a pixel higher.
+const LETTERS_AT: f64 = 0.125
 
 /// A dropped item is this far above its place on average, as it goes up and down (`ItemEntityRenderer`).
 const DROPPED_AT: f64 = 0.35
@@ -735,22 +735,22 @@ fn example(kind: Kind) -> Shown {
 }
 
 @test
-fn a_line_is_as_high_as_1_19_4_draws_it() {
+fn a_line_is_as_high_as_26_4_1_draws_it() {
     var text = example(Kind.Text)
-    // One line: its letters end 0.15 up. Two: a line apart, and the last one still there.
-    assert(near(text.line(0usize, 1usize), (10.0, 63.75, 20.0)))
-    assert(near(text.line(0usize, 2usize), (10.0, 64.0, 20.0)) and near(text.line(1usize, 2usize), (10.0, 63.75, 20.0)))
+    // One line: its letters are 0.125 up. Two: a line apart, and the last one still there.
+    assert(near(text.line(0usize, 1usize), (10.0, 63.725, 20.0)))
+    assert(near(text.line(0usize, 2usize), (10.0, 63.975, 20.0)) and near(text.line(1usize, 2usize), (10.0, 63.725, 20.0)))
     // At twice the size the middle of the text is twice as high, and the lines stay a name's distance apart.
     text.scale = (2.0, 2.0, 2.0)
-    assert(near(text.line(0usize, 1usize), (10.0, 63.9, 20.0)))
-    assert(near(text.line(0usize, 2usize), (10.0, 64.275, 20.0)))
+    assert(near(text.line(0usize, 1usize), (10.0, 63.85, 20.0)))
+    assert(near(text.line(0usize, 2usize), (10.0, 64.225, 20.0)))
     // A quarter turn, and one block ahead.
     text.scale = (1.0, 1.0, 1.0)
     text.translation = (0.0, 0.0, 1.0)
     text.yaw = 64
-    assert(near(text.line(0usize, 1usize), (9.0, 63.75, 20.0)) and text.turns())
+    assert(near(text.line(0usize, 1usize), (9.0, 63.725, 20.0)) and text.turns())
     text.billboard = 3
-    assert(near(text.line(0usize, 1usize), (10.0, 63.75, 21.0)) and not text.turns())
+    assert(near(text.line(0usize, 1usize), (10.0, 63.725, 21.0)) and not text.turns())
 }
 
 @test

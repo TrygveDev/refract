@@ -54,7 +54,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.9 to 1.19.3, blocks, items and text that plugins and commands put up now slide and turn smoothly.** They used to jump to where they end up. The new setting `smooth_displays` limits how many of them do so at once for each player: the nearest 64 by default.
 - **On 1.8 to 1.10.2, floating text and blocks from plugins no longer flash in flames as they appear.**
 - **On 1.9 to 1.19.3, floating text of several lines now has one box behind it, as wide as the longest line.** Lines that start on the left or end on the right do so there too. Each line used to be in the middle with a box of its own.
-- **On 1.16 to 1.19.3, floating text from plugins has its own size with the pack, with its own box and its shadow.** It used to look like a name tag, however large the plugin made it.
+- **On 1.16 to 1.19.3, floating text from plugins has its own size with the pack, with its own box and its shadow.** It used to look like a name tag, however large the plugin made it. On 1.19.3 and older, floating text also stands a pixel lower, as on 26.4.
 - **On 1.9 to 1.19.3, blocks and items that plugins and commands put up now have their glowing outline**, in the nearest of 16 colors.
 - **On 1.19.3 and older, blocks, items and text that plugins and commands put up now disappear at the distance the plugin sets**, as on 26.4. They used to show from as far away as the game had them.
 - **Animations from data packs no longer slow the server down as much when players on older versions watch.** With 200 moving blocks and 20 players on 1.16.5 to 1.21.4, the slowest ticks take less than half as long. Everybody on the server used to feel them.
