@@ -12,7 +12,13 @@
 /// - **A block** is worn on the stand's head, with the place and the turn it has in the display (`display`).
 ///   It has the size of a worn block or of one on a small stand, and it looks like its item. Its state only turns it, so
 ///   a lit furnace is dark.
-/// - **An item** is a dropped one that rides the stand, and one that is a block or a mob's head is worn.
+/// - **An item** that is a block or a mob's head is worn too, and a flat one if it doesn't face the player. It stands
+///   above the head there, as large as five eighths of a block or less, and turned as the display is. One that faces the
+///   player is a snowball with its picture, which has no speed and rides the stand. Before 1.14 no snowball has one, and there it is a dropped item that
+///   rides the stand, and spins. So is a flat one that doesn't face the player up to 1.13.2, and a snowball up to 1.16.1, as a stand is lit there by what is
+///   far below its head.
+/// - **Light**: who has a display shine by itself gets stands that burn, so they are lit wherever they are. As a marker has no size, no
+///   flame is seen.
 ///
 /// A falling block would have the right size and state. But it can be hit and clicked, and would take what is
 /// meant for something behind it.
@@ -31,16 +37,17 @@ import steps.s761_762.areas.{INTERACTION, area, cleared}
 import steps.s761_762.display.{Form, Kind, MOST_DEEP, NORTH, Shown, Vec3, quarters}
 import steps.s761_762.heads.{on_head}
 import steps.s761_762.lines.{lines}
-import steps.s761_762.stands.{FLAGS, GLOWING, TEXT_DISPLAY, contents, destroy, line, looks, posture, put, ride, stand, teleported, wear}
+import steps.s761_762.stands.{FLAGS, GLOWING, TEXT_DISPLAY, contents, destroy, line, looks, posture, put, ride, shines, stand, teleported, wear}
 import steps.s761_762.store.{Store}
 import types.json_text.{parsing_work}
 import types.v120
 import wire.{MAX_STRING, Reader, Uuid, Writer}
 
-/// The displays in 1.19.4's registry, and a dropped item.
+/// The displays in 1.19.4's registry, a dropped item and a snowball.
 const BLOCK_DISPLAY: i32 = 8
 const ITEM: i32 = 54
 const ITEM_DISPLAY: i32 = 55
+const SNOWBALL: i32 = 92
 
 /// The entries of a display (`Display` and its subclasses, 1.19.4 jar) that are made use of.
 const TRANSLATION: u8 = 10
@@ -48,6 +55,7 @@ const SCALE: u8 = 11
 const LEFT_ROTATION: u8 = 12
 const RIGHT_ROTATION: u8 = 13
 const BILLBOARD: u8 = 14
+const BRIGHTNESS: u8 = 15
 const VIEW_RANGE: u8 = 16
 const CONTENT: u8 = 22
 const LINE_WIDTH: u8 = 23
@@ -73,7 +81,7 @@ pub fn spawn(ctx: mut Ctx<Store>, entity: i32, uuid: Uuid, kind: Kind) ! Error {
     let at = try place(mut ctx.r)
     let pitch = try ctx.r.angle()
     let yaw = try ctx.r.angle()
-    var shown = Shown { kind: kind, uuid: uuid, at: at, yaw: yaw, pitch: pitch }
+    var shown = Shown { kind: kind, uuid: uuid, at: at, yaw: yaw, pitch: pitch, client: ctx.words.client }
     let foot = if kind == Kind.Area { shown.seat() } else { at }
     shown.stood = some(foot)
     try stand(mut ctx, entity, uuid, foot)
@@ -103,6 +111,8 @@ pub fn metadata(ctx: mut Ctx<Store>, entity: i32) ! Error {
             shown.right = (x, y, z, f64(try ctx.r.f32()))
         } else if i == BILLBOARD and s == v120.S_BYTE {
             shown.billboard = try ctx.r.u8()
+        } else if i == BRIGHTNESS and s == v120.S_INT {
+            shown.lit_by(try ctx.r.varint())
         } else if i == VIEW_RANGE and s == v120.S_FLOAT {
             shown.view_range = try ctx.r.f32()
         } else if i == FLAGS and s == v120.S_BYTE {
@@ -311,6 +321,11 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
         return
     }
     let form = shown.form()
+    let burns = shown.bright and form != Form.Dropped and form != Form.Thrown and form != Form.Nothing
+    if burns != shown.burns {
+        shown.burns = burns
+        for i in 0usize..shown.others.len() + 1usize { shines(mut ctx, shown.id(entity, i), burns) }
+    }
     if shown.kind == Kind.Text {
         try text(mut ctx, entity, mut shown, form == Form.Lines, changed)
         return
@@ -327,15 +342,25 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
     } else {
         if shown.wears { wear(mut ctx, entity, []) }
         shown.wears = false
-        let at = if form == Form.Dropped { shown.under() } else { shown.at }
+        let at = if form == Form.Nothing { shown.at } else { shown.under(form == Form.Thrown) }
         go(mut ctx, entity, mut shown, at)
     }
-    if form == Form.Dropped {
+    if let id = shown.dropped {
+        // A dropped one doesn't become a thrown one.
+        if form == Form.Dropped or form == Form.Thrown {
+            if shown.flies != (form == Form.Thrown) {
+                destroy(mut ctx, [id])
+                shown.dropped = none
+            }
+        }
+    }
+    if form == Form.Dropped or form == Form.Thrown {
+        shown.flies = form == Form.Thrown
         let had = shown.dropped
         let id = had ?? ctx.store.displays.id()
         if had == none {
             let uuid = Uuid { most: shown.uuid.most ^ 1, least: ~shown.uuid.least }
-            try put(mut ctx, id, uuid, ITEM, shown.stood ?? shown.at)
+            try put(mut ctx, id, uuid, if shown.flies { SNOWBALL } else { ITEM }, shown.stood ?? shown.at)
         }
         if had == none or changed { contents(mut ctx, id, shown.stack, shown.glows) }
         if had == none {
@@ -379,7 +404,7 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, drawn: bool, changed
             teleported(mut ctx, shown.id(entity, i), at)
         }
         if fresh or shown.lines[i] != wanted[i] {
-            line(mut ctx, shown.id(entity, i), wanted[i], fresh)
+            line(mut ctx, shown.id(entity, i), wanted[i], fresh, shown.burns)
         }
     }
     if shown.vehicle == none { shown.stood = some(first) }
