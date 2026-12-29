@@ -139,7 +139,18 @@ impl Handler<Store> for UseItem {
     }
 }
 
-/// `position`, `look`, `position_look` and `flying` (vanilla `move_player_*`), which end a click after a while.
+/// `position` and `position_look` (vanilla `move_player_pos` and `move_player_pos_rot`): the same as `Move`, and where the player is, for the displays near them.
+pub struct Walk {}
+
+impl Handler<Store> for Walk {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if ctx.store.click > 0 { ctx.store.click -= 1 }
+        ctx.store.displays.eye = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+        ctx.pass()
+    }
+}
+
+/// `look` and `flying` (vanilla `move_player_rot` and `move_player_status_only`), which end a click after a while.
 pub struct Move {}
 
 impl Handler<Store> for Move {

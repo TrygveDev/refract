@@ -34,7 +34,7 @@ fn only_this_step(lo: i32, hi: i32) -> Step? {
     return none
 }
 
-fn translator() -> Translator {
+pub fn translator() -> Translator {
     var atlas = Atlas.new([761, 762], packet_names, only_this_step)
     var t = match Translator.new(mut atlas, 761, 762, Mode.Strict) {
         ok(made) => made,
@@ -44,7 +44,7 @@ fn translator() -> Translator {
     return t
 }
 
-fn id_of(protocol: i32, bound: Bound, name: str) -> i32 {
+pub fn id_of(protocol: i32, bound: Bound, name: str) -> i32 {
     for (i, n) in packet_names(protocol, State.Play, bound).enumerate() {
         if n == name {
             return i32.wrap(i)
@@ -55,7 +55,7 @@ fn id_of(protocol: i32, bound: Bound, name: str) -> i32 {
 
 // Sends the server's packet `name`; returns what goes out, as "c id:hex" for the client and
 // "s id:hex" for the server.
-fn down(t: mut Translator, name: str, hex: String) -> List<String> {
+pub fn down(t: mut Translator, name: str, hex: String) -> List<String> {
     var out = Output.new()
     match t.clientbound(id_of(762, Bound.Clientbound, name), from_hex(hex), mut out) {
         Routed.Forward(id) => return ["c {id}:{hex}"],
@@ -65,7 +65,7 @@ fn down(t: mut Translator, name: str, hex: String) -> List<String> {
 }
 
 // Sends the client's packet `name`; returns what goes out.
-fn up(t: mut Translator, name: str, hex: String) -> List<String> {
+pub fn up(t: mut Translator, name: str, hex: String) -> List<String> {
     var out = Output.new()
     match t.serverbound(id_of(761, Bound.Serverbound, name), from_hex(hex), mut out) {
         Routed.Forward(id) => return ["s {id}:{hex}"],
@@ -98,7 +98,7 @@ fn sb(name: str, hex: String) -> String {
     return "s {id_of(762, Bound.Serverbound, name)}:{hex}"
 }
 
-fn hex_of(w: own Writer) -> String {
+pub fn hex_of(w: own Writer) -> String {
     return to_hex(w.into_bytes())
 }
 
@@ -110,7 +110,7 @@ fn zeros(n: i32) -> String {
     return s
 }
 
-fn varint(v: i32) -> String {
+pub fn varint(v: i32) -> String {
     var w = Writer.new()
     w.varint(v)
     return hex_of(w)
@@ -368,14 +368,14 @@ fn an_effect_without_an_end_gets_the_longest_time() {
 }
 
 // The first of the IDs the step gives a text display's further lines.
-const FURTHER: i32 = FIRST_ID
+pub const FURTHER: i32 = FIRST_ID
 
 // Metadata for `entity`: the entries in `body`.
-fn data_of(entity: i32, body: String) -> String {
+pub fn data_of(entity: i32, body: String) -> String {
     return "{varint(entity)}{body}ff"
 }
 
-fn text_entry(json: str) -> String {
+pub fn text_entry(json: str) -> String {
     var w = Writer.new()
     w.u8(22)
     w.varint(5)
@@ -384,7 +384,7 @@ fn text_entry(json: str) -> String {
 }
 
 // The spawn of entity `entity` of `kind` at x 10, z 5: `uuid` in hex.
-fn spawned(entity: i32, uuid: String, kind: str, y: f64) -> String {
+pub fn spawned(entity: i32, uuid: String, kind: str, y: f64) -> String {
     var at = Writer.new()
     at.f64(10.0)
     at.f64(y)
@@ -395,6 +395,15 @@ fn spawned(entity: i32, uuid: String, kind: str, y: f64) -> String {
 fn stand(entity: i32, uuid: String, y: f64) -> String {
     let at = spawned(entity, uuid, "02", y)
     return cb("spawn_entity", "{at[0usize..(at.len() - 20usize)]}00808000000000000000")
+}
+
+// Stand 8 goes and comes again there, where it begins to wear or to say something.
+fn again(x: f64, y: f64, z: f64) -> List<String> {
+    var at = Writer.new()
+    for n in [x, y, z] { at.f64(n) }
+    let begins = stand(8, "11".repeat(16usize), 0.0)
+    let head = begins[0usize..(begins.len() - 48usize - 20usize)]
+    return [cb("entity_destroy", String("0108")), "{head}{hex_of(at)}00808000000000000000", named(8, String(), true)]
 }
 
 fn moved_to(entity: i32, y: f64) -> String {
@@ -438,7 +447,9 @@ fn a_text_display_is_an_invisible_stand_for_each_line() {
     // While it has no text the stand is where the display is, for who may sit on it. Then one line: the
     // middle of a display's letters is 0.15 up, a name's 0.4.
     assert(down(mut t, "spawn_entity", spawned(8, same, "64", 70.0)) == [stand(8, same, 70.0), named(8, String(), true)])
-    assert(down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\""))) == [moved_to(8, 69.75), named(8, words("Shop"), false)])
+    var shop_is = again(10.0, 69.75, 5.0)
+    shop_is.push(named(8, words("Shop"), false))
+    assert(down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\""))) == shop_is)
     // Two: the first moves up, the second gets a stand where the first was. Its scale and its width
     // don't change a line that has room.
     let two = down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\\nOpen\"")))
@@ -489,6 +500,8 @@ fn a_line_never_takes_the_place_of_what_a_plugin_shows() {
         var out = down(mut t, "spawn_entity", spawned(entity, "11".repeat(16usize), "64", 70.0))
         out.extend(down(mut t, "entity_metadata", data_of(entity, text_entry(text))))
         for packet in out {
+            // Its first stand may go and come again.
+            if packet == cb("entity_destroy", "01{varint(entity)}") { there.remove(entity) }
             if not packet.starts_with(cb("spawn_entity", "")) { continue }
             var r = Reader.new(from_hex(packet[cb("spawn_entity", "").len()..packet.len()]))
             let its = r.varint()!
@@ -539,7 +552,9 @@ fn a_block_display_is_a_block_on_the_head_of_an_invisible_stand() {
     // A block of diamond (state 4272, item 76, 73 in 1.19.3). Its middle is half a block from the display, and what a
     // stand wears is 1.6885 above its feet.
     let diamond = down(mut t, "entity_metadata", data_of(8, "160e{varint(4272)}"))
-    assert(diamond == [went(8, 10.5, 70.5 - 0.25 - 1.4385, 5.5), posture(8, "10", 0.0, 0.0, 0.0), worn(8, 73)], "{diamond}")
+    var wanted = again(10.5, 70.5 - 0.25 - 1.4385, 5.5)
+    wanted.extend([posture(8, "10", 0.0, 0.0, 0.0), worn(8, 73)])
+    assert(diamond == wanted, "{diamond}")
     // It turns to the west with the display (`entity_look`): its middle goes around the corner, and the head turns.
     let turned = down(mut t, "entity_look", String("08400000"))
     assert(turned.len() == 2usize and turned[1] == posture(8, "10", 0.0, 90.0, 0.0), "{turned}")
@@ -574,7 +589,9 @@ fn an_item_display_is_worn_and_one_that_faces_the_player_is_a_snowball() {
     _ = down(mut t, "spawn_entity", spawned(8, same, "37", 70.0))
     // A diamond (760, 739 in 1.19.3) stands above the head, which is turned by half: 0.7578 above the head's joint and 0.2734 in front of it.
     let shown = down(mut t, "entity_metadata", data_of(8, "160701{varint(760)}0100"))
-    assert(shown == [went(8, 10.0, 70.0 - 0.7578125 - 1.4385, 5.2734375), posture(8, "10", -180.0, 0.0, 180.0), worn(8, 739)], "{shown}")
+    var wanted = again(10.0, 70.0 - 0.7578125 - 1.4385, 5.2734375)
+    wanted.extend([posture(8, "10", -180.0, 0.0, 180.0), worn(8, 739)])
+    assert(shown == wanted, "{shown}")
     // One that shines by itself burns, and one that doesn't any more has gone out.
     assert(down(mut t, "entity_metadata", data_of(8, "0f01{varint(15 << 4 | 15 << 20)}")) == [cb("entity_metadata", "08000021ff")])
     assert(down(mut t, "entity_metadata", data_of(8, "0f01{varint(-1)}")) == [cb("entity_metadata", "08000020ff")])
@@ -602,7 +619,7 @@ fn an_item_display_is_worn_and_one_that_faces_the_player_is_a_snowball() {
     // A mob's head is worn (1055, 1031 in 1.19.3).
     _ = down(mut t, "spawn_entity", spawned(8, same, "37", 70.0))
     let head = down(mut t, "entity_metadata", data_of(8, "160701{varint(1055)}0100"))
-    assert(head.len() == 3usize and head[2] == worn(8, 1031), "{head}")
+    assert(head.len() == 5usize and head[4] == worn(8, 1031), "{head}")
 }
 
 @test
