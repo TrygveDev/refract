@@ -19,6 +19,7 @@
 ///   far below its head.
 /// - **Light**: who has a display shine by itself gets stands that burn, so they are lit wherever they are. As a marker has no size, no
 ///   flame is seen.
+/// - **On its way** a display is told the client in steps, as long as there aren't too many (`slides`).
 ///
 /// A falling block would have the right size and state. But it can be hit and clicked, and would take what is
 /// meant for something behind it.
