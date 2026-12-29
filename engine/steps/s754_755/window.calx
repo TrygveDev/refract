@@ -250,6 +250,12 @@ pub fn chunk_key(x: f64, z: f64) -> i64 {
 
 fn chunk_at(x: f64, z: f64) -> (i32, i32) { return (i32.saturate((x / 16.0).floor()), i32.saturate((z / 16.0).floor())) }
 
+// Whether one of the eight chunks around `x`, `z` is in `all`.
+fn beside(all: Map<i64, bool>, x: i32, z: i32) -> bool {
+    for dx in -1..2 { for dz in -1..2 { if (dx != 0 or dz != 0) and all.get(key(x + dx, z + dz)) != none { return true } } }
+    return false
+}
+
 /// The window for a player at `y` in a dimension of `sections` sections from `bottom` on, who has the one of `now`, or none yet. `up` says that they have to see what is over
 /// y 255. It goes down when they are `low_edge` blocks from its lower edge.
 pub fn best(bottom: i32, sections: i32, y: f64, now: i32?, up: bool, low_edge: f64 = STILL) -> i32 {
@@ -482,16 +488,22 @@ impl Window {
     }
 
     /// The window to come is there. Gives the chunks the client has to lose of those it still has as they were, which are no longer among those it has. That is all of them,
-    /// or with `thins` one of every five, so that each of the others has one of these beside it.
-    pub fn shown(mut self, thins: bool) -> List<i64> {
+    /// or with `thins` one of every five, so that each of the others has one of these beside it. If the land `rises` it is every chunk set aside too, as it was, and those around them:
+    /// what stays lies nowhere next to what comes (`shift.HIDES`).
+    pub fn shown(mut self, thins: bool, rises: bool) -> List<i64> {
         var old: List<i64> = []
         var all = Map<i64, bool>()
+        for (k, aside) in self.chunks { if aside { all.insert(k, false) } }
+        // From a window before this one.
+        if thins { for (k, _) in all { old.extend(self.around(k)) } }
         for (k, aside) in self.chunks {
-            if aside { all.insert(k, false) } else {
-                let (x, z) = chunk_of(k)
-                if thins and (x + 2 * z) % 5 != 0 { self.wrong.insert(k, true) } else { old.push(k) }
-                _ = self.talls.remove(k)
+            if aside {
+                if thins and rises and not old.contains(k) { old.push(k) }
+                continue
             }
+            let (x, z) = chunk_of(k)
+            if thins and (x + 2 * z) % 5 != 0 and not (rises and beside(all, x, z)) { self.wrong.insert(k, true) } else { old.push(k) }
+            _ = self.talls.remove(k)
         }
         self.chunks = all
         return old
@@ -505,13 +517,19 @@ impl Window {
 
     /// The chunks that lie wrong and that the player has come to, which the client has to lose: a player waits in front of one that is missing, and stands on one that is there.
     pub fn met(mut self) -> List<i64> {
+        let here = self.here()
+        return self.around(here)
+    }
+
+    /// The chunks that lie wrong at `k` and next to it, which the client has to lose.
+    pub fn around(mut self, k: i64) -> List<i64> {
         var all: List<i64> = []
         if self.wrong.is_empty() { return all }
-        let (cx, cz) = chunk_at(self.x, self.z)
+        let (x, z) = chunk_of(k)
         for dx in -1..2 {
             for dz in -1..2 {
-                let k = key(cx + dx, cz + dz)
-                if self.wrong.remove(k) != none { all.push(k) }
+                let one = key(x + dx, z + dz)
+                if self.wrong.remove(one) != none { all.push(one) }
             }
         }
         return all
@@ -917,7 +935,7 @@ fn a_game_that_hides_what_has_a_gap_beside_it_loses_every_fifth_chunk() {
         var w = somebody()
         w.chunks.insert(key(0, 0), true)
         for x in -10..11 { for z in -10..11 { if x != 0 or z != 0 { w.chunks.insert(key(x, z), false) } } }
-        let gone = w.shown(thins)
+        let gone = w.shown(thins, false)
         assert(gone.len() == (if thins { 88usize } else { 440usize }) and w.chunks.len() == 1usize, "{gone.len()}")
         for x in -9..10 {
             for z in -9..10 {
@@ -931,6 +949,23 @@ fn a_game_that_hides_what_has_a_gap_beside_it_loses_every_fifth_chunk() {
         let met = w.met()
         assert(met.len() == (if thins { 6usize } else { 0usize }) and not met.contains(key(4, 1)) and w.met().is_empty(), "{met.len()}")
     }
+}
+
+@test
+fn land_that_rises_never_lies_next_to_what_is_left_of_the_old() {
+    var w = somebody()
+    for x in -10..11 { for z in -10..11 { w.chunks.insert(key(x, z), x.abs() <= 2 and z.abs() <= 2) } }
+    // Left from the move before, one of them where a new one comes and one in sight of none.
+    for k in [key(1, 1), key(3, 0), key(20, 20)] { w.wrong.insert(k, true) }
+    _ = w.chunks.remove(key(3, 0))
+    let gone = w.shown(true, true)
+    for x in -3..4 { for z in -3..4 { assert(gone.count(|k| k == key(x, z)) == 1, "{x} {z}") } }
+    assert(w.chunks.len() == 25 and w.wrong.get(key(20, 20)) != none and w.wrong.len() + gone.len() == 442, "{w.wrong.len()} {gone.len()}")
+    // Before each that comes later, what is around it goes, and only once.
+    let next = w.around(key(4, 0))
+    assert(next.contains(key(4, 0)) and next.all(|k| chunk_of(k).0 > 3) and w.around(key(4, 0)).is_empty(), "{next.len()}")
+    w.came(key(4, 0))
+    assert(not w.around(key(5, 0)).contains(key(4, 0)))
 }
 
 @test

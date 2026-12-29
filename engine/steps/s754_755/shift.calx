@@ -31,9 +31,13 @@ const AWAY: f64 = 2048.0
 /// 1.9, the first that names the teleport it answers, before the place.
 const CONFIRMS: i32 = 107
 
-/// 1.14, the first that draws a section only if the client has the four chunks around its own (`RenderChunk.hasAllNeighbors`, 1.14.4 jar), and the first with an engine for
-/// light: what it takes out of it for every chunk that goes makes the picture stand still for as long as a second, if all of the land goes at once
-/// (`LayerLightSectionStorage.markNewInconsistencies`). So of the chunks that lie wrong only every fifth goes, which hides all the others until theirs come.
+/// 1.14, the first that draws a section only if the client has the four chunks around its own (`RenderChunk.hasAllNeighbors`, 1.14.4 jar): one of every five that lie wrong goes, and
+/// none of the others is seen until theirs come.
+///
+/// It is also the first with an engine for light. Land that is new keeps light for the sections next to it, in the chunks beside it too. Where one of those still lies lower, its highest
+/// section with light is a new one then, in the dark, and the engine takes the sky from the old one and works out the whole chunk anew (`SkyLightSectionStorage.onNodeAdded`, 1.14.4
+/// jar). That made the picture stand still for 5 to 10 seconds all in all, and left wrong light behind. So before a chunk comes, what lies wrong there and around it goes. Not all of
+/// it at once: what the engine clears for every chunk takes a second for all of the land (`LayerLightSectionStorage.markNewInconsistencies`).
 const HIDES: i32 = 477
 
 /// The number of the `transaction` behind a `vehicle_move` of the step's own.
@@ -142,8 +146,7 @@ pub fn go(ctx: mut Ctx<Store>) {
     ctx.store.first = to
     ctx.moves_world()
     // What isn't there yet would hang at the wrong height until it is.
-    let thins = ctx.words.client >= HIDES
-    for k in ctx.store.window.shown(thins) { unload(mut ctx, k) }
+    for k in ctx.store.window.shown(ctx.words.client >= HIDES, by > 0.0) { unload(mut ctx, k) }
     ctx.store.anew.goes(ctx.store.window.chunks)
     let over = to < ctx.store.bottom and by < 0.0
     let here = ctx.store.window.here()
@@ -480,13 +483,15 @@ pub struct Light {}
 impl Handler<Store> for Light {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let start = ctx.r.mark()
+        let k = key(try ctx.r.varint(), try ctx.r.varint())
+        ctx.r.seek(start)
+        // Its chunk is right behind it.
+        if ctx.store.window.wanted == none { for old in ctx.store.window.around(k) { unload(mut ctx, old) } }
         var w = Writer.room(ctx.r.left())
         try world.light(ctx.store.first, mut ctx.r, mut w)
         ctx.to_client("update_light", w)
         // The chunk it is of may come behind it, or be set aside already.
         let first = ctx.store.window.wanted else return
-        ctx.r.seek(start)
-        let k = key(try ctx.r.varint(), try ctx.r.varint())
         if ctx.store.window.later.contains(k) { return }
         ctx.r.seek(start)
         w.clear()
