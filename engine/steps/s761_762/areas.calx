@@ -73,7 +73,7 @@ pub fn lift(kind: i32) -> u8 {
 /// Brings what the client can click in line with area `shown`.
 pub fn area(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown) ! Error {
     let (width, height) = shown.size
-    if let vehicle = shown.vehicle {
+    if let vehicle = ctx.store.displays.root(shown) {
         if ctx.words.client >= CLOUDS {
             try carried(mut ctx, entity, mut shown, vehicle)
             return

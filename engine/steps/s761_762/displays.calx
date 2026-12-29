@@ -198,11 +198,23 @@ fn settle(ctx: mut Ctx<Store>, entity: i32, shown: own Shown, moved: bool, depth
     if not moved or depth == MOST_DEEP { return }
     var on = List<i32>()
     if let riders = ctx.store.displays.carried.find(entity) { on = riders.copy() }
+    if on.is_empty() { return }
+    let mount = ctx.store.displays.mount(entity)
+    var anew = false
     for rider in on {
         var on_it = ctx.store.displays.known.remove(rider) else continue
         on_it.at = at
+        if on_it.vehicle != mount {
+            on_it.vehicle = mount
+            anew = true
+            try show(mut ctx, rider, mut on_it, true)
+        }
         try settle(mut ctx, rider, on_it, true, depth + 1)
     }
+    if not anew { return }
+    let under = ctx.store.displays.known.remove(entity) else return
+    seats(mut ctx, entity, under)
+    ctx.store.displays.known.insert(entity, under)
 }
 
 /// `camera`: from now on the client sees the world from `entity`, which may be a display.
@@ -238,6 +250,7 @@ pub fn board(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool ! Err
     var under: Vec3? = none
     if let it = ctx.store.displays.known.find(vehicle) { under = some(it.top()) }
     let known = ctx.store.displays.has(vehicle)
+    let mount = ctx.store.displays.mount(vehicle)
     for rider in before {
         if on.contains(rider) { continue }
         var off = ctx.store.displays.known.remove(rider) else continue
@@ -249,7 +262,7 @@ pub fn board(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool ! Err
     for rider in on {
         if before.contains(rider) { continue }
         var up = ctx.store.displays.known.remove(rider) else continue
-        up.vehicle = if known { none } else { some(vehicle) }
+        up.vehicle = mount
         up.on = if known { some(vehicle) } else { none }
         up.at = under ?? up.at
         try show(mut ctx, rider, mut up, true)
@@ -259,7 +272,7 @@ pub fn board(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool ! Err
     var shown = ctx.store.displays.known.remove(vehicle) else return false
     let had = shown.riders.len()
     shown.riders = others
-    if had != 0 or not shown.riders.is_empty() { seats(mut ctx, vehicle, shown) }
+    if had != 0 or not shown.riders.is_empty() or (mount != none and before != on) { seats(mut ctx, vehicle, shown) }
     ctx.store.displays.known.insert(vehicle, shown)
     return true
 }
@@ -388,11 +401,12 @@ fn place(r: mut Reader) -> Vec3 ! Error {
     return (try r.f64(), try r.f64(), try r.f64())
 }
 
-// Who rides the first stand: the dropped item or what a click area is made of, and who rides the display.
+// Who rides the first stand: the dropped item or what a click area is made of, and who rides the display. A display that does is only there while this one rides something itself.
 fn seats(ctx: mut Ctx<Store>, entity: i32, shown: Shown) {
     var on = List<i32>()
     if let id = shown.dropped { on.push(id) }
     if let id = shown.perch() { on.push(id) }
     on.extend(shown.riders.copy())
+    if shown.vehicle != none { if let displays = ctx.store.displays.carried.find(entity) { on.extend(displays.copy()) } }
     ride(mut ctx, entity, on)
 }

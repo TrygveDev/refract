@@ -592,9 +592,12 @@ fn displays_on_a_display_are_where_it_is() {
     // On a cow (7) a block is a dropped one, which can ride along.
     _ = down(mut t, "entity_metadata", data_of(8, "160e{varint(4272)}"))
     let cow = down(mut t, "set_passengers", String("070108"))
-    assert(cow.contains(worn(8, 0)) and cow.contains(cb("set_passengers", "0801{varint(FURTHER + 1)}")) and cow.contains(cb("set_passengers", String("070108"))), "{cow}")
+    assert(cow.contains(worn(8, 0)) and cow.contains(cb("set_passengers", String("070108"))), "{cow}")
+    // The text rides the block's stand then, in one line, as nothing says where the cow is.
+    assert(cow.contains(cb("set_passengers", "0802{varint(FURTHER + 1)}09")) and cow.contains(cb("entity_destroy", "01{varint(FURTHER)}")) and cow.contains(named(9, words("One Two"), false)), "{cow}")
     let off = down(mut t, "set_passengers", String("0700"))
-    assert(off.contains(worn(8, 73)) and off.contains(cb("entity_destroy", "01{varint(FURTHER + 1)}")), "{off}")
+    assert(off.contains(worn(8, 73)) and off.contains(cb("entity_destroy", "01{varint(FURTHER + 1)}")) and off.contains(cb("set_passengers", String("0800"))), "{off}")
+    assert(off.contains(went(9, 11.0, 70.0, 5.0)) and off.contains(named(9, words("One"), false)) and off.contains(named(FURTHER + 2, words("Two"), true)), "{off}")
 }
 
 @test

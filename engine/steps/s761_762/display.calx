@@ -118,7 +118,7 @@ pub struct Shown {
     pub context: u8 = 0
     /// How wide and how high a click area is (`Interaction.DEFAULT_WIDTH`, `DEFAULT_HEIGHT`, 1.19.4 jar).
     pub size: (f64, f64) = (1.0, 1.0)
-    /// What it rides, if that isn't a display. One that rides a display is where that is.
+    /// What it rides for the client. One on a display that rests is only put where that is, and doesn't ride for the client (`Displays.mount`).
     pub vehicle: i32? = none
     /// The display it rides.
     pub on: i32? = none
@@ -191,6 +191,23 @@ impl Displays {
             under = it.on
         }
         return false
+    }
+
+    /// What the client has on `entity` rides there: `entity` itself, unless that is a display that rests. Then the client has them where that is.
+    pub fn mount(self, entity: i32) -> i32? {
+        if let it = self.known.find(entity) { if self.rests(it) { return none } }
+        return some(entity)
+    }
+
+    /// What `shown` rides in the end, by way of other displays.
+    pub fn root(self, shown: Shown) -> i32? {
+        var under = shown.vehicle
+        for _ in 0..MOST_DEEP {
+            let id = under else return none
+            let it = self.known.find(id) else return some(id)
+            under = it.vehicle
+        }
+        return none
     }
 
     pub fn id(mut self) -> i32 {
