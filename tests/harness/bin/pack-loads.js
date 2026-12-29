@@ -11,7 +11,7 @@ import { cacheRoot, repoRoot } from '../lib/paths.js'
 
 const USAGE = 'usage: node bin/pack-loads.js --slot <n> --versions <v,...> --builds <name=run or file,...> [--variants <name,...>] [--rounds <n>] --log-dir <dir> --out <file>'
 const middle = l => { const s = [...l].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 }
-const WHAT = { picture: ['s', 1000, 'until its pictures are put together'], reads: ['s', 1000, 'until it reads again'], gap: ['s', 1000, 'the longest it stands still'], heap: ['MB', 1e6, 'of Java\'s memory, after clearing up'], rss: ['MB', 1e6, 'of the machine\'s memory'], more: ['MB', 1e6, 'of that more than before the pack'], bytes: ['MB', 1e6, 'to download'], packed: ['MB', 1e6, 'to download with those models, about'], models: ['models', 1, 'more'] }
+const WHAT = { first: ['s', 1000, 'until it reads again, the first time after its start'], firstGap: ['s', 1000, 'the longest it stands still then'], picture: ['s', 1000, 'until its pictures are put together'], reads: ['s', 1000, 'until it reads again'], gap: ['s', 1000, 'the longest it stands still'], heap: ['MB', 1e6, 'of Java\'s memory, after clearing up'], rss: ['MB', 1e6, 'of the machine\'s memory'], more: ['MB', 1e6, 'of that more than before the pack'], bytes: ['MB', 1e6, 'to download'], packed: ['MB', 1e6, 'to download with those models, about'], models: ['models', 1, 'more'] }
 
 run(async () => {
   const { values } = cli(USAGE, { slot: { type: 'string' }, versions: { type: 'string' }, builds: { type: 'string' }, rounds: { type: 'string', default: '3' }, variants: { type: 'string' }, 'log-dir': { type: 'string' }, out: { type: 'string' } })
@@ -40,6 +40,7 @@ run(async () => {
         const loads = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null
         // The first is slower, as Java hasn't made its own code of all of it yet.
         if (loads?.all) for (const what of ['picture', 'reads', 'gap']) loads[what] = middle(loads.all.slice(1).map(l => l[what] ?? NaN))
+        if (loads?.all) Object.assign(loads, { first: loads.all[0].reads, firstGap: loads.all[0].gap })
         visits.push({ version, name, status, seconds: Math.round((Date.now() - began) / 1000), loads })
         console.log(`${version} ${round + 1} ${name.padEnd(8)} exit ${status}, ${visits.at(-1).seconds} s, ${JSON.stringify(loads)}`)
         if (!loads) console.log(stderr.slice(-1500))
