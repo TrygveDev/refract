@@ -8,13 +8,14 @@ import { fileURLToPath } from 'node:url'
 import { cli, need, run, writeJson } from '../lib/cli.js'
 import { buildFrom } from '../lib/evening/builds.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
+import { toProtocol } from '../lib/versions.js'
 
-const USAGE = 'usage: node bin/pack-loads.js --slot <n> --versions <v,...> --builds <name=run or file,...> [--variants <name,...>] [--rounds <n>] --log-dir <dir> --out <file>'
+const USAGE = 'usage: node bin/pack-loads.js --slot <n> --versions <v,...> --builds <name=run or file,...> [--variants <name,...>] [--by-hand <name=made.json,...>] [--rounds <n>] --log-dir <dir> --out <file>'
 const middle = l => { const s = [...l].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 }
 const WHAT = { first: ['s', 1000, 'until it reads again, the first time after its start'], firstGap: ['s', 1000, 'the longest it stands still then'], picture: ['s', 1000, 'until its pictures are put together'], reads: ['s', 1000, 'until it reads again'], gap: ['s', 1000, 'the longest it stands still'], heap: ['MB', 1e6, 'of Java\'s memory, after clearing up'], rss: ['MB', 1e6, 'of the machine\'s memory'], more: ['MB', 1e6, 'of that more than before the pack'], bytes: ['MB', 1e6, 'to download'], packed: ['MB', 1e6, 'to download with those models, about'], models: ['models', 1, 'more'] }
 
 run(async () => {
-  const { values } = cli(USAGE, { slot: { type: 'string' }, versions: { type: 'string' }, builds: { type: 'string' }, rounds: { type: 'string', default: '3' }, variants: { type: 'string' }, 'log-dir': { type: 'string' }, out: { type: 'string' } })
+  const { values } = cli(USAGE, { slot: { type: 'string' }, versions: { type: 'string' }, builds: { type: 'string' }, rounds: { type: 'string', default: '3' }, variants: { type: 'string' }, 'by-hand': { type: 'string' }, 'log-dir': { type: 'string' }, out: { type: 'string' } })
   need(values, ['slot', 'versions', 'builds', 'log-dir', 'out'], USAGE)
   const dir = path.resolve(values['log-dir'])
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'loads-'))
@@ -23,6 +24,9 @@ run(async () => {
   const builds = Object.fromEntries(values.builds.split(',').map(b => b.split('=')).map(([name, from]) => [name, from === 'own' ? path.join(repoRoot(), 'build/plugin/refract.calcite') : buildFrom(from, path.join(cacheRoot(), 'builds', name))]))
   // With variants of the pack it is one build, and the game loads each four times over in one visit.
   const names = values.variants?.split(',') ?? Object.keys(builds)
+  // With the lists of packs of each build the game loads that build's own four times over in one visit.
+  const lists = Object.fromEntries((values['by-hand'] ?? '').split(',').filter(Boolean).map(b => b.split('=')).map(([name, file]) => [name, JSON.parse(fs.readFileSync(file, 'utf8')).packs]))
+  const again = Boolean(values.variants || values['by-hand'])
   const visits = []
   const processor = `${os.cpus().length} x ${os.cpus()[0].model}`
   console.log(`on ${processor}`)
@@ -35,8 +39,8 @@ run(async () => {
         const file = path.join(out, 'loads.json')
         fs.mkdirSync(out, { recursive: true })
         const began = Date.now()
-        const { status, stderr } = spawnSync(process.execPath, [fileURLToPath(new URL('./real-client.js', import.meta.url)), '--version', version, '--slot', values.slot, '--no-control', '--pack', values.variants ? 'no' : 'yes', '--scenario', 'join', '--stay', '1000',
-          '--plugin', builds[name] ?? Object.values(builds)[0], '--calcite', process.env.REFRACT_CALCITE, '--downloads', path.join(temp, 'mojang'), '--tools', tools, '--out', out], { env: { ...process.env, TRIAL_LOADS: file, ...(values.variants ? { TRIAL_PACK: name } : {}) }, encoding: 'utf8', maxBuffer: 1 << 28 })
+        const { status, stderr } = spawnSync(process.execPath, [fileURLToPath(new URL('./real-client.js', import.meta.url)), '--version', version, '--slot', values.slot, '--no-control', '--pack', again ? 'no' : 'yes', '--scenario', 'join', '--stay', '1000',
+          '--plugin', builds[name] ?? Object.values(builds)[0], '--calcite', process.env.REFRACT_CALCITE, '--downloads', path.join(temp, 'mojang'), '--tools', tools, '--out', out], { env: { ...process.env, TRIAL_LOADS: file, ...(again ? { TRIAL_PACK: name } : {}), ...(lists[name] ? { TRIAL_SHA1: lists[name].find(p => p.protocols.includes(toProtocol(version))).sha1 } : {}) }, encoding: 'utf8', maxBuffer: 1 << 28 })
         const loads = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null
         // The first is slower, as Java hasn't made its own code of all of it yet.
         if (loads?.all) for (const what of ['picture', 'reads', 'gap']) loads[what] = middle(loads.all.slice(1).map(l => l[what] ?? NaN))
