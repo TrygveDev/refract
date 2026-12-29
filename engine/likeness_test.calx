@@ -1,7 +1,7 @@
 /// Newer mobs as they really look: what a client gets for one, and that every step takes it (`likeness`).
 module likeness_test
 
-import alike.{Alike, HEAD, marked}
+import alike.{Alike, HEAD, form_of, marked}
 import drawn.{Drawn}
 import gen.packets.{packet_names}
 import likeness.{Likeness, Likenesses, clicked, likenesses, sheets_message}
@@ -11,7 +11,8 @@ import refract.{atlas}
 import state.{Bound, State}
 import std.java.math.{acos, sin}
 import textures.bones.{Vec}
-import textures.looks.{Fit, Gear, How, INSIDE, Layer, MOB_BASE, Mob}
+import puppets.{Strings}
+import textures.looks.{Fit, Gear, How, INSIDE, Layer, MOB_BASE, Mob, looks_for}
 import textures.walks.{Walk}
 import turning.{PI, turned}
 import wire.{Reader, Writer, to_hex}
@@ -152,12 +153,17 @@ fn looks_of(protocol: i32) -> List<Mob> {
 
 fn sheets_with(walk: Walk, acts: List<Walk> = []) -> List<u8> { return sheets_message([a_sheet(walk, acts), an_armed_sheet(), a_cube(), a_harness(), a_squid()]) }
 
-pub fn walking(protocol: i32, most: usize, walk: Walk, acts: List<Walk> = []) -> Client {
+pub fn walking(protocol: i32, most: usize, walk: Walk, acts: List<Walk> = []) -> Client { return with_looks(protocol, looks_of(protocol), how_of(protocol), sheets_with(walk, acts), most) }
+
+// One whose pack has a single mob.
+fn wears(protocol: i32, mob: own Mob, how: How, sheets: List<List<u8>>) -> Client { return with_looks(protocol, [mob], how, sheets_message(sheets), 8) }
+
+fn with_looks(protocol: i32, looks: own List<Mob>, how: How, sheets: own List<u8>, most: usize) -> Client {
     let back = packet_names(SERVER, State.Play, Bound.Serverbound)
     let l = likenesses(protocol, SERVER, packet_names(SERVER, State.Play, Bound.Clientbound), back, packet_names(SERVER, State.Configuration, Bound.Clientbound), packet_names(protocol, State.Play, Bound.Serverbound)) else panic("{protocol} has every mob")
     var m = Likeness.new()
-    m.wear(looks_of(protocol), how_of(protocol), most)
-    m.hear(sheets_with(walk, acts))!
+    m.wear(looks, how, most)
+    m.hear(sheets)!
     // Its first tick finds nothing to show yet.
     assert(l.beat(mut m, 1).is_empty())
     return Client { protocol: protocol, l: l, m: m }
@@ -1642,9 +1648,10 @@ fn every_step_takes_what_is_sent() ! Error {
                 assert((try told_by(mut short, p.id, body)) == whole, "{client} {name} {body}")
                 continue
             }
-            if not known.knows(i64(p.kind)) { known.learn(i64(p.kind), p.body, some(try told_by(mut short, p.id, marked(p.body)))) }
+            let kind = form_of(0, p.id, p.kind)
+            if not known.knows(kind) { known.learn(kind, p.body, some(try told_by(mut short, p.id, marked(p.body)))) }
             var bytes = List<u8>()
-            let ends = known.fill(i64(p.kind), p.body, mut bytes) else fail "{client} {name} of kind {p.kind} isn't alike"
+            let ends = known.fill(kind, p.body, mut bytes) else fail "{client} {name} of kind {p.kind} isn't alike"
             var filled = List<(i32, List<u8>)>()
             var start = 0usize
             for (id, end) in ends {
@@ -1653,6 +1660,113 @@ fn every_step_takes_what_is_sent() ! Error {
             }
             assert(filled == whole, "{client} {name} of kind {p.kind}: {filled} and not {whole}")
         }
+    }
+}
+
+/// What the client gets that has a form: all that is the same in each packet of its kind, by what the kind goes by, and what it was for.
+struct Forms {
+    seen: Map<i64, (List<u8>, String)>
+    wrong: List<String> = []
+}
+
+impl Forms {
+    fn takes(mut self, all: List<Drawn>, what: String) {
+        for p in all {
+            if p.kind == 0 { continue }
+            var form: List<u8> = p.body[..HEAD]
+            form.extend(marked(p.body))
+            let kind = form_of(0, p.id, p.kind)
+            if not self.seen.contains(kind) {
+                self.seen.insert(kind, (form, what.copy()))
+                continue
+            }
+            let (was, of) = self.seen[kind].copy()
+            if was != form { self.wrong.push("{what} and {of}, both of kind {p.kind}") }
+        }
+    }
+}
+
+// Whether what this pack has under that name isn't shown as a mob: what is thrown and what hangs over a spawner have packets without a form, and boats are looked at by themselves.
+fn is_a_mob(name: str) -> bool { return not (is_a_boat(name) or name.ends_with("wind_charge") or name == "ominous_item_spawner") }
+
+fn is_a_boat(name: str) -> bool { return name.ends_with("_boat") or name.ends_with("_raft") }
+
+// How many models from `l` on are its own, among all that a pack has.
+fn models_of(l: Layer, all: List<(i32, i32)>) -> i32 {
+    for (item, number) in all { if item == l.item and number > l.number { return number - l.number } }
+    return 16
+}
+
+// How many bones a layer that shares models has at least: up to the last that doesn't have the first of them.
+fn those_of(l: Layer) -> i32 {
+    var many = 1
+    for i in 0usize..16 { if l.place(i) != 0 { many = i32.wrap(i + 1usize) } }
+    return many
+}
+
+// Each packet of a kind is filled into the form of the first (`alike`). So two that aren't the same but for their places need kinds of their own, with every model of every
+// pack: where two meet a game gets what it can't read, or a part looks like another.
+@test
+fn no_two_forms_are_the_same() {
+    var clients = OLDER.to_list()
+    clients.extend([762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777])
+    for client in clients {
+        let looks = looks_for(client)
+        var forms = Forms { seen: Map<i64, (List<u8>, String)>() }
+        var all = List<(i32, i32)>()
+        for mob in looks.mobs {
+            for l in mob.layers { all.push((l.item, l.number)) }
+            for g in mob.gear { for l in g.layers { all.push((l.item, l.number)) } }
+        }
+        all.sort()
+        // How many bones the shapes have.
+        var bones = List<i32>()
+        for mob in looks.mobs {
+            var layers = mob.layers.copy()
+            for g in mob.gear { layers.extend(g.layers.copy()) }
+            for l in layers {
+                while bones.len() <= l.shape { bones.push(16) }
+                let many = if l.family != 0 { those_of(l) } else { models_of(l, all) / (if l.dyed { 16 } else { 1 }) / (if l.reddens { 2 } else { 1 }) }
+                bones[l.shape] = bones[l.shape].min(many)
+            }
+        }
+        var sheets = List<List<u8>>()
+        for n in bones {
+            var those = List<(u8, u8, f32, f32, f32)>()
+            for _ in 0..n.max(1) { those.push((0, 0, 0.0, 0.0, 0.5)) }
+            sheets.push(a_sheet_of(those, Walk {}))
+        }
+        let strings = Strings { kind: 0, spawn: id_of("spawn_entity"), step_and_look: id_of("entity_move_look"), path: id_of("entity_teleport"), metadata: id_of("entity_metadata"), equipment: id_of("entity_equipment") }
+        for mob in looks.mobs {
+            let name = MOBS[usize.wrap(mob.kind)].0
+            if is_a_boat(name) {
+                for l in mob.layers {
+                    for n in 0..models_of(l, all) {
+                        var out = List<Drawn>()
+                        strings.show(-5, looks.how, l.item, l.number + n, false, mut out)
+                        forms.takes(out, "{name} {l.number + n}")
+                    }
+                }
+                continue
+            }
+            if not is_a_mob(name) { continue }
+            // One that no pack lacks has all of its layers on, in each of their colors.
+            var layers = mob.layers.copy()
+            for g in mob.gear { layers.extend(g.layers.copy()) }
+            var c = wears(client, Mob { kind: kind_of("frostbite"), look: 0, shadow: mob.shadow, high: mob.high, layers: layers }, looks.how, sheets.copy())
+            _ = c.spawns_a("frostbite", GOLEM, 0.0)
+            _ = c.gets("entity_metadata", one_entry(0, 0, 0x40))
+            _ = c.waits(3)
+            _ = c.gets("sync_entity_position", place(9.0))
+            _ = c.waits(3)
+            var hurt = Writer.new()
+            for n in [GOLEM, 1, 0, 0] { hurt.varint(n) }
+            hurt.bool(false)
+            _ = c.gets("damage_event", hurt)
+            _ = c.waits(12)
+            forms.takes(c.all, "{name} {mob.look}{if mob.baby { " young" } else { "" }}")
+        }
+        assert(forms.wrong.is_empty(), "{client}: {forms.wrong.len()}: {forms.wrong[..forms.wrong.len().min(12)].join("; ")}")
     }
 }
 
