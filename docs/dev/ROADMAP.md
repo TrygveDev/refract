@@ -105,6 +105,7 @@ packets. What is left:
   On a mount the spear goes up as in the newest game. Only the charge on foot leaves the count ([what isn't counted](../COMPATIBILITY.md#what-isnt-counted)).
 - **A spear on a mount without the pack** goes up as a sword from 1.21.2 to 1.21.10, and up to 1.21.1 it stays down, since that game has nothing to hold up that looks like a weapon.
 - **A rider's spear has no durability bar while it is held up** up to 1.13.2, as its look is in the wear there. It has one again when the button is up.
+- **Wolf armor doesn't show how worn it is while the player rides** from 1.16 to 1.20.4, and never up to 1.15.2. What shows it is a warped fungus on a stick, which steers a strider. 1.14 and 1.15 only have a carrot on a stick, which steers a pig and lasts 25 uses. That would do in the same way, and nobody has made it.
 - **A rider's raised spear points 18 degrees too high from outside** up to 1.21.10, since those games lift the arms of who rides (`HumanoidModel`: 0.63 on a mount, half of it is left in `poseBlockingArm`, *read in the 1.20.4 and 1.21.10 jars*, *seen* in third person).
   Before the eyes it is right. A look of its own for riders would mend it, and nobody has made that.
 - **Both arms move when both hands hold something** from 1.9 to 26.2, if the main one has a block that game only knows as an item, such as a lantern up to 1.13.2, a candle up to 1.16.5, wildflowers up to 1.21.4 or, without the pack, a shelf mushroom up to 26.2, and the other a block like a torch.
@@ -195,8 +196,7 @@ packets. What is left:
 - **Some blocks vanish without a sound for who breaks them**, where the server is through at the first hit and the older game isn't: hanging pale moss on 1.21.2 and 1.21.3, vines of the Nether and of caves up to 1.15.2, and what grows under water up to 1.12.2.
   Refract plays that itself for seven other blocks, whose places it remembers (`SOFT` in `engine/gen/obstacles.calx`). There are too many of these to remember each. *Read in code.*
 - **What a game can't have leaves its count**, so that 100 % is everything that game can do. From 1.19.4 on it has been gone through ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)). Next are 1.19.3
-  to 1.14, then 1.13.2 to 1.9, and 1.8 last. What is left to do is a pale moss carpet with one low side from 1.21.1 down, which could lie over a moss carpet. Of the items it is wolf armor, whose bar
-  doesn't show from 1.20.4 down, and a bucket with a sulfur cube, of which sixteen would go in a slot there.
+  to 1.14, then 1.13.2 to 1.9, and 1.8 last. What is left to do is a pale moss carpet with one low side from 1.21.1 down, which could lie over a moss carpet.
   A single wildflower lies over a pink petal for who is near, and flat pale moss over a moss carpet. Under two to four wildflowers a third to a half of the petals' dots would show (*measured* in Mojang's models), and pale moss that climbs is still a sugar cane, which breaks at one click.
 - **No block of 26.3 has the form of an icicle's tip**, none of 26.2 that of a straw bed's pillow or a shelf mushroom, and so on down. A game goes by the form of the block it is shown
   ([which, by version](../BLOCKS.md#no-block-has-its-form), counted by `formless` in `tests/harness/lib/block-acts.js`, whose test goes red when one becomes possible). A solid mob nobody sees could only add a body, and none of these lacks just that; it can't be the outline either, as a game digs only while the crosshair is
