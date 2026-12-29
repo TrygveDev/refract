@@ -9,8 +9,8 @@ module steps.s761_762.hats
 
 import step.{Ctx}
 import steps.s761_762.captions.{CLOUD_LIFTS, CLOUD_TYPE, FANGS, FANGS_LIFT, FANGS_TYPE, MOST_CLOUDS, MOST_FANGS, comes, rise, uncaptioned, uuid}
-import steps.s761_762.display.{Form, Hat, Kind, Rung, Shown}
-import steps.s761_762.stands.{cloud, contents, destroy, line, posture, ride, shines, stand, wear}
+import steps.s761_762.display.{Form, Hat, Kind, NORTH, Rung, Shown, Stance}
+import steps.s761_762.stands.{cloud, contents, destroy, line, posture, ride, shines, stand, turned, wear}
 import steps.s761_762.store.{Store}
 import wire.{Uuid}
 
@@ -78,20 +78,26 @@ fn looks_best(shown: Shown, higher: f64, fangs: bool) -> (Form, Rung) {
 /// Brings what the client has of `shown`, which rides something that isn't a display at rest, in line with that. `changed`: its item may be another one.
 pub fn hat(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool) ! Error {
     let (form, rung) = looks_best(shown, rise(ctx.store.displays, ctx.words.client, ctx.store.displays.root(shown)), ctx.words.client >= FANGS)
+    // Who rides a mob looks where that does, give or take (`RenderLivingBase.doRender`, 1.12.2 jar), and the display's own stand is one. A cloud and fangs aren't.
+    if rung == (Rung {}) { shown.is_held() }
     let burns = shown.bright and form.is_worn()
-    let pose = if let Form.Worn(small) = form { (small, shown.wearer(small).1) } else { (false, (0.0, 0.0, 0.0)) }
+    var stance = if let had = shown.hat { had.stance } else { Stance {} }
+    if let Form.Worn(small) = form { stance = shown.to_stand(stance, small, ctx.now()) }
     if let had = shown.hat {
         // A stand becomes a small one where it is.
         if had.rung == rung and (had.form == form or (had.form.is_worn() and form.is_worn())) {
-            if had.posed != pose { posture(mut ctx, had.id, pose.0, pose.1) }
+            if had.stance.small != stance.small or had.stance.head != stance.head { posture(mut ctx, had.id, stance) }
+            if had.stance.faces != stance.faces { turned(mut ctx, had.id, stance.faces) }
             if had.burns != burns { shines(mut ctx, had.id, burns) }
             if changed { if form.is_worn() { wear(mut ctx, had.id, shown.stack) } else { contents(mut ctx, had.id, shown.stack, shown.glows) } }
-            shown.hat = some(Hat { id: had.id, form: form, rung: rung, posed: pose, burns: burns })
+            shown.hat = some(Hat { id: had.id, form: form, rung: rung, stance: stance, burns: burns })
             return
         }
     }
     unhat(mut ctx, mut shown)
     if form == Form.Nothing { return }
+    // A new stand looks north.
+    if let Form.Worn(small) = form { stance = shown.to_stand(Stance {}, small, ctx.now()) }
     var below: i32? = none
     for i in 0..rung.clouds + rung.fangs + 1 {
         var id = 0
@@ -105,7 +111,8 @@ pub fn hat(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool) ! Error {
             try stand(mut ctx, id, uuid(shown), shown.at)
             shown.pile.push(id)
             line(mut ctx, id, "", true, burns)
-            posture(mut ctx, id, pose.0, pose.1)
+            posture(mut ctx, id, stance)
+            if stance.faces != NORTH { turned(mut ctx, id, stance.faces) }
             wear(mut ctx, id, shown.stack)
         } else {
             id = try comes(mut ctx, mut shown, if form == Form.Thrown { SNOWBALL } else { ITEM })
@@ -114,7 +121,7 @@ pub fn hat(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool) ! Error {
         if let it = below { ride(mut ctx, it, [id]) } else { shown.perched = [id] }
         below = some(id)
     }
-    if let id = below { shown.hat = some(Hat { id: id, form: form, rung: rung, posed: pose, burns: burns }) }
+    if let id = below { shown.hat = some(Hat { id: id, form: form, rung: rung, stance: stance, burns: burns }) }
 }
 
 /// Takes away what `hat` put there, if anything.
@@ -140,7 +147,7 @@ fn a_thing_is_as_near_its_place_as_clouds_and_fangs_allow() {
 fn a_hat_that_floats_a_little_stays_on_what_it_is_on() {
     var thing = Shown { kind: Kind.Item, uuid: Uuid { most: 0, least: 0 }, at: (0.5, 64.0, 0.5), yaw: 0, pitch: 0, vehicle: some(7), stack: [1], worn: 'b', translation: (0.0, 1.5, 0.0) }
     let (form, rung) = looks_best(thing, 0.45, true)
-    thing.hat = some(Hat { id: 9, form: form, rung: rung, posed: (false, (0.0, 0.0, 0.0)), burns: false })
+    thing.hat = some(Hat { id: 9, form: form, rung: rung, stance: Stance {}, burns: false })
     for up in [1.4, 1.6, 1.35, 1.65] {
         thing.translation = (0.0, up, 0.0)
         assert(looks_best(thing, 0.45, true) == (form, rung), "{up}")

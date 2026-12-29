@@ -34,6 +34,9 @@ export function words (name) {
   return typeof m === 'object' ? (value(m.text ?? m['']) ?? '') + (value(m.extra) ?? []).map(e => words(value(e))).join('') : String(m)
 }
 
+/** Whether a name says `line` in the middle of spaces, which make each line as wide as the widest. The ends are alike but for one that is left over. */
+const amid = (name, line) => name.trim() === line && Math.abs(name.indexOf(line) - (name.length - name.indexOf(line) - line.length)) <= 1
+
 /** What rides on what for the client, told from what it has `heard`: the mount of each rider, what the client takes entity `id` for that a thing may be on, and how far those below `id` lift it. */
 export function piles (client, heard, protocol) {
   const on = new Map()
@@ -63,7 +66,7 @@ export default {
     const expect = async (what, lines, bottom) => {
       const right = () => {
         const now = shown()
-        return now.length === lines.length && now.every((l, i) => l.text === lines[i] && l.always && l.hidden &&
+        return now.length === lines.length && now.every((l, i) => amid(l.text, lines[i]) && l.always && l.hidden &&
           (bottom === null || Math.abs(l.at - (bottom + LETTERS + (lines.length - 1 - i) * SPACING)) < NEAR))
       }
       if (!await ctx.until(right, 1500)) {
@@ -84,7 +87,7 @@ export default {
     const over = async (what, lines) => {
       const right = () => {
         const now = piled()
-        return now.length === lines.length && now.every((l, i) => l.text === lines[i] && l.seen &&
+        return now.length === lines.length && now.every((l, i) => amid(l.text, lines[i]) && l.seen &&
           Math.abs(l.at - (0.3 + HIGHER + LETTERS + (lines.length - 1 - i) * SPACING)) < offBy(protocol))
       }
       if (!await ctx.until(right, 1500)) ctx.problem(`${what}: the client shows ${JSON.stringify(piled())} over the cow, and should show ${JSON.stringify(lines)}`, ctx.packets(/entity|passengers/))

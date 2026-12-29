@@ -295,15 +295,15 @@ test('only items that no item of their game does the work of leave its count', (
   same([766, 767, 768], ['leaf_litter', 'resin_clump', 'wildflowers'], [], [])
   const flowers = ['leaf_litter', 'resin_clump', 'wildflowers']
   same([762, 763, 764, 765], flowers, ['ominous_bottle', 'straw_bed'], [])
-  // A sapling has a look to spare for all that is put down once, and a shield is held up like a brush, a horn and a bundle.
+  // A sapling has a look to spare for all that is put down once, and a shield is held up like a brush.
   const plants = ['cactus_flower', 'firefly_bush', 'pale_hanging_moss', 'short_dry_grass', 'tall_dry_grass']
   const down = (ids, gone, part, missing) => same(ids, [...flowers, 'pink_petals', ...gone].sort(), ['ominous_bottle', 'straw_bed', ...part].sort(), [...plants, 'brush', ...missing].sort())
   down([761], [], [], [])
   down([759, 760], [], [], ['shelf_mushroom'])
-  down([755, 756, 757, 758], ['frogspawn', 'sculk_vein'], [], ['shelf_mushroom', 'goat_horn'])
+  down([755, 756, 757, 758], ['frogspawn', 'sculk_vein'], [], ['shelf_mushroom'])
   const seventeen = what => Object.keys(FACTS).filter(name => name === what || name.endsWith(`_${what}`))
-  const caves = ['shelf_mushroom', 'goat_horn', 'amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud', 'small_amethyst_bud', 'big_dripleaf', 'small_dripleaf', 'spore_blossom', 'hanging_roots', 'glow_berries', 'light',
-    'ice_crystal', 'icicle', 'pointed_dripstone', 'sulfur_spike', 'powder_snow_bucket', 'spyglass', ...seventeen('bundle'), ...seventeen('candle')]
+  const caves = ['shelf_mushroom', 'amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud', 'small_amethyst_bud', 'big_dripleaf', 'small_dripleaf', 'spore_blossom', 'hanging_roots', 'glow_berries', 'light',
+    'ice_crystal', 'icicle', 'pointed_dripstone', 'sulfur_spike', 'powder_snow_bucket', 'spyglass', ...seventeen('candle')]
   down([735, 736, 751, 753, 754], ['frogspawn', 'sculk_vein', 'glow_lichen'], [], caves)
   const hot = [...caves, 'crimson_roots', 'nether_sprouts', 'twisting_vines', 'warped_fungus', 'warped_roots', 'weeping_vines', 'wolf_armor']
   down([573, 575, 578], ['frogspawn', 'sculk_vein', 'glow_lichen'], [], hot)
@@ -386,6 +386,20 @@ test('the list says what left the count of each version, and why', () => {
   assert.deepEqual(rows.filter(r => /shelf` \(13\)/.test(r.Blocks)).map(r => [r.Versions, r['Not counted']]), [['1.14 to 1.21.8', 'All of it']])
   assert.deepEqual(rows.filter(r => /pink_petals/.test(r.Blocks)).map(r => [r.Versions, r['Not counted']]), [['1.19.4 to 1.20.1', 'Its outline, in 8 of its 16 states'], ['1.14 to 1.19.3', 'Its outline']])
   assert.doesNotMatch(text, /undefined|NaN/)
+})
+
+test('a display counts among the mobs once all is shown that its game can show, and the list says what isn\'t', () => {
+  const gone = [['Its size, in part', 'It has two.']]
+  const having = ids => new Map([...except].map(([id, all]) => [id, { ...all, displays: new Map(ids.includes(id) ? [['block_display', gone], ['item_display', gone]] : []) }]))
+  const [none, some] = [having([]), having([340, 498])]
+  assert.doesNotMatch(listOf(none).join('\n'), /isplay/)
+  const text = listOf(some).join('\n')
+  // It goes for versions too of which everything else still counts.
+  assert.deepEqual(rowsOf(text, ['Displays', 'Versions', 'Not counted', 'Why']).map(r => Object.values(r)), [['`block_display`, `item_display`', '1.12.2, 1.14.4', 'Its size, in part', 'It has two.']])
+  assert.match(text, /but for displays in "Mobs"/)
+  const [before, after] = [howMuch(acts, none), howMuch(acts, some)]
+  for (const id of [340, 498, 754]) assert.equal(after.get(id).mobs.count - before.get(id).mobs.count, id === 754 ? 0 : 2)
+  assert.equal(after.get(340).mobs.of, before.get(340).mobs.of)
 })
 
 test('a solid mob, which can be of any size from 1.20.5 on, would give no block its form', () => {

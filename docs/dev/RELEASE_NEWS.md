@@ -51,6 +51,9 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.14 to 1.19.3, items that a plugin or a map puts up as displays hold still**, and from 1.16.2 on they are turned as they are on 26.4. They used to spin and bob like dropped items. Displays that are set to shine do so in the dark from 1.9 on, text too.
 - **On 1.9 to 1.19.3, text that a plugin puts over a player or a mob is above their head, with all its lines.** It used to be one line inside the head.
 - **On 1.9 to 1.19.3, an item or a block that a plugin puts over a player or a mob holds still, and is turned as it is on 26.4.** It used to be a small one that spins. Up to 1.13.2, items that always face you still do.
+- **On 1.9 to 1.19.3, blocks, items and text that plugins and commands put up now slide and turn smoothly.** They used to jump to where they end up. The new setting `smooth_displays` limits how many of them do so at once for each player: the nearest 64 by default.
+- **On 1.8 to 1.10.2, floating text and blocks from plugins no longer flash in flames as they appear.**
+- **On 1.9 to 1.19.3, floating text of several lines now has one box behind it, as wide as the longest line.** Lines that start on the left or end on the right do so there too. Each line used to be in the middle with a box of its own.
 - **With the pack, hanging signs show the right wood for pale oak and poplar on 1.19.4 and cherry on 1.19.3.** Signs hanging on walls keep their text visible from ten blocks away.
 - **On 1.19.3 to 26.2, you bump into a shelf mushroom with the pack.** You used to walk right through it. Clicks also hit it more often. Through 1.20.2, an oxidized copper trapdoor now opens as soon as you click it.
 - **On 1.19.3 to 26.2, a shelf mushroom is there as soon as you place it, with the pack.** It used to appear after the server responded, and a torch in your off hand swung first.
@@ -68,6 +71,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.9 to 1.19.3, the pack gives happy ghasts and glow squids their own look.** You can see the harness and goggles on a happy ghast. If you sit or stand on one, you see a plain ghast. Glow squids and allays glow in the dark. All squids swim in strokes. Young squid have their own shape through 1.21.11.
 - **On 1.9 to 1.21.10, you raise your spear while you ride, with the pack.** Your arm used to hang down through the whole charge. Now it goes up the moment you press the button, as in the newest game, and down when you let go. From 1.21.2 on it also goes up without the pack, as a sword. Nothing changes on foot, because those versions slow you while you hold something up.
 - **On 1.13 to 26.2, every block you place makes its sound and moves your arm.** A flower or sapling on pale moss used to appear in silence on 1.13 to 1.21.1, because your game sees wool there and thinks no plant can grow on it.
+- **On 1.14 to 1.18.2, your arm goes up as you blow a goat horn, with the pack**, for as long as you hold the button. The slot shows how long the horn has to rest. Through 1.16.5 you hold up a bundle while you empty it too. You used to stand there as if nothing happened. A shield in your other hand still comes first.
 
 ## Picture
 
