@@ -5,7 +5,7 @@ import { deflateSync } from 'node:zlib'
 import { dressBlocks } from './blocks.js'
 import { blocks, states } from './data.js'
 import { Files } from './files.js'
-import { beneath, emptied, owners, setAside, under } from './under.js'
+import { beneath, emptied, lain, owners, setAside, under } from './under.js'
 import { oldStrangers, strangers } from './verify.js'
 
 const SLAB = [[0, 0, 0, 16, 8, 16]]
@@ -109,9 +109,8 @@ test('a wall and a pane that stand alone are lent while a game has nothing else 
   const lent = protocol => setAside([], all, id => id + 100, protocol).empty
   const said = protocol => lent(protocol).map(({ carrier: c, of }) => [c.id, c.to, c.as, of.source])
   const [icicles, spike, iron, copper] = [[[3, 5, 103, '^icicle$'], [4, 6, 104, '^icicle$']], [[8, 10, 108, '^sulfur_spike$']], [[13, 14, 113, '^iron_chain$']], [[11, 12, 111, 'copper_chain$']]]
-  // The game has a chain from 1.16 on, and one that lies from 1.16.2 on. From 1.17 on there are rods.
+  // A chain is a block of the game's own from 1.16 on, and copper goes as one that hangs until 1.16.2 has those that lie. From 1.17 on there are rods.
   assert.deepEqual([404, 578, 736, 754, 755].map(said), [[...iron, ...copper], [...icicles, ...spike, ...iron, ...copper], [...icicles, ...spike, ...copper], [...icicles, ...spike], []])
-  assert.deepEqual([578, 736].map(protocol => lent(protocol).filter(e => e.of.test('copper_chain')).map(e => e.axis)), [['y'], [undefined]])
   assert.ok(lent(754).every(e => e.carrier.turns && e.carrier.by === 'alone'))
   // A real one lies over itself, as it isn't drawn, and nothing else of its block does.
   const real = (name, ...states) => under(lent(754), { name }, { states })?.as
@@ -140,8 +139,25 @@ test('what is lent for one block lies under that and no other', () => {
   assert.deepEqual([found.as, found.carrier.id, found.bits, found.own, found.meant], [9, 1, 'block/ice', true, true])
   assert.ok(!under('icicle', true)?.meant)
   assert.equal(under('other', false), null)
-  // A chain that lies stops who walks against its ends, which a post wouldn't.
   assert.deepEqual([under('iron_chain', false, 'y').as, under('iron_chain', false, 'x')], [8, null])
+})
+
+test('a plant of chorus with two arms is lent for a chain that lies, up to 1.16.1', () => {
+  const plant = (id, ...sides) => ({ ...carrier(id, 'ChorusPlantBlock', Object.fromEntries(['north', 'east', 'south', 'west', 'up', 'down'].map(side => [side, String(sides.includes(side))]))), block: 'chorus_plant' })
+  const all = [plant(0), plant(1, 'east', 'west', 'down'), plant(2, 'north', 'south', 'down'), plant(3, 'north', 'south'), plant(4, 'east', 'west', 'up'), plant(5, 'east', 'west'), plant(6, 'east')]
+  const lent = protocol => setAside([], all, id => id + 100, protocol).empty
+  const said = protocol => lent(protocol).map(({ carrier: c, axis }) => [axis, c.id, c.to, c.as, c.turns])
+  assert.deepEqual([340, 393, 736, 751].map(said), [[], ...[0, 0].map(() => [['x', 5, 1, 105, true], ['z', 3, 2, 103, true]]), []])
+  assert.ok(['iron_chain', 'waxed_oxidized_copper_chain'].every(name => lent(404)[0].of.test(name)))
+  // A real one hardly ever is there, so it gets no coat.
+  assert.deepEqual([owners(lent(404)), under(lent(404), { name: 'chorus_plant' }, { states: [105] })], [[], null])
+})
+
+test('a chain of iron that lies is laid over where the game has only one that hangs', () => {
+  const jar = { json: file => file.startsWith('blockstates/') ? { variants: { '': { model: 'block/chain' } } } : { textures: {}, elements: [] }, has: () => true }
+  const facts = new Map([['iron_chain', { class: 'ChainBlock', at: n => ({ key: n >> 1, collision: [], outline: [] }) }]])
+  const at = protocol => lain(jar, facts, protocol).map(({ block }) => [block.name, block.looks.flatMap(l => l.states).map(id => new Map(states(blocks.get('iron_chain'))).get(id))])
+  assert.deepEqual([578, 736, 751].map(at), [[], ['x', 'z'].map(axis => ['iron_chain', [{ axis, waterlogged: 'false' }]]), []])
 })
 
 /** What a block of a newer game is and what it goes as, and what a client has besides: `own` with [name, what it is], and `empty` ones. */
