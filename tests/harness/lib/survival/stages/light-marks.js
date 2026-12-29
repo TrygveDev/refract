@@ -17,9 +17,11 @@ const LIGHTS = [
 const named = ({ level, wet = false }) => `light[level=${level},waterlogged=${wet}]`
 /** How far off a mark may be from the middle of its block. */
 const NEAR = 0.1
+/** And how far one on a stand may be from looking at the player, in degrees. */
+const ASKEW = 9
 /** From here on nobody sees a mark. */
 const FAR = 40
-const PACKETS = /^(spawn_entity(_living)?|entity_destroy|entity_metadata|entity_equipment|rel_entity_move|set_passengers)$/
+const PACKETS = /^(spawn_entity(_living)?|entity_destroy|entity_metadata|entity_equipment|rel_entity_move|entity_look|set_passengers)$/
 
 export default {
   name: 'light-marks',
@@ -44,7 +46,8 @@ export default {
       const [all, rides] = [new Map(), new Map()]
       for (const { name, data } of heard.since(since, PACKETS)) {
         // What a stand wears is drawn above its feet, around the middle of the block.
-        if (name.startsWith('spawn_entity')) all.set(data.entityId, { id: data.entityId, at: [data.x, data.y - lift + (stands ? 0.5 - feet(protocol, 0) : 0), data.z] })
+        if (name.startsWith('spawn_entity')) all.set(data.entityId, { id: data.entityId, at: [data.x, data.y - lift + (stands ? 0.5 - feet(protocol, 0) : 0), data.z], yaw: data.yaw })
+        if (name === 'entity_look' && all.has(data.entityId)) all.get(data.entityId).yaw = data.yaw
         // It goes a little toward the player.
         if (name === 'rel_entity_move' && all.has(data.entityId)) { const one = all.get(data.entityId); one.at = one.at.map((n, i) => n + [data.dX, data.dY, data.dZ][i] / 4096) }
         if (name === 'entity_destroy') for (const id of data.entityIds) { all.delete(id); rides.delete(id) }
@@ -57,6 +60,11 @@ export default {
       }
       return { marks: [...all.values()].filter(m => m.number), rides, all }
     }
+    /** How far a mark on a stand is from looking at the player, whose turns have 256 steps. */
+    const askew = ({ at: [x, , z], yaw }) => {
+      const off = Math.atan2(x - where.x, where.z - z) * 180 / Math.PI - yaw * 360 / 256
+      return Math.abs(((off % 360) + 540) % 360 - 180)
+    }
     const isAt = (mark, { pos }) => [pos.x, pos.y, pos.z].every((n, i) => Math.abs(mark.at[i] - n - 0.5) < NEAR)
     /** What is wrong with what the client has, or null. */
     const wrong = lights => {
@@ -67,6 +75,7 @@ export default {
         if (!mark) return `no mark over ${named(light)}`
         const { number, wet } = modelFor(light)
         if (mark.number !== number) return `${named(light)} looks like ${mark.number}, not ${number}`
+        if (stands && askew(mark) > ASKEW) return `${named(light)} looks ${askew(mark).toFixed()} degrees past the player`
         const under = all.get(rides.get(mark.id))
         // A snowball in water leaves bubbles in every tick, but for one that rides what is in no chunk.
         if (wet !== Boolean(under)) return `${named(light)} ${under ? 'rides something' : 'has no other to ride'}`
@@ -87,7 +96,11 @@ export default {
       await server.order(`gamemode ${name} ${ctx.username}`)
       if (!await ctx.until(() => client.gameMode() === name)) ctx.problem(`the client never heard that it is in ${name} mode`)
     }
-    const stand = (x, y = -60) => server.order(`tp ${ctx.username} ${x} ${y} 8.5 0 0`)
+    const where = { x: 8.5, z: 8.5 }
+    const stand = (x, y = -60, z = 8.5) => {
+      Object.assign(where, { x, z })
+      return server.order(`tp ${ctx.username} ${x} ${y} ${z} 0 0`)
+    }
     try {
       await stand(8.5)
       for (const light of LIGHTS) await server.order(`setblock ${spot(light.pos)} minecraft:${named(light)} strict`)
@@ -97,6 +110,10 @@ export default {
       await check('in survival with a light block', [])
       await mode('creative')
       await check('in creative with a light block', LIGHTS)
+      await stand(12.5, -60, 10.5)
+      await check('from the side', LIGHTS)
+      await stand(8.5)
+      await check('from the front again', LIGHTS)
       await client.select(0)
       await check('with stone', [])
       await client.select(1)

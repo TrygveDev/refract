@@ -128,9 +128,6 @@ const HINGE: (f64, f64) = (0.4375, 0.0625)
 
 /// A quarter turn in the 256 steps of an angle.
 const QUARTER: i32 = 64
-/// How far a stand is turned that has the mark of a light block, two pictures that lie across each other from corner to corner in their model (`crossedMark` in tools/textures/marks.js). So one of them faces who looks along x or z.
-/// Turned the other way they would lose light: a game before 1.14 lights what a stand wears from two ways, (0.2, 1, -0.7) and (-0.2, 1, 0.7) (`RenderHelper`, 1.12.2 jar).
-const ACROSS: u8 = 32
 
 /// The last client, by its number, on which a player can point at a stand of ours. It is the number of 1.8.9 too, but only 1.8.0 has no markers (`EntityArmorStand`, both jars).
 const POINTED_AT: i32 = 47
@@ -147,6 +144,8 @@ const LIFTED: i32 = 7
 /// A mark, and in the lowest bits what it shows.
 const THROWN_IN: i32 = 8
 const MARKED: i32 = 9
+/// A mark on a stand that is turned to the player.
+const FACING: i32 = 10
 const DRESSED: i32 = 16
 
 /// How long an ID of ours is, as a VarInt: they are all negative.
@@ -154,10 +153,26 @@ const ID: usize = 5
 
 /// Shows the client the coats nearest to it, if those are others than before.
 pub fn lay(ctx: mut Ctx<Store>) ! Error {
-    if not ctx.store.coats.due() { return }
-    let said = ctx.store.coats.look()
-    try tell(mut ctx, said)
-    if ctx.store.coats.signs_left { ctx.come_back() }
+    if ctx.store.coats.due() {
+        let said = ctx.store.coats.look()
+        try tell(mut ctx, said)
+        if ctx.store.coats.signs_left { ctx.come_back() }
+    }
+    face(mut ctx)
+}
+
+// Turns the marks on stands to the player.
+fn face(ctx: mut Ctx<Store>) {
+    let eye = ctx.store.coats.place() else return
+    var w = Writer.new()
+    for (id, yaw) in ctx.store.coats.marks.turns((eye.0, eye.2)) {
+        w.clear()
+        w.varint(id)
+        w.u8(yaw)
+        w.u8(0)
+        w.bool(false)
+        ctx.to_client_alike(FACING, "entity_look", w, [alike.number(0usize), alike.pair(ID), alike.NONE])
+    }
 }
 
 /// The piston at `at` goes out toward `way` (`Laid.pushed`).
@@ -472,7 +487,10 @@ fn tell_of_stands(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
             Said.Shows(id, at, item, model, way, leans) => {
                 let (place, by, up) = (beside(at, model.side), aside(way), feet(ctx.words.client, model.side))
                 let (dx, dz) = lean(at.x, at.z, f64(leans) / 8.0)
-                arrives(mut ctx, mut w, id, ARMOR_STAND, (place.0 + by.0 + dx, place.1 + by.1 + up, place.2 + by.2 + dz), if model.mark > 0 { ACROSS } else { SOUTH })
+                // The mark of a light block is turned to the player.
+                let eye = ctx.store.coats.place() ?? place
+                let turned = if model.mark > 0 { ctx.store.coats.marks.stands(id, f64(at.x) + 0.5, f64(at.z) + 0.5, (eye.0, eye.2)) } else { SOUTH }
+                arrives(mut ctx, mut w, id, ARMOR_STAND, (place.0 + by.0 + dx, place.1 + by.1 + up, place.2 + by.2 + dz), turned)
                 w.clear()
                 w.varint(id)
                 for (index, flags) in [(FLAGS, INVISIBLE), (STAND_FLAGS, SMALL_MARKER)] {

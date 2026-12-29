@@ -4,13 +4,16 @@
 /// A game before 1.17 has no such block and no such picture. One from 1.14 on draws a snowball as whatever item it carries, and turned to the player. So with the pack it gets one without weight in the middle of each
 /// light block, with an item that looks like the picture (tools/textures/marks.js). They are coats to `laid`, which has them only while the player holds a light block.
 ///
-/// Before 1.14 a snowball is always a snowball. There an armor stand has the picture twice, one across the other, as it has any other coat.
+/// Before 1.14 a snowball is always a snowball. There an armor stand has the picture, as it has any other coat, and is turned to the player with their moves. In the newest game all pictures lie as the screen does, so one
+/// at the edge of the view looks a little past the player there. To follow the view would take a word for each with every move of the mouse.
 ///
 /// In water a snowball leaves bubbles in every tick. A game has none of what is in no chunk go on, nor what rides that. So one in water rides something that is far outside the world, and stays where it is without
 /// another tick (`ClientLevel.tickNonPassenger` and `tickPassenger`, 1.14.4 and 1.16.5 jars). It has to have had two ticks before that: from 1.15 on a game draws none younger than that near the player
 /// (`ThrownItemRenderer`, 1.16.5 jar).
 module steps.s777_778.marks
 
+import std.java.math.{atan2, cos, sin}
+import std.math.{PI}
 import wire.{MAX_STRING, Writer}
 
 /// The first and the last client that gets them, and the first that gets them as snowballs (`MARKED` and `SNOWBALLS` in tools/textures/marks.js).
@@ -33,6 +36,29 @@ pub const IN_WATER: i32 = 2
 /// How many ticks one in water has before it rides.
 const YOUNG: i64 = 5
 
+/// A turn has 256 steps. One on a stand is turned again when it is off by so many of them, and so many are at most with one move. The others have their turn with the next.
+const OFF: i32 = 4
+const TURNS: usize = 96
+
+/// For who is nearer to the middle of its block than this it stays as it is.
+const INSIDE: f64 = 0.3
+
+/// One on a stand: the middle of its block along x and z, and how it is turned.
+struct Faced {
+    x: f64
+    z: f64
+    yaw: u8
+}
+
+impl Faced {
+    // How it is turned when it looks at a player at `eye`.
+    fn toward(self, eye: (f64, f64)) -> u8 {
+        let (x, z) = (eye.0 - self.x, eye.1 - self.z)
+        if x.abs() < INSIDE and z.abs() < INSIDE { return self.yaw }
+        return u8.wrap(i32.saturate((atan2(-x, z) * 128.0 / PI + 0.5).floor()))
+    }
+}
+
 /// What the engine says of the player's hand.
 pub fn holds_message(on: bool) -> List<u8> {
     var w = Writer.new()
@@ -50,6 +76,8 @@ pub struct Marks {
     riders: List<i32> = []
     /// Whether the client has what they ride.
     pub has_mount: bool = false
+    /// Those on stands, by their numbers.
+    faced: Map<i32, Faced> = Map<i32, Faced>()
 }
 
 impl Marks {
@@ -60,6 +88,30 @@ impl Marks {
         self.young.clear()
         self.riders.clear()
         self.has_mount = false
+        self.faced.clear()
+    }
+
+    /// The one with number `id` comes on a stand, in the block whose middle is at `x`, `z`, for a player at `eye` along the same two. This is how it has to be turned.
+    pub fn stands(mut self, id: i32, x: f64, z: f64, eye: (f64, f64)) -> u8 {
+        var one = Faced { x, z, yaw: 0 }
+        one.yaw = one.toward(eye)
+        self.faced.insert(id, one)
+        return one.yaw
+    }
+
+    /// Those on stands that don't look at a player at `eye`, each with how it is turned from now on.
+    pub fn turns(mut self, eye: (f64, f64)) -> List<(i32, u8)> {
+        var out = List<(i32, u8)>()
+        if self.faced.is_empty() { return out }
+        for (id, one) in self.faced {
+            let yaw = one.toward(eye)
+            if i32(i8.wrap(i32(yaw) - i32(one.yaw))).abs() >= OFF {
+                out.push((id, yaw))
+                if out.len() == TURNS { break }
+            }
+        }
+        for (id, yaw) in out { if let one = mut self.faced.find(id) { one.yaw = yaw } }
+        return out
     }
 
     /// The one with number `id` came in tick `now`, in water.
@@ -69,6 +121,7 @@ impl Marks {
     pub fn goes(mut self, id: i32) {
         if not self.young.is_empty() { self.young.retain(|one| one.0 != id) }
         if not self.riders.is_empty() { self.riders.retain(|one| one != id) }
+        if not self.faced.is_empty() { _ = self.faced.remove(id) }
     }
 
     /// Whether some don't ride yet.
@@ -99,6 +152,41 @@ fn a_mark_in_water_rides_when_it_is_old_enough() {
     marks.comes(-8, 111)
     marks.leave()
     assert(not marks.waits() and marks.ride(200) == none)
+}
+
+@test
+fn one_on_a_stand_looks_at_the_player() {
+    var marks = Marks {}
+    assert(marks.turns((0.0, 0.0)).is_empty())
+    // From the south, the west, the north and the east, as a game counts its turns.
+    for (eye, yaw) in [((0.5, 9.5), 0u8), ((-8.5, 0.5), 64u8), ((0.5, -8.5), 128u8), ((9.5, 0.5), 192u8)] { assert(marks.stands(-5, 0.5, 0.5, eye) == yaw, "{eye}") }
+    // A step to the side is too little from afar, and enough after some more. Who stands in it sees it as it was.
+    assert(marks.turns((9.5, 0.9)).is_empty() and marks.turns((9.5, 1.5)) == [(-5, 197u8)].to_list() and marks.turns((9.5, 1.5)).is_empty())
+    assert(marks.turns((0.6, 0.4)).is_empty())
+    // All the way around it is never far off.
+    var all = 0
+    for step in 0..=720 {
+        let angle = f64(step) * PI / 360.0
+        for (id, _) in marks.turns((0.5 + 5.0 * cos(angle), 0.5 + 5.0 * sin(angle))) { if id == -5 { all += 1 } }
+    }
+    assert(all > 50 and all < 70, "{all}")
+    marks.goes(-5)
+    assert(marks.turns((0.5, 9.5)).is_empty())
+}
+
+@test
+fn a_hall_of_them_turns_over_some_moves() {
+    var marks = Marks {}
+    for i in 0..256 { _ = marks.stands(-10 - i, f64(i % 16) + 0.5, f64(i / 16) + 0.5, (8.0, -20.0)) }
+    var turned = List<i32>()
+    for _ in 0..4 {
+        let now = marks.turns((8.0, 40.0))
+        assert(now.len() <= TURNS)
+        for (id, _) in now { assert(not turned.contains(id)); turned.push(id) }
+    }
+    assert(turned.len() == 256usize and marks.turns((8.0, 40.0)).is_empty())
+    marks.leave()
+    assert(marks.turns((0.0, 0.0)).is_empty())
 }
 
 @test

@@ -4326,8 +4326,18 @@ fn before_1_14_a_stand_has_the_mark_of_a_light_block() ! Error {
         _ = rig.server("game_state_change", mode)
         let there = try told_since(mut rig)
         assert(stood_in(client, there, model_of(coats, dry)) == (true, 1usize, 0usize), "{client}")
-        // It is turned by half a quarter, so that one of its two pictures faces who looks along x or z. Behind that there are ten bytes more.
-        for (name, body) in there { if name.starts_with("spawn_entity") { assert(body[body.len() - 11usize] == 32, "{client}: {to_hex(body)}") } }
+        // It looks at the player, who is to the east of it. Behind that there are ten bytes more.
+        for (name, body) in there { if name.starts_with("spawn_entity") { assert(body[body.len() - 11usize] == 192, "{client}: {to_hex(body)}") } }
+        // A step of a few pixels leaves it as it is, and who walks around it to the south has it turned.
+        for (x, z, turns) in [(2.5, 1.55, 0usize), (1.5, 3.5, 1usize)] {
+            var to = Writer.new()
+            for v in [x, 70.0, z] { to.f64(v) }
+            to.u8(1)
+            _ = rig.does("position", to)
+            let got = (try told_since(mut rig)).filter(|p| p.0 == "entity_look")
+            assert(got.len() == turns, "{client}: {got.len()} turns")
+            for (_, body) in got { assert(body[body.len() - 3usize] == 0, "{client}: {to_hex(body)}") }
+        }
         // Another brightness is shown by the same.
         assert(stood_in(client, try laid_with(mut rig, dry + 2), model_of(coats, dry + 2)) == (true, 0usize, 0usize), "{client}: another")
         _ = rig.takes(1)

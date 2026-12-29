@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dressCoats, onHead, torn } from './coats.js'
 import { Files } from './files.js'
-import { MARKED, MARK_MODEL, SNOWBALLS, crossedMark, isMark, markOf, marked } from './marks.js'
+import { MARKED, MARK_MODEL, SNOWBALLS, wornMark, isMark, markOf, marked } from './marks.js'
 import { MARK, packed, sideOf, turnsOf, wayOf } from './shown.js'
 import { PLACES } from './states.js'
 
@@ -74,36 +74,22 @@ test('a mark is a block wide, upright, and bright from above and from below', ()
   }
 })
 
-test('before 1.14 a mark is two pictures, one across the other, each a block wide, upright and as bright as its place', () => {
-  const { elements, display: { head: { rotation: [pitch, half, roll], scale, translation } } } = crossedMark(onHead({ protocol: 340 }).display.head)
-  assert.ok(elements.length === 2 && scale.every(n => n > 0 && n <= 4) && roll === 0)
-  // It is where any other coat is.
+test('before 1.14 a mark is a picture on a stand, a block wide, upright, read from its front and as bright as its place whichever way it is turned', () => {
+  const { elements: [{ from, to, rotation, faces }], display: { head: { rotation: [pitch, half, roll], scale, translation } } } = wornMark(onHead({ protocol: 340 }).display.head)
+  assert.ok([...from, ...to].every(n => n >= -16 && n <= 32) && scale.every(n => n > 0 && n <= 4) && roll === 0)
+  // It is where any other coat is, and has a picture on one side alone: these games would show that of the other through it.
   assert.deepEqual(translation, onHead({ protocol: 340 }).display.head.translation)
+  assert.deepEqual(faces, { south: { uv: [0, 0, 16, 16], texture: '#all' } })
   const whole = onHead({ protocol: 340 }).display.head.scale[0]
   const by = (axis, deg, v) => { const [s, c] = [Math.sin, Math.cos].map(f => f(deg * Math.PI / 180)); const [i, j] = [[1, 2], [2, 0], [0, 1]][axis]; const out = [...v]; out[i] = v[i] * c - v[j] * s; out[j] = v[i] * s + v[j] * c; return out }
   // A stand turns what it wears by half, which the model of any other coat undoes.
   const inWorld = v => by(1, half, by(0, pitch, by(1, half, v)))
-  const [grown, tidy] = [v => v.map((n, i) => n * scale[i] / whole), v => v.map(n => Math.round(n * 1000) / 1000 + 0)]
+  const place = p => inWorld(by(0, rotation.angle, p.map(n => n - 8)).map((n, i) => n * scale[i] / whole)).map(n => Math.round(n * 1000) / 1000 + 0)
+  // The side to the south has the start of its picture on the left and above, for who looks at it from there.
+  assert.deepEqual([place(from), place(to)], [[-8, -8, 0], [8, 8, 0]])
   const lights = [[0.2, 1, -0.7], [-0.2, 1, 0.7]].map(l => l.map(n => n / Math.hypot(...l)))
-  const leans = new Set()
-  for (const [i, e] of elements.entries()) {
-    assert.ok([...e.from, ...e.to].every(n => n >= -16 && n <= 32) && Math.abs(e.rotation.angle) === 22.5 && e.rotation.axis === 'z')
-    for (const [side, up] of [['up', 1], ['down', -1]]) {
-      // The corner where the picture begins, the one to its right and the one below.
-      const [u, v] = [e.faces[side].uv[0] / 16, e.faces[side].uv[1] / 16]
-      const place = (s, t) => tidy(inWorld(grown(by(2, e.rotation.angle, PLACES[side](e, Math.abs(u - s), Math.abs(v - t)).map(n => n - 8)))))
-      const [at, right, below] = [place(0, 0), place(1, 0), place(0, 1)]
-      const [across, down] = [right, below].map(to => to.map((n, k) => n - at[k]))
-      assert.deepEqual(tidy(down), [0, -16, 0], side)
-      assert.ok(Math.abs(Math.hypot(...across) - 16) < 0.01 && across[1] === 0 && Math.abs(Math.abs(across[0]) - Math.abs(across[2])) < 0.01, `${side}: ${across}`)
-      // It is read from the side it looks to, and the other one lies across.
-      const looks = inWorld(grown(by(2, e.rotation.angle, [0, up, 0])))
-      const front = [down[1] * across[2] - down[2] * across[1], 0, down[0] * across[1] - down[1] * across[0]]
-      assert.ok(front[0] * looks[0] + front[2] * looks[2] > 0, `${side} is mirrored`)
-      leans.add(Math.sign(across[0] * across[2]) * (i ? 1 : -1))
-      const way = inWorld([0, up, 0]).map(n => n * scale[2] / scale[1])
-      assert.ok(lights.reduce((sum, l) => sum + 0.6 * Math.max(0, l.reduce((n, k, at) => n + k * way[at], 0)), 0.4) >= 1, `${i} ${side}`)
-    }
+  for (let yaw = 0; yaw < 360; yaw += 5) {
+    const way = by(1, yaw, inWorld([0, 0, 1]))
+    assert.ok(lights.reduce((sum, l) => sum + 0.6 * Math.max(0, l.reduce((n, k, at) => n + k * way[at], 0)), 0.4) >= 1, `${yaw}`)
   }
-  assert.equal(leans.size, 1)
 })

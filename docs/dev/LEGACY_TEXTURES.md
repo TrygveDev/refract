@@ -428,11 +428,11 @@ as whatever item it carries, and turned to the player. So with the pack there is
 - **In water a snowball rides something far outside the world.** One in water leaves bubbles in every tick. A game has none of what is in no chunk go on, nor of what rides that, and draws it where it was. It rides from its sixth tick on, since 1.15 and later draw none that is younger than two near the player.
 - **Who aims at one hits what is behind it.** The newest game lets a player aim at light blocks as long as they hold one, and draws a frame around them. For an older one there is air.
 
-Up to 1.13.2 a snowball is always a snowball, and nothing else that is turned to the player has a look for each brightness. So from 1.9 on an armor stand shows the picture, as it shows the coats of other blocks. It doesn't turn, and has it twice, one across the other as a flower is
-(`crossedMark`): to turn each one with the player would take a packet for every mark at every step. One of the two faces a player who looks along x or z, as most do in front of a wall. From straight above only the two edges show.
+Up to 1.13.2 a snowball is always a snowball, and nothing else that is turned to the player has a look for each brightness. So from 1.9 on an armor stand shows the picture, as it shows the coats of other blocks
+(`wornMark`). The engine turns it to the player when a move has put it more than some 5 degrees off, at most 96 of them with one move (`Marks.turns` in `engine/steps/s777_778/marks.calx`). It turns about the upright axis alone, so from straight above only its edge shows.
 
-- **As large and as bright as in the newest game.** These games give what a stand wears less light by where a side looks, and 0.74 of it to one that looks north or south. They also make the way a side looks longer when they draw it smaller that way (`GL_RESCALE_NORMAL`, 1.9.4 and 1.12.2 jars). So both pictures
-  lie nearly flat in the model, which draws them half as large that way as along their height.
+- **As large and as bright as in the newest game.** These games give what a stand wears less light by where a side looks, and 0.74 of it to one that looks north or south. They also make the way a side looks longer when they draw it smaller that way (`GL_RESCALE_NORMAL`, 1.9.4 and 1.12.2 jars). So the
+  picture leans in its model as the snowball's does, and has all of the light whichever way it is turned. It is there on one side only: they draw what a stand wears from behind too, and one on the other side would show through as its mirror image.
 - **Each takes one of the 512 stands** there are for blocks near the player, for as long as the player holds a light block.
 
 Not on 1.8 yet.
