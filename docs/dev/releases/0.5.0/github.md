@@ -9,7 +9,7 @@ In 0.5.0, floating blocks, items and text move smoothly on older versions. If a 
 **You keep your world, your players' belongings and your settings.** With the default permissions, you have nothing to configure.
 
 1. Check that you have **Calcite 1.0.0 or newer**. If yours is older, type `update` in the console.
-2. Download **refract.calcite** below (about 39 MB). Stop the server and replace the file in `plugins/`.
+2. Download **refract.calcite** below (39.5 MB [[check]]). Stop the server and replace the file in `plugins/`.
 3. Start the server. Look for `Loaded plugin refract 0.5.0` in the log.
 
 Rebuilding the packs takes **about half a minute**. Players can join meanwhile. They may wait up to ten seconds, see older blocks at first and get the pack when it is ready.
@@ -104,7 +104,8 @@ On 1.8 to 1.13.2, players who stay see older blocks until they rejoin and get th
 
 ### Performance
 
-- Each call to Refract takes less server time. [[time per call]]
+- [[check]] Over an evening with 20 players, a trial build of 0.5.0 used 9 to 25 % less server time per tick than Refract 0.4.0. Memory use stayed the same.
+- We used data from an evening of play to guide the compiler. With 12 players, a call to Refract took 20 % less time on Linux and 14 % less on Windows than in the same version built without that data.
 - With a data pack moving 200 blocks and 20 players watching on 1.16.5 to 1.21.4, the slowest ticks took less than half as long.
 - On 1.9 to 1.12.2, loading the pack paused the game for 2.7 to 3 seconds on Intel, down from 5 to 5.5 seconds. On AMD the pause was up to a tenth shorter. We measured this on machines without a graphics card.
 
@@ -125,4 +126,4 @@ We tested floating items, blocks and text with commands only, without real plugi
 
 [More known limits](https://github.com/TrygveDev/refract/blob/v0.5.0/plugin/README.md#what-doesnt-work-yet) · [All changes since 0.4.0](https://github.com/TrygveDev/refract/compare/v0.4.0...v0.5.0) · [Report a problem](https://github.com/TrygveDev/refract/issues)
 
-SHA-256 of `refract.calcite` is `[[SHA-256 of the release file]]`.
+SHA-256 of `refract.calcite` is `512f4aeb9edf3ccbde35e9720f2dffbb125665d3ccdb0c06ddca8a831a0b5a21`. [[check]]
