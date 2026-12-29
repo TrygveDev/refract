@@ -573,15 +573,18 @@ test('who is near what acts otherwise gets the game\'s own block that acts as it
   const jar = jarOf({ low: [[0, 0, 0], [16, 1, 16]], less: [[0, 0, 0], [8, 1, 16]], old: [[0, 0, 0], [16, 1, 16]] })
   const own = { id: 1, block: 'old', props: {}, wet: false, is: is(2, low), facts }
   jar.files.set('blockstates/old.json', { variants: { '': parts('old')[0] } })
-  const near = (what, states = [own], covers = {}) => {
+  const near = (what, states = [own], covers = {}, lent = cane) => {
     const look = { parts: parts('low'), states: [0], wet: false, props: {}, shape: { covers }, is: is(9, low), ...what }
     const find = beneath({ newest: jar, client: jar, chosen: { states: [{ ...own, id: 0, block: 'usual' }, ...states], empty: [], spare: [], free: [] }, protocol: 767, down: [0, 1] })
-    const coats = closeUp(jar, [{ block: { name: 'new', facts, looks: [look] }, looks: [{ look, carrier: { is: cane } }] }], (...given) => find(...given, false, true))
+    const coats = closeUp(jar, [{ block: { name: 'new', facts, looks: [look] }, looks: [{ look, carrier: { is: lent } }] }], (block, look, coat, now) => find(block, look, coat, false, now))
     return coats.map(({ unders, bare, close }) => [unders.get(look), bare.length, close])
   }
   assert.deepEqual(near({}), [[{ as: 1 }, 0, true]])
   // It must be hidden, be just as the block is, and stand where the game puts the block.
   assert.deepEqual([near({ parts: parts('less') }), near({}, [{ ...own, is: is(3, [[0, 0, 0, 16, 2, 16]]) }]), near({ is: is(9, low, { moved: true }) })], [[], [], []])
+  // With a low side it has no such block, and one to stand on is nearer than a cane. Most clicks on one with a tall side would go past it, and what can be stood on already stays.
+  const [side, wall] = [10, 16].map(top => is(9, [...low, [0, 1, 0, 1, top, 16]], { collision: low }))
+  assert.deepEqual([near({ is: side }), near({ is: wall }), near({ is: side }, [own], {}, is(3, tall, { collision: low }))], [[[{ as: 1 }, 0, true]], [], []])
   // What acts as it should on what it is lent needs nothing.
   assert.deepEqual(near({ is: cane }), [])
   const files = new Files(jar, jar, 767)
