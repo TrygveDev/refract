@@ -86,7 +86,7 @@ using the world generation files for the newest version (`tools/blocks/met.json`
 | `poppy` | – | – | – | – | *itself*: outline |
 | `dandelion` | – | – | – | – | *itself*: outline |
 | `sweet_berry_bush` | – | – | `sugar_cane`: outline | `sugar_cane`: outline | `rose_bush`: outline |
-| `sulfur_spike` | `red_sandstone_wall`: form, outline | `red_sandstone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
+| `sulfur_spike` | `red_sandstone_wall`: form, outline | `red_sandstone_wall`: form, outline | `mossy_cobblestone_wall`: form, outline | `mossy_cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
 | `pink_petals` | `tripwire`: outline | `tripwire`: outline | `tripwire`: outline | `oak_sapling`: outline | `pink_tulip`: outline |
 | `lily_pad` | – | – | – | – | *itself*: form, outline |
 | `lily_of_the_valley` | – | – | `spruce_sapling`: outline | `oak_sapling`: outline | `white_tulip`: outline |
@@ -120,12 +120,12 @@ using the world generation files for the newest version (`tools/blocks/met.json`
 | `torchflower` | `carrots`: outline | `potatoes`: outline | `carrots`: outline | `oak_sapling`: outline | `orange_tulip`: outline |
 | `torchflower_crop` | `potatoes`: outline | `carrots`: outline | `potatoes`: outline | `potatoes`: outline | `carrots`: outline |
 | `pitcher_crop` | `tripwire`: not solid, outline | `tripwire`: not solid, outline | `tripwire`: not solid, outline | `oak_sapling`: not solid, outline | `air`: not solid, outline |
-| `icicle` | `red_nether_brick_wall`: form, outline | `red_nether_brick_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
+| `icicle` | `red_nether_brick_wall`: form, outline | `red_nether_brick_wall`: form, outline | `mossy_cobblestone_wall`: form, outline | `mossy_cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
 | `cave_vines_plant` | `twisting_vines`: outline | `vine`: outline | `vine`: outline | `vine`: outline | `rose_bush`: outline |
 | `wither_rose` | – | – | `potatoes`: outline | `acacia_sapling`: outline | `dead_bush`: outline |
 | `tall_seagrass` | – | – | – | `water`: outline | `water`: outline |
 | `vine` | – | *itself*: outline | *itself*: outline | – | – |
-| `pointed_dripstone` | `end_stone_brick_wall`: form, outline | `end_stone_brick_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
+| `pointed_dripstone` | `end_stone_brick_wall`: form, outline | `end_stone_brick_wall`: form, outline | `mossy_cobblestone_wall`: form, outline | `mossy_cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
 | `sea_pickle` | – | – | – | `water`: form, outline | `water`: form, outline |
 | `nether_sprouts` | – | `potatoes`: outline | `carrots`: outline | `light_weighted_pressure_plate`: outline | `blue_orchid`: outline |
 | `kelp` | – | – | – | `water`: outline | `water`: outline |
@@ -287,5 +287,6 @@ With the pack you can see underwater plants from 1.9 on. Through 1.12.2 you can 
 
 | Versions | Blocks |
 |---|---|
-| 1.8 to 1.15.2 | `fire`, `soul_fire` |
+| 1.8 to 1.15.2 | `fire` |
+| 1.8 to 1.8.9, 1.13 to 1.15.2 | `soul_fire` |
 | 1.8 to 1.12.2 | `seagrass`, `tall_seagrass`, `kelp`, `kelp_plant`, `sea_pickle` |
