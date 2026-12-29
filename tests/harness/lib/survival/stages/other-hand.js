@@ -33,7 +33,7 @@ const works = (name, on, protocol) =>
  * One right click with something in both hands: the item, what is clicked (`null`: nothing), what is there
  * afterwards, whether something is poured out or a boat put down, and whether the other hand gets its turn, as 26.4.1 has it.
  * With `side` that side is clicked, and `above` is what is there. The games from the first to the last of `doubts` know the item as a block and think that it can't go there: they tell the server of the
- * click and do nothing more, with either hand (`InteractionResult.FAIL`). Older ones don't even tell it.
+ * click and do nothing more, with either hand (`InteractionResult.FAIL`). Older ones don't even tell it. With `as` they doubt only what they are shown as that.
  */
 const CLICKS = [
   { item: 'raw_copper', on: 'grass_block', other: true },
@@ -46,6 +46,11 @@ const CLICKS = [
   { item: 'dandelion', on: 'pale_moss_block', above: 'dandelion', doubts: [393, 767] },
   // No game up to 26.2 knows this one as a block. With the pack it goes as one from 1.19.3 on.
   { item: 'shelf_mushroom', on: 'stone', side: WEST, above: 'shelf_mushroom' },
+  // With the pack these are older blocks from 1.19.4 to 1.21.4, and go down at the click where those may stand. A cactus takes only sand.
+  { item: 'cactus_flower', on: 'sand', above: 'cactus_flower' },
+  { item: 'tall_dry_grass', on: 'sand', above: 'tall_dry_grass' },
+  { item: 'short_dry_grass', on: 'dirt', above: 'short_dry_grass', doubts: [762, 769], as: 'cactus' },
+  { item: 'firefly_bush', on: 'grass_block', above: 'firefly_bush' },
   { item: 'copper_axe', on: 'oak_log', becomes: 'stripped_oak_log' },
   { item: 'copper_shovel', on: 'grass_block', becomes: 'dirt_path' },
   { item: 'bone_meal', on: 'grass_block', becomes: 'grass_block' },
@@ -108,9 +113,8 @@ export default {
       return sent
     }
 
-    for (const { item, on, becomes = on, above: put = 'air', side, pours, boat = false, other = false, doubts: [from, to] = [Infinity, 0] } of CLICKS) {
+    for (const { item, on, becomes = on, above: put = 'air', side, pours, boat = false, other = false, doubts: [from, to] = [Infinity, 0], as } of CLICKS) {
       if (protocol < from && protocol <= to) continue
-      const doubts = protocol >= from && protocol <= to
       const second = on ? 'torch' : 'snowball'
       const above = side ? at(1, -1, 0) : at(2, 0, 0)
       await server.order(`clear ${ctx.username}`)
@@ -127,6 +131,7 @@ export default {
       [own, told] = [0, 0]
       const start = Date.now()
       const shown = itemName(clientStack(protocol, client.slots()[MAIN])?.name ?? 'air', protocol)
+      const doubts = protocol >= from && protocol <= to && (!as || shown === as)
       const sent = click(on ?? '', on && clicked, side, doubts)
       client.letGo()
       await ctx.idle(700)
