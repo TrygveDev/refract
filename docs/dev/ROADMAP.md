@@ -39,8 +39,8 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
 - **On 1.8 a campfire's flames stand still** with the pack, and it doesn't smoke: that game moves a picture only if all of it has the same holes.
 - **On 1.8 a solid block comes a round trip late right under a block with such a stand, and beside a log that lies.** The game puts nothing there by itself and doesn't say what was clicked, so [Refract works it out](LEGACY_TEXTURES.md#whole-blocks-on-18).
   On top of all of them and beside all others it is there at once. Against a brewing stand nothing goes down there, as that game gives it one of two boxes by what was asked for last. Start: `engine/in_the_way.calx`.
-- **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 874 of 933 newer blocks as
-  themselves, 1.12.2 806 of 863, 1.13.2 686 of 713, 1.14.4 634 of 635, 1.16.5 547 of 548, 1.18.2 all 413 and 1.21.1 all 251. They are there for the nearest blocks: 1,024 displays at most, up to 256 blocks
+- **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 903 of 933 newer blocks as
+  themselves, 1.12.2 834 of 863, 1.13.2 687 of 713, 1.14.4 634 of 635, 1.16.5 547 of 548, 1.18.2 all 413 and 1.21.1 all 251. They are there for the nearest blocks: 1,024 displays at most, up to 256 blocks
   away, and up to 1.19.3 512 stands, up to 64, or 32 up to 1.12.2. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
   as something else is hanging signs up to 1.13.2. For the others that are smaller than their stand-in
   the client [gets something else under them](LEGACY_TEXTURES.md#something-else-under-a-coat). What keeps the signs from it: the words on one that hangs belong to the sign under it, which takes a wood to lend, and up to 1.13.2 all signs are of one ([more](LEGACY_TEXTURES.md#signs-that-hang)). *Measured.*
@@ -227,8 +227,8 @@ packets. What is left:
 - **The thick part of an icicle and the ground around it are a tenth darker** from 1.17 to 1.21.5, and in water up to 1.21.8 (*measured* in pictures: 168 against 188 of 255, and 141 against 158). A chorus flower or leaves lie under it there, and a game takes both
   for whole blocks that keep out light. A cactus doesn't, but up to 1.21.5 golem statues and plants have all 15 of its free ages, and every other block of that size keeps out light, is drawn by the game's code or answers a click.
 - **What has no look of its own with the pack yet**: hanging signs up to 1.13.2.
-- **On 1.9 to 1.12.2 a mossy cobblestone wall loses its moss** farther off than 32 blocks, or past the nearest 512 blocks with a coat, with the pack. It is lent to chains and spikes, as those games have nothing else that thin
-  whose joints don't show ([more](LEGACY_TEXTURES.md#something-else-under-a-coat)). A wall of plain cobblestone beside a chain or a spike reaches out for it, since that game takes it for a wall.
+- **On 1.9 to 1.12.2 a mossy cobblestone wall loses its moss, and a pane of brown glass is gray,** farther off than 32 blocks, or past the nearest 512 blocks with a coat, with the pack. The wall is lent to spikes and the pane to chains, as those games
+  have nothing else for them whose joints don't show ([more](LEGACY_TEXTURES.md#something-else-under-a-coat)). A wall of plain cobblestone beside a spike reaches out for it, and a pane or iron bars for a chain, since that game takes them for a wall and a pane.
 - **A hanging sign stays a standing sign with its words on 1.13 to 1.13.2**, with the pack too. That is our choice: it could look like itself, but then every ordinary sign would lose its board in the editor, beyond the nearest 512 blocks with a coat and more than 64 blocks away.
   One board is drawn for all signs there, and no other block can carry words ([more](LEGACY_TEXTURES.md#signs-that-hang)). The 26 kinds count as missing.
 - **A chain is iron bars** from 1.9 to 1.15.2, without the pack or farther off than the pack's stands reach (`sent_as` in `engine/textures/alike.calx`). One that hangs is as thin as it should be, and a player stops at it, jumps onto it and digs it as in 26.4.1. But bars are lighter,

@@ -128,7 +128,7 @@
   {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, the picture of a light block you see while holding one is two crossed ones that don't turn toward you", "how": "measured"},
   {"up_to": "1.12.2", "from": "1.9", "readme": "Beyond 32 blocks, some newer blocks look like similar older ones."},
   {"up_to": "1.12.2", "from": "1.9", "what": "with the pack, some newer blocks look like older ones from 32 blocks away, or closer if there are many nearby", "how": "measured"},
-  {"up_to": "1.12.2", "from": "1.9", "what": "with the pack, mossy cobblestone walls have no moss from 32 blocks away, or closer if there are many newer blocks nearby", "how": "measured"},
+  {"up_to": "1.12.2", "from": "1.9", "what": "with the pack, mossy cobblestone walls have no moss and brown glass panes are gray from 32 blocks away, or closer if there are many newer blocks nearby", "how": "measured"},
   {"up_to": "1.12.2", "from": "1.9", "what": "with the pack, active conduits look like inactive ones", "how": "its own game"},
   {"up_to": "1.12.2", "from": "1.9", "what": "with the pack, kelp, seagrass and sea pickles have no outline when you aim at them. You can still click to break them", "how": "its own game"},
   {"up_to": "1.12.2", "from": "1.9", "what": "with the pack, many newer full blocks such as beehives lack soft shadows where blocks meet. Their bases look about a quarter too bright", "how": "measured"},

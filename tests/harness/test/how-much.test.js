@@ -187,7 +187,7 @@ test('how blocks act is told from the shapes of both games', () => {
   for (const gate of ['oak_fence_gate', 'poplar_fence_gate']) assert.deepEqual([47, 110, 210, 316, 340, 404].map(id => on(id, gate)), [['outline'], undefined, undefined, undefined, undefined, undefined]) // 1.9 lowers one between walls by itself
   assert.equal(on(754, 'infested_stone'), undefined) // sent as plain stone, engine/textures/alike.calx
   assert.deepEqual([47, 340, 578, 735].map(id => goesAs(id, 'iron_chain', false)), ['nether_brick_fence', 'iron_bars', 'iron_bars', 'iron_chain']) // from there too
-  assert.deepEqual([340, 578, 735].map(id => goesAs(id, 'iron_chain')), ['iron_bars', 'brown_stained_glass_pane', 'iron_chain']) // the pane is under the pack's (`ALONE` in tools/textures/under.js)
+  assert.deepEqual([340, 578, 735].map(id => goesAs(id, 'iron_chain')), ['brown_stained_glass_pane', 'brown_stained_glass_pane', 'iron_chain']) // the pane is under the pack's (`ALONE` and `lentOld` in tools/textures/under.js)
   for (const [id, found] of acts) for (const name of ['stone', 'oak_planks', 'air']) assert.ok(!found.has(name), `${name} on ${id}`)
   assert.equal(on(754, 'dragon_head'), undefined) // half a pixel off
   assert.ok(!on(754, 'light')?.includes('touch')) // it goes as air, which nobody can click

@@ -145,10 +145,11 @@ function lentBeams (states, newest, protocol) {
  * What up to 1.12.2 is lent for some blocks by their names. Those games work out what a block is joined to by themselves, from what is beside it: a wall, a fence and a pane reach for any whole block, and a plant of chorus
  * for the next one. So each way it can be joined has to be drawn as nothing, for a real one too.
  *
- * - **The wall of mossy cobblestone**, for chains and for spikes. A real one goes as a wall of cobblestone, which joins the same, and near the player it has a coat of its own (`whole`). The spikes go as such a wall
- *   already, so the player bumps into them, aims at them and digs them as before. A chain goes as a fence, whose post is 4 pixels wide where that of a wall is 8. The game has nothing else for them: what is that
- *   thin and joins nothing is a rod of the End, which shines, and each of its states is a real one's. An old cactus joins nothing either, but in these games a thing that falls beside one is gone from
+ * - **The wall of mossy cobblestone**, for spikes. A real one goes as a wall of cobblestone, which joins the same, and near the player it has a coat of its own (`whole`). The spikes go as such a wall
+ *   already, so the player bumps into them, aims at them and digs them as before. An old cactus joins nothing, but in these games a thing that falls beside one is gone from
  *   sight (`EntityItem.attackEntityFrom`, 1.12.2 jar), and a spike that was dug up falls beside others.
+ * - **The pane of brown glass**, for chains, in the same way, and a real one goes as one of gray glass. Chains go as iron bars, whose post is as thin and as high as that of a pane, and which reach for the same blocks. A wall
+ *   under them would be 8 pixels wide and too high to jump onto. What is as thin and joins nothing is a rod of the End, which shines, and each of its states is a real one's.
  * - **A plant of chorus that stands alone**, for a conduit. It joins only its own kind and end stone, and its body is 10 pixels wide on all sides, in the middle of the block, 2 more than a conduit's on each side. None is in a
  *   world alone, as the server takes away one that nothing holds (`BlockChorusPlant.canSurviveAt`), and what a command put there has a coat of its own. For one in water too, since those games have no water in a block.
  * - **A tripwire with a signal**, for soul fire. It has no body, and a frame as flat as that of fire. With the signal it looks as without, so a real one goes as that.
@@ -163,13 +164,14 @@ function lentOld (states, newest, protocol) {
   const of = (name, props) => states.find(s => s?.block === name && s.line && Object.entries(props).every(([key, v]) => s.props[key] === v))
   // `one` looks as `like` does, and a real one goes as that. `ids` and `twins` are by the numbers these games have.
   const lend = (one, like, by, more) => one && like && { ...one, as: newest(one.id), by, ids: [one.id], twins: new Map([[one.id, like.id]]), ...more }
-  const [mossy, plain] = ['mossy_cobblestone_wall', 'cobblestone_wall'].map(name => of(name, {}))
+  const [mossy, plain, brown, gray] = ['mossy_cobblestone_wall', 'cobblestone_wall', 'brown_stained_glass_pane', 'gray_stained_glass_pane'].map(name => of(name, {}))
   const plant = of('chorus_plant', none)
   const [wire, calm] = ['true', 'false'].map(powered => of('tripwire', { attached: 'true', disarmed: 'false', powered }))
   const wires = Array.from({ length: 16 }, (_, n) => `tripwire#attached=true,${['east', 'north', 'south', 'west'].map((side, i) => `${side}=${!!(n >> i & 1)}`).join()}?${WIRE[1]}`)
   const levers = ['floor', 'ceiling'].map(face => ['true', 'false'].map(powered => states.find(s => s?.block === 'lever' && s.props.face === face && /up_x|down_x/.test(s.line) && s.props.powered === powered)))
   return [
-    { carrier: lend(mossy, plain, 'wall', { lines: null }), bits: 'block/dripstone_block', of: /chain$|^(icicle|pointed_dripstone|sulfur_spike)$/, its: /^pointed_dripstone$/, whole: true, wets: true },
+    { carrier: lend(mossy, plain, 'wall', { lines: null }), bits: 'block/dripstone_block', of: /^(icicle|pointed_dripstone|sulfur_spike)$/, its: /^pointed_dripstone$/, whole: true, wets: true },
+    { carrier: lend(brown, gray, 'pane', { lines: null }), bits: 'block/iron_chain', of: /chain$/, its: /^iron_chain$/, whole: true, wets: true },
     { carrier: plant && { ...plant, as: statesOf('chorus_plant', none)[0][0], by: 'alone', ids: [], twins: new Map() }, bits: 'block/conduit', of: /^conduit$/, wets: true },
     { carrier: lend(wire, calm, 'wire', { line: wires[0], lines: wires, every: WIRE }), bits: 'block/redstone_dust_overlay', of: /^soul_fire$/, same: true },
     ...levers.map(([on, off]) => ({ carrier: lend(on, off, 'lever'), bits: 'block/oak_planks', of: /_button$/, its: /^$/, face: on?.props.face, ways: ['east', 'west'] }))
