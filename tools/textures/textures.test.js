@@ -12,7 +12,7 @@ import { Files, PATTERNS, SINCE, bare, resolve } from './files.js'
 import { NUMBERS, dressItems, dressWorn, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
 import { below } from './mappings.js'
-import { placed as places, SPEAR, TRIDENT } from './shapes.js'
+import { placed as places, shape, SPEAR, TRIDENT } from './shapes.js'
 import { shownOn } from './shown.js'
 import { clouds, faults } from './verify.js'
 import { lackedWorn, runs } from './version.js'
@@ -73,7 +73,7 @@ test('from 1.9 to 1.13.2 an item is its stand-in in the hand if that one does mo
   // The server does what these do, and the game shows it when it hears of it.
   for (const [name, base] of [['blue_dye', 'lapis_lazuli'], ['creeper_banner_pattern', 'paper'], ['cherry_boat', 'oak_boat'], ['salmon_bucket', 'water_bucket'], ['shulker_box', 'trapped_chest']]) assert.equal(rests(name, base), undefined, name)
   // There at once, eaten, drunk, and a rest between two.
-  for (const [name, base] of [['deepslate', 'stone'], ['lantern', 'torch'], ['cherry_door', 'birch_door'], ['sweet_berries', 'apple'], ['suspicious_stew', 'mushroom_stew'], ['honey_bottle', 'potion'], ['wind_charge', 'experience_bottle'], ['jungle_pyramid_map', 'filled_map']]) assert.ok(rests(name, base), name)
+  for (const [name, base] of [['deepslate', 'stone'], ['lantern', 'torch'], ['cherry_door', 'birch_door'], ['sweet_berries', 'apple'], ['suspicious_stew', 'mushroom_stew'], ['honey_bottle', 'potion'], ['wind_charge', 'experience_bottle'], ['jungle_pyramid_map', 'filled_map'], ['blue_bed', 'red_bed']]) assert.ok(rests(name, base), name)
   // The game shows more of this than a picture. A box is just a block before there were any.
   assert.deepEqual([['jungle_pyramid_map', 'filled_map'], ['shulker_box', 'purple_shulker_box'], ['shulker_box', 'trapped_chest'], ['deepslate', 'stone']].map(([name, base]) => staysFor({ name, base })), [undefined, 'box', undefined, undefined])
 })
@@ -91,6 +91,39 @@ test('from 1.9 to 1.13.2 every other item a game lacks has a look', () => {
     // 1.11 shares its pack with 1.11.2, which has iron nuggets.
     for (const p of protocols) assert.deepEqual(looks(p).filter(name => !has.includes(name)), p === 315 ? ['iron_nugget'] : [], `${p} in the pack of ${version}`)
   }
+})
+
+test('up to 1.11.2 the beds that are not red have a look of their own', () => {
+  const beds = protocol => lackedWorn(protocol).filter(i => i.name.endsWith('_bed'))
+  for (const protocol of [107, 110, 210, 315, 316]) {
+    const [straw, ...others] = beds(protocol).sort((a, b) => (b.name === 'straw_bed') - (a.name === 'straw_bed'))
+    assert.equal(straw.name, 'straw_bed')
+    assert.equal(new Set(others.map(i => i.name)).size, 15)
+    for (const { name, id, base } of others) assert.deepEqual([base, items.get(name).id], ['red_bed', id], name)
+    assert.ok(!others.some(i => i.name === 'red_bed'))
+  }
+  for (const protocol of [335, 340, 404]) assert.deepEqual(beds(protocol).map(i => i.name), ['straw_bed'])
+
+  // Two models of a block in the newest game, the foot moved behind the head, and one here.
+  const half = (side, end) => ({
+    textures: { particle: 'minecraft:block/oak_planks', up: `minecraft:block/blue_bed_${side}_up`, [end]: `minecraft:block/blue_bed_${side}_${end}` },
+    elements: [{ from: [0, 3, 0], to: [16, 9, 16], faces: { up: { uv: [0, 0, 16, 16], texture: '#up' }, [end]: { uv: [0, 7, 16, 13], texture: `#${end}`, cullface: end } } }],
+    display: { gui: { rotation: [30, 340, 0], translation: [2, 3, 0], scale: [0.5325, 0.5325, 0.5325] }, fixed: { rotation: [270, 180, 0], translation: [0, 4, -2], scale: [0.5, 0.5, 0.5] }, on_shelf: { rotation: [90, 0, 0] } }
+  })
+  const models = { 'models/block/blue_bed_head.json': half('head', 'north'), 'models/block/blue_bed_foot.json': half('foot', 'south') }
+  const newest = { version: 'test', has: file => file in models, json: file => models[file], read: () => Buffer.alloc(40, 6) }
+  const model = moved => ({ type: 'minecraft:composite', models: [{ type: 'minecraft:model', model: 'minecraft:block/blue_bed_head' }, { type: 'minecraft:model', model: 'minecraft:block/blue_bed_foot', transformation: { left_rotation: [0, 0, 0, 1], right_rotation: [0, 0, 0, 1], scale: [1, 1, 1], translation: [0, 0, 1], ...moved } }] })
+  const files = new Files(newest, { has: () => true }, 316)
+  assert.equal(shape(files, 'blue_bed', model()), 'refract:item/blue_bed')
+  const { textures, elements, display } = files.files.get('assets/refract/models/item/blue_bed.json').json
+  assert.deepEqual(elements.map(({ from, to }) => [from, to]), [[[0, 3, 0], [16, 9, 16]], [[0, 3, 16], [16, 9, 32]]])
+  assert.deepEqual(elements.map(({ faces }) => Object.fromEntries(Object.entries(faces).map(([side, { texture, cullface }]) => [side, [textures[texture.slice(1)], cullface]]))), [
+    { up: ['block/blue_bed_head_up', undefined], north: ['block/blue_bed_head_north', undefined] },
+    { up: ['block/blue_bed_foot_up', undefined], south: ['block/blue_bed_foot_south', undefined] }
+  ])
+  assert.deepEqual([textures.particle, Object.keys(display)], ['block/oak_planks', ['gui', 'fixed']])
+  // If it is turned one day, that has to be said here.
+  assert.throws(() => shape(files, 'blue_bed', model({ scale: [2, 1, 1] })), /more than moved/)
 })
 
 test('a model goes by how worn a stack is, and a real one looks like itself', () => {

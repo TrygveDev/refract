@@ -70,12 +70,17 @@ const EGGS = [
   [335, 'parrot']
 ].flatMap(([since, mobs]) => mobs.split(' ').map(mob => [`${mob}_spawn_egg`, since]))
 
+// The first protocol (1.12) with beds in more than one color. Before it a bed says of which it is, as the server does, and the game draws a red one.
+const BEDS = 335
+
 /** The items a client from 1.9 to 1.13.2 lacks, each with its stand-in as an item of 26.4: [{ name, id, base }]. */
 export function lackedWorn (protocol) {
   const [down, up] = [below(protocol, 'item'), above(protocol, 'item')]
   const all = [...items.values()]
   const own = new Set(EGGS.filter(([, since]) => protocol >= since).map(([egg]) => egg))
-  return missingItems(protocol, new Map()).filter(i => !own.has(i.name)).map(i => ({ ...i, base: all[up[down[i.id]]].name }))
+  const lacked = missingItems(protocol, new Map()).filter(i => !own.has(i.name)).map(i => ({ ...i, base: all[up[down[i.id]]].name }))
+  const beds = protocol < BEDS ? all.filter(i => i.name.endsWith('_bed') && i.name !== 'red_bed' && !lacked.some(({ id }) => id === i.id)) : []
+  return [...lacked, ...beds.map(({ name, id }) => ({ name, id, base: 'red_bed' }))].sort((a, b) => a.id - b.id)
 }
 
 /** Everything about the pack for one line of clients.js. `world` is what is known of the newest version. */

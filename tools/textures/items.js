@@ -288,7 +288,9 @@ const RESTS = {
   map: (name, base) => base === 'filled_map'
 }
 const RESTS_ALONE = {
-  stew: name => name.endsWith('_stew')
+  stew: name => name.endsWith('_stew'),
+  // The game takes a click with a bed for its own, and so doesn't go on to the other hand (`ItemBed.onItemUse`, 1.9.4 and 1.11.2 jars).
+  bed: name => name.endsWith('_bed')
 }
 
 /** Which of these an item of 26.4 is where `base` is its stand-in, or undefined if it is itself in the hand too. */

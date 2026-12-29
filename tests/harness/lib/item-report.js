@@ -73,7 +73,8 @@ const RESTS = {
   food: ['Food and drink', 'Your game lifts the item to your mouth.'],
   map: ['An explorer map', 'Your game draws the map in your hand. It draws it in a frame too, so there it is also the stand-in.'],
   rest: ['A wind charge', 'After you use one, every item shown as the same tool would show the cooldown too.'],
-  stew: ['Suspicious stew', 'Your game lifts it to your mouth.']
+  stew: ['Suspicious stew', 'Your game lifts it to your mouth.'],
+  bed: ['A bed that is not red, up to 1.11.2', 'Your game knows it as a bed. With a tool in your hand, a click would go on to your other hand too.']
 }
 
 /** What the pack leaves as it is on 1.9 to 1.13.2, and why. From 1.14 on it has every item. */
