@@ -46,6 +46,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.19 to 1.20.2, shelves stay in place when you click them with the pack on.** Most used to flip flat at the base for a moment. Through 1.21.8, shelves also show cracks as you mine them.
 - **On 1.14 to 1.20.4, the pack shows wind charges from players and breezes with the wind swirling inside.** They fly as expected and are as easy to hit back as on 26.4. Through 1.20.2 you used to see shulker bullets.
 - **On 1.14 to 1.19.3, items that a plugin or a map puts up as displays hold still**, and from 1.16.2 on they are turned as they are on 26.4. They used to spin and bob like dropped items. Displays that are set to shine do so in the dark from 1.9 on, text too.
+- **On 1.9 to 1.19.3, text that a plugin puts over a player or a mob is above their head, with all its lines.** It used to be one line inside the head.
 - **With the pack, hanging signs show the right wood for pale oak and poplar on 1.19.4 and cherry on 1.19.3.** Signs hanging on walls keep their text visible from ten blocks away.
 - **On 1.19.3 to 26.2, you bump into a shelf mushroom with the pack.** You used to walk right through it. Clicks also hit it more often. Through 1.20.2, an oxidized copper trapdoor now opens as soon as you click it.
 - **On 1.19.3 to 26.2, a shelf mushroom is there as soon as you place it, with the pack.** It used to appear after the server responded, and a torch in your off hand swung first.
