@@ -227,8 +227,10 @@ impl Client {
             one.color = color
         } else if name == "entity_look" {
             let one = mut self.things.find(r.varint()!) else panic("nobody turns")
+            assert(not r.bool()!)
             one.to = f64(angle_to_degrees(r.u8()!))
             one.left = 3
+            assert(r.u8()! == 0 and r.left() == 0usize)
         }
     }
 
@@ -499,12 +501,24 @@ fn every_step_takes_it() ! Error {
         c.goes(6)
         var t = try Translator.new(mut all, client, SERVER, Mode.Strict)
         t.set_state(State.Play)
+        var yaws = SortedMap<i32, f64>()
         for p in c.all {
             var out = Output.new()
             let name = packet_names(SERVER, State.Play, Bound.Clientbound)[usize.wrap(p.id)]
             _ = t.clientbound(p.id, p.body.copy(), mut out)
             for problem in out.problems { fail "{client} {name} {problem.step}: {problem.message}" }
             assert(not out.to_client.is_empty(), "{client} gets no {name}")
+            if name != "entity_look" { continue }
+            // An older game reads the turn first, then the tilt and whether it stands on the ground. A newer server says that before the turn.
+            let sent = out.to_client[0]
+            var r = Reader.new(out.bytes[sent.start..sent.end])
+            let id = try r.varint()
+            let yaw = f64(angle_to_degrees(try r.u8()))
+            assert((try r.u8()) == 0 and (try r.u8()) == 0 and r.left() == 0usize, "{client}")
+            if let before = yaws.get(id) { assert((way(yaw - before) + 80.0).abs() < 2.0, "{client}: from {before} to {yaw}") }
+            yaws.insert(id, yaw)
         }
+        // Two spawners, and the second charge of one.
+        assert(yaws.len() == 3, "{client}: {yaws}")
     }
 }

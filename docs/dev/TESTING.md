@@ -2378,7 +2378,7 @@ pull request that changes one of these moves them, and needn't do more for that 
 | Items | "Not in that game" in [ITEMS](../ITEMS.md), and `items` in `made.json` |
 | Mobs, sounds | "Itself" in [ENTITIES](../ENTITIES.md), "The same recordings" in [SOUNDS](../SOUNDS.md) |
 | Use: blocks | [BLOCKS](../BLOCKS.md), which the same script writes: the shape and hardness of every version's blocks (`tools/blocks/shapes.bin`), what each block goes as (`mappings.bin` and `engine/textures/alike.calx`) and what the pack shows (`engine/gen/looks.bin`) |
-| Use: items | "With the pack" in ITEMS |
+| Use: items | "With the pack" and "On a mount" in ITEMS, and what [isn't counted](#what-isnt-counted) |
 | Use: windows | The three lists at the top of [WINDOWS](../WINDOWS.md), which are written by hand. ▸ comes from its table of what bots have played |
 
 `formless` in `tests/harness/lib/block-acts.js` finds the blocks of 26.4.1 whose form no block of an older version has, and `formsFor` says for one block which states there have it.
@@ -2397,8 +2397,14 @@ For blocks `allItCan` in `block-acts.js` is that program. It goes state by state
 one, the block is missing, unless that one can't be used:
 
 - A pack can only lend a state the game has twice. A state that is the only one of its block with its form is one players meet as what it is, and lending it would make that wrong. Which of the others really look the same takes the game's own files, so all of them count as such that could be lent.
-- A real one could also lie under a display that hides it. `node tools/textures/beside.js` measures in Mojang's models how much of it would still be seen, and writes `beside.json`. Up to 3 % is hidden, and so is what isn't measured. Run it again when the program names a block it doesn't know.
+- A real one could also lie under a display that hides it. `node tools/textures/beside.js` measures in Mojang's models how much of it would still be seen, for the states it is nearer for, and writes `beside.json`. Up to 3 % is hidden, and so is what isn't measured. One that more than half of the clicks on the newer block would go past isn't nearer, unless even more go past what it is now. Run it again when the program names a block it doesn't know.
 - One that breaks at one click, is climbed, holds who is in it or burns is no nearer, if the real one doesn't.
+
+For items `beyond` in `item-acts.js` is that program. It starts from what [ITEMS](../ITEMS.md#used-another-way-even-with-the-pack) says is still used another way with the pack, and asks of every item in that game whether it does the same at the click,
+in a slot and as it wears. If one does, the item is missing. If one does all but the size of a stack or the bar, the item counts by its use. Only if none does its work it leaves the count.
+
+A block that an item puts down has to look right at the click too, so its item only helps if a pack can draw on enough of its states. What goes several times in one place, as petals do, needs the looks of the first and of the second from the same
+stack, as the next click can come before the server has answered the last. `node tools/blocks/again.mjs` asks the games which blocks go like that, and writes `again.json`.
 
 A block that is solid where it shouldn't be, or not solid where it should, can't be aimed at or breaks too soon is missing too, whatever its form. The test `only what a game can't have leaves its count` holds the names for each version. No version older than `SINCE` has been gone
 through, and everything counts there.

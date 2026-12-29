@@ -14,7 +14,7 @@
 /// `likeness` has all of it done in its own passes, with `charges`.
 module omens
 
-import charges.{arrival, flies, listed}
+import charges.{arrival, facing, flies, listed}
 import drawn.{Drawn}
 import mappings.mobs.{MOBS}
 import puppets.{SMALL_WORN, WHITE, looks_like}
@@ -398,12 +398,7 @@ impl Omens {
             let yaw = -TURNS * f64.nearest(now - s.came + FACES_IN)
             for id in [s.id, s.second] {
                 if id == 0 { continue }
-                var w = Writer.new()
-                w.varint(id)
-                w.u8(angle(yaw))
-                w.u8(0)
-                w.bool(false)
-                out.push(Drawn { id: self.look, body: w.into_bytes() })
+                out.push(Drawn { id: self.look, body: facing(id, yaw) })
             }
         }
         if second != 0 { h.next -= 2 }

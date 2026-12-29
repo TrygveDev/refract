@@ -970,10 +970,20 @@ const RAISED = 6.4
 const TILTED = Math.sin(Math.PI / 8)
 
 // A plane that looks to the west, up and nearly flat in the model, so that it has the light of what looks up (`ALONG` in engine/textures/bones.calx). It is drawn as thin as a sheet, and turned to where the stand looks.
-const SPARK = { from: [-12, 8, 7.5], to: [28, 8, 8.5], rotation: { origin: [8, 8, 8], axis: 'z', angle: 22.5 }, faces: { up: { uv: [7, 7, 9, 9], texture: '#0', tintindex: 0 } } }
+const LONG = 40
+const spark = wide => ({ from: [8 - LONG / 2, 8, 8 - wide / 2], to: [8 + LONG / 2, 8, 8 + wide / 2], rotation: { origin: [8, 8, 8], axis: 'z', angle: 22.5 }, faces: { up: { uv: [7, 7, 9, 9], texture: '#0', tintindex: 0 } } })
 const sixteenths = n => Math.round(n * 1e5) / 1e5
+/**
+ * The squares for the games from `protocol` on, from the smallest: the plane, and how large it is along each axis. Up to 1.14.4 the graphics card lights a side, and it does as much more as a model is larger along z than along
+ * y, until each color is white. There the plane is so wide that what looks up has all of its color and no more. The games after them reckon it out of all three sizes, and with a narrow one they have that.
+ */
+export function squares (protocol) {
+  const wide = protocol < CULLS ? 24.8 : 1
+  // As large as it looks, over how large it is in the model: along x it is only as deep as it must be, and z is how wide it is.
+  return SQUARE_SIZES.map(size => ({ plane: spark(wide), scale: [0.002, size / (LONG * TILTED / 16 * ON_SMALL), size / (wide / 16 * ON_SMALL)].map(sixteenths) }))
+}
 
-function hangOver (pack, entries) {
+function hangOver (pack, entries, protocol) {
   const add = json => {
     const n = entries.length - before
     pack.files.set(`assets/refract/models/item/omen/${n}.json`, text(json))
@@ -983,11 +993,7 @@ function hangOver (pack, entries) {
   for (const [name, file] of [['square', 'particle/ominous_spawning'], ['wind_charge', 'item/wind_charge']]) pack.files.set(`assets/refract/textures/item/omen/${name}.png`, copy(`textures/${file}.png`))
   const textures = { 0: 'refract:item/omen/square', particle: 'refract:item/omen/square' }
   add({ textures, elements: [] })
-  for (const size of SQUARE_SIZES) {
-    // As large as it looks, over how large it is in the model: along x it is only as deep as it must be, and z is how wide it is.
-    const scale = [0.002, size / (40 * TILTED / 16 * ON_SMALL), size / (1 / 16 * ON_SMALL)].map(sixteenths)
-    add({ textures, elements: [SPARK], display: { head: { rotation: [0, -90, 0], translation: [0, -RAISED, 0], scale } } })
-  }
+  for (const { plane, scale } of squares(protocol)) add({ textures, elements: [plane], display: { head: { rotation: [0, -90, 0], translation: [0, -RAISED, 0], scale } } })
   const item = (name, off) => {
     const is = name === 'wind_charge' ? { parent: 'minecraft:item/generated', textures: { layer0: 'refract:item/omen/wind_charge' } } : { parent: `minecraft:item/${name}` }
     for (let n = 1; n <= ITEM_SIZES; n++) {
@@ -1128,7 +1134,7 @@ export function dressMobs (pack, client, newest) {
     for (const { named, uses, models, worn } of pack.bases) pack.files.set(`assets/minecraft/models/item/${named}.json`, wornModel({ newest, client }, named, uses, models, worn))
     return
   }
-  if (stands && protocol >= ITEMS_THROWN) hangOver(pack, entries)
+  if (stands && protocol >= ITEMS_THROWN) hangOver(pack, entries, protocol)
   if (!entries.length) return
   // A look can have a layer of one before it that this game doesn't lack.
   entries.sort((a, b) => a[0] - b[0])
