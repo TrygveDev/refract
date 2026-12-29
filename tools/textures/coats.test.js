@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { deflateSync } from 'node:zlib'
-import { MIDDLE, WORN, betterUnder, coated, dressCoats, feet, onHead, seen, torn } from './coats.js'
+import { MIDDLE, WORN, betterUnder, closeUp, coated, dressCoats, feet, onHead, seen, torn } from './coats.js'
 import { itemId } from './data.js'
 import { Files } from './files.js'
 import { LID, TURNS, UPRIGHT, WAY_BITS, modelOf, packed, sideOf, wayOf } from './shown.js'
@@ -551,6 +551,42 @@ test('one of the game\'s own that is as wide and a little shorter lies under a b
   assert.equal(under([[3, 0, 3, 13, 4, 13]]), null)
   assert.equal(under([[4, 0, 4, 12, 7, 12]]), null)
   assert.equal(under([[3, 0, 3, 13, 5, 13]], [POST[0], [10, 5, 10]]), null)
+})
+
+test('what shows fewer sides than it has gets them all from who is near, and what lies flat stays without a display', () => {
+  const carpet = (name, ...states) => ({ parts: parts(name), states, props: { name }, is: { collision: [], outline: [] } })
+  const [flat, climbs] = [carpet('flat', 5), carpet('climbs', 6, 7)]
+  const block = { name: 'pale_moss_carpet', facts: {}, looks: [flat, climbs] }
+  const carrier = { is: flat.is }
+  const entry = (name, more = {}) => ({ block: { ...block, name }, looks: [{ look: flat, carrier }, { look: { ...climbs, parts: flat.parts }, carrier }], ...more })
+  const newest = jarOf({ flat: SLAB, climbs: [SLAB[0], [16, 16, 16]] })
+  const coats = closeUp(newest, [entry('pale_moss_carpet', { fewer: true }), entry('sculk_vein'), { ...entry('resin_clump', { fewer: true }), looks: [flat, climbs].map(look => ({ look, carrier })) }], () => assert.fail('all act as they should'))
+  assert.deepEqual(coats.map(({ block, bare }) => [block.name, bare]), [['pale_moss_carpet', [flat]]])
+  const { patterns, unders } = dressCoats(new Files(newest, newest, 767), coats)
+  assert.deepEqual([patterns.flatMap(states => states.map(([code, ...models]) => [code, models.length > 0])), unders], [[[0, false], [1, true], [1, true]], []])
+})
+
+test('who is near what acts otherwise gets the game\'s own block that acts as it should, under a coat that hides it', () => {
+  const [low, tall] = [[[0, 0, 0, 16, 1, 16]], [[2, 0, 2, 14, 16, 14]]]
+  const is = (key, outline, own) => ({ key, collision: outline, outline, hard: 0.1, light: 0, dims: 0, solid: false, moved: false, replaced: false, ...own })
+  const [cane, facts] = [is(1, tall, { collision: [] }), { class: 'Any', sound: 'any' }]
+  const jar = jarOf({ low: [[0, 0, 0], [16, 1, 16]], less: [[0, 0, 0], [8, 1, 16]], old: [[0, 0, 0], [16, 1, 16]] })
+  const own = { id: 1, block: 'old', props: {}, wet: false, is: is(2, low), facts }
+  jar.files.set('blockstates/old.json', { variants: { '': parts('old')[0] } })
+  const near = (what, states = [own], covers = {}) => {
+    const look = { parts: parts('low'), states: [0], wet: false, props: {}, shape: { covers }, is: is(9, low), ...what }
+    const find = beneath({ newest: jar, client: jar, chosen: { states: [{ ...own, id: 0, block: 'usual' }, ...states], empty: [], spare: [], free: [] }, protocol: 767, down: [0, 1] })
+    const coats = closeUp(jar, [{ block: { name: 'new', facts, looks: [look] }, looks: [{ look, carrier: { is: cane } }] }], (...given) => find(...given, false, true))
+    return coats.map(({ unders, bare, close }) => [unders.get(look), bare.length, close])
+  }
+  assert.deepEqual(near({}), [[{ as: 1 }, 0, true]])
+  // It must be hidden, be just as the block is, and stand where the game puts the block.
+  assert.deepEqual([near({ parts: parts('less') }), near({}, [{ ...own, is: is(3, [[0, 0, 0, 16, 2, 16]]) }]), near({ is: is(9, low, { moved: true }) })], [[], [], []])
+  // What acts as it should on what it is lent needs nothing.
+  assert.deepEqual(near({ is: cane }), [])
+  const files = new Files(jar, jar, 767)
+  const coat = { block: { name: 'new', facts, looks: [{ parts: parts('low'), states: [0], is: is(9, low) }] }, bare: [], close: true }
+  assert.equal(dressCoats(files, [{ ...coat, unders: new Map([[coat.block.looks[0], { as: 1 }]]) }]).patterns[0][0][0], 33)
 })
 
 test('an armor stand that faces south has the block on its head in the place it is for', () => {
