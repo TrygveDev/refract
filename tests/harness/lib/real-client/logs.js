@@ -117,9 +117,14 @@ export function withoutBroken (lines, times) {
  *
  * `joining` are those that say it as they go to a server too, which can be long after they left the one before: 1.21.6 said it 6 times in 162
  * joins of Mojang's own server that has a pack and no Refract, and 6 times in 162 with Refract (run 52370836379).
+ *
+ * `before` are those that say it right before they go to a server too, however long they were in the list of servers: they stop their sound
+ * once more, and only then write that they connect. With 12 seconds in the list before each join, Mojang's own server without Refract had it at
+ * 34 of 60 joins on 1.13, 17 of 60 on 1.13.1 and 22 of 60 on 1.13.2, within the second before. The rest came within 5 seconds of leaving (run
+ * 52491126904).
  */
 const SOUND_ENGINE = [
-  { words: ["Error in class 'Source'", "Channel null in method 'stop'"], versions: ['1.13', '1.13.1', '1.13.2'] },
+  { words: ["Error in class 'Source'", "Channel null in method 'stop'"], versions: ['1.13', '1.13.1', '1.13.2'], before: ['1.13', '1.13.1', '1.13.2'] },
   {
     words: ['Stop: Invalid name parameter.'],
     versions: ['1.14', '1.14.1', '1.14.2', '1.14.3', '1.15', '1.15.1', '1.16', '1.16.1', '1.16.2', '1.16.3', '1.16.5', '1.17', '1.18.1', '1.19', '1.19.3',
@@ -131,6 +136,8 @@ const SOUND_ENGINE = [
 const NEAR = 5
 /** How many seconds after a game goes to a server they came at most, on the versions of `joining`. */
 const JOINS = 2
+/** And how many seconds before it at most, on the versions of `before`. */
+const GOES = 1
 const DAY = 24 * 60 * 60
 
 /** The time of day in seconds, as the game's log has it. */
@@ -158,7 +165,8 @@ export function withoutSoundEngine (lines, changes, version) {
     if (!own) return true
     const at = saidAt(line)
     const joining = own.joining?.includes(version) && joins.some(j => after(at, j) <= JOINS)
-    if (!joining && !changes.some(c => Math.min(after(at, c), after(c, at)) <= NEAR)) return true
+    const before = own.before?.includes(version) && joins.some(j => after(j, at) <= GOES)
+    if (!joining && !before && !changes.some(c => Math.min(after(at, c), after(c, at)) <= NEAR)) return true
     heard[text] = (heard[text] ?? 0) + 1
     return !own.versions.includes(version)
   })

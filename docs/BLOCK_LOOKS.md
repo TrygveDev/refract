@@ -50,12 +50,12 @@ These tables show what Refract sends. See [what we checked in Mojang's own game]
 | 1.13.1 to 1.13.2 | 713 | **252** | **433** | 2 | 26 | 0 | 0 | 0 | 0 | 0 | 0 | 1070 of 1387 |
 | 1.14 to 1.14.4 | 635 | **247** | **387** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1347 of 1708 |
 | 1.15 to 1.15.2 | 631 | **244** | **386** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1330 of 1740 |
-| 1.16 to 1.16.1 | 548 | **214** | **333** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1387 of 1970 |
-| 1.16.2 to 1.16.5 | 548 | **214** | **333** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1387 of 1970 |
-| 1.17 to 1.17.1 | 413 | **167** | **245** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1524 of 2464 |
-| 1.18 to 1.18.2 | 413 | **167** | **245** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1524 of 2464 |
-| 1.19 to 1.19.2 | 378 | **145** | **232** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1491 of 2703 |
-| 1.19.3 | 339 | **136** | **202** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1161 of 3135 |
+| 1.16 to 1.16.1 | 548 | **214** | **333** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1397 of 1970 |
+| 1.16.2 to 1.16.5 | 548 | **214** | **333** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1397 of 1970 |
+| 1.17 to 1.17.1 | 413 | **167** | **245** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1529 of 2464 |
+| 1.18 to 1.18.2 | 413 | **167** | **245** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1529 of 2464 |
+| 1.19 to 1.19.2 | 378 | **145** | **232** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1496 of 2703 |
+| 1.19.3 | 339 | **136** | **202** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1166 of 3135 |
 | 1.19.4 | 313 | **118** | **194** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1086 of 3243 |
 | 1.20 to 1.20.1 | 308 | **113** | **194** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1062 of 3481 |
 | 1.20.2 | 308 | **113** | **194** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1062 of 3481 |
@@ -97,9 +97,9 @@ Each row names a difference you cannot see in the game. Each cell shows how many
 | Weight on a gold or iron pressure plate | 28 of 28 | 28 of 28 | 28 of 28 | 28 of 28 | 28 of 28 | 17 of 28 | 17 of 28 | 17 of 28 | 17 of 28 | 11 of 28 | 11 of 28 | 11 of 28 | 11 of 28 | 9 of 28 | 7 of 28 | 5 of 28 | 5 of 28 | 5 of 28 | 5 of 28 | 5 of 28 | 5 of 28 | 3 of 28 | 3 of 28 | 3 of 28 | 3 of 28 | 3 of 28 | 2 of 28 | 2 of 28 | 2 of 28 | 2 of 28 | 0 of 28 |
 | Honey level in a hive or nest, except when full |  |  |  |  |  |  |  |  | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 1 of 32 | 1 of 32 | 1 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 |
 | The age of kelp |  |  |  |  |  | 22 of 25 | 17 of 25 | 21 of 25 | 21 of 25 | 21 of 25 | 21 of 25 | 2 of 25 | 2 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 25 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 |
-| The age of weeping vines |  |  |  |  |  |  |  |  |  | 1 of 25 | 1 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 1 of 25 | 1 of 25 | 1 of 25 | 1 of 25 | 1 of 25 | 1 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 |
-| The age of twisting vines |  |  |  |  |  |  |  |  |  | 4 of 25 | 4 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 |
-| Age of a planted propagule and whether it is about to grow |  |  |  |  |  |  |  |  |  |  |  |  |  | 3 of 28 | 3 of 28 | 1 of 28 | 1 of 28 | 1 of 28 | 1 of 28 | 1 of 28 | 1 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 |
+| The age of weeping vines |  |  |  |  |  |  |  |  |  | 4 of 25 | 4 of 25 | 1 of 25 | 1 of 25 | 1 of 25 | 1 of 25 | 1 of 25 | 1 of 25 | 1 of 25 | 1 of 25 | 1 of 25 | 1 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 |
+| The age of twisting vines |  |  |  |  |  |  |  |  |  | 11 of 25 | 11 of 25 | 4 of 25 | 4 of 25 | 3 of 25 | 3 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 |
+| Age of a planted propagule and whether it is about to grow |  |  |  |  |  |  |  |  |  |  |  |  |  | 4 of 28 | 4 of 28 | 1 of 28 | 1 of 28 | 1 of 28 | 1 of 28 | 1 of 28 | 1 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 |
 | How far mangrove leaves are from a log, and that a player placed them |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 |
 | The age of sugar cane |  | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 3 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 |
 | The age of a fire on the ground, for soul fire |  |  |  |  |  | 1 of 15 | 1 of 15 | 1 of 15 | 1 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 |

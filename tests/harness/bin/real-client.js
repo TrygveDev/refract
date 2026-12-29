@@ -79,6 +79,8 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
   --slot <n>            picks the ports, default 100`
 
 const NAME = 'RefractReal'
+/** How many ms a join may stand still, with not a byte from the game, before the mouse moves. */
+const STANDS_STILL = 5000
 
 const minorOf = (version) => {
   const [major, minor] = version.split('.').map(Number)
@@ -100,7 +102,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
   const recorded = recordedLooks()[version]
   // Where in the client's log its player went out of the game.
   const leaves = []
-  const want = pack ? expected(version, pack.answer, { untouched, sounds: pack.sounds, comes: pack.comes, breaks: pack.breaks }) : null
+  const want = pack ? expected(version, pack.answer, { untouched, sounds: pack.sounds, comes: pack.comes, breaks: pack.breaks, alone: pack.alone }) : null
   try {
     stage('the server and its packs')
     const dir = path.join(work, `server-${kind}`)
@@ -117,7 +119,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     if (early) mojang = await slowMojang(port + 3, () => came.then(() => sleep(late ? 8000 : 2000)), { atOnce: 16, most: 8800 })
     server = await startServer({ port, dir, logFile: serverLog, properties: own?.properties, source: mojang?.source })
     if (early) server.waitFor(joined, 600000).then(comes, () => {})
-    else if (pack) await server.waitFor(READY, 60000)
+    else if (pack && !pack.alone) await server.waitFor(READY, 60000)
     const heard = pack?.sounds && newerSounds(version).length
     if (want?.own === 0 || want?.copy || heard) {
       // The pack of both, the copy and the one with the newer sounds are made for the first player with such a game, who doesn't have them yet.
@@ -243,7 +245,10 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       await sleep(500)
     }
     if (want?.early) {
-      await server.waitFor(OWN_SENT, 300000, before)
+      // Refract has nothing to do for the server's own version, so its trace doesn't say that the pack went out. The game asks a moment after it has connected.
+      const untold = toProtocol(version) === NEWEST
+      await (untold ? client.waitFor(/Connecting to /, 300000) : server.waitFor(OWN_SENT, 300000, before))
+      if (untold) await sleep(8000)
       // Who comes while the packs are made answers soon: Mojang's file waits for them, and the plugin gives a fetch less time than that.
       await (pack.comes ? reply() : reply(THINKS_MS))
     }
@@ -252,11 +257,29 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const left = new RegExp(`${name}.* lost connection: `)
     // Where this visit begins in the two logs. A player can leave and join again.
     let since = { client: 0, server: 0 }
+    // For whoever wonders later why somebody never got in: where the game stands, and what came through its door.
+    const stuck = async (at) => {
+      const told = gate.told(at)
+      fs.appendFileSync(path.join(out, 'join-that-hangs.txt'), `${new Date().toISOString()}: not in. What each thread does stands in client.log, from line ${client.lines.length + 1}.\n${told.join('\n') || 'The game has not come to the door.'}\n`)
+      await client.threads()
+    }
+    // Not before the join has stood still for a while, and with a line each time, so that one can count how often it does (client.js).
+    let moved = 0
+    const moveOn = (at) => {
+      if (Date.now() - moved < STANDS_STILL || !gate.silent(at, STANDS_STILL) || !client.moveOn()) return
+      moved = Date.now()
+      report.stoodStill = (report.stoodStill ?? 0) + 1
+      log(`a join stood still for ${STANDS_STILL / 1000} s ${kind === 'calcite' ? 'with Refract' : 'on Mojang\'s own server'}, so the mouse moves: number ${report.stoodStill} of this visit`)
+    }
     const gaveUp = () => client.lines.slice(since.client).find(l => REFUSED.test(l)) ?? server.lines.slice(since.server).find(l => left.test(l))
     while (!server.lines.some(l => joined.test(l))) {
       if (!client.alive() && !starting) throw new Error('the client ended before it joined')
       if (gaveUp()) throw new Error(`the client did not get in: ${gaveUp().slice(0, 400)}`)
-      if (Date.now() - began > 300000) throw new Error('the client did not join within 5 minutes')
+      if (Date.now() - began > 300000) {
+        await stuck(began)
+        throw new Error('the client did not join within 5 minutes')
+      }
+      moveOn(began)
       await sleep(200)
     }
     if (pack) {
@@ -352,6 +375,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       // server would do too, but a game that draws slowly may not take it as one.
       const taken = () => client.lines.slice(since.client).some(connects)
       const half = size.height / GUI_SCALE / 2
+      const clicks = Date.now()
       for (let n = 0; n < 6 && !taken(); n++) {
         if (n) log('the game took no click on the server, so once more')
         await player.clickAt(fromMiddle(display, [0, 54 - half]))
@@ -359,7 +383,11 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
         await player.clickAt(fromMiddle(display, [-104, half - 42]))
         for (let waited = 0; waited < 4000 && !taken(); waited += 100) await sleep(100)
       }
-      await server.waitFor(joined, 60000, since.server)
+      const watch = setInterval(() => moveOn(clicks), 500)
+      await server.waitFor(joined, 60000, since.server).catch(async e => {
+        await stuck(clicks)
+        throw e
+      }).finally(() => clearInterval(watch))
       heard?.()
       if (questions && !usesList) await reply()
       await hears()
@@ -656,6 +684,8 @@ run(async () => {
   const packs = !values.pack ? 'newer_textures = false\n' : `${BY_CHAT.includes(values.pack) ? '' : 'newer_textures_1_8 = true\n'}newer_sounds = ${pack.sounds}\n`
   const settings = values.settings ? fs.readFileSync(values.settings, 'utf8') : `debug = true\ntrace = true\ntrace_lines_per_tick = 200\n${packs}`
   if (pack && readsTrace(pack) && !/^trace = true\s*$/m.test(settings)) throw new Error(`--pack ${values.pack} reads the trace, so the settings need \`trace = true\``)
+  // The server's own pack without one of Refract's.
+  if (pack?.answer === 'own') pack.alone = /^newer_textures = false\s*$/m.test(settings)
 
   const startServer = (o) => untouched ? freshServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), feet: FEET, budgetMs: values.budget }) : calciteServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), beside, dataPacks, settings: o.source ? `${settings}\nnewer_textures_source = "${o.source}"\n` : settings, operator, args: account?.server.args, properties: { ...world, ...account?.server.properties, ...(account ? { 'enforce-secure-profile': enforced } : {}), ...o.properties } })
   const startBoth = (o) => serversBehindVelocity({ ...o, account, calcite: values.calcite, plugin: path.resolve(values.plugin), settings })

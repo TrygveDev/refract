@@ -185,6 +185,11 @@ test('what the sound engine says by itself at a change of world is let through, 
   for (const [lines, version] of [[[start(2), start(6), ...pair(2)], '1.13.1'], [pair(6), '1.13.1'], [[start(6), ...pair(6)], '1.12.2']]) {
     assert.deepEqual(withoutSoundEngine(lines, left, version).kept, lines)
   }
+  // And it says it right before it goes to a server, however long ago it left the last one. Two seconds before or a second after, it is an error.
+  const joins = (s) => `[13:08:0${s}] [Client thread/INFO]: Connecting to 127.0.0.1, 25570`
+  const said = pair(6).map(l => l.replace('13:07:59', '13:08:04'))
+  for (const s of [4, 5]) assert.deepEqual(withoutSoundEngine([start(6), ...said, joins(s)], left, '1.13.2').kept, [start(6), joins(s)])
+  for (const s of [3, 6]) assert.deepEqual(withoutSoundEngine([start(6), ...said, joins(s)], left, '1.13.2').kept, [start(6), ...said, joins(s)])
 })
 
 test('an item drawn a frame before the game knows what it is is let through, and one that waits longer is not', () => {
@@ -253,6 +258,10 @@ test('only a server whose settings say so offers 1.8 a pack', () => {
 test('a server with a pack of its own hands out one of both where the game holds only one', () => {
   for (const version of ['1.8.9', '1.12.2', '1.16.5', '1.20.2']) assert.deepEqual(expected(version, 'own'), { early: 1, late: 0, unasked: 0, fetched: 1, own: 0 }, version)
   for (const version of ['1.20.4', '1.21.4']) assert.deepEqual(expected(version, 'own'), { early: 1, late: 0, unasked: 0, fetched: 1, own: 1 }, version)
+})
+
+test("a server's own pack is all there is where Refract makes none", () => {
+  for (const version of ['1.16.5', '1.21.4', '26.4.1']) assert.deepEqual(expected(version, 'own', { alone: true }), { early: 1, late: 0, unasked: 0, fetched: 0, own: 1 }, version)
 })
 
 test("who comes before Refract's pack is made gets it beneath the server's own without a second question", () => {
@@ -379,6 +388,20 @@ test('the gate holds the client until it opens, then passes bytes both ways', as
   const answer = new Promise(resolve => second.once('data', d => resolve(String(d))))
   second.write('again')
   assert.equal(await answer, '>again')
+  // What is kept of a game that doesn't get in.
+  client.destroy()
+  await until(() => gate.told()[0].endsWith('is gone, and 6 from the server, which is gone'))
+  const [first, later] = gate.told()
+  assert.match(first, /^\d{4}-\d\d-\d\dT[\d:.]+Z: 5 bytes from the game, which is gone/)
+  assert.match(later, /: 5 bytes from the game, which is there, and 6 from the server, which is there$/)
+  assert.deepEqual(gate.told(Date.now() + 1000), [])
+  // One that stands at the open door without a word, until it says one.
+  assert.equal(gate.silent(0, 0), false)
+  const third = net.connect({ port: gate.port, host: '127.0.0.1' })
+  await until(() => gate.silent(0, 50))
+  assert.equal(gate.silent(0, 60000), false)
+  third.write('hello')
+  await until(() => !gate.silent(0, 50))
 })
 
 test('a game that reads slowly gets a pack to its last byte, though the server has hung up', async (t) => {
