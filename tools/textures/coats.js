@@ -514,7 +514,7 @@ export function closeUp (newest, shown, twin) {
   return shown.map(({ block, looks, fewer }) => {
     const lent = new Map(looks.flatMap(({ look, carrier }) => look.states.map(id => [id, { parts: JSON.stringify(look.parts), is: carrier.is }])))
     const unders = new Map(block.looks.filter(look => look.is.outline.length && !look.is.moved && look.states.some(id => !acts(look, lent.get(id).is)) && plain(newest, look.parts))
-      .map(look => [look, twin(block, look, seen(newest, look.parts))]).filter(([, one]) => one))
+      .map(look => [look, twin(block, look, seen(newest, look.parts), look.states.map(id => lent.get(id).is))]).filter(([, one]) => one))
     const whole = ({ states, parts }) => !fewer || states.every(id => lent.get(id).parts === JSON.stringify(parts))
     return { block, bare: block.looks.filter(look => !unders.has(look) && whole(look)), unders, close: true }
   }).filter(({ block, bare }) => bare.length < block.looks.length)
