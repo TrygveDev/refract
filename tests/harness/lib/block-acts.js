@@ -186,10 +186,10 @@ function farOff (block, protocol, ours, theirs) {
 
 /** Blocks that are another one to the player in everything, by how their names begin (`tools/textures/carriers.js`). */
 const DOUBLES = /^(waxed|infested|petrified)_/
-/** What of `props` a player may not notice at all. The tables have no classes, so it is what goes for some block that has all of these properties. */
-const unseen = props => Object.values(FREE).flatMap(({ free }) => free.every(k => k in props) ? free : [])
+/** What of `props` a player may not notice at all in the block `name`. The tables have no classes, so it is what goes for some block that has all of these properties. A signal shows on a rail, a lever and a wire. */
+const unseen = (name, props) => /_rail$|^(lever|redstone_wire)$/.test(name) ? [] : Object.values(FREE).flatMap(({ free }) => free.every(k => k in props) ? free : [])
 /** What a game does by itself at a block, whatever is drawn there. */
-const DOES = { 'is climbed': /^(ladder|scaffolding|vine|\w+_vines(_plant)?)$/, 'holds who is in it': /^(cobweb|powder_snow|sweet_berry_bush)$/, 'shines and burns': /^((soul_)?fire)$/, 'answers a click by itself': /^(repeater|comparator|lever|(?!iron_)\w+_(button|door|trapdoor|fence_gate))$/ }
+const DOES = { 'is climbed': /^(ladder|scaffolding|vine|\w+_vines(_plant)?)$/, 'holds who is in it': /^(cobweb|powder_snow|sweet_berry_bush)$/, 'shines and burns': /^((soul_)?fire)$/, 'answers a click by itself': /^(repeater|comparator|lever|(?!iron_)\w+_(button|door|trapdoor|fence_gate))$/, 'stands off its middle': /^(bamboo|pointed_dripstone|sulfur_spike)$/ }
 const does = name => Object.keys(DOES).find(what => DOES[what].test(name))
 const QUICK = 'breaks at one click'
 /**
@@ -211,7 +211,7 @@ function offers (protocol) {
     for (const [id, kind] of theirs.entries()) {
       if (!kind) continue
       const [name, props] = stateOf(up[id])
-      const [form, hidden] = [JSON.stringify([kind.hit, kind.aim]), unseen(props)]
+      const [form, hidden] = [JSON.stringify([kind.hit, kind.aim]), unseen(name, props)]
       if (!out.has(kind)) out.set(kind, new Map())
       const names = out.get(kind)
       if (!names.has(name)) names.set(name, { free: form === '[[[0,0,0,16,16,16]],[[0,0,0,16,16,16]]]', ticks: Infinity })
@@ -229,10 +229,15 @@ function offers (protocol) {
  * A display could hide a block that lies there as itself, and has the form. How much of that one's picture shows in the holes of the newer one's, or beside it, in hundredths: by the newer and the older, for the states
  * where it is least. `tools/textures/beside.js` measures it. More than so many can be seen, as `tools/textures/under.js` has it too.
  */
-const shows = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools/textures/beside.json'), 'utf8'))
+const measured = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools/textures/beside.json'), 'utf8'))
 const HIDDEN = 3
+/** That number on `protocol`, or undefined if it isn't known. */
+function shows (protocol, name, who) {
+  const much = measured[name]?.[who]
+  return typeof much === 'object' ? much[Object.keys(much).filter(from => from <= protocol).at(-1)] : much
+}
 /** The one of `names` that a display of the block `name` hides best, of those it is known of, and how much of that would be seen. */
-export const hiddenBest = (name, names) => names.map(who => [who, shows[name]?.[who] ?? Infinity]).reduce((a, b) => b[1] < a[1] ? b : a)
+export const hiddenBest = (protocol, name, names) => names.map(who => [who, shows(protocol, name, who) ?? Infinity]).reduce((a, b) => b[1] < a[1] ? b : a)
 /** What a game draws by its code and no display hides: a banner is two blocks high, and a gateway fills all of its block. */
 const DRAWN = /_banner$|^end_gateway$/
 
@@ -313,7 +318,7 @@ export function nearerOnes (protocol, name, pack = protocol > 47) {
  */
 export function allItCan (protocol, names, pack = protocol > 47) {
   const found = [...names].map(name => [name, nearerOnes(protocol, name, pack)])
-  return new Map(found.filter(([name, { bad, nearer }]) => !bad && [...nearer].every(([who, free]) => !free && (DRAWN.test(who) || shows[name]?.[who] > HIDDEN))))
+  return new Map(found.filter(([name, { bad, nearer }]) => !bad && [...nearer].every(([who, free]) => !free && (DRAWN.test(who) || shows(protocol, name, who) > HIDDEN))))
 }
 
 /**

@@ -38,8 +38,8 @@ export function notCounted (acts, used = leftIn(fs.readFileSync(path.join(repoRo
   }))
 }
 
-/** What of the block `name` isn't counted, and why: `[what, why]`. The rest is as `nearerOnes` has it: `both` of its states are in `body` and in `outline` too. */
-function said (name, { body, outline, both, hasty, of, nearer, other, unfit }) {
+/** What of the block `name` isn't counted on `protocol`, and why: `[what, why]`. The rest is as `nearerOnes` has it: `both` of its states are in `body` and in `outline` too. */
+function said (protocol, name, { body, outline, both, hasty, of, nearer, other, unfit }) {
   const parts = [
     [both, 'All of it', 'No block in this version matches both the collision shape and the outline.', both === of ? '' : 'Its other states count.'],
     [outline - both, 'Its outline', 'No block in this version matches the outline while keeping the right collision shape.', 'The collision shape counts.'],
@@ -48,7 +48,7 @@ function said (name, { body, outline, both, hasty, of, nearer, other, unfit }) {
   ].filter(([many]) => many)
   const why = []
   if (nearer.size) {
-    const [who, seen] = hiddenBest(name, [...nearer.keys()].sort())
+    const [who, seen] = hiddenBest(protocol, name, [...nearer.keys()].sort())
     why.push(nearer.size > 1 ? 'All closer matches are blocks players already see in the world.' : `The only closer match is \`${who}\`. Players already see that block in the world.`)
     why.push(nearer.size > 1 ? `A display hides \`${who}\` best, but ${Math.floor(seen)} % would still show through.` : `Even with a display, ${Math.floor(seen)} % would still show through.`)
   }
@@ -78,10 +78,10 @@ export function listOf (all) {
     if (counts.at(-1)?.cells.join() === cells.join()) counts.at(-1).ids.push(id)
     else counts.push({ ids: [id], cells })
   }
-  /** A table of what is out, those together that are for one reason on the same versions. `found` has `[name, what, why]` for each on a version. */
+  /** A table of what is out, those together that are for one reason on the same versions. `found` has `[name, what, why]` for each on a protocol. */
   const table = (head, found) => {
     const same = new Map() // the versions one is out on for one reason
-    for (const [id, all] of some) for (const cells of found(all)) same.set(cells.join('\n'), [...same.get(cells.join('\n')) ?? [], id])
+    for (const [id, all] of some) for (const cells of found(all, id)) same.set(cells.join('\n'), [...same.get(cells.join('\n')) ?? [], id])
     const rows = Map.groupBy(same, ([key, ids]) => [versions(ids), ...key.split('\n').slice(1)].join('\n'))
     return [
       line([head, 'Versions', 'Not counted', 'Why']), '|---|---|---|---|',
@@ -117,7 +117,7 @@ export function listOf (all) {
     `A server can make you five times as fast to make up for it. But your game stops using the item as soon as you let go, and the server hears of it later. With a delay of only ${WALKED.delay} ms, you shot ${WALKED.shot} blocks ahead.`,
     'On a mount your game doesn\'t slow you. There it holds the spear up itself, and that is what we count.', '',
     '### Blocks', '',
-    ...table('Blocks', ({ blocks }) => [...blocks].map(([name, lacks]) => [name, ...said(name, lacks)])),
+    ...table('Blocks', ({ blocks }, id) => [...blocks].map(([name, lacks]) => [name, ...said(id, name, lacks)])),
     '### Items', '',
     'These you can use, and the server gets it right. Your game does something else until the server answers.',
     'A resource pack changes how an item looks, not what it does. So Refract sends you an item your game has, one that does the same when you click.',
