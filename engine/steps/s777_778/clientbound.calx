@@ -30,7 +30,7 @@ import steps.s777_778.stonecutter.{INPUT, MENU as MENU_STONECUTTER, Stonecutter,
 import steps.s777_778.store.{Store}
 import steps.s777_778.values.{END, Made, next, particle, recipe_display, slot_display, value}
 import textures.alike.{sent_as}
-import textures.looks.{MOB_IDS}
+import textures.looks.{GUARD, MOB_IDS, OWN}
 import types.column.{Column}
 import types.cutting.{Cuts, item_set}
 import types.fires.{Burning}
@@ -211,7 +211,7 @@ impl Handler<Store> for RemoveEntities {
             _ = ctx.store.entities.remove(id)
             riders.extend(ctx.store.coats.lands(id))
             let slots = ctx.store.ride(id, false)
-            try point(mut ctx, slots)
+            try point(mut ctx, slots, GUARD)
         }
         ctx.pass()
         if riders.is_empty() { return }
@@ -233,7 +233,7 @@ impl Handler<Store> for SetPassengers {
             if (try ctx.r.varint()) == ctx.store.me { mine = true }
         }
         let slots = ctx.store.ride(vehicle, mine)
-        try point(mut ctx, slots)
+        try point(mut ctx, slots, GUARD)
         ctx.pass()
     }
 }
@@ -286,17 +286,17 @@ impl Handler<Store> for EntityMetadata {
         if let flags = hands {
             if ctx.store.hand.wanted {
                 let slots = ctx.store.hand.uses_now(flags)
-                try point(mut ctx, slots)
+                try point(mut ctx, slots, OWN)
             }
         }
     }
 }
 
-// Sends the client the slots of its inventory that `Hand.uses_now` and `Hand.ride` name, if there is something in them that looks another way while the player uses it or rides.
-fn point(ctx: mut Ctx<Store>, slots: List<(i32, List<u8>)>) ! Error {
+// Sends the client the slots of its inventory that `Hand.uses_now` and `Hand.ride` name, if what is in them looks another way then (`further`).
+fn point(ctx: mut Ctx<Store>, slots: List<(i32, List<u8>)>, further: i32) ! Error {
     for (slot, stack) in slots {
         let item = item_of(stack) else continue
-        if not ctx.store.down.points(item) { continue }
+        if not ctx.store.down.points(item, further) { continue }
         var w = Writer.new()
         w.varint(slot)
         var r = Reader.new(stack.copy())

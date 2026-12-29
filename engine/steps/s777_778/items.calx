@@ -53,7 +53,7 @@ import textures.looks.{GUARD, LYING, OWN}
 import textures.trims.{LACKS_PATTERNS, PICTURED, off_copper, on_copper}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
-import types.patch.{CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778}
+import types.patch.{CONSUMABLE_778, CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778}
 import types.rules.{FLAT_FROM, Redrawn, has, instead_of}
 import types.substitute.{checked}
 import types.tags.{tagged}
@@ -80,7 +80,6 @@ const MAX_LIST: usize = 1048576
 
 // Data component types in 26.4's numbering (registry report).
 const TOOLTIP_DISPLAY: i32 = 18
-const CONSUMABLE: i32 = 24
 /// The spears, wood to netherite (registry report).
 const FIRST_SPEAR: i32 = 1472
 const LAST_SPEAR: i32 = 1478
@@ -334,11 +333,11 @@ impl Items {
         return looks.rests(item)
     }
 
-    /// Whether item `item` looks another way in the player's hand while they use it or ride.
-    pub fn points(self, item: i32) -> bool {
-        if self.raises(item) { return true }
+    /// Whether item `item` looks another way in the player's hand while they use it (`OWN`) or ride (`GUARD`), as `further` says.
+    pub fn points(self, item: i32, further: i32) -> bool {
+        if further == GUARD and self.raises(item) { return true }
         let looks = self.looks else return false
-        return looks.there(item, OWN) != item
+        return looks.there(item, further) != item
     }
 
     // Whether `item` is a spear whose stack says that it is held up.
@@ -394,8 +393,8 @@ impl Items {
             if further == GUARD and self.raises(item) {
                 var given = Reader.new(held_up().into_bytes())
                 var sent = Writer.new()
-                try self.component(CONSUMABLE, mut given, mut sent, 0)
-                _ = patch.give(CONSUMABLE, (try self.maps.component(CONSUMABLE)) ?? CONSUMABLE, sent)
+                try self.component(CONSUMABLE_778, mut given, mut sent, 0)
+                _ = patch.give(CONSUMABLE_778, (try self.maps.component(CONSUMABLE_778)) ?? CONSUMABLE_778, sent)
             }
             var there = item
             if let looks = self.looks {
@@ -447,7 +446,7 @@ impl Items {
             // 26.4 has `split_lines` before that.
             patch.take_back(TOOLTIP_DISPLAY, Writer.on([1, 0, 1, u8.wrap(DYED_COLOR_778)]))
         }
-        if is_spear(back) { patch.take_back(CONSUMABLE, held_up()) }
+        if is_spear(back) { patch.take_back(CONSUMABLE_778, held_up()) }
         if let looks = self.looks {
             // One that a creative player took out of a frame by a click has the look it had there, and one from their hand may have that of a charge or a ride.
             for look in [back, looks.there(back, LYING), looks.there(back, OWN), looks.there(back, GUARD)] {
@@ -1043,7 +1042,7 @@ impl Items {
                 _ = try varint(mut r, mut w)
                 try r.copy_to(mut w, 5usize)
             },
-            CONSUMABLE => {
+            CONSUMABLE_778 => {
                 try r.copy_to(mut w, 4usize)
                 _ = try varint(mut r, mut w)
                 try self.optional_sound(mut r, mut w)

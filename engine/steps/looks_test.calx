@@ -2800,6 +2800,92 @@ fn the_players_own_spear_points_forward_while_they_charge() ! Error {
     }
 }
 
+// How a stack of 1.21.2 to 1.21.10 says that it is held up like a shield, for an hour.
+const HELD_UP: str = "4561000003"
+
+// Somebody who charges raises their arm then, with the pack and without it.
+@test
+fn a_sword_that_stands_for_a_spear_in_somebody_elses_hand_is_held_up() ! Error {
+    for client in 768..774 {
+        for answer in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(answer).is_empty())
+            for (slot, held) in [(0u8, true), (1u8, true), (5u8, false)] {
+                var w = Writer.new()
+                w.varint(78)
+                w.u8(slot)
+                for v in [1, IRON_SPEAR, 0, 0] { w.varint(v) }
+                rig.out = Output.new()
+                let got = rig.server("entity_equipment", w)
+                assert(got == ["entity_equipment"] and rig.out.problems.is_empty(), "{client}: {got} {rig.out.problems}")
+                let hex = to_hex(rig.out.body(rig.out.to_client[0]))
+                assert(hex.contains(HELD_UP) == held, "{client}, {answer}, {slot}: {hex}")
+            }
+        }
+    }
+}
+
+// On a mount no game slows who uses something. So a client that can hold a spear up holds it up by itself there, and is told that it does.
+@test
+fn a_spear_is_held_up_while_the_player_rides() ! Error {
+    for client in [107, 340, 404, 477, 754, 765, 766, 767, 768, 769, 773, 774] {
+        let shield = below(client, Registry.Item)[usize.wrap(SHIELD)]
+        for answer in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(answer).is_empty())
+            let (rests, _) = try there_and_back(mut rig, IRON_SPEAR)
+            // Up to 1.21.1 it takes a shield, which looks like a spear with the pack only. Up to 1.13.2 the spear is one only while it is used, as its look is how worn it is.
+            let raises = client < 774 and (answer == LOADED or client >= 768)
+            let worn = client < 477
+            for (step, (rides, flags)) in [(true, 0u8), (true, 1u8), (true, 0u8), (false, 0u8), (false, 1u8), (true, 1u8), (false, 1u8), (false, 0u8)].enumerate() {
+                let what = "{client}, {answer}, {step}"
+                rig.out = Output.new()
+                var sits = Writer.new()
+                sits.varint(5)
+                sits.varint(if rides { 1 } else { 0 })
+                if rides { sits.varint(1) }
+                _ = rig.server("set_passengers", sits)
+                assert(rig.out.problems.is_empty(), "{what}: {rig.out.problems}")
+                let moved = at_hand(rig)
+                rig.out = Output.new()
+                var w = Writer.new()
+                w.varint(1)
+                w.raw([8, 0, flags, 0xFF])
+                let got = rig.server("entity_metadata", w)
+                assert(rig.out.problems.is_empty(), "{what}: {rig.out.problems}")
+                let used = at_hand(rig)
+                let at = got.position(|name| name == "entity_metadata") else panic("{what}: {got}")
+                // The game is told that it uses one where that doesn't slow the player, or where it knows spears.
+                let told = to_hex(rig.out.body(rig.out.to_client[at]))
+                assert(told.ends_with(if flags == 1u8 and (client >= 774 or (rides and raises)) { "01ff" } else { "00ff" }), "{what}: {told}")
+                assert(moved == none or used == none or worn or flags == 1u8, "{what}: sent twice")
+                let stack = used ?? moved else continue
+                let up = stack.contains(HELD_UP) or (client < 768 and (try item_in(from_hex(stack), client)) / (if client < 393 { 16 } else { 1 }) == shield / (if client < 393 { 16 } else { 1 }))
+                assert(up == (raises and rides and (not worn or flags == 1u8)), "{what}: {stack}")
+                assert((stack == to_hex(rests)) == (not up and (flags == 0u8 or client > 768 or answer == DECLINED)), "{what}: {stack}")
+            }
+        }
+    }
+}
+
+// The last stack for the first slot of the player's hotbar that `rig` sent the client.
+fn at_hand(rig: Rig) -> String? {
+    var found: String? = none
+    for packet in ["set_slot", "set_player_inventory"] {
+        if rig.client < 768 and packet != "set_slot" { continue }
+        let id = id_of(rig.client, Bound.Clientbound, packet)
+        for p in rig.out.to_client {
+            if p.id != id { continue }
+            found = some(to_hex(rig.out.body(p)[(if packet == "set_player_inventory" { 1usize } else if rig.client < 756 { 3usize } else { 4usize })..].copy()))
+        }
+    }
+    return found
+}
+
 /// `horse` among the entity types of 26.4 (registry report).
 const HORSE: i32 = 68
 
