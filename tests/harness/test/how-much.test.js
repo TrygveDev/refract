@@ -188,7 +188,7 @@ test('how blocks act is told from the shapes of both games', () => {
   for (const gate of ['oak_fence_gate', 'poplar_fence_gate']) assert.deepEqual([47, 110, 210, 316, 340, 404].map(id => on(id, gate)), [['outline'], undefined, undefined, undefined, undefined, undefined]) // 1.9 lowers one between walls by itself
   assert.equal(on(754, 'infested_stone'), undefined) // sent as plain stone, engine/textures/alike.calx
   assert.deepEqual([47, 340, 578, 735].map(id => goesAs(id, 'iron_chain', false)), ['nether_brick_fence', 'iron_bars', 'iron_bars', 'iron_chain']) // from there too
-  assert.deepEqual([340, 578, 735].map(id => goesAs(id, 'iron_chain')), ['iron_bars', 'brown_stained_glass_pane', 'iron_chain']) // the pane is under the pack's (`ALONE` in tools/textures/under.js)
+  assert.deepEqual([340, 578, 735].map(id => goesAs(id, 'iron_chain')), ['brown_stained_glass_pane', 'brown_stained_glass_pane', 'iron_chain']) // the pane is under the pack's (`ALONE` and `lentOld` in tools/textures/under.js)
   for (const [id, found] of acts) for (const name of ['stone', 'oak_planks', 'air']) assert.ok(!found.has(name), `${name} on ${id}`)
   assert.equal(on(754, 'dragon_head'), undefined) // half a pixel off
   assert.ok(!on(754, 'light')?.includes('touch')) // it goes as air, which nobody can click
@@ -388,6 +388,20 @@ test('the list says what left the count of each version, and why', () => {
   assert.doesNotMatch(text, /undefined|NaN/)
 })
 
+test('a display counts among the mobs once all is shown that its game can show, and the list says what isn\'t', () => {
+  const gone = [['Its size, in part', 'It has two.']]
+  const having = ids => new Map([...except].map(([id, all]) => [id, { ...all, displays: new Map(ids.includes(id) ? [['block_display', gone], ['item_display', gone]] : []) }]))
+  const [none, some] = [having([]), having([340, 498])]
+  assert.doesNotMatch(listOf(none).join('\n'), /isplay/)
+  const text = listOf(some).join('\n')
+  // It goes for versions too of which everything else still counts.
+  assert.deepEqual(rowsOf(text, ['Displays', 'Versions', 'Not counted', 'Why']).map(r => Object.values(r)), [['`block_display`, `item_display`', '1.12.2, 1.14.4', 'Its size, in part', 'It has two.']])
+  assert.match(text, /but for displays in "Mobs"/)
+  const [before, after] = [howMuch(acts, none), howMuch(acts, some)]
+  for (const id of [340, 498, 754]) assert.equal(after.get(id).mobs.count - before.get(id).mobs.count, id === 754 ? 0 : 2)
+  assert.equal(after.get(340).mobs.of, before.get(340).mobs.of)
+})
+
 test('a solid mob, which can be of any size from 1.20.5 on, would give no block its form', () => {
   // It stops a player but can't be dug, so the block under it would need the right outline and a body that is too small.
   const server = shapesOf(779)
@@ -425,7 +439,7 @@ test('dripstone, icicles and sulfur spikes go as the walls nearest to their colo
   for (const name of Object.keys(walls)) assert.deepEqual([404, 498, 754].map(id => goesAs(id, name, false)), ['cobblestone_wall', walls[name], walls[name]])
   // With the pack those near the player lie over a wall that is lent, dry dripstone and spikes over bamboo.
   const lent = { icicle: 'red_nether_brick_wall', pointed_dripstone: 'end_stone_brick_wall', sulfur_spike: 'red_sandstone_wall' }
-  for (const name of Object.keys(lent)) assert.deepEqual([404, 498, 754].map(id => goesAs(id, name)), ['cobblestone_wall', lent[name], lent[name]])
+  for (const name of Object.keys(lent)) assert.deepEqual([404, 498, 754].map(id => goesAs(id, name)), ['mossy_cobblestone_wall', lent[name], lent[name]])
   assert.equal(goesAs(755, 'pointed_dripstone'), 'pointed_dripstone')
   for (const [spike, wall] of sentAs(754).filter(([id]) => stateOf(id)[0] in walls)) {
     const [[name, { waterlogged }], [as, props]] = [stateOf(spike), stateOf(wall)]

@@ -1,0 +1,35 @@
+/// Has the host come back in every tick while a step has something to go on with (`step.Ctx.come_back`).
+module calls
+
+/// Server ticks the host takes at least to come back for the last time, and after which it has forgotten to.
+const SOONEST: i64 = 2
+const FORGOTTEN: i64 = 8
+
+pub struct Calls {
+    /// When the host was asked.
+    asked_at: i64? = none
+}
+
+impl Calls {
+    /// Whether to ask the host, at tick `now`, for a step that `wants` it to come back. If it has just come, `last` is whether that was the last time. It has been asked then.
+    pub fn asks(mut self, wants: bool, now: i64, last: bool) -> bool {
+        if not wants {
+            self.asked_at = none
+            return false
+        }
+        if let at = self.asked_at {
+            // It comes back for others too, and must not be asked once more for each of those.
+            if now - at < (if last { SOONEST } else { FORGOTTEN }) { return false }
+        }
+        self.asked_at = some(now)
+        return true
+    }
+}
+
+@test
+fn the_host_is_asked_again_when_it_has_come_for_the_last_time() {
+    var calls = Calls {}
+    assert(not calls.asks(false, 10, false) and calls.asks(true, 10, false) and not calls.asks(true, 11, false) and not calls.asks(true, 11, true) and calls.asks(true, 13, true))
+    // One that says nothing for long is asked again.
+    assert(not calls.asks(true, 20, false) and calls.asks(true, 21, false))
+}

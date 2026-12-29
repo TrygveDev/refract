@@ -1,0 +1,378 @@
+/// Displays on their way, as a client before 1.19.4 has them: a small part of such a game takes what it is told and says in every tick where the thing is and how it is turned.
+module steps.s761_762.slides_test
+
+import pipeline.{Output, Routed, Translator}
+import state.{Bound}
+import std.math
+import steps.s761_762.entry_test.{FURTHER, data_of, down, hex_of, id_of, spawned, text_entry, translator, up, varint}
+import steps.s761_762.display.{HAT_IDS}
+import steps.s761_762.slides.{GLIDES}
+import steps.s777_778.packs.{wake_message}
+import wire.{Reader, Writer, from_hex, to_hex}
+
+/// How high the head of a stand is, and how far from there the middle of a block on it.
+const JOINT: f64 = 1.4385
+const BLOCK_AT: f64 = 0.25
+/// The same of a small one.
+const SMALL_JOINT: f64 = 0.72575
+const SMALL_AT: f64 = 0.25 * 0.7
+
+type Vec3 = (f64, f64, f64)
+type Quat = (f64, f64, f64, f64)
+
+/// A stand as the older game has it (`LivingEntity.lerpTo` and `aiStep`, 1.19.3 jar).
+struct Stand {
+    id: i32
+    base: Vec3 = (0.0, 0.0, 0.0)
+    at: Vec3 = (0.0, 0.0, 0.0)
+    goal: Vec3 = (0.0, 0.0, 0.0)
+    yaw: f64 = 180.0
+    turns_to: f64 = 180.0
+    steps: i32 = 0
+    head: Vec3 = (0.0, 0.0, 0.0)
+    small: bool = false
+    wears: bool = false
+    told: i32 = 0
+}
+
+fn product(a: Quat, b: Quat) -> Quat {
+    return (
+        a.3 * b.0 + a.0 * b.3 + a.1 * b.2 - a.2 * b.1, a.3 * b.1 - a.0 * b.2 + a.1 * b.3 + a.2 * b.0,
+        a.3 * b.2 + a.0 * b.1 - a.1 * b.0 + a.2 * b.3, a.3 * b.3 - a.0 * b.0 - a.1 * b.1 - a.2 * b.2,
+    )
+}
+
+fn rotated(q: Quat, v: Vec3) -> Vec3 {
+    let p = product(product(q, (v.0, v.1, v.2, 0.0)), (-q.0, -q.1, -q.2, q.3))
+    return (p.0, p.1, p.2)
+}
+
+fn around(axis: i32, degrees: f64) -> Quat {
+    let half = degrees * math.PI / 360.0
+    let (s, c) = (math.sin(half), math.cos(half))
+    return if axis == 0 { (s, 0.0, 0.0, c) } else if axis == 1 { (0.0, s, 0.0, c) } else { (0.0, 0.0, s, c) }
+}
+
+// How many degrees are between two turns.
+fn apart(a: Quat, b: Quat) -> f64 { return math.acos((a.0 * b.0 + a.1 * b.1 + a.2 * b.2 + a.3 * b.3).abs().min(1.0)) * 360.0 / math.PI }
+
+fn far(a: Vec3, b: Vec3) -> f64 { return ((a.0 - b.0) * (a.0 - b.0) + (a.1 - b.1) * (a.1 - b.1) + (a.2 - b.2) * (a.2 - b.2)).sqrt() }
+
+impl Stand {
+    fn hears(mut self, packets: List<String>) ! Error {
+        for p in packets {
+            let colon = p.find(":") ?? 0usize
+            let id = i32.parse(p[2usize..colon]) ?? -1
+            var r = Reader.new(from_hex(p[colon + 1usize..]))
+            let name = if id == id_of(761, Bound.Clientbound, "entity_teleport") { 1 } else if id == id_of(761, Bound.Clientbound, "rel_entity_move") { 2 } else if id == id_of(761, Bound.Clientbound, "entity_move_look") { 3 } else if id == id_of(761, Bound.Clientbound, "entity_look") { 4 } else if id == id_of(761, Bound.Clientbound, "entity_metadata") { 5 } else if id == id_of(761, Bound.Clientbound, "entity_equipment") { 6 } else if id == id_of(761, Bound.Clientbound, "spawn_entity") { 7 } else { 0 }
+            if name == 0 or (try r.varint()) != self.id { continue }
+            self.told += 1
+            if name == 1 {
+                self.base = (try r.f64(), try r.f64(), try r.f64())
+                let (to, yaw) = (self.base, f64(i32(try r.u8())) * 360.0 / 256.0)
+                self.goes(to, yaw)
+            } else if name == 2 or name == 3 {
+                let by = (f64(i32(try r.i16())), f64(i32(try r.i16())), f64(i32(try r.i16())))
+                self.base = (((self.base.0 * 4096.0).floor() + by.0) / 4096.0, ((self.base.1 * 4096.0).floor() + by.1) / 4096.0, ((self.base.2 * 4096.0).floor() + by.2) / 4096.0)
+                // One that isn't told how it is turned stays as it is right then.
+                let (to, yaw) = (self.base, if name == 3 { f64(i32(try r.u8())) * 360.0 / 256.0 } else { self.yaw })
+                self.goes(to, yaw)
+            } else if name == 4 {
+                let (to, yaw) = (self.at, f64(i32(try r.u8())) * 360.0 / 256.0)
+                self.goes(to, yaw)
+            } else if name == 5 {
+                loop {
+                    let index = try r.u8()
+                    if index == 255 { break }
+                    let kind = try r.varint()
+                    if index == 15 { self.small = (try r.u8()) & 1 != 0 } else if index == 16 {
+                        self.head = (f64(try r.f32()), f64(try r.f32()), f64(try r.f32()))
+                    } else if kind == 0 { _ = try r.u8() } else { break }
+                }
+            } else if name == 6 {
+                _ = try r.u8()
+                self.wears = try r.bool()
+            } else {
+                _ = (try r.i64(), try r.i64(), try r.varint())
+                self.base = (try r.f64(), try r.f64(), try r.f64())
+                self.at = self.base
+                self.yaw = 180.0
+                self.steps = 0
+                self.wears = false
+            }
+        }
+    }
+
+    fn goes(mut self, to: Vec3, yaw: f64) {
+        self.goal = to
+        self.turns_to = yaw
+        self.steps = 3
+    }
+
+    fn ticks(mut self) {
+        if self.steps == 0 { return }
+        let n = f64(self.steps)
+        self.at = (self.at.0 + (self.goal.0 - self.at.0) / n, self.at.1 + (self.goal.1 - self.at.1) / n, self.at.2 + (self.goal.2 - self.at.2) / n)
+        let by = self.turns_to - self.yaw
+        self.yaw += (by - ((by + 180.0) / 360.0).floor() * 360.0) / n
+        self.steps -= 1
+    }
+
+    // How what it wears is turned, and where the middle of that is.
+    fn shows(self) -> (Vec3, Quat) {
+        let turned = product(around(1, 180.0 - self.yaw), product(around(2, self.head.2), product(around(1, -self.head.1), around(0, -self.head.0))))
+        let (joint, middle) = if self.small { (SMALL_JOINT, SMALL_AT) } else { (JOINT, BLOCK_AT) }
+        let (x, y, z) = rotated(turned, (0.0, middle, 0.0))
+        return ((self.at.0 + x, self.at.1 + joint + y, self.at.2 + z), turned)
+    }
+}
+
+fn floats(all: List<f64>) -> String {
+    var w = Writer.new()
+    for n in all { w.f32(f32.nearest(n)) }
+    return hex_of(w)
+}
+
+// The host has come back.
+fn wake(t: mut Translator, last: bool) -> List<String> { return down(mut t, "custom_payload", to_hex(wake_message(last))) }
+
+// What begins now and takes so many ticks.
+fn begins(takes: i32) -> String { return "0801000901{varint(takes)}" }
+
+// A block display with a block of stone at tick 100, and the stand that wears it.
+fn block(t: mut Translator) -> Stand ! Error {
+    t.clock(100)
+    var it = Stand { id: 8 }
+    _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "08", 70.0))
+    try it.hears(down(mut t, "entity_metadata", data_of(8, "160e{varint(1)}")))
+    for _ in 0..3 { it.ticks() }
+    assert(it.wears and far(it.shows().0, (10.5, 70.5, 5.5)) < 0.001, "{it.shows().0}")
+    return it
+}
+
+// Its middle and its turn in every tick from `first` on, for `takes` ticks and some more, beside what `wanted` says of the part of the way that is behind it.
+fn follow(t: mut Translator, it: mut Stand, first: List<String>, from: i64, takes: i32, near: f64, turn: f64, wanted: fn(f64) -> (Vec3, Quat)) ! Error {
+    try it.hears(first)
+    for tick in 0..takes + 4 {
+        if tick > 0 {
+            t.clock(from + i64(tick))
+            try it.hears(wake(mut t, tick % 3 == 0))
+        }
+        it.ticks()
+        let part = (f64(tick + 1) / f64(takes)).min(1.0)
+        let ((at, turned), (place, as_it_is)) = (it.shows(), wanted(part))
+        assert(far(at, place) < near and apart(turned, as_it_is) < turn, "tick {tick}: {at} and not {place}, {apart(turned, as_it_is)} degrees off")
+    }
+}
+
+@test
+fn a_block_slides_as_far_in_every_tick() ! Error {
+    var t = translator()
+    var it = try block(mut t)
+    t.clock(110)
+    let first = down(mut t, "entity_metadata", data_of(8, "{begins(20)}0a1a{floats([0.0, 4.0, -2.0])}"))
+    try follow(mut t, mut it, first, 110, 20, 0.002, 0.1, |p| ((10.5, 70.5 + 4.0 * p, 5.5 - 2.0 * p), (0.0, 0.0, 0.0, 1.0)))
+    // Every other tick, till it is told of the end.
+    assert(it.told <= 15, "{it.told}")
+    t.clock(140)
+    assert(wake(mut t, true).is_empty())
+}
+
+@test
+fn a_block_that_turns_about_the_vertical_turns_with_its_stand() ! Error {
+    var t = translator()
+    var it = try block(mut t)
+    for (n, to) in [(0, 170.0), (1, 340.0), (2, 510.0)] {
+        let from = 110 + i64(n) * 20
+        t.clock(from)
+        let q = around(1, to)
+        let first = down(mut t, "entity_metadata", data_of(8, "{begins(20)}0c1b{floats([q.0, q.1, q.2, q.3])}"))
+        let before = it.told
+        let start = to - 170.0
+        try it.hears(first)
+        for tick in 0..20 {
+            if tick > 0 {
+                t.clock(from + i64(tick))
+                try it.hears(wake(mut t, tick % 3 == 0))
+            }
+            let (_, was) = it.shows()
+            it.ticks()
+            let (at, turned) = it.shows()
+            let wanted = around(1, start + 170.0 * f64(tick + 1) / 20.0)
+            let middle = rotated(wanted, (0.5, 0.5, 0.5))
+            // It goes from place to place in straight lines, a little inside the circle.
+            assert(far(at, (10.0 + middle.0, 70.0 + middle.1, 5.0 + middle.2)) < 0.05 and apart(turned, wanted) < 1.5, "{n} {tick}: {at} {apart(turned, wanted)}")
+            // Not in jumps: each tick turns it by eight and a half degrees or so.
+            assert((apart(was, turned) - 8.5).abs() < 1.5, "{n} {tick}: by {apart(was, turned)}")
+        }
+        assert(it.told - before <= 12, "{it.told - before}")
+    }
+    // It comes to rest as it is to be, and not before or after that.
+    for tick in 0..6 {
+        t.clock(170 + i64(tick))
+        try it.hears(wake(mut t, tick % 3 == 2))
+        it.ticks()
+        assert(apart(it.shows().1, around(1, 510.0)) < 1.5, "{tick}: {apart(it.shows().1, around(1, 510.0))}")
+    }
+}
+
+@test
+fn a_block_that_tips_over_does_so_a_little_in_every_tick() ! Error {
+    var t = translator()
+    var it = try block(mut t)
+    t.clock(110)
+    let q = around(0, 90.0)
+    let first = down(mut t, "entity_metadata", data_of(8, "{begins(10)}0c1b{floats([q.0, q.1, q.2, q.3])}"))
+    try follow(mut t, mut it, first, 110, 10, 0.12, 5.0, |p| {
+        let turned = around(0, 90.0 * p)
+        let middle = rotated(turned, (0.5, 0.5, 0.5))
+        ((10.0 + middle.0, 70.0 + middle.1, 5.0 + middle.2), turned)
+    })
+    assert(apart(it.shows().1, q) < 0.01)
+}
+
+@test
+fn a_display_takes_as_long_to_a_new_place_as_the_server_says() ! Error {
+    var t = translator()
+    var it = try block(mut t)
+    t.clock(110)
+    assert(down(mut t, "entity_metadata", data_of(8, "{varint(i32(GLIDES))}01{varint(12)}")).is_empty())
+    // Two blocks along x in one move, and a quarter turn to the west.
+    let first = down(mut t, "entity_move_look", String("082000000000004000 00").replace(" ", ""))
+    try follow(mut t, mut it, first, 110, 12, 0.04, 2.0, |p| {
+        let turned = around(1, -90.0 * p)
+        let middle = rotated(turned, (0.5, 0.5, 0.5))
+        ((10.0 + 2.0 * p + middle.0, 70.0 + middle.1, 5.0 + middle.2), turned)
+    })
+}
+
+@test
+fn what_grows_is_there_once_it_is_large_enough() ! Error {
+    var t = translator()
+    var it = try block(mut t)
+    t.clock(101)
+    try it.hears(down(mut t, "entity_metadata", data_of(8, "0b1a{floats([0.0, 0.0, 0.0])}")))
+    assert(not it.wears)
+    t.clock(110)
+    var seen = List<(bool, bool)>()
+    var came = 0usize
+    var packets = down(mut t, "entity_metadata", data_of(8, "{begins(10)}0b1a{floats([1.0, 1.0, 1.0])}"))
+    for tick in 0..12 {
+        if tick > 0 {
+            t.clock(110 + i64(tick))
+            packets = wake(mut t, false)
+        }
+        came += packets.filter(|p| p.starts_with("c {id_of(761, Bound.Clientbound, "spawn_entity")}:")).len()
+        try it.hears(packets)
+        it.ticks()
+        seen.push((it.wears, it.small))
+        // Its middle stays where the display's is: it grows from a corner here.
+        if it.wears {
+            let part = (f64(tick + 3) / 10.0).min(1.0)
+            assert(far(it.shows().0, (10.0 + part / 2.0, 70.0 + part / 2.0, 5.0 + part / 2.0)) < 0.2, "{tick}: {it.shows().0}")
+        }
+    }
+    // Another stand came where it was seen first, and for the other size.
+    assert(came == 2usize, "{came}")
+    assert(not seen[0].0 and seen[4] == (true, true) and seen[11] == (true, false), "{seen}")
+}
+
+// Whether the host is asked to come back in the next tick.
+fn asks(t: mut Translator, body: String) -> bool {
+    var out = Output.new()
+    let routed = t.clientbound(id_of(762, Bound.Clientbound, "entity_metadata"), from_hex(body), mut out)
+    return routed == Routed.Translated and out.wakes and out.wakes_each
+}
+
+@test
+fn the_host_comes_back_for_what_is_on_its_way() {
+    var t = translator()
+    t.clock(100)
+    _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "08", 70.0))
+    // What has just come is as it is to be. So is what the server gives no time.
+    assert(not asks(mut t, data_of(8, "160e{varint(1)}{begins(20)}0a1a{floats([0.0, 1.0, 0.0])}")))
+    t.clock(105)
+    assert(not asks(mut t, data_of(8, "{begins(0)}0a1a{floats([0.0, 2.0, 0.0])}")))
+    assert(asks(mut t, data_of(8, "{begins(20)}0a1a{floats([0.0, 3.0, 0.0])}")))
+    // What isn't the host's goes on to the client.
+    let other = "03613a62"
+    assert(down(mut t, "custom_payload", String(other)) == ["c {id_of(761, Bound.Clientbound, "custom_payload")}:{other}"])
+}
+
+@test
+fn only_the_nearest_go_there_in_steps_when_there_are_very_many() {
+    var t = translator()
+    t.clock(100)
+    // Ninety, each a block higher than the one before, and the player at the lowest.
+    for i in 0..90 {
+        _ = down(mut t, "spawn_entity", spawned(1000 + i, "11".repeat(16usize), "08", 70.0 + f64(i)))
+        _ = down(mut t, "entity_metadata", data_of(1000 + i, "160e{varint(1)}"))
+    }
+    var feet = Writer.new()
+    for n in [10.0f64, 70.0, 5.0] { feet.f64(n) }
+    feet.bool(true)
+    _ = up(mut t, "position", hex_of(feet))
+    t.clock(110)
+    for i in 0..90 { _ = down(mut t, "entity_metadata", data_of(1000 + i, "{begins(20)}0a1a{floats([3.0, 0.0, 0.0])}")) }
+    let moves = "c {id_of(761, Bound.Clientbound, "rel_entity_move")}:"
+    let there = "c {id_of(761, Bound.Clientbound, "entity_teleport")}:"
+    t.clock(111)
+    let first = wake(mut t, false)
+    t.clock(112)
+    let second = wake(mut t, false)
+    // Those beyond the 64 nearest are told of the end, once.
+    let (went, jumped) = (first.filter(|p| p.starts_with(there)).len() + second.filter(|p| p.starts_with(there)).len(), second.filter(|p| p.starts_with(moves)).len())
+    assert(went == 26usize and jumped == 64usize, "{went} {jumped}")
+    t.clock(114)
+    let third = wake(mut t, false)
+    assert(third.len() == 64usize, "{third.len()}")
+}
+
+@test
+fn the_lines_of_a_text_go_together() ! Error {
+    var t = translator()
+    t.clock(100)
+    var (first, second) = (Stand { id: 8 }, Stand { id: FURTHER })
+    var told = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "64", 70.0))
+    told.extend(down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\\nOpen\""))))
+    t.clock(110)
+    told.extend(down(mut t, "entity_metadata", data_of(8, "{begins(20)}0a1a{floats([0.0, 4.0, 0.0])}")))
+    for tick in 0..24 {
+        if tick > 0 {
+            t.clock(110 + i64(tick))
+            told = wake(mut t, tick % 3 == 0)
+        }
+        try first.hears(told)
+        try second.hears(told)
+        if tick == 0 {
+            // They have been where they were for a while.
+            first.at = (10.0, 70.0, 5.0)
+            second.at = (10.0, 69.75, 5.0)
+        }
+        first.ticks()
+        second.ticks()
+        let high = 70.0 + 4.0 * (f64(tick + 1) / 20.0).min(1.0)
+        assert((first.at.1 - high).abs() < 0.002 and (second.at.1 - high + 0.25).abs() < 0.002, "{tick}: {first.at.1}, {second.at.1} and not {high}")
+    }
+}
+
+@test
+fn a_hat_turns_with_its_stand_on_a_pile_and_with_its_head_on_another_stand() {
+    for (high, moves, most) in [(1.5, "entity_look", 11usize), (0.0, "entity_metadata", 21usize)] {
+        var t = translator()
+        t.clock(100)
+        _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "08", 70.0))
+        _ = down(mut t, "entity_metadata", data_of(8, "160e{varint(1)}0a1a{floats([-0.5, high, -0.5])}"))
+        _ = down(mut t, "set_passengers", String("070108"))
+        t.clock(110)
+        let (turn, back) = (around(1, 170.0), rotated(around(1, 170.0), (-0.5, 0.0, -0.5)))
+        var all = down(mut t, "entity_metadata", data_of(8, "{begins(20)}0a1a{floats([back.0, high, back.2])}0c1b{floats([turn.0, turn.1, turn.2, turn.3])}"))
+        for tick in 1..24 {
+            t.clock(110 + i64(tick))
+            all.extend(wake(mut t, tick % 3 == 0))
+        }
+        // It isn't made anew, and hears of nothing else.
+        let its = "c {id_of(761, Bound.Clientbound, moves)}:{varint(HAT_IDS.0)}"
+        assert(all.all(|p| p.starts_with(its)) and all.len() <= most and all.len() + 2usize >= most, "{high}: {all.len()} {all}")
+    }
+}

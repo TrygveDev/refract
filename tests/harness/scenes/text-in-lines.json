@@ -1,0 +1,35 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule advance_time false",
+    "gamerule spawn_mobs false",
+    "fill -8 -61 8 8 -50 8 light_gray_concrete",
+    "summon text_display -4.5 -57.4 4 {Tags:[\"middle\"],billboard:\"center\",text:\"Shop\\nOpen from nine to five\\nClosed on Sundays\"}",
+    "summon text_display -1 -57.4 4 {Tags:[\"left\"],billboard:\"center\",text:\"Shop\\nOpen from nine to five\\nClosed on Sundays\",alignment:\"left\"}",
+    "summon text_display 2.5 -57.4 4 {Tags:[\"right\"],billboard:\"center\",text:\"Shop\\nOpen from nine to five\\nClosed on Sundays\",alignment:\"right\"}",
+    "summon text_display -4.5 -59.4 4 {Tags:[\"gap\"],billboard:\"center\",text:\"A title\\n\\nand text below\"}",
+    "summon text_display -1 -59.4 4 {Tags:[\"bare\"],billboard:\"center\",text:\"Shop\\nOpen from nine to five\\nClosed on Sundays\",alignment:\"left\",background:0}",
+    "summon text_display 2.5 -59.4 4 {Tags:[\"colors\"],billboard:\"center\",text:[{text:\"Kills \",color:\"red\",bold:true},{text:\"12\",color:\"gold\"},\"\\n\",{text:\"Deaths \",color:\"red\"},{text:\"3\",color:\"gold\"},\"\\n\",{text:\"i\",color:\"green\"}]}"
+  ],
+  "steps": [
+    {"key": "F1"},
+    {"stand": [-1, 0, -1], "look": [-1, 2.2, 4]},
+    {"wait": 2500},
+    {"shot": "six texts"},
+    {"command": "data merge entity @e[tag=middle,limit=1] {text:\"Shop\\nClosed\\nOpens at nine\"}"},
+    {"command": "data merge entity @e[tag=left,limit=1] {alignment:\"right\"}"},
+    {"command": "data merge entity @e[tag=right,limit=1] {background:0}"},
+    {"wait": 800},
+    {"shot": "they have changed"},
+    {"command": "summon mannequin -1 -60 1.5 {immovable:1b,Rotation:[180f,0f],hide_description:1b,Tags:[\"wears\"]}"},
+    {"command": "kill @e[tag=left]"},
+    {"command": "kill @e[tag=bare]"},
+    {"command": "summon text_display -1 -58 1.5 {Tags:[\"over\"],billboard:\"center\",text:\"[Owner] Someone\\n20 hearts\",transformation:{translation:[0f,0.3f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}"},
+    {"command": "ride @e[tag=over,limit=1] mount @e[tag=wears,limit=1]"},
+    {"wait": 1200},
+    {"shot": "over somebody"},
+    {"stand": [-1, 0, -6], "look": [-1, 2.2, 4]},
+    {"wait": 800},
+    {"shot": "from farther away"}
+  ]
+}

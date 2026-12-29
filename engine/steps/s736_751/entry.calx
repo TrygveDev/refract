@@ -13,7 +13,7 @@ module steps.s736_751.entry
 
 import state.{Bound, Dir, State}
 import step.{Step, Table}
-import steps.s736_751.clientbound.{AckDigging, Advancements, BlockAction, BlockChange, Chunk, Cooldown, DeclareRecipes, EntityMetadata, Equipment, LevelEvent, LevelParticles, MultiBlockChange, RemoveEntities, SetSlot, Sound, SoundEntity, SpawnEntity, SpawnLiving, Statistics, Tags, TradeList, UnlockRecipes, WindowItems}
+import steps.s736_751.clientbound.{AckDigging, Advancements, BlockAction, BlockChange, Chunk, Cooldown, DeclareRecipes, EntityMetadata, Equipment, LevelEvent, LevelParticles, MultiBlockChange, Payload, RemoveEntities, SetSlot, SetTime, Sound, SoundEntity, SpawnEntity, SpawnLiving, Statistics, Tags, TradeList, UnlockRecipes, WindowItems}
 import steps.s736_751.codec.{Login, Respawn}
 import steps.s736_751.commands.{Commands}
 import steps.s736_751.serverbound.{CraftingBookData, CreativeSlot, EditBook, WindowClick}
@@ -36,6 +36,9 @@ pub fn step() -> Step {
     t.quick<EntityMetadata>(down, play, cb, "entity_metadata")
     // A minecart's block is at 10.
     t.plain_below(down, play, cb, "entity_metadata", 10)
+    // Marker stands that burn a little later.
+    t.custom<Payload>(down, play, cb, "custom_payload")
+    t.custom<SetTime>(down, play, cb, "update_time")
 
     // Clientbound play: chunks and blocks.
     t.rewrite<Chunk>(down, play, cb, "map_chunk")

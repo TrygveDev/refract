@@ -8,7 +8,7 @@
 ///
 /// - **Text**: a stand for each line, which is its name and always shows. A name has one size, always faces the
 ///   player and shows through walls. So a display's scale only says where the middle of its text is, and its
-///   rotation, alignment, background, opacity and shadow are lost.
+///   rotation, background, opacity and shadow are lost. Its lines are filled up with spaces, so they stand as they are to (`lines`).
 /// - **A block** is worn on the stand's head, with the place and the turn it has in the display (`display`).
 ///   It has the size of a worn block or of one on a small stand, and it looks like its item. Its state only turns it, so
 ///   a lit furnace is dark.
@@ -19,6 +19,7 @@
 ///   far below its head.
 /// - **Light**: who has a display shine by itself gets stands that burn, so they are lit wherever they are. As a marker has no size, no
 ///   flame is seen.
+/// - **On its way** a display is told the client in steps, as long as there aren't too many (`slides`).
 ///
 /// A falling block would have the right size and state. But it can be hit and clicked, and would take what is
 /// meant for something behind it.
@@ -28,29 +29,30 @@
 ///
 /// What rides a display that rides nothing itself is where that is, and things made of many displays are one
 /// that carries the others. So they aren't riders for the client, and each has its own place. On anything else
-/// a display has to ride for the client too, as that moves by itself: its text is on a pile of things nobody sees then (`captions`), and a block a
-/// dropped one.
+/// a display has to ride for the client too, as that moves by itself. Then it is on a pile of things nobody sees (`captions`, `hats`).
 module steps.s761_762.displays
 
 import step.{Ctx}
 import steps.s761_762.areas.{INTERACTION, area, cleared}
 import steps.s761_762.captions.{CLOUDS, all_shine, captions, uncaptioned}
-import steps.s761_762.display.{Form, Kind, MOST_DEEP, NORTH, Shown, Vec3, quarters}
+import steps.s761_762.display.{Form, Kind, MOST_DEEP, MOST_PILES, NORTH, Shown, Stance, quarters}
+import steps.s761_762.hats.{ITEM, SNOWBALL, hat, unhat}
 import steps.s761_762.heads.{on_head}
-import steps.s761_762.lines.{lines}
-import steps.s761_762.stands.{FLAGS, GLOWING, TEXT_DISPLAY, contents, destroy, line, looks, posture, put, ride, shines, stand, teleported, wear}
+import steps.s761_762.lines.{Layout, Side, lines}
+import steps.s761_762.slides.{EVERY, GLIDES, Glide, Slide, Spot, Vec3}
+import steps.s761_762.stands.{FLAGS, GLOWING, TEXT_DISPLAY, contents, destroy, goes_on, line, looks, posture, put, ride, shines, stand, teleported, wear}
 import steps.s761_762.store.{Store}
 import types.json_text.{parsing_work}
 import types.v120
 import wire.{MAX_STRING, Reader, Uuid, Writer}
 
-/// The displays in 1.19.4's registry, a dropped item and a snowball.
+/// The displays in 1.19.4's registry.
 const BLOCK_DISPLAY: i32 = 8
-const ITEM: i32 = 54
 const ITEM_DISPLAY: i32 = 55
-const SNOWBALL: i32 = 92
 
 /// The entries of a display (`Display` and its subclasses, 1.19.4 jar) that are made use of.
+const STARTS: u8 = 8
+const TAKES: u8 = 9
 const TRANSLATION: u8 = 10
 const SCALE: u8 = 11
 const LEFT_ROTATION: u8 = 12
@@ -61,10 +63,25 @@ const VIEW_RANGE: u8 = 16
 const CONTENT: u8 = 22
 const LINE_WIDTH: u8 = 23
 const CONTEXT: u8 = 23
+const BACKGROUND: u8 = 24
 const TEXT_OPACITY: u8 = 25
+const STYLE: u8 = 26
+/// In `STYLE`: the box is the one a player set for names, and the lines start or end together (`Display.TextDisplay`).
+const USUAL_BOX: u8 = 4
+const LEFT: u8 = 8
+const RIGHT: u8 = 16
 /// The entries of `Interaction`.
 const WIDTH: u8 = 8
 const HEIGHT: u8 = 9
+
+/// How many displays may be on their way at once, by the server's owner (`settings`). While there are more, only the nearest are, and the others are there at once. How often the nearest are sought, in ticks.
+const SETTING: str = "smooth_displays"
+const RANKED_EVERY: i64 = 20
+/// A stand takes so many ticks to a new place by itself, and something that is to go farther than so many blocks is there at once.
+const MOST_BY_ITSELF: i32 = 3
+const FARTHEST: f64 = 64.0
+/// How far off a stand may be, squared, that begins to wear or to say something.
+const NEAR: f64 = 0.01
 
 /// What entity type `kind` displays, if anything.
 pub fn displayed(kind: i32) -> Kind? {
@@ -82,7 +99,7 @@ pub fn spawn(ctx: mut Ctx<Store>, entity: i32, uuid: Uuid, kind: Kind) ! Error {
     let at = try place(mut ctx.r)
     let pitch = try ctx.r.angle()
     let yaw = try ctx.r.angle()
-    var shown = Shown { kind: kind, uuid: uuid, at: at, yaw: yaw, pitch: pitch, client: ctx.words.client }
+    var shown = Shown { kind: kind, uuid: uuid, at: at, yaw: yaw, pitch: pitch, client: ctx.words.client, came: ctx.now() }
     let foot = if kind == Kind.Area { shown.seat() } else { at }
     shown.stood = some(foot)
     try stand(mut ctx, entity, uuid, foot)
@@ -96,11 +113,22 @@ pub fn spawn(ctx: mut Ctx<Store>, entity: i32, uuid: Uuid, kind: Kind) ! Error {
 pub fn metadata(ctx: mut Ctx<Store>, entity: i32) ! Error {
     var shown = ctx.store.displays.known.remove(entity) else return
     var changed = false
-    let size = shown.size
+    let (size, stands) = (shown.size, layout(shown))
+    let now = ctx.now()
+    // How it looks right now, and what the server knows of it.
+    let was = if let s = shown.slide { s.at(f64.nearest(now)) } else { shown.look() }
+    if let s = shown.slide { shown.looks_like(s.to) }
+    let before = shown.look()
     loop {
         let entry = try v120.next(mut ctx.r) else break
         let (i, s) = (entry.index, entry.serializer)
-        if i == TRANSLATION and s == v120.S_VECTOR3 {
+        if i == STARTS and s == v120.S_INT {
+            shown.starts = now + i64(try ctx.r.varint())
+        } else if i == TAKES and s == v120.S_INT {
+            shown.takes = try ctx.r.varint()
+        } else if i == GLIDES and s == v120.S_INT {
+            shown.glides = try ctx.r.varint()
+        } else if i == TRANSLATION and s == v120.S_VECTOR3 {
             shown.translation = try vector(mut ctx.r)
         } else if i == SCALE and s == v120.S_VECTOR3 {
             shown.scale = try vector(mut ctx.r)
@@ -127,6 +155,10 @@ pub fn metadata(ctx: mut Ctx<Store>, entity: i32) ! Error {
             changed = true
         } else if shown.kind == Kind.Text and i == TEXT_OPACITY and s == v120.S_BYTE {
             shown.opacity = try ctx.r.u8()
+        } else if shown.kind == Kind.Text and i == BACKGROUND and s == v120.S_INT {
+            shown.background = try ctx.r.varint()
+        } else if shown.kind == Kind.Text and i == STYLE and s == v120.S_BYTE {
+            shown.style = try ctx.r.u8()
         } else if shown.kind == Kind.Item and i == CONTENT and s == v120.S_ITEM {
             try item(mut ctx, mut shown)
             changed = true
@@ -148,8 +180,124 @@ pub fn metadata(ctx: mut Ctx<Store>, entity: i32) ! Error {
         try settle(mut ctx, entity, shown, true)
         return
     }
+    changed = changed or layout(shown) != stands
+    let look = shown.look()
+    if look != before {
+        shown.slide = none
+        let way = Slide { from: was, to: look, starts: shown.starts, takes: shown.takes }
+        if way.takes > 0 and now > shown.came and not way.ended(now) and may_move(ctx, shown) { shown.slide = some(way) }
+    }
+    sets_out(mut ctx, entity, mut shown)
     try show(mut ctx, entity, mut shown, changed)
     ctx.store.displays.known.insert(entity, shown)
+}
+
+// How the lines of `shown` stand together. Names have a length on 1.8.
+fn layout(shown: Shown) -> Layout {
+    if shown.client < CLOUDS { return Layout { boxed: false } }
+    let side = if shown.style & LEFT != 0 { Side.Left } else if shown.style & RIGHT != 0 { Side.Right } else { Side.Middle }
+    return Layout { side: side, boxed: shown.style & USUAL_BOX != 0 or (shown.background >> 24) & 255 != 0 }
+}
+
+// Whether `shown` goes to its next look or place in steps. Text that rides something is where its pile is, and 1.8 has no stand that is as the later ones are.
+fn may_move(ctx: Ctx<Store>, shown: Shown) -> bool {
+    if ctx.words.client < CLOUDS or (shown.vehicle != none and (shown.kind == Kind.Text or shown.crowded)) { return false }
+    let most = usize.wrap(i32.wrap(ctx.number(SETTING)))
+    let there = ctx.store.displays.moving.len()
+    return there < most or (there < 2usize * most and away(ctx.store.displays.eye, shown.at) <= ctx.store.displays.reach)
+}
+
+// `shown` may be on its way from now on. The host comes back for it.
+fn sets_out(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown) {
+    shown.sets_out(ctx.now())
+    if not shown.is_moving() { return }
+    shown.told = ctx.now()
+    if not ctx.store.displays.moving.contains(entity) { ctx.store.displays.moving.push(entity) }
+    if ctx.store.displays.calls.asks(true, ctx.now(), false) { ctx.come_back() }
+}
+
+// The server has it at `to` from now on, and it is on its way there or is there.
+fn goes_to(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, to: Spot) {
+    let now = ctx.now()
+    let from = if let g = shown.glide { g.at(f64.nearest(now)) } else { shown.spot() }
+    shown.glide = none
+    // A stand takes three ticks by itself. What goes far is there at once (`ClientPacketListener.handleEntityPositionSync`, 26.4.1 jar).
+    if shown.glides > MOST_BY_ITSELF and now > shown.came and shown.vehicle == none and away(from.at, to.at) <= FARTHEST * FARTHEST and may_move(ctx, shown) {
+        shown.glide = some(Glide { from: from, to: to, starts: now, takes: shown.glides })
+    } else {
+        shown.is_put(to)
+    }
+    sets_out(mut ctx, entity, mut shown)
+}
+
+fn away(a: Vec3, b: Vec3) -> f64 {
+    let (x, y, z) = (a.0 - b.0, a.1 - b.1, a.2 - b.2)
+    return x * x + y * y + z * z
+}
+
+/// Goes on with the displays that are on their way. `last` is whether the host has come back for the last time.
+pub fn go_on(ctx: mut Ctx<Store>, last: bool) ! Error {
+    if ctx.store.displays.moving.is_empty() { return }
+    let now = ctx.now()
+    ranks(mut ctx, now)
+    var still = List<i32>()
+    for id in ctx.store.displays.moving.copy() {
+        let due = if let it = ctx.store.displays.known.find(id) { it.is_due(now) } else { continue }
+        if not due {
+            still.push(id)
+            continue
+        }
+        var shown = ctx.store.displays.known.remove(id) else continue
+        let (carries, spun) = (shown.glide != none, shown.spins)
+        if away(ctx.store.displays.eye, shown.at) > ctx.store.displays.reach { ends(mut shown) }
+        shown.goes_ahead(now)
+        if shown.is_over(now) {
+            if let s = shown.slide {
+                if s.ended(now) {
+                    if shown.vehicle == none { shown.looks_like(s.to) }
+                    shown.slide = none
+                }
+            }
+            if let g = shown.glide {
+                if g.ended(now) {
+                    shown.is_put(g.to)
+                    shown.glide = none
+                }
+            }
+            shown.sets_out(now)
+        }
+        // The stand is still turning, so that is how it comes to rest too.
+        if spun and not shown.tilts { shown.spins = true }
+        shown.told = now
+        if shown.is_moving() { still.push(id) }
+        try settle(mut ctx, id, shown, carries)
+    }
+    ctx.store.displays.moving = still
+    if ctx.store.displays.calls.asks(not ctx.store.displays.moving.is_empty(), now, last) { ctx.come_back() }
+}
+
+// It is there.
+fn ends(shown: mut Shown) {
+    if let s = shown.slide { if shown.vehicle == none { shown.looks_like(s.to) } }
+    if let g = shown.glide { shown.is_put(g.to) }
+    shown.slide = none
+    shown.glide = none
+    shown.sets_out(0)
+}
+
+// Finds out how far off the farthest is that may go in steps, now and then.
+fn ranks(ctx: mut Ctx<Store>, now: i64) {
+    let most = usize.wrap(i32.wrap(ctx.number(SETTING)))
+    if ctx.store.displays.moving.len() <= most {
+        ctx.store.displays.reach = f64.INFINITY
+        return
+    }
+    if ctx.store.displays.reach != f64.INFINITY and now - ctx.store.displays.ranked < RANKED_EVERY { return }
+    var all = List<f64>()
+    for id in ctx.store.displays.moving { if let it = ctx.store.displays.known.find(id) { all.push(away(ctx.store.displays.eye, it.at)) } }
+    all.sort_by(|a, b| a.total_cmp(b))
+    ctx.store.displays.reach = if most == 0usize { -1.0 } else { all[most.min(all.len()) - 1usize] }
+    ctx.store.displays.ranked = now
 }
 
 fn item(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
@@ -180,23 +328,24 @@ fn block(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
 /// `rel_entity_move`, `entity_move_look` and `entity_look` of display `entity`, read up to the move or the angles.
 pub fn step_by(ctx: mut Ctx<Store>, entity: i32, moves: bool, turns: bool) ! Error {
     var shown = ctx.store.displays.known.remove(entity) else return
+    var to = if let g = shown.glide { g.to } else { shown.spot() }
     if moves {
-        let (x, y, z) = shown.at
-        shown.at = (x + f64(try ctx.r.i16()) / 4096.0, y + f64(try ctx.r.i16()) / 4096.0, z + f64(try ctx.r.i16()) / 4096.0)
+        let (x, y, z) = to.at
+        to.at = (x + f64(try ctx.r.i16()) / 4096.0, y + f64(try ctx.r.i16()) / 4096.0, z + f64(try ctx.r.i16()) / 4096.0)
     }
     if turns {
-        shown.yaw = try ctx.r.angle()
-        shown.pitch = try ctx.r.angle()
+        to.yaw = try ctx.r.angle()
+        to.pitch = try ctx.r.angle()
     }
+    goes_to(mut ctx, entity, mut shown, to)
     try settle(mut ctx, entity, shown, moves)
 }
 
 /// `entity_teleport` of display `entity`, read up to the place.
 pub fn teleport(ctx: mut Ctx<Store>, entity: i32) ! Error {
     var shown = ctx.store.displays.known.remove(entity) else return
-    shown.at = try place(mut ctx.r)
-    shown.yaw = try ctx.r.angle()
-    shown.pitch = try ctx.r.angle()
+    let to = Spot { at: try place(mut ctx.r), yaw: try ctx.r.angle(), pitch: try ctx.r.angle() }
+    goes_to(mut ctx, entity, mut shown, to)
     try settle(mut ctx, entity, shown, true)
 }
 
@@ -215,6 +364,7 @@ fn settle(ctx: mut Ctx<Store>, entity: i32, shown: own Shown, moved: bool, depth
     for rider in on {
         var on_it = ctx.store.displays.known.remove(rider) else continue
         on_it.at = at
+        on_it.glide = none
         if on_it.vehicle != mount {
             on_it.vehicle = mount
             anew = true
@@ -257,6 +407,7 @@ pub fn board(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool ! Err
         if rider != vehicle and ctx.store.displays.has(rider) { on.push(rider) } else { others.push(rider) }
     }
     let before = ctx.store.displays.carried.remove(vehicle) ?? List<i32>()
+    let crowded = on.len() > MOST_PILES
     if not on.is_empty() { ctx.store.displays.carried.insert(vehicle, on.copy()) }
     var under: Vec3? = none
     if let it = ctx.store.displays.known.find(vehicle) { under = some(it.top()) }
@@ -267,12 +418,14 @@ pub fn board(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool ! Err
         var off = ctx.store.displays.known.remove(rider) else continue
         off.vehicle = none
         off.on = none
+        off.crowded = false
         try show(mut ctx, rider, mut off, true)
         try settle(mut ctx, rider, off, true)
     }
     for rider in on {
-        if before.contains(rider) { continue }
+        if before.contains(rider) and crowded == (before.len() > MOST_PILES) { continue }
         var up = ctx.store.displays.known.remove(rider) else continue
+        up.crowded = crowded
         up.vehicle = mount
         up.on = if known { some(vehicle) } else { none }
         up.at = under ?? up.at
@@ -306,6 +459,7 @@ pub fn remove(ctx: mut Ctx<Store>, entity: i32) -> List<i32> ! Error {
         var off = ctx.store.displays.known.remove(rider) else continue
         off.vehicle = none
         off.on = none
+        off.crowded = false
         try show(mut ctx, rider, mut off, true)
         try settle(mut ctx, rider, off, true)
     }
@@ -326,13 +480,28 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
     if shown.vehicle != none { shown.stood = none }
     if shown.kind == Kind.Area {
         let seat = shown.seat()
-        go(mut ctx, entity, mut shown, seat)
+        _ = go(mut ctx, entity, mut shown, seat, NORTH)
         let before = shown.perch()
         try area(mut ctx, entity, mut shown)
         if shown.perch() != before { seats(mut ctx, entity, shown) }
         return
     }
-    let form = shown.form()
+    if shown.kind != Kind.Text {
+        let before = shown.perch()
+        let had = shown.dropped
+        if shown.vehicle != none and ctx.words.client >= CLOUDS and not shown.crowded {
+            if shown.wears { wear(mut ctx, entity, []) }
+            shown.wears = false
+            if let id = had { destroy(mut ctx, [id]) }
+            shown.dropped = none
+            try hat(mut ctx, mut shown, changed)
+            if had != none or shown.perch() != before { seats(mut ctx, entity, shown) }
+            return
+        }
+        unhat(mut ctx, mut shown)
+        if shown.perch() != before { seats(mut ctx, entity, shown) }
+    }
+    let form = shown.form_at(ctx.now())
     let burns = shown.bright and form != Form.Dropped and form != Form.Thrown and form != Form.Nothing
     if burns != shown.burns {
         shown.burns = burns
@@ -344,19 +513,21 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
         return
     }
     if let Form.Worn(small) = form {
-        let (at, pose) = shown.wearer(small)
-        go(mut ctx, entity, mut shown, at)
-        if not shown.wears or shown.posed != (small, pose) {
-            posture(mut ctx, entity, small, pose)
-            shown.posed = (small, pose)
-        }
+        let at = shown.wearer(small).0
+        if (if shown.wears { small != shown.stance.small } else { is_off(shown, at) }) and shown.vehicle == none and shown.riders.is_empty() { try another(mut ctx, entity, mut shown, at) }
+        let had = shown.stance
+        var stance = shown.to_stand(had, small, ctx.now())
+        if not go(mut ctx, entity, mut shown, at, stance.faces) { stance.faces = had.faces }
+        if not shown.wears or small != had.small or stance.head != had.head { posture(mut ctx, entity, stance) }
+        shown.stance = stance
         if changed or not shown.wears { wear(mut ctx, entity, shown.stack) }
         shown.wears = true
     } else {
         if shown.wears { wear(mut ctx, entity, []) }
         shown.wears = false
         let at = if form == Form.Nothing { shown.at } else { shown.under(form == Form.Thrown) }
-        go(mut ctx, entity, mut shown, at)
+        let faces = shown.stance.faces
+        _ = go(mut ctx, entity, mut shown, at, faces)
     }
     if let id = shown.dropped {
         // A dropped one doesn't become a thrown one.
@@ -394,7 +565,7 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
     if rides {
         if wants and (changed or shown.words.is_empty()) {
             try ctx.r.work(parsing_work(shown.text))
-            shown.words = lines(shown.text, shown.width, false)
+            shown.words = lines(shown.text, shown.width, false, layout(shown))
         }
         let all = if wants { shown.words.copy() } else { [] }
         try captions(mut ctx, mut shown, all)
@@ -409,7 +580,7 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
     var wanted: List<String> = [String()]
     if drawn and (changed or blank) {
         try ctx.r.work(parsing_work(shown.text))
-        wanted = lines(shown.text, shown.width, shown.vehicle != none)
+        wanted = lines(shown.text, shown.width, shown.vehicle != none, layout(shown))
     } else if drawn {
         wanted = shown.lines.copy()
     }
@@ -421,7 +592,11 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
     }
     let seat = n == 1usize and wanted[0] == ""
     let first = if seat { shown.at } else { shown.line(0usize, n) }
-    let moved = shown.vehicle == none and (n != had or shown.stood != some(first))
+    if blank and not seat and shown.vehicle == none and shown.riders.is_empty() and is_off(shown, first) { try another(mut ctx, entity, mut shown, first) }
+    let moved = shown.vehicle == none and ((n != had and not blank) or shown.stood != some(first))
+    let from = if shown.is_moving() and n == had { shown.stood } else { none }
+    if from != none and moved and ctx.now() - shown.went < EVERY { return }
+    if from != none { shown.went = ctx.now() }
     for i in 0usize..n {
         let at = if seat { shown.at } else { shown.line(i, n) }
         let fresh = i >= had
@@ -430,7 +605,8 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
             shown.others.push(next)
             try stand(mut ctx, next, Uuid { most: shown.uuid.most ^ i64.wrap(i), least: ~shown.uuid.least }, at)
         } else if moved {
-            teleported(mut ctx, shown.id(entity, i), at)
+            // Every line goes as far as the first.
+            if let old = from { goes_on(mut ctx, shown.id(entity, i), (old.0 + at.0 - first.0, old.1 + at.1 - first.1, old.2 + at.2 - first.2), at, none) } else { teleported(mut ctx, shown.id(entity, i), at) }
         }
         if fresh or shown.lines[i] != wanted[i] {
             line(mut ctx, shown.id(entity, i), wanted[i], fresh, shown.burns)
@@ -440,11 +616,34 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
     shown.lines = wanted
 }
 
-// The first stand goes to `at`, unless it is there or rides something.
-fn go(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, at: Vec3) {
-    if shown.vehicle != none or shown.stood == some(at) { return }
-    teleported(mut ctx, entity, at)
+// Whether the first stand is too far from `at` to begin to show something there.
+fn is_off(shown: Shown, at: Vec3) -> bool { return if let old = shown.stood { away(old, at) > NEAR } else { false } }
+
+// The first stand goes and comes again at `at`, where it is to begin to wear or to say something, or to be of the other size, whose head is half a block higher or lower. A stand that is told another place takes three ticks to get
+// there, and what it shows would hang in the wrong one until then.
+fn another(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, at: Vec3) ! Error {
+    destroy(mut ctx, [entity])
+    try stand(mut ctx, entity, shown.uuid, at)
+    line(mut ctx, entity, "", true, shown.burns)
     shown.stood = some(at)
+    shown.stance = Stance {}
+    shown.wears = false
+}
+
+// The first stand goes to `at` and turns to `faces`, unless it is there or rides something. Whether it has been told so: one on its way is told every other tick.
+fn go(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, at: Vec3, faces: u8) -> bool {
+    if shown.vehicle != none { return false }
+    if shown.stood == some(at) and faces == shown.stance.faces { return true }
+    let from = if shown.is_moving() { shown.stood } else { none }
+    if let old = from {
+        if ctx.now() - shown.went < EVERY { return false }
+        shown.went = ctx.now()
+        goes_on(mut ctx, entity, old, at, if shown.spins { some(faces) } else { none })
+    } else {
+        teleported(mut ctx, entity, at, faces)
+    }
+    shown.stood = some(at)
+    return true
 }
 
 fn vector(r: mut Reader) -> Vec3 ! Error {
