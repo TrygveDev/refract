@@ -247,8 +247,8 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   same([768], [...forms, 'dried_ghast'], pale)
   same([765, 766, 767], [...forms, 'dried_ghast'], [...pale, 'pale_hanging_moss'])
   same([764], [...forms, 'dried_ghast'], [...pale, 'pale_hanging_moss'])
-  same([763], [...forms, 'dried_ghast'], [...pale, 'pale_hanging_moss', 'pink_petals'])
-  same([762], [...forms, 'dried_ghast', 'sniffer_egg'], [...pale, 'pale_hanging_moss', 'pink_petals', 'pitcher_plant', 'torchflower_crop'])
+  same([763], [...forms, 'dried_ghast'], [...pale, 'pale_hanging_moss', 'pink_petals', 'wildflowers'])
+  same([762], [...forms, 'dried_ghast', 'sniffer_egg'], [...pale, 'pale_hanging_moss', 'pink_petals', 'wildflowers', 'pitcher_plant', 'torchflower_crop'])
   for (const [id, { blocks: some, gone }] of except) {
     if (id < SINCE) assert.equal(some.size, 0, `protocol ${id}`)
     // No block of that game has the form of any of them, which another program says too, or it is said which.
@@ -287,7 +287,7 @@ test('what players meet as itself can\'t be lent, unless its game has it twice',
 test('the list says what left the count of each version, and why', () => {
   const text = listOf(except).join('\n')
   const row = rowsOf(text, ['Version', 'Blocks not counted']).find(r => r.Version === '1.19.4')
-  assert.deepEqual([row['Blocks not counted'], row['Blocks counted by a part']], ['27', '14'])
+  assert.deepEqual([row['Blocks not counted'], row['Blocks counted by a part']], ['27', '15'])
   // Each name is there with a reason, and for just the versions it goes for.
   const rows = rowsOf(text, ['Blocks', 'Versions', 'Not counted', 'Why'])
   assert.ok(rows.length >= 5)

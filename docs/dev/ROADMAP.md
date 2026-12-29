@@ -191,7 +191,7 @@ packets. What is left:
   Refract plays that itself for seven other blocks, whose places it remembers (`SOFT` in `engine/gen/obstacles.calx`). There are too many of these to remember each. *Read in code.*
 - **What a game can't have leaves its count**, so that 100 % is everything that game can do. From 1.19.4 on it has been gone through ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)). Next are 1.19.3
   to 1.14, then 1.13.2 to 1.9, and 1.8 last. What is left to do is wildflowers from 1.21.4 down, and more from 1.21.1 and 1.20.4 down: a pale moss carpet and a heavy core.
-  Wildflowers could lie as displays over pink petals, which they hide. A field of them would be hundreds of displays that are only there up close, so that is a choice, and they count as missing.
+  A single wildflower lies over a pink petal for who is near, and flat pale moss over a moss carpet. Under two to four wildflowers a third to a half of the petals' dots would show (*measured* in Mojang's models), and pale moss that climbs is still a sugar cane, which breaks at one click.
 - **No block of 26.3 has the form of an icicle's tip**, none of 26.2 that of a straw bed's pillow or a shelf mushroom, and so on down. A game goes by the form of the block it is shown
   ([which, by version](../BLOCKS.md#no-block-has-its-form), counted by `formless` in `tests/harness/lib/block-acts.js`, whose test goes red when one becomes possible). A solid mob nobody sees could only add a body, and none of these lacks just that; it can't be the outline either, as a game digs only while the crosshair is
   on a block and doesn't tell the server that the button is still down (`Minecraft.continueAttack`, *read in the 26.3 jar*).
