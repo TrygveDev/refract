@@ -39,11 +39,12 @@ export function notCounted (acts, used = leftIn(fs.readFileSync(path.join(repoRo
 }
 
 /** What of the block `name` isn't counted, and why: `[what, why]`. The rest is as `nearerOnes` has it: `both` of its states are in `body` and in `outline` too. */
-function said (name, { body, outline, both, of, nearer, other, unfit }) {
+function said (name, { body, outline, both, hasty, of, nearer, other, unfit }) {
   const parts = [
     [both, 'All of it', 'No block in this version matches both the collision shape and the outline.', both === of ? '' : 'Its other states count.'],
     [outline - both, 'Its outline', 'No block in this version matches the outline while keeping the right collision shape.', 'The collision shape counts.'],
-    [body - both, 'What one bumps into', 'No block in this version matches the collision shape while keeping the right outline.', 'Its outline counts.']
+    [body - both, 'What one bumps into', 'No block in this version matches the collision shape while keeping the right outline.', 'Its outline counts.'],
+    [hasty, 'How long it takes to dig', '']
   ].filter(([many]) => many)
   const why = []
   if (nearer.size) {
@@ -53,6 +54,7 @@ function said (name, { body, outline, both, of, nearer, other, unfit }) {
   }
   if (other.size) why.push(`For ${grouped([...other].sort())}, one shape matches but the other is further off than with the current stand-in.`)
   if (unfit.size) why.push(`Using ${grouped([...unfit.keys()].sort())} would change how the block works. Each possible replacement ${[...new Set(unfit.values())].sort().join(' or ')}.`)
+  if (hasty && !nearer.size) why.push('Where it breaks at one click, no block in this version is as near and takes about as long to dig.')
   if (!why.length) why.push(...parts.map(([, , none]) => none))
   return [parts.map(([many, what]) => many === of ? what : `${what}, in ${many} of its ${of} states`).join('. '), [...why, ...parts.map(([, , , rest]) => rest)].filter(Boolean).join(' ')]
 }
@@ -101,7 +103,8 @@ export function listOf (all) {
     'The list updates automatically when a better match becomes possible. We do not score how close a stand-in comes.',
     'A copper golem statue, for example, could be closer without ever matching exactly.', '',
     '**What still counts as missing?** Anything we could fix, even if it is hard, too costly, a deliberate choice or still untried. If in doubt, we count it as missing.', '',
-    '- A solid block you can walk through, a block that stops you when it should not, or one that breaks too soon. A pale moss carpet with one low side on 1.21.1 is one example. Other blocks could fix that part even if the shape still differs.',
+    '- A solid block you can walk through, a block that stops you when it should not. Other blocks could fix that part even if the shape still differs.',
+    '- One that breaks too soon, if another block is as near and takes about as long to dig as the real one.',
     '- Missing music discs. Adding them would make it take longer to join.', '',
     ...PROTOCOLS[0] < SINCE ? [`We check versions from newest to oldest. We still count everything before ${oldest}.`, ''] : [],
     line(['Version', 'Blocks not counted', 'Blocks counted by a part', 'Items not counted', 'Items counted by a part']), '|---|---:|---:|---:|---:|',
