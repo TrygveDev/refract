@@ -25,7 +25,7 @@
   {"up_to": "1.21.4", "from": "1.9", "what": "if you hold a block such as a torch in your off hand, that arm swings just before your main arm when you place a small newer block such as wildflowers", "how": "measured"},
   {"up_to": "1.21.3", "from": "1.19.4", "what": "with the pack, pale moss and resin on several sides show only one or two of them from more than 16 blocks away", "how": "measured"},
   {"up_to": "1.21.3", "what": "in survival, middle clicking a newer block does not put it in your hand", "how": "read in code"},
-  {"up_to": "1.21.1", "from": "1.19.4", "what": "with the pack, flat pale moss breaks into green crumbs. So does pale moss with one low side, and only its foot has an outline", "how": "measured"},
+  {"up_to": "1.21.1", "from": "1.19.4", "what": "with the pack, flat pale moss breaks into green crumbs. So does pale moss with one low side. Only its foot has an outline, so about four in ten clicks on it hit the block behind", "how": "measured"},
   {"up_to": "1.21.1", "from": "1.9", "what": "without the pack, you cannot see anyone charging a spear", "how": "read in code"},
   {"up_to": "1.21.1", "from": "1.14", "what": "copper and netherite horse armor look like leather dyed to match", "how": "measured"},
   {"up_to": "1.21.1", "from": "1.19.4", "what": "copper armor with a trim from a data pack looks like leather dyed to match, with the trim still visible. Your own boots look like iron", "how": "read in code"},

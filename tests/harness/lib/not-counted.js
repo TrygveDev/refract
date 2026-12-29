@@ -100,6 +100,8 @@ export function listOf (all) {
     'We check every block in your version (`tests/harness/lib/not-counted.js`). The table lists cases where no other block comes closer,',
     'or where players already see every closer match as itself. Giving one of those blocks a new texture would change it everywhere.',
     'Covering it with a display would still leave part of it visible.', '',
+    'Digging time matters too. Some stand-ins break at one click where the real block takes a moment. Another block only comes closer',
+    'if you can aim at it as well and its digging time is no further off. A rail could hide under pale moss, for example, but it takes seven times as long to dig.', '',
     'The list updates automatically when a better match becomes possible. We do not score how close a stand-in comes.',
     'A copper golem statue, for example, could be closer without ever matching exactly.', '',
     '**What still counts as missing?** Anything we could fix, even if it is hard, too costly, a deliberate choice or still untried. If in doubt, we count it as missing.', '',
