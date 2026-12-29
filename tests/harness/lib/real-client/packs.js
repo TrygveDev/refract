@@ -337,7 +337,10 @@ export const ownPack = (version, changes) => zip(ownFiles(version, changes))
 
 /** The files in it, `[path, bytes]` each. */
 export function ownFiles (version, changes = {}) {
-  const client = CLIENTS.find(c => c.protocols.includes(toProtocol(version)))
+  // The game the server itself speaks isn't in the list, as it needs nothing of Refract's. The newest one's files do for it.
+  const last = CLIENTS.at(-1)
+  const newer = toProtocol(version) > Math.max(...last.protocols)
+  const client = newer ? last : CLIENTS.find(c => c.protocols.includes(toProtocol(version)))
   if (!client) throw new Error(`tools/textures/clients.js doesn't say what a pack for ${version} looks like`)
   const pink = plain([255, 0, 200])
   // Up to 1.12.2 the folders of pictures are called otherwise, and a block without states has a word for that.
@@ -346,7 +349,7 @@ export function ownFiles (version, changes = {}) {
   const [items, blocks, only, own] = old ? ['items', 'blocks', 'normal', 'own'] : ['item', 'block', '', 'minecraft:block/own']
   const json = (value) => Buffer.from(JSON.stringify(value))
   return [
-    ['pack.mcmeta', Buffer.from(JSON.stringify({ pack: { ...meta(client.format).pack, description: 'The pack of the server itself' } }))],
+    ['pack.mcmeta', Buffer.from(JSON.stringify({ pack: { ...meta(client.format).pack, ...(newer && { max_format: 999 }), description: 'The pack of the server itself' } }))],
     ['assets/minecraft/textures/item/diamond.png', pink],
     ['assets/minecraft/textures/items/diamond.png', pink],
     ...(changes.items ?? []).map(item => [`assets/minecraft/models/item/${item}.json`, json({ parent: flat, textures: { layer0: `minecraft:${items}/diamond` } })]),
