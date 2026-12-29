@@ -135,12 +135,24 @@ Without that call a translator has the defaults.
    See `tests/harness/scenes/fixed-since-0.2.0.json` for six examples and `plain-words.json` beside it for text on 1.9 to 1.11.2.
    The workflow builds a [test plugin](REAL_CLIENTS.md#scenes) for cases game commands cannot create. Never include it in the release.
    Then put the file in the place of the last release with a player on the server, with [the scene for an update](REAL_CLIENTS.md#through-an-update), on 1.20.4, 1.21.4 and 1.12.2. Owners do that by typing `restart`, and it hands the new file what the old one had in memory.
-5. **Create a draft and have someone read it before publishing.** Creating a draft leaves the tag untouched. Publishing creates the tag.
+5. **Play two things in every round, whatever has changed.** Before 0.5.0 they found the two gravest faults, and nothing else in the round did.
+
+   - **The update by `restart` with players on**, as above. It turned Refract off on the way to 0.5.0. A fresh server and a stop and a start were fine.
+   - **[`mobs-beside.js`](TESTING.md#players-who-come-right-beside-mobs), seven times or more.** Boats made games lose their connection, but only beside a mob that looked a certain way. With that fault in the file two of eight rounds were clean, and 0.4.0 has it too and was clean in every whole round.
+
+   ```sh
+   M="mobs-beside.js --clients 1.19.4,1.20.1,1.20.4,1.21.1,1.21.4"
+   gh workflow run real-client.yml -f versions=none -f control=false -f at_once=7 -f calcite=stable -f file_run=<the round's run id> \
+     -f bots="$M;$M;$M;$M;$M;mobs-beside.js --clients 1.8.9,1.9.4,1.13.2,1.16.5,1.20.1;mobs-beside.js --clients 1.12.2,1.18.2,1.19.4,1.21.8,1.21.11"
+   ```
+
+   Each has a machine of its own and takes about six minutes. One red round means that the file isn't ready.
+6. **Create a draft and have someone read it before publishing.** Creating a draft leaves the tag untouched. Publishing creates the tag.
 
    ```sh
    gh release create v<version> --draft --target <commit> --title "Refract <version> for Calcite 26.4.1" --notes-file docs/dev/releases/<version>/github.md refract.calcite SHA256SUMS
    ```
-6. **Upload the same file to [Calcite's plugin directory](#the-plugin-directory).**
+7. **Upload the same file to [Calcite's plugin directory](#the-plugin-directory).**
 
 **To release a few fixes after `main` has moved on**
 
