@@ -11,7 +11,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { execFile } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { carriers } from '../textures/carriers.js'
@@ -28,14 +28,18 @@ const FILE = new URL('again.json', import.meta.url)
 /** The first and the last protocol whose games are asked. A stack can't be made in 26.1 and newer before a world is there. */
 const [FIRST, LAST] = [477, 774]
 
-const compiled = classes(fileURLToPath(new URL('PlacedAgain.java', import.meta.url)))
+// Our program beside those of the packs, which it uses.
+const own = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-again-'))
+process.on('exit', () => fs.rmSync(own, { recursive: true, force: true }))
+const compiled = [own, classes()]
+execFileSync('javac', ['--release', '25', '-cp', compiled[1], '-d', own, fileURLToPath(new URL('PlacedAgain.java', import.meta.url))], { stdio: ['ignore', 'pipe', 'pipe'] })
 async function placed (version) {
   const { jars, names } = await clientOf(version)
   // A game writes its log where it runs.
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-placed-'))
   const out = path.join(folder, 'placed.json')
   try {
-    await promisify(execFile)('java', [...BRIEF, '-Xmx1500m', '-cp', [...jars, compiled].join(path.delimiter), 'refract.PlacedAgain', out, ...names ? [names] : []], { cwd: folder, maxBuffer: 1 << 26 })
+    await promisify(execFile)('java', [...BRIEF, '-Xmx1500m', '-cp', [...jars, ...compiled].join(path.delimiter), 'refract.PlacedAgain', out, ...names ? [names] : []], { cwd: folder, maxBuffer: 1 << 26 })
     return JSON.parse(fs.readFileSync(out, 'utf8'))
   } catch (e) {
     throw new Error(`${version}: ${`${e.stderr ?? e}\n${e.stdout ?? ''}`.split('\n').filter(l => !/^WARNING|main ERROR/.test(l)).slice(0, 8).join('\n')}`)

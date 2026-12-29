@@ -8,8 +8,8 @@
 // - A sapling stands on just what a firefly bush does.
 // - A weeping vine hangs from what pale moss hangs from. One tuft below another waits for the server.
 //
-// Wildflowers, leaf litter and resin have nothing like it. A second one goes in the same place as the first, and no block that does so has enough states to spare
-// (`beyond` in tests/harness/lib/item-acts.js, which asks that of every item of each game).
+// Wildflowers, leaf litter and resin have nothing like it. A second flower or leaf goes in the same place as the first, and a game that doesn't know so would show it in the place beside that for a moment,
+// whenever a side is clicked. No block with a state to spare goes on each of the six sides that resin does.
 import { way } from './match.js'
 
 /** The item, the item it goes as, and the state of that one's block. The engine has the same (`AT_THE_CLICK` in engine/steps/s777_778/items.calx). */

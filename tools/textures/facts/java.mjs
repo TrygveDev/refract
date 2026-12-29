@@ -17,15 +17,14 @@ export const BRIEF = ['-XX:TieredStopAtLevel=1', '-XX:+UseSerialGC', '-XX:Active
 
 /**
  * The folder for `-cp` with the programs, compiled where all worktrees find them. Told to run a file of source, Java compiles
- * it at each start, which takes about as long as starting a game does. `more` are the files of others that use them.
+ * it at each start, which takes about as long as starting a game does.
  */
-export function classes (...more) {
-  const programs = [...PROGRAMS, ...more]
-  const texts = programs.map(f => fs.readFileSync(f, 'utf8').replaceAll('\r\n', '\n'))
+export function classes () {
+  const texts = PROGRAMS.map(f => fs.readFileSync(f, 'utf8').replaceAll('\r\n', '\n'))
   const folder = path.join(SHARED, 'classes', createHash('sha256').update(texts.join('\0')).digest('hex').slice(0, 12))
   if (!fs.existsSync(folder)) {
     const made = half(folder)
-    execFileSync('javac', ['--release', '25', '-d', made, ...programs], { stdio: ['ignore', 'pipe', 'pipe'] })
+    execFileSync('javac', ['--release', '25', '-d', made, ...PROGRAMS], { stdio: ['ignore', 'pipe', 'pipe'] })
     put(made, folder)
   }
   return folder
