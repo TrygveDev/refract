@@ -122,19 +122,20 @@ export function howMuch (acts, except = notCounted(acts)) {
     if (on && !own && !pack) throw new Error(`No pack for protocol ${id}`)
     const counted = (table, all) => own ? { count: all, of: all } : table.has(id) ? { count: table.get(id), of: all } : null
     const lent = pack?.blocks
+    const unseen = packs.find(p => p.protocols.includes(id))?.blocks?.unseen ?? []
     const missing = own ? [] : blocksMissing(id)
     const lacks = missing.length
-    // Such as a banner, which has its color without the pack too.
-    const right = lent ? lent.shown + lent.coats + (lent.left.same ?? 0) : id < FLAT ? missing.filter(b => toldOf(b.name, id)).length : 0
+    // Such as a banner, which has its color without the pack too, or air under the ground, of which there is nothing to see.
+    const right = lent ? lent.shown + lent.coats + (lent.left.same ?? 0) : id < FLAT ? missing.filter(b => toldOf(b.name, id) || unseen.includes(b.name)).length : 0
     if (lent && lent.missing !== lacks) throw new Error(`Protocol ${id} lacks ${lacks} blocks, and ${lent.missing} by the pack`)
     const lacked = own ? 0 : lacksItems.get(id)
-    const { blocks: part, gone, items: apart } = except.get(id)
+    const { blocks: part, gone, items: apart, displays } = except.get(id)
     const some = pack && id >= SINCE // what its game can't have has left its count
     if (some && usedWith.get(id) + riding.get(id) + apart.left.size !== kinds) throw new Error(`docs/ITEMS.md names ${apart.left.size} items that protocol ${id} uses another way, and counts others`)
     const row = {
       blocks: { count: blocks.size - lacks + right, of: blocks.size },
       items: { count: kinds - lacked + (pack?.items ?? 0), of: kinds },
-      mobs: { count: (own ? sums.mobs : itself.get(id)) + (pack ? broughtBy(pack, id).length + asAnother(id).length : 0), of: sums.mobs },
+      mobs: { count: (own ? sums.mobs : itself.get(id)) + (pack ? broughtBy(pack, id).length + asAnother(id).length + displays.size : 0), of: sums.mobs },
       sounds: own ? { count: sums.sounds, of: sums.sounds } : { count: recordings.get(id) + (pack ? brought.get(id) : 0), of: sums.sounds },
       use: {
         blocks: { count: blocks.size - (own ? 0 : acts.get(id).size) + part.size - gone.length, of: blocks.size - gone.length },

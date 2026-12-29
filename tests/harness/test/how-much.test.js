@@ -388,6 +388,20 @@ test('the list says what left the count of each version, and why', () => {
   assert.doesNotMatch(text, /undefined|NaN/)
 })
 
+test('a display counts among the mobs once all is shown that its game can show, and the list says what isn\'t', () => {
+  const gone = [['Its size, in part', 'It has two.']]
+  const having = ids => new Map([...except].map(([id, all]) => [id, { ...all, displays: new Map(ids.includes(id) ? [['block_display', gone], ['item_display', gone]] : []) }]))
+  const [none, some] = [having([]), having([340, 498])]
+  assert.doesNotMatch(listOf(none).join('\n'), /isplay/)
+  const text = listOf(some).join('\n')
+  // It goes for versions too of which everything else still counts.
+  assert.deepEqual(rowsOf(text, ['Displays', 'Versions', 'Not counted', 'Why']).map(r => Object.values(r)), [['`block_display`, `item_display`', '1.12.2, 1.14.4', 'Its size, in part', 'It has two.']])
+  assert.match(text, /but for displays in "Mobs"/)
+  const [before, after] = [howMuch(acts, none), howMuch(acts, some)]
+  for (const id of [340, 498, 754]) assert.equal(after.get(id).mobs.count - before.get(id).mobs.count, id === 754 ? 0 : 2)
+  assert.equal(after.get(340).mobs.of, before.get(340).mobs.of)
+})
+
 test('a solid mob, which can be of any size from 1.20.5 on, would give no block its form', () => {
   // It stops a player but can't be dug, so the block under it would need the right outline and a body that is too small.
   const server = shapesOf(779)
