@@ -37,7 +37,7 @@ import steps.s761_762.areas.{INTERACTION, area, cleared}
 import steps.s761_762.captions.{CLOUDS, all_shine, captions, uncaptioned}
 import steps.s761_762.display.{Form, Kind, MOST_DEEP, MOST_PILES, NORTH, Shown, Stance, quarters}
 import steps.s761_762.hats.{ITEM, SNOWBALL, hat, unhat}
-import steps.s761_762.heads.{on_head}
+import steps.s761_762.heads.{by_number, on_head}
 import steps.s761_762.lines.{Layout, Side, lines}
 import steps.s761_762.slides.{EVERY, GLIDES, Glide, Slide, Spot, Vec3}
 import steps.s761_762.outlines.{colored, nearest, uncolored}
@@ -342,7 +342,12 @@ fn item(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
     let start = ctx.r.mark()
     var w = Writer.new()
     let present = try ctx.r.present()
-    if present { shown.worn = on_head(ctx.store.displays.heads.of_item(try ctx.r.varint()), ctx.words.client) }
+    if present {
+        let id = try ctx.r.varint()
+        // How many there are says nothing.
+        _ = try ctx.r.u8()
+        shown.worn = by_number(on_head(ctx.store.displays.heads.of_item(id), ctx.words.client), id, ctx.words.client, mut ctx.r)
+    }
     ctx.r.seek(start)
     try v120.slot(ctx.store.down, mut ctx.r, mut w, false)
     shown.stack = if present { w.into_bytes() } else { [] }
