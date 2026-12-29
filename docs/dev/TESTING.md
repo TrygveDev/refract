@@ -2002,6 +2002,12 @@ Each version by itself on 29 December, with displays, hats and name tags in the 
 200 blocks that all turn every half second took 16 to 81 µs less of a tick for each of 10 players on Linux, and 6 to 53 less on Windows, on 1.12.2, 1.16.5, 1.19.3 and 1.21.4.
 Both builds gave the same bytes on all 51 older versions on both systems, and every sweep passed with the profiled engine.
 
+With the profiles 0.5.0 is built after, of `843b62909`, a call took 80 % on Linux x64 and 86 % on Windows: 12 players on those six versions with the pack among 20 newer mobs, on three machines for each system, which gave 77 to 87 % and 83 to 90 % (run 52516703847).
+The bytes were the same again.
+
+**A whole tick on Windows is no longer than without.** Those three machines had it 2.0 ms longer, of 39.9, so eight more played the same evening, half of them the other way round (run 52521833189). It was 0.5 ms shorter of 36.3, give or take 1.2, 0.9 shorter in the middle, give or take 1.3,
+and 2 shorter of 117 at the 99th of 100, give or take 11. It was longer on three of the eight. Refract's own part was shorter on all eight, by 0.9 ms of 6.6, give or take 0.4. Two evenings with the same build on one machine differ by 0.1 to 10 ms. Over all 25 pairs of that day it comes out even.
+
 - **The longest call of an evening is as long as before.** In 56 evenings with the profile and 56 without (runs 52241986923, 52381744424, 52385160152 and 52396330936) it took in the middle 9.1 and 9.4 ms on Linux x64, 5.2 and 8.5 on ARM64, and 31.6 and 31.4 on Windows. These have the machine's own pauses in them.
 - **The same bytes** come out for all 51 older versions, on all three systems (`same-bytes.js` with `tools/xlate` built both ways, the same run). With what the sweeps ask, 4.5 million packets, it was only done with the programs for Windows.
 - **The longest single calls get shorter.** Of the calls of `slowest.js` that take half a millisecond or more, the middle one takes 86 % of before on Linux x64, 89 % on ARM64 and 84 % on Windows, and the longest went from 6.6 to 5.5 ms, from 6.2 to 5.7 and from
@@ -2014,6 +2020,7 @@ Both builds gave the same bytes on all 51 older versions on both systems, and ev
   That is within the noise, so Windows gains less than Linux for another reason.
 - **The server holds no more memory.** Ten pairs of evenings on machines of their own, six with 20 players and four with 8 (runs 52381744424 and 52385160152): with the profile the whole server had 5 MiB less on average, from 28 less to 28 more, of 660 to 1,030. What is Refract's of it, its heaps,
   stacks and library, was the same within 1 MiB in each pair. With nobody there it is 73.3 and 73.4 MiB. Two evenings with the same build differ by up to 48 MiB, all in Calcite's own blocks, so one pair says nothing.
+  On Windows eight pairs with 8 players gave 3 MiB less of 663 while they play, give or take 5, and 14 less of 177 with nobody there (run 52502632712).
 - **What does stay is a block of 24 to 32 MiB** in most starts, with either build: Calcite reads the plugin's file, and a list that grows later takes that block over and keeps all of it. That is Calx's, and [a pull request there](https://github.com/ellipog/calx/pull/293) gives it back. With it a server
   with Refract and nobody there held 44.6 MiB and not 72.2, and one with 20 players 37 and 42 less, with calls as fast as before (run 52385160152).
 - **The file is a tenth larger**, 37.2 MB and not 33.9 (`e08d14b1b`). With what came since it is 39.3 MB (`265c803f`). Memory for code is the system's to take back.
