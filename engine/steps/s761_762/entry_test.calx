@@ -11,7 +11,7 @@ import state.{Bound, State}
 import std.nbt.{Tag}
 import step.{Step, expect_complete}
 import steps.all.{step_between}
-import steps.s761_762.display.{FIRST_ID}
+import steps.s761_762.display.{FIRST_ID, HAT_IDS}
 import steps.s761_762.entry.{step}
 import types.pictures.{Carriers, tagged}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
@@ -653,19 +653,19 @@ fn displays_on_a_display_are_where_it_is() {
     // Where the first goes the others go, each to its own place. Nobody rides for the client.
     let moved = down(mut t, "rel_entity_move", String("0810000000000000"))
     assert(moved == [went(8, 11.0, 70.0, 5.0), went(9, 11.0, 70.0, 5.0), went(FURTHER, 11.0, 69.75, 5.0)], "{moved}")
-    // On a cow (7) a block is a dropped one, which can ride along.
+    // On a cow (7) a block is on another stand, which rides along.
     _ = down(mut t, "entity_metadata", data_of(8, "160e{varint(4272)}"))
     let cow = down(mut t, "set_passengers", String("070108"))
     assert(cow.contains(worn(8, 0)) and cow.contains(cb("set_passengers", String("070108"))), "{cow}")
     // The text's stand rides the block's then, and its lines are on what is on that: "Two" on a cloud, "One" on fangs.
-    let (cloud, fangs, one, two) = (varint(FURTHER + 2), varint(FURTHER + 3), varint(FURTHER + 4), varint(FURTHER + 5))
-    for p in ["0802{varint(FURTHER + 1)}09", "0902{cloud}{fangs}", "{fangs}01{one}", "{cloud}01{two}"] { assert(cow.contains(cb("set_passengers", p)), "{p}: {cow}") }
-    assert(cow.contains(named(FURTHER + 4, words("One"), true)) and cow.contains(named(FURTHER + 5, words("Two"), true)), "{cow}")
+    let (cloud, fangs, one, two) = (varint(FURTHER + 1), varint(FURTHER + 2), varint(FURTHER + 3), varint(FURTHER + 4))
+    for p in ["0802{varint(HAT_IDS.0)}09", "0902{cloud}{fangs}", "{fangs}01{one}", "{cloud}01{two}"] { assert(cow.contains(cb("set_passengers", p)), "{p}: {cow}") }
+    assert(cow.contains(named(FURTHER + 3, words("One"), true)) and cow.contains(named(FURTHER + 4, words("Two"), true)), "{cow}")
     assert(cow.contains(cb("entity_destroy", "01{varint(FURTHER)}")) and cow.contains(named(9, String(), false)), "{cow}")
     let off = down(mut t, "set_passengers", String("0700"))
-    assert(off.contains(worn(8, 73)) and off.contains(cb("entity_destroy", "01{varint(FURTHER + 1)}")) and off.contains(cb("set_passengers", String("0800"))), "{off}")
+    assert(off.contains(worn(8, 73)) and off.contains(cb("entity_destroy", "01{varint(HAT_IDS.0)}")) and off.contains(cb("set_passengers", String("0800"))), "{off}")
     assert(off.contains(cb("entity_destroy", "04{cloud}{fangs}{one}{two}")) and off.contains(cb("set_passengers", String("0900"))), "{off}")
-    assert(off.contains(went(9, 11.0, 70.0, 5.0)) and off.contains(named(9, words("One"), false)) and off.contains(named(FURTHER + 6, words("Two"), true)), "{off}")
+    assert(off.contains(went(9, 11.0, 70.0, 5.0)) and off.contains(named(9, words("One"), false)) and off.contains(named(FURTHER + 5, words("Two"), true)), "{off}")
 }
 
 @test

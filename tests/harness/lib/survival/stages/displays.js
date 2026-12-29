@@ -1,8 +1,10 @@
 // Blocks and items on show. From 1.19.4 on the client has block and item displays. An older one sees a stand,
 // invisible and without a size, that wears the block. It wears a flat item too from 1.16.2 on. Before, and where the item is to face the player,
 // a snowball with its picture rides the stand, and up to 1.13.2 a dropped item. One that shines by itself is worn from 1.9 on, by a stand that burns.
+// What rides a mob is worn by a stand of its own on potion clouds and an evoker's fangs, as high as it belongs (engine/steps/s761_762/hats.calx).
 import { HOME } from '../context.js'
 import { listen } from '../entities.js'
+import { HIGHER, LIFTS, piles } from './floating-text.js'
 import { seats } from './riders.js'
 
 /** How high the middle of what a stand wears is above its feet, and of what a small one wears. */
@@ -13,6 +15,8 @@ const WORN_FLAT = [2.1963, 0.2734]
 /** How far below an item display that lies on a block the stand is that its dropped or thrown item rides: high enough for the item to be lit from the block it is in. */
 const BELOW = 0.1725
 const NEAR = 0.05
+/** How far a thing over somebody may be off: half of what a cloud lifts. */
+const OFF = 0.19
 
 /** What `packets` put on the head of each entity, by its ID, as the client reads it. */
 export function heads (packets, protocol) {
@@ -102,6 +106,31 @@ export default {
       if (protocol >= 107) await shows('one that faces the player', protocol >= 477 ? 'thrown' : 'dropped', false)
       await server.order(`kill ${show}`)
       if (!await ctx.until(() => !stands().length, 1500)) ctx.problem('the item display is gone, and the client still has its stand')
+      if (protocol < 107) return {}
+
+      /** The gold block over the cow: how far above where an older client has a rider, and whether it burns. */
+      const over = () => {
+        const on = heads(all(), protocol)
+        const pile = piles(client, heard, protocol)
+        return stands().filter(e => pile.on.has(e.id) && /gold_block/.test(ctx.shownRaw(on.get(e.id) ?? null) ?? ''))
+          .map(e => [pile.lift(e.id) + (e.metadata?.[flags(protocol)] & 1 ? WORN_SMALL : WORN), Boolean(e.metadata?.[0] & 1)])
+      }
+      const hat = async (what, up, bright) => {
+        const right = () => { const now = over(); return now.length === 1 && Math.abs(now[0][0] - up - HIGHER) < OFF && now[0][1] === bright }
+        if (!await ctx.until(right, 1500)) ctx.problem(`${what}: the client has the block at ${JSON.stringify(over())}, and should have it ${up + HIGHER} up, ${bright ? 'burning' : 'and not burning'}`, lines())
+      }
+      const held = up => `transformation:{translation:[0f,${up}f,0f],scale:[0.6f,0.6f,0.6f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}`
+      await server.order(`summon cow ${x + 1} -60 ${z} {NoAI:1b,Silent:1b,Tags:["seat"],Passengers:[{id:"item_display",Tags:["show"],item:{id:"minecraft:gold_block",count:1},${held(1)}}]}`)
+      await hat('a block over a cow', 1, false)
+      await server.order(`data merge entity ${show} {${held(2)},brightness:{sky:15,block:15}}`)
+      await hat('higher over it, and bright', 2, true)
+      await server.order(`ride ${show} dismount`)
+      if (!await ctx.until(() => !over().length && worn().length === 1, 1500)) ctx.problem(`off the cow: the client has the block at ${JSON.stringify(over())} over it, and shows ${JSON.stringify(worn())}`, lines())
+      await server.order(`ride ${show} mount @e[tag=seat,limit=1]`)
+      await hat('on the cow again', 2, true)
+      await server.order(`kill ${show}`)
+      const left = () => Object.values(client.bot.entities).filter(e => stands().includes(e) || piles(client, heard, protocol).under(e.id) in LIFTS)
+      if (!await ctx.until(() => !left().length, 1500)) ctx.problem(`the block over the cow is gone, and the client still has ${left().map(e => e.name).join(', ')}`, lines())
       return {}
     } finally {
       heard.stop()

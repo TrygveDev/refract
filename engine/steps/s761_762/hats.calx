@@ -19,8 +19,9 @@ pub const ITEM: i32 = 54
 pub const SNOWBALL: i32 = 92
 
 /// How many blocks off its place a thing may be before another way to show it is better: a stand of the wrong size, a picture that faces the player though it shouldn't, and a small thing that spins.
+/// A picture shows its front to those behind it too.
 const OTHER_SIZE: f64 = 0.25
-const FACES: f64 = 0.3
+const FACES: f64 = 0.6
 const SPINS: f64 = 0.8
 /// How much a thing below counts for that, so that of two places as near as each other the one with less below it is taken.
 const A_THING: f64 = 0.002
@@ -87,7 +88,7 @@ pub fn hat(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool) ! Error {
         } else if i < rung.clouds + rung.fangs {
             id = try comes(mut ctx, mut shown, FANGS_TYPE)
         } else if form.is_worn() {
-            id = ctx.store.displays.id()
+            id = ctx.store.displays.hat_id()
             try stand(mut ctx, id, uuid(shown), shown.at)
             shown.pile.push(id)
             line(mut ctx, id, "", true, burns)

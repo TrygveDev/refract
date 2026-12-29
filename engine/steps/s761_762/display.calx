@@ -213,14 +213,17 @@ const SPINS: i32 = 4
 /// The first of our own IDs. A server's count up from 1, and those of what only a plugin shows (Calcite's fake entities,
 /// holograms and cameras) from the lowest number up to -1073741825. `s776_777` has its own from the next one on.
 pub const FIRST_ID: i32 = -536870912
+/// The first and the last of the stands that carry a thing over somebody (`hats`). They are in the air, so step s736_751 leaves them the light of their place.
+pub const HAT_IDS: (i32, i32) = (-402653184, -268435457)
 
 /// The displays of one connection.
 pub struct Displays {
     pub known: Map<i32, Shown>
     /// Those that ride an entity, by its ID.
     pub carried: Map<i32, List<i32>>
-    /// The next ID for what the server doesn't know of.
+    /// The next ID for what the server doesn't know of, and for a stand with a hat.
     pub next: i32
+    pub next_hat: i32
     /// The display the client sees the world from, as a plugin's camera is one.
     pub camera: i32?
     pub heads: Heads
@@ -235,7 +238,7 @@ pub struct Displays {
 
 impl Displays {
     pub fn new() -> Displays {
-        return Displays { known: Map<i32, Shown>(), carried: Map<i32, List<i32>>(), next: FIRST_ID, camera: none, heads: Heads.new(), tiles: Map<i32, (i32, Offset)>() }
+        return Displays { known: Map<i32, Shown>(), carried: Map<i32, List<i32>>(), next: FIRST_ID, next_hat: HAT_IDS.0, camera: none, heads: Heads.new(), tiles: Map<i32, (i32, Offset)>() }
     }
 
     /// Forgets them all: the client has dropped its entities.
@@ -293,6 +296,12 @@ impl Displays {
     pub fn id(mut self) -> i32 {
         self.next += 1
         return self.next - 1
+    }
+
+    pub fn hat_id(mut self) -> i32 {
+        let id = self.next_hat
+        self.next_hat = if id == HAT_IDS.1 { HAT_IDS.0 } else { id + 1 }
+        return id
     }
 }
 
