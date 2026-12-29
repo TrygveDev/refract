@@ -32,7 +32,7 @@ import textures.joined.{Joined, mark_of}
 import textures.looks.{Coats, GUARD, How, Item, LYING, MODEL_BASE, OWN, looks_for, pack_for, packs, states_for}
 import textures.recipe.{recipe}
 import textures.theirs.{Hidden, left_message}
-import types.patch.{MAX_STACK_SIZE}
+import types.patch.{MAX_STACK_SIZE, own_word}
 import types.substitute.{rarity_color}
 import textures.sounds.{newer_for}
 import textures.walks.{Walk}
@@ -2507,7 +2507,8 @@ fn every_item_there_and_back(client: i32) ! Error {
         let wanted = plain[usize.wrap(shown)] + (if looks.how == How.Worn and client < 393 { look.look } else { 0 })
         assert((try item_in(stack, client)) == wanted, "{client}: {item} is sent as {sent}")
         if look.goes_as != none {
-            assert(sent.contains(to_hex(look.title().to_bytes())), "{client}: {item} has no name in {sent}")
+            let name = own_word(look.title(), client) ?? look.title()
+            assert(sent.contains(to_hex(name.to_bytes())), "{client}: {item} has no name in {sent}")
             let (tint, code) = rarity_color(look.rarity(), false)
             assert(sent.contains(hex_text(if client < 393 { code } else { tint })), "{client}: the name of {item} isn't {tint} in {sent}")
         }

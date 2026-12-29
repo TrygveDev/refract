@@ -53,7 +53,7 @@ const NOTE: str = "Refract|whole"
 
 /// A window the server never opens (its numbers end at 100), for the way down of the trip. On the way up the
 /// stack is dropped, which is slot -1. So no step takes it for something in the player's inventory.
-const NOWHERE: i32 = 120
+pub const NOWHERE: i32 = 120
 const DROPPED: i16 = -1
 
 /// How many bytes of stacks a connection keeps before it forgets the ones it hasn't sent for longest, and
