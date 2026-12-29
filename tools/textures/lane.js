@@ -28,7 +28,7 @@ function told (p) {
     coats: coats && { items: coats.items, unders: coats.unders, patterns: coats.patterns, blocks: coats.blocks, models: coats.models },
     chosen: c && {
       missing: c.missing.map(b => b.name),
-      shown: c.shown.map(s => ({ ...name({ block: s.block }), fewer: s.fewer, aimed: s.looks.some(l => !l.carrier.only) })),
+      shown: c.shown.map(s => ({ ...name({ block: s.block }), fewer: s.fewer, aimed: s.looks.some(l => !l.carrier.only || l.carrier.hangs) })),
       left: c.left.map(l => ({ ...name(l), coat: laid.get(l.block) === 'all', some: laid.get(l.block) === 'some', bare: why.get(l.block) })),
       spare: c.spare.map(s => ({ by: s.by })),
       free: c.free.map(s => ({ by: s.by }))

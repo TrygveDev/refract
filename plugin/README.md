@@ -37,7 +37,7 @@ Everyone plays in the same world. If a player's game lacks a block, item or mob,
 For example, a player on 1.8 sees leaf litter as a dead bush without the [resource pack](#newer-textures).
 
 With the pack, players on 1.9 and newer see most newer blocks with their own textures up close.
-On 1.9 to 1.19.3, many of those textures appear only [within 32 blocks](#newer-textures).
+On 1.13 to 1.19.3, many of those textures appear only [within 64 blocks](#newer-textures), and on 1.9 to 1.12.2 within 32.
 On 1.8, the pack covers about 160 of 950 newer blocks.
 
 On 1.14 and newer, every newer item has its own texture. On 1.9 to 1.13.2, [nearly every newer item](../docs/ITEMS.md#with-the-pack-on-19-to-1132) does,
@@ -122,7 +122,8 @@ Refract draws new textures over nearby blocks such as stairs, doors and signs. F
 | Version | How it works |
 |---|---|
 | 1.19.4 to 26.3 | Refract uses displays for the nearest blocks. |
-| 1.9 to 1.19.3 | Invisible armor stands hold the textures within 32 blocks. On 1.12.2, a block that changes direction, such as a copper door opening, briefly flickers. |
+| 1.13 to 1.19.3 | Invisible armor stands hold the textures within 64 blocks. |
+| 1.9 to 1.12.2 | Invisible armor stands hold the textures within 32 blocks. On 1.12.2, a block that changes direction, such as a copper door opening, briefly flickers. |
 | 1.8 | Refract uses one armor stand per face of a full block, up to 256 stands. A wall of planks, concrete, bricks or logs looks right up to about nine blocks away. |
 
 On 1.16.5 and older, the pack also hides clouds that would appear [just above sea level](#true-heights) as white boxes on beaches.
@@ -201,8 +202,8 @@ The game saves the download. The textures take up to 8 MB. The sounds add the fo
 | Version | Sounds |
 |---|---:|
 | 1.8 to 1.12.2 | 12 to 13 MB |
-| 1.13 to 1.15.2 | 10 to 11 MB |
-| 1.16 to 1.18.2 | 9 MB |
+| 1.13 to 1.16.5 | 11 to 12 MB |
+| 1.17 to 1.18.2 | 9 to 10 MB |
 | 1.19 to 1.20.2 | 8 MB |
 | 1.20.3 to 1.21.10 | 6 to 8 MB |
 | 1.21.11 to 26.1.2 | 5 to 6 MB |
@@ -211,7 +212,7 @@ The game saves the download. The textures take up to 8 MB. The sounds add the fo
 At 10 Mbit/s, 13 MB takes ten seconds. To save bandwidth, set `newer_sounds = false` in [settings](#settings). Players keep the textures.
 
 Your server downloads that much once per version and serves the packs itself. It keeps a file of 2 to 17 MB per version in
-`plugins/refract/files/textures/sounds`, about 280 MB for all versions. Calcite keeps an extra copy of each while running.
+`plugins/refract/files/textures/sounds`, about 290 MB for all versions. Calcite keeps an extra copy of each while running.
 After an update that changes the sounds, the server rebuilds these files at startup without waiting for players.
 
 - **Your own footsteps and blocks.** Your game still plays the older sounds when you walk, dig, break or place blocks.

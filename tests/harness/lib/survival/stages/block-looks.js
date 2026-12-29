@@ -6,7 +6,7 @@ import { shownOn, stateText } from '../../../../../tools/textures/shown.js'
 import { below } from '../../../../../tools/textures/mappings.js'
 import { loadVersion } from '../../versions.js'
 import { at, spot } from '../context.js'
-import { EYES, farthest } from './block-displays.js'
+import { CLOSE, EYES, farthest, most } from './block-displays.js'
 import { held } from './one-click.js'
 
 const NEWEST = 779
@@ -62,14 +62,26 @@ export default {
     for (const { state, pos } of all) server.backend.command(`setblock ${spot(pos)} minecraft:${stateText(state)} strict`)
     const eye = [x0 + wide + 0.5, y + 1 + EYES, z0 + 2 * Math.floor((last - z0) / 4) + 0.5]
     await server.order(`tp ${ctx.username} ${eye[0]} ${y + 1} ${eye[2]}`)
-    // Some have displays over them too, for who is near, and as long as those are there the client has another state under them. All of the field together takes fewer displays than a client gets.
-    const covered = new Map(coats.flatMap(c => c.states.map((models, i) => [c.first + i, { models, under: c.under[i], far: farthest(protocol, c.near[i]) }])).filter(([, c]) => c.models.length && c.under))
-    /** The states of 26.4 that are right for one of the field. At the edge of what is near there are two. */
+    // Some have displays over them too, for who is near, and as long as those are there the client has another state under them.
+    const covered = new Map(coats.flatMap(c => c.states.map((models, i) => [c.first + i, { models, under: c.under[i], small: c.near[i], far: farthest(protocol, c.near[i]) }])).filter(([, c]) => c.models.length))
+    const awayFrom = pos => Math.hypot(pos.x + 0.5 - eye[0], pos.y + 0.5 - eye[1], pos.z + 0.5 - eye[2])
+    // The field can take more displays than a client gets, and then the nearest have theirs. Not every model of a block shows from everywhere, so it is at least up to here.
+    let [left, enough] = [most(protocol), Infinity]
+    for (const { state, pos } of all.filter(one => covered.has(one.state)).sort((a, b) => awayFrom(a.pos) - awayFrom(b.pos))) {
+      if (awayFrom(pos) > covered.get(state).far) continue
+      left -= covered.get(state).models.length
+      if (left < 0) {
+        enough = awayFrom(pos)
+        break
+      }
+    }
+    /** The states of 26.4 that are right for one of the field. At the edge of what is near there are two, and beyond the nearest. */
     const rightFor = ({ state, shown, pos }) => {
       const over = covered.get(state)
-      if (!over) return [shown]
-      const away = Math.hypot(pos.x + 0.5 - eye[0], pos.y + 0.5 - eye[1], pos.z + 0.5 - eye[2]) - over.far
-      return [...away < 1 ? [over.under] : [], ...away > -1 ? [shown] : []]
+      if (!over?.under) return [shown]
+      const away = awayFrom(pos)
+      const sure = Math.min(over.far, enough, over.small && enough < Infinity ? CLOSE : Infinity)
+      return [...away < over.far + 1 ? [over.under] : [], ...away > sure - 1 ? [shown] : []]
     }
     const isRight = one => rightFor(one).some(id => shows(one.pos, id))
     await ctx.until(() => all.every(({ pos }) => client.block(pos) && !client.block(pos).air), 20000)

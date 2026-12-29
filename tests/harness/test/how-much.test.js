@@ -82,6 +82,7 @@ test('what differs is told in the row of the newest version it goes for', () => 
   assert.equal(wordsFor(facts, ['1.21', '1.21.1']), 'b is so')
   assert.equal(wordsFor(facts, ['1.21', '1.21.1', '1.21.2', '1.21.3']), 'b is so (up to 1.21.1)')
   assert.equal(wordsFor(facts, ['1.8']), '')
+  assert.equal(wordsFor(facts, ['1.21.1', '26.3']), 'a is so (1.21.5 to 26.3). B is so (up to 1.21.1)')
   const wrong = change => () => whatDiffers([{ up_to: '1.21.1', what: 'b is so', how: 'measured', ...change }])
   assert.throws(wrong({ up_to: '1.21.99' }), /no version/)
   assert.throws(wrong({ from: '26.3' }), /newer than/)
@@ -143,6 +144,7 @@ test('a family has the numbers of its lowest version, and passes only when every
   assert.equal(row('26.4 to 26.4.1').use.count, row('26.4 to 26.4.1').use.of)
   const line = name => shortTable(rows, none).split('\n').find(l => l.startsWith(`| ${name} |`))
   assert.match(line('26.4 to 26.4.1'), /\| Nothing \|$/)
+  assert.match(shortTable(rows.map(r => ({ ...r, words: '' })), none), /\| 26\.1 to 26\.3 \| .*\| None listed here \|/)
   assert.match(line('26.1 to 26.3'), /\| A is so\. \|$/)
   assert.match(line('1.14 to 1.16.5'), /\| C is so\. A is so\. \|$/)
   assert.match(line('1.8 to 1.8.9'), /\| C is so\. \|$/)
@@ -233,9 +235,9 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   }
   // Red here is as in the test above: look what changed, and if one of these is nearer now, this list and the pages get shorter by it.
   const same = (ids, gone, part) => { for (const id of ids) assert.deepEqual(on(id), { gone: gone.toSorted(), part: part.toSorted() }, `protocol ${id}`) }
-  const forms = ['icicle', 'ice_crystal', 'straw_bed', ...SHELVES, ...STATUES]
+  const forms = ['icicle', 'ice_crystal', 'straw_bed', 'shelf_mushroom', ...SHELVES, ...STATUES]
   same([777], ['icicle', 'ice_crystal'], [])
-  same([773, 774, 775, 776], ['icicle', 'ice_crystal', 'straw_bed'], ['red_shrub'])
+  same([773, 774, 775, 776], ['icicle', 'ice_crystal', 'straw_bed', 'shelf_mushroom'], ['red_shrub'])
   same([771, 772], forms, ['red_shrub'])
   same([770], [...forms, 'dried_ghast'], ['red_shrub'])
   const plants = ['red_shrub', 'bush', 'cactus_flower', 'short_dry_grass', 'tall_dry_grass', 'leaf_litter', 'firefly_bush']
@@ -265,9 +267,9 @@ test('a block stays missing as long as its game has one that is nearer and could
   missing(765, 'heavy_core') // a skull has its form, and a display would hide it, though it shows no cracks
   missing(769, 'wildflowers') // and pink petals would lie under a display of them
   missing(764, 'straw_bed') // four layers of snow are as low as its foot, and nothing has to be further off for that
-  // Nobody bumps into what a shelf mushroom goes as, and they would into a real one. No block has its form, but one that stops a player would be nearer.
+  // Nobody bumps into what a shelf mushroom goes as without the pack, and they would into a real one. No block has its form, but one that stops a player is nearer, as with it.
   assert.ok(none.get(776).has('shelf_mushroom'))
-  missing(776, 'shelf_mushroom')
+  assert.deepEqual([true, false].map(pack => allItCan(776, ['shelf_mushroom'], pack).size), [1, 0])
   assert.deepEqual(['body', 'outline', 'both', 'of'].map(k => allItCan(763, ['pink_petals']).get('pink_petals')[k]), [0, 8, 0, 16])
 })
 
@@ -287,7 +289,7 @@ test('what players meet as itself can\'t be lent, unless its game has it twice',
 test('the list says what left the count of each version, and why', () => {
   const text = listOf(except).join('\n')
   const row = rowsOf(text, ['Version', 'Blocks not counted']).find(r => r.Version === '1.19.4')
-  assert.deepEqual([row['Blocks not counted'], row['Blocks counted by a part']], ['25', '14'])
+  assert.deepEqual([row['Blocks not counted'], row['Blocks counted by a part']], ['26', '14'])
   // Each name is there with a reason, and for just the versions it goes for.
   const rows = rowsOf(text, ['Blocks', 'Versions', 'Not counted', 'Why'])
   assert.ok(rows.length >= 5)
