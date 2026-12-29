@@ -79,6 +79,8 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
   --slot <n>            picks the ports, default 100`
 
 const NAME = 'RefractReal'
+/** How many ms a join may stand still, with not a byte from the game, before the mouse moves. */
+const STANDS_STILL = 5000
 
 const minorOf = (version) => {
   const [major, minor] = version.split('.').map(Number)
@@ -258,6 +260,14 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       fs.appendFileSync(path.join(out, 'join-that-hangs.txt'), `${new Date().toISOString()}: not in. What each thread does stands in client.log, from line ${client.lines.length + 1}.\n${told.join('\n') || 'The game has not come to the door.'}\n`)
       await client.threads()
     }
+    // Not before the join has stood still for a while, and with a line each time, so that one can count how often it does (client.js).
+    let moved = 0
+    const moveOn = (at) => {
+      if (Date.now() - moved < STANDS_STILL || !gate.silent(at, STANDS_STILL) || !client.moveOn()) return
+      moved = Date.now()
+      report.stoodStill = (report.stoodStill ?? 0) + 1
+      log(`a join stood still for ${STANDS_STILL / 1000} s ${kind === 'calcite' ? 'with Refract' : 'on Mojang\'s own server'}, so the mouse moves: number ${report.stoodStill} of this visit`)
+    }
     const gaveUp = () => client.lines.slice(since.client).find(l => REFUSED.test(l)) ?? server.lines.slice(since.server).find(l => left.test(l))
     while (!server.lines.some(l => joined.test(l))) {
       if (!client.alive() && !starting) throw new Error('the client ended before it joined')
@@ -266,6 +276,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
         await stuck(began)
         throw new Error('the client did not join within 5 minutes')
       }
+      moveOn(began)
       await sleep(200)
     }
     if (pack) {
@@ -369,11 +380,11 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
         await player.clickAt(fromMiddle(display, [-104, half - 42]))
         for (let waited = 0; waited < 4000 && !taken(); waited += 100) await sleep(100)
       }
-      if (!await within(5000, () => server.lines.slice(since.server).some(l => joined.test(l))) && client.moveOn()) log('not in after 5 s, so the mouse moves: this game may wait for that')
+      const watch = setInterval(() => moveOn(clicks), 500)
       await server.waitFor(joined, 60000, since.server).catch(async e => {
         await stuck(clicks)
         throw e
-      })
+      }).finally(() => clearInterval(watch))
       heard?.()
       if (questions && !usesList) await reply()
       await hears()

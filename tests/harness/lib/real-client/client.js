@@ -160,7 +160,6 @@ export function startClient (installed, { display, dir, logFile, name, server, a
         await press(1, 80)
         await sleep(1500)
       }
-      this.moveOn()
     },
     /** Moves the mouse a little, for a game that may wait for that. Says whether it is one. */
     moveOn () {

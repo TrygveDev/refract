@@ -386,6 +386,13 @@ test('the gate holds the client until it opens, then passes bytes both ways', as
   assert.match(first, /^\d{4}-\d\d-\d\dT[\d:.]+Z: 5 bytes from the game, which is gone/)
   assert.match(later, /: 5 bytes from the game, which is there, and 6 from the server, which is there$/)
   assert.deepEqual(gate.told(Date.now() + 1000), [])
+  // One that stands at the open door without a word, until it says one.
+  assert.equal(gate.silent(0, 0), false)
+  const third = net.connect({ port: gate.port, host: '127.0.0.1' })
+  await until(() => gate.silent(0, 50))
+  assert.equal(gate.silent(0, 60000), false)
+  third.write('hello')
+  await until(() => !gate.silent(0, 50))
 })
 
 test('a game that reads slowly gets a pack to its last byte, though the server has hung up', async (t) => {

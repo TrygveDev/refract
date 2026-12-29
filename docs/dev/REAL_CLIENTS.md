@@ -307,6 +307,9 @@ The session folders are `refract` and, for Mojang's own server, `control`.
 | `windows.txt` | Only after a failure: the windows on the display |
 | `join-that-hangs.txt` | Only when a player never got in: how many bytes came from the game and from the server on each connection. `client.log` then has what each thread of the game was doing |
 
+On Linux, 1.13 to 1.13.2 can stand still at a join until the mouse moves, on Mojang's own server too. After 5 seconds without a byte from the
+game the harness moves it. The job's log then has a line with `a join stood still`, and `stoodStill` in `report.json` counts them.
+
 With `pack`, the check `pack: ...` in `report.json` says how many questions there were and how many
 milliseconds after each yes the game had loaded the pack (`loadedMs`). The scene starts after that.
 
