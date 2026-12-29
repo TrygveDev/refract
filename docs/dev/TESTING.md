@@ -1690,6 +1690,10 @@ for the same with the pack on 1.9 to 1.13.2: a dye, a pattern, a flower, a torch
 fails when the player is told of another. `arm-of-the-other-hand.json` films both arms in Mojang's own game: a lantern, a candle, a shelf mushroom, an axe
 and honeycomb on copper, each with a torch in the other hand and without. The torch's arm moves first and the right one behind it. A game starts no swing in the first 0.15 seconds of another, so the stage also fails when the player is told of one before that is over.
 
+A game can also know a block and think that it can't go where it is clicked. Then it tells the server of the click, plays nothing and leaves the arm still (`BlockItem.place`, 1.13.2 to 1.21.4 jars), and up to 1.12.2 it doesn't even
+tell. Pale moss is wool to 1.13 to 1.21.1, where no flower grows, so a flower on it came without a sound and without a swing. The game sends its swing right behind a click that did something, so the module waits two ticks for that and
+then has the client hear the block and move the arm. The stage `other-hand` has a flower on pale moss, and `a-flower-the-game-doubts.json` is for Mojang's own game.
+
 Up to 1.19.2 a sound that goes with a mob is put where the mob is, and what a mob is heard doing by a number of the server's needs the recordings (`engine/voices.calx`). The check gives every client each of the 2,049 sounds with a copper golem
 and fails unless it hears what it does for that sound at a place, with the pack and without. It has fangs snap, a sniffer dig, an armadillo peek and a totem save somebody (`tests/harness/lib/mob-voices.js`). What goes by the clock is
 tested in the engine (`voices`, `voices_test`), since the translator has none, and `tests/harness/scenes/mobs-heard.json` with `pack=sounds` has a copper golem turn its head, a warden's heart beat, a phantom flap, a breeze whirl, fangs snap and a totem save the player in Mojang's own game. A golem that is
