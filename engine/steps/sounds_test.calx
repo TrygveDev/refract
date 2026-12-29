@@ -224,9 +224,9 @@ fn learns_songs(one: mut Rig, newer: str) -> List<String> ! Error {
 @test
 fn a_jukebox_plays_the_recording_to_who_has_the_pack() ! Error {
     // Each with a disc its game doesn't have and its pack does.
-    for (client, disc) in [(761, "creator_music_box"), (763, "creator_music_box"), (764, "creator_music_box"), (766, "creator_music_box"), (767, "lava_chicken"), (770, "lava_chicken"), (776, "flurry"), (777, "flurry")] {
+    for (client, disc) in [(47, "lava_chicken"), (107, "lava_chicken"), (340, "lava_chicken"), (404, "lava_chicken"), (754, "lava_chicken"), (760, "lava_chicken"), (761, "creator_music_box"), (763, "creator_music_box"), (764, "creator_music_box"), (766, "creator_music_box"), (767, "lava_chicken"), (770, "lava_chicken"), (776, "flurry"), (777, "flurry")] {
         for action in [LOADED, DECLINED] {
-            var one = rig(client)
+            var one = rig(client, text: "newer_textures_1_8 = true")
             let songs = try learns_songs(mut one, disc)
             // The server's own keep their numbers, and nobody knows yet who gets the pack.
             assert(client < 767 or songs == ["minecraft:cat", "minecraft:{disc}", "refract:song_1"], "{client}: {songs}")
@@ -246,7 +246,7 @@ fn a_jukebox_plays_the_recording_to_who_has_the_pack() ! Error {
                     assert(got.len() == 1usize and body.ends_with("000000{to_hex([if ours { 2u8 } else { song }])}00"), "{client}: {body}")
                 } else {
                     // Its own disc, or the recording by its name.
-                    assert((first == "sound_effect") == ours, "{client}: {first}")
+                    assert((first == if client < 761 { "named_sound_effect" } else { "sound_effect" }) == ours, "{client}: {first}")
                     assert(body.contains(to_hex("refract:music_disc.{disc}".to_bytes())) == ours, "{client}: {body}")
                 }
             }

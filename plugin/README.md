@@ -201,18 +201,18 @@ The game saves the download. The textures take up to 8 MB. The sounds add the fo
 
 | Version | Sounds |
 |---|---:|
-| 1.8 | 14 MB |
-| 1.9 to 1.12.2 | 15 to 16 MB |
-| 1.13 to 1.16.5 | 11 to 14 MB |
-| 1.17 to 1.18.2 | 9 to 10 MB |
-| 1.19 to 1.20.2 | 8 MB |
+| 1.8 | 15 MB |
+| 1.9 to 1.12.2 | 16 to 17 MB |
+| 1.13 to 1.16.5 | 12 to 15 MB |
+| 1.17 to 1.18.2 | 11 to 12 MB |
+| 1.19 to 1.20.2 | 9 MB |
 | 1.20.3 to 1.21.10 | 6 to 8 MB |
 | 1.21.11 to 26.1.2 | 5 to 6 MB |
 | 26.2 and 26.3 | 2 MB |
 
-At 10 Mbit/s, 13 MB takes ten seconds and 16 MB takes 13. To save bandwidth, set `newer_sounds = false` in [settings](#settings). Players keep the textures.
+At 10 Mbit/s, 13 MB takes ten seconds and 17 MB takes 14. To save bandwidth, set `newer_sounds = false` in [settings](#settings). Players keep the textures.
 
-Your server downloads that much once per version and serves the packs itself. It keeps a file of 2 to 24 MB per version in
+Your server downloads that much once per version and serves the packs itself. It keeps a file of 2 to 25 MB per version in
 `plugins/refract/files/textures/sounds`, about 400 MB for all versions. Calcite keeps an extra copy of each while running.
 After an update that changes the sounds, the server rebuilds these files at startup without waiting for players.
 
@@ -222,11 +222,12 @@ After an update that changes the sounds, the server rebuilds these files at star
   Half a minute after you join, your game downloads them while you play, 4 to 11 MB, once. You see a small message in the corner.
   The server sends them to one player at a time, and not while someone else is joining. To remember who has them,
   it keeps an empty file per player, named by UUID, in `plugins/refract/discs`. If you delete that folder, those games download the discs again.
-- **Music discs on 1.20.2 and older.** Some newer discs play older tracks. On 1.18.2 and older, all newer discs do.
-  Including those tracks would add up to 19 MB, and these games cannot download them while you play.
+- **Music discs on 1.20.2 and older.** Lava Chicken plays its own song. Some other newer discs play older tracks. On 1.18.2 and older, all of them do.
+  Including those tracks would add up to 18 MB, and these games cannot download them while you play.
+  On 1.8 to 1.9.2, Lava Chicken plays on for up to a second after you take it out, and other music near you stops with it.
 - **[Minecraft 1.8](#newer-textures-on-18).** The pack you enable in chat includes sounds. The file you install yourself does not.
 - **[Your own pack](#a-resource-pack-of-your-own) or another plugin's pack.** On 1.20.2 and older the server combines it with Refract's pack.
-  The sounds fit in all versions if your pack is up to 13 MB, in 7 of the 18 downloads at 25 MB, and in none at 42 MB or more.
+  The sounds fit in all versions if your pack is up to 12 MB, in 7 of the 18 downloads at 25 MB, and in none at 41 MB or more.
   If some versions go without them, the server log says which ones and what you can do.
 
 [Look up each sound](../docs/SOUNDS.md) to see which versions have it and which need the pack.
@@ -418,7 +419,7 @@ If you misspell a key or use the wrong type of value, Refract warns you at start
 | Key | Default | What it does |
 |---|---|---|
 | `newer_textures` | `true` | Offers older games the [resource pack](#newer-textures) for newer blocks and items. |
-| `newer_sounds` | `true` | Adds [newer sounds](#newer-sounds) to the pack. Each player downloads up to 16 MB extra once, and up to 11 MB of music discs while they play on 1.20.3 to 1.21.5. Requires `newer_textures`. |
+| `newer_sounds` | `true` | Adds [newer sounds](#newer-sounds) to the pack. Each player downloads up to 17 MB extra once, and up to 11 MB of music discs while they play on 1.20.3 to 1.21.5. Requires `newer_textures`. |
 | `newer_textures_displays` | `1024` | Limits block displays per player on 1.19.4 to 26.3. Choose 0 to 1024. Games on 1.9 to 1.19.3 use half as many armor stands, and 1.8 uses a quarter. At 0 these blocks look like older ones. This can [save up to 0.1 ms per tick per player](#newer-textures) on 1.9 to 1.12.2. |
 | `newer_mobs` | `32` | Limits [new mob models](#newer-mobs) per player on 1.19.4 to 26.3. Choose 0 to 256. Games on 1.9 to 1.19.3 get half as many. Beyond the limit, or for all of them at 0, players see similar older mobs. |
 | `smooth_displays` | `64` | Limits how many nearby displays may slide, turn or grow smoothly at once per player on 1.9 to 1.19.3. Displays are the blocks, items and text that plugins and commands put up. Choose 0 to 128. Beyond the limit they jump to where they end up. At 0 all of them do, as in earlier releases. For a player who sees 64 on the move, a tick takes 0.05 to 0.55 ms longer. It costs nothing while they stand still. |

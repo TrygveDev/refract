@@ -33,6 +33,8 @@ const SMALL_FROM = 107
 const FILLED = 8e6
 /** The first protocol whose game holds several packs of a server's, and can fetch one while its player goes on playing. The music discs that find no room come in a pack of their own there. */
 const APART = 765
+/** What comes along whatever else does, for a game that holds one pack: the newer song most players know, 1.4 MB. The other newer discs would be up to 18 MB more, before anybody is in the world. */
+const ALWAYS = ['music_disc.lava_chicken']
 /** A longer recording is fetched in parts of so many bytes, as engine/textures/sounds.calx has it. */
 const PART = 262144
 
@@ -160,6 +162,7 @@ export async function soundPacks (clients = CLIENTS) {
       return known === null || !entriesOf(games[i], known).length
     }))
     const there = choose(newest, own, lacked, worthOf, protocols[0] < SMALL_FROM ? 0 : SMALL)
+    if (protocols[0] < APART) for (const sound of ALWAYS) for (const { file } of entriesOf(newest, sound)) there.add(file)
     const heard = file => there.has(file) || own.has(newest.files.get(file).hash)
     const sounds = lacked.filter(sound => entriesOf(newest, sound).some(e => heard(e.file)))
     const later = protocols[0] < APART ? [] : lacked.filter(sound => sound.startsWith('music_disc.') && !sounds.includes(sound))

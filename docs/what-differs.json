@@ -98,7 +98,7 @@
   {"up_to": "1.18.2", "from": "1.13", "what": "with the pack, water disappears around submerged copper golem statues and a few other newer blocks", "how": "measured"},
   {"up_to": "1.18.2", "from": "1.12", "what": "in a chest boat, the inventory key opens your own inventory. To open the chest, get out, hold sneak and click the boat", "how": "measured"},
   {"up_to": "1.18.2", "what": "without the pack, the chest in a boat looks three fifths as wide as it should", "how": "measured"},
-  {"up_to": "1.18.2", "what": "newer music discs play an old one, even with the pack", "how": "measured"},
+  {"up_to": "1.18.2", "what": "newer music discs other than Lava Chicken play an old one, even with the pack", "how": "measured"},
   {"up_to": "1.18.2", "from": "1.14", "what": "with the pack, you do not see yourself blow a goat horn while you carry a shield in your other hand. Most of these versions put the shield up instead", "how": "its own game"},
   {"up_to": "1.18.2", "from": "1.14", "what": "with the pack, a goat horn in your hotbar goes to your empty other hand for a moment when you shift-click it in your inventory. Through 1.16.5 bundles do too", "how": "read in code"},
   {"up_to": "1.18.2", "from": "1.14", "what": "without the pack, you cannot see the animation for blowing a goat horn", "how": "read in code"},
