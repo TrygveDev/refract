@@ -287,9 +287,9 @@ fn the_host_comes_back_for_what_is_on_its_way() {
 fn only_the_nearest_go_there_in_steps_when_there_are_very_many() {
     var t = translator()
     t.clock(100)
-    // Ninety, each a block higher than the one before, and the player at the lowest.
+    // Ninety, each half a block higher than the one before, and the player at the lowest.
     for i in 0..90 {
-        _ = down(mut t, "spawn_entity", spawned(1000 + i, "11".repeat(16usize), "08", 70.0 + f64(i)))
+        _ = down(mut t, "spawn_entity", spawned(1000 + i, "11".repeat(16usize), "08", 70.0 + f64(i) / 2.0))
         _ = down(mut t, "entity_metadata", data_of(1000 + i, "160e{varint(1)}"))
     }
     var feet = Writer.new()

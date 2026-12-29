@@ -82,6 +82,9 @@ const RANKED_EVERY: i64 = 20
 /// A stand takes so many ticks to a new place by itself, and something that is to go farther than so many blocks is there at once.
 const MOST_BY_ITSELF: i32 = 3
 const FARTHEST: f64 = 64.0
+/// How far off a display of `view_range` 1 is seen (`Display.shouldRenderAtSqrDistance`, 26.4.1 jar), and how far the player goes, squared, until it is asked again which are too far away.
+const SEEN_FROM: f64 = 64.0
+const A_STEP: f64 = 1.0
 
 /// What entity type `kind` displays, if anything.
 pub fn displayed(kind: i32) -> Kind? {
@@ -92,6 +95,36 @@ pub fn displayed(kind: i32) -> Kind? {
         INTERACTION => some(Kind.Area),
         _ => none,
     }
+}
+
+// Whether `shown` is too far away to be seen. An older game would show it for as long as it has it, from 64 blocks to 256 away. Of one that rides nobody says where it is.
+fn is_far(ctx: Ctx<Store>, shown: Shown) -> bool {
+    if not ctx.store.displays.sees or shown.kind == Kind.Area or not ctx.store.displays.rests(shown) { return false }
+    let most = SEEN_FROM * f64(shown.view_range)
+    return away(ctx.store.displays.eye, shown.at) >= most * most
+}
+
+/// The player is at `eye` now, or nobody knows where.
+pub fn sees_from(ctx: mut Ctx<Store>, eye: Vec3?) ! Error {
+    let sees = eye != none
+    let there = eye ?? ctx.store.displays.eye
+    ctx.store.displays.eye = there
+    if sees == ctx.store.displays.sees and (not sees or away(there, ctx.store.displays.asked) < A_STEP) { return }
+    ctx.store.displays.sees = sees
+    ctx.store.displays.asked = there
+    var others = List<i32>()
+    for (id, shown) in ctx.store.displays.known { if is_far(ctx, shown) != shown.far { others.push(id) } }
+    for id in others {
+        var shown = ctx.store.displays.known.remove(id) else continue
+        try show(mut ctx, id, mut shown, false)
+        ctx.store.displays.known.insert(id, shown)
+    }
+}
+
+/// `set_passengers`: whether the player rides `vehicle`, which may go by itself.
+pub fn sits(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) ! Error {
+    if riders.contains(ctx.store.displays.player) { ctx.store.displays.seat = some(vehicle) } else if ctx.store.displays.seat == some(vehicle) { ctx.store.displays.seat = none } else { return }
+    try sees_from(mut ctx, none)
 }
 
 /// `spawn_entity` of a display, read up to and with its type.
@@ -383,6 +416,8 @@ fn settle(ctx: mut Ctx<Store>, entity: i32, shown: own Shown, moved: bool, depth
 
 /// `camera`: from now on the client sees the world from `entity`, which may be a display.
 pub fn camera(ctx: mut Ctx<Store>, entity: i32) ! Error {
+    // The player's own place says nothing while they see the world from something else. They tell it again when they are back.
+    try sees_from(mut ctx, none)
     let before = ctx.store.displays.camera
     ctx.store.displays.camera = if ctx.store.displays.has(entity) { some(entity) } else { none }
     for id in [before, some(entity)] {
@@ -482,6 +517,7 @@ pub fn remove(ctx: mut Ctx<Store>, entity: i32) -> List<i32> ! Error {
 // another than before.
 fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Error {
     if shown.vehicle != none { shown.stood = none }
+    shown.far = is_far(ctx, shown)
     if shown.kind == Kind.Area {
         let seat = shown.seat()
         _ = go(mut ctx, entity, mut shown, seat, NORTH)

@@ -5,6 +5,7 @@
 module steps.s761_762.serverbound
 
 import step.{Ctx, Handler}
+import steps.s761_762.displays.{sees_from}
 import steps.s761_762.store.{Store}
 import types.v120
 import types.window.{NOWHERE, NO_STATE}
@@ -145,7 +146,20 @@ pub struct Walk {}
 impl Handler<Store> for Walk {
     fn run(ctx: mut Ctx<Store>) ! Error {
         if ctx.store.click > 0 { ctx.store.click -= 1 }
-        ctx.store.displays.eye = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+        let at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+        // Who rides says where they are by what they steer, if they do.
+        if ctx.store.displays.seat == none { try sees_from(mut ctx, some(at)) }
+        ctx.pass()
+    }
+}
+
+/// `vehicle_move`: where the player steers what they ride.
+pub struct Steer {}
+
+impl Handler<Store> for Steer {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+        try sees_from(mut ctx, some(at))
         ctx.pass()
     }
 }

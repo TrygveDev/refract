@@ -8,7 +8,7 @@ import std.bytes.{base64}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through, WAKE}
 import steps.s761_762.captions.{CLOUDS}
-import steps.s761_762.displays.{board, camera, displayed, go_on, metadata, remove, spawn, step_by, teleport, turned_over}
+import steps.s761_762.displays.{board, camera, displayed, go_on, metadata, remove, sits, spawn, step_by, teleport, turned_over}
 import steps.s761_762.names.{DROWN, FIRE, FREEZE, SWEET_BERRY_BUSH, THORNS}
 import steps.s761_762.store.{BOAT_WOOD, FALLING_BLOCK, KIND_BOAT, KIND_HORSE, KIND_SNIFFER, Store, kind_of, old_menu, old_wood}
 import types.changed.{pass_records}
@@ -444,6 +444,7 @@ impl Handler<Store> for Passengers {
         for _ in 0usize..n {
             on.push(try ctx.r.varint())
         }
+        try sits(mut ctx, vehicle, on)
         if not (try board(mut ctx, vehicle, on)) {
             ctx.pass()
         }
