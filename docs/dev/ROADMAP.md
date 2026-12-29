@@ -190,7 +190,7 @@ packets. What is left:
   another shape, and it would look like that other block.
 - **Most newer blocks that act otherwise have a shape no older game has.** On 1.13.2 241 blocks act otherwise with the pack, and for only 35 of them that game has a state of the very same shape for each of theirs. None of those can be lent (*measured* by `tools/blocks/shapes.bin`):
   - Flowers, mushrooms, grass, crops and vines would have to be real ones, as there is no state of them to spare, and a real one is seen.
-  - Mud is as high as soul sand, which slows down, and as eight layers of snow, which sound like snow. A decorated pot is a dragon egg, which sparkles at each click. A heavy core is a skull, which the game draws by code.
+  - Mud is as high as soul sand, which slows down, and as eight layers of snow, which sound like snow. A decorated pot is a cactus, which is a pixel lower and sounds like wool under your feet. A heavy core is a skull, which the game draws by code.
     From 1.19.4 to 1.20.4 a display lies over that skull with the pack. Older games have armor stands for that, and nobody has tried a skull under one: there it is a cactus with the core's look. A stonecutter is a bed, which one bounces on.
     Powder snow is a cobweb or a vine: one holds the player, the other is climbed. A chain that lies is an end rod, which shines and sparkles.
 - **Some blocks vanish without a sound for who breaks them**, where the server is through at the first hit and the older game isn't: hanging pale moss on 1.21.2 and 1.21.3, vines of the Nether and of caves up to 1.15.2, and what grows under water up to 1.12.2.
@@ -199,7 +199,9 @@ packets. What is left:
   to 1.9, and 1.8 last. Still missing from 1.19.3 down, newest first, and what each would take:
   - Golden dandelions, heavy cores, sulfur spikes and pale moss have a real block of their form there, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an item frame or an armor stand for each one near by. From 1.18.2 down so do mud and some ages
     of carrots, potatoes and nether wart, and from 1.16.5 down a moss carpet.
-  - A decorated pot could be a cactus, up to 1.19.2 a shelf mushroom a lightning rod, a pale moss block on 1.15 to 1.18.2 leaves, and a pale oak sapling up to 1.15.2 another sapling. All of these have states to spare.
+  - A shelf mushroom up to 1.19.2 has nothing left to go on. Newer trapdoors have every state of a trapdoor there. A lightning rod has four dry states to spare that lie, and a mushroom eight looks. It also reaches through its
+    whole place, where most of a mushroom's is empty (*counted*, 1.17 to 1.19.2).
+  - A pale oak sapling up to 1.15.2 would need a state of another sapling. Six are to spare, for seven newer plants (*counted*).
   - A brush could be a shield with another look, as goat horns and bundles are since. But a shield goes up wherever you click, and slows the player down, where a brush does nothing in the air. *Not tried.*
   - What is put down once could be a sapling at the click, as from 1.19.4 on.
   - A chorus plant in 2 of its 64 states up to 1.16.1, and a vine on all five sides up to 1.15.2, are states that are lent to others.
