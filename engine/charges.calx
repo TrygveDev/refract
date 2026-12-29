@@ -157,6 +157,8 @@ struct Charge {
 /// The wind charges of one connection.
 pub struct Flights {
     charges: SortedMap<i32, Charge>
+    /// Whether there are any. To read that costs nothing, and it is asked for every packet.
+    pub aloft: bool = false
     /// The number of its first model, if the client has a pack with them, and how it is told which.
     model: i32? = none
     how: How = How.Swap
@@ -170,10 +172,13 @@ pub struct Flights {
 impl Flights {
     pub fn new() -> Flights { return Flights { charges: SortedMap<i32, Charge>(), next: CHARGE_IDS.0 } }
 
-    pub fn is_empty(self) -> bool { return self.charges.is_empty() }
+    pub fn is_empty(self) -> bool { return not self.aloft }
 
     /// The server sends everything anew.
-    pub fn clear(mut self) { self.charges.clear() }
+    pub fn clear(mut self) {
+        self.charges.clear()
+        self.aloft = false
+    }
 
     // The number of the first of four.
     fn next_ones(mut self) -> i32 {
@@ -219,15 +224,17 @@ impl Charges {
 
     /// Whether `follow` has to see packet `id` now.
     pub fn watches(self, f: Flights, id: i32) -> bool {
-        if id == self.spawn { return f.model != none or not f.is_empty() }
-        return not f.is_empty() and (id == self.speed or id == self.removed or id == self.login or id == self.respawn or (self.stands and id == self.metadata) or self.moves.has_or_turns(id))
+        if id == self.spawn { return f.model != none or f.aloft }
+        return f.aloft and (id == self.speed or id == self.removed or id == self.login or id == self.respawn or (self.stands and id == self.metadata) or self.moves.has_or_turns(id))
     }
 
     /// Looks at the server's packet `id`, and puts what the client gets behind it into `behind`. Gives what it gets in its place, if that is another one. One that can't be read is
     /// reported by the step that reads it.
     pub fn follow(self, f: mut Flights, id: i32, body: List<u8>, behind: mut List<Drawn>) -> List<u8>? {
         var r = Reader.new(body.copy())
-        return match self.read(mut f, id, mut r, mut behind) { ok(instead) => instead, err(_) => none }
+        let instead = match self.read(mut f, id, mut r, mut behind) { ok(it) => it, err(_) => none }
+        f.aloft = not f.charges.is_empty()
+        return instead
     }
 
     fn read(self, f: mut Flights, id: i32, r: mut Reader, out: mut List<Drawn>) -> List<u8>? ! Error {
