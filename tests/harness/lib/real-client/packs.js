@@ -186,10 +186,11 @@ export function afterFailures (packs, breaks) {
 /**
  * What `version` ought to do in such a run: how many questions come before the player is in the
  * world and how many after, how many packs the game then loads without a question, how many of
- * the packs on the game's port it fetches, with `own` how often it asks for the server's, with `copy` whether that is a copy, with `packs` which of them that are, and with `none` whether it has none in the end. 1.8 is offered none unless the settings say so: `untouched` for a server whose
+ * the packs on the game's port it fetches, with `own` how often it asks for the server's, with `copy` whether that is a copy, with `packs` which of them that are, and with `none` whether it has none in the end. `alone`: Refract makes no packs, and the server's own is all there is. 1.8 is offered none unless the settings say so: `untouched` for a server whose
  * settings are as they came.
  */
-export function expected (version, answer, { untouched = false, sounds = false, comes = null, breaks = [] } = {}) {
+export function expected (version, answer, { untouched = false, sounds = false, comes = null, breaks = [], alone = false } = {}) {
+  if (alone) return { early: 1, late: 0, unasked: 0, fetched: 0, own: 1 }
   const pack = untouched && toProtocol(version) === 47 ? undefined : packFor(version)
   const one = pack ? 1 : 0
   if (answer === 'late' || BY_CHAT.includes(answer)) return { early: 0, late: 0, unasked: 0, fetched: 0 }
