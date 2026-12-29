@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { deflateSync } from 'node:zlib'
-import { MIDDLE, WORN, betterUnder, coated, dressCoats, feet, onHead, seen, torn } from './coats.js'
+import { MIDDLE, WORN, betterUnder, closeUp, coated, dressCoats, feet, onHead, seen, torn } from './coats.js'
 import { itemId } from './data.js'
 import { Files } from './files.js'
 import { LID, TURNS, UPRIGHT, WAY_BITS, modelOf, packed, sideOf, wayOf } from './shown.js'
@@ -543,6 +543,18 @@ test('one of the game\'s own that is as wide and a little shorter lies under a b
   assert.equal(under([[3, 0, 3, 13, 4, 13]]), null)
   assert.equal(under([[4, 0, 4, 12, 7, 12]]), null)
   assert.equal(under([[3, 0, 3, 13, 5, 13]], [POST[0], [10, 5, 10]]), null)
+})
+
+test('what shows fewer sides than it has gets them all from who is near, and what lies flat stays without a display', () => {
+  const carpet = (name, ...states) => ({ parts: parts(name), states, props: { name }, is: { collision: [], outline: [] } })
+  const [flat, climbs] = [carpet('flat', 5), carpet('climbs', 6, 7)]
+  const block = { name: 'pale_moss_carpet', facts: {}, looks: [flat, climbs] }
+  const entry = (name, more = {}) => ({ block: { ...block, name }, looks: [{ look: flat }, { look: { ...climbs, parts: flat.parts } }], ...more })
+  const coats = closeUp([entry('pale_moss_carpet', { fewer: true }), entry('sculk_vein'), { ...entry('resin_clump', { fewer: true }), looks: [flat, climbs].map(look => ({ look })) }])
+  assert.deepEqual(coats.map(({ block, bare }) => [block.name, bare]), [['pale_moss_carpet', [flat]]])
+  const newest = jarOf({ flat: SLAB, climbs: [SLAB[0], [16, 16, 16]] })
+  const { patterns, unders } = dressCoats(new Files(newest, newest, 767), coats)
+  assert.deepEqual([patterns.flatMap(states => states.map(([code, ...models]) => [code, models.length > 0])), unders], [[[0, false], [1, true], [1, true]], []])
 })
 
 test('an armor stand that faces south has the block on its head in the place it is for', () => {

@@ -1,0 +1,36 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule random_tick_speed 0",
+    "kill @e[type=!player]",
+    "fill -8 -61 -30 28 -61 20 grass_block",
+    "fill 4 -60 4 4 -57 4 pale_oak_log",
+    "setblock 4 -60 3 pale_moss_carpet[south=tall] strict",
+    "setblock 4 -59 3 pale_moss_carpet[bottom=false,south=low] strict",
+    "setblock 3 -60 4 pale_moss_carpet[east=low] strict",
+    "fill 9 -60 4 9 -57 4 pale_oak_log",
+    "fill 8 -60 5 8 -57 5 pale_oak_log",
+    "setblock 8 -60 4 pale_moss_carpet[east=tall,south=tall] strict",
+    "setblock 8 -59 4 pale_moss_carpet[bottom=false,east=low,south=tall] strict",
+    "setblock 8 -58 4 pale_moss_carpet[bottom=false,south=low] strict",
+    "setblock 12 -60 4 pale_moss_carpet",
+    "fill 16 -60 4 16 -58 4 stone",
+    "fill 15 -60 5 15 -58 5 stone",
+    "setblock 15 -60 4 resin_clump[down=true,east=true,south=true] strict",
+    "setblock 15 -59 4 resin_clump[east=true,south=true] strict",
+    "setblock 15 -58 4 resin_clump[south=true] strict"
+  ],
+  "steps": [
+    { "stand": [4.5, 0, 0.5], "look": [4.5, 0.6, 4.0] }, { "wait": 2500 }, { "shot": "moss that climbs one wall" },
+    { "stand": [6.5, 0, 2.0], "look": [8.7, 0.7, 4.7] }, { "wait": 1500 }, { "shot": "moss in a corner" },
+    { "stand": [12.5, 0, 1.5], "look": [12.5, 0, 4.5] }, { "wait": 1500 }, { "shot": "moss that lies flat" },
+    { "stand": [13.5, 0, 2.0], "look": [15.7, 0.7, 4.7] }, { "wait": 1500 }, { "shot": "resin in a corner" },
+    { "stand": [8.5, 0, -22.0], "look": [8.5, 1.0, 4.0] }, { "wait": 1500 }, { "shot": "all from afar" },
+    { "record": "up to them" }, { "hold": "w", "ms": 5000 }, { "wait": 500 }, { "cut": 1 },
+    { "stand": [4.5, 0, 1.4], "look": [4.5, 0.4, 3.9] }, { "wait": 1200 },
+    { "record": "moss on a wall dug by hand" }, { "left": 1500 }, { "wait": 600 }, { "cut": 1 },
+    { "expect": "block 4 -60 3 air" }
+  ]
+}
