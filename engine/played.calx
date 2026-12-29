@@ -78,6 +78,8 @@ const TURTLE_HELMET: i32 = 1024
 const FIRST_PIECE: i32 = 1091
 const LAST_PIECE: i32 = 1118
 const GOAT_HORN: i32 = 1530
+/// What the server says that rests after a horn.
+const HORN_RESTS: str = "minecraft:goat_horn"
 /// `instrument` among the components of a stack.
 const INSTRUMENT: i32 = 64
 
@@ -151,8 +153,8 @@ pub struct Lately {
     // Whether the last thing with a sound of its own was a wound, or wax.
     wounded: bool = false
     waxed: bool = false
-    // Whether the item used last is a horn that hasn't been heard.
-    blows: bool = false
+    // The slot of a horn that was used and hasn't been heard, or -1.
+    horn: i32 = -1
 }
 
 /// The server's horns, in its order, and which of them is `USUAL`, or -1.
@@ -236,8 +238,10 @@ impl Played {
             l.saddles = self.client < SADDLES_UNTIL and item_in(hands, slot) == SADDLE
         } else if id == self.use {
             l.saddles = false
-            l.slot = slot_of(hands, try r.varint())
-            l.blows = item_in(hands, l.slot) == GOAT_HORN
+            let hand = try r.varint()
+            l.slot = slot_of(hands, hand)
+            // A game that has no horns takes one for something without a use, and goes on to the other hand right away. The horn is blown all the same.
+            if item_in(hands, l.slot) == GOAT_HORN { l.horn = l.slot } else if hand == 0 { l.horn = -1 }
             if self.client >= DRESSES_UNTIL { return }
             // The game leaves armor in the hand if there is some on already. The server changes them, and only it says so.
             let piece = worn_at(item_in(hands, l.slot)) else return
@@ -280,9 +284,12 @@ impl Played {
         } else if id == self.event {
             let ok(what) = r.i32() else return (true, [])
             if what == WAX { l.waxed = true }
-        } else if id == self.rests and l.blows {
-            l.blows = false
-            let ok(its) = blown(l, hands, horns) else return (true, [])
+        } else if id == self.rests and l.horn != -1 {
+            let ok(what) = r.string(MAX_STRING) else return (true, [])
+            // After a use of the other hand it can be that item that rests.
+            if l.horn != l.slot and what != HORN_RESTS { return (true, []) }
+            let ok(its) = blown(l.horn, hands, horns) else return (true, [])
+            l.horn = -1
             let horn = its else return (true, [])
             var w = Writer.new()
             w.raw(horn.sound)
@@ -346,9 +353,9 @@ impl Use {
     }
 }
 
-// The horn in the hand that was used last, if the client's game doesn't play it.
-fn blown(l: Lately, hands: Hands, horns: Horns) -> Horn? ! Error {
-    let held = hands.stack(l.slot) else return none
+// The horn in `slot`, if the client's game doesn't play it.
+fn blown(slot: i32, hands: Hands, horns: Horns) -> Horn? ! Error {
+    let held = hands.stack(slot) else return none
     if held.item != GOAT_HORN { return none }
     var which = horns.usual
     for (kind, body) in held.added {
@@ -607,6 +614,16 @@ fn who_blows_a_horn_hears_it() ! Error {
         assert(goes and more.len() == (if sound.is_empty() { 0usize } else { 1 }), "{client}: {more.len()}")
         assert(shared.hears(mut l, hands, horns, 7, cooldown, mut chance).1.is_empty())
         if sound.is_empty() { continue }
+        // With a shield in the other hand a game without horns uses that right after, and what is used there can rest as well.
+        clicks.fill(mut hands, 0, 45, Parts { count: 1, item: SHEARS, added: [], removed: [] })
+        for hand in [0u8, 1] {
+            var both = Reader.new([hand, 8])
+            try shared.follow(mut l, hands, 1, mut both)
+        }
+        var other_rests = Writer.new()
+        other_rests.string("minecraft:shears", MAX_STRING)
+        other_rests.varint(20)
+        assert(shared.hears(mut l, hands, horns, 7, other_rests.into_bytes(), mut chance).1.is_empty() and shared.hears(mut l, hands, horns, 7, cooldown, mut chance).1.len() == 1, "{client}")
         assert(more[0].id == 6 and more[0].body[..sound.len()].copy() == sound, "{client}")
         var s = Reader.new(more[0].body[sound.len()..].copy())
         assert((try s.varint()) == RECORDS and (try s.varint()) == 6 and (try s.f32()) == volume and (try s.f32()) == 1.0, "{client}")
