@@ -11,7 +11,8 @@
 ///
 /// The newest game draws a charge without shade on its sides. A model for that lies almost flat and looks up, and is drawn `STRETCH` times as high (`textures.bones`).
 ///
-/// **In one without** there is the same snowball, and on it ride two small armor stands nobody sees, which wear the wind and the core, and a slime nobody sees, which takes the hits. A slime of the
+/// **In one without** there is the same snowball, and on it ride four small armor stands nobody sees, which wear the wind and the core, and a slime nobody sees, which takes the hits. On a head a
+/// side is only as bright as in a display if its model is drawn little wider than high, so there is one for the sides along each axis (`textures.bones`), and a stand for each. A slime of the
 /// size 4 is a box of 2.08 each way, and there is nothing nearer to 2.3125 that isn't drawn. It would push who comes near, as every mob does. So all of them are in a team that pushes nobody, which
 /// lists their UUIDs once and for all. A game turns a stand by the way it faces over three ticks, so it turns as evenly as the real one.
 ///
@@ -37,9 +38,9 @@ const DISPLAYS: i32 = 762
 const ON_TOP: i32 = 764
 const HAS_THEM: i32 = 766
 
-/// Numbers no boat and no mob gets, four in a row for each charge. Its box has the one the server has given it.
+/// Numbers no boat and no mob gets, five in a row for each charge. Its box has the one the server has given it.
 pub const CHARGE_IDS: (i32, i32) = (-1074807361, -1074741825)
-const EACH: i32 = 4
+const EACH: i32 = 5
 /// The most significant half of their UUIDs. The other is the ID.
 const UUIDS: i64 = 0x5E7A0C1B6F2D4E85
 
@@ -62,10 +63,13 @@ const RESTS: i64 = 2
 const MOST: usize = 32
 const MAX_LIST: usize = 65536
 
-/// The parts of the pack's model: an empty one, the wind and the core (`wind_charge` in tools/textures/mobs.js). Behind their numbers is that of what lifts them.
+/// The parts of the pack's model: an empty one, the wind and the core, and for heads those two once more with the sides along the other axis (`wind_charge` in tools/textures/mobs.js). In a game
+/// with displays the first number behind the core is that of what lifts them.
 const NOTHING: i32 = 0
 const WIND: i32 = 1
 const CORE: i32 = 2
+const WIND_ACROSS: i32 = 3
+const CORE_ACROSS: i32 = 4
 const LIFT: i32 = 3
 
 /// The slime that takes the hits: its size, how large that is (`EntityType.SLIME` and `Slime.getDimensions`, 1.14.4 and 1.19.3 jars), and how high above its feet the middle of a charge's box is to be.
@@ -180,7 +184,7 @@ impl Flights {
         self.aloft = false
     }
 
-    // The number of the first of four.
+    // The number of the first of five.
     fn next_ones(mut self) -> i32 {
         if self.next + EACH > CHARGE_IDS.1 { self.next = CHARGE_IDS.0 }
         self.next += EACH
@@ -326,7 +330,7 @@ impl Charges {
         out.push(self.data(w))
         out.push(self.spawned(c.first, self.snowball, low))
         out.push(self.emptied(c.first, f.how, model + NOTHING))
-        for part in [WIND, CORE] {
+        for part in self.shown() {
             out.push(self.spawned(c.first + part, self.display, Vec { x: at.x, y: low.y + SNOWBALL * SITS + STAND_SITS, z: at.z }))
             w = Writer.new()
             w.varint(c.first + part)
@@ -338,7 +342,9 @@ impl Charges {
             out.push(self.data(w))
             out.push(self.wears(c.first + part, f.how, model + part))
         }
-        out.push(self.carries(c.first, [id, c.first + WIND, c.first + CORE]))
+        var riders: List<i32> = [id]
+        for part in self.shown() { riders.push(c.first + part) }
+        out.push(self.carries(c.first, riders))
         out.push(Drawn { id: self.speed, body: flies(c.first, c.speed) })
         w = Writer.new()
         w.varint(id)
@@ -376,10 +382,14 @@ impl Charges {
 
     // The numbers of all there is of a charge besides its box.
     fn parts_of(self, c: Charge) -> List<i32> {
-        var out: List<i32> = [c.first, c.first + WIND, c.first + CORE]
+        var out: List<i32> = [c.first]
+        for part in self.shown() { out.push(c.first + part) }
         if not self.stands { out.push(c.first + LIFT) }
         return out
     }
+
+    // The parts something shows.
+    fn shown(self) -> List<i32> { return if self.stands { [WIND, CORE, WIND_ACROSS, CORE_ACROSS] } else { [WIND, CORE] } }
 
     // How far below its charge a snowball is. The middle of a slime on it is where that of the charge's box is.
     fn lower(self) -> f64 { return if self.stands { BELOW - SIZE / 2.0 + SLIME_HIGH / 2.0 + SNOWBALL * SITS } else { BELOW + AROUND + SNOWBALL * self.rides } }
@@ -480,9 +490,9 @@ impl Charges {
         for c in f.charges.values() {
             if let number = model {
                 out.push(self.emptied(c.first, how, number + NOTHING))
-                for part in [WIND, CORE] { out.push(self.part(c.first + part, how, number + part)) }
+                for part in self.shown() { out.push(self.part(c.first + part, how, number + part)) }
             } else {
-                gone.extend([c.first + WIND, c.first + CORE])
+                for part in self.shown() { gone.push(c.first + part) }
             }
         }
         if not gone.is_empty() { out.push(Drawn { id: self.removed, body: listed(gone).into_bytes() }) }
@@ -524,7 +534,7 @@ impl Charges {
     // Tells the stands of `c` where they face once the game has turned them there. Seen from above a stand turns the other way around than a model does.
     fn faces(self, c: Charge, now: i64, out: mut List<Drawn>) {
         let by = TURNS * f64.nearest(now - c.came + FACES_IN)
-        for (part, yaw) in [(WIND, -by), (CORE, by)] {
+        for (part, yaw) in [(WIND, -by), (WIND_ACROSS, -by), (CORE, by), (CORE_ACROSS, by)] {
             var w = Writer.new()
             w.varint(c.first + part)
             w.u8(degrees_to_angle(f32.nearest(yaw - (yaw / 360.0).floor() * 360.0)))

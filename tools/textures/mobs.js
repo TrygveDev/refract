@@ -928,7 +928,9 @@ const familiar = look => ({
       if (!families.has(called)) families.set(called, { layer, models })
       return { ...layer, family: families.get(called), places: models.map((_, i) => i) }
     }
-    if (!families.has(called)) families.set(called, { layer, models: all.map((_, part) => ({ shape: posed, part, picture })) })
+    // On a head what has no shade is two models for each bone, one for the sides along each axis (`ACROSS` in engine/textures/bones.calx).
+    const across = layer.unshaded ? bones.map((_, i) => ({ shape, part: all.length + i, picture })) : []
+    if (!families.has(called)) families.set(called, { layer, models: [...all.map((_, part) => ({ shape: posed, part, picture })), ...across] })
     const family = families.get(called)
     const places = ['', ...bones].map((bone, part) => {
       const at = own.includes(bone) ? -1 : all.indexOf(bone)
@@ -936,7 +938,7 @@ const familiar = look => ({
       const there = family.models.findIndex(m => Object.keys(is).every(key => m[key] === is[key]))
       return there < 0 ? family.models.push(is) - 1 : there
     })
-    return { ...layer, family, places }
+    return { ...layer, family, places: [...places, ...across.map(({ part }) => part)] }
   })
 })
 const looks = LOOKS.map(familiar)
@@ -1021,6 +1023,7 @@ export function dressMobs (pack, client, newest) {
   const modelsOf = ({ models, layer: { shines, around, runs, unshaded } }, color, red) => models.map(({ shape, part, picture }) => {
     const { bones, afloat } = SHAPES[shape]
     if (afloat && part - bones.length > wornBoats(bones, seatsOf(protocol))) return undefined
+    if (unshaded && !stands && part > bones.length) return undefined
     const short = calledAs({ picture, color })
     const file = `textures/entity/${picture}.png`
     const called = red ? `${short}_red` : short
