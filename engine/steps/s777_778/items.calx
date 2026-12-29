@@ -53,11 +53,22 @@ import textures.looks.{GUARD, LYING, OWN}
 import textures.trims.{LACKS_PATTERNS, PICTURED, off_copper, on_copper}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
-import types.patch.{CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778}
+import types.patch.{BLOCK_STATE_778, CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778}
 import types.rules.{FLAT_FROM, Redrawn, has, instead_of}
 import types.substitute.{checked}
 import types.tags.{tagged}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
+
+/// The block state a shelf mushroom's item says it puts down, as it is on a wall: what the pack shows as a young one, whichever way it faces (`tools/textures/items.js`).
+fn on_a_wall() -> Writer {
+    var w = Writer.new()
+    w.varint(i32.wrap(ON_A_WALL.len()))
+    for (name, value) in ON_A_WALL {
+        w.string(String(name), MAX_STRING)
+        w.string(String(value), MAX_STRING)
+    }
+    return w
+}
 
 /// How deeply stacks may nest inside stacks. Vanilla sets no limit of its own; this one keeps a
 /// hostile packet from exhausting the stack.
@@ -80,6 +91,12 @@ const DEBUG_STICK_STATE: i32 = 60
 pub const CAN_PLACE_ON: i32 = 14
 pub const CAN_BREAK: i32 = 15
 const CONTAINER: i32 = 78
+/// A shelf mushroom and an iron trapdoor (registry report). With the pack a mushroom goes as such a trapdoor, item and block, from 1.19.3 on. The game puts it down by itself then, facing away from the
+/// wall like the real one, and the item says how it is to be: open, with a signal nobody gave it. Without that a closed trapdoor would be seen until the server has answered (`BlockItem.place`,
+/// `BlockItem.updateBlockStateFromTag`, 1.19.3 to 26.2 jars).
+const SHELF_MUSHROOM: i32 = 331
+const IRON_TRAPDOOR: i32 = 933
+const ON_A_WALL: [(str, str); 4] = [("half", "top"), ("open", "true"), ("powered", "true"), ("waterlogged", "false")]
 // What a stack is called by: custom_name, item_name, potion_contents, written_book_content, lodestone_tracker,
 // profile and base_color.
 const NAMING: [i32; 7] = [6, 9, 54, WRITTEN_BOOK, 70, PROFILE, 76]
@@ -387,6 +404,7 @@ impl Items {
                 if self.client >= HIDES_DYE_FROM { _ = try patch.leave_out(try self.dye()) }
             }
             if let (shown, name, rarity) = self.goes_as(there, bare) {
+                if item == SHELF_MUSHROOM and shown == IRON_TRAPDOOR { _ = patch.give(BLOCK_STATE_778, (try self.maps.component(BLOCK_STATE_778)) ?? BLOCK_STATE_778, on_a_wall()) }
                 try patch.stand_for(self.maps.ids, item, name, rarity, named, kinds)
                 return try self.maps.item(shown)
             }
@@ -414,6 +432,7 @@ impl Items {
             // 26.4 has `split_lines` before that.
             patch.take_back(TOOLTIP_DISPLAY, Writer.on([1, 0, 1, u8.wrap(DYED_COLOR_778)]))
         }
+        if back == SHELF_MUSHROOM { patch.take_back(BLOCK_STATE_778, on_a_wall()) }
         if let looks = self.looks {
             // One that a creative player took out of a frame by a click has the look it had there, and one from their hand may have that of a charge.
             for look in [back, looks.there(back, LYING), looks.there(back, OWN)] {
