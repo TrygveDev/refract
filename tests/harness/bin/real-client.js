@@ -349,8 +349,6 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     // Without a record there is nothing to wait for.
     player = makePlayer({ client, server, display, shotsDir, report, log, question, lost: gaveUp, fits: asDrawn(recorded, shotsDir) })
     player.ears = ears
-    // How many packs the game has asked for on the game's port.
-    player.packs = () => gate.packs.length
     player.other = another(name => visit({ port, protocol: kind === 'calcite' ? NEWEST : toProtocol(version), name }))
     const seesList = async ({ byTitle } = {}) => {
       // The game takes the server's pack off first, and says when it has read its own things again. The loading screen goes
@@ -383,13 +381,19 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
         await player.clickAt(fromMiddle(display, [-104, half - 42]))
         for (let waited = 0; waited < 4000 && !taken(); waited += 100) await sleep(100)
       }
+      const asks = questions && !usesList
+      // About a server's own pack the game asks on the way in.
+      if (asks && want.early) {
+        await server.waitFor(OWN_SENT, 60000, since.server)
+        await reply()
+      }
       const watch = setInterval(() => moveOn(clicks), 500)
       await server.waitFor(joined, 60000, since.server).catch(async e => {
         await stuck(clicks)
         throw e
       }).finally(() => clearInterval(watch))
       heard?.()
-      if (questions && !usesList) await reply()
+      if (asks && !want.early) await reply()
       await hears()
       await player.seesGame()
       await sleep(1000)
@@ -463,14 +467,16 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     // the textures at once, and the sounds when they join again.
     player.throughUpdate = async () => {
       const [from, had] = [server.lines.length, gate.packs.length]
+      const fetched = () => gate.packs.length > had
+      // What the older one did wrong until now is no fault of this build's. The report has it beside.
+      report.older = { crashes: server.crashes().map(file => path.basename(file)), size: fs.statSync(serverLog).size }
       fs.copyFileSync(newer, path.join(dir, 'plugins', 'refract.calcite'))
       const took = await player.throughRestart()
       await server.waitFor(READY, 120000, from)
-      if (heard) await server.waitFor(SOUNDS_MADE, 120000, from)
-      for (const until = Date.now() + 90000; pack && gate.packs.length === had;) {
-        if (Date.now() > until) throw new Error('the player who stayed has fetched none of the newer packs')
-        await sleep(100)
-      }
+      if (heard) await server.waitFor(want.own === 0 ? SOUNDS_WITH_OWN : SOUNDS_MADE, 120000, from)
+      // Up to 1.16.5 the game asks once more, in the world. Later ones know the answer.
+      if (pack && !await within(10000, fetched)) await reply()
+      if (pack && !fetched()) throw new Error('the player who stayed has fetched none of the newer packs')
       await sleep(8000)
       return took
     }
@@ -511,7 +517,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     }
     stage('the server, until it has stopped')
     await gate?.stop()
-    for (const file of server?.crashes() ?? []) {
+    for (const file of (server?.crashes() ?? []).filter(file => !report.older?.crashes.includes(path.basename(file)))) {
       report.crashes.push(`server: ${path.basename(file)}`)
       fs.copyFileSync(file, path.join(out, `server-${path.basename(file).replace(/\.\w+$/, '')}.txt`))
     }
@@ -557,7 +563,10 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
 
 /** What the server's log says of the player, and with it whether all was well. `elsewhere` is the log of another server they were on. */
 function judge (report, serverText, name, out, elsewhere = '') {
-  report.faults = [...translationFaults(serverText), ...translationFaults(elsewhere)]
+  // A server that was updated begins with an older build.
+  const at = report.older?.size ?? 0
+  if (at) report.older.faults = translationFaults(Buffer.from(serverText).subarray(0, at).toString())
+  report.faults = [...translationFaults(Buffer.from(serverText).subarray(at).toString()), ...translationFaults(elsewhere)]
   // The last time they were in.
   report.cleanLeave = leftCleanly(serverText.slice(Math.max(0, serverText.lastIndexOf(` ${name}[`))), name)
   const whole = !report.error && !report.crashes.length && !report.faults.length && (report.server === 'vanilla' || report.cleanLeave)

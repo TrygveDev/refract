@@ -234,7 +234,8 @@ gh workflow run real-client.yml -f versions=1.20.4,1.21.4,1.12.2 -f control=fals
 ```
 
 The server begins with the older Refract, and the player sees newer blocks, boats and mobs. Then the owner puts this build in its place and restarts it with the player still there. They have to get the newer textures without an
-error, look at the same things again, and join once more. A restart in place hands on all that a plugin keeps in memory and the packs it serves, so a
+error, look at the same things again, and join once more. What the older one did wrong before that is in the report under `older` and doesn't count. With `pack=own` the server has a pack of its own too.
+To see an owner go back, build with `ref=v0.4.0` and give the newer run as `against`. A restart in place hands on all that a plugin keeps in memory and the packs it serves, so a
 stop and a start don't show what this does ([what a restart in place hands on](ARCHITECTURE.md#what-a-restart-in-place-hands-on)).
 
 ## Scenes
