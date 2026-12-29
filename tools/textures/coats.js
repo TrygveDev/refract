@@ -14,8 +14,9 @@ import { leans as offBy } from './facts.js'
 import { BRIGHT, FLAT_X, LEANS_BACK, ONE_SIDE, bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
 import { DEFINED, NAMED } from './items.js'
 import { SHADERS } from './shaders.js'
+import { dressMark, isMark, wrongMark } from './marks.js'
 import { moved as shifted } from './shapes.js'
-import { LID, TURNS, UPRIGHT, modelOf, packed, turnsOf, wayOf } from './shown.js'
+import { LID, MARK, TURNS, UPRIGHT, modelOf, packed, turnsOf, wayOf } from './shown.js'
 import { AXIS, PLACES, UV, alphaOf, facing, leaning, lock, locks, strange, texture, turned } from './states.js'
 import { COLORS, PAINTED, tintOf } from './tint.js'
 import { wornModel } from './worn.js'
@@ -684,6 +685,7 @@ function bright (files, part) {
 const hingeOf = (newest, part) => ours(part) ? newest.json(`models/${part.model}.json`).hinge : undefined
 
 function dress (files, part) {
+  if (isMark(part)) return [[dressMark(files, part), part.wet ? MARK + 1 : MARK]]
   const out = []
   const { newest } = files
   const { shaded, lit = [] } = (files.protocol >= DISPLAYS && !ours(part) && bright(files, part)) || {}
@@ -969,6 +971,11 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
       for (const id of look.states) {
         const its = patterns[pattern][id - from].slice(1)
         const given = its.map(n => modelFor(item, COAT_NUMBERS + base + modelOf(n)))
+        if (look.parts.some(isMark)) {
+          const wrong = wrongMark(files, look.parts, given)
+          if (wrong) out.push(`${block.name} ${JSON.stringify(look.props)}: ${wrong}`)
+          break
+        }
         const upright = its.map(turnsOf)
         const stands = upright.some(Boolean)
         for (const [i, n] of its.entries()) if (wayOf(n) === LID) hinges.set(`models/${given[i]}.json`, newest.json(`models/${first(look.parts[0]).model}.json`).hinge)
