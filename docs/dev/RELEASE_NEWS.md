@@ -27,6 +27,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.13 to 1.16.1, chains look like chains with the pack**, copper ones and horizontal ones too. Previously you saw iron bars up to 1.15.2. On 1.16 and 1.16.1 every chain was an iron one that hung.
 - **On 1.14 to 1.16.5, icicles have their own shape with the pack.** So do dripstone and sulfur spikes that stand in water. You used to see walls.
 - **On 1.14 to 1.16.5, the pack shows light blocks while you hold one in creative**, each with how bright it is. Previously there was nothing to see.
+- **On 1.13 to 1.13.2, icicles, dripstone and sulfur spikes have their own shape with the pack.** You used to see cobblestone walls. On 1.9 to 1.13.2, grindstones do too, where you used to see anvils.
 - **On 1.12.2 and older, you can see the bubbles in bubble columns**, so you can tell a water elevator from still water. It works without the pack.
 - **On 1.9 to 1.13.2, the 16 newer explorer maps have their own picture with the pack**, so you can tell them apart in a chest. In your hand and in a frame you still see what is drawn on them.
 - **On 1.13 to 1.15.2, the pack shows weeping and twisting vines with their own textures.** You can also climb cave vines. On 1.14 to 1.16.5, dry dripstone and sulfur spikes have their own shape where you used to see walls. Sulfur spikes also have their own shape on 1.17 to 1.18.2.

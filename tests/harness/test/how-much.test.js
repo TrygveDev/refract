@@ -425,7 +425,7 @@ test('dripstone, icicles and sulfur spikes go as the walls nearest to their colo
   for (const name of Object.keys(walls)) assert.deepEqual([404, 498, 754].map(id => goesAs(id, name, false)), ['cobblestone_wall', walls[name], walls[name]])
   // With the pack those near the player lie over a wall that is lent, dry dripstone and spikes over bamboo.
   const lent = { icicle: 'red_nether_brick_wall', pointed_dripstone: 'end_stone_brick_wall', sulfur_spike: 'red_sandstone_wall' }
-  for (const name of Object.keys(lent)) assert.deepEqual([404, 498, 754].map(id => goesAs(id, name)), ['cobblestone_wall', lent[name], lent[name]])
+  for (const name of Object.keys(lent)) assert.deepEqual([404, 498, 754].map(id => goesAs(id, name)), ['mossy_cobblestone_wall', lent[name], lent[name]])
   assert.equal(goesAs(755, 'pointed_dripstone'), 'pointed_dripstone')
   for (const [spike, wall] of sentAs(754).filter(([id]) => stateOf(id)[0] in walls)) {
     const [[name, { waterlogged }], [as, props]] = [stateOf(spike), stateOf(wall)]
