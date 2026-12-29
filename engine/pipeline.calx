@@ -62,7 +62,7 @@
 /// `MAX_HOPS` hops, and a packet from the client that holds more than `CLIENT_WORK` is dropped.
 module pipeline
 
-import alike.{Alike, HEAD, marked}
+import alike.{Alike, HEAD, form_of, marked}
 import brushing.{Brush, Brushing, brushing}
 import captions.{Captions, LOOKS, Sight, captions}
 import checksums.{Checksums, Sent as Summed, checksums}
@@ -1291,8 +1291,8 @@ impl Output {
     }
 }
 
-// What `alike` calls a kind of packet: a number of the step's own, and which step that is.
-fn kind_of(late: Late) -> i64 { return (i64.wrap(late.node) << 32) | i64(late.kind) }
+// What `alike` calls a kind of packet.
+fn kind_of(late: Late) -> i64 { return form_of(late.node, late.id, late.kind) }
 
 // 1.16.2, the first whose changes of many blocks are about a section and not a chunk.
 const SECTIONS: i32 = 751

@@ -980,7 +980,7 @@ fn handlers_read_the_connections_settings() {
 
 fn show_names(_protocol: i32, state: State, bound: Bound) -> List<str> {
     if state == State.Login and bound == Bound.Serverbound { return ["login_start"] }
-    if state == State.Play and bound == Bound.Clientbound { return ["ask", "show", "odd", "anew", "other"] }
+    if state == State.Play and bound == Bound.Clientbound { return ["ask", "show", "odd", "anew", "other", "both"] }
     return []
 }
 
@@ -995,6 +995,22 @@ impl Handler<Nothing> for Ask {
         w.u8(6)
         ctx.to_client_alike(1, "show", w, [alike.number(1usize), alike.NONE, alike.NONE])
         ctx.to_client_alike(2, "odd", w, [alike.number(1usize), alike.NONE, alike.NONE])
+    }
+}
+
+// With a number, it sends a `show` and an `other` that have the same number for their kind.
+struct Both {}
+
+impl Handler<Nothing> for Both {
+    fn run(ctx: mut Ctx<Nothing>) ! Error {
+        let id = -1000 - try ctx.r.varint()
+        var w = Writer.new()
+        w.u8(5)
+        w.varint(id)
+        ctx.to_client_alike(1, "show", w, [alike.number(1usize), alike.NONE, alike.NONE])
+        w.clear()
+        w.varint(id)
+        ctx.to_client_alike(1, "other", w, [alike.number(0usize), alike.NONE, alike.NONE])
     }
 }
 
@@ -1045,6 +1061,7 @@ fn show_steps(lo: i32, hi: i32) -> Step? {
         var t = Table<Nothing>.new(lo, hi)
         t.custom<Ask>(Dir.Down, State.Play, Bound.Clientbound, "ask")
         t.custom<Anew>(Dir.Down, State.Play, Bound.Clientbound, "anew")
+        t.custom<Both>(Dir.Down, State.Play, Bound.Clientbound, "both")
         return some(t.build(nothing))
     }
     var t = Table<Tally>.new(lo, hi)
@@ -1079,6 +1096,23 @@ fn packets_that_are_alike_go_through_the_steps_once() {
     _ = t.clientbound(3, [], mut out)
     _ = t.clientbound(0, [9], mut out)
     assert(t.stats.handlers - runs == 5u64, "{t.stats.handlers - runs}")
+}
+
+// What a stand wears was filled into the form of a display's data once: both had the same number.
+@test
+fn two_packets_whose_kinds_have_the_same_number_have_forms_of_their_own() {
+    var a = Atlas.new([763, 764, 765], show_names, show_steps)
+    var t = in_play(mut a, 763, 765)
+    var out = Output.new()
+    for n in 1..4 {
+        var id = Writer.new()
+        id.varint(-1000 - n)
+        let hex = to_hex(id.into_bytes())
+        _ = t.clientbound(5, [u8.wrap(n)], mut out)
+        assert(out.problems.is_empty() and out.to_client.map(|p| p.id) == [1, 4, 4], "{out.to_client.map(|p| p.id)}")
+        let sent = out.to_client.map(|p| body_hex(out, p))
+        assert(sent == ["{hex}05", hex.copy(), hex], "{sent}")
+    }
 }
 
 // Adds up the even numbers that come by. A small one goes on as it is, and for a large one the sum does.
