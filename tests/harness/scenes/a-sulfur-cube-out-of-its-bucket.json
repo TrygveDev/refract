@@ -24,8 +24,8 @@
     { "record": "in the air", "marks": "C>S play use_item" }, { "right": 80 }, { "wait": 700 }, { "cut": 1 },
     { "expect": "items entity {player} hotbar.0 sulfur_cube_bucket" },
     { "key": "e" }, { "wait": 900 }, { "shot": "in slots" },
-    { "click": "inventory", "slot": { "main": 0 } }, { "wait": 500 }, { "click": "inventory", "slot": { "hotbar": 3 } }, { "wait": 120 }, { "shot": "one on another" }, { "wait": 500 }, { "shot": "one on another, later" },
-    { "click": "inventory", "slot": { "main": 0 } }, { "wait": 500 }, { "key": "e" }, { "wait": 500 },
+    { "click": "inventory", "slot": { "hotbar": 0 } }, { "wait": 500 }, { "click": "inventory", "slot": { "hotbar": 3 } }, { "wait": 120 }, { "shot": "one on another" }, { "wait": 500 }, { "shot": "one on another, later" },
+    { "click": "inventory", "slot": { "hotbar": 0 } }, { "wait": 500 }, { "key": "e" }, { "wait": 500 },
 
     { "stand": [2.5, 0, 0.5], "look": [2.5, 0, 2.8] }, { "wait": 1000 }, { "record": "on the ground", "marks": "C>S play use_item" }, { "right": 80 }, { "shot": "on the ground, at once" }, { "hears": "item.bucket.empty_sulfur_cube", "times": 1 }, { "cut": 1 }, { "shot": "on the ground, a moment later" },
     { "expect": "entity @e[type=sulfur_cube,distance=..30]" },
