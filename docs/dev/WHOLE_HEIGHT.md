@@ -137,6 +137,17 @@ machine (`evening-pair.js`, run 51584293454): the window makes no difference tha
 | 10 on these five versions | 2.75 and 2.56 ms | 15.7 and 15.1 ms | 10.7 and 9.7 ms |
 | 20 on versions from 1.8.9 to 26.4.1 | 11.34 and 11.29 ms | 62.0 and 63.5 ms | 24.1 and 17.6 ms |
 
+**On 29 December, against `main`,** where nothing moves by default. The players of the first two rows go down shafts and glide from the sky besides, so theirs do. Three minutes, twice each way in turn on one machine (run 52489781730).
+
+| Players | Refract's part of a tick, `main` and this | The whole tick | The server's memory at the end |
+|---|---|---|---|
+| 20 on the five versions, at every height | 16.5 and 14.4 ms | 62.9 and 54.9 ms | 957 and 1,013 MiB |
+| 50 on versions from 1.8.9 to 26.4.1, at every height | 34.8 and 34.4 ms | 138.0 and 136.5 ms | 1,281 and 1,291 MiB |
+| 20 on versions from 1.8.9 to 26.4.1, the usual evening | 6.0 and 5.7 ms | 38.8 and 38.7 ms | 964 and 960 MiB |
+| 10 on the five versions, the usual evening | 6.1 and 5.5 ms | 31.5 and 30.0 ms | 754 and 734 MiB |
+
+It costs nothing that can be measured. But something was wrong in the first two rows, see [What is still wrong](#what-is-still-wrong).
+
 **An evening of nothing but moves.** 20 players on these five versions who do nothing else than go down a shaft and fall out of the sky, for five minutes (`evening.js --only shaft,sky`, run 51621070969): 592 times down,
 nobody thrown out, none of the 16.7 million calls over the limit, and the longest took 10.1 ms. All at once it was 11 to 18 ms in such evenings. The same again for three minutes, twice each way in turn on one machine (`evening-pair.js`,
 the same run):
@@ -152,9 +163,19 @@ as Calcite's limit goes by the processor's time and stopped none of them.
 On 28 December the two were played in turn again, on Calcite's `main` of the 27th (run 52195636538). Refract took 5.5 ms of a tick both ways with 5 players, and 55.2 ms all at once and 55.6 in portions with 20. The longest calls
 were 4.9 and 6.4 ms all at once and 4.7 and 3.1 in portions with 5, and 25.6 and 16.4 against 17.9 and 15.1 with 20.
 
+## What is still wrong
+
+Found on 29 December in the evenings above (run 52489781730) and not mended yet. This has to be right before it is on by default.
+
+- **Players of 1.12.2 and 1.13.2 die of a fall right after a `/tp` home from the sky.** In the four evenings with the window, 13 deaths of 1.12.2 and 1.13.2, all alike: put up to y 300, they glide for 12 to 25 seconds, the server puts them back to y 141, and within
+  a second or some they "fell from a high place". Without the window nobody died. From 1.14 on nobody did either, and there the window stays where it is on such a flight.
+- **On a server that is far too slow, a player falls further and further behind.** `engine/strides.calx` lets five moves through in two ticks. A game says 20 a second, so with ticks of more than 125 ms more come than go, and as moves that wait make it last longer, it never ends. Everything else the
+  player says waits behind them. With 50 players and ticks of 138 ms five players lost their connection ("Timed out"), and none without the window.
+
 ## What was seen
 
 *Measured* on 24 December 2026 with `whole_height = true` in Mojang's own games on GitHub's machines, which have no graphics card. The slow line is 100 ms late each way and carries 10 Mbit/s to the game. 10 chunks of land around the player.
+The window went down at y 40 then and up at y 208. The rows of 29 December are with the heights of today.
 
 | Scene (`tests/harness/scenes`) | What there is to see | Run |
 |---|---|---|
@@ -167,9 +188,14 @@ were 4.9 and 6.4 ms all at once and 4.7 and 3.1 in portions with 5, and 25.6 and
 | On a horse, a boat, a minecart and a pig, 150 ms late each way (`whole-height-rides`) | They stay in the saddle. The window waits until it stands | 51579979778 |
 | Digging and placing all the way down, 300 ms late each way (`whole-height-digs`) | See below | 51579972174 |
 | A death at y -60 and waking up on a floor at y 140, slow line (`whole-height-floors`) | On 1.14.4 and 1.16.5 a cloud goes by for a tenth of a second, then the floor is there. On 1.8.9, 1.12.2 and 1.13.2 the game's loading screen comes in between. Before the chunks from before the death were taken away (run 51605601547), the same floor hung 64 blocks up in the sky on 1.14.4 and 1.16.5 for that moment | 51606421806 |
+| A fall from y 300 beside a tower, and one down a shaft to y -60 (`whole-height-falls`, 29 December) | The land comes in time and nobody is set back. On the way down the shaft the picture stands still once, for 0.37 s on 1.14.4 and 0.26 s on 1.16.5, and for three pictures the mouth of the shaft shows below once more. In 13.6 s they draw 318 and 313 pictures, and 26.4.1 draws 362 | 52489217307 |
+| All that is new and hangs on stands, past y 32 and 56, with the pack (`whole-height-newest`, 1.9.4 to 1.16.5, 29 December) | It all stays where it is on 26.4.1. After a `/tp` it hangs in the air for up to half a second until the floor is there | 52486993397 |
+| A step up past y 246 and a fall past y 32, mobs in sight, slow line (`whole-height-mobs`, 29 December) | Every mob is in its place. The picture stands still for 0.05 to 0.44 s on the way up | 52491775807 |
 
 - **Bots.** The [survival suite](TESTING.md#survival-gameplay) with the window on: 829 stages passed on 1.8.9, 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.15.2 and 1.16.5, the worlds of a data pack with 1,024, 128 and 256 blocks, the Nether and the End among
   them (run 51582504752). One failed the first time, a camel that had sat down by itself, which the stage now keeps on its feet (run 51583960137).
+  On 29 December, with today's heights and on by default, 923 passed on the same nine versions (run 52488283053). `shelves` failed on 1.14.4 and 1.15.2, and does so on `main` and with `whole_height = false` too
+  (runs 52490456068 and 52490460501). `swing` failed once on 1.8.9 and passed when it was played again.
 - **In portions.** `whole-height-far` in the five games before (run 51621138271) and after (run 51621133979) the land of a move went out 1 MiB a tick, and after it on the slow line (run 51621129598): the pictures are the same, with no gap in the land. A line in
   the chat waited 0.10 to 0.62 s behind a move before, and 0.10 to 0.51 s after. On 28 December the five games showed the same on the slow line (run 52193635994).
 - **How long everything else waits.** On the slow line, whatever the server said around a move came 0.2 to 1 s late at most, and usually 0.13 to 0.2 s. Before Refract waited for the line it was 2.4 s.
@@ -180,8 +206,8 @@ were 4.9 and 6.4 ms all at once and 4.7 and 3.1 in portions with 5, and 25.6 and
 - **The land after a fall.** On 1.13.2 it was missing, or lay 64 blocks too low, about 4 seconds after the player had landed from y 300: in 10 of 18 falls on 28 December 2026, on the slow line and at 8 to 20
   pictures a second (runs 52190212840, 52190218658 and 52192406012). F3 showed up to 1,645 pieces of land that were ready and waited (run 52191360171). Since the chunk under the player comes once more
   it was there in 24 of 24 (runs 52192392582, 52192395800, 52192399415 and 52192402686). In 4 of 5 other falls it was there in the first picture after the landing, and in one it took 0.5 to
-  1.5 seconds more (run 52193311146), where without that chunk it was missing in all pictures of 5 falls (run 52193314392). 1.8.9 lacked a strip of it in 1 of 6, and 1.12.2, 1.14.4 and 1.16.5 had it before too. Who lands on a horse gets no
-  such chunk. How it is on a computer with a graphics card wasn't tried.
+  1.5 seconds more (run 52193311146), where without that chunk it was missing in all pictures of 5 falls (run 52193314392). 1.8.9 lacked a strip of it in 1 of 6, and 1.12.2, 1.14.4 and 1.16.5 had it before too. Who lands on a mount gets
+  that chunk too now. How it is on a computer with a graphics card wasn't tried.
 
 ## What shows a height
 
