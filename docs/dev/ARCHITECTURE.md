@@ -95,6 +95,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   step.calx             The Step contract and what a handler may do.
   pipeline.calx         Chain building, dispatch, the passthrough table, the host API.
   pipeline_test.calx    The engine tested on a made-up chain of three protocols.
+  shortcut.calx         The data of a display that turns or moves, past the steps that only give it other numbers.
   stand_ins.calx        The real names of mobs a client only has a stand-in for, and the hearts of mounts.
   whole.calx            What an older game can't keep of a stack, given back when a creative player hands it back.
   dig_speed.calx        The server's digging speed for blocks a client only has a stand-in for, and what a plugin makes of it.

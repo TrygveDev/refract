@@ -94,6 +94,7 @@ import pours.{Look, Poured, Pours, pours}
 import second_hand.{FirstHand, SecondHand, second_hand}
 import session.{Call, Effect, Instance, Io, Seen, Session}
 import settings.{Settings}
+import shortcut.{Shortcut, shortcut}
 import stand_ins.{StandIns, stand_ins}
 import steady.{Heard, STEADIED, Shown, Steady, WATCHED, at_cursor, steady}
 import riptide.{MOVES, Riptide, Thrower, riptide}
@@ -352,6 +353,8 @@ struct Routes {
     follow: Follow?
     // The mobs that have to wait for their chunk, or none if the client takes them before it.
     early: Early?
+    // The way of a display's turns past the steps that only give them other numbers, or none if there is no such step.
+    turns: Shortcut?
     unhandled: List<Unhandled>
     stubs: List<String>
 }
@@ -985,6 +988,8 @@ impl Atlas {
                 if let at = nodes[0].value.names[back].position(|n| n == name) { fast[back][at] = -1 }
             }
         }
+        let told_of = nodes.map(|n| if let at = n.value.names[play].position(|name| name == "entity_metadata") { i32.wrap(at) } else { -1 })
+        let turning = if dir == Dir.Down { shortcut(chain, told_of) } else { none }
         // One to a line, so that two branches that each add one don't get in each other's way.
         let routes = Shared(Routes {
             dir: dir,
@@ -1028,6 +1033,7 @@ impl Atlas {
             skins: clothed,
             follow: followed,
             early: first_chunks,
+            turns: turning,
             in_stages: in_stages,
             looks: looks,
             unhandled: missing,
@@ -3220,6 +3226,14 @@ impl Translator {
         // Whether a chunk may still go through several steps in one piece.
         var whole = clientbound and self.late_work == none and not self.diagnosing
         var place = first_place
+        if let s = self.routes.value.turns {
+            // A diagnosis tells of each step.
+            if clientbound and id == s.from and node + 1usize == self.session.nodes() and self.session.aligned(way) and not self.diagnosing and s.take(mut packet) {
+                node = s.node
+                id = s.id
+                place = -1
+            }
+        }
         var state = self.session.state(node, way)
         var t = table_index(state, way)
         loop {
