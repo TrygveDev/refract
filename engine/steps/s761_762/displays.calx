@@ -9,6 +9,7 @@
 /// - **Text**: a stand for each line, which is its name and always shows. A name has one size, always faces the
 ///   player and shows through walls. So a display's scale only says where the middle of its text is, and its
 ///   rotation, background, opacity and shadow are lost. Its lines are filled up with spaces, so they stand as they are to (`lines`).
+///   With the pack, 1.16 to 1.19.3 have its size, box and shadow too, as the pack has fonts for them (`printed`).
 /// - **A block** is worn on the stand's head, with the place and the turn it has in the display (`display`).
 ///   It has the size of a worn block or of one on a small stand, and it looks like its item. Its state only turns it, so
 ///   a lit furnace is dark.

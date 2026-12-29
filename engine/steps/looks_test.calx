@@ -1025,6 +1025,56 @@ fn a_mob_from_before_a_late_pack_looks_like_itself_once_it_is_there() {
     }
 }
 
+// A text twice as large as usual comes to the player, with no box behind it.
+fn text_comes(rig: mut Rig) {
+    var w = Writer.new()
+    w.varint(6)
+    w.raw([9; 16])
+    w.varint(i32.wrap(MOBS[..].position(|mob| mob.0 == "text_display")!))
+    for v in [8.5, 64.0, 8.5] { w.f64(v) }
+    w.raw([0; 5])
+    _ = rig.server("spawn_entity", w)
+    w = Writer.new()
+    // Its scale, its text and its box in 26.4.1 (`Display`, `EntityDataSerializers`).
+    w.raw([6, 12, 39])
+    for _ in 0..3 { w.f32(2.0) }
+    w.raw([23, 5, 8, 0, 4])
+    w.raw("Shop".to_bytes())
+    w.raw([25, 1, 0, 0xFF])
+    _ = rig.server("entity_metadata", w)
+}
+
+// The fonts of the pack for texts that are named in what the client gets.
+fn fonts_told(rig: Rig) -> List<String> {
+    var out = List<String>()
+    for p in rig.out.to_client {
+        let said = to_hex(rig.out.body(p))
+        for font in ["refract:text_16", "refract:text\""] { if said.contains(to_hex(font.to_bytes())) { out.push(String(font)) } }
+    }
+    return out
+}
+
+@test
+fn a_text_from_before_a_late_pack_gets_its_size_once_the_player_moves() {
+    for client in [340, 578, 735, 754, 758, 759, 761, 762] {
+        var rig = rig_late(client)
+        ground_comes(mut rig)
+        text_comes(mut rig)
+        assert(fonts_told(rig).is_empty(), "{client}")
+        _ = rig.ready(URL)
+        _ = rig.answer(LOADED)
+        var got = fonts_told(rig)
+        rig.moves("position", 0.0f32, 0.0f32)
+        got.extend(fonts_told(rig))
+        // A game before 1.16 can't name a font, and 1.19.4 has the display itself.
+        assert(got.is_empty() != (client >= 735 and client <= 761), "{client}: {got}")
+        // One that comes later has it at once.
+        rig.t.clock(20)
+        text_comes(mut rig)
+        assert(fonts_told(rig).is_empty() != (client >= 735 and client <= 761), "{client}: later")
+    }
+}
+
 // A golem of copper that turns its head, whose body follows for a second. A server that is behind comes back late for it, and would have as many questions of every
 // player to answer as ticks have gone by.
 @test

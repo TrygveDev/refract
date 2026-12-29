@@ -570,3 +570,36 @@ fn a_line_keeps_its_colours() {
     // Old style codes go on after a newline, and a new colour ends them.
     assert(lines("\"§c§lA\\nB§aC\\nD\"", 200, false, bare()) == [plain("§c§lA"), plain("§c§lB§aC"), plain("§aD")])
 }
+
+@test
+fn a_text_the_pack_has_fonts_for_is_written_in_them() {
+    let how = |its_print: Print| Layout { print: its_print }
+    // The size, a box of its own or none and a shadow are what it takes, and each line has all of it.
+    let (twice, size) = laid("\"Shop\\nOpen\"", 200, false, how(Print { size: 16 }))
+    assert(size == 16 and twice.len() == 2usize and not twice.any(|one| not one.contains("refract:text_16")), "{twice}")
+    // The box of the last line is a dot higher, so it is out of other letters.
+    assert(twice[0] != twice[1])
+    let (free, usual) = laid("\"Shop\"", 200, false, how(Print { box: 0 }))
+    assert(usual == USUAL and free[0].contains("\"text\":\"Shop\"") and not free[0].contains("text_"), "{free}")
+    // As any name is, it stays as it was, and so it does where the client fills something in or a plugin has a font of its own.
+    assert(laid("\"Shop\"", 200, false, how(Print {})).0 == [plain("Shop")])
+    for text in ["\{\"translate\":\"item.minecraft.apple\"\}", "\{\"text\":\"a\",\"font\":\"minecraft:alt\"\}"] {
+        let (same, its) = laid(String(text), 200, false, how(Print { size: 16, box: 0 }))
+        assert(its == USUAL and not same[0].contains("refract"), "{same}")
+    }
+    // Letters the pack doesn't have keep their size, and get the box.
+    let (far, its) = laid("\"商店\"", 200, false, how(Print { size: 16, shaded: true, box: 0x7F0000FF }))
+    assert(its == USUAL and far[0].contains("refract:text") and not far[0].contains("text_") and not far[0].contains("shadow_") and far[0].contains("#0000FF"), "{far}")
+}
+
+@test
+fn letters_keep_how_they_look_in_those_fonts() {
+    // Codes with a § and what a component says come to the same.
+    let how = Layout { print: Print { size: 12, box: 0 } }
+    let by_codes = laid("\"§cRed §lbold§r plain\"", 200, false, how).0
+    let by_parts = laid("[\"\",\{\"text\":\"Red \",\"color\":\"red\"\},\{\"text\":\"bold\",\"color\":\"#FF5555\",\"bold\":true\},\" plain\"]", 200, false, how).0
+    assert(by_codes == by_parts and by_codes[0].contains("\"color\":\"#FF5555\",\"bold\":true") and not by_codes[0].contains("§"), "{by_codes}")
+    // A code goes on behind a newline, and what a font can't tell apart is in one piece.
+    let two = laid("\"§aOne\\nTwo\"", 200, false, how).0
+    assert(two.len() == 2usize and two[1].contains("#55FF55"), "{two}")
+}

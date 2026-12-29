@@ -469,7 +469,7 @@ impl Shown {
     }
 
     // From one line to the next. Those of another size are as far apart as their boxes are high (`printed`).
-    fn spacing(self) -> f64 { return if self.printed == USUAL { SPACING } else { f64(scaled(10, self.printed)) * DOT } }
+    pub fn spacing(self) -> f64 { return if self.printed == USUAL { SPACING } else { f64(scaled(10, self.printed)) * DOT } }
 
     // The middle of the letters of a name above a marker's feet. All sizes stand on the same line, and grow up from there.
     fn name_at(self) -> f64 { return NAME_AT + 3.0 * DOT * (f64(self.printed) / f64(USUAL) - 1.0) }
