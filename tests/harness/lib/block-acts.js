@@ -192,7 +192,9 @@ const DOUBLES = /^(waxed|infested|petrified)_/
 /** What of `props` a player may not notice at all in the block `name`. The tables have no classes, so it is what goes for some block that has all of these properties. A signal shows on a rail, a lever and a wire. */
 const unseen = (name, props) => /_rail$|^(lever|redstone_wire)$/.test(name) ? [] : Object.values(FREE).flatMap(({ free }) => free.every(k => k in props) ? free : [])
 /** What a game does by itself at a block, whatever is drawn there. */
-const DOES = { 'is climbed': /^(ladder|scaffolding|vine|\w+_vines(_plant)?)$/, 'holds who is in it': /^(cobweb|powder_snow|sweet_berry_bush)$/, 'shines and burns': /^((soul_)?fire)$/, 'answers a click by itself': /^(repeater|comparator|lever|(?!iron_)\w+_(button|door|trapdoor|fence_gate))$/, 'stands off its middle': /^(bamboo|pointed_dripstone|sulfur_spike)$/ }
+const DOES = { 'is climbed': /^(ladder|scaffolding|vine|\w+_vines(_plant)?)$/, 'holds who is in it': /^(cobweb|powder_snow|sweet_berry_bush)$/, 'shines and burns': /^((soul_)?fire)$/, 'answers a click by itself': /^(repeater|comparator|lever|(?!iron_)\w+_(button|door|trapdoor|fence_gate))$/, 'stands off its middle': /^(bamboo|pointed_dripstone|sulfur_spike)$/,
+  // `DragonEggBlock.use` and `attack` both call `teleport`, which draws them on the client (1.14.4 to 1.19.3 jars).
+  'scatters sparks at each click': /^dragon_egg$/ }
 const does = name => Object.keys(DOES).find(what => DOES[what].test(name))
 const QUICK = 'breaks at one click'
 /**
@@ -200,6 +202,8 @@ const QUICK = 'breaks at one click'
  * that is no nearer to a bed. Here are those of the size of one.
  */
 const [BED, UNASKED, PASSED] = [/_bed$/, /^snow$/, 'leaves a click to what the player holds']
+/** What is in water, and is there on the older game too, has it around it. One that can't be in water would leave a hole in that. */
+const [inWater, DRY] = [props => props.waterlogged === 'true', 'has no water around it']
 /** The pillow of a bed that somebody sleeps in. A game lays them the way that bed faces, and only a bed of its own has a way for that (`LivingEntity.getBedOrientation`). */
 const [sleptOn, TURNED] = [props => props.part === 'head' && props.occupied === 'true', 'has no way to lay a sleeper']
 const offered = new Map()
@@ -217,7 +221,8 @@ function offers (protocol) {
       const [form, hidden] = [JSON.stringify([kind.hit, kind.aim]), unseen(name, props)]
       if (!out.has(kind)) out.set(kind, new Map())
       const names = out.get(kind)
-      if (!names.has(name)) names.set(name, { free: form === '[[[0,0,0,16,16,16]],[[0,0,0,16,16,16]]]', ticks: Infinity })
+      if (!names.has(name)) names.set(name, { free: form === '[[[0,0,0,16,16,16]],[[0,0,0,16,16,16]]]', ticks: Infinity, wet: false })
+      names.get(name).wet ||= inWater(props)
       names.get(name).ticks = Math.min(names.get(name).ticks, ticks[id])
       const key = JSON.stringify([name.replace(DOUBLES, ''), form, Object.entries(props).filter(([k]) => !hidden.includes(k))])
       alike.set(key, [...alike.get(key) ?? [], [names, name]])
@@ -271,7 +276,7 @@ const inReach = (protocol, what) => [...offers(protocol)].some(([kind, names]) =
  * None is nearer that breaks at one click or does something by itself (`DOES`) where the real one doesn't, nor to a bed what takes no click, or lays nobody down where somebody sleeps. `unfit` says what, by name. One that isn't solid can have its body from a mob nobody sees, if there are such (`asMob`).
  */
 export function nearerOnes (protocol, name, pack = protocol > 47) {
-  const [server, theirs, down, as, all] = [shapesOf(779), shapesOf(protocol), below(protocol), shownInstead(protocol, pack), offers(protocol)]
+  const [server, theirs, down, up, as, all] = [shapesOf(779), shapesOf(protocol), below(protocol), above(protocol), shownInstead(protocol, pack), offers(protocol)]
   const [block, digs, found] = [blocks.get(name), byHand(779), new Map()]
   const out = { nearer: new Map(), where: new Map(), other: new Set(), unfit: new Map(), bad: false, hasty: 0, body: 0, outline: 0, both: 0, of: 0 }
   for (const id of counted(block, protocol)) {
@@ -285,14 +290,14 @@ export function nearerOnes (protocol, name, pack = protocol > 47) {
     out.both += body > 0 && outline > 0
     out.of++
     if (!body && !outline && !hasty) continue
-    const asleep = BED.test(name) && sleptOn(stateOf(id)[1])
-    const pair = `${ticks} ${asleep} ${JSON.stringify([ours.hit, ours.aim, is.hit, is.aim, is.touch])}`
-    if (!found.has(pair)) found.set(pair, nearerThan(ours, is, ticks, hasty, asleep, body, outline))
+    const [asleep, wet] = [BED.test(name) && sleptOn(stateOf(id)[1]), inWater(stateOf(id)[1]) && inWater(stateOf(up[down[as.get(id) ?? id]])[1])]
+    const pair = `${ticks} ${asleep} ${wet} ${JSON.stringify([ours.hit, ours.aim, is.hit, is.aim, is.touch])}`
+    if (!found.has(pair)) found.set(pair, nearerThan(ours, is, ticks, hasty, asleep, wet, body, outline))
     for (const [who, kind] of found.get(pair)) out.where.set(who, [...out.where.get(who) ?? [], [id, kind]])
   }
   return out
 
-  function nearerThan (ours, is, ticks, hasty, asleep, body, outline) {
+  function nearerThan (ours, is, ticks, hasty, asleep, wet, body, outline) {
     const those = []
     const [bump, aim] = [off(ours.hit, is.hit), off(ours.aim, is.aim)]
     for (const [kind, names] of all) {
@@ -302,11 +307,12 @@ export function nearerOnes (protocol, name, pack = protocol > 47) {
       const same = (mob ? 0 : b) + o === body + outline
       if ((b > body && !mob) || o > outline || (mob ? 0 : b) + o > body + outline || (same && !hasty)) continue
       const further = (!mob && off(ours.hit, kind.hit) > bump + 1e-6) || off(ours.aim, kind.aim) > aim + 1e-6 || goesPast(ours.aim, kind.aim, is.aim)
-      for (const [who, { free, ticks: its }] of names) {
+      for (const [who, { free, ticks: its, wet: soaks }] of names) {
         if (same && (kind.touch || Math.abs(its - ticks) > ticks)) continue
         const unasked = asleep && !BED.test(who) ? TURNED : BED.test(name) && UNASKED.test(who) ? PASSED : null
-        if (soon || unasked || does(who) !== does(name)) {
-          if (!further) out.unfit.set(who, soon ? QUICK : unasked ?? does(who) ?? `never ${does(name)}`)
+        const dry = wet && !soaks
+        if (soon || unasked || dry || does(who) !== does(name)) {
+          if (!further) out.unfit.set(who, soon ? QUICK : unasked ?? (does(who) !== does(name) ? does(who) ?? `never ${does(name)}` : DRY))
         } else if (further) out.other.add(who)
         else {
           out.nearer.set(who, free || out.nearer.get(who) === true)
