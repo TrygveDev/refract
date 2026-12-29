@@ -12,6 +12,8 @@ const SPACING = 0.25
 const NEAR = 0.05
 /** How much what rides on each of them is lifted, how far the middle of a cloud's name is above its feet, and how much higher a rider of a cow is now than it was. */
 const LIFTS = { areaeffectcloud: 0.375, evocationfangs: 0.6, evokerfangs: 0.6 }
+/** The numbers those games spawn them by that this program has no name for. */
+const THINGS = { 3: 'areaeffectcloud', 79: 'evokerfangs' }
 const CLOUD_NAME = 0.9
 const HIGHER = 0.45
 /** How far a line over somebody may be off. 1.9 and 1.10 have no fangs, and room for a line in every three eighths of a block. */
@@ -55,6 +57,8 @@ export default {
           ctx.packets(/entity|passengers/))
       }
     }
+    /** What the client takes entity `id` for that a line may be on. */
+    const under = id => protocol < 477 ? THINGS[heard.since(0, /^spawn_entity$/).findLast(p => p.data.entityId === id)?.data.type] : typeOf(client, id)
     /** The lines over who carries the text, from the top, with how high the middle of each is above where an older client has a rider. */
     const piled = () => {
       const on = new Map()
@@ -64,10 +68,9 @@ export default {
       }
       return Object.values(client.bot.entities).flatMap(e => {
         const { name, always } = nameOf(client, e.id)
-        const type = typeOf(client, e.id)
         if (!name || !always || !words(name) || !on.has(e.id)) return []
-        let at = type in LIFTS ? CLOUD_NAME : NAME
-        for (let id = on.get(e.id); id !== undefined; id = on.get(id)) at += LIFTS[typeOf(client, id)] ?? 0
+        let at = under(e.id) in LIFTS ? CLOUD_NAME : NAME
+        for (let id = on.get(e.id); id !== undefined; id = on.get(id)) at += LIFTS[under(id)] ?? 0
         return [{ text: words(name), at }]
       }).sort((a, b) => b.at - a.at)
     }
@@ -122,7 +125,7 @@ export default {
       await server.order(`kill ${mine}`)
       await server.order('kill @e[tag=seat]')
       await expect('removed', [], null)
-      const left = () => Object.values(client.bot.entities).filter(e => typeOf(client, e.id) in LIFTS)
+      const left = () => Object.values(client.bot.entities).filter(e => under(e.id) in LIFTS)
       if (!await ctx.until(() => left().length === 0, 1500)) ctx.problem(`removed: the client still has ${left().map(e => e.name).join(', ')}`, ctx.packets(/entity|passengers/))
     } finally {
       heard.stop()

@@ -607,6 +607,31 @@ fn an_item_display_is_worn_and_one_that_faces_the_player_is_a_snowball() {
 }
 
 @test
+fn a_text_over_somebody_goes_down_with_them_and_shines_on_stands_alone() {
+    var t = translator()
+    _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "64", 70.0))
+    _ = down(mut t, "entity_metadata", data_of(8, "{text_entry("\"One\\nTwo\"")}0a1a000000003f00000000000000"))
+    // On a player (7), who has no type here. Its lines are 0.5 up, and 0.45 as a rider is higher now.
+    let stands = |all: List<String>| all.filter(|p| p.contains("0000200f0010")).len()
+    let burning = |all: List<String>| all.filter(|p| p.contains("0000210f0010")).len()
+    let dark = down(mut t, "set_passengers", String("070108"))
+    assert(burning(dark) == 0usize and stands(dark) == 2usize, "{dark}")
+    let bright = down(mut t, "entity_metadata", data_of(8, "0f01{varint(15 << 4)}"))
+    // They are on stands already, so those only have to burn.
+    assert(bright.len() == 3usize and bright.all(|p| p.ends_with("000021ff")), "{bright}")
+    // They glide (entry 6, a pose): the client is told so, and then the lines are elsewhere. As long as they do nothing else has to come.
+    let glides = down(mut t, "entity_metadata", data_of(7, "061401"))
+    assert(glides[0] == cb("entity_metadata", "07061301ff") and burning(glides) == 2usize and glides.any(|p| p.starts_with("c {id_of(761, Bound.Clientbound, "entity_destroy")}:")), "{glides}")
+    assert(down(mut t, "entity_metadata", data_of(7, "061401")) == [cb("entity_metadata", "07061301ff")])
+    // They stand again, with other data before that.
+    let stood = down(mut t, "entity_metadata", data_of(7, "0000000101ac02061400"))
+    assert(stood[0] == cb("entity_metadata", "070000000101ac02061300ff") and burning(stood) == 2usize, "{stood}")
+    // They leave, and the text is two stands where the server says.
+    let gone = down(mut t, "entity_destroy", String("0107"))
+    assert(gone.contains(cb("entity_destroy", "0107")) and gone.contains(named(8, words("One"), false)), "{gone}")
+}
+
+@test
 fn a_text_that_shines_burns_in_every_line() {
     var t = translator()
     _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "64", 70.0))

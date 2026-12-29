@@ -139,19 +139,14 @@ pub fn posture(ctx: mut Ctx<Store>, entity: i32, small: bool, pose: Vec3) {
     ctx.to_client("entity_metadata", w)
 }
 
-/// A potion cloud without a radius, which nobody sees, with a name that shows if there are `words`.
-pub fn cloud(ctx: mut Ctx<Store>, id: i32, words: String, burns: bool) {
+/// A potion cloud without a radius, which nobody sees, with a name that shows if there are `words`. It can't burn, so the name has the light of its place.
+pub fn cloud(ctx: mut Ctx<Store>, id: i32, words: String) {
     var w = Writer.new()
     w.varint(id)
     w.u8(RADIUS)
     w.varint(v120.S_FLOAT)
     w.f32(0.0f32)
     if words != "" {
-        if burns {
-            w.u8(FLAGS)
-            w.varint(v120.S_BYTE)
-            w.u8(INVISIBLE | BURNS)
-        }
         w.u8(NAME)
         w.varint(v120.S_OPTIONAL_COMPONENT)
         w.present(true)

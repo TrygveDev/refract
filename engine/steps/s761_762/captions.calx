@@ -9,11 +9,11 @@
 /// A name is half a block above the top of who has it. That is a marker, which has no height, or a cloud. So the lines of a text ride on a pile of clouds, some by way of fangs, each where it is as near as can be to where 1.19.4 draws it.
 /// That is less than a tenth of a block off. Without the fangs there is room for a line in every three eighths of a block, and not in every quarter.
 ///
-/// It is where it belongs over who stands or sneaks. Over who glides, swims or lies it is up to a third of a block too high, as a rider sinks less there than it does now.
+/// No game lets a cloud burn, and up to 1.14.4 the name of a stand is as bright as can be wherever it is. So a text that shines is on stands alone, and one that doesn't is on clouds alone there, unless it is lower than any.
 module steps.s761_762.captions
 
 import step.{Ctx}
-import steps.s761_762.display.{Caption, NAME_OVER, Rung, Shown}
+import steps.s761_762.display.{Caption, Displays, NAME_OVER, PLAYER, Rung, SLEEPS, SWIMS, Shown}
 import steps.s761_762.stands.{cloud, destroy, line, put, ride, shines, stand}
 import steps.s761_762.store.{Store}
 import wire.{Uuid}
@@ -21,6 +21,9 @@ import wire.{Uuid}
 /// The first client with potion clouds, 1.9, and the first with fangs, 1.11.
 pub const CLOUDS: i32 = 107
 const FANGS: i32 = 315
+/// The first with swimmers that lie, 1.13, and the first that has the names of stands as bright as their place, 1.15.
+const SWIMMERS: i32 = 393
+const LIT_BY_PLACE: i32 = 573
 
 /// 1.19.4's entity types (registry reports).
 const CLOUD: i32 = 1
@@ -31,57 +34,139 @@ const CLOUD_LIFTS: f64 = 0.375
 const FANGS_LIFT: f64 = 0.6
 const CLOUD_HIGH: f64 = 0.5
 
-/// How much higher a rider of a player is now: 1.8 and not three quarters of that. It is as much for most mobs, and for the others it goes by the clouds a click area needs (`areas.lift`).
-const HIGHER: f64 = 0.45
+/// How much higher a rider is now than it was up to 1.19.3, a sign for each of 1.19.4's entity types, from 0 on in twentieths of a block: 1.8 blocks on a player and not three quarters of that, for one. The numbers are from where
+/// `areas.LIFTS` has its own. A slime is as one of the second size, and what is lower now has 0.
+const RISES: str = "32:224199=<05=442469355;1A:01=0;412151204El2437545<;9=19252951594652260044;;7944325520:652@:14264:4295452253:;:D@B<245;2=;91"
+const EACH: f64 = 0.05
+/// The same for who sleeps, and for who glides, swims or spins.
+const SLEEPING: f64 = 0.05
+const LYING: f64 = 0.15
 
 /// How near a line may come to the one below it. The dark behind a name is a quarter of a block high.
 const APART: f64 = 0.22
-/// More lines than this aren't shown, and more clouds than this never needed.
+/// More lines than this aren't shown, and none is on more clouds and fangs than these. Five fangs lift as much as eight clouds.
 const MOST: usize = 10
-const MOST_CLOUDS: i32 = 16
+const MOST_CLOUDS: i32 = 24
+const MOST_FANGS: i32 = 4
 
 // How high above the display's stand a name on `r` is, and how many things that takes besides the clouds below.
-fn up(r: Rung) -> f64 { return f64(r.clouds) * CLOUD_LIFTS + (if r.fangs { FANGS_LIFT } else { 0.0 }) + (if r.on_a_cloud { CLOUD_HIGH } else { 0.0 }) + NAME_OVER }
-fn costs(r: Rung) -> f64 { return (if r.fangs { 1.0 } else { 0.0 }) + (if r.on_a_cloud and not r.fangs { 0.0 } else { 1.0 }) }
+fn up(r: Rung) -> f64 { return f64(r.clouds) * CLOUD_LIFTS + f64(r.fangs) * FANGS_LIFT + (if r.on_a_cloud { CLOUD_HIGH } else { 0.0 }) + NAME_OVER }
+fn costs(r: Rung) -> i32 { return r.fangs + (if r.on_a_cloud and r.fangs == 0 { 0 } else { 1 }) }
 
-// Where each line goes that is to be `wanted` high, from the highest to the lowest: as near as can be, and none in another. Where two are as near it is the one that takes less.
-fn rungs(wanted: List<f64>, fangs: bool) -> List<Rung> {
-    var out = List<Rung>()
-    var free = f64.NEG_INFINITY
-    for i in 0usize..wanted.len() {
-        let to = wanted[wanted.len() - 1usize - i]
-        var best = Rung { clouds: MOST_CLOUDS }
-        var worst = f64.INFINITY
-        for clouds in 0..MOST_CLOUDS {
-            for (bites, on_a_cloud) in [(false, false), (false, true), (true, false), (true, true)] {
-                if bites and not fangs { continue }
-                let one = Rung { clouds: clouds, fangs: bites, on_a_cloud: on_a_cloud }
-                let far = (up(one) - to.max(free)).abs() + costs(one) * 0.01
-                if up(one) < free or far >= worst { continue }
-                best = one
-                worst = far
-            }
+/// Whose names the lines of a text are.
+enum Named {
+    Stands
+    Clouds
+    Either
+}
+
+/// The lowest line a cloud is near to: its name is a whole block above who carries it.
+const LOW: f64 = 0.8
+
+// Whose names are to be the lines of a text for `client`, that `burns` or not and has its lowest line `lowest` high.
+fn named(client: i32, burns: bool, lowest: f64) -> Named {
+    if burns { return Named.Stands }
+    if client >= LIT_BY_PLACE { return Named.Either }
+    return if lowest > LOW { Named.Clouds } else { Named.Stands }
+}
+
+// How much higher than an older client has it a rider of `mount` is now.
+fn rise(displays: Displays, client: i32, mount: i32?) -> f64 {
+    var kind = PLAYER
+    if let id = mount {
+        kind = displays.mounts.get(id) ?? PLAYER
+        if let pose = displays.lying.get(id) {
+            if i32(pose) == SLEEPS { return SLEEPING }
+            if i32(pose) < SWIMS or client >= SWIMMERS { return LYING }
         }
-        free = up(best) + APART
-        out.push(best)
     }
-    out.reverse()
+    let all = RISES.to_bytes()
+    return f64(all[if usize(kind) < all.len() { usize(kind) } else { usize(PLAYER) }] - 48) * EACH
+}
+
+/// How bad it is to have a line somewhere: by the square of how far off it is, four times as much below its place, where the head is, and a little for each thing it takes.
+const BELOW: f64 = 4.0
+const A_THING: f64 = 0.002
+/// No line is farther off than this if another place will do.
+const REACH: f64 = 1.5
+
+/// A place for a line, how bad it and those below are at the least, and which place the one below it has then.
+struct Try {
+    bad: f64
+    under: usize
+}
+
+// All places for the name of one of `names`, on fangs or not, from the lowest.
+fn places(fangs: bool, names: Named) -> List<Rung> {
+    var out = List<Rung>()
+    for on_a_cloud in [false, true] {
+        if on_a_cloud == (names == Named.Stands) and names != Named.Either { continue }
+        for bites in 0..(if fangs { MOST_FANGS + 1 } else { 1 }) {
+            for clouds in 0..MOST_CLOUDS + 1 { out.push(Rung { clouds: clouds, fangs: bites, on_a_cloud: on_a_cloud }) }
+        }
+    }
+    out.sort_by(|a, b| up(a).total_cmp(up(b)))
+    return out
+}
+
+// Where each line goes that is to be `wanted` high, from the highest to the lowest: all of them as near as can be, and none in another.
+fn rungs(wanted: List<f64>, fangs: bool, names: Named) -> List<Rung> {
+    let all = places(fangs, names)
+    let n = wanted.len()
+    var out = List<Rung>()
+    if n == 0usize { return out }
+    // A text higher than all of them is as high as can be.
+    let above = (wanted[0] - up(all[all.len() - 1usize])).max(0.0)
+    // From the lowest line up: for each place within reach the best there is below.
+    var tried = List<List<Try>>()
+    var firsts = List<usize>()
+    for i in 0usize..n {
+        let to = wanted[n - 1usize - i] - above
+        var first = 0usize
+        while first + 1usize < all.len() and up(all[first]) < to - REACH { first += 1usize }
+        var row = List<Try>()
+        // The best of those below that are far enough below this one, which only gets more as this goes up.
+        var best = Try { bad: if i == 0usize { 0.0 } else { f64.INFINITY }, under: 0usize }
+        var next = 0usize
+        for k in first..all.len() {
+            let off = up(all[k]) - to
+            if off > REACH and row.any(|t| t.bad < f64.INFINITY) { break }
+            if i > 0usize {
+                while next < tried[i - 1usize].len() and up(all[firsts[i - 1usize] + next]) + APART <= up(all[k]) {
+                    if tried[i - 1usize][next].bad < best.bad { best = Try { bad: tried[i - 1usize][next].bad, under: next } }
+                    next += 1usize
+                }
+            }
+            row.push(Try { bad: best.bad + off * off * (if off < 0.0 { BELOW } else { 1.0 }) + f64(costs(all[k])) * A_THING, under: best.under })
+        }
+        tried.push(row)
+        firsts.push(first)
+    }
+    var at = 0usize
+    for (k, one) in tried[n - 1usize].enumerate() { if one.bad < tried[n - 1usize][at].bad { at = k } }
+    for i in 0usize..n {
+        let row = n - 1usize - i
+        out.push(all[firsts[row] + at])
+        at = tried[row][at].under
+    }
     return out
 }
 
 /// Brings what the client has over who carries `shown` in line with `words`, its lines from the top. Empty ones aren't shown.
 pub fn captions(ctx: mut Ctx<Store>, shown: mut Shown, words: List<String>) ! Error {
-    let clouds = i32(match ctx.store.displays.root(shown) { some(id) => ctx.store.displays.lifts.get(id) ?? 1, none => 1 })
-    let rise = if clouds == 1 { HIGHER } else { f64(clouds) * CLOUD_LIFTS }
+    let higher = rise(ctx.store.displays, ctx.words.client, ctx.store.displays.root(shown))
     var its = List<String>()
     var wanted = List<f64>()
     for (i, one) in words.enumerate() {
         if one == "" or its.len() == MOST { continue }
         its.push(one.copy())
-        wanted.push(shown.line(i, words.len()).1 - shown.at.1 + NAME_OVER + rise)
+        wanted.push(shown.line(i, words.len()).1 - shown.at.1 + NAME_OVER + higher)
     }
-    let places = rungs(wanted, ctx.words.client >= FANGS)
-    if places == shown.captions.map(|c| c.rung) {
+    let had = shown.captions.map(|c| c.rung)
+    let same = shown.sought.0 == wanted and shown.sought.1 == shown.burns
+    let where = if same { had.copy() } else { rungs(wanted, ctx.words.client >= FANGS, named(ctx.words.client, shown.burns, if wanted.is_empty() { 0.0 } else { wanted[wanted.len() - 1usize] })) }
+    if where == had {
+        shown.sought = (wanted, shown.burns)
         for i in 0usize..its.len() {
             if shown.captions[i].words == its[i] { continue }
             line(mut ctx, shown.captions[i].id, its[i], false)
@@ -91,35 +176,36 @@ pub fn captions(ctx: mut Ctx<Store>, shown: mut Shown, words: List<String>) ! Er
     }
     let gone = uncaptioned(mut shown)
     if not gone.is_empty() { destroy(mut ctx, gone) }
+    shown.sought = (wanted, shown.burns)
     // The pile, and what is on each of its clouds. The first of these is what is on the display's own stand.
     var high = 0
-    for one in places { high = high.max(one.clouds + (if one.on_a_cloud and not one.fangs { 1 } else { 0 })) }
+    for one in where { high = high.max(one.clouds + (if one.on_a_cloud and one.fangs == 0 { 1 } else { 0 })) }
     var pile = List<i32>()
     var on: List<List<i32>> = [[]]
     for i in 0..high {
-        let name = places.position(|p| p.clouds == i and p.on_a_cloud and not p.fangs)
+        let name = where.position(|p| p.clouds == i and p.on_a_cloud and p.fangs == 0)
         let id = try comes(mut ctx, mut shown, CLOUD)
-        cloud(mut ctx, id, if let which = name { its[which].copy() } else { String() }, shown.burns)
+        cloud(mut ctx, id, if let which = name { its[which].copy() } else { String() })
         on[usize.wrap(i)].push(id)
         pile.push(id)
         on.push([])
     }
-    for (i, one) in places.enumerate() {
+    for (i, one) in where.enumerate() {
         let level = usize.wrap(one.clouds)
-        if one.on_a_cloud and not one.fangs {
+        if one.on_a_cloud and one.fangs == 0 {
             shown.captions.push(Caption { id: pile[level], words: its[i].copy(), rung: one })
             continue
         }
         var under: i32? = none
-        if one.fangs {
+        for _ in 0..one.fangs {
             let id = try comes(mut ctx, mut shown, EVOKER_FANGS)
-            on[level].push(id)
+            if let below = under { ride(mut ctx, below, [id]) } else { on[level].push(id) }
             under = some(id)
         }
         var id = 0
         if one.on_a_cloud {
             id = try comes(mut ctx, mut shown, CLOUD)
-            cloud(mut ctx, id, its[i], shown.burns)
+            cloud(mut ctx, id, its[i])
         } else {
             id = ctx.store.displays.id()
             try stand(mut ctx, id, uuid(shown), shown.at)
@@ -139,11 +225,12 @@ pub fn uncaptioned(shown: mut Shown) -> List<i32> {
     shown.pile = []
     shown.captions = []
     shown.perched = []
+    shown.sought = ([], false)
     return gone
 }
 
-/// Has all lines burn, or none of them.
-pub fn all_shine(ctx: mut Ctx<Store>, shown: Shown) { for one in shown.captions { shines(mut ctx, one.id, shown.burns) } }
+/// Has all lines on stands burn, or none of them.
+pub fn all_shine(ctx: mut Ctx<Store>, shown: Shown) { for one in shown.captions { if not one.rung.on_a_cloud { shines(mut ctx, one.id, shown.burns) } } }
 
 // The UUID of the next thing of the pile. The stands of a text that rides nothing have others (`displays.text`), as the client may still have those.
 fn uuid(shown: Shown) -> Uuid { return Uuid { most: shown.uuid.most ^ (-1 - i64.wrap(shown.pile.len())), least: ~shown.uuid.least } }
@@ -159,20 +246,43 @@ fn comes(ctx: mut Ctx<Store>, shown: mut Shown, kind: i32) -> i32 ! Error {
 @test
 fn every_line_is_near_where_it_belongs_and_none_in_another() {
     for fangs in [true, false] {
-        for n in 1usize..7 {
-            // The lowest from the height of a stand's name up to a block and a half higher, a quarter of a block between two. Between the names of two stands with one cloud below the second there is nothing.
-            for step in 0..31 {
-                var wanted = List<f64>()
-                for i in 0usize..n { wanted.push(0.6 + f64(step) * 0.05 + f64.nearest(n - 1usize - i) * 0.25) }
-                let all = rungs(wanted, fangs)
-                for (i, one) in all.enumerate() {
-                    let off = up(one) - wanted[i]
-                    // With clouds alone they are farther apart the more there are.
-                    let most = (if wanted[n - 1usize] < 0.875 { 0.19 } else { 0.13 }) + (if fangs { 0.0 } else { f64.nearest(n - 1usize - i) * 0.125 })
-                    assert(off.abs() < most, "{fangs}, {i} of {n} from {wanted[n - 1usize]}: {off}")
-                    if i > 0usize { assert(up(all[i - 1usize]) - up(one) > 0.2199, "{fangs} {n} {step}") }
+        for names in [Named.Either, Named.Stands, Named.Clouds] {
+            // From the lowest name there is up to a block and a half higher, a quarter of a block between two.
+            let first = if names == Named.Clouds { 1.0 } else { 0.5 }
+            for n in 1usize..7 {
+                for step in 0..31 {
+                    var wanted = List<f64>()
+                    for i in 0usize..n { wanted.push(first + f64(step) * 0.05 + f64.nearest(n - 1usize - i) * 0.25) }
+                    let all = rungs(wanted, fangs, names)
+                    // With clouds alone there is a place in every 0.375 of a block. Then the lines are farther apart the more there are.
+                    // With fangs only the lowest places are farther apart than a seventh of a block.
+                    let near = if not fangs { 0.24 + f64.nearest(n - 1usize) * 0.125 } else if wanted[n - 1usize] < first + 0.6 { 0.3 } else { 0.16 }
+                    for (i, one) in all.enumerate() {
+                        let off = up(one) - wanted[i]
+                        assert(off.abs() < near, "{fangs}, {i} of {n} from {wanted[n - 1usize]}: {off}")
+                        assert(one.on_a_cloud != (names == Named.Stands) or names == Named.Either, "{one.clouds}")
+                        if i > 0usize { assert(up(all[i - 1usize]) - up(one) > 0.2199, "{fangs} {n} {step}") }
+                    }
                 }
             }
         }
     }
+}
+
+@test
+fn a_rider_is_higher_now_by_what_its_mount_is_and_how_it_lies() {
+    var them = Displays.new()
+    // A cow (18), a minecart (64) and a giant (42) of 1.19.4, and who has no type here is a player.
+    for (id, kind) in [(1, 18u8), (2, 64u8), (3, 42u8)] { them.mounts.insert(id, kind) }
+    for (id, wanted) in [(1, 0.3), (2, 0.2), (3, 3.0), (4, 0.45)] { assert((rise(them, 761, some(id)) - wanted).abs() < 0.001, "{id}") }
+    // It glides, sleeps and stands again. Nobody rides it, so nothing has to move.
+    for (pose, wanted) in [(1, 0.15), (2, 0.05), (5, 0.45)] {
+        assert(not them.poses(4, pose))
+        assert((rise(them, 761, some(4)) - wanted).abs() < 0.001, "{pose}")
+    }
+    // A swimmer stands up to 1.12.2.
+    them.carried.insert(4, [9])
+    assert(them.poses(4, 3) and not them.poses(4, 3))
+    assert((rise(them, 340, some(4)) - 0.45).abs() < 0.001 and (rise(them, 404, some(4)) - 0.15).abs() < 0.001)
+    assert(them.poses(4, 0) and not them.poses(4, 5))
 }

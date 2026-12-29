@@ -288,6 +288,16 @@ pub fn board(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool ! Err
     return true
 }
 
+/// Entity `entity` stands or lies another way now. What is over it goes where it belongs then.
+pub fn turned_over(ctx: mut Ctx<Store>, entity: i32) ! Error {
+    var on = List<i32>()
+    if let riders = ctx.store.displays.carried.find(entity) { on = riders.copy() }
+    for rider in on {
+        let its = ctx.store.displays.known.remove(rider) else continue
+        try settle(mut ctx, rider, its, true)
+    }
+}
+
 /// Forgets entity `entity`, which is removed; returns what goes with it if it is a display.
 pub fn remove(ctx: mut Ctx<Store>, entity: i32) -> List<i32> ! Error {
     let shown = ctx.store.displays.known.remove(entity)
