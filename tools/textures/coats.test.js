@@ -471,6 +471,14 @@ test('a head lies in front of the skull under it, which the game draws nearer th
   }
   // By so much of its distance the skull comes nearer, and it is at most 16 blocks away.
   assert.ok(width(578) - width(498) > 2 * 16 * 16 / 4096 * 0.99)
+  // So does any other block that lies over a skull, and its model is another than it has elsewhere.
+  const core = (protocol, under) => {
+    const files = new Files(jarOf({ core: POST }), jarOf({}), protocol)
+    const look = { parts: [{ model: 'block/core' }], states: [1], is: { collision: [] } }
+    dressCoats(files, [{ block: { name: 'heavy_core', facts: {}, looks: [look] }, bare: [], unders: new Map([[look, under]]) }])
+    return [...files.files].filter(([name]) => /coat\/block_core/.test(name)).map(([name, { grow }]) => [/_skull\.json$/.test(name), grow])
+  }
+  assert.deepEqual([core(765, { as: 5, skull: true }), core(765, { as: 5 }), core(498, { as: 5, skull: true })], [[[true, 70]], [[false, 3]], [[false, 3]]])
 })
 
 test('each side a model is shown from, a lid and crossed planes have a number of their own, and the engine has the same', () => {

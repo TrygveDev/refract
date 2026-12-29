@@ -60,6 +60,15 @@ function struckRod (states, newest) {
   })
 }
 
+// The skull of a wither skeleton, which a heavy core has the very form of, and which is as dark. The game draws it by code, so the coat has to lie over it (`OVER_SKULL` in coats.js), and it shows no cracks.
+// No skull stands in water. From 1.20.2 on one knows of a signal, and looks the same with it. So there that is lent, a real one goes as one without, and what flies off it is the core's.
+const CORE = /^heavy_core$/
+const skullOf = (states, powered) => states.find(s => s?.block === 'wither_skeleton_skull' && s.props.rotation === '0' && s.props.powered === powered)
+function lentSkull (states, newest) {
+  const [lit, unlit] = ['true', 'false'].map(powered => skullOf(states, powered))
+  return lit && !states.some(s => s?.block === 'heavy_core') ? [{ carrier: { ...lit, to: unlit.id, as: newest(lit.id), by: 'skull' }, bits: 'block/heavy_core', of: CORE, skull: true }] : []
+}
+
 /**
  * What stands alone, and is lent although a real one can be in a world, for the games that have nothing else as thin to lend: up to 1.16.5 there is no lightning rod. The pack draws nothing for it.
  * A real one goes as the `like` it that looks most like it, and has a coat of its own over the lent one (`owners`), so it looks as ever while the player is near. The kinds are those one meets least alone, and
@@ -101,6 +110,9 @@ function lentBeams (states, newest, protocol) {
   })
 }
 
+// Whether it is one of `ALONE`, whose real ones need a coat.
+const isAlone = e => e.of && !e.axis && !e.skull
+
 // 1.16 and 1.16.1 have a chain of iron that hangs, and none that lies.
 const ONLY_HANGS = [735, 736]
 
@@ -113,7 +125,7 @@ export function lain (jar, facts, protocol) {
 
 /** The real blocks of which one that stands alone is lent, each with that state and no other, as `left` of blocks.js has those that need a coat. `empty` is what `setAside` gave. */
 export function owners (empty, jar, facts) {
-  return empty.filter(e => e.of && !e.axis).map(({ carrier }) => {
+  return empty.filter(isAlone).map(({ carrier }) => {
     const block = looked(jar, blocks.get(carrier.block), facts, idle)
     return { block: { ...block, looks: [{ ...block.looks.find(l => l.states.includes(carrier.as)), states: [carrier.as] }] } }
   })
@@ -121,7 +133,7 @@ export function owners (empty, jar, facts) {
 
 /** What lies under the coat of such a real one: the lent one itself, as it isn't drawn. Null for any other look. */
 export function under (empty, block, look) {
-  const one = empty.find(e => e.of && !e.axis && e.carrier.block === block.name && look.states.includes(e.carrier.as))
+  const one = empty.find(e => isAlone(e) && e.carrier.block === block.name && look.states.includes(e.carrier.as))
   return one ? { as: one.carrier.as, carrier: one.carrier, bits: one.bits } : null
 }
 
@@ -134,7 +146,7 @@ export function setAside (spare, states = [], newest = () => undefined, protocol
     const carrier = spare.find(c => c.facts.class === of && !!c.wet === wet && !c.is.solid && !c.only && (!type || c.props.type === type))
     return carrier ? [{ carrier, ...how }] : []
   }))
-  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentBeams(states, newest, protocol), ...lentAlone(states, newest, protocol)] }
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentSkull(states, newest), ...lentBeams(states, newest, protocol), ...lentAlone(states, newest, protocol)] }
 }
 
 // A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into
@@ -288,8 +300,10 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   }
   return (block, look, coat, open = false) => {
     const real = look.is
-    const meant = empty.find(({ of, axis, carrier }) => of?.test(block.name) && !!carrier.wet === !!look.wet && (!axis || look.props.axis === axis))
-    if (meant) return { as: meant.carrier.as, carrier: meant.carrier, bits: meant.bits, own: true, meant: true }
+    const meant = empty.find(({ of, axis, skull, carrier }) => of?.test(block.name) && (skull || !!carrier.wet === !!look.wet) && (!axis || look.props.axis === axis))
+    if (meant) return { as: meant.carrier.as, carrier: meant.carrier, bits: meant.bits, own: true, meant: true, ...meant.skull && { skull: true } }
+    const skull = CORE.test(block.name) && skullOf(states)
+    if (skull) return { as: reach.get(skull.id), skull: true }
     const nows = [...new Set(look.states.map(id => states[down[id]]))]
     if (block.facts.class === 'ShelfBlock' && nows.length === 1 && nows[0].props.open === 'true') return swinging(block.name, nows[0], real)
     if (nows.every(s => s.block === 'water')) return look.wet ? {} : null
