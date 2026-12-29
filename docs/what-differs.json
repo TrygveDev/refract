@@ -35,7 +35,7 @@
   {"up_to": "1.20.4", "what": "if a restart uses `restart-transfer-address`, players must reconnect manually", "how": "measured"},
   {"up_to": "1.20.4", "from": "1.19.4", "what": "with the pack, a heavy core shows no cracks as you mine it", "how": "measured"},
   {"up_to": "1.20.4", "from": "1.19", "what": "with the pack, water disappears around a submerged heavy core", "how": "measured"},
-  {"up_to": "1.20.4", "from": "1.14", "what": "with the pack, wind charges look slightly too dark from below", "how": "measured"},
+  {"up_to": "1.20.4", "from": "1.19.4", "what": "with the pack, wind charges look slightly too dark from below", "how": "measured"},
   {"up_to": "1.20.4", "from": "1.19.4", "what": "with the pack, you cannot right click for a fifth of a second while a wind charge is directly in front of you", "how": "read in code"},
   {"up_to": "1.20.4", "what": "wind charges glow purple like enchanted items in your hand or inventory", "how": "measured"},
   {"up_to": "1.20.4", "from": "1.13", "what": "all salmon look the same size, although nearly half should be smaller or larger", "how": "read in code"},
