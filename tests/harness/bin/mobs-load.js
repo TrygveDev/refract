@@ -7,7 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { startCalcite } from '../lib/backend.js'
 import { cli, run, writeJson } from '../lib/cli.js'
 import { buildFrom } from '../lib/evening/builds.js'
-import { profiled } from '../lib/evening/measure.js'
+import { profiled, sampleProcess } from '../lib/evening/measure.js'
 import { readProfile, readTicks } from '../lib/evening/summary.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { portsFor, taskFrom } from '../lib/ports.js'
@@ -24,7 +24,8 @@ Players stand around a pen in which mobs walk about. Prints how long Refract wor
   --mob <type>      which, default copper_golem
   --wears <item>    what each has on its body, such as red_harness
   --data <nbt>      what else is said of each, such as item:{id:arrow},spawn_item_after_ticks:99999L for an ominous_item_spawner
-  --moves <how>     the mob is a display, and once a second each is told to spin, tip or slide for the next second, as plugins do
+  --moves <how>     the mob is a display, and all are told in one tick to spin, tip or slide until they are told again, as data packs do
+  --every <ticks>   how often that is, default 20
   --mobs <n>        how many of them walk there, default 32
   --later           they come once the players have the pack, for what is shown as itself only then, such as wind_charge
   --water           the pen is full of water, for what dies on land, such as glow_squid
@@ -33,6 +34,7 @@ Players stand around a pen in which mobs walk about. Prints how long Refract wor
   --shown <a,b>     what newer_mobs is set to, in turn. Default 0,32,32,0
   --config <line>   one more line of this build's settings, such as "smooth_displays = 128"
   --seconds <n>     how long each is measured, default 30
+  --perf <seconds>  then look with Linux's perf at what the server spends its time on. A folder for each version, beside the logs
   --before <build>  play with that one too, in the order before, after, after, before, all with their looks. A refract.calcite, or the number of a run of real-client.yml
   --plugin <path>   default build/plugin/refract.calcite
   --calcite <exe>   default as in the survival suite
@@ -77,20 +79,20 @@ async function sitDown (server, client, boat, n) {
 }
 
 /** What a display is told the `n`th time: a third of a turn about the vertical or about another axis, or three blocks up or down again. */
-function display (how, n) {
+function display (how, n, every) {
   const half = n * Math.PI / 3
   const turn = [how === 'tip' ? Math.sin(half) : 0, how === 'spin' ? Math.sin(half) : 0, 0, how === 'slide' ? 1 : Math.cos(half)]
   const list = numbers => `[${numbers.map(x => `${x.toFixed(4)}f`)}]`
-  return `{start_interpolation:0,interpolation_duration:20,transformation:{translation:${list([0, how === 'slide' ? n % 2 * 3 : 0, 0])},left_rotation:${list(turn)},scale:${list([1, 1, 1])},right_rotation:${list([0, 0, 0, 1])}}}`
+  return `{start_interpolation:0,interpolation_duration:${every},transformation:{translation:${list([0, how === 'slide' ? n % 2 * 3 : 0, 0])},left_rotation:${list(turn)},scale:${list([1, 1, 1])},right_rotation:${list([0, 0, 0, 1])}}}`
 }
 
-/** Has each of them go on once a second, until what it gives back is called. */
-function keepMoving (server, mob, how) {
+/** Has all of them go on in the same tick, once in `every` ticks, until what it gives back is called. */
+function keepMoving (server, mob, how, every) {
   let going = true
   const done = (async () => {
     for (let n = 1; going; n++) {
-      const next = Date.now() + 1000
-      await server.order(`execute as @e[type=${mob}] run data merge entity @s ${display(how, n)}`)
+      const next = Date.now() + every * 50
+      await server.order(`execute as @e[type=${mob}] run data merge entity @s ${display(how, n, every)}`)
       await sleep(Math.max(0, next - Date.now()))
     }
   })()
@@ -100,7 +102,7 @@ function keepMoving (server, mob, how) {
 run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, clients: { type: 'string', default: '1.19.4,1.20.1,1.21.1,1.21.4,1.21.8' }, players: { type: 'string', default: '10' },
-    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, data: { type: 'string' }, moves: { type: 'string' }, config: { type: 'string', default: '' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, later: { type: 'boolean' }, water: { type: 'boolean' }, chests: { type: 'boolean', default: false }, before: { type: 'string' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' },
+    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, data: { type: 'string' }, moves: { type: 'string' }, config: { type: 'string', default: '' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, later: { type: 'boolean' }, water: { type: 'boolean' }, chests: { type: 'boolean', default: false }, before: { type: 'string' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' }, every: { type: 'string', default: '20' }, perf: { type: 'string' },
     plugin: { type: 'string' }, calcite: { type: 'string' }, out: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const [players, mobs, seconds] = [values.players, values.rows ? values.players : values.mobs, values.seconds].map(Number)
@@ -156,7 +158,7 @@ run(async () => {
             await server.order('kill @e[type=!player]')
             for (const [n, { client }] of all.entries()) rowing.push(await sitDown(server, client, values.mob, n))
           }
-          if (values.moves) still = keepMoving(server, values.mob, values.moves)
+          if (values.moves) still = keepMoving(server, values.mob, values.moves, Number(values.every))
           // What a join takes isn't what is asked here.
           await sleep(5000)
           for (const { seen } of all) seen.packets = 0
@@ -170,11 +172,16 @@ run(async () => {
           const wrong = all.flatMap(p => [...p.report.parseErrors, ...p.report.handlerErrors])
           if (wrong.length) throw new Error(`a player couldn't read what came: ${JSON.stringify(wrong[0]).slice(0, 300)}`)
           const row = {
-            version, build, shown, micros: Math.round(ticks.refract.mean * 1000 / players * 10) / 10, p99: ticks.refract.p99, whole: ticks.whole.mean,
+            version, build, shown, micros: Math.round(ticks.refract.mean * 1000 / players * 10) / 10, p99: ticks.refract.p99, whole: ticks.whole.mean, most: ticks.whole.most, late: Math.round(1000 * ticks.late / ticks.ticks) / 10,
             spawned: Math.round(mean(all.map(p => p.seen.spawned))), packets: Math.round(mean(all.map(p => p.seen.packets)) / seconds), longest: readProfile(await server.ask('profile plugins'))?.longest
           }
           rows.push(row)
-          console.log(`${version}${values.before ? `, ${build}` : ''}, ${shown} shown at most: ${row.micros} µs of a tick for each player (${row.p99} ms for all in the slowest of a hundred, a whole tick ${row.whole} ms), ${row.spawned} entities and ${row.packets} packets a second each`)
+          console.log(`${version}${values.before ? `, ${build}` : ''}, ${shown} shown at most: ${row.micros} µs of a tick for each player (${row.p99} ms for all in the slowest of a hundred, a whole tick ${row.whole} ms and ${row.most} at most, ${row.late} % of them over 50), ${row.spawned} entities and ${row.packets} packets a second each`)
+          if (values.perf) {
+            const to = path.join(folder, `${version}-${build}`)
+            fs.mkdirSync(to, { recursive: true })
+            for (const line of (await sampleProcess(backend.proc.child.pid, Number(values.perf), to)).slice(0, 40)) console.log(line)
+          }
         } finally {
           await still?.()
           for (const one of rowing) clearInterval(one)
