@@ -5,6 +5,7 @@
 // name is that of an item definition, which the pack can take from the newest client as it is. From 1.9
 // to 1.13.2 there is only how worn an item is (worn.js).
 import { places, use } from '../../tests/harness/lib/item-kinds.js'
+import { clickedAs } from './clicks.js'
 import { GUARD, LYING, OWN, blocks } from './data.js'
 import { HELD, SINCE, SPEARS, asOlder, bare, copy, edit, resolve, text, tint } from './files.js'
 import { placed, shape, SPEAR, TRIDENT } from './shapes.js'
@@ -45,8 +46,9 @@ function uncolored (base, definition, flat) {
 // The item of 26.4 whose use is the nearest, for one that is used another way than its stand-in. It looks nothing like the item, so only a client with the
 // pack gets it. A game puts a carpet down by itself, which is gone when the server has answered. An armor stand it leaves to the server, and as many go in a slot.
 // A shelf mushroom goes as the block it is there, an iron trapdoor, which the game puts down facing away from the wall it is clicked on, as the newest one does with the mushroom
-// (`TrapDoorBlock.getStateForPlacement`, `ShelfMushroomBlock.getStateForPlacement`). The engine has the item say that it is an open one (`ON_A_WALL` in engine/steps/s777_778/items.calx).
-const usedAs = (name, protocol) => name.endsWith('_cushion') ? 'armor_stand' : name === 'shelf_mushroom' && protocol >= HUNG ? 'iron_trapdoor' : undefined
+// (`TrapDoorBlock.getStateForPlacement`, `ShelfMushroomBlock.getStateForPlacement`). The engine has the item say that it is an open one (`AT_THE_CLICK` in engine/steps/s777_778/items.calx), as it does with
+// some plants (clicks.js).
+const usedAs = (name, protocol) => name.endsWith('_cushion') ? 'armor_stand' : name === 'shelf_mushroom' && protocol >= HUNG ? 'iron_trapdoor' : clickedAs(name, protocol)
 
 /**
  * The leather armor a newer piece goes as in the player's own windows, dyed in the color of the piece, or undefined. The engine has the
@@ -270,7 +272,9 @@ const solid = name => blocks.get(name)?.boundingBox === 'block'
 const RESTS = {
   block: (name, base) => places(name) && places(base) && solid(name),
   food: name => ['eat', 'drink'].includes(use(name)),
-  rest: name => name === 'wind_charge'
+  rest: name => name === 'wind_charge',
+  // The game draws what is on it, held in front of the player. In a frame it does too, so there it is its stand-in as well (`EntityMetadata` in engine/steps/s777_778/clientbound.calx).
+  map: (name, base) => base === 'filled_map'
 }
 const RESTS_ALONE = {
   stew: name => name.endsWith('_stew')
@@ -282,8 +286,6 @@ export const restsFor = ({ name, base }, items) =>
 
 // Why an item is its stand-in everywhere, though it could have a look: the game shows more of that one than a picture.
 const STAYS = {
-  // What is drawn on it, in the hand and in a frame.
-  map: base => base === 'filled_map',
   // What is in it, when the player points at it.
   box: base => base.endsWith('shulker_box')
 }

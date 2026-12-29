@@ -9,7 +9,7 @@ module textures.subtitles
 import words.english.{sentence}
 
 /// What a mob does, by the end of the key, sorted.
-const DOES: [(str, str); 184] = [
+const DOES: [(str, str); 185] = [
     ("absorb", "takes a block in"),
     ("activate", "starts to move"),
     ("admiring_item", "admires something"),
@@ -110,6 +110,7 @@ const DOES: [(str, str); 184] = [
     ("loop", "hums"),
     ("loop_aggressive", "hums angrily"),
     ("milk", "is milked"),
+    ("mirror_move", "swaps places with its copies"),
     ("nearby_close", "is somewhere near"),
     ("nearby_closer", "comes nearer"),
     ("nearby_closest", "is right here"),
@@ -197,12 +198,13 @@ const DOES: [(str, str); 184] = [
 ]
 
 /// What has a text of its own, sorted.
-const TEXTS: [(str, str); 199] = [
+const TEXTS: [(str, str); 207] = [
     ("block.amethyst_block.chime", "Amethyst rings"),
     ("block.amethyst_block.resonate", "Amethyst hums along"),
     ("block.barrel.close", "A barrel closes"),
     ("block.barrel.open", "A barrel opens"),
     ("block.beacon.activate", "A beacon lights up"),
+    ("block.beacon.ambient", "A beacon is at work"),
     ("block.beacon.deactivate", "A beacon goes out"),
     ("block.beacon.power_select", "A beacon is given a power"),
     ("block.beehive.drip", "Honey falls from a beehive"),
@@ -216,13 +218,20 @@ const TEXTS: [(str, str); 199] = [
     ("block.big_dripleaf.tilt_up", "A dripleaf comes up again"),
     ("block.blastfurnace.fire_crackle", "A fire burns in a blast furnace"),
     ("block.brittle_ice.crack", "Ice cracks"),
+    ("block.bubble_column.bubble_pop", "A bubble bursts"),
+    ("block.bubble_column.upwards_ambient", "Bubbles rise"),
+    ("block.bubble_column.upwards_inside", "Rising bubbles lift you"),
+    ("block.bubble_column.whirlpool_ambient", "Bubbles are pulled down"),
+    ("block.bubble_column.whirlpool_inside", "Bubbles drag you down"),
     ("block.cake.add_candle", "A candle goes into a cake"),
+    ("block.campfire.crackle", "A campfire burns"),
     ("block.candle.crackle", "A candle burns"),
     ("block.candle.extinguish", "A candle goes out"),
     ("block.composter.empty", "A composter is emptied"),
     ("block.composter.fill", "A composter is filled"),
     ("block.composter.ready", "Compost is ready"),
     ("block.conduit.activate", "A conduit comes to life"),
+    ("block.conduit.ambient", "A conduit is at work"),
     ("block.conduit.attack.target", "A conduit strikes"),
     ("block.conduit.deactivate", "A conduit goes quiet"),
     ("block.copper_bulb.turn_off", "A copper bulb goes off"),

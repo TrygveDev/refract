@@ -24,10 +24,9 @@ We skip the states the game works out itself. We leave out digging time because 
 | 1.21.5 | 1284 | 25 | 0 | 0 | 0 | 26 | 27 |
 | 1.21.4 | 1277 | 30 | 0 | 0 | 0 | 26 | 34 |
 | 1.21.2 to 1.21.3 | 1274 | 30 | 0 | 0 | 0 | 26 | 37 |
-| 1.20.5 to 1.21.1 | 1272 | 32 | 1 | 1 | 0 | 26 | 39 |
-| 1.20.2 to 1.20.4 | 1271 | 32 | 1 | 1 | 0 | 27 | 40 |
-| 1.20 to 1.20.1 | 1270 | 34 | 1 | 1 | 0 | 27 | 41 |
-| 1.19.4 | 1266 | 36 | 1 | 2 | 0 | 28 | 45 |
+| 1.20.2 to 1.21.1 | 1272 | 32 | 1 | 1 | 0 | 26 | 39 |
+| 1.20 to 1.20.1 | 1271 | 34 | 1 | 1 | 0 | 26 | 40 |
+| 1.19.4 | 1267 | 36 | 1 | 2 | 0 | 27 | 44 |
 | 1.19.3 | 1262 | 37 | 1 | 2 | 0 | 30 | 49 |
 | 1.19 to 1.19.2 | 1234 | 65 | 1 | 16 | 0 | 31 | 77 |
 | 1.18 to 1.18.2 | 1225 | 67 | 3 | 16 | 0 | 32 | 85 |
@@ -187,9 +186,8 @@ You may stand or stop a little to one side of where the server puts you. If the 
 | 1.19.3 to 26.2 | `shelf_mushroom` |
 | 1.8 to 1.21.8 | `*_shelf` (13), `copper_golem_statue` (8) |
 | 1.8 to 1.21.5 | `dried_ghast` |
-| 1.8 to 1.20.4 | `heavy_core` |
 | 1.8 to 1.19.4 | `sniffer_egg` |
-| 1.8 to 1.19.3 | `sulfur_spike`, `decorated_pot` |
+| 1.8 to 1.19.3 | `sulfur_spike`, `decorated_pot`, `heavy_core` |
 | 1.8 to 1.19.2 | `piglin_head`, `piglin_wall_head` |
 | 1.8 to 1.18.2 | `mud` |
 | 1.8 to 1.16.5 | `candle_cake`, `*_candle_cake` (16), `pointed_dripstone`, `azalea`, `flowering_azalea`, `big_dripleaf` |
@@ -216,11 +214,10 @@ The area you can aim at differs. A click near the edge can hit something else.
 | 1.13 to 1.21.4 | `cactus_flower` |
 | 1.8 to 1.21.3 | `resin_clump`, `open_eyeblossom`, `closed_eyeblossom` |
 | 1.8 to 1.21.1 | `pale_moss_carpet`, `pale_hanging_moss` |
-| 1.8 to 1.20.4 | `heavy_core` |
 | 1.8 to 1.20.1 | `pink_petals` |
 | 1.8 to 1.19.4 | `torchflower_crop`, `pitcher_crop`, `sniffer_egg` |
 | 1.9 to 1.19.4 | `pitcher_plant` |
-| 1.8 to 1.19.3 | `golden_dandelion`, `torchflower`, `sulfur_spike`, `decorated_pot` |
+| 1.8 to 1.19.3 | `golden_dandelion`, `torchflower`, `sulfur_spike`, `decorated_pot`, `heavy_core` |
 | 1.8 to 1.19.2 | `*_hanging_sign` (13), `*_wall_hanging_sign` (13), `piglin_head`, `piglin_wall_head` |
 | 1.8 to 1.18.2 | `nether_wart`, `carrots`, `potatoes`, `sculk_vein`, `sculk_shrieker`, `frogspawn`, `mangrove_propagule` |
 | 1.9 to 1.18.2 | `mud` |

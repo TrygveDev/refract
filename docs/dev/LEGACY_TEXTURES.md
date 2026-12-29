@@ -23,7 +23,7 @@ without a `server-resource-packs` folder in their game directory. The bug is in 
 **Items**
 
 - From 1.14, every missing item has its own model and texture. That covers 809 items on 1.14.4 and 28 on 26.3.
-- On 1.13.2, 880 of 896 missing items have their own look. On 1.9 to 1.12.2, all but 16 or 17 of about 1,050 do.
+- On 1.13 to 1.13.2, 1.10.2 and 1.9.4, every missing item has its own look too, 896 of them on 1.13.2. On 1.11 to 1.12.2, all but one of about 1,000 do.
   When the game handles an action itself, as with blocks or food, Refract [shows the stand-in while you hold the item](#in-the-hand) so you can use it.
 
 **Blocks**
@@ -359,11 +359,13 @@ sea pickle on land, as a player steps onto either without a jump (`STEP`). The s
   there are enough for all 13. 1.19 to 1.20.2 have fewer, so there some shelves share one, each with planks as near to its own in color as can be (`sharing` in `under.js`), and their crumbs are of that wood. All in all those are as near as the stand-in's were from 1.19.4 on, and a little less so before. Older games have none free. Copper trapdoors with wax and without
   are lent the same one, or 1.19 to 1.20.2 would have none for most woods either (`choose` in `match.js`). The frame around the shelf still jumps for that moment, and the game still plays the trapdoor's sound.
 - **An ice crystal lies over a large amethyst bud** from 1.17 on. No other block has a cluster's body, so there is nothing to draw as nothing. The bud is as wide and as bright as the crystal and hides behind it, but for two dots of each of its pictures. From 1.19.4 on those have the nearest dot of the crystal before them (`filled` in `coats.js`). It is two pixels lower (`SHORT` in `under.js`), so the server is told that the player stands on top of the crystal, and a click on its uppermost two pixels goes past it.
-- **A block with nothing drawn under it shows no cracks while it is dug**, as the game draws those on the block and not on the stand. The crumbs are of wood, moss or copper. Golem statues have them on 1.21.6 to 1.21.8:
-  the game draws cracks on the boxes of a block's model, so each way a statue stands has a state of its own below with the statue's boxes in a dot that can be seen through (`cracking`). Shelves have them wherever they lie over a trapdoor, which has the shelf's own boxes, open and shut. Who looks at a side dead straight sees none, as the display is a little in front of them, and a step aside or a look up or down shows them. The states of the statues are ages of a cactus, of which 12 are
-  left there. 1.21.2 to 1.21.5 have four of a copper grate, which are too few, and leaves, which would sound like grass. 1.15 to 1.21.1 have too few of any kind. Up to 1.14.4 the game takes the cracks from where a side has its picture, and in that dot there are none. A statue in water shows none anywhere, as a cactus can't stand in water.
-- **A heavy core lies over the skull of a wither skeleton** from 1.19.4 to 1.20.4 (`CORE` in `under.js`). That has the core's very form, but the game draws it by code, so the coat has to be larger (`OVER_SKULL` in `coats.js`), and it shows no cracks.
-  From 1.20.2 on a skull knows of a signal and looks the same with it. So there the core is lent one with a signal, whose crumbs are drawn as the core's, and a real one always goes as one without. 1.19.4 to 1.20.1 have no skull to spare, so the core goes as a real one and its crumbs are those of a skull. No skull stands in water, so a core in water has none around it.
+- **A block with nothing drawn under it shows no cracks while it is dug**, as the game draws those on the block and not on the stand. The crumbs are of wood, moss or copper. Golem statues have them from 1.19.4 to 1.21.8:
+  the game draws cracks on the boxes of a block's model, so each way a statue stands has a state of its own below with the statue's boxes in a dot that can be seen through (`cracking`). Shelves have them wherever they lie over a trapdoor, which has the shelf's own boxes, open and shut. Who looks at a side dead straight sees none, as the display is a little in front of them, and a step aside or a look up or down shows them. The states of the statues are ages of a cactus. It takes 12, and
+  from 1.19.4 to 1.21.4 three of the 15 are plants that [go down at the click](#how-it-works), so there a star that faces east or west has none. Up to 1.14.4 the game takes the cracks from where a side has its picture, and in that dot there are none. No cactus stands in water. A statue there lies over leaves up to 1.20.2, which are enough,
+  and from 1.20.3 on over a grate of copper, which sounds right but has too few states for cracks.
+- **A heavy core lies over the skull of a wither skeleton** from 1.19.4 to 1.20.4 (`SKULLS` in `under.js`). That has the core's very form, but the game draws it by code, so the coat has to be larger (`OVER_SKULL` in `coats.js`), and it shows no cracks.
+  So does a dried ghast up to 1.21.5, which is one pixel wider than a skull on each side and two higher. It breaks at the first hit, so it has no cracks to show. In water, where it is put to wake up, it lies over leaves and has water around it.
+  From 1.20.2 on a skull knows of a signal and looks the same with it. So there each of the two is lent one with a signal, whose crumbs are drawn as its own, and a real one always goes as one without. 1.19.4 to 1.20.1 have no skull to spare, so both go as a real one and their crumbs are those of a skull. No skull stands in water, so a core in water has none around it.
 - **Signs keep their stand-in**, because the game writes the text on that. One that hangs has [a sign that isn't drawn](#signs-that-hang) from 1.14 to 1.19.4.
 
 A coat is for the eye only. The sound and the map's color are those of the stand-in, as before, and so are the crumbs of a broken block. Shelves, statues and icicles have crumbs of their own: what lies under them is lent to that block alone, and its
@@ -506,7 +508,7 @@ Items are easier:
 | Client | How a stand-in item is told apart | How many |
 |---|---|---|
 | 1.8 to 1.12.2 | By item and damage value | The six infested blocks. Only good for items that are blocks |
-| 1.9 to 1.13.2 | Also by how worn it is, but only items that wear out | **All but 16 or 17, done.** [How](#how-it-works) |
+| 1.9 to 1.13.2 | Also by how worn it is, but only items that wear out | **All but the shulker box without a color on 1.11 to 1.12.2, done.** [How](#how-it-works) |
 | 1.14 and newer | `custom_model_data`, a number on the item | **Every missing item, done** |
 | 1.21.2 and newer | Also `item_model`, a name | **Every missing item, done** |
 
@@ -527,12 +529,12 @@ Items are easier:
 
 | Client | Items with a look | Pack | | Client | Items with a look | Pack |
 |---|---|---|---|---|---|---|
-| 1.9.4 | 1074 of 1090 | 1253 KB | | 1.12.2 | 983 of 1000 | 1187 KB |
-| 1.10.2 | 1067 of 1083 | 1267 KB | | 1.13 | 885 of 901 | 1164 KB |
-| 1.11.2 | 1033 of 1050 | 1222 KB | | 1.13.2 | 880 of 896 | 1082 KB |
+| 1.9.4 | 1090 of 1090 | 1265 KB | | 1.12.2 | 999 of 1000 | 1200 KB |
+| 1.10.2 | 1083 of 1083 | 1281 KB | | 1.13 | 901 of 901 | 1176 KB |
+| 1.11.2 | 1049 of 1050 | 1233 KB | | 1.13.2 | 896 of 896 | 1094 KB |
 
-Two kinds keep their stand-in there everywhere (`staysFor` in [`items.js`](../../tools/textures/items.js)), because the game shows more of it than a picture:
-**maps**, which it draws in the hand and in a frame, and from 1.11 on the **shulker box without a color**, whose tooltip says what is in it.
+One keeps its stand-in there everywhere (`staysFor` in [`items.js`](../../tools/textures/items.js)), because the game shows more of it than a picture:
+from 1.11 to 1.12.2 the **shulker box without a color**, whose tooltip says what is in it.
 
 ### Whole blocks on 1.8
 
@@ -575,6 +577,7 @@ its usual stand-in, and everywhere else itself: in the rest of the hotbar, the i
   weren't there yet. A torch, a flower, a sign, a button or a sapling can wait for the answer, so those have their look in the hand too, as has
   a block that goes as something else anyway, such as a lantern (glowstone dust) or a candle (a dye).
 - **Food and drink**, which the player's own game holds to the mouth, and suspicious stew. It could be itself until the button is down and its stand-in from then on. But the game hears of that a round trip later, begins the bite again and dips the hand twice, at every bite.
+- **Explorer maps**, which 26.3 made items of their own. The game draws what is on a map in the hand, and in a frame too. So in a frame one is its stand-in as well (`EntityMetadata` in `steps/s777_778/clientbound.calx`), as the item that belongs to a map is the only one the game draws there. On its way there and back (`whole.calx`) a map goes as it does in the hand, or a creative player who moves one without a number would give it number 0.
 - **Wind charges**, which rest after each throw. The game shows that on every item of a kind, so on every stack that goes as that tool.
 
 What lies in a loom or a stonecutter goes twice, first as its stand-in and then as itself (`LOOK` in [`window.calx`](../../engine/types/window.calx)). These games have neither, so Refract shows them in a chest with
@@ -852,8 +855,12 @@ a visit with the pack, so what a client sends in creative mode is read with the 
 
 A shelf mushroom goes as an iron trapdoor from 1.19.3 on, which is what the pack shows the block as. The newest game puts a mushroom at the first full side in the way the player looks, facing away from it, and the older one does
 the same with a trapdoor for the side that was clicked (`ShelfMushroomBlock.getStateForPlacement`, 26.4.1 jar, and `TrapDoorBlock.getStateForPlacement`, 1.19.3 to 26.2 jars). A trapdoor would be shut, so the item says how the block is to be: open and at the top, with a
-signal, as `minecraft:block_state` from 1.20.5 on and as `BlockStateTag` before (`ON_A_WALL` in [`items.calx`](../../engine/steps/s777_778/items.calx)). The game gives the block that as soon as it is down, before anything is drawn (`BlockItem.place`), so the mushroom is there at the click, and the arm moves.
+signal, as `minecraft:block_state` from 1.20.5 on and as `BlockStateTag` before (`AT_THE_CLICK` in [`items.calx`](../../engine/steps/s777_778/items.calx)). The game gives the block that as soon as it is down, before anything is drawn (`BlockItem.place`), so the mushroom is there at the click, and the arm moves.
 Without that the item was a rabbit hide, which the game does nothing with. `placed-as.test.js` holds the item to the state the pack has for the block.
+
+Five plants go down at the click in the same way from 1.19.4 to 1.21.4, on states that nothing else is on ([`clicks.js`](../../tools/textures/clicks.js)): a cactus flower and dry grass as ages of a cactus, a firefly bush as a grown acacia sapling, and pale hanging moss as an old weeping vine. Each of those stands where the plant does. When the server has
+answered, the plant goes as what it always did, with its own form. A cactus stands on cacti and sand alone, so on dirt a player's game leaves dry grass to the server, which tells it of the sound and the arm (`BEHIND` in [`own_hands.calx`](../../engine/own_hands.calx)). In three places the older game puts down what the newest doesn't, and it is gone when the server
+has answered: a cactus or a sapling in a flower pot, dry grass on top of a cactus, and moss below a weeping vine, which then looks like one with a leaf below. The game plays the sound of its own block at the click: wool for a cactus, grass for a sapling, a vine for a vine. The right one after it would be a second sound, so it isn't sent.
 
 From 1.9 to 1.13.2 a model can only go by how worn a stack is, and only for an item that wears out. So an item
 goes as another that does wear out, its *base*, with a number of its own
@@ -1116,6 +1123,9 @@ What was looked at:
 | **The same where shelves share a trapdoor, and cracks on them**, in Mojang's own 1.19.3, 1.19.4, 1.20.1, 1.20.2, 1.20.4, 1.21.1 and 1.21.8 beside 26.4.1 at 100 ms (run 52373788407), in 1.19.2 (run 52377412773), and on 1.19.2, 1.19.4, 1.20.2, 1.20.4, 1.21.4 and 1.21.8 without latency (run 52373792537), the films of the clicks on 1.19.2 to 1.20.4 read picture by picture | None flaps, whether an empty hand, an apple or another wood clicks it. While one is dug its cracks are seen from the side. The crumbs are of the wood that is lent: right from 1.20.3 on, near before that, and those of a poplar shelf are pink on 1.19 to 1.19.3 |
 | **A heavy core aimed at, dug, put down, stood on, in water, from 16 to 58 blocks away and after its chunk came again, beside a skull with a signal and one without**, in Mojang's own 1.19.4, 1.20.1, 1.20.2 and 1.20.4 beside 26.4.1 at 100 ms (scene `a-heavy-core.json`, runs 52439143450 and 52440309452) | The outline is the core's, and nothing of the skull below shows. A player stands on it as high as on 26.4.1. It takes as long to dig, about two seconds with an iron pickaxe, but shows no cracks until it breaks. The crumbs are the core's from 1.20.2 on and brown before that. One put down is there at once and stays. The real skulls look as always. There is no water around the one that stands in it. The sides are a little lighter than on 26.4.1, where the floor shades them. Before (1.19.4 and 1.20.1, run 52439143450) the outline was almost a whole block, and the cracks hung in the air around the core |
 | **Pale moss that climbs a wall, two walls in a corner and lies flat, resin in a corner, and wildflowers beside pink petals, from near and walking up to them**, in Mojang's own 1.19.4, 1.20.1, 1.21.1, 1.21.3 and 1.21.4 beside 26.4.1 at 100 ms (scene `sides-of-pale-moss.json`, runs 52438695163 and 52441919950) | Within 16 blocks all sides of the moss and the resin are there on each. A flat carpet of pale moss and a single wildflower have the frame they have on 26.4.1. On 1.19.4 and 1.20.1 the frame around the flower is as large as the block, as around each petal there. No green shows under the gray moss and no pink beside the single flower. They break at the same moment, and the crumbs are green and pink. A real moss carpet and a real petal beside them look as always |
+| **Cactus flowers, dry grass, firefly bushes and pale hanging moss put down by hand**: on each ground they stand on, on what the older game thinks they can't stand on, with a torch in the other hand, in a flower pot, on a cactus, below a weeping vine, and a real cactus, sapling and vine beside them, in Mojang's own 1.19.4, 1.20.4, 1.21.1, 1.21.3 and 1.21.4 beside 26.4.1 with 100 ms each way (scene `plants-by-hand.json`, run 52449643776), and where a server lets nobody build, on 1.19.4, 1.20.4, 1.21.1 and 1.21.4 (scene `plants-a-server-refuses.json`, run 52446153272), every picture read | The plant is there one picture after the click, and looks the same when the server has answered. On dirt, and for moss below leaves up to 1.21.1, it comes with the answer. What the server doesn't allow is gone then, also in the pot, on the cactus and below the vine, and the item is back in the hand. The real ones are themselves |
+| **A dried ghast in each stage, from 2 to 72 blocks away, in water, put down, dug and stood on**, in Mojang's own 1.19.4, 1.20.4, 1.21.4 and 1.21.5 beside 26.4.1 at 100 ms (scene `a-dried-ghast.json`, runs 52446156606 and 52449647057, every picture read) | It is the same as on 26.4.1 up to 48 blocks away, with water around it where it lies in water, and a gray block at 72 |
+| **A golem statue that is dug from 1.19.4 on** (scene `cracks-on-a-statue.json`, run 52449650230, every picture of 1.19.4, 1.20.4 and 1.21.4 read) | It cracks in all four poses, but for a star that faces east or west. In water it cracks on 1.19.4 alone |
 | **A golem statue that is dug**, in Mojang's own 1.21.6 and 1.21.8 beside 26.4.1, with 1.14.4, 1.20.4 and 1.21.4 (scene `cracks-on-a-statue.json`, runs 52206429127 and 52206432067, six of the eleven pictures of each read, and all eleven on 1.21.6 and 1.21.8 in run 52204259289) | On 1.21.6 and 1.21.8 it cracks as on 26.4.1, whichever way it stands, but for one in water. The older ones show no cracks. A copper block and a real cactus are as always. The water is there around one that stands in it, but not on 1.14.4 |
 | **Shelf mushrooms, and a real tripwire beside them**, in Mojang's own 1.13.2, 1.17.1, 1.19.2, 1.20.1, 1.21.3, 1.21.8 and 26.2 beside 26.4.1 (scene `shelf-mushrooms.json`, run 51319044043, all nine pictures of each read) | The mushrooms look the same on all: small and large, one above the other, from below, from above and around a trunk. The string hangs between its hooks, pulls them when the player stands in it, and lets go of them when it is cut |
 | **A shelf mushroom one bumps into, stands on, digs and puts down, beside trapdoors of iron and oxidized copper**, in Mojang's own 1.19.3, 1.19.4, 1.20.1, 1.20.4, 1.21.1, 1.21.4, 1.21.8, 1.21.11 and 26.2 beside 26.4.1 with 100 ms each way (scene `shelf-mushroom-met.json`, runs 52413178774 and 52414850555) | The player stops at one, stands on one, and walks up to the wall less three pixels. Each breaks at the first hit, with its own sound once and with its crumbs, and one put down is there with its sound. The frame around it is the trapdoor's, the whole place on the wall. A trapdoor of oxidized copper opens when it is clicked and one of iron doesn't, also on 1.19.3 to 1.20.2. In the first run the player of 1.19.3 went over two of them, as that game jumps by itself |
@@ -1466,11 +1476,11 @@ beside the looks: `engine/gen/sounds.bin`, written by `tools/textures/sounds.js`
 they lack, which recordings those need, and under which SHA-1 Mojang hands each one out. Names, sizes and sums are all that is in Refract.
 
 **Which ones.** First the 5 MB that are worth most. What a recording is worth is how often its sound is heard (`tools/textures/sounds.txt`: steps, digging and a mob's own
-noise first), and a second recording of the same sound is worth less than the first. Then one recording for every other sound that a server or Refract can play, unless it is larger than 100 KB, as only discs are. From 1.14 on every other sound comes along too that takes no more than 256 KB. Those are what a newer game plays by itself, such as the hum of a trial
+noise first), and a second recording of the same sound is worth less than the first. Then one recording for every other sound that a server or Refract can play, unless it is larger than 100 KB, as only discs are. From 1.9 on every other sound comes along too that takes no more than 256 KB, or no more than that for each of those that share it. Those are what a newer game plays by itself, such as the hum of a trial
 spawner, so on an older one a player hears them from a plugin or a command only. And if there are less than 8 MB by then, one for each sound that is left, the smallest first, discs and what a game plays by itself too, until there are 8 MB. So a game from 1.21.6 on has them all, and an older one from 1.19.3 on lacks two to seven discs. What a game has itself is named in the list and not brought. Nothing else of
 `sounds.json` is changed: the pack has a namespace of its own, `refract`, so it stands in the way of no game's sound and no other pack's.
 
-How much that should be was weighed on 24 December 2026, without the 8 MB, which came on the 28th, and without the small sounds a game plays by itself, which came on the 29th and are 0.2 MB on 1.19 to 1.19.2, 0.9 to 1.6 on 1.16 to 1.18.2 and 2.1 on 1.14 to 1.15.2. They change nothing up to 1.18.2, where there is more already. The time is that of the sounds alone on a line of 10 Mbit/s, which a player waits for once:
+How much that should be was weighed on 24 December 2026, without the 8 MB, which came on the 28th, and without the small sounds a game plays by itself, which came on the 29th and are 0.2 MB on 1.19 to 1.19.2, 0.9 to 1.6 on 1.16 to 1.18.2, 2.1 on 1.13 to 1.15.2 and 2.5 to 2.7 on 1.9 to 1.12.2. They change nothing up to 1.18.2, where there is more already. The time is that of the sounds alone on a line of 10 Mbit/s, which a player waits for once:
 
 | What comes along | 1.9.4 | 1.16.5 | 1.20.4 | 26.3 | What is still wrong |
 |---|---:|---:|---:|---:|---|
@@ -1488,7 +1498,7 @@ publishes up to 250 MiB. All recordings would be over the limit of 1.9 to 1.12.2
 | 1.8 to 1.20.2 | one pack | Such a game holds one. Refract's, with the sounds behind the textures. If its download fails, the one without the sounds is offered |
 | 1.8 to 1.20.2, on a server with a pack of its own | one pack | The server's, the textures and the sounds. If its download fails, the one of [the server's and the textures](#one-pack-out-of-the-servers-and-ours), and then the server's own |
 
-**Making one** (`engine/textures/gathering.calx`, and `plugin/sounds.calx` for what it needs of Calcite). The first player who could use a pack has it made. Up to 1.20.2 it begins with the textures, out of [the pieces](#in-small-steps). Then come 40 to 1,050
+**Making one** (`engine/textures/gathering.calx`, and `plugin/sounds.calx` for what it needs of Calcite). The first player who could use a pack has it made. Up to 1.20.2 it begins with the textures, out of [the pieces](#in-small-steps). Then come 50 to 1,110
 recordings, each a file of its own at `resources.download.minecraft.net`, two at a time at most, so one of the three turns is left for a pack somebody waits for. Each is checked against its SHA-1 and goes behind the ones before in the
 file, then the list of sounds, then the zip's own list. Calcite gives all calls of a plugin in one tick 10 ms together, and what a call over that did has not happened, so what is remembered
 says which answers are still to come, and one that stays away is asked for again. A recording over 256 KB, as every disc is, comes in parts of so many bytes, one after the other and after all the others, because one answer
@@ -1498,7 +1508,7 @@ of a megabyte would take the time of a whole tick. The table has the SHA-1 of ea
 after it too. The old file's name says which version it was for, and it stays until the new one is served, so a server that is stopped in between goes on with it at the next start. A version somebody joins with in the meantime goes first.
 
 **Only the very first players of a version go without them**, for that one visit. A pack could be sent to them as soon as it is there, but a game loads all its resources again for that, behind its loading screen: three seconds and more
-in which the player can't see or move, in the middle of play, and with up to 13 MB to fetch before. The textures do that to those who come right after a server got Refract, since everything they see depends on it. For the sounds it isn't worth it.
+in which the player can't see or move, in the middle of play, and with up to 16 MB to fetch before. The textures do that to those who come right after a server got Refract, since everything they see depends on it. For the sounds it isn't worth it.
 
 **On a server with a pack of its own or of a plugin**, a game up to 1.20.2 gets the sounds behind that and the textures. `joining.calx` says when the pack of those two is up (`Host.joined`), and `gathering.want_with` makes one more with the sounds
 in it: the server's files out of the pieces that are in the folder already, so the server's web server isn't asked again, then the textures, the recordings, and the lists of all three. Its name has a mark of the
@@ -1506,8 +1516,8 @@ server's address in it, and its file the SHA-1 of the server's list, so the one 
 A player who comes before it is there gets what there is by then, so the first ones on a new server download the server's files up to three times: alone, with the textures, and with the sounds.
 
 It isn't made where it would be larger than the game takes: 50 MB (52,428,800 bytes) up to 1.14.4, 100 MB up to 1.17.1 and 250 MB from 1.18 on (*read in code*). Nor is it where it would take the room of a pack that matters more. Calcite hands out 1 GiB
-for one plugin, and Refract's own packs and one with the textures for each version come first (`has_room`). With a pack of up to 14 MB every version gets its sounds, with one of 25 MB seven of the 18 downloads do, those that come first,
-and from 43 MB on none. The log says which don't. On the disk they take as much again as the joined ones without the sounds, and the sounds.
+for one plugin, and Refract's own packs and one with the textures for each version come first (`has_room`). With a pack of up to 13.6 MB every version gets its sounds, with one of 25 MB seven of the 18 downloads do, those that come first,
+and from 42 MB on none. The log says which don't, and what the owner can do. On the disk they take as much again as the joined ones without the sounds, and the sounds.
 
 **What a player is told.** Once the game says it has the pack, a sound the pack has goes out as `refract:block.deepslate.step` instead of its stand-in (`textures.sounds`, `types/sound.calx`), at
 once after the answer and never before. A no, a failed download or another plugin's pack in its place leaves everything as it was.

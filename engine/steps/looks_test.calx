@@ -32,7 +32,7 @@ import textures.joined.{Joined, mark_of}
 import textures.looks.{Coats, GUARD, How, Item, LYING, MODEL_BASE, OWN, looks_for, pack_for, packs, states_for}
 import textures.recipe.{recipe}
 import textures.theirs.{Hidden, left_message}
-import types.patch.{MAX_STACK_SIZE}
+import types.patch.{MAX_STACK_SIZE, own_word}
 import types.substitute.{rarity_color}
 import textures.sounds.{newer_for}
 import textures.walks.{Walk}
@@ -2507,7 +2507,8 @@ fn every_item_there_and_back(client: i32) ! Error {
         let wanted = plain[usize.wrap(shown)] + (if looks.how == How.Worn and client < 393 { look.look } else { 0 })
         assert((try item_in(stack, client)) == wanted, "{client}: {item} is sent as {sent}")
         if look.goes_as != none {
-            assert(sent.contains(to_hex(look.title().to_bytes())), "{client}: {item} has no name in {sent}")
+            let name = own_word(look.title(), client) ?? look.title()
+            assert(sent.contains(to_hex(name.to_bytes())), "{client}: {item} has no name in {sent}")
             let (tint, code) = rarity_color(look.rarity(), false)
             assert(sent.contains(hex_text(if client < 393 { code } else { tint })), "{client}: the name of {item} isn't {tint} in {sent}")
         }
@@ -2762,6 +2763,61 @@ fn a_spear_has_another_look_in_somebody_elses_hand_and_where_it_lies() ! Error {
         }
     }
 }
+
+// An explorer map with number 7, up to 1.13.2: the pack has a picture for each, but the game draws what is on it only if the item is its own map. So it is that in the player's hands and
+// in a frame, and has its picture everywhere else. Its number is there wherever it is, and in what a creative player gives back.
+@test
+fn an_explorer_map_is_drawn_in_the_hand_and_in_a_frame() ! Error {
+    let frames: List<i32> = ["item_frame", "glow_item_frame"].map(|name| i32.wrap(MOBS.position(|m| m.0 == name)!)).to_list()
+    for client in [107, 210, 340, 393, 404] {
+        let looks = looks_for(client)
+        let plain = below(client, Registry.Item)[usize.wrap(PLAIN_MAP)] + (if client < 393 { 7 } else { 0 })
+        for item in PLAIN_MAP + 1..PLAIN_MAP + 17 {
+            let look = looks.items[looks.items.position(|i| i.id == item) ?? panic("{client}: {item} has no look")]
+            assert(look.rests, "{client}: {item}")
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(LOADED).is_empty())
+            // The hand, the other hand, and beside them.
+            for (slot, drawn) in [(HELD, true), (45, true), (BESIDE, false)] {
+                let (stack, back) = try there_and_back(mut rig, item, "01003107", slot)
+                assert(((try item_in(stack, client)) == plain) == drawn, "{client}, {slot}: {to_hex(stack)}")
+                assert(back == untouched(item, "0100310107", slot), "{client}, {slot}: {item} came back as {back}")
+            }
+            // In a frame of either kind, and on the ground. Which entry a frame has it in, and which an item.
+            for (kind, entry) in [(frames[0], 9u8), (frames[1], 9), (DROPPED, 8)] {
+                var spawn = Writer.new()
+                let id = 5 + kind
+                spawn.varint(id)
+                spawn.raw([u8.wrap(kind); 16])
+                spawn.varint(kind)
+                for v in [8.0, 64.0, 8.0] { spawn.f64(v) }
+                spawn.raw([0; 5])
+                _ = rig.server("spawn_entity", spawn)
+                var chunk = Writer.new()
+                for _ in 0..2 { chunk.i32(0) }
+                _ = rig.server("map_chunk", chunk)
+                var w = Writer.new()
+                w.varint(id)
+                w.raw([entry, 7, 1])
+                w.varint(item)
+                w.raw(from_hex("01003107"))
+                w.u8(0xFF)
+                rig.out = Output.new()
+                let got = rig.server("entity_metadata", w)
+                let at = got.position(|name| name == "entity_metadata") else panic("{client}, {kind}: {got} {rig.out.problems}")
+                assert(rig.out.problems.is_empty(), "{client}, {kind}: {rig.out.problems}")
+                // The entity, the entry, and what kind of value it is.
+                let body = rig.out.body(rig.out.to_client[at])
+                let shown = try item_in(body[(if id < 128 { 3usize } else { 4usize })..].copy(), client)
+                assert((shown == plain) == (kind != DROPPED), "{client}, {kind}: {to_hex(body)}")
+            }
+        }
+    }
+}
+
+const PLAIN_MAP: i32 = 1262
 
 // The player's own spear points forward from when the server says that they use it until it says that they don't. From 1.21.4 on the game does that by itself.
 @test
@@ -3480,33 +3536,48 @@ fn a_cushion_goes_as_an_armor_stand_that_looks_like_one() ! Error {
     }
 }
 
-const SHELF_MUSHROOM_ITEM: i32 = 331
-const IRON_TRAPDOOR_ITEM: i32 = 933
+// A newer item, the item it goes as with the pack, the first protocol that has it so, the last, and what it says of the block it puts down.
+const PUT_DOWN: [(i32, i32, i32, i32, str); 6] = [
+    (331, 933, 761, 776, "half=top,open=true,powered=true,waterlogged=false"),
+    (430, 429, 762, 769, "age=15"), (258, 429, 762, 769, "age=14"), (259, 429, 762, 769, "age=13"), (257, 93, 762, 769, "stage=1"), (347, 337, 762, 767, "age=25"),
+]
 
-// Mojang's game puts it down by itself then, and it looks like the mushroom at once.
+// A short text behind its length, as a stack has it on any version.
+fn with_length(text: String) -> String {
+    var w = Writer.new()
+    w.string(text, 32)
+    return to_hex(w.into_bytes())
+}
+
+// Mojang's game puts it down by itself then, and it looks like the newer block at once.
 @test
-fn a_shelf_mushroom_goes_as_the_open_trapdoor_that_it_is_as_a_block() ! Error {
+fn what_goes_as_another_block_says_which_state_of_it_that_is() ! Error {
     for client in protocols() {
         if client < 393 or client >= 777 { continue }
-        let trapdoor = below(client, Registry.Item)[usize.wrap(IRON_TRAPDOOR_ITEM)]
         for says in [LOADED, DECLINED] {
             var rig = Rig.new(client, ON)
             rig.login()
             _ = rig.server("chunk_batch_start", Writer.new())
             assert(rig.answer(says).is_empty())
-            let as_block = says == LOADED and client >= 761
-            let (stack, back) = try there_and_back(mut rig, SHELF_MUSHROOM_ITEM)
-            assert(((try item_in(stack, client)) == trapdoor) == as_block, "{client}: {to_hex(stack)}")
-            for (name, value) in [("half", "top"), ("open", "true"), ("powered", "true"), ("waterlogged", "false")] {
-                assert((to_hex(stack).contains(hex_text(name)) and to_hex(stack).contains(hex_text(value))) == as_block, "{client}: {name}")
+            for (item, other, first, last, said) in PUT_DOWN {
+                let shown = below(client, Registry.Item)[usize.wrap(other)]
+                let as_block = says == LOADED and client >= first and client <= last
+                let (stack, back) = try there_and_back(mut rig, item)
+                assert(((try item_in(stack, client)) == shown) == as_block, "{client}: {item} is {to_hex(stack)}")
+                for part in said.split(",") {
+                    let words = part.split("=")
+                    assert((to_hex(stack).contains(with_length(words[0])) and to_hex(stack).contains(with_length(words[1]))) == as_block, "{client}: {item} without {part}, {to_hex(stack)}")
+                }
+                assert(back == untouched(item), "{client}: {item} came back as {back}")
+                // The real one says nothing of it, where there is one.
+                if client >= first {
+                    let (real, same) = try there_and_back(mut rig, other)
+                    assert((try item_in(real, client)) == shown and not to_hex(real).contains(with_length(said.split("=")[0])) and same == untouched(other), "{client}: {other} is {to_hex(real)}")
+                }
+                // One of a data pack that says itself what it puts down still says so.
+                let (_, older) = try there_and_back(mut rig, item, OLDER)
+                assert(older == untouched(item, "01004f0701036167650131"), "{client}: {item}, {older}")
             }
-            assert(back == untouched(SHELF_MUSHROOM_ITEM), "{client}: it came back as {back}")
-            // A real trapdoor is a closed one.
-            let (real, same) = try there_and_back(mut rig, IRON_TRAPDOOR_ITEM)
-            assert((try item_in(real, client)) == trapdoor and not to_hex(real).contains(hex_text("powered")) and same == untouched(IRON_TRAPDOOR_ITEM), "{client}: {to_hex(real)}")
-            // One of a data pack that says itself what it puts down still says so.
-            let (_, older) = try there_and_back(mut rig, SHELF_MUSHROOM_ITEM, OLDER)
-            assert(older == untouched(SHELF_MUSHROOM_ITEM, "01004f0701036167650131"), "{client}: {older}")
         }
     }
 }
