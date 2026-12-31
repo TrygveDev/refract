@@ -56,7 +56,8 @@ See [how it selects checks](TESTING.md#while-you-work).
 Refract is MIT. Follow "Licensing rules for sources" in ARCHITECTURE.md exactly. In short: use
 minecraft-data, Calcite, the Minecraft Wiki's facts and data you generate yourself. Never open
 ViaVersion, ViaBackwards, ViaRewind, ViaLegacy, ViaProxy or ProtocolSupport source or mapping
-files, not even to check an answer. Never commit Mojang jars, decompiled code or assets.
+files, not even to check an answer. Never commit Mojang jars, lists of names, decompiled code or assets:
+`ci` [looks for them](CI.md#nothing-of-mojangs) in every commit. Use `git add` with the files by name.
 
 When you adapt code from Calcite, say so in the file's header comment.
 

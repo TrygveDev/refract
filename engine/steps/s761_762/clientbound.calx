@@ -8,14 +8,15 @@ import std.bytes.{base64}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through, WAKE}
 import steps.s736_751.store.{THIN_AT_ONCE}
-import steps.s761_762.captions.{CLOUDS}
-import steps.s761_762.displays.{board, camera, displayed, go_on, metadata, remove, sits, spawn, step_by, teleport, turned_over}
+import steps.s761_762.displays.{board, camera, displayed, enlarges, go_on, is_put, leads, metadata, mounted, remove, sits, spawn, step_by, teleport, turned_over}
+import steps.s761_762.mounts.{Mount, PLAYER}
 import steps.s761_762.names.{DROWN, FIRE, FREEZE, SWEET_BERRY_BUSH, THORNS}
 import steps.s761_762.store.{BOAT_WOOD, FALLING_BLOCK, KIND_BOAT, KIND_HORSE, KIND_SNIFFER, Store, kind_of, old_menu, old_wood}
 import types.changed.{pass_records}
 import types.json_text.{MAX_JSON}
 import types.chunk.{map_kinds, sections_counted}
 import types.column.{Column}
+import types.full
 import types.sound.{sound_held}
 import types.stats
 import types.substitute.{note}
@@ -299,7 +300,10 @@ impl Handler<Store> for SpawnEntity {
         if special != 0 {
             ctx.store.entities.insert(entity, special)
         }
-        if ctx.words.client >= CLOUDS { ctx.store.displays.mounts.insert(entity, u8.wrap(kind)) }
+        let start = ctx.r.mark()
+        let at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+        ctx.r.seek(start)
+        ctx.store.displays.arrives(entity, Mount { kind: u8.wrap(kind), at: at })
         var w = Writer.new()
         w.varint(entity)
         w.uuid(uuid)
@@ -310,6 +314,18 @@ impl Handler<Store> for SpawnEntity {
         w.varint(if kind == FALLING_BLOCK { try ctx.store.down.state(data) } else { data })
         ctx.r.copy_rest_to(mut w)
         ctx.to_client("spawn_entity", w)
+    }
+}
+
+/// `named_entity_spawn` (vanilla `add_player`): the same in both, but the step has to know where who may carry something is.
+pub struct SpawnPlayer {}
+
+impl Quick<Store> for SpawnPlayer {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
+        let entity = try r.varint()
+        _ = try r.uuid()
+        store.displays.arrives(entity, Mount { kind: PLAYER, at: (try r.f64(), try r.f64(), try r.f64()) })
+        return Seen.Same
     }
 }
 
@@ -338,21 +354,49 @@ impl Handler<Store> for RemoveEntities {
 
 /// `rel_entity_move` (vanilla `move_entity_pos`), `entity_move_look` (`move_entity_pos_rot`),
 /// `entity_look` (`move_entity_rot`) and `entity_teleport` (`teleport_entity`): the same in both, but
-/// a display is one or more stands, and they aren't where it is.
+/// a display is one or more stands, and they aren't where it is. What is beside somebody goes along with them.
 pub struct Moved {}
 
 impl Quick<Store> for Moved {
     fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
-        return if store.displays.has(try r.varint()) { Seen.Full } else { Seen.Same }
+        let entity = try r.varint()
+        // This comes for every mob that moves, so it is looked for once.
+        let it = mut store.displays.mounts.find(entity) else return if store.displays.has(entity) { Seen.Full } else { Seen.Same }
+        if it.leads { return Seen.Full }
+        it.goes(try r.i16(), try r.i16(), try r.i16())
+        return Seen.Same
     }
 }
 
-/// `custom_payload`: the host has come back (`Ctx.come_back`), which ends here unless step s736_751 may have something due too.
+pub struct Turned {}
+
+impl Quick<Store> for Turned {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error { return if store.displays.has(try r.varint()) { Seen.Full } else { Seen.Same } }
+}
+
+pub struct Put {}
+
+impl Quick<Store> for Put {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
+        let entity = try r.varint()
+        if store.displays.has(entity) or store.displays.carried.contains(entity) { return Seen.Full }
+        store.displays.puts(entity, (try r.f64(), try r.f64(), try r.f64()))
+        return Seen.Same
+    }
+}
+
+/// `custom_payload`: the host has come back (`Ctx.come_back`), which ends here unless step s736_751 may have something due too. So does which blocks the pack has at full size (`types.full`).
 pub struct Payload {}
 
 impl Handler<Store> for Payload {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        if (try ctx.r.string(MAX_STRING)) != WAKE {
+        let channel = try ctx.r.string(MAX_STRING)
+        if channel == full.CHANNEL {
+            let all = try full.hear(mut ctx.r)
+            try enlarges(mut ctx, all)
+            return
+        }
+        if channel != WAKE {
             ctx.pass()
             return
         }
@@ -381,6 +425,7 @@ impl Handler<Store> for RelEntityMove {
             try step_by(mut ctx, entity, true, false)
         } else {
             ctx.pass()
+            try leads(mut ctx, entity)
         }
     }
 }
@@ -394,6 +439,7 @@ impl Handler<Store> for EntityMoveLook {
             try step_by(mut ctx, entity, true, true)
         } else {
             ctx.pass()
+            try leads(mut ctx, entity)
         }
     }
 }
@@ -420,6 +466,7 @@ impl Handler<Store> for EntityTeleport {
             try teleport(mut ctx, entity)
         } else {
             ctx.pass()
+            try is_put(mut ctx, entity)
         }
     }
 }
@@ -446,10 +493,14 @@ impl Handler<Store> for Passengers {
         for _ in 0usize..n {
             on.push(try ctx.r.varint())
         }
+        let seat = ctx.store.displays.seat
         try sits(mut ctx, vehicle, on)
         if not (try board(mut ctx, vehicle, on)) {
             ctx.pass()
         }
+        try mounted(mut ctx, on)
+        // What the player sits on goes where their own game says, and nothing can go along with that.
+        if seat != ctx.store.displays.seat { for one in [seat, ctx.store.displays.seat] { if let its = one { try turned_over(mut ctx, its) } } }
     }
 }
 
@@ -467,6 +518,7 @@ impl Handler<Store> for EntityMetadata {
             return
         }
         let kind = ctx.store.entities.get(entity) ?? 0
+        let size = ctx.store.displays.sized_by(entity)
         var turned = false
         var w = Writer.new()
         w.varint(entity)
@@ -488,6 +540,11 @@ impl Handler<Store> for EntityMetadata {
                 try v120.value(ctx.store.down, s, mut ctx.r, mut gone)
                 continue
             }
+            if entry.index == size and size != 0 {
+                let start = ctx.r.mark()
+                if ctx.store.displays.is_sized(entity, try sized(s, mut ctx.r)) { turned = true }
+                ctx.r.seek(start)
+            }
             let index = if kind == KIND_HORSE and entry.index >= HORSE_OWNER_761 { entry.index + 1u8 } else { entry.index }
             w.u8(index)
             w.varint(if s > S_BLOCK_STATE_762 { s - 1 } else { s })
@@ -503,15 +560,30 @@ impl Handler<Store> for EntityMetadata {
     }
 }
 
-// A display is shown by something else, and what is over somebody is lower while they lie.
+// What an entry says that has how large somebody is: a boolean, a byte or an int.
+fn sized(serializer: i32, r: mut Reader) -> i32 ! Error { return if serializer == v120.S_BOOLEAN { if try r.bool() { 1 } else { 0 } } else if serializer == v120.S_BYTE { i32(try r.u8()) } else if serializer == v120.S_INT { try r.varint() } else { 0 } }
+
+// A display is shown by something else, and what is over somebody is lower while they lie, or if they are small.
 impl Quick<Store> for EntityMetadata {
     fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
         let entity = try r.varint()
         if store.displays.has(entity) { return Seen.Full }
+        let size = store.displays.sized_by(entity)
+        // Somebody nothing is on is noted here. The other handler does it all over for the others.
+        let carries = store.displays.carried.contains(entity)
         loop {
             let entry = try v120.next(mut r) else break
-            if entry.index > POSE { break }
-            if entry.index == POSE and entry.serializer == v120.S_POSE { return if store.displays.poses(entity, try r.varint()) { Seen.Full } else { Seen.Same } }
+            if entry.index > size.max(POSE) { break }
+            if entry.index == POSE and entry.serializer == v120.S_POSE {
+                if carries { return Seen.Full }
+                _ = store.displays.poses(entity, try r.varint())
+                continue
+            }
+            if entry.index == size and size != 0 {
+                if carries { return Seen.Full }
+                _ = store.displays.is_sized(entity, try sized(entry.serializer, mut r))
+                continue
+            }
             var gone = Writer.new()
             try v120.value(store.down, entry.serializer, mut r, mut gone)
         }

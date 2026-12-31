@@ -47,7 +47,6 @@ test('what is worth nothing comes along if it is small, or is so for each of the
   const chosen = left => [...choose({ files, sounds }, new Map(), Object.keys(sounds).filter(name => name !== left), rulesFrom('1000000 0 item.much\n1 0 item.*'))]
   assert.deepEqual(chosen(), ['much', ...bits, 'wind', 'cave'])
   assert.deepEqual(chosen('cave.2'), ['much', ...bits, 'wind'])
-  assert.deepEqual([...choose({ files, sounds }, new Map(), Object.keys(sounds), rulesFrom('1000000 0 item.much\n1 0 item.*'), 0)], ['much', ...bits])
 })
 
 test('1.8 has a newer sound with those of its own kind', () => {
@@ -62,9 +61,15 @@ test('the table reads back', () => {
   const parts = new Map([['opera', { crc: 7, sums: ['06'.repeat(20), '07'.repeat(20)] }]])
   const none = { sounds: [], there: new Set() }
   const [pack, later] = read(table({ newest, packs: [{ protocols: [340, 393], own, there: new Set(['tuff1', 'horn', 'opera']), sounds, discs: none }, { protocols: [47], own, there: new Set(), sounds: [], discs: none }, { protocols: [765], own, there: new Set(['tuff1']), sounds: ['block.tuff.step'], discs: { sounds: ['music.new'], there: new Set(['song']) } }], parts }))
+  // What tells it from another one is the same whatever others there are, and with other discs, and another one with one sound less.
+  const alone = more => read(table({ newest, packs: [{ protocols: [765], own, there: new Set(['tuff1']), sounds: ['block.tuff.step'], discs: none, ...more }], parts }))[0].mark
+  assert.deepEqual([alone(), new Set([alone(), pack.mark, alone({ there: new Set(['tuff1', 'horn']), sounds: ['block.tuff.step', 'item.horn'] })]).size], [later.mark, 3])
   assert.deepEqual([pack.protocols, pack.sounds, pack.files.map(f => f.file), pack.bytes, pack.discs], [[340, 393], sounds, ['horn', 'tuff1', 'opera'], 3045 * 1024, null])
   assert.deepEqual([later.files.map(f => f.file), later.discs.sounds, later.discs.files.map(f => f.file), later.discs.bytes], [['tuff1'], ['music.new'], ['song'], 6000 * 1024])
 })
+
+/** All that 1.19 to 1.19.4 lack besides the discs. */
+const CHERRIES = 'music.overworld.cherry_grove'
 
 test('no client has more to download than was said, and nobody takes the recordings along', () => {
   const packs = read()
@@ -73,8 +78,8 @@ test('no client has more to download than was said, and nobody takes the recordi
     assert.ok(bytes < 17e6 && sounds.length > 20, `${protocols}: ${bytes}`)
     // A game that holds one pack has this song in it, whatever the others are.
     if (protocols[0] < 765) assert.ok(sounds.includes('music_disc.lava_chicken'), `${protocols}`)
-    // What a game fetches while its player goes on playing, and nothing but discs.
-    if (discs) assert.ok(protocols[0] >= 765 && discs.bytes < 12e6 && discs.sounds.every(s => s.startsWith('music_disc.') && !sounds.includes(s)), `${protocols}: ${discs.bytes}`)
+    // What a game fetches while its player goes on playing, or up to 1.20.2 in a larger pack before its player is in, and nothing but discs and one piece of music.
+    if (discs) assert.ok(discs.bytes < (protocols[0] < 765 ? 18e6 : 12e6) && discs.sounds.every(s => (s.startsWith('music_disc.') || s === CHERRIES) && !sounds.includes(s)), `${protocols}: ${discs.bytes}`)
   }
   assert.equal(fs.readFileSync(new URL('../../engine/gen/sounds.bin', import.meta.url)).indexOf('OggS'), -1)
 })

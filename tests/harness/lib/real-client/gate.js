@@ -131,6 +131,8 @@ export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = asy
     port: gate.address().port,
     packs,
     road,
+    /** From now on those downloads break off of which `says` says so by their name. */
+    breaksOff (says) { breaks = says },
     /** The connections since `from`, a line of text for each: what came from the game and from the server, and whether they are still there. */
     told: (from = 0) => lines.filter(l => l.at >= from).map(({ at, client, server }) =>
       `${at.toISOString()}: ${client.bytesRead} bytes from the game, which ${client.destroyed ? 'is gone' : 'is there'}, and ${server ? `${server.bytesRead} from the server, which ${server.destroyed ? 'is gone' : 'is there'}` : 'the server was not asked yet'}`),

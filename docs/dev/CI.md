@@ -73,6 +73,7 @@ The first job, "What the change reaches", takes a few seconds to [choose the che
 | Every packet on every version | The sweeps over blocks, slots, texts, tags, statistics, commands, entities, sounds and the slowest call, and the generated tables, four programs at a time (`together.sh`) | Linux |
 | Every item | Every item to every version and back, compared with `docs/ITEMS.md` | Linux |
 | Harness unit tests | The Node tests, all files side by side, and [the compatibility pages](#the-compatibility-pages) made from the sources | Linux, Windows |
+| Nothing of Mojang's | Every commit of the branch ([below](#nothing-of-mojangs)). Not on `main` | Linux |
 | ci | Red when one of the others is, green when each passed or wasn't reached. The one name that is there in every run | Linux |
 
 **Each job can finish independently.** Until 28 December, three machines shared the item checks.
@@ -87,6 +88,13 @@ them all. A test of the harness fails when `ci.yml` leaves a part out. If a test
 
 To run a part of the item sweep yourself: `item-table.js <xlate> --part 1/3 --out part-1.json`, and `item-table.js --from <folder> --check` for the whole.
 
+
+### Nothing of Mojang's
+
+The repository is public, and the game's files may not be handed on. `.github/scripts/not-ours.mjs` looks at every commit of a pull request, because a file that a later commit takes out can still be read in the branch. It fails on a jar or a class, a zip with the game's files, a list of names, the game's code, a list of assets,
+and any file over 2 MB that isn't in its short list. `check.js` runs it too, so run that before you push. The programs that fetch such files write only where git leaves them alone (`tools/keep-out.mjs`).
+
+If it finds one, make the commit again without the file. Was it pushed already, tell the owner: the old commit can still be opened by its number, and only GitHub can remove it.
 
 ### The engine's tests as one program
 

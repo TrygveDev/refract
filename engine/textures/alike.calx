@@ -14,14 +14,15 @@
 /// wall. 1.14 has walls of more stones, and so each gets the one nearest to its color.
 module textures.alike
 
-/// 26.4's states of each kind of stone: the first with a silverfish in it, the first without, and how many there are.
-const STONES: [(i32, i32, i32); 7] = [
+/// States that look alike on 1.13 to 1.16.5. The first state, what it goes as and how many in a row.
+const ALIKE: [(i32, i32, i32); 8] = [
     (9907, 1, 1), // stone
     (9908, 14, 1), // cobblestone
     (9909, 9901, 1), // stone bricks
     (9910, 9902, 1), // mossy stone bricks
     (9911, 9903, 1), // cracked stone bricks
     (9912, 9904, 1), // chiseled stone bricks
+    (10536, 10532, 1), // A vine without sides looks like one on the south side but takes no click.
     (37540, 35890, 3), // deepslate, along each axis
 ]
 
@@ -38,11 +39,17 @@ const SPIKES: [(i32, i32, i32, i32); 3] = [
     (35703, 20, 23920, 23923), // sulfur spike, sandstone
 ]
 
+/// A hanging sign on a wall goes across the middle of the block. From 1.9 to 1.13.2 only a standing sign
+/// puts the board and its words there. North, south, west and east, each in water then dry.
+const WALL_SIGN: i32 = 8335
+const WOODS: i32 = 13
+const STANDING: [i32; 8] = [6907, 6908, 6891, 6892, 6899, 6900, 6915, 6916]
+
 /// What clients of `protocol` get instead: pairs of 26.4's block states, the real one first.
 pub fn sent_as(protocol: i32) -> List<(i32, i32)> {
     var out = List<(i32, i32)>()
     if protocol >= 393 and protocol <= 754 {
-        for (from, to, count) in STONES {
+        for (from, to, count) in ALIKE {
             for i in 0..count { out.push((from + i, to + i)) }
         }
     }
@@ -54,6 +61,11 @@ pub fn sent_as(protocol: i32) -> List<(i32, i32)> {
     if protocol >= 477 and protocol <= 754 {
         for (first, count, wet, dry) in SPIKES {
             for i in 0..count { out.push((first + i, if i % 2 == 0 { wet } else { dry })) }
+        }
+    }
+    if protocol >= 107 and protocol <= 404 {
+        for wood in 0..WOODS {
+            for (i, sign) in STANDING.enumerate() { out.push((WALL_SIGN + wood * 8 + i32.wrap(i), sign)) }
         }
     }
     return out

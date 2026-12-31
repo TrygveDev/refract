@@ -8,7 +8,8 @@ import { dataFile, itemId, items, stateOf } from './data.js'
 import { FACTS } from './facts/all.mjs'
 import { factsOf, leans } from './facts.js'
 import { Files, SINCE, text } from './files.js'
-import { dressItems, dressWorn, looksRight, restsFor } from './items.js'
+import { dressFull } from './full.js'
+import { NUMBERS, dressItems, dressWorn, looksRight, restsFor } from './items.js'
 import { fetchJar } from './jar.js'
 import { above, below } from './mappings.js'
 import { markOf, marked } from './marks.js'
@@ -152,7 +153,11 @@ export async function make (entry, world, minecraftData) {
   const marks = chosen?.left.flatMap(({ block }) => markOf(block)) ?? []
   const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same' && !marks.some(({ block }) => block === one.block)), ...hangs?.left ?? [], ...owners(chosen.empty, newest, world.facts).map(({ block }) => ({ block: flat ? drawnHere(block) : block })), ...lain(newest, world.facts, protocol)]) : { coats: [], not: [] }
   coats.push(...marks)
-  if (chosen && !flat && wearing) coats.push(...bookOn(chosen.shown, newest))
+  if (chosen && !flat && wearing) {
+    // Keep the bush on leaves in the distance. Up close, leave the space below the crown open.
+    const bushes = chosen.shown.filter(({ block }) => block.name === 'azalea' || block.name === 'flowering_azalea')
+    coats.push(...lay(bushes).coats, ...bookOn(chosen.shown, newest))
+  }
   if (chosen && !stands) {
     const find = beneath({ newest, client, chosen, protocol, down: below(protocol) })
     coats.push(...closeUp(newest, chosen.shown, (block, look, coat, now) => find(block, look, coat, false, now)))
@@ -174,6 +179,7 @@ export async function make (entry, world, minecraftData) {
   let lacks = 0
   let same = 0
   let bases = []
+  let full = []
   // What only the first of the games that share the pack lacks: 1.11 has no iron nugget, and 1.11.2 does.
   const early = new Set()
   const down = below(protocol, 'item')
@@ -189,7 +195,7 @@ export async function make (entry, world, minecraftData) {
       for (const { id } of missing.slice(lacks)) early.add(id)
     }
     named = name => names.get(down[itemId(name)])
-    if (!wearing) looks = dressItems(files, missing, named, laid?.numbers)
+    if (!wearing) looks = dressItems(files, missing, named, laid?.numbers, numbers => { full = dressFull(files, numbers, named, NUMBERS) })
     else {
       const lasts = new Map(list.map(i => [i.name, i.maxDurability ?? 0]))
       const uses = name => lasts.get(named(name))
@@ -231,6 +237,7 @@ export async function make (entry, world, minecraftData) {
     client,
     files: files.files,
     items: looks.sort((a, b) => a.id - b.id),
+    full: runs(full.map(n => [n, 0])).map(([first, count]) => [first, count]),
     // With what the client calls them, because the mobs come behind their other looks (mobs.js).
     bases: bases.map(base => ({ ...base, named: named(base.name) })),
     lacks,

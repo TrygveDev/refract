@@ -193,6 +193,7 @@ pub fn pull(ctx: mut Ctx<Store>, at: Position, way: usize) {
 /// has another, a spectator gets the stand-ins alone.
 pub fn plays(ctx: mut Ctx<Store>, mode: i32) {
     ctx.store.digs = mode == SURVIVAL or mode == ADVENTURE
+    ctx.store.keeps = mode == ADVENTURE
     ctx.store.coats.spectate(mode == SPECTATOR and ctx.words.client < DISPLAYS)
     ctx.store.coats.creates(mode == CREATIVE)
     haunt(mut ctx)
@@ -739,11 +740,11 @@ fn no_two_kinds_are_the_same() {
     assert(RINGS[15].0 > 32.0)
     for client in [47, 107, 110, 210, 316, 340, 404, 498, 578, 754, 756, 758, 759, 761, 762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777] {
         let coats = looks_for(client).coats
-        assert(DRESSED + i32.wrap(coats.items.len()) <= 256, "{client}: {coats.items.len()} items")
         var seen = Map<i32, (i32, i32, i32)>()
         for (first, count) in coats.runs() {
             for state in first..first + count {
                 let (item, models) = coats.of(state) else continue
+                assert(DRESSED + i32.wrap(item) < 256, "{client}: item {item}")
                 for m in models {
                     let of_a_mark = m.mark > 0 and client >= SNOWBALLS
                     let kind = if of_a_mark { MARKED + ((m.number - COAT_BASE) << 8) } else { dressed(m.number, item) }

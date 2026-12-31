@@ -12,6 +12,8 @@ export const FIRST = 107
 export const LAST = 761
 /** From here on a pack can give a text more fonts, by their name. More models for an item it can give in all of them: up to 1.13.2 by how worn a tool is, and from 1.14 on by a number in its data. */
 export const FONTS = 735
+/** From here on the pack has each block as large on the head of a stand as it is in the world (tools/textures/full.js). */
+const FULL = 477
 /** Up to the one before a stand has the light of its feet, and a flat item is far above those. */
 const LIT_AT_THE_HEAD = 751
 
@@ -73,7 +75,8 @@ export const PARTS = [
   {
     part: 'its size', values: ['scale'], why: 'A size is one of a stand\'s, or one that a model or a font of the pack was made in.',
     // From 1.16 on there are sixteen, from three eighths of the usual one to eight times it.
-    left: (kind, p) => kind !== 'text' ? 'more than two sizes, by models of the pack' : p < FONTS ? 'sizes in steps, by a stand for each letter' : 'other letters than the pack has, such as Chinese ones, by a stand for each'
+    // A block has two sizes on a head, and two more with the pack from 1.14 on.
+    left: (kind, p) => kind === 'block' && p >= FULL ? 'more than four sizes, by models of the pack' : kind !== 'text' ? 'more than two sizes, by models of the pack' : p < FONTS ? 'sizes in steps, by a stand for each letter' : 'other letters than the pack has, such as Chinese ones, by a stand for each'
   },
   {
     part: 'how it is turned', values: ['left_rotation', 'right_rotation', 'billboard_render_constraints'],
@@ -85,8 +88,7 @@ export const PARTS = [
     why: 'It goes on 20 times a second and not with each picture.', left: () => null
   },
   {
-    part: 'riding', values: [],
-    left: kind => kind === 'text' ? 'text beside or behind who carries it' : 'what is beside, behind or low on who carries it, and more than eight on one mob'
+    part: 'riding', values: [], why: 'What is beside a boat, a minecart or the player themself is over the middle of it, as those go their own way.', left: () => null
   },
   { part: 'how far it is seen', values: ['view_range'], left: () => null },
   { part: 'its shadow', values: ['shadow_radius', 'shadow_strength'], why: 'No wider than that of a dropped item.', left: () => 'a small shadow, of a dropped item without a look' },

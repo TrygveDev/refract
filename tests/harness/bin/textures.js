@@ -3,14 +3,16 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { cli, run, writeJson } from '../lib/cli.js'
+import { buildFrom } from '../lib/evening/builds.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { slotFor, taskFrom } from '../lib/ports.js'
 import { runFetching } from '../lib/texture-fetch.js'
 import { runAsked } from '../lib/textures-asked.js'
 import { runDiscs } from '../lib/textures-discs.js'
 import { runEnded } from '../lib/textures-ended.js'
+import { runLarger } from '../lib/textures-larger.js'
 import { runSounds, runSoundsWithOwn } from '../lib/textures-sounds.js'
-import { runEarly, runFirstStart, runFresh, runRestarts, runSlowAnswer, runStandstill, runTextures, runUpdate, wrongVersions } from '../lib/textures.js'
+import { runEarly, runFirstStart, runFresh, runLiveUpdate, runRestarts, runSlowAnswer, runStandstill, runTextures, runUpdate, wrongVersions } from '../lib/textures.js'
 import { SEVERAL_PACKS } from '../lib/real-client/packs.js'
 import { PROTOCOLS, toProtocol } from '../lib/versions.js'
 
@@ -26,7 +28,8 @@ keeps, and with 1.8 bots that are asked in the chat. One server runs at a time.
   --fresh <a,b>      which join the server nobody has set up, default "all", or "none"
   --restarts <a,b>   also join a server that is restarted, hot where the system can, and then stopped
                      and started (default "none")
-  --update-from <file>  also put this older refract.calcite on a server, play on it, and put the new one in its place
+  --update-from <file>  also put this older refract.calcite on a server, play on it, and put the new one in its place, before a start
+                     and while the server runs. A release such as v0.5.0 is fetched with gh
   --ended-from <file>  also end servers by force while they make their packs, with this older refract.calcite or after it,
                      and see that the next start makes the rest, whole and once
   --slow-answer <a,b>  also join a server with a resource pack of its own and take 35 seconds to answer,
@@ -50,6 +53,8 @@ keeps, and with 1.8 bots that are asked in the chat. One server runs at a time.
                      each version and server (default "none")
   --discs <a,b>      also join one with games that fetch the largest music discs while their players go on, from 1.20.3 to 1.21.5,
                      and come back with them (default "none")
+  --larger <a,b>     also join one with games that hold one pack, up to 1.20.2, whose players meet one of the largest music discs and get
+                     a larger pack from the next visit on, on a server without a resource pack of its own and on one with it (default "none")
   --offline          with --discs, the server has no network when it is first started. On Linux, for a user who may use sudo
   --fetch <a,b>      only these fetches, or "none" (default all)
   --no-asked         leave out the message on 1.8
@@ -79,6 +84,7 @@ run(async () => {
     early: { type: 'string', default: 'none' },
     sounds: { type: 'string', default: 'none' },
     discs: { type: 'string', default: 'none' },
+    larger: { type: 'string', default: 'none' },
     offline: { type: 'boolean', default: false },
     fetch: { type: 'string' },
     'no-asked': { type: 'boolean' },
@@ -110,9 +116,15 @@ run(async () => {
     for (const r of restarts.runs) log(`  ${r.answer}: ${r.problems.length ? r.problems.slice(0, 6).join(' | ') : 'ok'}`)
   }
   const updates = []
+  const older = values['update-from'] && buildFrom(values['update-from'], path.join(cacheRoot(), 'builds', values['update-from'].replace(/\W/g, '')))
+  if (older) {
+    const live = await runLiveUpdate({ before: older, plugin, task: slot, calcite: values.calcite, logDir: path.join(logDir, 'update-live'), log })
+    updates.push(live)
+    log(`an update while the server runs: ${live.ok ? 'PASS' : 'FAIL'} ${live.problems.join(' | ')} ${live.answer}`)
+  }
   // Without and with a grant its owner wrote down for the version before.
-  for (const grant of values['update-from'] ? [false, true] : []) {
-    const update = await runUpdate({ protocols: ['1.8.9', '1.12.2', '1.16.5', '1.20.1', '1.21.4', '26.4.1'].map(toProtocol), before: path.resolve(values['update-from']), plugin, grant, task: slot, calcite: values.calcite, logDir: path.join(logDir, grant ? 'update-with-grant' : 'update'), log })
+  for (const grant of older ? [false, true] : []) {
+    const update = await runUpdate({ protocols: ['1.8.9', '1.12.2', '1.16.5', '1.20.1', '1.21.4', '26.4.1'].map(toProtocol), before: older, plugin, grant, task: slot, calcite: values.calcite, logDir: path.join(logDir, grant ? 'update-with-grant' : 'update'), log })
     updates.push(update)
     log(`an update${grant ? ' with a grant in capabilities.toml' : ''}: ${update.ok ? 'PASS' : 'FAIL'} ${update.problems.join(' | ')} ${update.before} -> ${update.after}, packs ${JSON.stringify(update.packs)}`)
     for (const r of update.runs) log(`  ${r.answer}: ${r.problems.length ? r.problems.slice(0, 6).join(' | ') : 'ok'}`)
@@ -167,6 +179,12 @@ run(async () => {
     discs = await runDiscs({ protocols: values.discs.split(',').map(v => toProtocol(v.trim())), task: slot, plugin, calcite: values.calcite, offline: values.offline, velocity: values.velocity, logDir: path.join(logDir, 'discs'), log })
     log(`the largest discs: ${discs.ok ? 'PASS' : 'FAIL'} ${discs.problems.join(' | ')}`)
   }
+  const larger = []
+  for (const own of values.larger === 'none' ? [] : [false, true]) {
+    const one = await runLarger({ protocols: values.larger.split(',').map(v => toProtocol(v.trim())), own, task: slot, plugin, calcite: values.calcite, logDir: path.join(logDir, own ? 'larger-own' : 'larger'), log })
+    larger.push(one)
+    log(`a larger pack for who has met a disc${own ? ", beside a pack of the server's own" : ''}: ${one.ok ? 'PASS' : 'FAIL'} ${one.dropped} calls dropped ${one.problems.join(' | ')}`)
+  }
   const fetching = values.fetch === 'none' ? { ok: true, cases: [] } : await runFetching({ task: slot, plugin, calcite: values.calcite, logDir: path.join(logDir, 'fetch'), log, only })
   const clients = []
   for (const client of values.clients.split(',').filter(c => c !== 'none')) {
@@ -182,7 +200,7 @@ run(async () => {
     log(`${c.protocol}: ${c.ok ? 'PASS' : 'FAIL'}${c.error ? ` ${c.error}` : ''}`)
     for (const r of c.runs) log(`  ${r.answer}: ${r.problems.length ? r.problems.slice(0, 6).join(' | ') : 'ok'} ${JSON.stringify(r.times)}`)
   }
-  const summary = { ok: fresh.ok && restarts.ok && updates.every(u => u.ok) && ended.every(e => e.ok) && slow.ok && still.ok && firstStarts.every(f => f.ok) && sounds.ok && soundsWithOwn.ok && discs.ok && fetching.ok && clients.every(c => c.ok), logDir, fresh, restarts, updates, ended, slow, still, firstStarts, sounds, soundsWithOwn, discs, fetching, clients }
+  const summary = { ok: fresh.ok && restarts.ok && updates.every(u => u.ok) && ended.every(e => e.ok) && slow.ok && still.ok && firstStarts.every(f => f.ok) && sounds.ok && soundsWithOwn.ok && discs.ok && larger.every(l => l.ok) && fetching.ok && clients.every(c => c.ok), logDir, fresh, restarts, updates, ended, slow, still, firstStarts, sounds, soundsWithOwn, discs, larger, fetching, clients }
   writeJson(values.out, summary)
   return summary.ok ? 0 : 1
 })

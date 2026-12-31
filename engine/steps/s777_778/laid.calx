@@ -29,9 +29,10 @@ import picks.{along}
 import steps.s777_778.hanging.{FIRST, hangs as is_sign}
 import steps.s777_778.plates.{STANDS_IN, Waiting}
 import std.random.{Random}
-import steps.s777_778.smoke.{Crackle, Puff, Smoke}
+import steps.s777_778.smoke.{ALIGHT, Crackle, Puff, Smoke}
 import steps.s777_778.marks.{Marks, WITHIN}
 import textures.looks.{COAT_IDS, Coats, How, Model, Under, looks_for}
+import water_plants.{CREATIVE_REACH, REACH, meets}
 import wire.{Position}
 
 /// Where the middle of the player's feet is.
@@ -60,7 +61,7 @@ const CLOSE: i32 = 16
 /// How far the player goes until the nearest are looked for anew.
 const AGAIN: f64 = 1.0
 
-/// How high above their feet a player's eyes are, and of one who sneaks on 1.8.
+/// How high above their feet a player's eyes are, and of one who sneaks up to 1.13.2.
 const EYES: f64 = 1.62
 const LOW_EYES: f64 = 1.54
 
@@ -379,6 +380,9 @@ pub struct Laid {
     loose: (i32, i32) = (0, 0)
     chunks: Map<i64, List<Coated>>
     shown: Map<i64, Shown>
+    /// Where the player looks, and whether they sneak.
+    look_along: (f32, f32)? = none
+    pub sneaks: bool = false
     /// Where the player is, and where they were when the nearest were looked for. None if what is near changed since.
     at: Place?
     looked: Place?
@@ -799,6 +803,7 @@ impl Laid {
         self.plates = how == How.Swap
         self.most = if self.plates { most / 4 } else if self.stands { most / 2 } else { most }
         self.coats = coats.copy()
+        if self.plates { self.coats.bare = ALIGHT.to_list() }
         self.how = how
         self.unders = unders
         self.loose = (place_among(coats.unders, LOOSE), place_among(coats.unders, SAPLING))
@@ -850,10 +855,32 @@ impl Laid {
 
     /// They look along `yaw` and `pitch` now.
     pub fn turned(mut self, yaw: f32, pitch: f32) {
+        self.look_along = some((yaw, pitch))
         if let aim = mut self.missed {
             aim.yaw = yaw
             aim.pitch = pitch
         }
+    }
+
+    /// The first plant under water in the player's line of sight that they are shown and can reach, before the block at `hit`, and its state (26.4). For a client that looks through them (`water_plants`).
+    pub fn plant_ahead(self, hit: Position?) -> (Position, i32)? {
+        if self.shown.is_empty() { return none }
+        let feet = self.at else return none
+        let (yaw, pitch) = self.look_along else return none
+        let eyes = feet.1 + if self.sneaks { LOW_EYES } else { EYES }
+        var reach = if self.marks.creates { CREATIVE_REACH } else { REACH }
+        // The client may have turned a little since it said where it looks, so that the line goes past the block. What is farther off than its middle is out of reach all the same.
+        if let block = hit {
+            let (x, y, z) = (f64(block.x) + 0.5 - feet.0, f64(block.y) + 0.5 - eyes, f64(block.z) + 0.5 - feet.2)
+            reach = reach.min((x * x + y * y + z * z).sqrt())
+        }
+        for p in along(feet.0, eyes, feet.2, f64(yaw), f64(pitch)) {
+            if hit == some(p) { return none }
+            let state = self.worn(p)
+            if state < 0 { continue }
+            if let far = meets(feet.0, eyes, feet.2, f64(yaw), f64(pitch), p, state) { return if far > reach { none } else { some((p, state)) } }
+        }
+        return none
     }
 
     /// A tick of the client is over. Gives the click in it that its own game made nothing of, if a stand can have been in the way.
@@ -865,7 +892,7 @@ impl Laid {
     }
 
     /// Whether the client is shown a coat over the block at `at`. Ask after `look`.
-    pub fn covers(self, at: Position) -> bool { return self.shown.contains(key_of(at)) }
+    pub fn covers(self, at: Position) -> bool { return if let old = self.shown.find(key_of(at)) { not self.plates or self.coats.of(old.state) != none } else { false } }
 
     /// Whether the client has something else than the usual stand-in at `at`.
     pub fn swaps(self, at: Position) -> bool { return if let old = self.shown.find(key_of(at)) { old.under > 0 } else { false } }
@@ -1227,7 +1254,7 @@ impl Laid {
         var differs = anew
         for n in 0usize..self.around.blocks.len() {
             let near = self.around.blocks[n]
-            if near.counts < 0 or near.counts > limit or self.around.kinds[near.kind].models.is_empty() {
+            if near.counts < 0 or near.counts > limit or self.around.kinds[near.kind].sides == 0 {
                 if near.on {
                     if not anew { left.push(key_of(near.at)) }
                     self.around.blocks[n].on = false
@@ -1485,7 +1512,7 @@ fn a_block_gets_its_coat_and_loses_it_when_it_goes() {
 fn a_campfire_that_is_drawn_smokes() {
     // What burns, and that it is out. Only a game without campfires is told.
     let (lit, out) = (25066, 25070)
-    for (client, smokes) in [(107, true), (340, true), (404, true), (498, false)] {
+    for (client, smokes) in [(47, true), (107, true), (340, true), (404, true), (498, false)] {
         let looks = looks_for(client)
         var laid = Laid.new()
         laid.serve(client)
@@ -1493,7 +1520,9 @@ fn a_campfire_that_is_drawn_smokes() {
         laid.went((0.5, 64.0, 0.5))
         let at = Position { x: 3, y: 64, z: 0 }
         laid.set(at, lit)
-        _ = laid.look()
+        // 1.8 has nothing over it.
+        let drawn = client > 47 and smokes
+        assert(laid.look().is_empty() != drawn and laid.covers(at) == drawn, "{client}")
         assert(laid.puffs(100).is_empty() != smokes, "{client}")
         laid.set(at, out)
         _ = laid.look()
