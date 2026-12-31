@@ -12,7 +12,7 @@ const done = child => new Promise((resolve, reject) => { child.on('error', rejec
 const said = async (...args) => (await promisify(execFile)('sudo', args, { encoding: 'utf8', maxBuffer: 256 * MB })).stdout
 
 // On Linux Calcite runs the server as a process of the one that was started, so with those.
-const family = id => [id, ...fs.readFileSync(`/proc/${id}/task/${id}/children`, 'utf8').split(' ').filter(Boolean).flatMap(family)]
+export const family = id => [id, ...fs.readFileSync(`/proc/${id}/task/${id}/children`, 'utf8').split(' ').filter(Boolean).flatMap(family)]
 
 /**
  * Looks a thousand times a second at what a process is doing, for `seconds`, with Linux's `perf`. Leaves `perf.txt` in `dir`: the
