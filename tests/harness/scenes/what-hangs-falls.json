@@ -1,0 +1,348 @@
+{
+  "view": 6,
+  "max_fps": 60,
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule random_tick_speed 0",
+    "time set 6000",
+    "weather clear",
+    "kill @e[type=!player]",
+    "effect give {player} resistance infinite 4 true",
+    "fill -4 -61 -2 14 -61 12 smooth_stone",
+    "fill -4 -55 6 14 -55 6 smooth_stone",
+    "setblock 0 -56 6 weeping_vines_plant",
+    "setblock 0 -57 6 weeping_vines_plant",
+    "setblock 0 -58 6 weeping_vines_plant",
+    "setblock 0 -59 6 weeping_vines",
+    "setblock 2 -56 6 pale_hanging_moss[tip=false]",
+    "setblock 2 -57 6 pale_hanging_moss[tip=false]",
+    "setblock 2 -58 6 pale_hanging_moss[tip=false]",
+    "setblock 2 -59 6 pale_hanging_moss[tip=true]",
+    "setblock 4 -56 6 icicle[vertical_direction=down]",
+    "setblock 4 -57 6 icicle[vertical_direction=down]",
+    "setblock 4 -58 6 icicle[vertical_direction=down]",
+    "setblock 4 -59 6 icicle[vertical_direction=down]",
+    "setblock 6 -61 6 grass_block",
+    "setblock 8 -61 6 grass_block",
+    "setblock 6 -60 6 twisting_vines_plant",
+    "setblock 6 -59 6 twisting_vines_plant",
+    "setblock 6 -58 6 twisting_vines_plant",
+    "setblock 6 -57 6 twisting_vines",
+    "setblock 8 -60 6 bamboo[age=1,leaves=none,stage=0]",
+    "setblock 8 -59 6 bamboo[age=1,leaves=none,stage=0]",
+    "setblock 8 -58 6 bamboo[age=1,leaves=small,stage=0]",
+    "setblock 8 -57 6 bamboo[age=1,leaves=large,stage=0]"
+  ],
+  "steps": [
+    {
+      "command": "gamemode survival {player}"
+    },
+    {
+      "command": "clear {player}"
+    },
+    {
+      "command": "item replace entity {player} hotbar.0 with minecraft:iron_pickaxe"
+    },
+    {
+      "command": "item replace entity {player} hotbar.1 with minecraft:iron_axe"
+    },
+    {
+      "key": "1"
+    },
+    {
+      "stand": [
+        4.5,
+        0,
+        -0.5
+      ],
+      "look": [
+        4.5,
+        2,
+        6.5
+      ]
+    },
+    {
+      "wait": 3000
+    },
+    {
+      "shot": "before"
+    },
+    {
+      "stand": [
+        0.5,
+        0,
+        3.7
+      ],
+      "look": [
+        0.5,
+        4.5,
+        6.5
+      ]
+    },
+    {
+      "wait": 900
+    },
+    {
+      "record": "digs the root of the weeping vines"
+    },
+    {
+      "wait": 300
+    },
+    {
+      "press": "left"
+    },
+    {
+      "wait": 150
+    },
+    {
+      "release": "left"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "cut": 1
+    },
+    {
+      "shot": "the weeping vines fell"
+    },
+    {
+      "expect": "block 0 -56 6 minecraft:air"
+    },
+    {
+      "expect": "block 0 -57 6 minecraft:air"
+    },
+    {
+      "expect": "block 0 -58 6 minecraft:air"
+    },
+    {
+      "expect": "block 0 -59 6 minecraft:air"
+    },
+    {
+      "stand": [
+        2.5,
+        0,
+        3.7
+      ],
+      "look": [
+        2.5,
+        4.5,
+        6.5
+      ]
+    },
+    {
+      "wait": 900
+    },
+    {
+      "record": "digs the root of the pale moss"
+    },
+    {
+      "wait": 300
+    },
+    {
+      "press": "left"
+    },
+    {
+      "wait": 150
+    },
+    {
+      "release": "left"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "cut": 1
+    },
+    {
+      "shot": "the pale moss fell"
+    },
+    {
+      "expect": "block 2 -56 6 minecraft:air"
+    },
+    {
+      "expect": "block 2 -57 6 minecraft:air"
+    },
+    {
+      "expect": "block 2 -58 6 minecraft:air"
+    },
+    {
+      "expect": "block 2 -59 6 minecraft:air"
+    },
+    {
+      "stand": [
+        4.5,
+        0,
+        3.7
+      ],
+      "look": [
+        4.5,
+        4.5,
+        6.5
+      ]
+    },
+    {
+      "wait": 900
+    },
+    {
+      "record": "digs the root of the icicle"
+    },
+    {
+      "wait": 300
+    },
+    {
+      "press": "left"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "release": "left"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "cut": 1
+    },
+    {
+      "shot": "the icicle fell"
+    },
+    {
+      "expect": "block 4 -56 6 minecraft:air"
+    },
+    {
+      "expect": "block 4 -57 6 minecraft:air"
+    },
+    {
+      "expect": "block 4 -58 6 minecraft:air"
+    },
+    {
+      "expect": "block 4 -59 6 minecraft:air"
+    },
+    {
+      "stand": [
+        6.5,
+        0,
+        3.7
+      ],
+      "look": [
+        6.5,
+        0.6,
+        6.5
+      ]
+    },
+    {
+      "wait": 900
+    },
+    {
+      "record": "digs the root of the twisting vines"
+    },
+    {
+      "wait": 300
+    },
+    {
+      "press": "left"
+    },
+    {
+      "wait": 150
+    },
+    {
+      "release": "left"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "cut": 1
+    },
+    {
+      "shot": "the twisting vines fell"
+    },
+    {
+      "expect": "block 6 -60 6 minecraft:air"
+    },
+    {
+      "expect": "block 6 -59 6 minecraft:air"
+    },
+    {
+      "expect": "block 6 -58 6 minecraft:air"
+    },
+    {
+      "expect": "block 6 -57 6 minecraft:air"
+    },
+    {
+      "key": "2"
+    },
+    {
+      "stand": [
+        8.5,
+        0,
+        3.7
+      ],
+      "look": [
+        8.5,
+        0.6,
+        6.5
+      ]
+    },
+    {
+      "wait": 900
+    },
+    {
+      "record": "digs the root of the bamboo"
+    },
+    {
+      "wait": 300
+    },
+    {
+      "press": "left"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "release": "left"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "cut": 1
+    },
+    {
+      "shot": "the bamboo fell"
+    },
+    {
+      "expect": "block 8 -60 6 minecraft:air"
+    },
+    {
+      "expect": "block 8 -59 6 minecraft:air"
+    },
+    {
+      "expect": "block 8 -58 6 minecraft:air"
+    },
+    {
+      "expect": "block 8 -57 6 minecraft:air"
+    },
+    {
+      "stand": [
+        4.5,
+        0,
+        -0.5
+      ],
+      "look": [
+        4.5,
+        2,
+        6.5
+      ]
+    },
+    {
+      "wait": 900
+    },
+    {
+      "shot": "after"
+    }
+  ]
+}
