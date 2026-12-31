@@ -54,8 +54,8 @@ export function calx (root = repoRoot()) {
     ...process.env,
     NO_COLOR: '1',
     CALX_NO_UPDATE_CHECK: '1',
-    // After an edit Calx makes a wrong program now and then when it compiles only what has changed (docs/dev/TESTING.md, "One test, again
-    // and again"). What it has compiled already it still takes from its cache.
+    // Compiling only what has changed takes as long (docs/dev/TESTING.md, "One test, again and again"). What Calx has compiled already it
+    // still takes from its cache.
     CALX_NO_INCR: '1',
     // By itself Calx keeps 64 programs, and all worktrees here share what it compiled. The engine's tests are mostly one program now
     // (forAllTests), so this holds the nearest ones, those of tools/ and the translators. A folder of our own, because any other `calx` on
