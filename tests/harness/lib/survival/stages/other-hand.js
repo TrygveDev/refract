@@ -21,6 +21,10 @@ const NEXT_SWING_MS = 150
 /** The west side of a block. */
 const WEST = 4
 
+// Whether the game puts a block down by itself with what it is shown as `name`. A bucket of powder snow is a block to every game that has one (`SolidBucketItem` is a `BlockItem`, 1.17.1 to 26.3 jars), so that
+// plays its sound and moves the arm.
+const puts = name => places(name) || name === 'powder_snow_bucket'
+
 // What a game does by itself on a block with an item that isn't one, read in 1.12.2 and 1.13.2.
 const works = (name, on, protocol) =>
   (name === 'bone_meal' && on === 'grass_block') ||
@@ -61,7 +65,7 @@ const CLICKS = [
   { item: 'glow_ink_sac', on: 'oak_sign[rotation=4]{front_text:{messages:["a","","",""]}}', becomes: 'oak_sign{front_text:{has_glowing_text:1b}}' },
   { item: 'red_dye', on: 'oak_sign[rotation=4]{front_text:{messages:["a","","",""]}}', becomes: 'oak_sign{front_text:{color:"red"}}' },
   { item: 'cherry_boat', on: 'grass_block', boat: true },
-  // With the pack its bucket is a boat up to 1.16.5, which the game does no more with than move the arm. Water washes it away, so it goes before the fish.
+  // With the pack its bucket is a boat up to 1.16.5, which the game does no more with than move the arm. Newer ones put the snow down. Water washes it away, so it goes before the fish.
   { item: 'powder_snow_bucket', on: 'stone', above: 'powder_snow' },
   { item: 'cod_bucket', on: 'grass_block', above: 'water', pours: true },
   { item: 'raw_copper', on: null, other: true },
@@ -104,8 +108,8 @@ export default {
           client.press(hand, pos, side)
           sent.push(`${name} on the block`)
           if (doubts) break
-          if (name && (places(name) || works(name, on, protocol))) {
-            if (places(name)) client.takeOne(slot)
+          if (name && (puts(name) || works(name, on, protocol))) {
+            if (puts(name)) client.takeOne(slot)
             // It moves the arm that did it, so with a torch in the other hand that one, also when the server uses the main one.
             if (protocol < SERVER_SWINGS) { swing(client, hand); own = Date.now() }
             break
@@ -154,7 +158,7 @@ export default {
       if (shows !== has) wrong.push(`${what}: the player is shown ${shows} of the other hand's ${second}, and has ${has}`)
       if (!on) continue
       // A block that the game doesn't know as one, or doubts, is heard and moves the arm when the server has put it down, and any other at once.
-      const late = put !== 'air' && !pours && (doubts || !places(shown)) ? 1 : 0
+      const late = put !== 'air' && !pours && (doubts || !puts(shown)) ? 1 : 0
       // So is what comes out of a bucket that the game only has a picture of. The arm of an old game doesn't move for that.
       const sounds = late || (pours && use(shown, protocol) !== 'pour or fill' ? 1 : 0)
       // An older game does nothing to copper, so its arm moves when the server has. What it hears needs the pack: tests/harness/scenes/copper.json.
