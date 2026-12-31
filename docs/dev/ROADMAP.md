@@ -426,8 +426,8 @@ out. All *read in the client's files* unless it says otherwise.
   On 1.19.4 to 1.20.4 a right click does nothing for a fifth of a second while one is right before the player, as the game thinks they clicked on the box that lets them hit it. And beyond 32 at a time for a player they are the stand-ins they were before (*both read in code*). Start: `engine/charges.calx`.
 - **A wind charge shines purple in your hand** through 1.16.5, and without the pack through 1.20.4. A bottle o' enchanting always shines (`ExperienceBottleItem.isFoil`, *seen* on 1.19.4, 1.20.2 and 1.20.4, run 52386027129).
   With the pack on 1.17 to 1.20.4 it goes as an empty map. Your arm swings at once and the stack gets smaller when the server answers. Empty maps show the same timer for half a second. You can still use them.
-  *Seen* on 1.17.1, 1.18.2, 1.19.4 and 1.20.4 at 100 ms each way (run 53049362291, scene `throwing-wind-charges.json`). Through 1.16.5 the game would make a map at each throw (`EmptyMapItem.use`, *read in the jars*).
-  No other item of theirs is thrown, takes 64 to a slot and is one fewer at the click. An empty map doesn't shine, but its number would only drop once the server has answered, and that is worse in a fight.
+  We chose the map because the count is late for a moment and the bottle shines all the time. *Seen* on 1.17.1, 1.18.2, 1.19.4 and 1.20.4 at 100 ms each way (runs 53050044494 and 53050236507, scene `throwing-wind-charges.json`).
+  Through 1.16.5 the game would make a map at each throw (`EmptyMapItem.use`, *read in the jars*).
 - **Every salmon is of the same size** from 1.13 to 1.20.4, though 45 in 95 should be half as large or half as large again (`Salmon.finalizeSpawn`, *read in the 26.4.1 jar*). Those games know one size, and a server can't send another before 1.20.5. The pack could show those 45 with displays, as it does the mobs these games lack.
   But then nearly half the fish of a river would be an invisible mob with a display on it, where the game now moves one fish by itself. So they stay as they are.
 
