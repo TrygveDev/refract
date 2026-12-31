@@ -16,7 +16,7 @@ module steps.s777_778.entry
 
 import state.{Bound, Dir, State}
 import step.{Step, Table}
-import steps.s777_778.clientbound.{ActionsDone, AddEntityMotion, AddTransientBlock, Advancements, AwardStats, BlockAction, BlockChange, BlockEntityData, Chunk, ChunkBiomes, ChunksDone, ContainerContent, ContainerSetSlot, DebugBlockValue, DebugChunkValue, DebugEntityValue, DebugEvent, EntityMetadata, Explode, GameEvent, LevelEvent, LevelParticles, Login, MerchantOffers, MultiBlockChange, OpenScreen, OpenSign, PlaceGhostRecipe, PlayerChat, Put, RecipeBookAdd, RecipeBookRemove, RemoveEntities, RemoveMobEffect, Respawn, Second, SetCooldown, SetCursorItem, SetData, SetEquipment, SetHeldSlot, SetPassengers, SetPlayerInventory, Sound, SoundEntity, SpawnEntity, StepBy, SyncEntityPosition, Teams, Transfer, UnloadChunk, UpdateMobEffect, UpdateRecipes, VehiclePut, ViewCenter}
+import steps.s777_778.clientbound.{ActionsDone, AddEntityMotion, AddTransientBlock, Advancements, AwardStats, BlockAction, BlockChange, BlockEntityData, Chunk, ChunkBiomes, ChunksDone, ContainerContent, ContainerSetSlot, DebugBlockValue, DebugChunkValue, DebugEntityValue, DebugEvent, Delimiter, EntityMetadata, Explode, GameEvent, LevelEvent, LevelParticles, Login, MerchantOffers, MultiBlockChange, OpenScreen, OpenSign, PlaceGhostRecipe, PlayerChat, Put, RecipeBookAdd, RecipeBookRemove, RemoveEntities, RemoveMobEffect, Respawn, Second, SetCooldown, SetCursorItem, SetData, SetEquipment, SetHeldSlot, SetPassengers, SetPlayerInventory, Sound, SoundEntity, SpawnEntity, StepBy, SyncEntityPosition, Teams, Transfer, UnloadChunk, UpdateMobEffect, UpdateRecipes, VehiclePut, ViewCenter}
 import steps.s777_778.commands.{Commands}
 import steps.s777_778.login.{LoginFinished, ProxyLogin}
 import steps.s777_778.packs.{Answer, Click, Offer, OtherPack, PackGone, Told}
@@ -110,6 +110,7 @@ pub fn step() -> Step {
     t.custom<DebugEvent>(down, play, cb, "debug_event")
 
     t.rewrite<ActionsDone>(down, play, cb, "acknowledge_player_digging")
+    t.quick<Delimiter>(down, play, cb, "bundle_delimiter")
 
     // What lies over the stand-ins of some newer blocks (`laid.calx`).
     t.custom<ChunksDone>(down, play, cb, "chunk_batch_finished")

@@ -1,0 +1,98 @@
+/// The grown shelf mushroom of a client from 1.21.9 to 26.2 that has the pack: it is the head of a player on a wall (`HEADS` in tools/textures/blocks.js).
+///
+/// Such a head has the size of the mushroom's cap to within a pixel or two, which nothing else has that these games know. From 1.21.9 on one head can say by itself which picture of a pack it wears
+/// (`PlayerSkin.Patch`, 1.21.9 jar), so this one wears a clear one, and the pack draws the mushroom where the head is. That is on the state with a signal. A game changes nothing about a head by a signal
+/// (only those of a dragon and a piglin move), so every real one goes without it, and so does the head a player holds, or theirs would be a mushroom at the click if there is redstone.
+///
+/// The picture is no part of the block's state. So it goes with every state, and both are taken as one (`Ctx.as_one`): without it a game draws the face of a player it makes up.
+module steps.s777_778.heads
+
+import nbt.tag.{Form, write}
+import std.nbt.{Tag}
+import textures.looks.{Run}
+import wire.{Position, Writer}
+
+/// The first of the four states of a grown shelf mushroom (26.4), which face north, south, west and east.
+pub const GROWN: i32 = 11644
+const SIDES: i32 = 4
+/// The states of a player's head on a wall (26.4): the same four sides, each with a signal and without.
+const HEADS: i32 = 13247
+const HEADS_END: i32 = 13255
+/// The open trapdoor of iron at the foot of its place that faces north, with a signal and no water (26.4), and how far it is from there to the next of the four sides. The pack draws the mushroom on those too,
+/// for one that isn't in the world: a game shows a head's face in a block display whatever its pack says.
+const TRAPDOOR: i32 = 14836
+const TRAPDOORS: i32 = 16
+/// A head's kind of data in 26.4's and 26.3's `block_entity_type` (registry report).
+const SKULL: i32 = 16
+/// The clear picture in the pack (tools/textures/version.js).
+const CLEAR: str = "refract:clear"
+
+/// The item of a player's head in 26.4, the clients whose every head has to say that it has no signal, and how it says that.
+const HEAD_ITEM: i32 = 1411
+const FROM: i32 = 773
+const TO: i32 = 776
+pub const NO_SIGNAL: str = "powered=false"
+
+/// How many places wait for the server at most. It answers every tick.
+const WAITING: usize = 64
+
+/// What is known of the heads of one connection.
+pub struct Heads {
+    /// Whether the client's grown shelf mushrooms are heads.
+    pub on: bool = false
+    /// Whether the server has begun a bundle and not ended it.
+    pub bundled: bool = false
+    // Where the client dug at one, with the numbers of those actions, until the server has done them.
+    dug: List<(Position, i32)> = []
+}
+
+impl Heads {
+    /// The client has the pack, whose states are `runs`.
+    pub fn dress(mut self, runs: List<Run>) {
+        self.on = runs.any(|r| r.first <= GROWN and r.first + r.count > GROWN and is_head(r.target + (GROWN - r.first) * r.step))
+    }
+
+    pub fn undress(mut self) {
+        self.on = false
+        self.dug.clear()
+    }
+
+    /// Whether `state` (26.4) goes to the client as a head that needs its picture.
+    pub fn wears(self, state: i32) -> bool { return self.on and is_grown(state) }
+
+    /// The client digs at one at `at`, as its action number `sequence`. A creative player's own game takes it away at once. If the server doesn't, the game puts back the state it knows when it hears that the
+    /// server is through, but nothing of what was in the block (`BlockStatePredictionHandler.endPredictionsUpTo`, 1.21.9 jar).
+    pub fn digs(mut self, at: Position, sequence: i32) {
+        if self.dug.len() == WAITING { _ = self.dug.remove(0) }
+        self.dug.push((at, sequence))
+    }
+
+    /// The server has done all up to number `sequence`: where one may be back now, each once.
+    pub fn done(mut self, sequence: i32) -> List<Position> {
+        var out = List<Position>()
+        for (at, number) in self.dug { if number <= sequence and not out.contains(at) { out.push(at) } }
+        self.dug.retain(|d| d.1 > sequence)
+        return out
+    }
+}
+
+/// Whether `state` (26.4) is a grown shelf mushroom.
+pub fn is_grown(state: i32) -> bool { return state >= GROWN and state < GROWN + SIDES }
+
+fn is_head(state: i32) -> bool { return state >= HEADS and state < HEADS_END }
+
+/// The state (26.4) whose look in the pack is that of the grown shelf mushroom `state`, for one that isn't in the world.
+pub fn held(state: i32) -> i32 { return TRAPDOOR + (state - GROWN) * TRAPDOORS }
+
+/// Whether `item` (26.4) is a player's head that has to say it has no signal, for a client of protocol `client`.
+pub fn is_plain(item: i32, client: i32) -> bool { return item == HEAD_ITEM and client >= FROM and client <= TO }
+
+/// The kind and the data of such a head: a picture, and no name of a player.
+pub fn write_face(w: mut Writer) {
+    w.varint(SKULL)
+    var worn = LinkedMap<String, Tag>()
+    worn.insert(String("texture"), Tag.String(String(CLEAR)))
+    var data = LinkedMap<String, Tag>()
+    data.insert(String("profile"), Tag.Compound(worn))
+    write(mut w, Form.Nameless, some(Tag.Compound(data)))
+}

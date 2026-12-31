@@ -40,6 +40,7 @@ import nbt.tag.{Form, copy}
 import std.nbt.{Tag}
 import steps.s777_778.brews
 import steps.s777_778.armor.{HIDES_DYE_FROM, leather_for, own_leather, stays_usual}
+import steps.s777_778.heads
 import steps.s777_778.jukebox
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
@@ -488,6 +489,7 @@ impl Items {
                 return try self.maps.item(shown)
             }
             if depth == 0 and self.looks != none and ages(item, self.client) { _ = patch.give(BLOCK_STATE_778, (try self.maps.component(BLOCK_STATE_778)) ?? BLOCK_STATE_778, says(YOUNG)) }
+            if depth == 0 and self.looks != none and heads.is_plain(item, self.client) { _ = patch.give(BLOCK_STATE_778, (try self.maps.component(BLOCK_STATE_778)) ?? BLOCK_STATE_778, says(heads.NO_SIGNAL)) }
             return try patch.settle(self.maps.ids, item, mapped, named, kinds)
         }
         try self.off_copper(mut patch)
@@ -514,6 +516,7 @@ impl Items {
         if is_spear(back) { patch.take_back(CONSUMABLE_778, held_up()) }
         for state in put_down(back, none) { patch.take_back(BLOCK_STATE_778, state) }
         if ages(back, self.client) { patch.take_back(BLOCK_STATE_778, says(YOUNG)) }
+        if heads.is_plain(back, self.client) { patch.take_back(BLOCK_STATE_778, says(heads.NO_SIGNAL)) }
         if let looks = self.looks {
             // One that a creative player took out of a frame by a click has the look it had there, and one from their hand may have that of a charge or a ride.
             for look in [back, looks.there(back, LYING), looks.there(back, OWN), looks.there(back, GUARD)] {
