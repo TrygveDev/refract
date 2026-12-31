@@ -17,6 +17,8 @@ import { ServerView } from './server.js'
 import { RULES, notReset, resetWorld } from './world.js'
 
 const USERNAME = 'RefractBot'
+/** What the log says when the server has started and the first stage begins. */
+export const IN = 'in the game'
 // The stages give the server from 1.2 s to act. An answer this late uses up a good part of that.
 const SLOW_MS = 500
 
@@ -88,6 +90,7 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
     const ends = []
     for (const stage of stages) if (stage.before) ends.push(await stage.before(server))
     try { await join() } finally { for (const end of ends) await end() }
+    log(IN)
 
     for (const stage of stages) {
       const result = { name: stage.name, status: 'fail', ms: 0, problems: [], advice: [], detail: null, rejoined: null, pluginFaults: [] }
