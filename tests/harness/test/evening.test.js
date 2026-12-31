@@ -85,6 +85,23 @@ test('a flier says nothing before the server knows that they are where it has pu
   assert.deepEqual(said.slice(0, 3), ['move', 'entity_action', 'move'])
 })
 
+test('a flier opens the elytra only at the loaded destination of a teleport', async () => {
+  const sky = clientOn(() => false, { x: 2048.5, y: 300, z: 0.5 })
+  const time = clock()
+  const { block } = sky
+  const { sleep } = time
+  sky.block = p => p.x > 2000 ? null : block(p)
+  time.sleep = async ms => {
+    await sleep(ms)
+    if (time.now() === 150) sky.at = { x: 0.5, y: 300, z: 0.5 }
+  }
+  const opened = []
+  sky.write = (name, params) => { if (params.actionId === 'start_fall_flying') opened.push(sky.position()) }
+  await fly(sky, 0, 500, time)
+  assert.deepEqual(opened, [{ x: 0.5, y: 299.9, z: 0.5 }])
+  assert.ok(sky.sent.every(p => p.x === 0.5))
+})
+
 test('a flier who is to stay up waits for the land, however long it takes', async () => {
   const sky = clientOn((x, y, z) => y < 0, { x: 0.5, y: 200, z: 0.5 })
   const time = clock()

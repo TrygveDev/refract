@@ -245,9 +245,6 @@ export class EveningPlayer {
     await this.put(home.x + 0.5, 300, home.z + 0.5, yaw, 35)
     if (!await this.until(() => client.position().y > 280 && client.position().y < 310, 5000)) throw new Error('never got up into the sky')
     // They glide until they are home. Who folds the elytra to wait for the console falls like a stone, and takes the fall along through the teleport.
-    const trace = client.glideTrace = { wait: (this.flights + (this.n >> 1)) % 2 === 0, start: client.position(), deaths: this.report.deaths }
-    this.report.glides ??= []
-    this.report.glides.push(trace)
     let up = true
     const flight = fly(client, yaw, this.glides, undefined, 1e9, () => up)
     flight.catch(() => {})
@@ -255,16 +252,12 @@ export class EveningPlayer {
       await Promise.race([flight, sleep(this.glides)])
       const at = client.position()
       this.report.far += Math.hypot(at.x - home.x, at.z - home.z)
-        trace.end = { ...at, lift: client.lift, placed: client.placed }
-        for (const key of ['FallFlying', 'fall_distance', 'Pos']) trace[key] = (await this.ask(`data get entity ${this.name} ${key}`)).join(' ')
       const wrong = await this.level()
       if (wrong) throw new Error(`the player's game was ${wrong} blocks off`)
       await this.goHome()
     } finally {
       up = false
       await flight
-        trace.died = this.report.deaths > trace.deaths
-        delete client.glideTrace
     }
   }
 
