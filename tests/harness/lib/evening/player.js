@@ -9,7 +9,7 @@ import { slowRelay } from '../survival/latency.js'
 import { driverFor } from '../survival/run.js'
 import { noteChunks } from './chunks.js'
 import { fly, roam } from './land.js'
-import { MORE, ghosts, wrongItems } from './more.js'
+import { MORE, ghosts, standProblem, wrongItems } from './more.js'
 import { WALK, streetOf } from './town.js'
 
 /** The floor of the village stands at this height, over all but the highest mountains. */
@@ -38,7 +38,7 @@ const EVENING = { build: 4, chest: 3, fight: 3, stroll: 3, fly: 3, land: 1, neth
 // What nobody does unless they are asked to: past the heights at which the window of a game up to 1.16.5 moves (`docs/dev/WHOLE_HEIGHT.md`).
 const PAST_THE_WINDOW = { shaft: 1, sky: 1 }
 // Nor dying, as it takes the player's effects along, nor what more.js has.
-const SELDOM = { ...PAST_THE_WINDOW, die: 1, mine: 3, farm: 2, breed: 1, trade: 2, village: 1, end: 1, pack: 1 }
+const SELDOM = { ...PAST_THE_WINDOW, die: 1, mine: 3, farm: 2, breed: 1, trade: 2, village: 1, end: 1, pack: 1, display: 1 }
 
 export class EveningPlayer {
   /**
@@ -64,6 +64,10 @@ export class EveningPlayer {
     this.told = new Set()
     client.observe = (packet, data) => {
       if (packet === 'respawn') this.worlds++
+      if (this.strict && packet === 'entity_metadata' && !this.badStand) {
+        this.badStand = standProblem(client, data)
+        if (this.badStand) report.handlerErrors.push(this.badStand)
+      }
       if (packet === 'update_health' && data.health <= 0) report.deaths++
       // A long evening is not to fill the memory with what a stage of the survival suite looks back at.
       for (const list of [client.packets, client.texts, client.collects, client.read]) if (list.length > 200) list.splice(0, 150)
@@ -352,7 +356,8 @@ export class EveningPlayer {
     let leaves = Date.now() + this.stay * 1000 * (0.5 + this.random())
     while (!stop()) {
       try {
-        if (!this.client || this.client.ended) { await this.join(); joined() }
+        if (this.client?.ended) throw new Error(this.client.ended)
+        if (!this.client) { await this.join(); joined() }
         if (Date.now() > leaves) {
           await this.leave()
           leaves = Date.now() + this.stay * 1000 * (0.7 + this.random() * 0.6)
@@ -382,7 +387,8 @@ export class EveningPlayer {
         await sleep(3000)
       }
     }
-    await this.client?.quit().catch(() => {})
+    if (this.client?.ended) report.lost.push({ at: Date.now(), doing: this.busyWith, why: this.client.ended })
+    if (this.client) await this.leave().catch(e => report.handlerErrors.push(e.message))
     await this.relay?.close()
     return report
   }

@@ -34,7 +34,7 @@ const USAGE = `usage: node bin/evening.js --task <name> [options]
   --only <a,b,..>     only some of build, chest, fight, stroll, fly, land, nether, and three that nobody does otherwise: die, shaft, from
                       the village down to y 12, and sky, with an elytra down from y 300. Of these too nobody does any otherwise: mine, a wall
                       dug as fast as it goes, farm, breed, trade, village, a walk in one the world has made, end, through the portal to the End,
-                      and pack, one that another plugin sends in the middle of play, which needs --beside build/plugin/shown.calcite
+                      display, a turning sign beside a golem, and pack, one that another plugin sends in the middle of play, which needs --beside build/plugin/shown.calcite
   --latency <a-b>     every second player sits a to b milliseconds from the server, there and back, and each piece takes up to half as much
                       again, so 100-300 has them wait for 100 to 450
   --strict            the players look whether their game shows what the server has: the blocks before their house after all they do, and what they
@@ -232,6 +232,8 @@ run(async () => {
     for (const w of workers) w.send({ over: true })
     for (const by = Date.now() + 120000; reports.length < players && Date.now() < by;) await sleep(200)
     report.people = reports.sort((a, b) => Number(a.name.slice(3)) - Number(b.name.slice(3)))
+    if (reports.length !== players) report.stray.push(`only ${reports.length} of ${players} players reported back`)
+    if (report.stopped) report.stray.push(report.stopped)
     mark('left')
     await sleep(Number(values.rest) * 1000)
     report.profiles.push({ at: Date.now(), text: await server.ask('profile plugins'), mspt: await server.ask('mspt'), health: await server.ask('health') })

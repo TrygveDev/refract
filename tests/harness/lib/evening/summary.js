@@ -110,7 +110,7 @@ export function growing (s, limit) {
 
 /** What of an evening may not be there with `--strict`, a line each: somebody thrown out, a wrong block or item, and a fault of Refract's in the server's log. */
 export function notClean (s, faults) {
-  const said = [[s.lost, 'thrown out'], [s.ghosts, 'shown a wrong block'], [s.items, 'left with wrong items'], [faults, 'faults of Refract in the log']]
+  const said = [[s.lost, 'thrown out'], [s.ghosts, 'shown a wrong block'], [s.items, 'left with wrong items'], [faults, 'faults of Refract in the log'], [s.errors ?? [], 'client errors'], [s.stray ?? [], 'incomplete play or errors in the bots']]
   return said.filter(([list]) => list.length).map(([list, what]) => `${what} ${list.length}x, such as ${list[0]}`)
 }
 

@@ -1,7 +1,9 @@
 // What players do on a mixed evening besides the usual: dig quickly, farm, breed, trade, visit a village of the world and the End, and
 // take a pack the server sends while they play. And how to find out whether a game shows what the server has.
 import { setTimeout as sleep } from 'node:timers/promises'
+import { entityFields } from '../semantics.js'
 import { blockProblem, inventoryDiff } from '../survival/compare.js'
+import { typeOf } from '../survival/entities.js'
 import { chooseTrade } from '../survival/menu.js'
 import { ServerView } from '../survival/server.js'
 import { roam } from './land.js'
@@ -168,7 +170,39 @@ async function pack (player) {
   if (wrong) throw new Error(`the server's pack: ${wrong.error}`)
 }
 
-export const MORE = { mine, farm, breed, trade, village, end, pack }
+/** Unlike the game, the bot accepts a number where a part of an armor stand needs a rotation (#1119). */
+export function standProblem (client, { entityId, metadata }) {
+  if (client.protocol < 107 || client.protocol > 498 || typeOf(client, entityId) !== 'armorstand') return
+  const fields = entityFields('armor_stand', client.protocol)
+  for (const { key, type } of metadata) {
+    const field = fields[key]
+    if (field && type !== field.type) return `armor stand ${entityId}, ${field.name} at ${key} needs ${field.serializer} (${field.type}), got ${type}`
+  }
+}
+
+/** A shop sign turns beside a copper golem. The player must see the golem before the first turn and see it move afterwards. */
+async function display (player) {
+  const { home, name, ask, client } = player
+  const at = { x: home.x + 2.5, y: home.y, z: home.z + 2.5 }
+  const mob = `@e[tag=g${name},limit=1]`
+  const sign = `@e[tag=d${name},limit=1]`
+  try {
+    await ask(`summon minecraft:copper_golem ${spot(at)} {NoAI:1b,Tags:["g${name}"]}`)
+    if (!await player.until(() => client.entityAt(at, 1) != null, 4000)) throw new Error('the golem never appeared')
+    await ask(`summon minecraft:block_display ${at.x} ${at.y + 2} ${at.z + 1} {Tags:["d${name}"],block_state:{id:"minecraft:stone"}}`)
+    for (const turn of ['0.38f,0f,0.92f', '0.71f,0f,0.71f', '0.92f,0f,0.38f']) {
+      await sleep(300)
+      await ask(`data merge entity ${sign} {transformation:{left_rotation:[0f,${turn}]}}`)
+    }
+    await ask(`data merge entity ${mob} {NoAI:0b}`)
+    await sleep(4000 + player.rtt)
+  } finally {
+    await ask(`kill ${sign}`)
+    await ask(`kill ${mob}`)
+  }
+}
+
+export const MORE = { mine, farm, breed, trade, village, end, pack, display }
 
 /** Whether the room over the player's plot is empty on the server: that much of the sky is. */
 const empty = ({ home, ask }) => ask(`execute if blocks ${home.x - 3} ${FLOOR + 1} ${home.z - 1} ${home.x + 3} ${FLOOR + 3} ${home.z + 4} ${home.x - 3} ${FLOOR + 40} ${home.z - 1} all`)
