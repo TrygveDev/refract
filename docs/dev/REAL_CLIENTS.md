@@ -306,7 +306,7 @@ where that is `0 -60 0`. The world is flat unless the scene says otherwise, and 
 | `{"answers": "no"}` | What the player says from now on when the game asks about a pack: `yes` or `no`. |
 | `{"restart": 1}` | Restarts the server in place, as the owner's `restart` does on Linux, and waits until the player is back in the game. |
 | `{"update": 1}` | Puts this build in the place of the older one the server began with (`against`), restarts it in place as the owner's `restart` does on Linux, and waits until the new packs are made and the player who is still there has fetched the textures ([below](#through-an-update)). |
-| `{"forget": "downloads"}` | Deletes that folder of the game's: from 1.20.3 on `downloads` has the packs it has fetched. |
+| `{"forget": "downloads"}` | Deletes that folder of the game's: from 1.20.3 on `downloads` has the packs it has fetched, and before that `server-resource-packs`. |
 | `{"expect": "block 2 -60 0 minecraft:air"}` | Asks the server `execute if ...` and fails if it says no. |
 
 ## How long a player waits for the packs
@@ -317,7 +317,7 @@ gh workflow run real-client.yml -f versions=1.20.4 -f scenario=waits -f pack=sou
 
 `waits` plays the game four times on one machine: with the build of the run `against`, twice with this one, and with the other once more, since GitHub's machines differ. `others` bots come in with the player and say yes in the same moment, and
 all their packs come over one line, so with `20/10` ten players share the 10 Mbit/s of a server. Then the player stays as long as it takes until the last of them would have [the largest discs](LEGACY_TEXTURES.md#the-largest-discs), with a line of chat every 200 ms, and comes
-back three times. Up to 1.20.2 they stay for ten seconds and hear one of those discs, so with a build that makes [the larger pack](LEGACY_TEXTURES.md#up-to-1202-a-larger-pack-from-the-next-visit-on) the first time back is the one that fetches it. The bots do as games from 1.20.3 on do, so leave `others` at 0 there. Without `against` the game is played once, and `pack` can have any answer: `pack=yes` is the pack of textures alone, and with `pack=no` the join of a player who said no to all. `summary.md` begins with the processor and a table of both builds: how long the packs took at the first visit and later, how late chat was, and what the game and the server held in memory, and how long it took from the click until the game was on the screen. The game's heap is measured after it has thrown away
+back three times. Up to 1.20.2 they stay for ten seconds and hear one of those discs, so with a build that makes [the larger pack](LEGACY_TEXTURES.md#up-to-1202-a-larger-pack-from-the-next-visit-on) the first time back is the one that fetches it. The bots do as games from 1.20.3 on do, so leave `others` at 0 there. Without `against` the game is played once, and `pack` can have any answer: `pack=yes` is the pack of textures alone, and with `pack=no` the join of a player who said no to all. `summary.md` begins with the processor and a table of both builds: how long the packs took at the first visit and later, how late chat was, and what the game and the server held in memory, and how long it took from the click until the game was on the screen. The last lines have Refract's longest call of each visit and the handler it was in, from a profile Calcite saves (`slowest` in `waits.json` has the three longest). The game's heap is measured after it has thrown away
 what it doesn't need. `waits.json` has each number.
 
 ## What comes back

@@ -1659,27 +1659,36 @@ the same on all six, on a server without a network at its first start too (run 5
 
 Such a game holds one pack, and the next one takes its place. It loads each as soon as it is there, and shows a screen over the whole game while it fetches. So the discs have to be in the one pack, and if everybody had that, everybody would wait for 10 to 17 MB more on the way in, for five
 to ten discs that most players never hear. So only those get it who have met one of them.
-The music of cherry groves goes the same way on 1.19 to 1.19.4. It is all those games lack besides, and 2.1 MB (`ALONG` in `tools/textures/sounds.js`). What older games lack besides is 10 to 22 MB, so it stays out.
+The music of cherry groves goes the same way on 1.19 to 1.19.4 (`ALONG` in `tools/textures/sounds.js`). It is all those games lack besides, and 2.1 MB. Nobody meets it by walking into a grove: an older game plays its own music there and doesn't ask the server, so only a plugin or a command plays it. What older games lack besides is 10 to 22 MB, so it stays out.
 
 | | What happens |
 |---|---|
-| Nobody has met one | The pack everybody gets has the same in it as before, and no larger one is made |
+| Nobody has met one | The pack everybody gets is the same as before, and no larger one is made |
 | A player hears one of these discs for the first time, out of a jukebox, from a plugin or from a command | It is the closest old disc. The server writes down who it was and makes the larger pack for that version, with all that is in the usual one and all of these discs, unless it is there |
 | Their next visit | They are offered the larger pack in place of the usual one. Their game fetches it once, on the way in, and keeps it |
-| They say no, the download fails twice, or their game ends before it is there | They have the usual pack, in that same visit where its download failed, and from the next one on. The larger one isn't offered to them again until it is another, as after an update with other sounds |
+| The download fails twice | They have the usual pack in that same visit, and from then on. Nothing is fetched again at the visits after that |
+| They say no, or their game ends before the pack is there | The usual pack is offered at the next visit, and from then on |
 
-**Who has met one** (`engine/textures/met.calx`, `plugin/larger.calx`) stands in `plugins/refract/discs/met`, in 256 files by the last byte of the player's UUID. A player takes 57 bytes: the UUID, the SHA-1 of the larger pack they were offered last, and whether their game had it.
-Each file has room for 40, so there are some 10,000 in all, and one more takes the place of who was written down first. A connection reads one file as it begins, which is 2 KB at most, and only the plugin's global part writes. The pack is written down as offered before
-it is known how that ends, and as taken only once the game says so. So a game that goes down over it isn't given it again.
+**Who says no** has no pack in that visit, as after a no to the usual one. A game that was told no answers every other offer of that visit by itself, with no question: *seen* in Mojang's own 1.12.2 and 1.20.1, which said no to the usual pack in the same second and loaded nothing (`larger-pack-refused.json` with
+an offer more). Few are asked at all. A game keeps the yes to the usual pack with the server in its list, and asks only who joins by an address they type in. The question is the same as for the usual pack.
+
+**Who has met one** (`engine/textures/met.calx`, `plugin/larger.calx`) stands in `plugins/refract/discs/met`, in 256 files by the last byte of the player's UUID. A player takes 25 bytes: the UUID, whether the larger pack was offered or their game has it, and which discs that was about.
+Each file has room for 40, so there are some 10,000 in all and 256 KB at most, and one more takes the place of who was written down first. A connection reads one file as it begins. One of more than 1,000 bytes, or one that isn't what Refract writes, counts as empty and isn't read. Only the plugin's global part writes.
+The pack is written down as offered before it is known how that ends, and as taken only once the game says so. So a game that goes down over it isn't given it again, and one that has lost its files and can't fetch them doesn't try at every visit. All versions share the mark, so who
+comes with another game is offered the larger pack of that one only if the last offer went well. It is offered again to everybody once these discs are others.
 
 **When the download breaks off** the game has the usual pack still, and takes it from its own files. From 1.17 on it has asked over the whole screen by then whether to go on without the pack (*Proceed* or *Disconnect*), which only another download takes away. Nobody asked the player about the larger
 one, so that question goes as soon as the usual pack is there, and once more a second later (`asks_no_more` in `engine/steps/s777_778/packs.calx`). Without that a player on 1.20.1 stood behind it, *seen* in Mojang's own game (run 52971657865).
 
-**A server's own pack goes first.** The larger one is made with [the server's files](#one-pack-out-of-the-servers-and-ours) in it as well. Where that would be more than the game takes, or more than Calcite hands out for one plugin (`has_room`), there is none, and all is as it was. Up to 1.14.4 the game takes 50 MB,
-so a server's own pack can have 10 MB there on 1.9 to 1.12.2, 14 on 1.13, 16 on 1.14 and 19 on 1.8.
+**It never takes anything from another pack** (`left_over` in `engine/textures/gathering.calx`). Calcite hands out 1 GB for one plugin, and Refract makes 64 packs at most. What every other pack may still need is kept free, whether it is there yet or not: the usual one of each version, the discs from 1.20.3 on, and each version's
+with the packs of the server and of plugins in them. A larger one is made only with what is left then, and goes again when a pack comes that wants the place. So a server without a pack of its own has room for the larger ones of about 13 of the 18 groups of versions. With an own pack of 5 MB it is five, and with one of more than
+9.6 MB none. Up to 1.14.4 the game takes 50 MB, which comes to the same. Who finds no room keeps the usual pack, *seen* on 1.12.2 and 1.20.1 beside a server's pack of 12 MB (`larger-pack-no-room.json`). A server's own pack is in the larger one too, as in [the usual one](#one-pack-out-of-the-servers-and-ours).
 
-**Never in the middle of play.** The larger pack is offered on the way in only, as a game up to 1.13.2 would [take the one it has off](#one-pack-out-of-the-servers-and-ours) while its player walks. After a restart in place a player keeps what their game has. When the server's own pack changes, or Refract is updated, the first
-visit after that can be with a stand-in once more, until the larger pack is made anew.
+**Never in the middle of play.** The larger pack is offered on the way in only, as a game up to 1.13.2 would [take the one it has off](#one-pack-out-of-the-servers-and-ours) while its player walks. That goes for a plugin that sends its own pack in play too: that player gets the usual one with it. After a restart in place a player keeps what
+their game has. When the server's own pack changes, or an update changes a version's sounds, the first visit after that can be with a stand-in once more, until the larger pack is made anew.
+
+**What the server's owner pays.** Nothing until somebody has met one of these discs. Then, once for each version whose players have, the server fetches 19 to 34 MB of recordings from Mojang and makes a pack of 22 to 42 MB, one at a time and in steps between those of the others. It takes about a minute. The pack is on the disk, and once more while
+the server runs, as Calcite serves a copy of its own. It takes no memory.
 
 **What it costs**, *measured* in Mojang's own games on GitHub's machines, in turns with `main` (d3c02c491) on the same one, with 20 ms each way. The player comes, meets a disc and joins again three times. The time is from the yes until all is loaded: at the first of those three with
 `main` / now, and at the two after it.

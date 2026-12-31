@@ -35,7 +35,7 @@ const FILLED = 8e6
 const APART = 765
 /** What comes along whatever else does, for a game that holds one pack: the newer song most players know, 1.4 MB. The other newer discs would be up to 18 MB more, before anybody is in the world. */
 const ALWAYS = ['music_disc.lava_chicken']
-/** What else such a game lacks but the discs comes along too if all of it is no more than this: 3 MB. On 1.19 to 1.19.4 that is the music of the cherry groves, 2.1 MB, and with it they have every sound but the discs. Older ones lack 11 to 19 MB of such music and hums. */
+/** What else a game lacks goes with the discs that come later if all of it is no more than this: 3 MB. On 1.19 to 1.19.4 that is the music of the cherry groves, 2.1 MB, which only a plugin or a command plays there, and with it they have every sound. Older ones lack 11 to 19 MB of such music and hums. */
 const ALONG = 3e6
 /** A longer recording is fetched in parts of so many bytes, as engine/textures/sounds.calx has it. */
 const PART = 262144
@@ -173,9 +173,7 @@ export async function soundPacks (clients = CLIENTS) {
     const later = new Map((left.discs ?? []).map(sound => [sound, entriesOf(newest, sound).map(e => e.file)]))
     const size = file => newest.files.get(file).size
     const others = (left.others ?? []).map(sound => [sound, [entriesOf(newest, sound).map(e => e.file).reduce((a, b) => size(b) < size(a) ? b : a)]])
-    if (protocols[0] < APART && others.reduce((sum, [, [file]]) => sum + size(file), 0) <= ALONG) {
-      for (const [sound, [file]] of others) { sounds.push(sound); there.add(file) }
-    }
+    if (others.reduce((sum, [, [file]]) => sum + size(file), 0) <= ALONG) for (const [sound, files] of others) later.set(sound, files)
     return { version, protocols, lacked, own, there, sounds, discs: { sounds: [...later.keys()], there: new Set([...later.values()].flat()) } }
   }))
   const long = [...new Set(packs.flatMap(p => [...p.there, ...p.discs.there]))].filter(file => newest.files.get(file).size > PART)

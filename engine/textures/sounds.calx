@@ -659,7 +659,8 @@ fn the_discs_without_room_come_in_a_pack_of_their_own() {
 
 @test
 fn a_game_that_holds_one_pack_has_a_larger_one_with_all_of_the_other_in_it() {
-    for (protocol, count) in [(47, 10usize), (110, 10), (340, 10), (404, 10), (498, 10), (754, 9), (756, 9), (758, 8), (760, 7), (761, 6), (762, 6), (763, 5), (764, 5)] {
+    // With the music of the cherry groves on 1.19 to 1.19.4, as that is all those lack besides.
+    for (protocol, count) in [(47, 10usize), (110, 10), (340, 10), (404, 10), (498, 10), (754, 9), (756, 9), (758, 8), (760, 8), (761, 7), (762, 7), (763, 5), (764, 5)] {
         assert(has_larger(protocol) and not has_discs(protocol))
         let (first, both) = (recordings_for(protocol), recordings_for(protocol, discs: true))
         var (at, more, size) = (0usize, 0usize, 0usize)
@@ -678,7 +679,7 @@ fn a_game_that_holds_one_pack_has_a_larger_one_with_all_of_the_other_in_it() {
             if let its = small.find(name) {
                 assert(its == sound and without.by_name(name) != none and not without.lacks_name(name) and not with.is_disc(name), "{protocol}: {name}")
             } else {
-                assert(name.starts_with("music_disc.") and without.by_name(name) == none and without.lacks_name("minecraft:{name}") and with.is_disc(name), "{protocol}: {name}")
+                assert((name.starts_with("music_disc.") or name == "music.overworld.cherry_grove") and without.by_name(name) == none and without.lacks_name("minecraft:{name}") and with.is_disc(name), "{protocol}: {name}")
             }
         }
         assert(without.lacks_any() and not with.lacks_any())
