@@ -1026,6 +1026,51 @@ fn a_mob_from_before_a_late_pack_looks_like_itself_once_it_is_there() {
     }
 }
 
+// What the client is told of the parts of a golem that walks: with `turning`, a display has turned its head since the golem came.
+fn walked(client: i32, turning: bool) -> List<List<u8>> {
+    var rig = rig_late(client)
+    ground_comes(mut rig)
+    with_sheets(mut rig)
+    rig.t.clock(500)
+    _ = golem_comes(mut rig)
+    if turning {
+        block_comes(mut rig, 1)
+        for turn in 1..4 {
+            var w = Writer.new()
+            // Its turn from the left, around what is up.
+            w.raw([6, 13, 40])
+            for v in [0.0f32, f32.nearest(turn) * 0.1, 0.0, 1.0] { w.f32(v) }
+            w.u8(0xFF)
+            _ = rig.server("entity_metadata", w)
+        }
+    }
+    var out = List<List<u8>>()
+    for tick in 1i64..12 {
+        rig.t.clock(500 + tick)
+        var w = Writer.new()
+        w.varint(5)
+        w.varint(0)
+        for by in [1024i16, 0, 0] { w.i16(by) }
+        w.bool(true)
+        _ = rig.server("rel_entity_move", w)
+        for (i, name) in rig.names().enumerate() {
+            if name != "entity_metadata" { continue }
+            let said = rig.out.body(rig.out.to_client[i])
+            if said[0] & 0x80 != 0 { out.push(said) }
+        }
+    }
+    return out
+}
+
+// The turns of displays' heads and those of mobs' parts go past the steps in the same way. A head once took from them what they knew of the parts, and an older game fails on a number where it has a turn.
+@test
+fn a_mob_walks_the_same_after_a_display_has_turned() {
+    for client in [107, 210, 340, 404, 477, 498, 573, 754, 758, 761] {
+        let (alone, beside) = (walked(client, false), walked(client, true))
+        assert(alone.len() > 4usize and alone == beside, "{client}: {alone.len()}, {alone[0]} and {beside[0]}")
+    }
+}
+
 // A text twice as large as usual comes to the player, with no box behind it.
 fn text_comes(rig: mut Rig, words: str = "Shop") {
     var w = Writer.new()
