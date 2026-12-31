@@ -1636,7 +1636,7 @@ The music of cherry groves goes the same way on 1.19 to 1.19.4. It is all those 
 
 | | What happens |
 |---|---|
-| Nobody has met one | The pack everybody gets is the same as before, to the byte, and no larger one is made |
+| Nobody has met one | The pack everybody gets has the same in it as before, and no larger one is made |
 | A player hears one of these discs for the first time, out of a jukebox, from a plugin or from a command | It is the closest old disc. The server writes down who it was and makes the larger pack for that version, with all that is in the usual one and all of these discs, unless it is there |
 | Their next visit | They are offered the larger pack in place of the usual one. Their game fetches it once, on the way in, and keeps it |
 | They say no, the download fails twice, or their game ends before it is there | They have the usual pack, in that same visit where its download failed, and from the next one on. The larger one isn't offered to them again until it is another, as after an update with other sounds |
