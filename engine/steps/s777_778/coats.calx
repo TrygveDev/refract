@@ -6,6 +6,7 @@ module steps.s777_778.coats
 import alike
 import nbt.tag.{Form, write}
 import step.{Ctx}
+import steps.s777_778.aside.{SAYS_TICKS}
 import steps.s777_778.laid.{DISPLAYS, Laid, Place, RINGS, Said}
 import steps.s777_778.marks.{IN_WATER, SNOWBALLS}
 import steps.s777_778.obstacles.{lean}
@@ -699,6 +700,19 @@ pub fn shut(ctx: mut Ctx<Store>) ! Error {
     let now = ctx.now()
     let said = ctx.store.coats.shut(now)
     try change(mut ctx, said)
+}
+
+/// A tick of the client is over (`ended`), or it has been silent for as long as one takes: the shelf whose side the player looks at has something under it that takes no click (`aside`), and one they
+/// no longer look at from there has it no longer.
+pub fn look_aside(ctx: mut Ctx<Store>, ended: bool) ! Error {
+    let now = ctx.now()
+    if let said = ctx.store.coats.looks_aside(now, ended) { try change(mut ctx, [said]) }
+    if ended and ctx.words.client < SAYS_TICKS and ctx.store.coats.aside.waits() { ctx.come_back() }
+}
+
+/// The player begins to dig the block at `at`.
+pub fn dig(ctx: mut Ctx<Store>, at: Position) ! Error {
+    if let said = ctx.store.coats.digs(at) { try change(mut ctx, [said]) }
 }
 
 // One of the client's item `stack`, number `item` of those that carry coats, which looks like model `number`.

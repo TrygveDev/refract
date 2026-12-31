@@ -530,6 +530,21 @@ impl Handler<Store> for BlockChange {
     }
 }
 
+/// `block_break_animation` (vanilla `block_destruction`), only watched: how far somebody else is with the block they dig, which stays as it is under its coat meanwhile (`aside`).
+pub struct Cracks {}
+
+impl Handler<Store> for Cracks {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        if not ctx.store.coats.has_iron { return }
+        let who = try ctx.r.varint()
+        let at = try ctx.r.position(ctx.from)
+        let stage = i32(try ctx.r.u8())
+        let now = ctx.now()
+        ctx.store.coats.cracks(who, at, stage, now)
+    }
+}
+
 // The block at `at` is `state` now. If it is the one the player clicked last and no lectern with a book, the step that lends them the lectern has to know (`types.lecterns`).
 fn book_gone(ctx: mut Ctx<Store>, at: Position, state: i32) {
     if ctx.store.used != some(at) or has_book(state) { return }
