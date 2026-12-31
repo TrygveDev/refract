@@ -57,7 +57,8 @@ export default {
         if (type !== 'allay' && (!want?.item?.endsWith('_bucket') || want.item === 'milk_bucket')) {
           const before = await mob.health()
           hit(client, mob.id)
-          if (!await ctx.until(async () => (await mob.health() ?? 0) < before, 1000 + latency)) ctx.problem(`${what}: a hit doesn't hurt the ${type}, which has ${before} health`)
+          // A camel or a llama can heal in the very tick it is hit, at random (`AbstractHorse.aiStep`), and has all its health then. It is red all the same.
+          if (!await ctx.until(async () => (await mob.health() ?? 0) < before || await entityData(server, mob.selector, 'HurtTime') > 0, 1000 + latency)) ctx.problem(`${what}: a hit doesn't hurt the ${type}, which has ${before} health`)
         }
         seen[type] = client.bot ? client.bot.entities[mob.id]?.name : client.world.mobs.get(mob.id)?.kind?.name
         await ctx.idle(200 + latency)
