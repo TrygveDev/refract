@@ -12,6 +12,7 @@ import { FLAT, toldOf } from '../../../tools/textures/old.js'
 import { load } from '../../../tools/registries/lists.mjs'
 import { asAnother } from './entity-looks.js'
 import { SINCE, notCounted } from './not-counted.js'
+import { actsOtherwise } from './block-acts.js'
 
 const read = name => fs.readFileSync(path.join(repoRoot(), name), 'utf8')
 const releases = [...RELEASES.values()].flat()
@@ -125,6 +126,8 @@ export function howMuch (acts, except = notCounted(acts)) {
     if (on && !own && !pack) throw new Error(`No pack for protocol ${id}`)
     const counted = (table, all) => own ? { count: all, of: all } : table.has(id) ? { count: table.get(id), of: all } : null
     const lent = pack?.blocks
+    // With the optional pack, even a full block can take a click that the stand-in without it would pass on.
+    const actsHere = on && OFF(id) ? actsOtherwise(id, true) : acts.get(id)
     const unseen = packs.find(p => p.protocols.includes(id))?.blocks?.unseen ?? []
     const missing = own ? [] : blocksMissing(id)
     const lacks = missing.length
@@ -144,7 +147,7 @@ export function howMuch (acts, except = notCounted(acts)) {
       mobs: { count: (own ? sums.mobs : itself.get(id) + nobodySees(untold, id)) + (pack ? broughtBy(pack, id).length + asAnother(id).length + displays.size : 0), of: sums.mobs },
       sounds: own ? { count: sums.sounds, of: sums.sounds } : { count: recordings.get(id) + (pack ? brought.get(id) : 0), of: sums.sounds },
       use: {
-        blocks: { count: blocks.size - (own ? 0 : acts.get(id).size) + part.size - gone.length, of: blocks.size - gone.length },
+        blocks: { count: blocks.size - (own ? 0 : actsHere.size) + part.size - gone.length, of: blocks.size - gone.length },
         // What no such game can use on foot counts by how it is used on a mount (`not-counted.js`).
         items: some ? { count: usedWith.get(id) + riding.get(id) + apart.part.length, of: kinds - apart.gone.length } : counted(pack ? usedWith : usedAlike, kinds),
         windows: { count: of - (own ? 0 : other.get(id).size) + byUse.size, of, played: RELEASES.get(id).find(v => played.has(v)) }

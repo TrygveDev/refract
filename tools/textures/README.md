@@ -82,8 +82,9 @@ recording over and over sounds wrong. The best for its size comes first, up to 5
 isn't fetched, and a sound only the game itself plays, such as those of its own digging, is worth nothing here. `engine/gen/sounds.bin` has names, sizes and SHA-1s, no
 recording.
 
-`beside.js` measures how much of an older block would still be seen under a display of a newer one, in the models of the newest client, and writes `beside.json`. The numbers on the versions need it: a block that would show
-can't lend its form ([what isn't counted](../../docs/dev/TESTING.md#what-isnt-counted)). Run it when a test names a block it doesn't know:
+`beside.js` measures how much of an older block would still be seen under a display of a newer one, in the models of the newest client, and writes `beside.json`.
+Where the old block shows through, try hiding it in the pack and giving both blocks displays. Either way the nearer shape [still counts](../../docs/dev/TESTING.md#what-isnt-counted).
+Run it again when the models or the blocks they lie on change.
 
 ```sh
 node tools/textures/beside.js

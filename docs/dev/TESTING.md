@@ -2554,11 +2554,49 @@ The numbers are public, so the line is drawn hard, in one place (`tests/harness/
 - What is hard, costs too much, isn't done yet, has not been tried or is a choice of ours is missing. So is what is in doubt.
 - Where a game can have a part of something, that part counts, and the page says which.
 
-For blocks `allItCan` in `block-acts.js` is that program. It goes state by state through what a block goes as, and looks in all blocks of that game for one that is nearer: right to bump into or to aim at where this one is wrong, and no further off in the rest. If there is
-one, the block is missing, unless that one can't be used:
+**Right clicks.** In survival with a full stomach, stand up and try to place stone against the block. Does the client take the click or leave it to the stone?
+The server can still place it or open the right window, but the player notices the wait or sees a block appear and go away.
+From 1.9 on, `differentClicks` compares every state in reach, including what lies under a display and both halves of a door, even when the block keeps its name.
+1.8 still uses the old count. The list in BLOCKS includes both directions.
 
-- A pack can only lend a state the game has twice. A state that is the only one of its block with its form is one players meet as what it is, and lending it would make that wrong. Which of the others really look the same takes the game's own files, so all of them count as such that could be lent.
-- A real one could also lie under a display that hides it. `node tools/textures/beside.js` measures in Mojang's models how much of it would still be seen, for the states it is nearer for, and writes `beside.json`, with a number of its own for each version from which that changes. Up to 3 % is hidden, and so is what isn't measured. One that more than half of the clicks on the newer block would go past isn't nearer, unless even more go past what it is now. Run it again when the program names a block it doesn't know.
+- Read the activation methods with the three hit coordinates in all 17 client jars from 1.9 to 1.13.2 and in 1.8.9.
+  Note blocks and dispensers return true on the client. Droppers inherit that method from dispensers.
+  On 1.13 look for `bfw`, `bdt`, `bdx`, on 1.13.1 for `bge`, `beb`, `bef`, on 1.13.2 for `bgf`, `bec`, `beg`, in that order.
+  Through 1.10.2 a fence, iron door, iron trapdoor and cake take the click. Pots pass it on. From 1.11 to 1.12.2 the plant in the block entity makes the difference.
+  Only the empty pot and potted bamboo go as empty. Redstone wire has no click method in these games. In 26.4.1 you can switch a lone wire between a dot and a cross.
+  A filled pot hands you its contents or drops them. An empty pot cannot do that. Bamboo could go as sugar cane (`reeds`).
+  In those six jars the pot's drawing method reads only block items. Cane is a different class (`ahc` beside `ahb` on 1.12.2).
+  For a door read both halves together. Facing and open come from below, the hinge from above. A ladder has the same outline but can be climbed.
+  A stem or end rod has the outline of a lone fence post and breaks at one click.
+- From 1.14 the classes that handle a click are in `tools/blocks/does.json`. A handler alone proves little. In 26.4.1 read `useItemOn` and `useWithoutItem`.
+  The beehive tries the item in your hand. A berry bush takes the click once it bears berries. A shelf takes a click on the front and leaves the sides alone.
+  Even with the same name a block can take a different click. The smithing table returns false in all five 1.14 games
+  (classes `brj`, `brk`, `brk`, `bro`, `brt`) and PASS in all three 1.15 games (`bue`, `bue`, `buh`). Since 1.16 it opens a window.
+  An empty lectern passes the click up to 1.14.4 (`bpn`, `bpo`, `bpo`, `bps`, `bpx`). In 1.14.1 to 1.14.4 a bell takes it from any side (`bmk`, `bmk`, `bmo`, `bmt`).
+  Redstone ore takes it only on 1.15 to 1.15.2 (`btj`, `btj`, `btm`). Decorated pots have no use method on 1.19.4 to 1.20.2 (`crc`, `crj`, `cur`).
+- Check the outline at the click, even if the state would have to change when you aim. A lectern with a book can take a click over an empty one.
+  If no state answers better with as close an outline and at most one more miss in ten, leave out the click alone. Still compare both shapes.
+- Count one state per ordinary full block with both shapes right, even if that block would need its own display.
+  The test in `how-much.test.js` finds 159 such blocks on 1.13.2 for at most 120 full blocks with a different click, and 159 for 135 on 1.14.4.
+  A shortage of states takes nothing out here. We have not tried a display on each of those blocks or played every click.
+
+For blocks `allItCan` in `block-acts.js` looks through every shape the game has. One that gets collision or aim right without making the other worse keeps the block missing.
+So does one that gets either shape closer without making the other worse. Compare how much space one shape has that the other lacks, in both directions.
+
+- A pack could hide a block that players meet as itself, then a display could draw either block in its place. We have not tried every pair. Even a pair that would cost too much keeps the block missing.
+- `node tools/textures/beside.js` measures how much of a block would show through the one laid over it. That helps choose which to try first. The count does not depend on it.
+- Where the alternative gets a shape right, at most half of the clicks may go past, or as many as today if more already do. For a closer approximation, allow at most one more miss in ten.
+  The top half of a slab for an azalea loses seven clicks in a hundred. A wall for a lectern would lose thirty. An outline closer by volume can be harder to hit.
+- A block cannot lose a use it has today. Where the stand-in already lacks it, another with the same limitation can be nearer. Neither wheat nor sugar cane slows you down like a berry bush, but wheat can have its outline.
+- In the block facts of 1.14.4, 1.15.2, 1.16.1 and 1.16.5, bamboo moves by as much as four pixels. Dripstone and sulfur spikes move by two (26.4.1). Compare the outline to its position at rest with `leans` in `facts.js`.
+- Light never rules out a state. Refract sends the light again after a change, with the chunk up to 1.13.2 and separately from 1.14 on (`s777_778/lights.calx`).
+- In each client from 1.9 to 1.16.5 follow the registration of `portal` or `nether_portal`. Its animation draws four particles and plays a sound one time in a hundred.
+  Removing its block model leaves the sparks.
+- Before 1.13 all skulls share a block. The skull renderer can use a player profile's skin (`bpu` on 1.9, `bpr` on 1.9.4 and `bqn` on 1.10.2).
+  Keep cocoa missing wherever a wall skull has a closer shape.
+- Read the client jars from 1.19.3 to 26.3. The skull renderer and piglin renderer both use `textures/entity/piglin/piglin.png`.
+  From 1.21.9 the statue renderer and the living copper golem renderer also ask for the same texture. Look for `csr.e()` in `hjb` and `hni` (1.21.9 and 1.21.10), `cwe.e()` in `hrr` and `hwa` (1.21.11),
+  then `CopperGolemOxidationLevel.texture()` in both renderers (26.1 to 26.3). Emptying that texture would hide the mob too.
 - One that breaks at one click, is climbed, holds who is in it, burns or changes by itself at a click is no nearer, if the real one doesn't.
 - For a block that breaks at one click where the real one takes a moment, one is nearer that doesn't, has a form no further off, and takes a hand a time no further off than none at all. A pale moss carpet takes three ticks: lichen with its six would do, and a rail with its 21 wouldn't.
 
@@ -2573,10 +2611,47 @@ The only additions are the clock and compass, pulling a bow, a cast rod, broken 
 The [stack test](LEGACY_TEXTURES.md#in-the-hand) shows which clicks this affects. For an item that changes in the hand, check the action again. Only beds place both halves of a bed, and only milk and potions are drinks. Each takes a slot.
 The spare states in `again.json` start at 1.14. Their absence below that is no evidence against placing a block.
 
+The three command blocks and, from 1.10 on, the structure block stack to 64. Their block items each have their own model. An ordinary player cannot put them down.
+In [run 52979095418](https://github.com/TrygveDev/refract/actions/runs/52979095418), two stacks of 20 command blocks merged on 1.9.4, 1.12.2 and 1.13.2. The click placed nothing.
+On the last two, a structure block also placed nothing in creative without permission. Only the first two tried the torch in the other hand after a command block.
+In all 17 client jars the permission check keeps the real blocks for operators. Giving away their pictures costs as many stacks as it gains.
+
 **Windows on 1.13 to 1.13.2.** The window handlers (`csy`, `cti`, `ctj`) have just one furnace screen. The book screens (`ckq`, `cla`, `clb`) turn a written book's pages locally and have only Done beside the arrows.
 A pack cannot change where those clicks go. `windowsByUse` checks the bot's layout against [WINDOWS](../WINDOWS.md). In [run 52968949141](https://github.com/TrygveDev/refract/actions/runs/52968949141)
-all three games showed the titles, slots, flames and arrows, took iron and steak, changed the lectern to page three and took the book. Its book in the world is a separate question.
+all three games showed the titles, slots, flames and arrows, took iron and steak, changed the lectern to page three and took the book. The furnace recipe books count too.
+In [run 52979091532](https://github.com/TrygveDev/refract/actions/runs/52979091532) the server removed the other recipes while the window was open.
+On 1.13.2 the smoker then showed only nine foods and the blast furnace only ores and metals. Clicking a recipe showed its ingredients.
+Read in the other two jars, the recipe handler has the same three cases. The first test did not put the recipes back on close. #1072 checks that too.
 The [same run](#the-same-bytes-as-before) compared all 37 later protocols against the branch point. All 135,544 packets matched.
+
+**Blocks on 1.9 to 1.13.2.** [Run 52974459957](https://github.com/TrygveDev/refract/actions/runs/52974459957) asked all 17 server jars with `old-facts.mjs`.
+Compare each state from `readFacts` with `shapesOf` by collision, outline and whether hardness is zero. Only ten states differ. Rerunning `allItCan` with those answers changes no block that leaves the count.
+In 1.10 farmland (960 to 967) is as tall as in 1.9.4. It counts as missing for protocol 210. In 1.11.1 the walls (2224 and 2225) are 16 pixels tall instead of 24.
+
+Read the client jars too. In all 14 versions from 1.9 to 1.12.2, follow the registration of block 36 (`piston_extension`).
+Its method taking two points and returning a ray hit always returns null, even though the block reports a bounding box.
+For block 139 (`cobblestone_wall`) follow the method that computes its sides from its neighbors, then the index into the first array of 16 boxes.
+The north and west corner (6) fills 12 by 12 pixels. The crossing (15) fills 16 by 16. Both are 16 high.
+Compare a low corner and crossing with a post in `shapesOf(779)`. Each has a gap at the northwest corner and arms only 14 pixels high.
+Before 1.13 the game aims at a single box. It cannot leave those gaps. This applies to all 37 walls. Their outlines alone leave the count.
+A cactus is as big as honey but can take dropped items out of sight. Honey stays missing on 1.9 to 1.12.2 until tried in play.
+
+**1.9 to 1.12.2.** In all 14 client jars, find the item class by the same two strings (`ado`, `adx`, `afg`, `afh`, `ail`, `ain`). The same model properties are registered except for the trident.
+Follow every call to its `e(int)` returning that class. Zero adds no wear property. All eleven constructors that pass a positive durability also set the stack limit to one
+(`d(int)` or the field it sets). Check the two items returning the `DRINK` action and the bed registration too. Each takes a slot.
+
+Before 1.13 items have a data value. In the class registering `stone_sword` and `stone_shovel` models, follow the calls taking an item, an integer and a model name.
+Coal and charcoal, the two apples, fish, dyes and heads all have uses of their own. An unknown value cannot name another model. A pack can draw on a stone with a silverfish
+(`dressStones`), but the stone places a block. That rules it out for the materials that do nothing at a click. We still count all differences in placement.
+
+**Windows on 1.9 to 1.12.2.** In the handlers with both `minecraft:container` and `minecraft:furnace` there is one furnace.
+In the classes with `textures/gui/book.png`, follow the arrows and Done with a signed book. The arrows change a local field. Only the extra page can send a choice.
+Before 1.11 there is no shulker window. The three rows of a chest leave the player's first row at y = 85. The game fixes that position in the container constructor.
+The screen that loads `textures/gui/container/horse.png` draws the mount after drawing the background. It gives its chest a fixed 90 pixels and the container loops over three rows of five.
+In [run 52970481153](https://github.com/TrygveDev/refract/actions/runs/52970481153) 1.9.4, 1.10.2, 1.11.2 and 1.12.2 took both furnace outputs, turned the shared page, took the book and shift-clicked both ends of a shulker box.
+In [run 52972545900](https://github.com/TrygveDev/refract/actions/runs/52972545900) 1.9, 1.10.2 and 1.11.2 took the carpet and both stacks from a llama with three columns, one in the second row and one in the last slot.
+[Run 52976011959](https://github.com/TrygveDev/refract/actions/runs/52976011959) also played the windows on 1.9, 1.9.1, 1.9.2, 1.10, 1.11, 1.12 and 1.12.1. The 37 newer protocols sent the same bytes.
+The first two games drew the donkey and five columns. All three stacks reached the player's inventory in each game.
 
 A block that an item puts down has to look right at the click too, so its item only helps if a pack can draw on enough of its states. What goes several times in one place, as petals do, needs the looks of the first and of the second from the same
 stack, as the next click can come before the server has answered the last. `node tools/blocks/again.mjs` asks the games which blocks go like that, and writes `again.json`.

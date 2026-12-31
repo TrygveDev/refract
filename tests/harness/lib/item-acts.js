@@ -55,10 +55,12 @@ export function usedLike (protocol, item, apart = []) {
 }
 
 // Before 1.14 there are no measurements of spare looks at placement in again.json. An empty table is no proof.
-// In the 1.13 jars only wear can select a separate model for one stack, and a durability sets its limit to one.
+// The three command blocks and, from 1.10, the structure block stack without placing for ordinary players.
+// Each needs its own look and stack for operators. The remaining spare looks use wear, on items with a limit of one.
+// Before 1.13 all bed colors share one item, with the same limit as a red bed.
 // Count the use only if nothing else differs. If the hand changes to a stand-in, check its action separately.
 function stacksByUse (protocol, left) {
-  const own = load('item').get(protocol).list.filter(Boolean).map(name => itemName(name, protocol))
+  const own = load('item').get(protocol).list.filter(Boolean).map(name => name === 'bed' ? 'red_bed' : itemName(name, protocol))
   return lackedWorn(protocol).filter(item => {
     const { name } = item
     const what = left.get(name)

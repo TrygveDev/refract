@@ -142,6 +142,8 @@ packets. What is left:
 - **On 1.8 no item has a look of its own**, because that game can't tell two of one kind apart. From 1.9 to 1.13.2 newer
   blocks, food, wind charges, explorer maps and, up to 1.11.2, beds that aren't red are their stand-in in the hand and themselves everywhere else, and the shulker box without a color
   is its stand-in everywhere on 1.11 to 1.12.2. Why is in [ITEMS](../ITEMS.md).
+- **On 1.9 to 1.13.2 many newer materials take a slot each with the pack.** The three command blocks stack to 64, and from 1.10 the structure block does too.
+  Ordinary players cannot put them down. Raw iron or copper ingots could use those stacks, but then each real block would take a slot and operators would see it go down only when the server answers. *Read in the jars.*
 
 ### Blocks
 
@@ -205,9 +207,19 @@ packets. What is left:
     Powder snow is a cobweb or a vine: one holds the player, the other is climbed. A chain that lies is an end rod, which shines and sparkles.
 - **Some blocks vanish without a sound for who breaks them**, where the server is through at the first hit and the older game isn't: hanging pale moss on 1.21.2 and 1.21.3, vines of the Nether and of caves up to 1.15.2, and nether sprouts, leaf litter, frogspawn, pitcher crops and fans of coral up to 1.12.2.
   Refract plays that itself for seven other blocks, whose places it remembers (`SOFT` in `engine/gen/obstacles.calx`). There are too many of these to remember each. *Read in code.*
-- **What a game can't have leaves its count**, so that 100 % is everything that game can do. We have checked 1.13 and newer ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)).
-  Next are 1.12.2 to 1.9, and 1.8 last. All 26 hanging signs still count as missing in Blocks through 1.13.2. An item that cannot stack still counts as missing if using it differs too.
-  Still missing from 1.19.3 down, newest first, and what each would take:
+- **What a game can't have leaves its count**, so that 100 % is everything that game can do. We have checked 1.9 and newer ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)).
+  That leaves 1.8. All 26 hanging signs still count as missing in Blocks through 1.13.2. An item that cannot stack still counts as missing if using it differs too.
+  Some of what still counts as missing:
+  - On 1.11 to 1.12.2 potted bamboo gets the click of an empty pot. Keep it apart from an empty pot when translating from 1.14.
+    Try sending sugar cane in the pot's block entity. Check what you get back with a full inventory too.
+  - A shelf, chiseled bookshelf, composter or berry vine can take a click that the player meant for a side or let one through.
+    Try changing what is under it with the side in reach or the state of the block. Try two trapdoors, wooden and iron, or a note block and a bookshelf.
+    A switch at the click could also help a straw bed, hopper or stonecutter. None of those switches has been tried.
+  - On 1.9 to 1.12.2 an underwater plant needs an outline a player can aim at without losing the water.
+    In [1.12.2](https://github.com/TrygveDev/refract/actions/runs/53009175079) a wheat plant under kelp or seagrass let the player aim and break it, but left a square hole in the water down to the sand.
+    We have not tried drawing the outline separately or checked for the hole on the other versions.
+  - On 1.9 to 1.10.2 a player head on the wall comes closer to a grown cocoa pod. Only one pixel would stick out by the log.
+    Try a cocoa-coloured skin on the head. We have not tested it.
   - Golden dandelions, heavy cores and pale moss have a real block of their form there, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an item frame or an armor stand for each one near by. The same goes for mud and some ages
     of carrots, potatoes and nether wart on 1.14 to 1.18.2, and from 1.16.5 down a moss carpet.
   - On 1.9 to 1.13.2 the pack leaves carrots, potatoes and nether wart all their heights. A few more plants need a stand nearby.
@@ -225,7 +237,8 @@ packets. What is left:
   ([which, by version](../BLOCKS.md#no-block-has-its-form), counted by `formless` in `tests/harness/lib/block-acts.js`, whose test goes red when one becomes possible). A solid mob nobody sees could only add a body, and none of these lacks just that; it can't be the outline either, as a game digs only while the crosshair is
   on a block and doesn't tell the server that the button is still down (`Minecraft.continueAttack`, *read in the 26.3 jar*).
   - Dripstone has an icicle's form, but the game moves it by up to two pixels by where it is, and is less than one off in 16 of 256 places (`OffsetType`, same jar).
-  - An ice crystal has the form of an amethyst cluster and a red shrub that of a bush. All their states are in use, and 27 % of the cluster and 19 % of the bush would show in the holes of a display (`tools/textures/beside.json`). Displays over every real cluster would make room, but one a player puts down would be missing until the server has answered. So they can't have both, and these leave the count.
+  - An ice crystal has the form of an amethyst cluster and a red shrub that of a bush. All their states are in use, and 27 % of the cluster and 19 % of the bush would show in the holes of a display (`tools/textures/beside.json`). A pack could hide both, with displays for the real plants and the newer ones. Both count as missing. Check the wait for a block a player puts down, and how many displays a grove would take.
+  - On 26.3 the middle of a dry icicle could sit on a straight chorus stem. A piglin head and a copper golem statue share their textures with the living mobs. A pack that hid those blocks would hide the mobs too.
   - Snow has a straw bed's height at its foot, two layers to aim at and three to stand on. But where a click on a bed asks the server, one on snow puts down the block in the player's hand, there for a moment and with its sound. A daylight detector, which the bed goes as, is up to two pixels too high and takes a click as a bed does.
   - A game lays a sleeper, and turns their eyes, the way the bed under them faces, and asks only a bed of its own for that. So the half of a straw bed that somebody's head is on is half a yellow bed for as long as they sleep.
 - **Five newer blocks act a little otherwise on every older version**, also on the newest of them ([counted](../BLOCKS.md)). A straw bed is 4 and 5 pixels high, and the daylight detector it goes as 6, so the player stands on it a little too high.
@@ -314,9 +327,9 @@ packets. What is left:
   ([how](LEGACY_TEXTURES.md#windows)), so one that uses all of its slots can't have a picture. *Read in the games' own code and files*, and the pictures *seen in Mojang's own game*.
   - The blast furnace and the smoker, up to 1.13.2, are a furnace with their own title. The slots, flames and arrow match. On 1.13 to 1.13.2 each has the recipe book of what it makes (`steps/s404_477/shelf.calx`). The client has one furnace book, so its recipes change as the window opens.
   - The lectern, up to 1.13.2, is the book itself with a page of buttons. Its arrows turn only your own pages. Use the last page to change the shared page or take the book.
-    Both furnaces and the lectern count by those controls on 1.13 to 1.13.2. *Seen in all three games*, run 52968949141.
+    The lectern and both furnaces count by those controls from 1.9 to 1.13.2. *Seen in 1.9.4, 1.10.2, 1.11.2, 1.12.2 and all three 1.13 games*, runs 52970481153 and 52968949141.
   - A shulker box dyed purple looks like one without a color from 1.11 to 1.12.2, as those games draw their purple one with the pictures 26.4.1 has for that. Up to 1.10.2 it has its own color with the pack (*seen*, run 52479061779).
-  - The shulker box, up to 1.10.2, is a chest with its own title. In 26.4.1 it is the picture of a chest too, with the player's own slots one pixel higher.
+  - The shulker box, up to 1.10.2, is a chest with its own title. In 26.4.1 the player's own slots are one pixel higher. All 27 slots count, and the title. *Seen*, run 52970481153.
   - The llama, up to 1.10.2, is a donkey with gray panes. The game draws the donkey into the window by itself, so a picture could only cover what is around it.
   - On 1.8 none of them has a picture, which leaves 11 of 24 there. That game picks a model by item and damage only, so a picture needs an item that nobody ever sees as itself. The slab of old wood
     (`stone_slab` with damage 2) isn't one, though it looks free: the game has a name for its model, but that model isn't among those it loads (`ModelBakery.registerVariantNames`, *read in the 1.8.9 jar*). So it is a
