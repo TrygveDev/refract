@@ -1035,8 +1035,8 @@ export const FLUNG = [
   {
     type: 'ice_ball', until: 404, turn: up => [up, 180, 0], scale: [FULL / 2, FULL / 2, FULL / 2], from: up => [2 * Math.cos(up), 2 * Math.sin(up)],
     model: files => {
-      if (!files.has('assets/refract/textures/item/ice_ball.png')) throw new Error('there is no ice ball in the pack')
-      return { parent: 'minecraft:item/generated', textures: { layer0: 'refract:item/ice_ball' } }
+      if (!files.has('assets/minecraft/textures/item/ice_ball.png')) throw new Error('there is no ice ball in the pack')
+      return { parent: 'minecraft:item/generated', textures: { layer0: 'minecraft:item/ice_ball' } }
     }
   }
 ]
