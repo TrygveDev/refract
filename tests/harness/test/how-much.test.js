@@ -290,7 +290,7 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   const vines = [...nether, 'chorus_plant', 'pale_oak_sapling', 'vine']
   left([573, 575, 578], 84, 103, vines)
   left([477, 480, 485, 490, 498], 84, 104, vines)
-  const sea = ['shelf_mushroom', 'bamboo', 'pale_oak_sapling', 'chorus_plant', 'pitcher_crop', 'vine',
+  const sea = ['shelf_mushroom', 'bamboo', 'pale_oak_sapling', 'pitcher_crop',
     'ice_crystal', 'pale_moss_carpet', 'amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud', 'small_amethyst_bud', 'stonecutter',
     'golden_dandelion', ...[...blocks.keys()].filter(name => /^(.*_)?candle$|_wall_hanging_sign$|^(soul_)?lantern$|copper_lantern$/.test(name))]
   left([401, 404], 75, 108, sea)
