@@ -333,13 +333,17 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
 - **Eight layers of snow under mud** on 1.9 to 1.13.2. The game takes a click at 16 pixels and stops the feet at 14. A full pile takes no more snow.
   Soul sand slows a player to 40% on each axis. Snow leaves movement alone, though a step sounds like snow. A neighbor change can take unsupported snow away, so the engine sends it again (`turns`).
   The client classes are `aon` in 1.9, `atw` in 1.12.2 and `bho` in 1.13.2. Mud itself needs no stands. A real eighth layer has a coat nearby. Farther off the pile looks like a snow block.
-- **A vine that hangs on nothing**, up to 1.12.2, for weeping, twisting and cave vines: it draws nothing in the open, and can be climbed. Right under a ceiling the game hangs it there by itself: it
+- **A vine that hangs on nothing**, up to 1.12.2, for weeping, twisting and cave vines: the player can climb it even where the pack draws nothing. Right under a ceiling the game hangs it there by itself: it
   adds a tuft of green at the top, and only that can be aimed at, so nobody could pick the berries there. No player has their feet in that place, so the vine there has the sapling that isn't drawn, as flowers do
   (`below_a_ceiling` in `laid.calx`). Glow lichen lies flat against the ceiling and keeps the vine.
   *Seen* in Mojang's own 1.9.4, 1.11.2 and 1.12.2 at 100 ms (scene `berries-under-a-ceiling.json`, run 52250381885, and 52252152107 beside 26.4.1), where the server says that the berries are picked and the vines gone. On `main` it said no (run 52248274100).
-- **The two azaleas on 1.13 to 1.13.2** keep their picture on leaves in the distance. Close up the dry top slab of petrified oak sits under the leaves of the model.
+  A plugin can put down a vine with no sides. All 14 games from 1.9 to 1.12.2 call that line of the blockstates file the same as the south face. The pack has lent it, so the real vine needs a coat.
+  Near the player it has all four walls and the ceiling as on 26.4.1. Farther off it has the four walls. In every one of those games a vine with no sides or with more than one takes a click anywhere in the block.
+  A vine on the ceiling alone has the same number on the wire. The game adds its ceiling from the block above, so only the bare vine changes before the states are numbered.
+  On 1.13 to 1.16.5 the bare vine has no outline. The game draws it as the south face anyway. Send that face so the player can cut it, even without a pack.
+- **The two azaleas on 1.9 to 1.13.2** have a dry top slab of petrified oak under the leaves of the model up close. From farther off the bush takes up the whole block.
   The upper half has the shape of the crown. The slab has no stem. The game can join only another slab of the same kind to it, and only a command gives that slab.
-  The client leaves filling it with water to the server.
+  On 1.13 to 1.13.2 the client leaves filling it with water to the server. A bush breaks at the first hit even though the game expects to dig stone.
 - **A vine on all four sides and the ceiling, that is lent**, from 1.13 to 1.15.2 (`lentVine`). Those games know from the server which sides a vine is on, and can't aim at one that is on none.
   The real vine loses the leaves overhead except within reach on 1.13 to 1.13.2. There it keeps all five sides under its own coat. The game can take leaves off when a neighbor changes, so the engine sends the vine again (`turns`).
   Over it lie the vines of the Nether, cave vines, resin, sculk veins and glow lichen in the states nothing is left for. All can be climbed as far as that game lets one climb a vine: up to 1.13.2 only against something solid.
@@ -467,6 +471,9 @@ they can be anything.
 - **A jungle sign that hangs is one of oak** where the pack's displays don't reach: 64 blocks away on 1.19.3, and on 1.19.4 where hundreds of other blocks with displays are nearer. Who puts one down sees it once the server has answered, as their own game has the lent one until then.
 
 Not on 1.9 to 1.13.2: those games draw every sign with one picture (`entity/sign.png`). If that were lent, each real sign would be nothing but its words where it has no coat: farther off than 64 blocks, or 32 up to 1.12.2, past the nearest 512, and while a player writes on it. Up to 1.12.2 a pack can't add letters either, only change the picture of those there are.
+
+A wall hanging sign runs through the middle of its block. From 1.9 to 1.13.2 a standing sign puts the words there. In the sample of clicks at the hanging sign, 7 in 100 miss the standing sign and 73 miss a wall sign. All three take 30 ticks to break by hand.
+The post can catch a click below the board, and the bar at the top has no collision. Scene `wall-hanging-sign.json` looks from four sides, edits the words, puts wool under the sign, takes the wool away and breaks the sign from the side.
 
 No other block can lie under one there. *Read in the 1.13.2 jar*, by every class that draws with the game's font: in the world that is the sign and the name over a head, and nothing else. The game writes what a sign says only where it has a sign, and a name always turns to the player, on a gray plate.
 A map shows only its picture, and only flat on the side of a block, never in the middle of one or turned a little. What is left is a picture of each letter on a stand of its own. A full one has some 40 on a side, so a dozen of them would take all 512 stands, and every other block would lose its coat.
@@ -739,8 +746,12 @@ the spear's name comes up over the hotbar too, as for an item just taken in hand
 ([how](../steps/notes/s773_774.md#spears)).
 Seen beside 26.4.1 in Mojang's own 1.9.4, 1.10.2, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.20.4, 1.20.6, 1.21.1 and 1.21.3 (`charging-spear.json`, run 52197252571, every picture looked at).
 
+**On 1.9 to 1.13.2 the bar stays when a player raises a spear.** A golden sword has only 32 uses, too few for the bars of both a sword and a spear. A diamond sword has 1,561. The pack has room there for all seven spears, up and down, and the netherite sword. Each picture has three uses in a row so that a hit or a dig in the player's game leaves the same picture until the server answers.
+A rider's spear goes as a shield while charging. The 336 uses of a shield leave 24 stretches of 14 uses. Each fits the seven spears and the shield itself, both at rest and held up. In all 17 client jars the call that wears a shield is in the part of the hit that only the server handles.
+The step from 1.21.11 to 1.21.10 reads the mark on the sword just as on a shield. That is how it knows when a click is a stab.
+
 **On a mount** nobody is slowed, so there the game is told, and holds the spear up by itself: with the arm, at the click, and until the button is up. What it holds is what somebody else's spear is (`GUARD`), so from 1.14 to 1.21.3 both spears at hand
-are shields for as long as the player rides, with the wear of the spear on a shield's scale. Up to 1.13.2 the look is in the wear, and it is a shield only while the player charges. From 1.21.2 on a sword can say that it is held up (`consumable`), so 1.21.4 to 1.21.10 need no other item. Before the eyes it is where the newest game has it (`HELD_UP` in `files.js`). When a rider gets off with the button down, the game is told that nothing is used, and what is said above goes from there.
+are shields for as long as the player rides, with the wear of the spear on a shield's scale. From 1.21.2 on a sword can say that it is held up (`consumable`), so 1.21.4 to 1.21.10 need no other item. Before the eyes it is where the newest game has it (`HELD_UP` in `files.js`). When a rider gets off with the button down, the game is told that nothing is used, and what is said above goes from there.
 Seen beside 26.4.1 in Mojang's own 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.19.4, 1.20.4, 1.21.1, 1.21.3, 1.21.4, 1.21.8 and 1.21.10 (`spear-on-a-horse.json`, run 52437374488, every picture looked at), and in 1.14, 1.14.4 and 1.15.2 once more since a spear stays up there after a hit (run 52438677547). From outside it points 18 degrees higher than there, as those games lift a rider's arms, and it doesn't sink as the charge wears off.
 
 The newest game's arm also follows the head (`SpearAnimations.thirdPersonHandUse`, 26.4.1) and an older one's the body, so there a spear leans to the side while somebody looks over their shoulder. A model can't know of that.
@@ -1019,7 +1030,7 @@ goes as another that does wear out, its *base*, with a number of its own
 The stack's own wear, and what was put on it, is noted in the stack and undone when the client sends it back.
 
 What else a sword is, for the items that aren't one (read in the 1.12.2 jar, and played in Mojang's own 1.9.4, 1.11.2, 1.12.2 and
-1.13.2 but for the crafting grid and the cooldown):
+1.13.2, apart from the crafting grid):
 
 | | In that game | What is done |
 |---|---|---|
@@ -1030,7 +1041,11 @@ What else a sword is, for the items that aren't one (read in the 1.12.2 jar, and
 | Creative | A sword breaks no block | Nothing. The click reaches the server, which breaks it, so it goes one round trip later |
 | Two in a crafting grid | Up to 1.11.2 the game shows a repaired sword by itself | Nothing. The server says at once what the grid gives |
 | Right click | Nothing, on a block, on an animal or in the air | The game goes on to the other hand, as with any stand-in that does nothing. Calcite leaves that out where the real item took the click |
-| Cooldown | A goat horn's is the horn's, not the sword's | Not shown. The server keeps it |
+| Cooldown | A goat horn and a golden sword share it | The sword has no action on a right click. The shield stays free |
+
+The horn goes as a golden sword while it rests and as a shield in the hotbar and the other hand while it is ready. A bundle goes as a shield there too.
+With a real shield in the other hand both stay swords in the hotbar so the shield can go up. On 1.9 to 1.10.2 the game dyes the first layer of a shield like a banner.
+The pack draws the same picture on a second layer to keep the colors, as on leather armor.
 
 Up to 1.12.2 the game reads its pictures with Java's own reader. That makes a gray one too bright, and one that names a single
 color as see-through black there. The pack has those anew, with the same pixels in full color (`readable` in
