@@ -240,7 +240,10 @@ served. **From 1.19.3 to 26.2 that is an iron trapdoor**, open and held by a sig
 other, and only what sticks out farther is still walked through. An iron trapdoor takes time to dig and the mushroom none, so the server is through at the first hit and the game is told that it broke (`ends` in `dig_speed.calx`, by what `obstacles.calx` remembers of where they are).
 Up to 1.20.2 a trapdoor of oxidized copper went as one of iron. It is one of warped wood now, which leaves the iron ones to the mushroom and opens as soon as it is clicked (`hung`). On 1.13 to 1.13.2 and 1.17 to 1.19.2 the mushroom has states of a tripwire.
 From 1.17 to 1.19.2 a young one has a tripwire hook on its wall that is pulled but tied to nothing (`UNMET` in `carriers.js`, `closer` in `match.js`). It is nearly as small, where a tripwire lies over the whole floor of the place: the frame is 404 cubic pixels off and not 2212, and 30 % of the clicks go past and not 34 %.
-The game never leaves a hook like that, as it works out both values together (`TripWireHookBlock.calculateState`, *read in the 26.4.1 jar*). A command or a debug stick does, and that one is shown as a hook that is pulled and tied. In 1.19.3 the iron trapdoor lets fewer clicks through. The hooks are for nothing else: with four more
+The game never leaves a hook like that, as it works out both values together (`TripWireHookBlock.calculateState`, *read in the 26.4.1 jar*). A command or a debug stick does, and that one is shown as a hook that is pulled and tied. In 1.19.3 the iron trapdoor lets fewer clicks through.
+Eight blocks hold a mushroom and not a hook: honey, trial spawners, vaults, pale moss and the two copper grates that let light through as leaves do, and up to 1.18.2 mangrove roots and mud. The hook stays on those too. A game never takes a block off
+its wall by itself, but leaves that to the server (`Block.updateOrDestroy`, *read in the 1.17.1 and 1.19.2 jars*), also when the player digs the wall and the server refuses (`refused-wall-of-a-mushroom.json`, run 53054935083).
+The hooks are for nothing else: with four more
 to lend for all blocks, propagules got a worse one.
 **On 1.14 to 1.16.5 there aren't eight left**, so there an armor stand shows it, over [a sapling nobody sees](#something-else-under-a-coat).
 

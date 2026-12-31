@@ -91,7 +91,6 @@ const STRAYS = { CactusBlock: [0, 756], ChorusFlowerBlock: [477, 754, true], Tar
 /**
  * States the game never leaves a block in, by the class of the block, and what a real one is sent as (`as`): only a command or a debug stick gives one. A tripwire hook that is pulled but tied to nothing: whether it is pulled the game works out
  * together with whether it is tied (`TripWireHookBlock.calculateState`, 26.4.1 jar), and a client changes neither by itself. A real one looks like one that is pulled and tied, with a bit of string on it.
- * A client takes one off when the player changes the block it hangs on, also where the server then refuses that (`turns`).
  */
 const UNMET = { TripWireHookBlock: { is: p => p.powered === 'true' && p.attached === 'false', as: { attached: 'true' } } }
 
@@ -156,7 +155,7 @@ export function carriers (jar, facts, list) {
     const unmet = s && UNMET[s.facts.class]
     if (!unmet?.is(s.props)) continue
     const goes = { ...s.props, ...unmet.as }
-    spare(s, all.find(o => o?.block === s.block && Object.entries(goes).every(([k, v]) => o.props[k] === v)), 'unmet', { turns: true })
+    spare(s, all.find(o => o?.block === s.block && Object.entries(goes).every(([k, v]) => o.props[k] === v)), 'unmet', {})
   }
   // Blocks that are all of another block.
   for (const block of list) {
