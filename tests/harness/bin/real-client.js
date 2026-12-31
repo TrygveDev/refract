@@ -323,7 +323,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     // A word from the server that comes out in the client's own log: the client is in the game,
     // reads what it is sent and shows it.
     const hears = async () => {
-      for (let i = 0; i < 30; i++) {
+      for (let i = 0; i < (pack?.changes?.pictures ? 90 : 30); i++) {
         server.command(`say ready ${i}`)
         if (await client.waitFor(/\[CHAT\].*ready \d/, 2000, since.client).then(() => true, () => false)) return
         if (!client.alive()) throw new Error('the client ended as it joined')
