@@ -39,7 +39,7 @@ export const named = id => (names ??= new Map([...newest].map(([name, i]) => [i.
  * names of the items that go as another one because of the pack, name => name. `coats` are the newer blocks that stay their stand-in and
  * have displays over it (coats.js): for each block which models each of its states has, { first, model, states: [[`packed`]], pattern }, where blocks
  * with the same `pattern` have the same. `under` has for each state the one the client gets in place of its stand-in while the displays are there, as a state of 26.4, or 0, and `near` whether
- * they are only shown to who is near (under.js). `marks` are those blocks that are drawn as nothing and have a mark for who holds one (marks.js), in the same form.
+ * they are only shown to who is near (under.js). `reach` says which of them are right without displays too and have them only within reach. `marks` are those blocks that are drawn as nothing and have a mark for who holds one (marks.js), in the same form.
  * From 1.9 to 1.13.2 a model is an item and how worn it is. There `wears` are those items, by 26.4's IDs, and the
  * `model` of a block is `MOST_USES` times the place of its item among them, plus the wear less 1. On 1.8 a model is a picture that an item carries, times 4, plus how
  * far it is turned (plates.js). There `carriers` are those items, and behind them, as many again, what is worn on a head in place of each.
@@ -92,7 +92,7 @@ export function shownOn (protocol, table = fs.readFileSync(TABLE)) {
       return {
         first: block, pattern, model: worn ? item * MOST_USES + model : model, states: states.map(s => s.models),
         // Under a chest there is its stand-in, and something else only while its lid is up.
-        under: states.map(({ code, models }) => models.some(n => wayOf(n) === LID) ? 0 : unders[(code >> 6) - 1] ?? 0), near: states.map(({ code }) => (code & 1) === 1)
+        under: states.map(({ code, models }) => models.some(n => wayOf(n) === LID) ? 0 : unders[(code >> 6) - 1] ?? 0), near: states.map(({ code }) => (code & 1) === 1), reach: states.map(({ code }) => (code & 32) !== 0)
       }
     })
     const { marks = [], coats = [] } = Object.groupBy(laid, c => c.states.some(models => models.some(n => wayOf(n) >= MARK)) ? 'marks' : 'coats')

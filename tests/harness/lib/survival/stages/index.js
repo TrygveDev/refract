@@ -86,6 +86,7 @@ import byHand from './by-hand.js'
 import writingSigns from './writing-signs.js'
 import thereAndBack from './there-and-back.js'
 import lectern from './lectern.js'
+import withinReach from './within-reach.js'
 import workshop from './workshop.js'
 import smithing from './smithing.js'
 import closing from './closing.js'
@@ -201,5 +202,6 @@ export const STAGES = [
   border,
   map,
   explorerMap,
-  sounds, ownSounds
+  sounds, ownSounds,
+  withinReach
 ]

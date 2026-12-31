@@ -36,6 +36,7 @@ const USAGE = `usage: node bin/evening.js --task <name> [options]
   --chunks            say how many of the chunks somebody of the same version had got before with the same bytes
   --town              not the usual evening: everybody takes the pack with the newer textures, and runs through a town of
                       newer blocks, teleports out and comes back
+  --meadow            the same, but through a meadow with flowers on a quarter of the ground
   --packs             everybody takes the pack with the newer textures, which an owner has on from the start. Without this it is off
   --among <n>         so many peaceful newer mobs walk about the village, and everybody takes the pack, which shows them as they look.
                       Setting newer_mobs=0 leaves their looks out
@@ -102,10 +103,10 @@ async function buildVillage (server, players, apart) {
   await server.order(`setworldspawn 0 ${FLOOR + 1} 0`)
 }
 
-async function buildTown (server) {
+async function buildTown (server, meadow) {
   const [a, b] = [-HALF - 1, HALF]
   await server.order(`forceload add ${TOWN.x + a} ${TOWN.z + a} ${TOWN.x + b} ${TOWN.z + b}`)
-  const [floor, ...rows] = townCommands()
+  const [floor, ...rows] = townCommands(meadow)
   for (let ms = 0; ; ms += 500) {
     try { await server.order(floor); break } catch (e) { if (ms > 60000) throw e; await sleep(500) }
   }
@@ -116,9 +117,10 @@ run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, players: { type: 'string', default: '10' }, first: { type: 'string', default: '0' }, clients: { type: 'string', default: '1.8.9,1.12.2,1.16.5,1.20.1,1.21.1,1.21.8,26.4.1' },
     minutes: { type: 'string', default: '8' }, stay: { type: 'string', default: '240' }, only: { type: 'string' }, apart: { type: 'string' }, chunks: { type: 'boolean', default: false }, view: { type: 'string', default: '8' }, 'per-process': { type: 'string', default: '6' },
-    rest: { type: 'string', default: '45' }, steady: { type: 'string' }, town: { type: 'boolean', default: false }, packs: { type: 'boolean', default: false }, among: { type: 'string', default: '0' }, settings: { type: 'string', default: '' }, record: { type: 'boolean', default: false }, weigh: { type: 'boolean', default: false }, count: { type: 'string' }, against: { type: 'string' }, crowd: { type: 'string', default: '0' }, perf: { type: 'string' }, xlate: { type: 'string' }, 'at-once': { type: 'boolean', default: false }, 'no-plugin': { type: 'boolean', default: false }, out: { type: 'string' }, plugin: { type: 'string' }, calcite: { type: 'string' }, 'log-dir': { type: 'string' }
+    rest: { type: 'string', default: '45' }, steady: { type: 'string' }, town: { type: 'boolean', default: false }, meadow: { type: 'boolean', default: false }, packs: { type: 'boolean', default: false }, among: { type: 'string', default: '0' }, settings: { type: 'string', default: '' }, record: { type: 'boolean', default: false }, weigh: { type: 'boolean', default: false }, count: { type: 'string' }, against: { type: 'string' }, crowd: { type: 'string', default: '0' }, perf: { type: 'string' }, xlate: { type: 'string' }, 'at-once': { type: 'boolean', default: false }, 'no-plugin': { type: 'boolean', default: false }, out: { type: 'string' }, plugin: { type: 'string' }, calcite: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const dir = values['log-dir'] || path.join(cacheRoot(), 'evening', String(Date.now()))
+  if (values.meadow) values.town = true
   const packs = values.packs || values.town || Number(values.among) > 0
   fs.mkdirSync(dir, { recursive: true })
   const players = Number(values.players)
@@ -148,7 +150,7 @@ run(async () => {
     const server = new ServerView(backend, 'Nobody')
     server.patience = 60000
     await buildVillage(server, first + players, apart)
-    if (values.town) await buildTown(server)
+    if (values.town) await buildTown(server, values.meadow)
     await letInMobs(server, Number(values.among))
     if (packs) await packsMade(backend)
     const load = machineLoad()

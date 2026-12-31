@@ -1976,6 +1976,68 @@ fn only_the_nearest_have_one() {
     assert(new > 0usize and new < 120usize and old < 120usize, "{new} {old}")
 }
 
+// How far off a block is as it gets its coat, and as it loses it, for who comes from 40 blocks away with `pace` blocks a tick and goes back the same way.
+fn reach_at(laid: mut Laid, at: Position, state: i32, pace: f64) -> (f64, f64) {
+    var (x, came, went) = (f64(at.x) - 40.0, 0.0, 0.0)
+    laid.went((x, f64(at.y), f64(at.z) + 0.5))
+    laid.set(at, state)
+    _ = laid.look()
+    assert(laid.under(at, state) == none)
+    for step in [pace, -pace] {
+        for _ in 0..i32.saturate(39.0 / pace) {
+            x += step
+            laid.went((x, f64(at.y), f64(at.z) + 0.5))
+            if laid.due() { _ = laid.look() }
+            let has = laid.under(at, state) != none
+            let far = f64(at.x) + 0.5 - x
+            if has and came == 0.0 { came = far }
+            if came != 0.0 and not has and went == 0.0 { went = far }
+            // It doesn't come and go on the way.
+            assert(has == (came != 0.0 and went == 0.0), "{pace}, {far}")
+        }
+    }
+    return (came, went)
+}
+
+@test
+fn what_is_right_without_has_one_within_reach_only() {
+    let looks = looks_for(404)
+    var flower = -1
+    for (first, count) in looks.coats.runs() {
+        for state in first..first + count { if looks.coats.under(state).near and looks.coats.count(state) > 0 { flower = state } }
+    }
+    assert(flower != -1)
+    var laid = Laid.new()
+    laid.serve(404)
+    laid.dress(looks.coats, looks.how, MOST, unders: looks.coats.unders.copy())
+    let at = Position { x: 40, y: 64, z: 0 }
+    // Who sneaks, sprints, rides, glides, and falls on wings.
+    for (pace, least, most) in [(0.065, 7.2, 8.6), (0.28, 8.4, 9.9), (0.7, 11.0, 12.4), (1.6, 15.8, 18.0), (3.4, 25.0, 29.0)] {
+        let (came, went) = reach_at(mut laid, at, flower, pace)
+        assert(came >= least and came <= most and went > came + 0.9 and went < came + 5.5, "{pace}: {came} {went}")
+        laid.set(at, 0)
+        _ = laid.look()
+    }
+    // A meadow full of them takes no more displays than are within reach, and those beside the player are among them.
+    for x in 20..60 { for z in -20..20 { laid.set(Position { x: x, y: 64, z: z }, flower) } }
+    laid.went((40.5, 64.0, 0.5))
+    for _ in 0..40 { laid.went((40.5, 64.0, 0.5)) }
+    laid.looked = none
+    _ = laid.look()
+    assert(laid.shown.len() > 150usize and laid.shown.len() < 330usize, "{laid.shown.len()}")
+    for (key, _) in laid.shown {
+        let place = place_of(key)
+        assert((place.x - 40) * (place.x - 40) + place.z * place.z <= 100, "{place.x} {place.z}")
+    }
+    for x in 34..47 { assert(laid.under(Position { x: x, y: 64, z: 0 }, flower) != none, "{x}") }
+    // Who is somewhere else at once has those there with the first look.
+    laid.went((25.5, 64.0, 0.5))
+    assert(laid.pace < 1.0 and laid.due())
+    _ = laid.look()
+    for x in 20..32 { assert(laid.under(Position { x: x, y: 64, z: 0 }, flower) != none, "{x}") }
+    assert(laid.under(Position { x: 40, y: 64, z: 0 }, flower) == none)
+}
+
 @test
 fn a_client_gets_as_many_as_allowed() {
     let looks = looks_for(767)
@@ -2408,7 +2470,7 @@ fn chance(r: mut Random, n: u64) -> i32 { return i32.wrap(r.below(n)) }
 @test
 fn blocks_gathered_a_while_ago_are_shown_as_if_looked_for_anew() {
     // One in so many blocks has a coat: a town, where far more are near than are shown, and land with a few.
-    for (client, most, every) in [(767, 200usize, 6u64), (767, MOST, 300u64), (754, 160usize, 8u64), (754, MOST, 200u64), (47, 160usize, 8u64), (47, MOST, 100u64)] {
+    for (client, most, every) in [(767, 200usize, 6u64), (767, MOST, 300u64), (754, 160usize, 8u64), (754, MOST, 200u64), (404, 160usize, 8u64), (404, MOST, 60u64), (47, 160usize, 8u64), (47, MOST, 100u64)] {
         let looks = looks_for(client)
         var laid = Laid.new()
         laid.serve(client)
@@ -2487,7 +2549,7 @@ fn sees_all(laid: mut Laid, anew: bool) -> bool {
 
 @test
 fn whatever_changes_is_shown_as_if_looked_for_anew() {
-    for client in [47, 340, 477, 573, 736, 754, 760, 767] {
+    for client in [47, 340, 404, 477, 573, 736, 754, 760, 767] {
         let looks = looks_for(client)
         for (most, every) in [(240usize, 12u64), (MOST, 60u64), (MOST, 1500u64)] {
             var laid = Laid.new()
