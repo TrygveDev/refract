@@ -290,6 +290,11 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   const vines = [...nether, 'chorus_plant', 'pale_oak_sapling', 'vine']
   left([573, 575, 578], 83, 103, vines)
   left([477, 480, 485, 490, 498], 83, 104, vines)
+  const sea = ['mud', 'nether_wart', 'shelf_mushroom', 'bamboo', 'pale_oak_sapling', 'chorus_plant', 'potatoes', 'carrots', 'pitcher_crop', 'vine',
+    'ice_crystal', 'pale_moss_carpet', 'amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud', 'small_amethyst_bud', 'stonecutter', 'decorated_pot',
+    'golden_dandelion', ...[...blocks.keys()].filter(name => /^(.*_)?candle$|_wall_hanging_sign$|^(soul_)?lantern$|copper_lantern$/.test(name))]
+  left([401, 404], 74, 108, sea)
+  left([393], 74, 108, [...sea, 'dead_tube_coral', 'dead_brain_coral', 'dead_bubble_coral', 'dead_fire_coral', 'dead_horn_coral'])
   for (const [id, { blocks: some, gone }] of except) {
     if (id < SINCE) assert.equal(some.size, 0, `protocol ${id}`)
     // No block of that game has the form of any of them, which another program says too, or it is said which.
@@ -328,11 +333,30 @@ test('only items that no item of their game does the work of leave its count', (
   const hot = [...caves, ...plants, 'crimson_roots', 'nether_sprouts', 'twisting_vines', 'warped_fungus', 'warped_roots', 'weeping_vines']
   down([573, 575, 578], ['frogspawn', 'sculk_vein', 'glow_lichen'], [], hot)
   down([477, 480, 485, 490, 498], ['frogspawn', 'sculk_vein', 'glow_lichen'], ['honey_bottle'], hot)
+  for (const id of [393, 401, 404]) {
+    const { gone, part, missing } = on(id)
+    const { left } = except.get(id).items
+    assert.deepEqual([gone.length, part.length, missing.length], [0, 84, id === 393 ? 220 : 215])
+    assert.deepEqual(part, [...left].filter(([, what]) => what.join() === 'stack').map(([name]) => name).sort())
+    for (const name of ['lantern', 'goat_horn', 'oak_hanging_sign', 'iron_spear', 'frogspawn', 'wildflowers']) assert.ok(missing.includes(name))
+  }
   for (const [id, { items: { left, gone } }] of except) {
     if (id < SINCE || id >= 778) { assert.equal(left.size, 0, `protocol ${id}`); continue }
     const { count, of } = numbers.get(id).use.items
     assert.equal(of, numbers.get(id).items.of - gone.length)
     assert.equal(of - count, on(id).missing.length, `protocol ${id}`)
+  }
+})
+
+test('the furnace slots and book controls count, and the hanging signs still lack their boards', () => {
+  for (const [id, { windows }] of except) {
+    const older = id >= 393 && id <= 404
+    assert.deepEqual([...windows.keys()], older ? ['blast_furnace', 'lectern', 'smoker'] : [])
+    if (!older) continue
+    const { blocks, use } = numbers.get(id)
+    assert.deepEqual([use.windows.count, use.windows.of], [24, 24])
+    assert.equal(blocks.of - blocks.count, 26)
+    for (const [name, what] of acts.get(id)) if (what.includes('open') || what.includes('closed')) assert.ok(!except.get(id).blocks.has(name), name)
   }
 })
 
@@ -389,7 +413,14 @@ test('the list says what left the count of each version, and why', () => {
   const row = rowsOf(text, ['Version', 'Blocks not counted']).find(r => r.Version === '1.19.4')
   assert.deepEqual([row['Blocks not counted'], row['Blocks counted by a part']], ['27', '17'])
   assert.deepEqual([row['Items not counted'], row['Items counted by a part']], ['3', '2'])
-  assert.deepEqual(rowsOf(text, ['Items', 'Versions', 'Not counted', 'Why']).map(r => [r.Items, r.Versions, r['Not counted']]), [
+  const items = rowsOf(text, ['Items', 'Versions', 'Not counted', 'Why'])
+  const early = items.filter(r => r.Versions === '1.13 to 1.13.2')
+  assert.equal(early.length, 3)
+  assert.ok(early.every(r => r['Not counted'] === 'How many go in a slot'))
+  assert.deepEqual(rowsOf(text, ['Windows', 'Versions', 'Not counted', 'Why']).map(r => [r.Windows, r.Versions]), [
+    ['`blast_furnace`, `smoker`', '1.13 to 1.13.2'], ['`lectern`', '1.13 to 1.13.2']
+  ])
+  assert.deepEqual(items.filter(r => !early.includes(r)).map(r => [r.Items, r.Versions, r['Not counted']]), [
     ['`wildflowers`, `leaf_litter`', '1.14 to 1.21.4', 'All of it'],
     ['`resin_clump`', '1.14 to 1.21.3', 'All of it'],
     ['`straw_bed`, `ominous_bottle`', '1.14 to 1.20.4', 'How many go in a slot'],
@@ -403,8 +434,8 @@ test('the list says what left the count of each version, and why', () => {
   const rows = rowsOf(text, ['Blocks', 'Versions', 'Not counted', 'Why'])
   assert.ok(rows.length >= 5)
   for (const r of rows) assert.equal(/ counts?\.$/.test(r.Why), r['Not counted'] !== 'All of it', r.Blocks) // what is left of a block is said too
-  assert.deepEqual(rows.filter(r => /shelf` \(13\)/.test(r.Blocks)).map(r => [r.Versions, r['Not counted']]), [['1.14 to 1.21.8', 'All of it']])
-  assert.deepEqual(rows.filter(r => /pink_petals/.test(r.Blocks)).map(r => [r.Versions, r['Not counted']]), [['1.19.4 to 1.20.1', 'Its outline, in 8 of its 16 states'], ['1.14 to 1.19.3', 'Its outline']])
+  assert.deepEqual(rows.filter(r => /shelf` \(13\)/.test(r.Blocks)).map(r => [r.Versions, r['Not counted']]), [['1.13 to 1.21.8', 'All of it']])
+  assert.deepEqual(rows.filter(r => /pink_petals/.test(r.Blocks)).map(r => [r.Versions, r['Not counted']]), [['1.19.4 to 1.20.1', 'Its outline, in 8 of its 16 states'], ['1.13 to 1.19.3', 'Its outline']])
   assert.doesNotMatch(text, /undefined|NaN/)
 })
 
@@ -440,7 +471,7 @@ test('how far a version can go is told for neighbours together', () => {
   assert.equal(atMost([{ names: ['1.21.9', '1.21.10'], most: 99 }, { names: ['1.21.8'], most: 99 }, { names: ['1.21.5'], most: 98 }]), '99 % from 1.21.8 to 1.21.10, 98 % on 1.21.5')
   const rows = familyRows({}, numbers, inShort())
   // Those that have been gone through for what their game can't have can be 100 %.
-  for (const text of [shortTable(rows, none), page({}, numbers, whatDiffers(), none, except)]) assert.match(text, /1\.13\.2 and older .* at most \d+ % (on|from) [\d.]+/)
+  for (const text of [shortTable(rows, none), page({}, numbers, whatDiffers(), none, except)]) assert.match(text, /1\.12\.2 and older .* at most \d+ % (on|from) [\d.]+/)
 })
 
 test('a chain goes as bars with their arms along it, as wet as it is', () => {
