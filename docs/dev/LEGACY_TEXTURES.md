@@ -438,7 +438,9 @@ pack has 22 fonts for 1.16 to 1.19.3 (`tools/textures/texts.js`), and the engine
 - **A box is made of plain rectangles**, 1 to 32 dots wide, of four strengths, with the color of the text they are in. The game draws one of its own from one dot before a name to one behind it. A name that leads back to less than nothing has none, as its sides are the wrong way round.
 - **A shadow is the text once more**, darker and a dot lower, written first. Six sizes have one.
 - **Lines under and through words are low boxes.** A game draws its own a hundredth of a dot behind the letters, so a box of ours hid them (*seen* on 1.16.1 to 1.19.3, run 52485958687).
-- **What those letters can't say has the usual size**: letters the game takes from elsewhere, such as Chinese ones, words the game finds by itself, such as the name of a key, and a font of a server's own. It still gets its box.
+- **What those letters can't say has the usual size**: letters the game takes from elsewhere, such as Chinese ones, words the game finds by itself, such as the name of a key or of an item in the player's language, and a font of a server's own. It still gets its box, but for the last two: nobody but the game knows how wide those are.
+  So a line with them has no box where the text is to have none, as it leads back as far behind the words as before them. Where the box has a color of its own, that line has the gray one of a name, and the lines beside it have theirs.
+- **A line that would be too long for a name** is written without the fonts. A game reads 32767 letters for a name, and a line that changes its color with each letter takes a hundred for one. If it is too long even so, it has the look of its first letter.
 - **They make the pack 130 to 140 kB larger**, of 3.2 to 4.3 MB. Each font is loaded into the game with a picture of its own for its letters, about 0.8 MB.
 
 Before 1.16 a text can't name a font. Its letters could be in the game's one, as those of signs that hang are. There isn't room for fifteen sizes of each.

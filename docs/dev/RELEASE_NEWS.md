@@ -14,6 +14,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.16 to 1.19.3, floating text from plugins has its own size with the pack, with its own box and its shadow.** It used to look like a name tag, however large the plugin made it. On 1.19.3 and older, floating text also stands a pixel lower, as on 26.4.
 - **On 1.9 to 1.19.3, players are no longer thrown out when a plugin takes away more than 64 moving blocks, items or texts at once.** That could happen on 0.5.0 too.
   *For whoever makes the release:* then take the two sentences about 0.5.0 and the next release out of "Keep Refract running" in `plugin/README.md`.
+- **On 1.9 to 1.19.3, floating text over a mob goes with it again when you walk away and come back.** It could stay behind in the air.
 - **On 1.9 to 1.19.3, many blocks, items or texts that set out at the same time move smoothly.** They could jump to where they were going, on 0.5.0 too.
 - **On 1.9 to 1.19.3, floating text over a player or a mob no longer comes back with its old words** when it changed while it was too far away to see. A text that changed while it was on its way somewhere could keep its old words too.
 - **On 1.8 to 1.12.2, cod, salmon and tropical fish are silent while they swim, as they are today.** You used to hear a silverfish. On 1.8 a snow golem no longer sounds like steps in the snow while it stands still.
