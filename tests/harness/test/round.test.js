@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import path from 'node:path'
 import test from 'node:test'
-import { onlyTable, pushed, why } from '../lib/github.js'
+import { newestRuns, onlyTable, pushed, why } from '../lib/github.js'
 import { machinesFor, outcome, secondsFor, shares, stagesFor } from '../lib/round.js'
 import { CLIENTS, dealt, joined, secondsOf, servers } from '../lib/survival/parts.js'
 import { STAGES } from '../lib/survival/stages/index.js'
@@ -114,6 +114,13 @@ test('a pull request is at the commit its branch was pushed to, also while GitHu
   assert.deepEqual(await ask([old], [next], { state: 'MERGED' }), [old, old, 1])
   assert.deepEqual(await ask([old], [next], { isCrossRepository: true }), [old, old, 1])
   assert.deepEqual(await ask([old], ['']), [old, old, 1])
+})
+
+test('of a commit with two runs of one workflow the newest counts, as when a draft is marked as ready', () => {
+  const run = (id, workflow) => ({ id, workflow_id: workflow })
+  assert.deepEqual(newestRuns([run(30, 1), run(20, 2), run(10, 1)]), [30, 20])
+  assert.deepEqual(newestRuns([run(10, 1), run(30, 1)]), [30])
+  assert.deepEqual(newestRuns([]), [])
 })
 
 test('a run of games is read as soon as only its table is left', () => {

@@ -55,6 +55,12 @@ export async function pushed (asked, { mine, now = false, every = 5000, most = 1
 export const isRed = (job) => job.status === 'completed' && !['success', 'skipped', 'neutral'].includes(job.conclusion)
 
 /**
+ * The run that counts of each workflow, of all that one commit started: the newest. When a draft is marked as ready it gets another run of `ci`
+ * on the same commit, and GitHub cancels the one that is still going.
+ */
+export const newestRuns = (runs) => [...new Map(runs.toSorted((a, b) => a.id - b.id).map(r => [r.workflow_id, r.id])).values()]
+
+/**
  * Whether nothing is left of a run but the job `Table` of real-client.yml, which puts beside each other what the others have stored already. It goes to
  * the back of the line when they are done.
  */
