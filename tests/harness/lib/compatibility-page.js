@@ -236,7 +236,7 @@ export function page (results, numbers, facts, none, except) {
     `- **Use: blocks** compares collision, aiming and breaking for ${count(of.use.blocks.of)} [blocks](BLOCKS.md) down to the pixel. [Some blocks count only in part or drop out entirely](#what-isnt-counted).`,
     `- **Use: items** checks placement, stacking, durability and use for ${count(of.use.items.of)} items. On 1.9 to 1.13.2 the pack shows newer items as tools. They do not stack and the hand moves late,`,
     '  so fewer count even though the server uses them correctly. [Compare scores without the pack](ITEMS.md#by-version) or [check individual differences](ITEMS.md#stand-ins-that-arent-like-the-real-thing).',
-    `- **Use: windows** counts how many of the ${of.use.windows.of} window types, including chests and anvils, open with their own layout. The others use a different layout and still work.`,
+    `- **Use: windows** counts how many of the ${of.use.windows.of} window types open with their own layout. [Some count by the controls your game can show](#windows).`,
     '  A ▸ means bots ran [every window check](WINDOWS.md#what-has-been-tried) on a release in that row.', '',
     'The block, item, mob and sound figures are **schema-checked**. We read the data Refract sends the way each version reads it.',
     'That tells us what reached the game. It does not mean we saw every example on screen.',

@@ -196,8 +196,9 @@ packets. What is left:
     Powder snow is a cobweb or a vine: one holds the player, the other is climbed. A chain that lies is an end rod, which shines and sparkles.
 - **Some blocks vanish without a sound for who breaks them**, where the server is through at the first hit and the older game isn't: hanging pale moss on 1.21.2 and 1.21.3, vines of the Nether and of caves up to 1.15.2, and what grows under water up to 1.12.2.
   Refract plays that itself for seven other blocks, whose places it remembers (`SOFT` in `engine/gen/obstacles.calx`). There are too many of these to remember each. *Read in code.*
-- **What a game can't have leaves its count**, so that 100 % is everything that game can do. From 1.14 on it has been gone through ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)). Next are 1.13.2
-  to 1.9, and 1.8 last. Still missing from 1.19.3 down, newest first, and what each would take:
+- **What a game can't have leaves its count**, so that 100 % is everything that game can do. We have checked 1.13 and newer ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)).
+  Next are 1.12.2 to 1.9, and 1.8 last. All 26 hanging signs still count as missing in Blocks through 1.13.2. An item that cannot stack still counts as missing if using it differs too.
+  Still missing from 1.19.3 down, newest first, and what each would take:
   - Golden dandelions, heavy cores, sulfur spikes and pale moss have a real block of their form there, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an item frame or an armor stand for each one near by. From 1.18.2 down so do mud and some ages
     of carrots, potatoes and nether wart, and from 1.16.5 down a moss carpet.
   - A decorated pot could be a cactus from 1.18 on (up to 1.17.1 items that touch one go out of sight), up to 1.19.2 a shelf mushroom a lightning rod, a pale moss block on 1.15 to 1.18.2 leaves, and a pale oak sapling up to 1.15.2 another sapling. All of these have states to spare.
@@ -292,8 +293,9 @@ packets. What is left:
 
 - **Windows that still open as another one with the pack**, of the 24 kinds in [WINDOWS](../WINDOWS.md). The picture of a window is an item that lies in a slot the window has no use for
   ([how](LEGACY_TEXTURES.md#windows)), so one that uses all of its slots can't have a picture. *Read in the games' own code and files*, and the pictures *seen in Mojang's own game*.
-  - The blast furnace and the smoker, up to 1.13.2, are a furnace with their own title. There is nothing left to see: 26.4.1 draws all three with the same pixels, flames and arrow too. They only count as another window.
-  - The lectern, up to 1.13.2, is the book itself with a page of buttons. That says more than a picture would.
+  - The blast furnace and the smoker, up to 1.13.2, are a furnace with their own title. The slots, flames and arrow match. On 1.13 to 1.13.2 the recipe book also lists recipes the machine cannot make.
+  - The lectern, up to 1.13.2, is the book itself with a page of buttons. Its arrows turn only your own pages. Use the last page to change the shared page or take the book.
+    Both furnaces and the lectern count by those controls on 1.13 to 1.13.2. *Seen in all three games*, run 52968949141.
   - A shulker box dyed purple looks like one without a color from 1.11 to 1.12.2, as those games draw their purple one with the pictures 26.4.1 has for that. Up to 1.10.2 it has its own color with the pack (*seen*, run 52479061779).
   - The shulker box, up to 1.10.2, is a chest with its own title. In 26.4.1 it is the picture of a chest too, with the player's own slots one pixel higher.
   - The llama, up to 1.10.2, is a donkey with gray panes. The game draws the donkey into the window by itself, so a picture could only cover what is around it.

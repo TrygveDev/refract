@@ -8,7 +8,7 @@ import { blocks, items, states } from '../../../tools/textures/data.js'
 import { restsFor, staysFor } from '../../../tools/textures/items.js'
 import { lackedWorn } from '../../../tools/textures/version.js'
 import { load } from '../../../tools/registries/lists.mjs'
-import { FACTS, HELD, itemName, places, use } from './item-kinds.js'
+import { FACTS, HELD, itemName, kind, places, use } from './item-kinds.js'
 import { differences } from './item-sweep.js'
 
 const { again: AGAIN, spare: SPARE, puts: PUTS } = JSON.parse(fs.readFileSync(new URL('../../../tools/blocks/again.json', import.meta.url), 'utf8'))
@@ -54,22 +54,30 @@ export function usedLike (protocol, item, apart = []) {
   return [...own].filter(shown => !differences(item, shown, protocol).some(([what]) => IN_USE.includes(what) && !said.includes(what)) && (!places(item) || putsDown(protocol, item, shown)))
 }
 
+// Before 1.14 there are no measurements of spare looks at placement in again.json. An empty table is no proof.
+// In the 1.13 jars only wear can select a separate model for one stack, and a durability sets its limit to one.
+// Count the use only if nothing else differs. If the hand changes to a stand-in, check its action separately.
+function stacksByUse (protocol, left) {
+  const own = load('item').get(protocol).list.filter(Boolean).map(name => itemName(name, protocol))
+  return lackedWorn(protocol).filter(item => {
+    const { name } = item
+    const what = left.get(name)
+    const size = items.get(name).stackSize
+    if (what?.length !== 1 || what[0] !== 'stack' || size <= 1 || staysFor(item)) return false
+    if (!restsFor(item, items)) return !places(name) && !use(name)
+    // Milk and potions are the only drinks. Only a bed puts down both halves of a bed at the click.
+    if (use(name) === 'drink') return !own.some(n => use(n) === 'drink' && (FACTS[n].stack ?? 64) === size)
+    return kind(name) === 'bed' && !own.some(n => kind(n) === 'bed' && (FACTS[n].stack ?? 64) === size)
+  }).map(item => item.name)
+}
+
 /**
  * Of `left`, the items that `protocol` doesn't use like the real ones with the pack, each with what differs (`IN_USE`): `gone` are those that no item of its game does the work of, and `part` those that do theirs, and only
  * more or fewer go in a slot, or no bar shows how worn one is. Whatever another item of the game would do is in neither, and nor is what is held while the button is down, as a shield is too (`HELD_UP`).
  */
 export function beyond (protocol, left) {
   if (!left.size) return { part: [], gone: [] }
-  // Before 1.14 there are no measurements of spare looks at placement in again.json. An empty table is no proof.
-  // In the jars of 1.13 to 1.13.2 only wear can select a separate model for one stack. Setting a durability also sets its limit to one.
-  // A stack that changes to a different item in the hand still needs that item's own use checked.
-  if (protocol < 477) {
-    const part = lackedWorn(protocol).filter(item => {
-      const what = left.get(item.name)
-      return what?.length === 1 && what[0] === 'stack' && items.get(item.name).stackSize > 1 && !staysFor(item) && !restsFor(item, items)
-    }).map(item => item.name)
-    return { part, gone: [] }
-  }
+  if (protocol < 477) return { part: stacksByUse(protocol, left), gone: [] }
   const held = load('item').get(protocol).list.includes(HELD_UP)
   const never = [...left].filter(([item, what]) => !(held && what.includes('use') && HELD.has(use(item))) && !usedLike(protocol, item).length)
   const part = never.filter(([, what]) => what.every(w => COUNTS.includes(w))).map(([item]) => item)
