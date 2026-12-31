@@ -5555,7 +5555,11 @@ fn a_brush_is_a_shield_at_hand_but_for_clicks_at_nothing() ! Error {
             for (at_a_block, tick, lowers, now) in [(true, 40i64, false, 0), (false, 80, true, 0), (false, 84, true, usual), (false, 88, false, 0), (true, 92, false, guard), (false, 120, true, 0), (false, 124, true, usual)] {
                 rig.t.clock(tick)
                 rig.out = Output.new()
-                if at_a_block { _ = rig.does("block_place", at_block(client)) }
+                var got = List<(i32, i32)>()
+                if at_a_block {
+                    _ = rig.does("block_place", at_block(client))
+                    got = try sent_at_hand(rig)
+                }
                 var click = Writer.new()
                 click.varint(0)
                 if client >= 759 { click.varint(1) }
@@ -5563,7 +5567,8 @@ fn a_brush_is_a_shield_at_hand_but_for_clicks_at_nothing() ! Error {
                 assert(rig.out.problems.is_empty(), "{client}, {tick}: {rig.out.problems}")
                 assert(rig.out.to_client.any(|p| p.id == id_of(client, Bound.Clientbound, "entity_metadata")) == (lowers and lacks), "{client}, {answer}, {tick}: {heard}")
                 let want: List<(i32, i32)> = if lacks and now > 0 { [(HELD, now)] } else { [] }
-                assert((try sent_at_hand(rig)) == want, "{client}, {answer}, {tick}")
+                for one in try sent_at_hand(rig) { got.push(one) }
+                assert(got == want, "{client}, {answer}, {tick}: {got}")
             }
             // The clicks are over, which the next packet of where the player looks shows.
             for (tick, comes) in [(130i64, false), (133, true), (134, false)] {
