@@ -523,11 +523,13 @@ fn shine(ctx: mut Ctx<Store>, glow: Glow) {
 /// The lowest block of the Overworld. The Nether and the End begin at 0.
 const OVERWORLD_Y: i32 = -64
 
-/// `update_time`, only watched, as it comes every second: chunks that wait to be sent for their light (`lights`), and the geysers near the player (`springs`).
+/// `update_time`, only watched, as it comes every second: chunks that wait to be sent for their light (`lights`), the geysers near the player (`springs`), and whether they stand still (`Laid.rests`).
 pub struct Second {}
 
 impl Handler<Store> for Second {
     fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.coats.rests()
+        try lay(mut ctx)
         if ctx.words.client <= ALONE { if let at = ctx.store.coats.place() { ctx.store.lights.fade(ctx.store.obstacles.fading(at, CHECKED), ctx.now()) } }
         if ctx.words.client <= WITH_CHUNKS {
             ctx.store.relights.tick(ctx.now())
