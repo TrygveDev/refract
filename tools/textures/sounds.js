@@ -27,12 +27,14 @@ const MOST = 5e6
 const ONE = 1e5
 /** The most a recording may come to for each sound that has none, whatever those are worth, so that only discs and long pieces of music and noise are left: 256 KB. */
 const SMALL = 262144
-/** The first protocol (1.9) for which they come. 1.8 has the most to download already. They take room from a server's own pack: beside one of 13.7 MB the sounds still fit on every version, and without them beside one of 14 (`has_room` in engine/textures/gathering.calx). */
+/** The first protocol (1.9) for which they come. 1.8 has the most to download already. They take 0.3 MB of the room a server's own pack has (`has_room` in engine/textures/gathering.calx). */
 const SMALL_FROM = 107
 /** Up to how much a pack is filled with what is left, discs too, so that a game that lacks little hears everything: 8 MB. Older ones have more than that without. */
 const FILLED = 8e6
 /** The first protocol whose game holds several packs of a server's, and can fetch one while its player goes on playing. The music discs that find no room come in a pack of their own there. */
 const APART = 765
+/** What comes along whatever else does, for a game that holds one pack: the newer song most players know, 1.4 MB. The other newer discs would be up to 18 MB more, before anybody is in the world. */
+const ALWAYS = ['music_disc.lava_chicken']
 /** A longer recording is fetched in parts of so many bytes, as engine/textures/sounds.calx has it. */
 const PART = 262144
 
@@ -162,6 +164,7 @@ export async function soundPacks (clients = CLIENTS) {
       return known === null || !entriesOf(games[i], known).length
     }))
     const there = choose(newest, own, lacked, worthOf, protocols[0] < SMALL_FROM ? 0 : SMALL)
+    if (protocols[0] < APART) for (const sound of ALWAYS) for (const { file } of entriesOf(newest, sound)) there.add(file)
     const heard = file => there.has(file) || own.has(newest.files.get(file).hash)
     const sounds = lacked.filter(sound => entriesOf(newest, sound).some(e => heard(e.file)))
     const later = protocols[0] < APART ? [] : lacked.filter(sound => sound.startsWith('music_disc.') && !sounds.includes(sound))
