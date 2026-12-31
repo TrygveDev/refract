@@ -7,7 +7,7 @@ import { blocks, statesOf } from './data.js'
 import { apart, atRest, missed } from './facts.js'
 import { apartBy, meanOf } from './far.js'
 import { resolve } from './files.js'
-import { opened, posts } from './match.js'
+import { OWN, opened, posts } from './match.js'
 import { FLAT, partsOfLine, PARTS } from './old.js'
 import { partsOf } from './states.js'
 import { looked } from './wanted.js'
@@ -65,6 +65,21 @@ function struckRod (states, newest) {
   return [false, true].flatMap(wet => {
     const [struck, idle] = [rod('true', wet), rod('false', wet)]
     return struck ? [{ carrier: { ...struck, to: idle.id, as: newest(struck.id), by: 'struck rod' }, bits: ICE }] : []
+  })
+}
+
+/**
+ * An open trapdoor of iron for each way a shelf can face, dry and in water. It has the form of the open one of wood that lies under a shelf, and the game leaves a click on it alone
+ * (`TrapDoorBlock.useWithoutItem`, read from 1.14.4 to 1.21.8). A shelf takes one at its front only, so the engine puts this one there while the player looks at another side
+ * (engine/steps/s777_778/aside.calx). An open one is the same whether it hangs from above or from below, so a real one from above goes as one from below.
+ */
+function lentIron (states, newest, protocol) {
+  if (protocol < OWN || states.some(s => s?.facts.class === 'ShelfBlock')) return []
+  const open = half => states.filter(s => s?.block === 'iron_trapdoor' && s.props.open === 'true' && s.props.powered === 'false' && s.props.half === half)
+  const below = open('bottom')
+  return open('top').flatMap(s => {
+    const twin = below.find(b => b.props.facing === s.props.facing && b.wet === s.wet && b.is.key === s.is.key)
+    return twin ? [{ carrier: { ...s, to: twin.id, as: newest(s.id), by: 'iron' }, bits: 'block/oak_planks', of: /^$/, same: true, aside: true }] : []
   })
 }
 
@@ -259,7 +274,10 @@ export function setAside (spare, states = [], newest = () => undefined, protocol
       empty.push({ carrier: { ...full, ...back, as: newest(full.id), by: 'snow', turns: true }, of: /^mud$/ })
     }
   }
-  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest, protocol), ...lentStalks(states, newest), ...struckRod(states, newest), ...protocol >= 755 ? lentStumps(states, newest) : [], ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }
+  const iron = lentIron(states, newest, protocol)
+  // One with a signal is spare too, and what a real one of those goes as is lent now.
+  for (const { carrier } of iron) for (const c of spare) if (c.to === carrier.id) c.to = carrier.to
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...iron, ...lentVine(states, newest, protocol), ...lentStalks(states, newest), ...struckRod(states, newest), ...protocol >= 755 ? lentStumps(states, newest) : [], ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }
 }
 
 // A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into
@@ -292,6 +310,8 @@ export const SHOWS = 0.03
 
 /** From 1.15 on the game lays the cracks on a side by where that is. Before, it goes by the dots the side has of its picture, and these have a single one, with nothing in it. */
 const DECALS = 573
+
+const boxesOf = is => is.outline.map(box => JSON.stringify({ from: box.slice(0, 3), to: box.slice(3) }))
 
 /** How much of the ground may show beside a coat, of 256 dots, over a state that has a floor drawn. */
 const STRIP = 48
@@ -377,7 +397,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
     if (!those) return null
     const [carrier, shut] = ['true', 'false'].map(open => those.find(({ props }) => props.open === open && props.facing === now.props.facing && props.waterlogged === now.props.waterlogged))
     if (protocol < DECALS) return { as: reach.get(carrier.id), carrier, shut, bits, own }
-    const cracks = real.outline.map(box => JSON.stringify({ from: box.slice(0, 3), to: box.slice(3) }))
+    const cracks = boxesOf(real)
     const key = [bits, ...cracks].join()
     if (!boxed.has(key)) boxed.set(key, cracks)
     return { as: reach.get(carrier.id), carrier, shut, bits, own, cracks: boxed.get(key) }
@@ -482,7 +502,16 @@ export function undrawn ({ left, empty }) {
   return wire && block ? [{ block, looks: block.looks.map(look => ({ look: { ...look, parts: [], bits: wire.bits }, carrier: wire.carrier, how: 'whole' })) }] : []
 }
 
-/** The empty states that lie under `coats`, and those a click makes of them, as blocks.js has what it shows: each with a look that has no parts. */
+/** What of `empty` lies under a shelf of `coats` while the player looks at another side than its front, by the look it is there for: the same for all shelves that face one way. */
+export function asides (coats, empty, protocol) {
+  const { looks = [] } = coats.find(({ block }) => block.facts.class === 'ShelfBlock')?.block ?? {}
+  return new Map(empty.filter(e => e.aside).flatMap(({ carrier, bits }) => {
+    const look = looks.find(l => l.props.facing === carrier.props.facing && l.wet === carrier.wet)
+    return look ? [[look, { as: carrier.as, carrier, bits, ...protocol >= DECALS && { cracks: boxesOf(look.is) } }]] : []
+  }))
+}
+
+/** The empty states that lie under `coats` and those a click makes of them, as blocks.js has what it shows: each with a look that has no parts. */
 export function emptied (coats) {
   const used = new Map(coats.flatMap(c => [...c.unders.values()]).filter(u => u.carrier).map(u => [u.carrier, u]))
   return [...used.values()].flatMap(({ carrier, shut, bits, floor, cracks }) => [carrier, shut].filter(Boolean).map(one => unseen(one, bits, { floor, cracks })))
