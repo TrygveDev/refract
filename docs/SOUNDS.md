@@ -9,6 +9,7 @@ See [how to run the check](dev/TESTING.md#every-sound) and [how Refract picks a 
 ## How many
 
 - **The same recordings** includes sounds your game knows by another name. If it has the recording but no number for it, Refract plays it by name.
+  Seven sounds, such as a cod's idle one, are silent in 26.4.1 itself. If you hear nothing for those either, they count here too.
 - **From the pack** counts recordings you hear from your second visit if you accept [the resource pack](../plugin/README.md#newer-sounds).
   The server gets the recordings from Mojang. The last column shows how much you download once.
   On 1.20.3 to 1.21.5, the largest music discs have their own pack. Your game downloads it while you play, and you hear them from your next visit.
@@ -17,14 +18,14 @@ See [how to run the check](dev/TESTING.md#every-sound) and [how Refract picks a 
 
 | Client | The same recordings | From the pack | Stand-in | Nothing | The pack's sounds |
 |---|---|---|---|---|---|
-| 1.8 to 1.8.9 | 452 | 1500 | 38 | 59 | 14.6 MB |
-| 1.9 to 1.9.4 | 534 | 1485 | 24 | 6 | 16.8 MB |
-| 1.10 to 1.10.2 | 551 | 1468 | 24 | 6 | 16.7 MB |
-| 1.11 to 1.11.2 | 583 | 1436 | 24 | 6 | 16.4 MB |
-| 1.12 to 1.12.2 | 612 | 1407 | 24 | 6 | 16.0 MB |
-| 1.13 to 1.13.2 | 731 | 1294 | 19 | 5 | 14.6 MB |
-| 1.14 to 1.14.4 | 866 | 1159 | 19 | 5 | 13.7 MB |
-| 1.15 to 1.15.2 | 886 | 1139 | 19 | 5 | 13.5 MB |
+| 1.8 to 1.8.9 | 459 | 1500 | 31 | 59 | 14.6 MB |
+| 1.9 to 1.9.4 | 541 | 1485 | 17 | 6 | 16.8 MB |
+| 1.10 to 1.10.2 | 558 | 1468 | 17 | 6 | 16.7 MB |
+| 1.11 to 1.11.2 | 590 | 1436 | 17 | 6 | 16.4 MB |
+| 1.12 to 1.12.2 | 619 | 1407 | 17 | 6 | 16.0 MB |
+| 1.13 to 1.13.2 | 734 | 1294 | 16 | 5 | 14.6 MB |
+| 1.14 to 1.14.4 | 869 | 1159 | 16 | 5 | 13.7 MB |
+| 1.15 to 1.15.2 | 889 | 1139 | 16 | 5 | 13.5 MB |
 | 1.16 to 1.16.5 | 1058 | 976 | 15 | 0 | 12.4 MB |
 | 1.17 to 1.17.1 | 1257 | 777 | 15 | 0 | 11.5 MB |
 | 1.18 to 1.18.2 | 1268 | 770 | 11 | 0 | 10.8 MB |
@@ -167,7 +168,7 @@ Replace `*` with the original ending. For example, `block.wood.*` with `break` b
 | `block.frogspawn` | hatch | nothing (1.9 to 1.18.2) |
 | `block.frogspawn` | break, fall, hit, place, step | `block.stone.*` (1.9 to 1.18.2) |
 | `block.frosted_ice` | break, fall, hit, place, step | `block.stone.*` (1.9 to 26.3) |
-| `block.fungus` | break, fall, hit, place | `block.stone.*` (1.9 to 1.15.2) |
+| `block.fungus` | break, place | `block.stone.*` (1.9 to 1.15.2) |
 | `block.fungus` | step | nothing (1.9 to 1.13.2) |
 | `block.gilded_blackstone` | break, fall, hit, place, step | `block.stone.*` (1.9 to 1.15.2) |
 | `block.grindstone` | use | nothing (1.9 to 1.13.2) |
@@ -337,7 +338,7 @@ Replace `*` with the original ending. For example, `block.wood.*` with `break` b
 | `entity.cat_royal` | eat | `entity.generic.*` (1.9 to 1.13.2) |
 | `entity.cat_royal` | beg_for_food | `entity.cat.ambient` (1.9 to 1.13.2) |
 | `entity.chicken_picky` | ambient, death, hurt | `entity.chicken.*` (1.9 to 1.21.11) |
-| `entity.cod` | ambient, death, hurt | `entity.silverfish.*` (1.9 to 1.12.2) |
+| `entity.cod` | death, hurt | `entity.silverfish.*` (1.9 to 1.12.2) |
 | `entity.cod` | flop | nothing (1.9 to 1.12.2) |
 | `entity.copper_golem` | death, hurt, step | `entity.irongolem.*` (1.9 to 1.12.2); `entity.iron_golem.*` (1.13 to 1.21.8) |
 | `entity.copper_golem` | item_drop, item_no_drop, no_item_get, no_item_no_get, spawn, spin | nothing (1.9 to 1.21.8) |
@@ -464,7 +465,7 @@ Replace `*` with the original ending. For example, `block.wood.*` with `break` b
 | `entity.puffer_fish` | death, hurt | `entity.silverfish.*` (1.9 to 1.12.2) |
 | `entity.ravager` | ambient, celebrate, roar, stunned | nothing (1.9 to 1.13.2) |
 | `entity.ravager` | attack, death, hurt, step | `entity.irongolem.*` (1.9 to 1.12.2); `entity.iron_golem.*` (1.13 to 1.13.2) |
-| `entity.salmon` | ambient, death, hurt | `entity.silverfish.*` (1.9 to 1.12.2) |
+| `entity.salmon` | death, hurt | `entity.silverfish.*` (1.9 to 1.12.2) |
 | `entity.salmon` | flop | nothing (1.9 to 1.12.2) |
 | `entity.skeleton` | converted_to_stray | nothing (1.9 to 1.16.5) |
 | `entity.skeleton_horse` | swim | `entity.generic.*` (1.9 to 1.12.2) |
@@ -481,7 +482,6 @@ Replace `*` with the original ending. For example, `block.wood.*` with `break` b
 | `entity.sniffer` | eat | `entity.generic.*` (1.9 to 1.19.2) |
 | `entity.sniffer` | happy, idle, scenting, searching, sniffing | `entity.cow.ambient` (1.9 to 1.9.4); `entity.polar_bear.ambient` (1.10 to 1.19.2) |
 | `entity.sniffer` | digging, digging_stop | `block.stone.hit` (1.9 to 1.16.5); `block.rooted_dirt.hit` (1.17 to 1.19.2) |
-| `entity.snow_golem` | ambient | `entity.snowman.*` (1.9 to 1.12.2) |
 | `entity.squid` | squirt | nothing (1.9 to 1.12.2) |
 | `entity.stray` | ambient, death, hurt, step | `entity.skeleton.*` (1.9 to 1.9.4) |
 | `entity.strider` | ambient, death, hurt, step | `entity.sheep.*` (1.9 to 1.15.2) |
@@ -493,7 +493,7 @@ Replace `*` with the original ending. For example, `block.wood.*` with `break` b
 | `entity.tadpole` | death, hurt | `entity.silverfish.*` (1.9 to 1.12.2); `entity.cod.*` (1.13 to 1.18.2) |
 | `entity.tadpole` | flop | nothing (1.9 to 1.12.2) |
 | `entity.tadpole` | grow_up | nothing (1.9 to 1.18.2) |
-| `entity.tropical_fish` | ambient, death, hurt | `entity.silverfish.*` (1.9 to 1.12.2) |
+| `entity.tropical_fish` | death, hurt | `entity.silverfish.*` (1.9 to 1.12.2) |
 | `entity.tropical_fish` | flop | nothing (1.9 to 1.12.2) |
 | `entity.turtle` | ambient_land, egg_break, egg_crack, egg_hatch, lay_egg, shamble, shamble_baby | nothing (1.9 to 1.12.2) |
 | `entity.turtle` | death, hurt | `entity.squid.*` (1.9 to 1.12.2) |
@@ -589,7 +589,6 @@ Replace `*` with the original ending. For example, `block.wood.*` with `break` b
 | `item.wolf_armor` | break | `block.stone.*` (1.9 to 1.20.4) |
 | `item.wolf_armor` | crack, damage, repair | nothing (1.9 to 1.20.4) |
 | `music` | under_water | `music.game` (1.9 to 1.12.2) |
-| `music.nether` | warped_forest | `music.game` (1.9 to 1.15.2) |
 | `music.overworld` | deep_dark, swamp | `music.game` (1.9 to 1.18.2) |
 | `music.overworld` | desert, dripstone_caves, flower_forest, lush_caves, meadow, snowy_slopes, sulfur_caves | `music.game` (1.9 to 1.17.1) |
 | `music.overworld` | cherry_grove | `music.game` (1.9 to 1.17.1); `music.overworld.meadow` (1.18 to 1.19.3) |

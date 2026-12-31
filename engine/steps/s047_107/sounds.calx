@@ -1,5 +1,5 @@
 /// Protocol 107 registry order, paired with 1.8 sound keys or audible substitutes. Where 1.8 has the recordings a newer sound plays, that is its key
-/// (`tools/registries/sounds-1.8.txt`, which `tests/harness/bin/sounds.js` holds this against). An empty one is silence: thorns made no noise on 1.8.
+/// (`tools/registries/sounds-1.8.txt`, which `tests/harness/bin/sounds.js` holds this against). An empty one is silence: thorns made no noise on 1.8, and a snow golem that stands about makes none on any version.
 /// Source identifiers from PrismarineJS minecraft-data pc/1.9.4/sounds.json (MIT),
 /// excluding item.elytra.flying as confirmed against the 1.9 registration order.
 module steps.s047_107.sounds
@@ -351,7 +351,7 @@ const SOUNDS: [(str, str); 443] = [
     ("entity.small_slime.jump", "mob.slime.small"),
     ("entity.small_slime.squish", "mob.slime.small"),
     ("entity.snowball.throw", "random.bow"),
-    ("entity.snowman.ambient", "step.snow"),
+    ("entity.snowman.ambient", ""),
     ("entity.snowman.death", "dig.snow"),
     ("entity.snowman.hurt", "step.snow"),
     ("entity.snowman.shoot", "random.bow"),
