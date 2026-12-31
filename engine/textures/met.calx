@@ -1,0 +1,143 @@
+/// Who has met one of the largest music discs on a game that holds one pack (`textures.sounds`), and what came of the larger pack there.
+///
+/// Whoever hears the stand-in for such a disc, or for another sound that only the larger pack has, is written down, and is offered that pack from the next visit on. As it is offered, that is written
+/// down too, and it counts as taken only once the game says that it has it. So who says no, whose download fails, whose game ends or who leaves before it is there has the usual pack from the
+/// next visit on, also if they had the larger one before. Nobody is asked again before a Refract with other discs.
+/// If that can't be written, there are no larger packs until the server starts again (`textures.gathering`).
+///
+/// That goes for all larger packs together, whichever game a player comes with and whatever the server's own pack is. Otherwise one with two games would be asked again and again: each no
+/// would make room for the other.
+///
+/// The players are in 256 files, by the last byte of their UUID, so that a connection has little to read as it begins (`plugin/larger.calx`). Each has room for `MOST` of them,
+/// about 10,000 in all. One more takes the place of the one who was written down first. They hear the stand-in once more, and are in it again.
+module textures.met
+
+import gen.sounds.{LARGER_MARK}
+import std.bytes.{hex}
+import wire.{Uuid, Writer}
+
+/// How many players a file has at most.
+const MOST: usize = 40
+/// What one takes: a UUID, how far they are, and the mark of the discs they were offered.
+const ONE: usize = 25
+const MARK: usize = 8
+/// No file is larger than this. One that is isn't Refract's any more, and begins again.
+pub const LARGEST: u64 = 1000
+
+// How far a player is. One who has only met a disc has 0.
+/// Offered it, and nobody has heard yet that their game has it.
+const OFFERED: u8 = 1
+const HAS: u8 = 2
+
+/// What a connection has to say about it.
+pub enum Larger {
+    /// The client would play a sound with the larger pack that it doesn't have.
+    Met
+    /// It is offered one.
+    Offered
+    /// It has it.
+    Loaded
+}
+
+/// The name of the file a player is in. The first bytes are the same for all whose UUIDs a proxy makes out of numbers.
+pub fn file_of(player: Uuid) -> String {
+    return hex([u8.wrap(player.least)])
+}
+
+// The players in `file`. What isn't as long as so many of them was cut short, and its end is nobody's.
+fn whole(file: List<u8>) -> List<u8> {
+    return file[..(file.len() / ONE).min(MOST) * ONE].copy()
+}
+
+// Where `player` is in `file`.
+fn place_in(file: List<u8>, player: Uuid) -> usize? {
+    var w = Writer.new()
+    w.uuid(player)
+    let wanted = w.into_bytes()
+    for at in 0usize..file.len() / ONE {
+        if file[at * ONE..at * ONE + 16] == wanted[..] { return some(at * ONE) }
+    }
+    return none
+}
+
+/// Whether `player` is to be offered the larger pack, by what `file` says, or none if they haven't met any of the discs.
+pub fn takes(file: List<u8>, player: Uuid, mark: String = LARGER_MARK) -> bool? {
+    let known = whole(file)
+    let at = place_in(known, player) else return none
+    return some(known[at + 16] != OFFERED or known[at + 17..at + ONE] != mark.to_bytes()[..MARK])
+}
+
+/// `file` after what `player`'s connection said, or none if that changes nothing.
+pub fn after(file: List<u8>, player: Uuid, news: Larger, mark: String = LARGER_MARK) -> List<u8>? {
+    var out = whole(file)
+    let found = place_in(out, player)
+    let at = found ?? {
+        if out.len() == MOST * ONE { out = out[ONE..].copy() }
+        var w = Writer.new()
+        w.uuid(player)
+        out.extend(w.into_bytes())
+        for _ in 16usize..ONE { out.push(0) }
+        out.len() - ONE
+    }
+    let its = mark.to_bytes()
+    let same = out[at + 17..at + ONE] == its[..MARK]
+    let now = match news {
+        Met => out[at + 16],
+        Offered => OFFERED,
+        Loaded => HAS,
+    }
+    let meets = if let Larger.Met = news { true } else { false }
+    if found != none and (meets or (same and now == out[at + 16])) { return none }
+    out[at + 16] = now
+    if not meets { for i in 0usize..MARK { out[at + 17 + i] = its[i] } }
+    return some(out)
+}
+
+fn someone(n: i64) -> Uuid { return Uuid { most: 5, least: n } }
+
+@test
+fn who_has_met_a_disc_is_offered_the_larger_pack_until_it_goes_wrong() {
+    let (today, later) = (String("0011223344"), String("ff11223344"))
+    let me = someone(7)
+    assert(takes([], me, today) == none)
+    var file = after([], me, Larger.Met, today)!
+    assert(takes(file, me, today) == some(true) and takes(file, someone(8), today) == none)
+    assert(after(file, me, Larger.Met, today) == none)
+    // It is offered, and nobody hears more of it: they said no, it failed, or they left.
+    file = after(file, me, Larger.Offered, today)!
+    assert(takes(file, me, today) == some(false) and after(file, me, Larger.Met, today) == none and after(file, me, Larger.Offered, today) == none)
+    // A Refract with other discs asks once more, and this time the game has it, also at every visit after that.
+    assert(takes(file, me, later) == some(true))
+    file = after(file, me, Larger.Offered, later)!
+    assert(takes(file, me, later) == some(false))
+    file = after(file, me, Larger.Loaded, later)!
+    for _ in 0..3 {
+        assert(takes(file, me, later) == some(true) and after(file, me, Larger.Loaded, later) == none)
+        file = after(file, me, Larger.Offered, later)!
+        file = after(file, me, Larger.Loaded, later)!
+    }
+    // Their game has lost it, and it goes wrong again.
+    file = after(file, me, Larger.Offered, later)!
+    assert(takes(file, me, later) == some(false) and after(file, me, Larger.Met, later) == none and file.len() == ONE)
+}
+
+@test
+fn a_file_of_players_has_an_end() {
+    var file = List<u8>()
+    for n in 0i64..100 {
+        file = after(file, someone(n), Larger.Met)!
+        file = after(file, someone(n), Larger.Offered)!
+    }
+    assert(u64(file.len()) == LARGEST and takes(file, someone(59)) == none and takes(file, someone(60)) == some(false) and takes(file, someone(99)) == some(false))
+    // One that was cut short costs only the player at its end.
+    let short = file[..file.len() - 5].copy()
+    assert(takes(short, someone(99)) == none and takes(short, someone(98)) == some(false))
+    let mended = after(short, someone(3), Larger.Met)!
+    assert(u64(mended.len()) == LARGEST and takes(mended, someone(3)) == some(true) and takes(mended, someone(98)) == some(false))
+    // And of one that is longer than any, only as many count as there can be.
+    var long = file.copy()
+    long.extend(file)
+    assert(takes(long, someone(60)) == some(false) and u64(after(long, someone(3), Larger.Met)!.len()) == LARGEST)
+    // A proxy's players differ only at the end.
+    assert(file_of(someone(258)) == "02" and file_of(someone(-1)) == "ff")
+}

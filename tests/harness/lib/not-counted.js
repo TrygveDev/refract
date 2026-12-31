@@ -139,7 +139,7 @@ export function listOf (all) {
     '**What still counts as missing?** Anything we could fix, even if it is hard, too costly, a deliberate choice or still untried. If in doubt, we count it as missing.', '',
     '- A solid block you can walk through, a block that stops you when it should not. Other blocks could fix that part even if the shape still differs.',
     '- One that breaks too soon, if another block is as near and takes about as long to dig as the real one.',
-    '- Missing music discs. Adding them would make it take longer to join.', '',
+    '- Long music and the hum of the Nether, which we leave out of the pack through 1.19.4. Adding them would make it take longer to join.', '',
     ...PROTOCOLS[0] < SINCE ? [`We check versions from newest to oldest. We still count everything before ${oldest}${displays.length ? ', but for [displays](#displays)' : ''}.`, ''] : [],
     line(['Version', 'Blocks not counted', 'Blocks counted by a part', 'Items not counted', 'Items counted by a part', 'Windows counted by a part']), '|---|---:|---:|---:|---:|---:|',
     ...counts.map(({ ids, cells }) => line([versions(ids), ...cells])), '',

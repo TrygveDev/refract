@@ -28,6 +28,7 @@ import settings.{Settings}
 import state.{Bound, Dir, Side, State}
 import textures.joined.{Joined}
 import textures.looks.{How, Mob}
+import textures.met.{Larger}
 import types.column.{Column}
 import wire.{Position, Reader, Writer}
 
@@ -73,6 +74,8 @@ pub enum Effect {
     Sounding(bool, bool)
     /// Have the host see to it that the client gets the largest music discs (`Ctx.want_discs`).
     WantDiscs(bool)
+    /// Have the host remember what came of the larger pack (`Ctx.larger`).
+    Larger(Larger)
     /// Close the connection, with a reason.
     Close(String)
     /// Have the host send the client the block at a position of the server's world.
@@ -81,6 +84,7 @@ pub enum Effect {
     Hears { start: usize, end: usize }
     /// The dig that begins at a position breaks the block there, of this state (`Ctx.breaks`).
     Breaks(Position, i32)
+    Unwaxes(Position)
     /// Have the host say what it remembers about the player (`Ctx.recall`).
     Recall
     /// Have the host remember this about the player (`Ctx.remember`).

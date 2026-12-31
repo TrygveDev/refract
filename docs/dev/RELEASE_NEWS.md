@@ -9,8 +9,10 @@ Check each claim against the release notes or [compatibility report](../COMPATIB
 Record later changes here when the pull request title alone would miss something important.
 Before the next release, move those details into its release files. Remove each line once you have covered it.
 
+- On 1.9 to 1.13.2 with the pack, a brush and a warped fungus on a stick show how many uses they have left to within one pixel on the bar.
 - On 1.17 to 1.21.8 with the pack, the middle of a tall icicle is as thick to aim at and bump into as it looks, and fewer clicks go past the thin piece above the tip of one that hangs.
 - On 1.9 to 1.13.2 with the pack, the durability bar of copper and netherite armor is now within one pixel of the right length.
+- On 1.13 to 1.13.2 with the pack, you can now aim under the leaves of both kinds of azalea.
 - On 1.13 to 1.13.2 with the pack, you can aim at the ceiling of a vine on all four walls and reach under a straight chorus branch.
 - On 1.9 to 1.13.2 with the pack, you stand two pixels down in mud and can aim at its full height.
 - On 1.13 to 1.13.2 with the pack, you can see whether a lectern has a book on it.
@@ -20,6 +22,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.9 to 1.13.2 with the pack, you can aim at carrots, potatoes and nether wart at their full height as they grow.** A click near the top could hit the block behind them.
 - **On 1.16 to 1.19.3, floating text from plugins has its own size with the pack, with its own box and its shadow.** It used to look like a name tag, however large the plugin made it. On 1.19.3 and older, floating text also stands a pixel lower, as on 26.4.
 - **On 1.14 to 1.19.3, blocks that a plugin or a map puts up as displays are as large as they should be, with the pack.** They used to be five eighths of that. Newer blocks look like themselves there now too, such as resin bricks. Those players download 0.3 to 0.4 MB more.
+- **On 1.19.3 and older, blocks, items and texts that a plugin puts beside, behind or low on a mob or a player are where they belong, and go along with them.** They used to be over the middle, up to a third of a block too high or too low, and more than eight on one mob were small and spun. On 1.8 a text over somebody was one line inside their head.
 - **On 1.9 to 1.19.3, players are no longer thrown out when a plugin takes away more than 64 moving blocks, items or texts at once.** That could happen on 0.5.0 too.
   *For whoever makes the release:* then take the two sentences about 0.5.0 and the next release out of "Keep Refract running" in `plugin/README.md`.
 - **Many turning blocks and items from plugins cost the server far less with players on 1.9 to 1.12.2.** With 200 of them and 20 players, the longest ticks went from 56 to 24 ms on 1.9.4.
@@ -28,6 +31,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.9 to 1.19.3, floating text over a player or a mob no longer comes back with its old words** when it changed while it was too far away to see. A text that changed while it was on its way somewhere could keep its old words too.
 - **On 1.8 to 1.12.2, cod, salmon and tropical fish are silent while they swim, as they are today.** You used to hear a silverfish. On 1.8 a snow golem no longer sounds like steps in the snow while it stands still.
 - **Lava Chicken plays its own song on 1.8 to 1.20.2** with the pack. It used to play disc 13 there. Those players download 1.4 MB more, and each their whole pack once more, as the sounds are in it. On 1.8 to 1.9.2 the song goes on for up to a second after the disc is taken out.
+- **The largest music discs play their own songs on 1.8 to 1.20.2 too**, with the pack. The first one you hear is still an old disc. The next time you join you download a larger pack once, 22 to 42 MB, and hear all of them. Who never hears one notices nothing.
 - **You hear more of what is around you, with the pack.** Bubble columns fizz up to 1.12.2, campfires crackle from 1.9 to 1.13.2 and candles from 1.9 to 1.16.5. Bees hum up to 1.14.4, and sound angry when they are. Your bubbles of air pop up to 1.21.1, and you hear the wind on a happy ghast up to 1.21.5 and the water on a nautilus up to 1.21.10. An illusioner is heard when its mirror images scatter, up to 1.11.2. On 1.8 the pack is 2.2 MB larger for it.
 - **A server's own pack can be 12 MB**, down from 13, for every version through 1.20.2 to hear newer sounds. The log says which don't.
 - **On 1.14 to 1.16.5, only one spyglass and one bucket of powder snow go in a slot, with the pack**, as it should be. They seemed to stack until the server took them apart again.
@@ -42,7 +46,9 @@ Before the next release, move those details into its release files. Remove each 
 - **In online mode, players on 1.19.2 and older can chat while everyone else still signs**, with `unsigned-chat-for-older-versions=true` in `calcite.properties`. Until now secure chat had to be off for everybody.
   *For whoever makes the release:* only say this once Calcite is out with that setting ([Calcite #2710](https://github.com/ellipog/calcite/pull/2710)), and name the version.
   Then turn the two ways around in "Chat on a server in online mode" in `plugin/README.md` and in the log (`plugin/unsigned.calx`): `enforce-secure-profile=false` comes first there as long as no released Calcite has the setting.
+- **On 1.8 to 1.16.5, taking wax off copper with an axe sounds and looks like that.** It used to be the same as scraping, except on copper that had turned all green.
 - **On 1.17 to 1.19.3, you can click and bump into a sulfur spike where it is, with the pack.** The outline was thinner than the spike.
+- **On 1.9 to 26.2, a block your game doesn't know is heard and moves your arm even when your machine or line stutters in the middle of the click.** That was seldom, and only with something in the other hand. The block was put down all the same.
 - **On 1.13 to 1.16.5, no piece of an icicle stays in the air when you dig what it hung on, with the pack.** It could stay there until you came back to the place, on 0.5.0 too.
 
 ### Out with 0.5.0, but not in its texts
