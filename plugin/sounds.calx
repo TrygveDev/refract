@@ -11,6 +11,7 @@ import joined
 import clouds
 import discs
 import kept.{keep_as, kept_as}
+import larger
 import refract.settings.{Settings}
 import refract.steps.s777_778.packs.{setting_for}
 import refract.textures.gathering
@@ -169,6 +170,13 @@ pub fn watch(g: GlobalCtx) ! AbiError {
     gathering.look(mut s, try g.server_tick())
 }
 
+/// `joins` are packs that are about to be joined with the textures, which needs room.
+pub fn before(g: GlobalCtx, joins: List<joined.Made>) ! AbiError {
+    if joins.is_empty() or not wanted_by(joined.settings_of(g)) or not (try able(g)) { return }
+    var s = Server { g: g }
+    for one in joins { gathering.hears_of(mut s, one.url, one.theirs) }
+}
+
 /// The packs `made` out of the server's own and Refract's textures are served now: the same with the newer sounds in them come next.
 pub fn behind(g: GlobalCtx, made: List<joined.Made>) ! AbiError {
     if made.is_empty() or not wanted_by(joined.settings_of(g)) or not (try able(g)) { return }
@@ -181,13 +189,17 @@ pub fn find(net: NetCtx, connection: Connection, protocol: i32, settings: mut Se
     if not wanted_by(settings) or not offered(settings, protocol) or newer_for(protocol) == none { return }
     let pack = pack_for(protocol) else return
     let name = name_for(pack.protocols[0])
-    if settings.joined.any(|j| j.sounds) { return }
+    if settings.joined.any(|j| j.sounds) {
+        larger.find(net, connection, protocol, mut settings)
+        return
+    }
     if let ok(url) = net.resource_pack_url(connection, name) {
         let ok(all) = packs(RegionCtx { token: net.token }) else return
         for p in all {
             if p.name == name { settings.sounds = some(Served { url: url.copy(), sha1: p.sha1.copy() }) }
         }
         discs.find(net, connection, protocol, mut settings)
+        larger.find(net, connection, protocol, mut settings)
         if not discs.is_missing(net, protocol) { return }
     }
     var w = Writer.new()
@@ -208,6 +220,21 @@ pub fn asked(g: GlobalCtx) ! AbiError {
     let now = try g.server_tick()
     // A game that holds one pack gets the server's own, so one with only Refract's things in it would be made for nobody.
     if joined_too or (gathering.holds_one(protocol) and owners.is_there(g)) { gathering.want_again(mut s, protocol, now) } else { gathering.want(mut s, protocol, now) }
+}
+
+/// What came of a client's larger pack, or that it would play more with one: then that is made, unless there is one.
+pub fn met(g: GlobalCtx) ! AbiError {
+    var s = Server { g: g }
+    let news = match larger.heard(g) {
+        ok(it) => it,
+        err(e) => {
+            gathering.without_larger(mut s)
+            fail e
+        },
+    }
+    let (protocol, alone) = news else return
+    if not (try able(g)) { return }
+    gathering.want_larger(mut s, protocol, alone, try g.server_tick())
 }
 
 @test
