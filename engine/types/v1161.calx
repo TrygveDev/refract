@@ -363,7 +363,7 @@ pub fn sections_burning(ids: Ids, r: mut Reader, w: mut Writer, first: i32, last
     try check_from_116(ids)
     var fires = List<Burning>()
     var section = -1
-    let spanning = ids.to == 578
+    let older = ids.to == 578
     let direct_bits = bits_for(ids.maps.value.states.dst_len)
     while r.left() > 0usize {
         section += 1
@@ -397,16 +397,15 @@ pub fn sections_burning(ids: Ids, r: mut Reader, w: mut Writer, first: i32, last
                 r.seek(start)
             }
             // Where `bits` divides 64 no entry can span, and the two packings are the same.
-            if spanning and 64u8 % bits != 0u8 {
+            if older and 64u8 % bits != 0u8 {
                 let longs = try r.count(4096usize)
+                var spanning = Spanning.of(bits)
+                let filled = try spanning.longs(longs, 4096usize)
                 w.varint(i32(bits) * 64)
-                var words = List<i64>()
-                for _ in 0usize..longs {
-                    words.push(try r.i64())
+                for _ in 0usize..filled {
+                    if let long = spanning.add(try r.i64()) { w.i64(long) }
                 }
-                for word in try made_spanning(words, bits, 4096usize) {
-                    w.i64(word)
-                }
+                try r.skip((longs - filled) * 8usize)
                 continue
             }
             let longs = try r.count(4096usize)
@@ -430,7 +429,7 @@ pub fn sections_burning(ids: Ids, r: mut Reader, w: mut Writer, first: i32, last
         if let found = burning.take() {
             fires.push(found)
         }
-        if spanning {
+        if older {
             pack_spanning(mut w, mapped, direct_bits)
         } else {
             pack(mut w, mapped, direct_bits)
@@ -493,30 +492,54 @@ pub fn spanning_longs(entries: List<i32>, bits: u8) -> List<i64> {
     return words
 }
 
-/// The first `n` entries of `bits` bits in `words`, none split across two longs, packed spanning (`spanning_longs`). `bits` doesn't divide
-/// 64, and `n` entries fill the last long. The entries of a long lie next to each other in both, so they move together.
-fn made_spanning(words: List<i64>, bits: u8, n: usize) -> List<i64> ! Error {
-    let per = 64usize / usize(bits)
-    if words.len() * per < n {
-        fail "{words.len()} longs of {bits} bits can't hold {n} entries"
+/// Packs longs whose entries aren't split across two of them as 1.15.2 does (`spanning_longs`). The entries of a long lie next to each other
+/// in both, so they move together. For a number of bits that doesn't divide 64, and a number of entries that fills the last long.
+struct Spanning {
+    per: usize
+    /// How many bits of a long are entries, and which.
+    filled: u64
+    mask: u64
+    /// The long that isn't full yet, and how many of its bits are there.
+    next: u64
+    there: u64
+}
+
+impl Spanning {
+    fn of(bits: u8) -> Spanning {
+        let per = 64usize / usize(bits)
+        let filled = u64(per * usize(bits))
+        return Spanning { per: per, filled: filled, mask: (1u64 << filled) - 1, next: 0, there: 0 }
     }
-    let longs = n * usize(bits) / 64usize
-    var out = List<i64>()
-    out.reserve(longs)
-    // How many bits of a long are entries, and how many of `long` are there.
-    let filled = u64(per * usize(bits))
-    let mask = (1u64 << filled) - 1
-    var (long, there) = (0u64, 0u64)
-    for word in words {
-        let entries = u64.wrap(word) & mask
-        long = long | (entries << there)
-        there += filled
-        if there >= 64 {
-            out.push(i64.wrap(long))
-            if out.len() == longs { break }
-            there -= 64
-            long = entries >> (filled - there)
+
+    /// How many of `there` longs hold `n` entries.
+    fn longs(self, there: usize, n: usize) -> usize ! Error {
+        if there * self.per < n {
+            fail "{there} longs with {self.per} entries each can't hold {n}"
         }
+        return (n + self.per - 1usize) / self.per
+    }
+
+    /// Adds the entries of `word`, and gives a long that is full with them.
+    fn add(mut self, word: i64) -> i64? {
+        let entries = u64.wrap(word) & self.mask
+        let full = self.next | (entries << self.there)
+        self.there += self.filled
+        if self.there < 64 {
+            self.next = full
+            return none
+        }
+        self.there -= 64
+        self.next = entries >> (self.filled - self.there)
+        return some(i64.wrap(full))
+    }
+}
+
+/// The first `n` entries of `bits` bits in `words`, packed as `Spanning` does.
+fn made_spanning(words: List<i64>, bits: u8, n: usize) -> List<i64> ! Error {
+    var spanning = Spanning.of(bits)
+    var out = List<i64>()
+    for word in words[..try spanning.longs(words.len(), n)] {
+        if let long = spanning.add(word) { out.push(long) }
     }
     return out
 }
