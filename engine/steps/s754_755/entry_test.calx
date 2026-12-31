@@ -1068,6 +1068,45 @@ fn who_lands_after_a_fall_sees_the_land_there_drawn_again() {
 }
 
 @test
+fn a_shift_moves_sounds_explosions_and_the_servers_answer_to_a_boat() {
+    var t = whole_height()
+    let chunk = tall_chunk(24, [1], 70, [])
+    _ = down(mut t, "map_chunk", chunk.copy())
+    assert(goes(mut t, 23.5).1)
+    var out = Output.new()
+    _ = t.clientbound(id_of(755, Bound.Clientbound, "map_chunk"), from_hex(chunk), mut out)
+    assert(sent(out, false).contains("{sb("custom_payload")}:{s("refract:height")}"))
+    // y 64 becomes 128. Sound is in eighths of a block and the explosion uses floats.
+    let ends = "000000403f8000003f800000"
+    assert(down(mut t, "sound_effect", "{v(399)}000000004000000200{ends}") == ["{cb("sound_effect")}:{v(297)}000000004000000400{ends}"])
+    let push = "00".repeat(12)
+    assert(down(mut t, "explosion", "0000000042800000000000004080000000{push}") == ["{cb("explosion")}:0000000043000000000000004080000000000000{push}"])
+    assert(down(mut t, "vehicle_move", "{place(1.0, 64.0, 2.0)}{TURN}") == ["{cb("vehicle_move")}:{place(1.0, 128.0, 2.0)}{TURN}"])
+}
+
+@test
+fn a_sign_edited_through_a_teleport_stays_where_it_was_opened() {
+    var t = whole_height()
+    let sign = block_at(1, 41, 2)
+    assert(down(mut t, "open_sign_entity", sign.copy()) == ["{cb("open_sign_entity")}:{sign}"])
+    _ = down(mut t, "position", "{place(1.5, -20.0, 1.5)}{TURN}000200")
+    assert(up(mut t, "teleport_confirm", "02") == ["{sb("teleport_confirm")}:02"])
+    let text = "{s("one")}000000"
+    assert(up(mut t, "update_sign", "{sign}{text}") == ["{sb("update_sign")}:{sign}{text}"])
+    assert(up(mut t, "update_sign", "{sign}{text}") == ["{sb("update_sign")}:{block_at(1, -23, 2)}{text}"])
+}
+
+@test
+fn the_window_does_not_wait_forever_for_a_missing_chunk() {
+    var t = whole_height()
+    _ = down(mut t, "map_chunk", tall_chunk(24, [1], 70, []))
+    assert(goes(mut t, 23.5).1)
+    let time = "00".repeat(16)
+    for _ in 0..5 { assert(down(mut t, "update_time", time.copy()).len() == 1) }
+    assert(down(mut t, "update_time", time).contains("{cb("position")}:{place(0.0, 64.0, 0.0)}{TURN}1f{OWN}"))
+}
+
+@test
 fn a_block_that_changes_while_the_window_waits_is_in_both() {
     var t = whole_height()
     let chunk = tall_chunk(24, [1, 1, 1, 1, 1], 70, [])
@@ -1078,9 +1117,14 @@ fn a_block_that_changes_while_the_window_waits_is_in_both() {
     assert(down(mut t, "map_chunk", chunk.copy()) == [])
     assert(down(mut t, "block_change", "{block_at(1, 7, 2)}{v(1)}") == ["{cb("block_change")}:{block_at(1, 7, 2)}{v(1)}"])
     assert(down(mut t, "block_change", "{block_at(17, 7, 2)}{v(1)}") == ["{cb("block_change")}:{block_at(17, 7, 2)}{v(1)}"])
+    let record = v((1 << 12) | 0x127)
+    assert(down(mut t, "multi_block_change", "00000000000000000001{record}") == ["{cb("multi_block_change")}:00000000000000000001{record}"])
+    let chest = "{block_at(0, 7, 0)}02{block_entity(7)}"
+    assert(down(mut t, "tile_entity_data", chest.copy()) == ["{cb("tile_entity_data")}:{chest}"])
     let went = down(mut t, "map_chunk", "0000000100000000{chunk[16..chunk.len()]}")
-    // Behind the two that go.
-    assert(went.len() == 6 and went[3] == "{cb("block_change")}:{block_at(1, 71, 2)}{v(1)}", "{went.len()}")
+    assert(went.len() == 8 and went[3] == "{cb("block_change")}:{block_at(1, 71, 2)}{v(1)}", "{went.len()}")
+    assert(went[4] == "{cb("multi_block_change")}:00000000000000040001{record}")
+    assert(went[5] == "{cb("tile_entity_data")}:{block_at(0, 71, 0)}02{block_entity(71)}")
 }
 
 @test
