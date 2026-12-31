@@ -10,7 +10,7 @@ import { FLAT, joined, oldCarriers, partsOfLine, readLine, said as told, toldOf,
 import { SHADERS, UNSHADED } from './shaders.js'
 import { applies, drawer, drawings, halved, holed, locks, still, texture } from './states.js'
 import { COLORS, tintOf } from './tint.js'
-import { setAside } from './under.js'
+import { lentMet, setAside } from './under.js'
 import { asUnseen } from './unseen.js'
 import { fromAfar, inOrder, wanted } from './wanted.js'
 
@@ -50,7 +50,7 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
     if (toldOf(b.name, protocol) || asUnseen(b, now) || b.looks.every(l => right(b, l))) b.why = 'same'
     else if (!b.why && b.looks.some(l => !reads(newest.jar, l, protocol))) b.why = 'unread'
   }
-  const { spare: rest, empty } = coats ? setAside(usable, states, id => up[id], protocol) : { spare: usable, empty: [] }
+  const { spare: rest, empty } = coats ? setAside(usable, states, id => up[id], protocol) : { spare: usable, empty: lentMet(states, id => up[id], protocol) }
   const clicks = keptForClicks(rest, missing, protocol)
   const lend = rest.filter(c => !strays(c.facts, protocol) && !clicks.some(({ carrier }) => carrier === c))
   // The upper half of a small pitcher crop is nothing, and goes as air. Any other block would have a frame around it, with nothing in it.
@@ -149,7 +149,7 @@ export function dressBlocks (files, shown) {
   const own = new Map()
   for (const { block, looks } of shown) {
     for (const { look, carrier, how } of looks) {
-      const parts = look.parts.length ? look.parts : [{ model: nothing(files, look.bits, look.floor, look.cracks) }]
+      const parts = look.parts.length ? look.parts : [{ model: nothing(files, look.bits, look.floor, look.cracks), ...look.turn }]
       const color = look.shape.tinted && tintOf(block.name, block.facts)
       const colored = color && !carrier.facts.tinted && color
       const bleached = look.shape.tinted && !color && carrier.facts.tinted
@@ -321,7 +321,7 @@ function nothing (files, bits, floor, cracks) {
   const clear = cracks && 'block/oak_sapling'
   for (const t of [bits, floor, clear]) if (t) files.texture(t)
   const flat = (from, to, side, texture) => [{ from, to, faces: { [side]: { texture } } }]
-  const elements = cracks ? cracks.map(b => ({ ...JSON.parse(b), faces: Object.fromEntries(['down', 'up', 'north', 'south', 'west', 'east'].map(side => [side, NO_DOT])) })) : floor ? flat([0, 0, 0], [16, 0, 16], 'up', '#floor') : files.protocol < FLAT ? flat([8, 8, 8], [8, 8, 8], 'down', '#particle') : []
+  const elements = cracks ? cracks.map(b => JSON.parse(b)).map(({ faces = ['down', 'up', 'north', 'south', 'west', 'east'], ...box }) => ({ ...box, faces: Object.fromEntries(faces.map(side => [side, NO_DOT])) })) : floor ? flat([0, 0, 0], [16, 0, 16], 'up', '#floor') : files.protocol < FLAT ? flat([8, 8, 8], [8, 8, 8], 'down', '#particle') : []
   files.put(`assets/refract/models/${name}.json`, text({ ...bits && { textures: { particle: bits, ...floor && { floor }, ...clear && { clear } } }, elements }))
   return `refract:${name}`
 }

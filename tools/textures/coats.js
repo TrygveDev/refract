@@ -424,7 +424,7 @@ export function coated ({ newest, client, left, under: now, at, code = () => nul
   const drawn = ([parts, theirs]) => theirs ? seen(newest, theirs) : parts && seen(client, parts)
   const out = []
   const not = []
-  for (const { block } of left) {
+  for (const { block, close } of left) {
     const bare = []
     const shows = []
     const unders = new Map()
@@ -493,7 +493,7 @@ export function coated ({ newest, client, left, under: now, at, code = () => nul
     if (!why && many(shows) > many(block.looks) / 2) why = 'shows'
     if (!why && bare.length === block.looks.length) why = 'cube'
     if (why) not.push({ block, why })
-    else out.push({ block, bare, some: shows.length > 0, unders, overs, leaning, fills, pots })
+    else out.push({ block, bare, some: shows.length > 0, unders, overs, leaning, fills, pots, ...close && { close } })
   }
   return { coats: out, not }
 }

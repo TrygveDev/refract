@@ -113,6 +113,27 @@ function lentAlone (states, newest, protocol) {
 }
 
 /**
+ * Blocks players meet that lend every one of their states to a newer block with the very same body, in the games `from` to `until`: `block` is drawn as nothing and lies under `of`, the way it lies. Near the player a real one has a coat of its
+ * own over that. Farther off, and where there is no room for more coats, it goes as `like`, the same way, which has to look much like it from there. `like` is another block of the client's own, and stays what it is.
+ *
+ * One line here is all a block takes. It is only for what is better off so: a real one that the player puts down can't be seen until the server has answered, and one they break is there that much longer.
+ */
+const MET = [
+  // The crystal is a cluster of amethyst in all but its picture and a step of light. A large bud is two pixels lower, and lacks the pink tips.
+  { of: /^ice_crystal$/, block: 'amethyst_cluster', like: 'large_amethyst_bud', bits: 'block/amethyst_cluster', from: 755, until: 777 }
+]
+const agree = (props, others) => Object.entries(props).every(([key, v]) => others[key] === undefined || others[key] === v)
+export function lentMet (states, newest, protocol) {
+  return MET.filter(({ from, until }) => protocol >= from && protocol <= until).flatMap(({ of, block, like, bits }) => {
+    const twins = states.filter(s => s?.block === like)
+    return states.filter(s => s?.block === block).flatMap(own => {
+      const twin = twins.find(s => agree(s.props, own.props))
+      return twin ? [{ carrier: { ...own, to: twin.id, as: newest(own.id), by: 'met' }, bits, of, each: true, close: true }] : []
+    })
+  })
+}
+
+/**
  * An anvil that is about to break, for a grindstone, which goes as an anvil that lies the same way and which the player can walk into, aim at and click as before. An anvil that is turned half round has the same body
  * and nearly the same looks, so of the four ways one is lent for each of the two it can lie in. A real one of those goes as the one turned round, and has a coat of its own.
  */
@@ -195,13 +216,13 @@ export function lain (jar, facts, protocol) {
 
 /** The real blocks of which one that stands alone is lent, each with that state and no other, as `left` of blocks.js has those that need a coat. `empty` is what `setAside` gave. */
 export function owners (empty, jar, facts) {
-  return empty.filter(isAlone).map(({ carrier, whole }) => {
+  return empty.filter(isAlone).map(({ carrier, whole, close }) => {
     const block = looked(jar, blocks.get(carrier.block), facts, idle)
     if (whole) return { block }
     // Those that come down to the same state are all drawn as the first.
     const states = realsOf(carrier)
     const [first] = states.map(state => block.looks.find(l => l.states.includes(state)))
-    return { block: { ...block, looks: [{ ...first, states }] } }
+    return { block: { ...block, looks: [{ ...first, states }] }, ...close && { close } }
   })
 }
 
@@ -223,7 +244,7 @@ export function setAside (spare, states = [], newest = () => undefined, protocol
     const carrier = spare.find(c => c.facts.class === of && !!c.wet === wet && !c.is.solid && !c.only && (!type || c.props.type === type))
     return carrier ? [{ carrier, ...how }] : []
   }))
-  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentMet(states, newest, protocol), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }
 }
 
 // A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into
@@ -380,7 +401,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   }
   return (block, look, coat, open = false, twin = null) => {
     const real = look.is
-    const meant = empty.find(one => one.of?.test(block.name) && (one.skull ? onSkull(one, block, look) : one.ways || one.wets || !!one.carrier.wet === !!look.wet) && (!one.axis || look.props.axis === one.axis) && (!one.face || look.props.face === one.face) && (!one.ways || one.ways.includes(look.props.facing)))
+    const meant = empty.find(one => one.of?.test(block.name) && (one.skull ? onSkull(one, block, look) : one.each ? agree(one.carrier.props, look.props) : one.ways || one.wets || !!one.carrier.wet === !!look.wet) && (!one.axis || look.props.axis === one.axis) && (!one.face || look.props.face === one.face) && (!one.ways || one.ways.includes(look.props.facing)))
     if (meant) return { as: meant.carrier.as, carrier: meant.carrier, bits: meant.bits, own: !meant.its || meant.its.test(block.name), meant: true, ...meant.skull && { skull: true } }
     const skull = SKULLS.some(one => onSkull(one, block, look)) && skullOf(states, '0')
     if (skull) return { as: reach.get(skull.id), skull: true }
@@ -441,11 +462,21 @@ export function undrawn ({ left, empty }) {
   return wire && block ? [{ block, looks: block.looks.map(look => ({ look: { ...look, parts: [], bits: wire.bits }, carrier: wire.carrier, how: 'whole' })) }] : []
 }
 
+// What the cracks are drawn on of a state that is lent though players meet it (`MET`): the client's own faces, and how they are turned.
+function ownFaces (client, { block, props }, known) {
+  const [part, ...more] = partsOf(client.json(`blockstates/${block}.json`), props)
+  if (!part || more.length || Array.isArray(part)) return {}
+  const { model, ...turn } = part
+  if (!known.has(model)) known.set(model, resolve(client, model).elements.map(({ from, to, rotation, faces }) => JSON.stringify({ from, to, rotation, faces: Object.keys(faces) })))
+  return { cracks: known.get(model), turn }
+}
+
 /** The empty states that lie under `coats`, and those a click makes of them, as blocks.js has what it shows: each with a look that has no parts. */
-export function emptied (coats) {
+export function emptied (coats, client) {
+  const known = new Map()
   const used = new Map(coats.flatMap(c => [...c.unders.values()]).filter(u => u.carrier).map(u => [u.carrier, u]))
   return [...used.values()].flatMap(({ carrier, shut, bits, floor, cracks }) => [carrier, shut].filter(Boolean).map(one => ({
     block: { name: 'air', facts: one.facts },
-    looks: [{ look: { parts: [], states: [], shape: {}, props: {}, bits, floor, cracks }, carrier: one, how: 'whole' }]
+    looks: [{ look: { parts: [], states: [], shape: {}, props: {}, bits, floor, cracks, ...one.by === 'met' && ownFaces(client, one, known) }, carrier: one, how: 'whole' }]
   })))
 }

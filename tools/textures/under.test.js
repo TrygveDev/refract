@@ -145,6 +145,23 @@ test('a wall and a pane that stand alone are lent while a game has nothing else 
   assert.deepEqual([real('red_nether_brick_wall', 103), real('red_nether_brick_wall', 101), real('nether_brick_wall', 103), real('red_sandstone_wall', 107, 108)], [103, undefined, undefined, 108])
 })
 
+test('a crystal of ice lies over a cluster of amethyst that lies the same way, and a real cluster near the player over itself', () => {
+  const grows = (id, block, facing, waterlogged = 'false') => ({ ...carrier(id, 'AmethystClusterBlock', { facing, waterlogged }), block, wet: waterlogged === 'true' })
+  const all = [undefined, grows(1, 'amethyst_cluster', 'up'), grows(2, 'amethyst_cluster', 'up', 'true'), grows(3, 'amethyst_cluster', 'north'), grows(4, 'large_amethyst_bud', 'north'),
+    grows(5, 'large_amethyst_bud', 'up', 'true'), grows(6, 'large_amethyst_bud', 'up'), grows(7, 'medium_amethyst_bud', 'up')]
+  const lent = protocol => setAside([], all, id => id + 100, protocol).empty
+  assert.deepEqual([754, 755, 777, 778].map(p => lent(p).map(({ carrier: c, close }) => [c.id, c.to, c.as, close])), [[], [[1, 6, 101, true], [2, 5, 102, true], [3, 4, 103, true]], [[1, 6, 101, true], [2, 5, 102, true], [3, 4, 103, true]], []])
+  const find = beneath({ client: {}, chosen: { states: all, empty: lent(777), spare: [], free: [] }, protocol: 777, down: [1] })
+  const lies = (facing, waterlogged) => find({ name: 'ice_crystal', facts: { class: 'New' } }, { is: {}, states: [0], wet: waterlogged === 'true', props: { facing, waterlogged } }, {}).as
+  assert.deepEqual([lies('up', 'false'), lies('up', 'true'), lies('north', 'false')], [101, 102, 103])
+  // What is dug shows its cracks on the planes of the cluster, turned as that is.
+  const planes = [{ from: [0.8, 0, 8], to: [15.2, 16, 8], rotation: { origin: [8, 8, 8], axis: 'y', angle: 45, rescale: true }, faces: { north: { texture: '#cross' }, south: { texture: '#cross' } } }]
+  const jar = { json: file => file.startsWith('blockstates/') ? { variants: { 'facing=north': { model: 'block/cluster', x: 90 }, 'facing=up': { model: 'block/cluster' } } } : { textures: {}, elements: planes }, has: () => true }
+  const drawn = emptied([{ unders: new Map(lent(777).map(({ carrier: c, bits }) => [{}, { as: c.as, carrier: c, bits }])) }], jar).map(({ looks: [{ look }] }) => look)
+  assert.deepEqual(drawn.map(l => [l.parts, l.turn, l.cracks.map(c => JSON.parse(c))]), [{}, {}, { x: 90 }].map(turn => [[], turn, [{ ...planes[0], faces: ['north', 'south'] }]]))
+  assert.equal(drawn[0].cracks, drawn[2].cracks)
+})
+
 test('on 1.13 all spikes share the post of one wall, and a grindstone lies over an anvil that lies the same way', () => {
   const alone = { north: 'false', east: 'false', south: 'false', west: 'false', up: 'true' }
   const wall = (id, block, wet) => ({ ...carrier(id, 'WallBlock', alone), block, wet })
