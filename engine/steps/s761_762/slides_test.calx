@@ -376,3 +376,29 @@ fn a_hat_turns_with_its_stand_on_a_pile_and_with_its_head_on_another_stand() {
         assert(all.all(|p| p.starts_with(its)) and all.len() <= most and all.len() + 2usize >= most, "{high}: {all.len()} {all}")
     }
 }
+
+// A plugin takes away all it has put up at once, or all but a few.
+@test
+fn very_many_can_go_away_while_they_are_on_their_way() {
+    for stay in [0, 3] {
+        var t = translator()
+        t.clock(100)
+        for i in 0..90 {
+            _ = down(mut t, "spawn_entity", spawned(1000 + i, "11".repeat(16usize), "08", 70.0 + f64(i) / 2.0))
+            _ = down(mut t, "entity_metadata", data_of(1000 + i, "160e{varint(1)}"))
+        }
+        t.clock(110)
+        for i in 0..90 { _ = down(mut t, "entity_metadata", data_of(1000 + i, "{begins(20)}0a1a{floats([3.0, 0.0, 0.0])}")) }
+        var gone = varint(90 - stay)
+        for i in stay..90 { gone.push_str(varint(1000 + i)) }
+        _ = down(mut t, "entity_destroy", gone)
+        t.clock(112)
+        // However far off those few are, they go on in steps.
+        let moves = wake(mut t, false).filter(|p| p.starts_with("c {id_of(761, Bound.Clientbound, "rel_entity_move")}:")).len()
+        assert(i32.wrap(moves) == stay, "{stay}: {moves}")
+        t.clock(140)
+        _ = wake(mut t, false)
+        t.clock(141)
+        assert(wake(mut t, true).is_empty())
+    }
+}
