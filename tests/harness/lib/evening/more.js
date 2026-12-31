@@ -133,7 +133,8 @@ async function end (player) {
   await player.until(() => Math.abs(client.position().z - END_PORTAL.z + 2.5) < 1, 5000)
   await sleep(500)
   const before = player.worlds
-  await client.walkTo(END_PORTAL.x + 0.5, END_PORTAL.z + 0.5, undefined, 4000)
+  // Who walks on over there falls off the platform.
+  await client.walkTo(END_PORTAL.x + 0.5, END_PORTAL.z + 0.5, () => player.worlds > before, 4000)
   if (!await player.until(() => player.worlds > before, 15000)) { await player.goHome(); throw new Error('the portal to the End took the player nowhere') }
   await sleep(12000)
   await player.goHome()

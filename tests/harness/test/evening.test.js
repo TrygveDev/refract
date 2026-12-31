@@ -390,3 +390,15 @@ test('an evening that has to be clean says who was thrown out, what was shown wr
   ])
   assert.deepEqual(warnings(['[12:00:00] [Server thread/INFO]: Eve1 joined', '[12:00:01] [Server thread/WARN]: Eve1 moved too quickly! 1.5,0.0,2', '[12:00:02] [Server thread/WARN]: Eve12 moved too quickly! 11.5,-3.0,2']), [['Eve moved too quickly! N,N,N', 2]])
 })
+
+test('what a player could not do is in the report, and a village to go to is no way to play', async () => {
+  const player = new EveningPlayer({ n: 0, protocol: 758, port: 0, log () {}, ask: async () => ['Could not spread 1 entity'], only: ['village', 'die'], village: { x: 100, z: -40 } })
+  assert.deepEqual(player.plan, ['die', 'village'])
+  const client = { alive () {}, position: () => ({ x: 0, y: 141, z: 0 }), block: () => null, quit: async () => {} }
+  Object.assign(player, { join: async () => { player.client = client }, goHome: async () => {}, until: async () => false, random: () => 0.9 })
+  let rounds = 0
+  const { did, failed, lost } = await player.play(() => rounds++ > 0)
+  assert.deepEqual([did, lost], [{}, []])
+  assert.deepEqual(Object.keys(failed), ['village'])
+  assert.match(failed.village[0], /never came down on land: Could not spread/)
+})

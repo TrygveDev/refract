@@ -109,7 +109,6 @@ async function buildVillage (server, players, apart, withEnd) {
   await fill([x, y, z], [x + 1, y + 2, z], 'nether_portal[axis=x]')
   if (withEnd) {
     const e = END_PORTAL
-    await fill([e.x - 2, e.y - 1, e.z - 2], [e.x + 2, e.y - 1, e.z + 2], 'stone_bricks')
     await fill([e.x - 1, e.y, e.z - 1], [e.x + 1, e.y, e.z + 1], 'end_portal')
   }
   await server.order(`setworldspawn 0 ${FLOOR + 1} 0`)

@@ -19,8 +19,8 @@ const APART = 8
 const EDGE = 40
 export const homeOf = (n, apart = APART) => ({ x: (n % WIDE - 5) * apart, y: FLOOR + 1, z: (Math.floor(n / WIDE) % WIDE - 5) * apart })
 export const PORTAL = { x: 0, y: FLOOR + 1, z: EDGE + 4 }
-/** The middle of the portal to the End, which lies in the floor. */
-export const END_PORTAL = { x: 12, y: FLOOR, z: EDGE + 4 }
+/** The middle of the portal to the End, which lies on the floor. */
+export const END_PORTAL = { x: 12, y: FLOOR + 1, z: EDGE + 4 }
 
 /** The same numbers in each run. */
 export function numbers (seed) {
@@ -364,12 +364,13 @@ export class EveningPlayer {
         this.busyWith = what
         const { deaths } = report
         try {
-          await (this[what] ? this[what]() : MORE[what](this))
+          await (MORE[what] ? MORE[what](this) : this[what]())
           if (report.deaths > deaths) throw new Error('died')
           report.did[what] = (report.did[what] ?? 0) + 1
         } catch (e) {
           if (this.client.ended) throw e
-          (report.failed[what] ??= []).push(report.deaths > deaths && e.message !== 'died' ? `died, and ${e.message}` : e.message)
+          const why = report.failed[what] ??= []
+          why.push(report.deaths > deaths && e.message !== 'died' ? `died, and ${e.message}` : e.message)
           await this.goHome()
         }
         if (this.strict) await this.lookAround(what)
