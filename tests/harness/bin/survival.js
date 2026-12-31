@@ -10,7 +10,7 @@ import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { gameVersionOf, toProtocol } from '../lib/versions.js'
 import { largestPackets } from '../lib/survival/diagnostics.js'
 import { CLIENTS, dealt, joined, servers } from '../lib/survival/parts.js'
-import { runSurvival } from '../lib/survival/run.js'
+import { IN, runSurvival } from '../lib/survival/run.js'
 import { STAGES } from '../lib/survival/stages/index.js'
 import { DEFAULTS } from '../lib/survival/stages/fast-clicks.js'
 import { overview } from '../lib/survival/overview.js'
@@ -27,6 +27,7 @@ Refract installed, and compares the client with the server after every stage.
                        when asked for: ${STAGES.filter(s => s.onRequest).map(s => s.name).join(',')}
   --jobs <n>           servers at the same time, default 1, each with a bot, a process and a port slot of its own, from the
                        task's up. With more than one, the stages of a version are shared out over several servers
+  --starting <n>       with --jobs: how many servers start at the same time, default 2
   --part <n/m>         play one of m shares of it all, for m machines
   --turns              each server waits for its turn on a machine that others use too (lib/queue.js)
   --trace              log the plugin's packet trace. A failed stage is always run once more with it
@@ -51,6 +52,7 @@ run(async () => {
     clients: { type: 'string', default: DEFAULT_CLIENTS },
     stages: { type: 'string' },
     jobs: { type: 'string', default: '1' },
+    starting: { type: 'string', default: '2' },
     part: { type: 'string', default: '1/1' },
     turns: { type: 'boolean' },
     trace: { type: 'boolean' },
@@ -116,13 +118,14 @@ run(async () => {
     for (const protocol of clients) summary.clients.push(await play(protocol, slotFor(task)))
   } else {
     // What one server is asked for: the same as this run, but for the version, its stages and where it writes.
-    const passed = Object.entries(values).flatMap(([name, value]) => ['task', 'slot', 'clients', 'stages', 'jobs', 'part', 'turns', 'log-dir', 'out'].includes(name) ? [] : value === true ? [`--${name}`] : [`--${name}`, value])
+    const passed = Object.entries(values).flatMap(([name, value]) => ['task', 'slot', 'clients', 'stages', 'jobs', 'starting', 'part', 'turns', 'log-dir', 'out'].includes(name) ? [] : value === true ? [`--${name}`] : [`--${name}`, value])
     fs.mkdirSync(logDir, { recursive: true })
     const reports = await sideBySide(mine, jobs, {
       command: ({ client, stages, name }, worker, out) => [import.meta.filename, '--slot', String((slotFor(task) + worker) % SLOTS), '--clients', String(client), '--stages', stages.join(','),
         '--log-dir', name === String(client) ? logDir : path.join(logDir, name), '--out', out, ...passed],
       outDir: logDir,
       log,
+      starting: { most: Math.max(1, Number(values.starting) || 1), over: new RegExp(` ${IN}$`, 'm') },
       turn: values.turns ? worker => takeTurn(undefined, { server: worker }) : undefined
     })
     // One that ended without a report still says which version it was, and which stages nobody has seen.

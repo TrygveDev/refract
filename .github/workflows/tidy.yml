@@ -1,0 +1,31 @@
+# Throws away the caches nothing reads any more, after each run of ci on main: docs/dev/CI.md, "Caches". Not a job of ci, because the next run on main waits
+# until the one before it has ended, and this one stood in line for a machine when all the checks were done.
+name: tidy
+run-name: Old caches after ${{ github.event.workflow_run.head_sha || 'nothing' }}
+
+on:
+  # It goes by main's own copy of this file and of the script, whatever run was before it.
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: tidy
+
+jobs:
+  tidy:
+    name: Throw away old caches
+    # Also after a red run: what it left behind takes the same room. Not after a pull request from a branch somebody called main.
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: node .github/scripts/tidy-caches.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
