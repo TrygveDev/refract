@@ -5,6 +5,7 @@
   {"up_to": "26.3", "what": "without the pack, packed ice bricks are as slippery as packed ice", "how": "measured"},
   {"up_to": "26.2", "from": "1.19.3", "what": "with the pack, placing a shelf mushroom sounds like iron. If you click where nothing holds it, you see one for a moment", "how": "its own game"},
   {"up_to": "26.2", "from": "1.21.5", "what": "without the pack, a shelf mushroom appears only after the server responds. If you hold a block such as a torch in your off hand, that arm swings just before your main arm", "how": "measured"},
+  {"up_to": "26.2", "from": "1.21.9", "what": "with the pack, steps on a grown shelf mushroom sound like stone", "how": "its own game"},
   {"up_to": "26.2", "from": "1.9", "what": "with the pack, boats made of newer wood stay still when hit", "how": "measured"},
   {"up_to": "26.1", "what": "you hear a sulfur cube leave its bucket only after the server responds. If you click a wall, or play without the pack, your arm moves then too", "how": "its own game"},
   {"up_to": "26.1", "what": "without the pack, a bucket with a sulfur cube seems to take up the water you click until the server responds", "how": "its own game"},
