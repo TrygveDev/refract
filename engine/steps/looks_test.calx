@@ -1025,6 +1025,74 @@ fn a_mob_from_before_a_late_pack_looks_like_itself_once_it_is_there() {
     }
 }
 
+// A text twice as large as usual comes to the player, with no box behind it.
+fn text_comes(rig: mut Rig, words: str = "Shop") {
+    var w = Writer.new()
+    w.varint(6)
+    w.raw([9; 16])
+    w.varint(i32.wrap(MOBS[..].position(|mob| mob.0 == "text_display")!))
+    for v in [8.5, 64.0, 8.5] { w.f64(v) }
+    w.raw([0; 5])
+    _ = rig.server("spawn_entity", w)
+    w = Writer.new()
+    // Its scale, its text and its box in 26.4.1 (`Display`, `EntityDataSerializers`).
+    w.raw([6, 12, 39])
+    for _ in 0..3 { w.f32(2.0) }
+    w.raw([23, 5, 8, 0, u8.wrap(words.len())])
+    w.raw(words.to_bytes())
+    w.raw([25, 1, 0, 0xFF])
+    _ = rig.server("entity_metadata", w)
+}
+
+// The fonts of the pack for texts that are named in what the client gets.
+fn fonts_told(rig: Rig) -> List<String> {
+    var out = List<String>()
+    for p in rig.out.to_client {
+        let said = to_hex(rig.out.body(p))
+        for font in ["refract:text_16", "refract:text\""] { if said.contains(to_hex(font.to_bytes())) { out.push(String(font)) } }
+    }
+    return out
+}
+
+@test
+fn a_text_from_before_a_late_pack_gets_its_size_once_the_player_moves() {
+    for client in [340, 578, 735, 754, 758, 759, 761, 762] {
+        var rig = rig_late(client)
+        ground_comes(mut rig)
+        text_comes(mut rig)
+        assert(fonts_told(rig).is_empty(), "{client}")
+        _ = rig.ready(URL)
+        _ = rig.answer(LOADED)
+        var got = fonts_told(rig)
+        rig.moves("position", 0.0f32, 0.0f32)
+        got.extend(fonts_told(rig))
+        // A game before 1.16 can't name a font, and 1.19.4 has the display itself.
+        assert(got.is_empty() != (client >= 735 and client <= 761), "{client}: {got}")
+        // One that comes later has it at once.
+        rig.t.clock(20)
+        text_comes(mut rig)
+        assert(fonts_told(rig).is_empty() != (client >= 735 and client <= 761), "{client}: later")
+    }
+}
+
+// It is written anew where it stands then, as none of its lines there is one it had on the mob.
+@test
+fn a_text_stays_whole_when_the_mob_it_is_on_goes_away() {
+    for client in [735, 754, 758, 761] {
+        for words in ["Shop", "Shop\nOpen"] {
+            for leaves in [false, true] {
+                var rig = rig_beside_a_golem(client)
+                text_comes(mut rig, words)
+                _ = rig.server("set_passengers", Writer.on([5, 1, 6]))
+                let on = fonts_told(rig).len()
+                _ = if leaves { rig.server("entity_destroy", Writer.on([1, 5])) } else { rig.server("set_passengers", Writer.on([5, 0])) }
+                let off = fonts_told(rig).len()
+                assert(on > 0usize and off == on, "{client}, {words}, {leaves}: {on} and {off}")
+            }
+        }
+    }
+}
+
 // A golem of copper that turns its head, whose body follows for a second. A server that is behind comes back late for it, and would have as many questions of every
 // player to answer as ticks have gone by.
 @test
@@ -2977,27 +3045,32 @@ fn the_players_own_spear_points_forward_while_they_charge() ! Error {
 
 const WOLF_ARMOR: i32 = 1027
 const HORSE_ARMOR: i32 = 1432
+const CARROT_ON_A_STICK: i32 = 994
 const FUNGUS_ON_A_STICK: i32 = 995
 const CUBE_BUCKET: i32 = 1164
 const BUCKET: i32 = 1151
+const SNOW_BUCKET: i32 = 1154
+const COMPASS: i32 = 1175
+const SPYGLASS: i32 = 1212
 const OAK_BOAT: i32 = 998
 
-// Up to 1.20.4 no stack can say that it wears out. Wolf armor goes as something that does and that does nothing by itself, from 1.16 on. On a mount that would steer a strider, so there it is the armor of a horse.
+// Up to 1.20.4 no stack can say that it wears out. Wolf armor goes as something that does and that does nothing by itself. On a mount that would steer a strider, or before 1.16 a pig, so there it is the armor of a horse.
 @test
 fn wolf_armor_shows_how_worn_it_is_but_on_no_mount() ! Error {
-    for client in [573, 735, 754, 757, 762, 765] {
+    for client in [477, 573, 578, 735, 754, 757, 762, 765] {
         let plain = below(client, Registry.Item)
+        let (stick, gone) = if client < 735 { (CARROT_ON_A_STICK, "0000000c") } else { (FUNGUS_ON_A_STICK, "00000032") }
         for answer in [LOADED, DECLINED] {
             var rig = Rig.new(client, ON)
             rig.login()
             _ = rig.server("chunk_batch_start", Writer.new())
             assert(rig.answer(answer).is_empty())
-            let wears = client >= 735 and answer == LOADED
-            // Of its 64 uses 32 are gone, and of the 100 of a fungus on a stick 50 are.
+            let wears = answer == LOADED
+            // Of its 64 uses 32 are gone, of the 100 of a fungus on a stick 50 are, and of the 25 of a carrot on one 12.
             let (rests, back) = try there_and_back(mut rig, WOLF_ARMOR, "01000320")
             let hex = to_hex(rests)
-            assert((try item_in(rests, client)) == plain[usize.wrap(if wears { FUNGUS_ON_A_STICK } else { HORSE_ARMOR })], "{client}, {answer}: {hex}")
-            if wears { assert(hex.contains("{hex_text("Damage")}00000032"), "{client}: {hex}") }
+            assert((try item_in(rests, client)) == plain[usize.wrap(if wears { stick } else { HORSE_ARMOR })], "{client}, {answer}: {hex}")
+            if wears { assert(hex.contains("{hex_text("Damage")}{gone}"), "{client}: {hex}") }
             assert(back == untouched(WOLF_ARMOR, "0100030120"), "{client}, {answer}: {back}")
             for rides in [true, false] {
                 rig.out = Output.new()
@@ -3008,10 +3081,10 @@ fn wolf_armor_shows_how_worn_it_is_but_on_no_mount() ! Error {
                 _ = rig.server("set_passengers", sits)
                 assert(rig.out.problems.is_empty(), "{client}: {rig.out.problems}")
                 let stack = at_hand(rig) else {
-                    assert(not wears, "{client}: it stays a fungus on a stick")
+                    assert(not wears, "{client}: it stays the armor of a horse")
                     continue
                 }
-                assert(wears and (try item_in(from_hex(stack), client)) == plain[usize.wrap(if rides { HORSE_ARMOR } else { FUNGUS_ON_A_STICK })], "{client}, {rides}: {stack}")
+                assert(wears and (try item_in(from_hex(stack), client)) == plain[usize.wrap(if rides { HORSE_ARMOR } else { stick })], "{client}, {rides}: {stack}")
                 assert(rides or stack == hex, "{client}: {stack}, and was {hex}")
                 var given = Writer.new()
                 given.i16(i16.wrap(HELD))
@@ -3026,7 +3099,7 @@ fn wolf_armor_shows_how_worn_it_is_but_on_no_mount() ! Error {
 
 // An empty bucket takes up water, sixteen go in a slot, and a click with it moves no arm. A boat has none of that.
 @test
-fn a_bucket_with_a_sulfur_cube_is_a_boat_with_the_pack() ! Error {
+fn a_bucket_of_a_sulfur_cube_or_powder_snow_is_a_boat_with_the_pack() ! Error {
     for client in [477, 735, 762, 765, 766, 769, 773, 775] {
         let plain = below(client, Registry.Item)
         for answer in [LOADED, DECLINED] {
@@ -3037,6 +3110,13 @@ fn a_bucket_with_a_sulfur_cube_is_a_boat_with_the_pack() ! Error {
             let (stack, back) = try there_and_back(mut rig, CUBE_BUCKET)
             assert((try item_in(stack, client)) == plain[usize.wrap(if answer == LOADED { OAK_BOAT } else { BUCKET })], "{client}, {answer}: {to_hex(stack)}")
             assert(back == untouched(CUBE_BUCKET), "{client}, {answer}: {back}")
+            // So is one with powder snow, and a spyglass is something else that goes one to a slot.
+            if client >= 755 { continue }
+            for (item, dressed, bare) in [(SNOW_BUCKET, OAK_BOAT, BUCKET), (SPYGLASS, HORSE_ARMOR, COMPASS)] {
+                let (other, its) = try there_and_back(mut rig, item)
+                assert((try item_in(other, client)) == plain[usize.wrap(if answer == LOADED { dressed } else { bare })], "{client}, {answer}, {item}: {to_hex(other)}")
+                assert(its == untouched(item), "{client}, {answer}, {item}: {its}")
+            }
         }
     }
 }

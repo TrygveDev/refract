@@ -6,6 +6,7 @@ import mappings.lookup.{IdMap}
 import state.{Bound, Dir, State}
 import std.bytes.{put_u64_le, u64_be}
 import step.{Ctx, Handler, Table}
+import steps.s047_107.shells
 import steps.s047_107.store.{Store, create, state}
 import steps.s047_107.thin.{is_thin}
 import types.v1161.{pack_spanning}
@@ -107,7 +108,8 @@ fn direct(map: IdMap, words: List<u8>, width: u64, blocks: mut List<u8>) {
     }
 }
 
-fn column(store: mut Store, r: mut Reader, w: mut Writer) ! Error {
+/// Writes the column, and says which it is.
+fn column(store: mut Store, r: mut Reader, w: mut Writer) -> (i32, i32) ! Error {
     let (x, z) = (try r.i32(), try r.i32())
     w.i32(x)
     w.i32(z)
@@ -159,13 +161,15 @@ fn column(store: mut Store, r: mut Reader, w: mut Writer) ! Error {
     }
     store.thin.load(x, z, full, mask, found)
     w.byte_array(data)
+    return (x, z)
 }
 
 struct Chunk {}
 
 impl Handler<Store> for Chunk {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try column(mut ctx.store, mut ctx.r, mut ctx.w)
+        let (x, z) = try column(mut ctx.store, mut ctx.r, mut ctx.w)
+        shells.again(mut ctx, x, z)
     }
 }
 
@@ -188,7 +192,7 @@ struct Block {}
 impl Handler<Store> for Block {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let at = try ctx.r.position(107)
-        let id = state(ctx.store, try ctx.r.varint())
+        let id = shells.over(ctx.store, at, state(ctx.store, try ctx.r.varint()))
         ctx.store.thin.set(at, id)
         ctx.w.position(at, 47)
         ctx.w.varint(id)
@@ -207,8 +211,9 @@ impl Handler<Store> for Multi {
         for _ in 0usize..n {
             // X and z in the chunk, four bits each, and y.
             let within = i32(try ctx.r.u16())
-            let id = state(ctx.store, try ctx.r.varint())
-            ctx.store.thin.set(Position { x: x * 16 + (within >> 12), y: within & 255, z: z * 16 + ((within >> 8) & 15) }, id)
+            let at = Position { x: x * 16 + (within >> 12), y: within & 255, z: z * 16 + ((within >> 8) & 15) }
+            let id = shells.over(ctx.store, at, state(ctx.store, try ctx.r.varint()))
+            ctx.store.thin.set(at, id)
             ctx.w.u16(u16.wrap(within))
             ctx.w.varint(id)
         }
@@ -263,7 +268,7 @@ fn spanning_values_light_order_and_biomes_survive_nonadjacent_sections() ! Error
     input.byte_array(raw.into_bytes())
     var r = Reader.new(input.into_bytes())
     var w = Writer.new()
-    try column(mut store, mut r, mut w)
+    _ = try column(mut store, mut r, mut w)
     var out = Reader.new(w.into_bytes())
     assert(to_hex(try out.bytes(11usize)) == "00000001ffffffff018001")
     assert((try out.varint()) == 24832)
@@ -288,7 +293,7 @@ fn an_empty_nether_column_is_not_an_unload() ! Error {
     raw.byte_array([8; 256])
     var r = Reader.new(raw.into_bytes())
     var w = Writer.new()
-    try column(mut store, mut r, mut w)
+    _ = try column(mut store, mut r, mut w)
     var out = Reader.new(w.into_bytes())
     try out.skip(9usize)
     assert((try out.u16()) == 1 and (try out.varint()) == 10496)

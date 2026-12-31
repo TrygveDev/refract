@@ -10,6 +10,8 @@ export const PATTERNS = ['coast', 'dune', 'eye', 'host', 'raiser', 'rib', 'sentr
 
 /** What a file of a pack is made of. The numbers are those of `Make` in recipe.calx. */
 export const text = json => ({ kind: 0, json })
+/** The same for what isn't a text, such as a plain picture of our own. */
+export const bytes = all => ({ kind: 0, base64: all.toString('base64') })
 export const copy = file => ({ kind: 1, file })
 /** The picture `file` times `color`, and that much `redder`. */
 export const tint = (file, color, redder) => ({ kind: 2, file, color, ...redder && { redder } })

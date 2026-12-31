@@ -7,8 +7,14 @@ import wire.{Reader, Writer}
 
 const MAX_LIST: usize = 65536
 
+// So many ingredients are looked for by their first four bytes. Any after them are told apart by the first 64: there the number of a picture is
+// among them, and hardly any of what follows a stack that has one.
+const MANY: i32 = 4
+const LOOK: usize = 64
+
 pub struct Ingredients {
-    // Each as it came and as it went, by its first four bytes and how many others begin so.
+    // Each as it came and as it went, by its first four bytes and how many others begin so. With the pack hundreds do on 1.13, where one item
+    // carries every picture. Each was compared with all before it, and a call took 12.7 ms. So from the fifth on it goes by more bytes.
     known: Map<(u32, i32), (List<u8>, List<u8>)> = Map<(u32, i32), (List<u8>, List<u8>)>()
     // The last that a recipe made, as it came and as it went.
     made: (List<u8>, List<u8>) = (List<u8>(), List<u8>())
@@ -24,6 +30,7 @@ impl Ingredients {
                 return
             }
             key.1 += 1
+            if key.1 == MANY { key.0 = r.next_sum(LOOK) }
         }
         let start = r.mark()
         let n = try r.count(MAX_LIST)
@@ -65,6 +72,31 @@ fn an_ingredient_that_comes_again_is_copied() ! Error {
     for _ in 0..3 { try all.carry(100, mut r, mut w, next_number) }
     assert(r.left() == 1usize)
     assert(w.into_bytes() == [4u8, 2, 3, 4, 5, 0, 4, 2, 3, 4, 10, 4, 2, 3, 4, 5, 4, 2, 3, 4, 10, 0])
+}
+
+// A stack is six bytes, a number and 64 zeros, and becomes the same with another number.
+fn next_picture(by: i32, r: mut Reader, w: mut Writer) ! Error {
+    try r.copy_to(mut w, 6usize)
+    w.u8(u8.wrap(i32(try r.u8()) + by))
+    try r.copy_to(mut w, 64usize)
+}
+
+@test
+fn many_that_begin_alike_are_told_apart() ! Error {
+    var all = Ingredients {}
+    var bytes: List<u8> = []
+    for n in 0..200 {
+        bytes.extend([1u8, 9, 9, 9, 9, 9, 9, u8.wrap(n)])
+        for _ in 0..64 { bytes.push(0) }
+    }
+    for by in [1, 100] {
+        var r = Reader.new(bytes.copy())
+        var w = Writer.new()
+        for _ in 0..200 { try all.carry(by, mut r, mut w, next_picture) }
+        let went = w.into_bytes()
+        for n in 0..200 { assert(went[usize.wrap(n) * 72usize + 7usize] == u8.wrap(n + 1), "{n}") }
+        assert(r.left() == 0usize and went.len() == bytes.len())
+    }
 }
 
 @test

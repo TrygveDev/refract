@@ -421,6 +421,22 @@ Not on 1.9 to 1.13.2: those games draw every sign with one picture (`entity/sign
 No other block can lie under one there. *Read in the 1.13.2 jar*, by every class that draws with the game's font: in the world that is the sign and the name over a head, and nothing else. The game writes what a sign says only where it has a sign, and a name always turns to the player, on a gray plate.
 A map shows only its picture, and only flat on the side of a block, never in the middle of one or turned a little. What is left is a picture of each letter on a stand of its own. A full one has some 40 on a side, so a dozen of them would take all 512 stands, and every other block would lose its coat.
 
+#### The sizes, boxes and shadows of floating text
+
+No game before 1.19.4 has text displays. There the text is the name of an armor stand, which has one size, always the same box behind it and no shadow. From 1.16 on a text can name a font, and a font says how high its letters are and how far up they stand. So the
+pack has 22 fonts for 1.16 to 1.19.3 (`tools/textures/texts.js`), and the engine writes with them (`engine/steps/s761_762/printed.calx`).
+
+- **Fifteen sizes** beside the usual one, from three eighths of it to eight times it, made of the game's own letters: Latin, Greek, Cyrillic and what else 26.4.1 has in those three pictures. A display gets the nearest, which is at most 15 % off up to five times the usual size and 27 % above that. What is smaller or larger than all of them gets the smallest or the largest.
+- **Letters without a picture lead on or back.** A game gives a letter a whole number of dots and one more behind it, whatever its size, so a text at three times its size would stand too close and one at half too wide. The engine puts those letters between the others, and each stands where 26.4.1
+  has it, to half a dot. From 1.19 on a font can say how far such a letter leads. Before that it is one of a picture with less than no height, drawn 800 blocks away.
+- **A box is made of plain rectangles**, 1 to 32 dots wide, of four strengths, with the color of the text they are in. The game draws one of its own from one dot before a name to one behind it. A name that leads back to less than nothing has none, as its sides are the wrong way round.
+- **A shadow is the text once more**, darker and a dot lower, written first. Six sizes have one.
+- **Lines under and through words are low boxes.** A game draws its own a hundredth of a dot behind the letters, so a box of ours hid them (*seen* on 1.16.1 to 1.19.3, run 52485958687).
+- **What those letters can't say has the usual size**: letters the game takes from elsewhere, such as Chinese ones, words the game finds by itself, such as the name of a key, and a font of a server's own. It still gets its box.
+- **They make the pack 130 to 140 kB larger**, of 3.2 to 4.3 MB. Each font is loaded into the game with a picture of its own for its letters, about 0.8 MB.
+
+Before 1.16 a text can't name a font. Its letters could be in the game's one, as those of signs that hang are. There isn't room for fifteen sizes of each.
+
 #### The mark of a light block
 
 A light block is drawn as nothing. Who holds one in creative sees a picture in the place of each around them, with how bright it is. No game before 1.17 has that, and the block is air there. From 1.14 on a game draws a snowball
@@ -875,10 +891,12 @@ the same with a trapdoor for the side that was clicked (`ShelfMushroomBlock.getS
 signal, as `minecraft:block_state` from 1.20.5 on and as `BlockStateTag` before (`AT_THE_CLICK` in [`items.calx`](../../engine/steps/s777_778/items.calx)). The game gives the block that as soon as it is down, before anything is drawn (`BlockItem.place`), so the mushroom is there at the click, and the arm moves.
 Without that the item was a rabbit hide, which the game does nothing with. `placed-as.test.js` holds the item to the state the pack has for the block.
 
-Wolf armor goes as a warped fungus on a stick from 1.16 to 1.20.4, whose stacks can't say that they wear out. Of what those games have, only a food on a stick wears out and does nothing by itself (`FoodOnAStickItem.use`), and the bar shows the same share of its uses
-as the real one. But it steers a strider (`Strider.getControllingPassenger`), so wolf armor at hand is that of a horse again as long as the player rides, with the same look and without a bar ([`hand.calx`](../../engine/steps/s777_778/hand.calx)).
+Wolf armor goes as a warped fungus on a stick up to 1.20.4, whose stacks can't say that they wear out, and on 1.14 and 1.15 as a carrot on one. Of what those games have, only a food on a stick wears out and does nothing by itself (`FoodOnAStickItem.use`, `CarrotOnAStickItem.use`), and the bar shows the
+same share of its uses as the real one. But it steers a strider or a pig (`Strider.getControllingPassenger`, `Pig.canBeControlledByRider`), so wolf armor at hand is that of a horse again as long as the player rides, with the same look and without a bar ([`hand.calx`](../../engine/steps/s777_778/hand.calx)).
 
-A bucket with a sulfur cube goes as an oak boat before 26.2. An empty bucket, which it is without the pack, takes up the water it is clicked on until the server answers, and up to 1.20.4 sixteen go in a slot. Every other bucket pours something out or is drunk. A boat moves the arm at the click and leaves
+A spyglass is armor for a horse up to 1.16.5, as one of that goes in a slot and nothing happens when it is used. The server says when the player looks through it ([`spyglass.calx`](../../engine/spyglass.calx)).
+
+A bucket with a sulfur cube goes as an oak boat before 26.2, and one with powder snow up to 1.16.5. An empty bucket, which it is without the pack, takes up the water it is clicked on until the server answers, and up to 1.20.4 sixteen go in a slot. Every other bucket pours something out or is drunk. A boat moves the arm at the click and leaves
 the rest to the server (`BoatItem.use`), as the real one does with the cube (`MobBucketItem.emptyContents`, 26.4.1 jar). Where a boat has no room, as on a wall, the arm moves when the server has answered, and so does it without the pack. The sound comes then on all of them (`let_out` in
 [`own_hands.calx`](../../engine/own_hands.calx)).
 

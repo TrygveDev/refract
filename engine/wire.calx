@@ -577,6 +577,21 @@ impl Reader {
         w.string(try self.string(max), max)
     }
 
+    /// Copies a string for a game to read, without a look at what it says. Bytes that aren't UTF-8 become U+FFFD there as they do in `string`, and one of at most `max`
+    /// bytes can't have more letters than that. A longer one is read here.
+    pub fn pass_string(mut self, w: mut Writer, max: i32) ! WireError {
+        let start = self.at
+        let n = try self.varint()
+        if n < 0 or n > max or usize.wrap(n) > self.left() {
+            self.at = start
+            w.string(try self.string(max), max)
+            return
+        }
+        w.varint(n)
+        w.raw_range(self.data, self.at, self.at + usize.wrap(n))
+        self.at += usize.wrap(n)
+    }
+
     /// Copies `n` VarInts to `w`, each in its shortest form.
     pub fn copy_varints(mut self, w: mut Writer, n: usize) ! WireError {
         let size = self.end
@@ -1209,6 +1224,19 @@ impl Reader {
 
     /// The next four bytes as a number, 0 if there are fewer. Reads nothing.
     pub fn next_four(self) -> u32 { return if self.end - self.at < 4usize { 0 } else { u32_be(self.data, self.at) } }
+
+    /// A number made of the next `n` bytes, or of as many as there are. Reads nothing.
+    pub fn next_sum(self, n: usize) -> u32 {
+        let end = self.end.min(self.at + n)
+        var at = self.at
+        var sum: u64 = 0
+        while at + 8usize <= end {
+            sum = (sum ^ u64_le(self.data, at)) * 0x9E3779B97F4A7C15
+            sum = sum ^ (sum >> 32)
+            at += 8usize
+        }
+        return u32.wrap(sum)
+    }
 
     /// Passes over `bytes` if they come next.
     pub fn pass_same(mut self, bytes: List<u8>) -> bool {
@@ -2361,6 +2389,28 @@ fn copy_string_agrees_with_the_codec() ! Error {
                 },
             }
             assert(fast.left() == r.left() and w.into_bytes() == expected.into_bytes(), "{hex}")
+        }
+    }
+}
+
+@test
+fn pass_string_says_to_a_game_what_the_codec_does() ! Error {
+    for hex in ["00", "0161", "810061", "03007f61", "02c3a9", "04f09f9880", "03eda080", "03ff80ff", "05c361ff62e2", "0361", "0461626364", "ffffffff0f", "8080808080"] {
+        for limit in [0, 1, 2, 3, 4, 5, 9] {
+            var r = Reader.new(from_hex(hex))
+            var passed = Reader.new(from_hex(hex))
+            var w = Writer.new()
+            match r.string(limit) {
+                ok(s) => {
+                    try passed.pass_string(mut w, limit)
+                    var game = Reader.new(w.into_bytes())
+                    assert((try game.string(limit)) == s and game.left() == 0usize and passed.left() == r.left(), "{hex} {limit}")
+                },
+                err(e) => {
+                    let err(actual) = passed.pass_string(mut w, limit) else panic("accepted {hex}")
+                    assert(actual.message == e.message)
+                },
+            }
         }
     }
 }

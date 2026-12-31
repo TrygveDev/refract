@@ -56,8 +56,8 @@ const BATCH_BYTES = 110_000
 /** How many batches the plugin has numbers for (`making.calx`). */
 const MOST_BATCHES = 2047
 
-// What isn't JSON is a text as it is.
-const textOf = json => typeof json === 'string' ? json : JSON.stringify(json) + '\n'
+// What isn't JSON is a text as it is, and what is neither is given in base 64.
+const textOf = ({ json, base64 }) => base64 ?? (typeof json === 'string' ? json : JSON.stringify(json) + '\n')
 /** What is the same for two files that one change makes: all models of a mob's parts come out of one, a line each, and all colors of a picture that is laid out closer. */
 export const keyOf = f => JSON.stringify(f.kind === 7 || f.kind === 13 ? { ...f, part: undefined } : f)
 
@@ -92,8 +92,8 @@ export function plan (jar, where, packs, sheets = [], layouts = []) {
       const id = `${path}\0${keyOf(f)}`
       if (entries.has(id)) continue
       if (f.kind === 0) {
-        const s = textOf(f.json)
-        if (!texts.has(s)) texts.set(s, s)
+        const s = textOf(f)
+        if (!texts.has(s)) texts.set(s, Buffer.from(s, f.base64 ? 'base64' : 'utf8'))
       } else if (f.kind !== 1 && !made.has(keyOf(f))) made.set(keyOf(f), f)
       entries.set(id, { path, f })
     }
@@ -122,7 +122,7 @@ export function plan (jar, where, packs, sheets = [], layouts = []) {
     if (last && at - last.from <= PIECE) Object.assign(last, { to: at, parts: last.parts + 1 })
     else pieces.push({ from: last?.to ?? 0, to: at, parts: 1, changed: 0 })
   }
-  return { jar, where, raw, pieces, lots, texts: [...texts.keys()], made: [...made.values()], entries, packs, sheets, layouts }
+  return { jar, where, raw, pieces, lots, texts, made: [...made.values()], entries, packs, sheets, layouts }
 }
 
 // The files some changed files after each other need: `to` is the number behind the last of those, and `at` will say where in the lot each file is.
@@ -314,7 +314,7 @@ function sheetTable (p) {
 
 /** An entry of a pack as its zip needs it, and its bytes. */
 function zipped (p, { path, f }, texts) {
-  if (f.kind === 0) return { path, ...texts.get(textOf(f.json)), in: HERE }
+  if (f.kind === 0) return { path, ...texts.get(textOf(f)), in: HERE }
   if (f.kind === 1) {
     const r = p.raw.get(f.file)
     return { path, in: FETCHED, method: r.method, at: r.at, packed: r.packed, size: r.size, crc: r.crc, bytes: p.jar.bytes.subarray(r.from, r.from + r.packed) }
@@ -426,8 +426,7 @@ function standsTable (groups, runs, number) {
 export function recipe (p) {
   const texts = new Map()
   const packed = new Bytes()
-  for (const s of p.done ? p.texts : []) {
-    const plain = Buffer.from(s, 'utf8')
+  for (const [s, plain] of p.done ? p.texts : []) {
     const small = deflateRawSync(plain, { level: 9 })
     const bytes = small.length < plain.length ? small : plain
     texts.set(s, { at: packed.length, method: bytes === small ? DEFLATED : STORED, packed: bytes.length, size: plain.length, crc: crc32(plain), bytes })

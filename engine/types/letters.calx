@@ -5,6 +5,8 @@
 /// after them are drawn 8 wide with a pixel between.
 module types.letters
 
+import gen.looks.{FEWER, LETTERS, WIDTHS}
+
 /// About as wide as a word of ten letters: what contents that the client fills in count for.
 pub const WORD_WIDTH: i32 = 60
 const LETTER: i32 = 6
@@ -41,6 +43,34 @@ pub fn is_wide(ch: rune) -> bool {
     return u32(ch) >= WIDE_FROM
 }
 
+/// Which of the letters that the pack's fonts have one is, or of those the games before 1.16 have too (`fewer`), if it is any.
+pub fn place_of(fewer: bool, letter: i32) -> i32? {
+    // Nearly all are in the first run.
+    let most = run_at(fewer, 0usize)
+    if letter >= most.0 and letter <= most.1 { return some(letter - most.0) }
+    let count = if fewer { FEWER.len() } else { LETTERS.len() }
+    var (low, high) = (0usize, count)
+    while low < high {
+        let middle = (low + high) / 2usize
+        if run_at(fewer, middle).1 < letter { low = middle + 1usize } else { high = middle }
+    }
+    if low == count { return none }
+    let (first, _, before) = run_at(fewer, low)
+    return if letter < first { none } else { some(before + letter - first) }
+}
+
+// One run of a table. A slice of one would be a copy of all of it.
+fn run_at(fewer: bool, i: usize) -> (i32, i32, i32) { return if fewer { FEWER[i] } else { LETTERS[i] } }
+
+/// How many pixels `ch` takes with the space behind it, if the pack's fonts have it.
+pub fn exact_advance_of(ch: rune) -> i32? {
+    let code = u32(ch)
+    // The same as in the table below (`letters_of_the_pack_are_as_wide_as_their_pictures`), and nearly all there are.
+    if code >= 32 and code < 127 { return some(i32(NARROW[usize(code)])) }
+    let nth = place_of(false, i32.wrap(u32(ch))) else return none
+    return some(i32(WIDTHS[usize.wrap(nth)]))
+}
+
 @test
 fn letters_are_as_wide_as_the_game_draws_them() {
     assert(advance_of('a', false) == 6 and advance_of('i', false) == 2 and advance_of(' ', false) == 4 and advance_of('l', true) == 4)
@@ -48,4 +78,15 @@ fn letters_are_as_wide_as_the_game_draws_them() {
     var wide = 0
     for b in "Il é漢".to_bytes() { wide += byte_advance(b) }
     assert(wide == 4 + 3 + 4 + 6 + 9)
+}
+
+@test
+fn letters_of_the_pack_are_as_wide_as_their_pictures() {
+    // Every ASCII letter there is, as measured apart from this.
+    for code in 32u32..127u32 {
+        let ch = rune.try_from(code)!
+        let nth = place_of(false, i32.wrap(code))!
+        assert(i32(WIDTHS[usize.wrap(nth)]) == advance_of(ch, false) and exact_advance_of(ch) == some(advance_of(ch, false)), "{ch}")
+    }
+    assert(exact_advance_of('é') == some(6) and exact_advance_of('漢') == none and exact_advance_of('\n') == none)
 }
