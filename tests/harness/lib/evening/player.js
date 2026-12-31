@@ -48,10 +48,10 @@ export class EveningPlayer {
    * `{ rtt, jitter }`, they sit so far from the server (`slowRelay`). Who `refuses` says no to every pack. With `strict` they look whether their game
    * shows what the server has: the blocks before their house after all they do, and what they carry before they leave. `village` is where one of the world's is.
    */
-  constructor ({ n, protocol, port, ask, log, stay = 240, only = null, packs = false, record = null, apart, chunks = false, line = null, refuses = false, strict = false, village = null }) {
-    Object.assign(this, { n, protocol, port, ask, log, stay, packs, record, line, refuses, strict, village, rtt: line ? line.rtt + line.jitter : 0, offers: [], name: `Eve${n}`, home: homeOf(n, apart), middle: apart ? homeOf(n, apart).x : 0, random: numbers(n + 1), flights: 0, glides: 12000 })
+  constructor ({ n, seed = 0, protocol, port, ask, log, stay = 240, only = null, packs = false, record = null, apart, chunks = false, line = null, refuses = false, strict = false, village = null }) {
+    Object.assign(this, { n, protocol, port, ask, log, stay, packs, record, line, refuses, strict, village, rtt: line ? line.rtt + line.jitter : 0, offers: [], name: `Eve${n}`, home: homeOf(n, apart), middle: apart ? homeOf(n, apart).x : 0, random: numbers(seed + n + 1), flights: 0, glides: 12000 })
     this.report = { name: this.name, protocol, joins: 0, joinMs: [], putMs: [], deaths: 0, did: {}, failed: {}, lost: [], far: 0, parseErrors: [], handlerErrors: [], ...chunks && { chunks: [] }, ...refuses && { refuses }, ...line && { rtt: line.rtt }, ...strict && { ghosts: [], items: [] } }
-    this.plan = only?.includes('town') ? ['town'] : [...Object.entries(EVENING).filter(([what]) => !only || only.includes(what)), ...Object.entries(SELDOM).filter(([what]) => only?.includes(what))].flatMap(([what, often]) => Array(often).fill(what))
+    this.plan = [...Object.entries(EVENING).filter(([what]) => !only || only.includes(what)), ...Object.entries({ ...SELDOM, town: 1 }).filter(([what]) => only?.includes(what))].flatMap(([what, often]) => Array(often).fill(what))
   }
 
   async join () {

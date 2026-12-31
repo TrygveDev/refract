@@ -210,6 +210,9 @@ test('the ticks of a profile are told whole, and Refract in them', () => {
   const ticks = Array.from({ length: 100 }, (_, n) => [(n + 1) * 1e6, n * 1e5])
   assert.deepEqual(readTicks({ ticks }), { ticks: 100, late: 50, whole: { mean: 50.5, middle: 51, p95: 96, p99: 100, most: 100 }, refract: { mean: 4.95, middle: 5, p95: 9.5, p99: 9.9, most: 9.9 } })
   assert.equal(readTicks(null), null)
+  const long = readTicks({ ticks, count: 12000, summary: { total_work_ns: 360e9, plugin_ns: 24e9 } })
+  assert.deepEqual(long.all, { ticks: 12000, whole: 30, plugins: 2 })
+  assert.equal(long.ticks, 100)
 })
 
 test('what a thread ran and waited is told for each tick', () => {

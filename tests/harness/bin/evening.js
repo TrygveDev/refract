@@ -28,6 +28,7 @@ const USAGE = `usage: node bin/evening.js --task <name> [options]
 
   --players <n>       how many play, default 10
   --first <n>         the first player's number, default 0. It decides where they live and which ways they fly
+  --seed <n>          a world seed, also used to choose what the players do
   --clients <a,b,..>  their versions, in turn. Default 1.8.9,1.12.2,1.16.5,1.20.1,1.21.1,1.21.8,26.4.1. Who has 1.8.9:no says no to every pack
   --minutes <n>       how long they play, default 8
   --stay <seconds>    how long a player stays before leaving for some seconds, default 240
@@ -35,8 +36,8 @@ const USAGE = `usage: node bin/evening.js --task <name> [options]
                       the village down to y 12, and sky, with an elytra down from y 300. Of these too nobody does any otherwise: mine, a wall
                       dug as fast as it goes, farm, breed, trade, village, a walk in one the world has made, end, through the portal to the End,
                       display, a turning sign beside a golem, and pack, one that another plugin sends in the middle of play, which needs --beside build/plugin/shown.calcite
-  --latency <a-b>     every second player sits a to b milliseconds from the server, there and back, and each piece takes up to half as much
-                      again, so 100-300 has them wait for 100 to 450
+  --latency <a-b>     every second player sits a to b milliseconds from the server, there and back, with jitter within that range.
+                      With --strict on GitHub, the local line loses 0.2 percent of packets too
   --strict            the players look whether their game shows what the server has: the blocks before their house after all they do, and what they
                       carry before they leave. It fails if something is wrong, somebody is thrown out or Refract has a fault in the server's log
   --apart <blocks>    the houses are so far from each other, such as 320, that nobody sees another player, and each has a street of its own
@@ -134,12 +135,14 @@ async function buildTown (server) {
 
 /** How far player `n` sits from the server, the same each evening. */
 function lineOf (n, [from, to]) {
-  const rtt = Math.round(from + numbers(1000 + n)() * (to - from))
-  return { rtt, jitter: Math.round(rtt / 2) }
+  const jitter = Math.round((to - from) / 3)
+  const rtt = Math.round(from + numbers(1000 + n)() * (to - from - jitter))
+  return { rtt, jitter }
 }
 
 run(async () => {
   const { values } = cli(USAGE, {
+    seed: { type: 'string' },
     task: { type: 'string' }, slot: { type: 'string' }, players: { type: 'string', default: '10' }, first: { type: 'string', default: '0' }, clients: { type: 'string', default: '1.8.9,1.12.2,1.16.5,1.20.1,1.21.1,1.21.8,26.4.1' },
     minutes: { type: 'string', default: '8' }, stay: { type: 'string', default: '240' }, only: { type: 'string' }, apart: { type: 'string' }, chunks: { type: 'boolean', default: false }, view: { type: 'string', default: '8' }, 'per-process': { type: 'string', default: '6' },
     rest: { type: 'string', default: '45' }, steady: { type: 'string' }, strict: { type: 'boolean', default: false }, latency: { type: 'string' }, beside: { type: 'string' }, town: { type: 'boolean', default: false }, packs: { type: 'boolean', default: false }, among: { type: 'string', default: '0' }, settings: { type: 'string', default: '' }, record: { type: 'boolean', default: false }, weigh: { type: 'boolean', default: false }, count: { type: 'string' }, against: { type: 'string' }, crowd: { type: 'string', default: '0' }, perf: { type: 'string' }, xlate: { type: 'string' }, 'at-once': { type: 'boolean', default: false }, 'no-plugin': { type: 'boolean', default: false }, out: { type: 'string' }, plugin: { type: 'string' }, calcite: { type: 'string' }, 'log-dir': { type: 'string' }
@@ -156,7 +159,9 @@ run(async () => {
   const protocols = kinds.map(k => k.protocol)
   const only = values.town ? ['town'] : values.only?.split(',')
   const far = values.latency === undefined ? null : /^(\d+)-(\d+)$/.exec(values.latency)?.slice(1).map(Number)
-  if (far === undefined) throw new Error(`--latency is two numbers of milliseconds, such as 100-300, not ${values.latency}`)
+  if (far === undefined || (far && far[0] > far[1])) throw new Error(`--latency is two numbers of milliseconds, such as 100-300, not ${values.latency}`)
+  const seed = Number(values.seed ?? 0)
+  if (!Number.isSafeInteger(seed)) throw new Error('--seed needs an integer')
   const beside = values.beside?.split(',').map(f => path.resolve(f))
   if (only?.includes('pack') && !beside?.some(f => path.basename(f) === 'shown.calcite')) throw new Error('--only pack needs --beside build/plugin/shown.calcite')
   const strict = values.strict
@@ -169,11 +174,11 @@ run(async () => {
   const backend = await startCalcite({
     port: portsFor(taskFrom(values)).backend, calcite: values.calcite, beside, plugin: values['no-plugin'] ? undefined : values.plugin ? buildFrom(values.plugin, path.join(cacheRoot(), 'builds', values.plugin.replace(/\W/g, ''))) : path.join(repoRoot(), 'build/plugin/refract.calcite'), copyLogTo: path.join(dir, 'backend.log'),
     viewDistance: Number(values.view), pluginConfig: values['no-plugin'] ? undefined : `${packs ? PACKS_ON : PACKS_OFF}${values.settings.replaceAll('\\n', '\n')}\n`,
-    properties: { 'level-type': 'minecraft:normal', 'generator-settings': '{}', difficulty: 'normal', 'generate-structures': Boolean(only?.includes('village')), 'max-players': players + 1, 'allow-flight': false },
+    properties: { 'level-type': 'minecraft:normal', 'level-seed': values.seed ?? 'refract', 'generator-settings': '{}', difficulty: 'normal', 'generate-structures': Boolean(only?.includes('village')), 'max-players': players + 1, 'allow-flight': false },
     // All players come from one address here, and Calcite gives one address no more than 16 packs at a time.
     calciteProperties: { 'plugin-resource-pack-downloads-per-address': 0 }
   })
-  const report = { machine: `${os.cpus().length} x ${os.cpus()[0]?.model.trim()}`, players, protocols, minutes: Number(values.minutes), samples: [], profiles: [], marks: {}, people: [], stray: [], late: [] }
+  const report = { machine: `${os.cpus().length} x ${os.cpus()[0]?.model.trim()}`, seed: values.seed ?? 'refract', players, protocols, minutes: Number(values.minutes), samples: [], profiles: [], marks: {}, people: [], stray: [], late: [] }
   const mark = name => { report.marks[name] = Date.now(); log(name) }
   const workers = []
   let stopWatching = () => {}
@@ -182,7 +187,7 @@ run(async () => {
     server.patience = 60000
     await buildVillage(server, first + players, apart, only?.includes('end'))
     const village = only?.includes('village') ? await villageOf(server) : null
-    if (values.town) await buildTown(server)
+    if (only?.includes('town')) await buildTown(server)
     await letInMobs(server, Number(values.among))
     if (packs) await packsMade(backend)
     const load = machineLoad()
@@ -207,7 +212,7 @@ run(async () => {
         })
         workers.push(child)
       }
-      workers.at(-1).send({ player: { n: first + n, ...kinds[n % kinds.length], port: backend.port, stay: Number(values.stay), only, apart, strict, village, line: far && n % 2 ? lineOf(first + n, far) : null, chunks: values.chunks, packs, record: n === protocols.indexOf(779) ? visitsIn : null } })
+      workers.at(-1).send({ player: { n: first + n, seed, ...kinds[n % kinds.length], port: backend.port, stay: Number(values.stay), only, apart, strict, village, line: far && n % 2 ? lineOf(first + n, far) : null, chunks: values.chunks, packs, record: n === protocols.indexOf(779) ? visitsIn : null } })
       if (!values['at-once']) await sleep(1500)
     }
     // Their first join is a time of its own: what they need then, they need once.

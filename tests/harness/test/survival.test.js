@@ -53,7 +53,8 @@ test('the console\'s item data is read as Calcite prints it', () => {
 })
 
 test('console answers are taken up to their own mark and one at a time', async () => {
-  const lines = []
+  // A long evening has hundreds of thousands of older lines. Never walk back through them.
+  const lines = Object.defineProperty([], 0, { get () { throw new Error('read old log') } })
   const backend = {
     proc: { lines },
     command (c) {

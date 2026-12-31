@@ -39,7 +39,10 @@ export function readTicks (profiled) {
     const ms = profiled.ticks.map(t => t[k] / 1e6)
     return { mean: round(ms.reduce((a, b) => a + b, 0) / ms.length, 2), middle: round(at(ms, 0.5), 2), p95: round(at(ms, 0.95)), p99: round(at(ms, 0.99)), most: round(Math.max(...ms)) }
   }
-  return { ticks: profiled.ticks.length, late: profiled.ticks.filter(t => t[0] > 50e6).length, whole: of(0), refract: of(1) }
+  // Calcite only keeps the last 6,000 individual ticks, but adds up the work of them all.
+  const { count, summary } = profiled
+  const all = count > profiled.ticks.length && { ticks: count, whole: round(summary.total_work_ns / count / 1e6, 2), plugins: round(summary.plugin_ns / count / 1e6, 2) }
+  return { ticks: profiled.ticks.length, late: profiled.ticks.filter(t => t[0] > 50e6).length, whole: of(0), refract: of(1), ...all && { all } }
 }
 
 /**
@@ -79,7 +82,7 @@ export function summarize (report) {
     refract: refract.length ? { calls: refract.at(-1).calls, perCall: round(refract.at(-1).perCall, 4), longest: round(refract.at(-1).longest), overBudget: refract.at(-1).overBudget, faults: refract.at(-1).faults } : null,
     tick: mspt.length ? { avg: round(middle(mspt.map(m => m.avg)), 2), p95: round(middle(mspt.map(m => m.p95))), max: round(Math.max(...mspt.map(m => m.max))) } : null,
     ticks: readTicks(report.ticks),
-    threads: readThreads(playing, report.ticks?.ticks.length),
+    threads: readThreads(playing, report.ticks?.count ?? report.ticks?.ticks.length),
     joins: report.people.reduce((n, p) => n + p.joins, 0),
     joinMs: middle(report.people.flatMap(p => p.joinMs)),
     deaths: report.people.reduce((n, p) => n + (p.deaths ?? 0), 0),
@@ -151,7 +154,9 @@ export function told (s) {
   ]
   if (s.ticks) {
     const line = t => `${t.mean} ms on average, ${t.middle} in the middle, ${t.p95} at the 95th of 100, ${t.p99} at the 99th, ${t.most} at most`
-    lines.splice(2, 0, `${s.ticks.ticks} ticks as they played, ${s.ticks.late} over 50 ms: ${line(s.ticks.whole)}`, `Refract in them: ${line(s.ticks.refract)}; ${round(s.ticks.refract.mean / s.players, 3)} a player`)
+    const { all } = s.ticks
+    lines.splice(2, 0, `${all ? 'last ' : ''}${s.ticks.ticks} ticks as they played, ${s.ticks.late} over 50 ms: ${line(s.ticks.whole)}`, `plugins in them: ${line(s.ticks.refract)}; ${round(s.ticks.refract.mean / s.players, 3)} a player`)
+    if (all) lines.splice(2, 0, `all ${all.ticks} ticks averaged ${all.whole} ms, of which the plugins took ${all.plugins} ms`)
   }
   if (s.putMs) lines.push(`a teleport was there after ${s.putMs.middle} ms, the slowest of 20 after ${s.putMs.p95}, ${s.putMs.most} at most, of ${s.putMs.n} up to 1.16.5`)
   if (s.threads) lines.push(`for each tick, the server's threads ran and waited for a processor: ${s.threads.slice(0, 12).map(([name, ran, waited]) => `${name} ${ran} and ${waited} ms`).join(', ')}`)
