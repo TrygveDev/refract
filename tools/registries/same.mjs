@@ -9,6 +9,9 @@ const PROTOCOLS = [47, ...[...lists.keys()].filter(p => p !== 47)].sort((a, b) =
 /** The sounds of a version by number. 1.8 numbers none. */
 export const soundsOf = protocol => lists.get(protocol)?.list ?? []
 
+/** The sounds of the newest version that have no recording in its own list, so that nothing is what everybody should hear. `tools/textures/sounds.js` holds this against Mojang's. */
+export const SILENT = new Set(['block.fungus.fall', 'block.fungus.hit', 'entity.cod.ambient', 'entity.salmon.ambient', 'entity.snow_golem.ambient', 'entity.tropical_fish.ambient', 'music.nether.warped_forest'])
+
 const alike = new Map(PROTOCOLS.map(p => [p, new Map()]))
 const files = new Map(PROTOCOLS.map(p => [p, new Map()]))
 for (const file of ['recordings.txt', 'renames.txt']) {

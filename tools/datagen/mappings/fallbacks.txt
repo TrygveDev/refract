@@ -764,6 +764,7 @@ fallback sound entity.ocelot.* -> entity.cat.* -- up to 1.13.2 an ocelot has the
 fallback sound entity.slime.jump_small -> entity.small_slime.jump
 fallback sound entity.slime.squish_small -> entity.small_slime.squish
 fallback sound entity.ghastling.* -> entity.happy_ghast.*
+fallback sound entity.cod.ambient | entity.salmon.ambient | entity.tropical_fish.ambient | entity.snow_golem.ambient | music.nether.warped_forest | block.fungus.hit | block.fungus.fall -> intentionally_empty | ui.button.click -- today's game has no recording for them either
 fallback sound entity.puffer_fish.hurt -> entity.cod.hurt
 fallback sound entity.puffer_fish.death -> entity.cod.death
 # The same mob in the water or out of it, a young one, or the same thing done by another.

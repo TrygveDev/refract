@@ -218,7 +218,7 @@ A sound that an older version lacks is looked up in this order:
    of a kind, such as `block.stone.break` for any `*.break`, is a `shape` rule and so the last to be tried.
    A mob that has several voices, or one for its young, needs a rule here for the old one (`entity.cow_moody.* -> entity.cow.*`): no
    entity goes by that name, so nothing else leads there. `sounds.js --check` fails for a mob's voice that is left without one.
-3. **Nothing.** A sound that is like no other isn't played. An item or a registry entry that has to name a sound gets the one
+3. **Nothing.** A sound that is like no other isn't played, nor is one that today's game has no recording for, such as a cod's idle one. An item or a registry entry that has to name a sound gets the one
    that plays nothing.
 
 A client often has more sounds among its files than in its list: 1.20.4 has the armadillo's and the vault's, 1.19.3 the sniffer's
