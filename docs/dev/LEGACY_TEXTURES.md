@@ -247,6 +247,16 @@ The rule is for posts alone (`posts` in `match.js`): room on each side, at most 
 From 1.17 to 1.21.8 there is no rod with wax to lend, so displays or armor stands show the icicle, over a rod that hangs down and was just struck (`struckRod` in `under.js`). A real one of those is shown as one that wasn't, so it hangs there without the white it is drawn in for eight ticks.
 The thick parts have a cactus, a chorus flower or leaves under them. What flies off an icicle is ice there too, so where such a block is lent to others it gets one of its own (`freezing`).
 
+**The middle and the thin piece of an icicle lie on plants of chorus** (`lentStumps` in `under.js`) from 1.17 to 1.21.8. One with an arm up and no other is as thick as the middle piece, 10 pixels, and only its lowest 3 pixels are open, so 5 % of what is aimed at one
+goes past. It was the lightning rod up to 1.21.4, where 41 % went past, and a cactus from 1.21.5 on, which is two pixels thicker on each side. One with no arm at all is under the thin piece: 10 % go past, where 31 % did. The tip stays on its rod: no click goes past the plant, but it is two pixels thicker on each side.
+The game makes neither, and `/setblock` and `/fill` look at the blocks around and don't either (`ChorusPlantBlock.canSurvive`, `updateShape` and `getStateWithConnections`, *read in the 26.4.1 jar*). But a plugin that sets the block as it comes leaves one with no arm, and one with an
+arm up at the foot of a column (*seen* on Calcite, scene `plain-chorus.json`, run 53020371788). So a real one keeps its value near the player and has a coat of its own. Its body and outline are its own. When somebody digs it, it is gone from sight about as late as the server's answer, and the crumbs are those of the icicle, as a state has one picture for them.
+To the game the icicle is a plant too. So one that a player puts down right beside it, which only works in creative mode, has an arm to it until the server has answered (*seen*, run 53024542882).
+From 1.21.9 on the game draws icicles in the chunk, where one state has one picture. A real plant would have to go as another there, so the icicle lies on rods and a cactus as before.
+
+**Two more that look free and are not.** A pale moss carpet that is only sides is broken after three ticks by hand, where a dry bush, eyeblossoms and resin on a wall break at the first hit, and the game itself makes it air as soon as something beside it changes (`MossyCarpetBlock.updateShape`).
+Redstone dust to one side only is worked out anew by the game when the block above it changes (`RedStoneWireBlock.updateShape`, both *read in the jars*). So neither is lent.
+
 **What is dark doesn't go on what shines.** The game works out light by itself when a block changes, so two potted plants on copper lanterns lit up the room they were put in.
 
 From 1.14 on there are three rules more:
@@ -327,6 +337,9 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
   adds a tuft of green at the top, and only that can be aimed at, so nobody could pick the berries there. No player has their feet in that place, so the vine there has the sapling that isn't drawn, as flowers do
   (`below_a_ceiling` in `laid.calx`). Glow lichen lies flat against the ceiling and keeps the vine.
   *Seen* in Mojang's own 1.9.4, 1.11.2 and 1.12.2 at 100 ms (scene `berries-under-a-ceiling.json`, run 52250381885, and 52252152107 beside 26.4.1), where the server says that the berries are picked and the vines gone. On `main` it said no (run 52248274100).
+- **The two azaleas on 1.13 to 1.13.2** keep their picture on leaves in the distance. Close up the dry top slab of petrified oak sits under the leaves of the model.
+  The upper half has the shape of the crown. The slab has no stem. The game can join only another slab of the same kind to it, and only a command gives that slab.
+  The client leaves filling it with water to the server.
 - **A vine on all four sides and the ceiling, that is lent**, from 1.13 to 1.15.2 (`lentVine`). Those games know from the server which sides a vine is on, and can't aim at one that is on none.
   The real vine loses the leaves overhead except within reach on 1.13 to 1.13.2. There it keeps all five sides under its own coat. The game can take leaves off when a neighbor changes, so the engine sends the vine again (`turns`).
   Over it lie the vines of the Nether, cave vines, resin, sculk veins and glow lichen in the states nothing is left for. All can be climbed as far as that game lets one climb a vine: up to 1.13.2 only against something solid.
@@ -557,9 +570,13 @@ What an old world has of its own, on 1.9.4 and 1.12.2: sugar cane of all 16 ages
 air in the sea, so they go as the water they stand in. Corals are too much of a reef to be left out, and go as flowers in such a hole. A coral fan has its own look there.
 
 From 1.9 on displays draw kelp, seagrass and sea pickles over that water, but the crosshair still goes through them: a click on kelp began to dig the sand behind it, or was a swing at
-nothing. So with each start of a dig, and with a swing that is a click of its own, the host is asked for the first of these plants on the player's line of sight, up to the block they hit or as
-far as they reach (`engine/water_plants.calx`, `tell_plants` in `plugin/blocks.calx`). If there is one, the server gets the start of a dig at it, and as it has no hardness it is gone at once. The
-boxes are those a 26.4.1 game aims at. The block behind is dug as well while the button is held, since the player's own game does so. In creative both go with one click.
+nothing. So with each start of a dig, and with a swing that is a click of its own, the newest step looks for the first of these plants on the player's line of sight, up to the block they hit or as
+far as they reach (`engine/water_plants.calx`, `plant_ahead` in `engine/steps/s777_778/laid.calx`). It knows where they are from the displays it has shown. If there is one, the server gets the start of a dig
+at it, and as it has no hardness it is gone at once. The boxes are those a 26.4.1 game aims at. The block behind is dug as well while the button is held, since the player's own game does so. In creative both go
+with one click.
+
+Today's server leaves the sound and the pieces of a broken block to the digger's own game, which has only water there. So the player is told of the plant's end too. That game would break the water like
+stone, as it did for whoever stood by, so up to 1.12.2 these plants break as grass, and sea pickles as slime (`IN_WATER` in `engine/world_events.calx`). With the newer sounds each has its own.
 
 A line has room for one model. Where the newest game puts several together, such as the parts of a sculk shrieker, the plugin joins them if they
 lie alike and don't mean two pictures by one name. 1.8 to 1.8.9 take a model's parent or its elements but not both, so the pack has them joined there.
@@ -993,6 +1010,9 @@ goes as another that does wear out, its *base*, with a number of its own
   in the stretch says which item it is. A tool gets three uses there, because the game itself takes up to two off before the server answers.
   Leather armor gets one. In all 17 clients from 1.9 to 1.13.2 a hit returns before it can wear armor in the player's own game
   (`sa` in 1.9, `vp` in 1.12.2, `afa` in 1.13.2). A cap with 55 uses has room for 13 stretches. In each, copper takes the second number and netherite the third.
+  A carrot on a stick has only 25 uses. Through 1.11 a rider can give a pig a boost and spend seven uses in the game before the server answers.
+  From 1.11.1 on the game leaves that to the server. The pack repeats the pictures every seven uses so a boost leaves each item looking like itself.
+  Of the uses from 1 to 7 the fungus takes 1 and 3, the brush 2 and 5 and the carrot 4, 6 and 7. The carrot stays on the same side of its last boost at 18 uses gone.
 - **It is a real one of that base:** it goes as it is, but for a wear that would show it as another item. That is moved
   by a few uses, for this client only.
 
@@ -1269,6 +1289,7 @@ What was looked at:
 | **Weeping and twisting vines, on 1.13 to 1.15.2**, in Mojang's own 1.13.2, 1.14.4 and 1.15.2 beside 26.4.1 (scene `nether-vines.json`, run 52289152269, and with 100 ms each way 52283141608 on 1.13.2 and 1.15.2), all pictures read | As in 26.4.1, hanging and standing, by day, by night and from 26 blocks, where one is climbed, broken in the middle and put down. From 42 blocks they are green vines, as before. Resin and a sculk vein show on all five sides, glow lichen on 1.14.4 and 1.15.2 only on the floor, as before. On 1.14.4 a plant is seen mirrored from behind |
 | **Dripstone and sulfur spikes that lean, on 1.14 to 1.19.3**, in Mojang's own 1.14.4, 1.16.5, 1.17.1, 1.18.2 and 1.19.3 beside 26.4.1 (scene `leaning-spikes.json`, run 52289166999, and 1.19.2 in 52283129617), with 100 ms each way (52283137767) and on stable Calcite (52283145747), all pictures read | Each has its own form and stands where 26.4.1 has it, standing, hanging and grown together, by day, by night and from 25 blocks. One stays when a sword hits it once, and those put down and dug by hand are right. Bamboo that has grown out is as it was. On 1.14.4 and 1.16.5 a player gets some pixels nearer to a thick one, and from 1.17.1 on a few brown dots of the dripstone show at the edges of a sulfur spike |
 | **Flowers that lean, up to 1.19.2**, in Mojang's own 1.9.4, 1.12.2 and 1.19.2 beside 26.4.1 (scene `leaning-flowers.json`, run 52289181598, all pictures read) | Torchflowers, golden dandelions and open eyeblossoms stand where 26.4.1 has them, by day and by night, and one that is picked is gone. The frame around one is that of a sapling |
+| **The middle and the thin piece of an icicle on plants of chorus**, in Mojang's own 1.17.1, 1.18.2, 1.19.2, 1.21.1 and 1.21.8 beside 26.4.1 with 100 ms each way (scenes `icicles-in-play.json`, run 53023992336, `icicle-beside-chorus.json`, run 53024542882, and on 1.17.1, 1.18.2 and 1.21.8 `plain-chorus.json`, run 53023995764), every picture read | An icicle looks as before, stands and hangs, is aimed at where one sees it at the middle and the thin piece, stops who walks against it and is dug, put down and hung up. Real chorus beside it looks like itself, also when a block is put down against it, and stays when the icicle is dug. A plant put down by hand right beside it had an arm to it for about 200 ms. Plants a plugin set down bare look like themselves near by and 30 blocks away. Dug, one is gone with the server's answer, and its crumbs are blue like ice |
 | **What hangs or stands on itself, with its root dug**: weeping and twisting vines, pale moss, an icicle and bamboo, in Mojang's own 1.13.2, 1.16.5, 1.17.1 and 1.18.2 (scene `what-hangs-falls.json`, run 53014212156, every picture read) | All of it falls and nothing stays. On `main` before it, 1.13.2 and 1.16.5 kept a piece of the icicle in the air (run 53014208438) |
 | <a id="seen-planes-on-a-stand"></a>**Crossed planes on an armor stand**, in Mojang's own 1.13.2, 1.14.4, 1.16.5 and 1.19.3 beside 26.4.1 (scenes `crossed-planes.json`, run 52289195260, and `planes-on-a-stand.json`, run 52289209187, also on 1.12.2), all pictures read | Both planes are as bright as each other for amethyst, crystals of ice, plants in a pot, the rings of copper and soul lanterns, copper chains, campfires, hanging roots, cave vines and sulfur spikes. A crystal on a wall still has a lighter and a darker side. Since their pictures are brighter (`planes-on-a-stand.json`, run 52371942594, and `plants-in-the-light.json` on 1.12.2, 1.14.4, 1.16.5 and 1.19.3, run 52371947553, all pictures read) nothing is brighter than in 26.4.1, and amethyst has 83 to 84 % of its light up to 1.16.5. Ice and what is in a pot have about three quarters, and amethyst on a wall half, on 1.14.4 and 1.16.5 ([why](ROADMAP.md)) |
 | **Light without shade and a spectator on 1.17 to 1.19.3**, in Mojang's own 1.17.1, 1.18.2, 1.19.2 and 1.19.3 beside 26.4.1 (`crossed-planes.json`, `planes-on-a-stand.json`, `stands-in-motion.json` and `icicles-in-play.json`) and in 1.17, 1.18, 1.18.1 and 1.19 (`planes-on-a-stand.json`), runs 52411028223, 52411033931, 52411039148, 52411044020 and 52411050561 | Crystals of ice and amethyst, on a wall too, lanterns, plants in a pot, chains, campfires, roots, vines and spikes are as bright as in 26.4.1 by day, and at night beside a torch. What has shade in a block keeps it. A spectator sees the newer blocks themselves, with nothing of the stands and no holes, and a stand that glows has its line |
@@ -1617,7 +1638,7 @@ they lack, which recordings those need, and under which SHA-1 Mojang hands each 
 
 **Which ones.** First the 5 MB that are worth most. What a recording is worth is how often its sound is heard (`tools/textures/sounds.txt`: steps, digging and a mob's own
 noise first), and a second recording of the same sound is worth less than the first. Then one recording for every other sound that a server or Refract can play, unless it is larger than 100 KB, as only discs are. Every other sound comes along too that takes no more than 256 KB, or no more than that for each of those that share it. Those are what a newer game plays by itself, such as the hum of a trial
-spawner, so on an older one a player hears them from a plugin or a command only. And if there are less than 8 MB by then, one for each sound that is left, the smallest first, discs and what a game plays by itself too, until there are 8 MB. So a game from 1.21.6 on has them all, and an older one from 1.19.3 on lacks two to seven discs, which 1.20.3 to 1.21.5 get [in a pack of their own](#the-largest-discs). Up to 1.20.2 one disc comes along whatever else does, [Lava Chicken](#one-disc-for-every-version), 1.4 MB. What a game has itself is named in the list and not brought. Nothing else of
+spawner, so on an older one a player hears them from a plugin or a command only. And if there are less than 8 MB by then, one for each sound that is left, the smallest first, discs and what a game plays by itself too, until there are 8 MB. So a game from 1.21.6 on has them all, and an older one from 1.19.3 on lacks two to ten discs. 1.20.3 to 1.21.5 get those [in a pack of their own](#the-largest-discs), and an older one [in a larger pack once its player has met one](#up-to-1202-a-larger-pack-from-the-next-visit-on). Up to 1.20.2 one disc comes along whatever else does, [Lava Chicken](#one-disc-for-every-version), 1.4 MB. What a game has itself is named in the list and not brought. Nothing else of
 `sounds.json` is changed: the pack has a namespace of its own, `refract`, so it stands in the way of no game's sound and no other pack's.
 
 How much that should be was weighed on 24 December 2026, without the 8 MB, which came on the 28th, and without the small sounds a game plays by itself, which came on the 29th and are 0.2 MB on 1.19 to 1.19.2, 0.9 to 1.6 on 1.16 to 1.18.2, 2.1 on 1.13 to 1.15.2 and 2.5 to 2.7 on 1.9 to 1.12.2, and on the 31st 2.2 on 1.8. They change nothing up to 1.18.2, where there is more already. The time is that of the sounds alone on a line of 10 Mbit/s, which a player waits for once:
@@ -1644,7 +1665,7 @@ file, then the list of sounds, then the zip's own list. Calcite gives all calls 
 says which answers are still to come, and one that stays away is asked for again. A recording over 256 KB, as every disc is, comes in parts of so many bytes, one after the other and after all the others, because one answer
 of a megabyte would take the time of a whole tick. The table has the SHA-1 of each part and the CRC-32 of the whole, which the zip wants in front of it. On GitHub's machines a pack is there 4 (26.1.2) to 30 seconds (1.9.4) after the player (run 51581309596). With 8 at a time it was three, but then a slow server could lose more than three calls in a minute. It stays in `textures/sounds`, and the next start only checks and serves it.
 
-**After an update** of Refract with other sounds or textures, the server makes the packs anew as it starts, one after the other, for each version that had one. So players hear newer sounds at their first visit
+**After an update** of Refract with other sounds or textures, the server makes the packs of the versions they are for anew as it starts, one after the other, for each that had one. The first update from 0.5.0 makes all of them, as their files have other names since. So players hear newer sounds at their first visit
 after it too. The old file's name says which version it was for, and it stays until the new one is served, so a server that is stopped in between goes on with it at the next start. A version somebody joins with in the meantime goes first.
 
 **Only the very first players of a version go without them**, for that one visit. A pack could be sent to them as soon as it is there, but a game loads all its resources again for that, behind its loading screen: three seconds and more
@@ -1711,8 +1732,69 @@ has lost its files gets them again the same way (`largest-discs-lost.json`, all 
 1.20.4 and 1.21.4 on a server with a pack of its own (run 52377032001), and on 1.20.4 and 1.21.5 for a player who says no (run 52374075514). Bots have done
 the same on all six, on a server without a network at its first start too (run 52377009990).
 
-**Up to 1.20.2 there is no good way.** Such a game holds one pack, and the next one takes its place. It loads each as soon as it is there, and shows a screen over the whole game while it fetches. So the discs would have to be in the one pack, and everybody would wait for them on the way in:
-9.8 MB more on 1.20 to 1.20.2 and 11.8 MB on 1.19.4, which is 8 to 9 seconds with 10 Mbit/s, for five or six discs. They stay as they were.
+#### Up to 1.20.2: a larger pack from the next visit on
+
+Such a game holds one pack, and the next one takes its place. It loads each as soon as it is there, and shows a screen over the whole game while it fetches. So the discs have to be in the one pack, and if everybody had that, everybody would wait for 10 to 17 MB more on the way in, for five
+to ten discs that most players never hear. So only those get it who have met one of them.
+The music of cherry groves goes the same way on 1.19 to 1.19.4 (`ALONG` in `tools/textures/sounds.js`). It is all those games lack besides, and 2.1 MB. Nobody meets it by walking into a grove: an older game plays its own music there and doesn't ask the server, so only a plugin or a command plays it. What older games lack besides is 10 to 22 MB, so it stays out.
+
+| | What happens |
+|---|---|
+| Nobody has met one | The pack everybody gets is the same as before, and no larger one is made |
+| A player hears one of these discs for the first time, out of a jukebox, from a plugin or from a command | It is the closest old disc. The server writes down who it was and makes the larger pack for that version, with all that is in the usual one and all of these discs, unless it is there |
+| Their next visit | They are offered the larger pack in place of the usual one. Their game fetches it once, on the way in, and keeps it |
+| The download fails twice | They have the usual pack in that same visit, and from then on. Nothing is fetched again at the visits after that |
+| They say no, or their game ends before the pack is there | The usual pack is offered at the next visit, and from then on |
+
+**Who says no** has no pack in that visit, as after a no to the usual one. A game that was told no answers every other offer of that visit by itself, with no question: *seen* in Mojang's own 1.12.2 and 1.20.1, which said no to the usual pack in the same second and loaded nothing (`larger-pack-refused.json` with
+an offer more). Few are asked at all. A game keeps the yes to the usual pack with the server in its list, and asks only who joins by an address they type in. The question is the same as for the usual pack.
+
+**Who has met one** (`engine/textures/met.calx`, `plugin/larger.calx`) stands in `plugins/refract/discs/met`, in 256 files by the last byte of the player's UUID. A player takes 25 bytes: the UUID, whether the larger pack was offered or their game has it, and which discs that was about.
+Each file has room for 40, so there are some 10,000 in all and 256 KB at most, and one more takes the place of who was written down first. A connection reads one file as it begins. One of more than 1,000 bytes isn't Refract's any more: it isn't read, and begins again. Only the plugin's global part writes.
+The pack is written down as offered before it is known how that ends, and as taken only once the game says so. So a game that goes down over it isn't given it again, and one that has lost its files and can't fetch them doesn't try at every visit. All versions share the mark, so who
+comes with another game is offered the larger pack of that one only if the last offer went well. It is offered again to everybody once these discs are others.
+If that can't be written, as on a full disk, a no would be forgotten and they would be asked at every visit. So then nobody is offered a larger pack until the server starts again (`without_larger` in `engine/textures/gathering.calx`), the log says so once, and what is written down already stays.
+
+**When the download breaks off** the game has the usual pack still, and takes it from its own files. From 1.17 on it has asked over the whole screen by then whether to go on without the pack (*Proceed* or *Disconnect*), which only another download takes away. Nobody asked the player about the larger
+one, so that question goes as soon as the usual pack is there, and once more a second later (`asks_no_more` in `engine/steps/s777_778/packs.calx`). Without that a player on 1.20.1 stood behind it, *seen* in Mojang's own game (run 52971657865).
+
+**It never takes anything from another pack** (`left_over` and `begin` in `engine/textures/gathering.calx`). When another one is asked for while it is made, it stops at once and begins again behind that one, and after a start those from last time go up behind all others. Calcite hands out 1 GB for one plugin, and Refract makes 64 packs at most. What every other pack may still need is kept free, whether it is there yet or not: the usual one of each version, the discs from 1.20.3 on, and each version's
+with the packs of the server and of plugins in them, each address and file for itself. A larger one is made only with what is left then, and goes again when a pack comes that wants the place, or before one is joined with the textures. So a server without a pack of its own has room for the larger ones of about 13 of the 18 groups of versions. With an own pack of 5 MB it is five, and with one of more than
+about 9 MB none. Up to 1.14.4 the game takes 50 MB, which comes to the same. Who finds no room keeps the usual pack, *seen* on 1.12.2 and 1.20.1 beside a server's pack of 12 MB (`larger-pack-no-room.json`). A server's own pack is in the larger one too, as in [the usual one](#one-pack-out-of-the-servers-and-ours).
+
+**Never in the middle of play.** The larger pack is offered on the way in only, as a game up to 1.13.2 would [take the one it has off](#one-pack-out-of-the-servers-and-ours) while its player walks. That goes for a plugin that sends its own pack in play too: that player gets the usual one with it. After a restart in place a player keeps what
+their game has. When the server's own pack changes, or an update changes a version's sounds, the first visit after that can be with a stand-in once more, until the larger pack is made anew.
+
+**What the server's owner pays.** Nothing until somebody has met one of these discs. Then, once for each version whose players have, the server fetches 19 to 34 MB of recordings from Mojang and makes a pack of 22 to 42 MB, one at a time and in steps between those of the others. It takes about a minute. The pack is on the disk, and once more while
+the server runs, as Calcite serves a copy of its own. It takes no memory.
+
+**What it costs**, *measured* in Mojang's own games on GitHub's machines, in turns with `main` (90c579bb4 and 7357f400b) on the same one, with 20 ms each way. On 1.8.9 both packs have grown by 2.2 MB since, with the small sounds. The player comes, meets a disc and joins again three times. The time is from the yes until all is loaded: at the first of those three with
+`main` / now, and at the two after it.
+
+| | The pack, usual / larger | Back the first time, 20 Mbit/s | 100 Mbit/s | After that, 20 Mbit/s | 100 Mbit/s |
+|---|---:|---:|---:|---:|---:|
+| 1.8.9 | 15.6 / 32.8 MB | 2.5 / 14.6 s | 2.6 / 7.9 s | 2.5 / 2.6 s | 2.6 / 2.7 s |
+| 1.12.2 | 23.5 / 40.7 MB | 3.1 / 18.5 s | 3.3 / 10.4 s | 3.1 / 3.2 s | 3.3 / 3.4 s |
+| 1.14.4 | 18.6 / 35.9 MB | 8.8 / 22.3 s | 8.3 / 14.2 s | 9.0 / 9.2 s | 8.4 / 8.5 s |
+| 1.16.5 | 17.1 / 32.9 MB | 5.9 / 17.8 s | 9.2 / 14.8 s | 5.8 / 6.0 s | 9.4 / 9.9 s |
+| 1.19.2 | 12.7 / 26.6 MB | 13.8 / 23.2 s | 9.1 / 13.4 s | 13.9 / 13.7 s | 9.0 / 8.9 s |
+| 1.19.4 | 12.7 / 26.6 MB | 4.0 / 13.8 s | not measured | 3.8 / 3.8 s | not measured |
+| 1.20.1 | 12.3 / 22.2 MB | 3.4 / 11.3 s | 4.0 / 7.6 s | 3.4 / 3.4 s | 4.0 / 4.0 s |
+
+The first visit takes as long as before, within a second, and so does the way into the world. A game doesn't load a recording before it plays it, so the larger pack takes no longer to load once it is there. After the three visits the game holds 4 to 40 MB more on 1.8.9 and 1.12.2,
+of 1.2 and 1.6 GB, and on the newer ones less or more by turns. The server holds 21 MB with both. No more than about 6 MB a second came through at 100 Mbit/s, with `main` too, so a faster line saves nothing more (runs 52993580151, 53007374653 and 53007371169).
+
+**The longest call of Refract** on the way in was one for the game's own messages (`net`) every time: up to 4.9 ms on 1.16.5, 4.6 ms on 1.20.1, 4.2 ms on 1.19.2 and 3.5 ms on the others. With `main` it was 5.0, 4.4 and 4.5 ms, and 4.3 on the others. While the larger pack is made, during play, a step of that work (`async`) took up to 1.9 ms,
+and a line of chat came from 28 ms earlier to 18 ms later than with `main`, 2 ms later in the middle. Beside each time stands the name of the handler, as Calcite's own profile has it.
+
+**With a slow line** nobody is thrown out: at 10 Mbit/s the larger pack takes 27.5 s on 1.8.9 and 35.5 s on 1.12.2, and both stay on the server (run 52983816832). The [30 seconds](#2-other-packs-refusals-and-failures) such a game may say nothing for are those in which it loads the pack, three or four here, and not the download.
+
+**Seen** in Mojang's own games:
+
+- The old disc at the first visit and the real ones from the next on (`larger-pack.json`), on 1.8.9, 1.12.2, 1.14.4, 1.16.5, 1.19.3, 1.19.4 and 1.20.1, and beside a server's own pack on 1.12.2 and 1.20.1.
+- A download that breaks off twice (`larger-pack-lost.json`) leaves the player with the usual pack and a clear screen in the same visit, on 1.8.9, 1.12.2, 1.14.4, 1.16.5, 1.17.1, 1.19.3, 1.20.1 and 1.20.2.
+- After a no (`larger-pack-refused.json`) the usual pack is there from the next visit on, on 1.8.9, 1.12.2 and 1.20.1. The larger one isn't offered again after either.
+- Who had the larger pack, lost its files and can't fetch it again has the usual one in that same visit (`larger-pack-gone.json`), and beside a server's pack that leaves no room everybody keeps the usual one (`larger-pack-no-room.json`), both on 1.12.2 and 1.20.1.
 
 ### One disc for every version
 

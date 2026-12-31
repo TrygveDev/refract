@@ -39,7 +39,14 @@ export function wornModel ({ newest, client }, base, uses, looks, worn) {
   const from = (n, damaged) => ({ ...(damaged && { damaged: 1 }), ...(n && { damage: Number(((n - 0.5) / uses).toFixed(6)) }) })
   const itself = predicate => [{ predicate, model: `item/${base}` }, ...(own.overrides ?? []).map(o => ({ predicate: { ...predicate, ...o.predicate }, model: o.model }))]
   const overrides = [...(own.overrides ?? []), ...looks.flatMap((look, i) => held(look).map(([model, more]) => ({ predicate: { ...from(i + 1), ...more }, model }))), ...itself(from(looks.length + 1)), ...itself(from(0, true))]
-  if (worn) {
+  if (base === 'carrot_on_a_stick' && worn === 2) {
+    // A pig takes seven uses at a time. The same picture must come round again seven uses later.
+    const after = [0, 1, 2, 1, 0, 2, 0]
+    for (let n = 1; n <= uses; n++) {
+      const look = after[n % 7]
+      overrides.push({ predicate: from(n, true), model: look ? looks[look - 1] : 'item/carrot_on_a_stick' })
+    }
+  } else if (worn) {
     // Armor wears on the server alone. Leave the same space as Base.width in worn.calx.
     const wide = /^leather_(helmet|chestplate|leggings|boots)$/.test(base) ? 1 : WIDE
     const { count, long } = stretches(uses, worn, wide)
