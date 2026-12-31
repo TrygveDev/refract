@@ -39,7 +39,7 @@ import steps.s761_762.areas.{INTERACTION, area, cleared}
 import steps.s761_762.captions.{CLOUDS, all_shine, along, captions, parts, uncaptioned}
 import steps.s761_762.display.{Form, Kind, MOST_DEEP, MOST_PILES, NORTH, Said, Shown, Stance, add, quarters, spacing_of}
 import steps.s761_762.hats.{ITEM, SNOWBALL, hat, unhat}
-import steps.s761_762.frames.{hangs, taken}
+import steps.s761_762.frames.{hangs, nears, taken}
 import steps.s761_762.heads.{by_number, larger, on_head}
 import steps.s761_762.lines.{Layout, Side, laid}
 import steps.s761_762.slides.{EVERY, GLIDES, Glide, Slide, Spot, Vec3}
@@ -127,6 +127,7 @@ pub fn sees_from(ctx: mut Ctx<Store>, eye: Vec3?) ! Error {
         try show(mut ctx, id, mut shown, false)
         ctx.store.displays.known.insert(id, shown)
     }
+    nears(mut ctx)
 }
 
 // The client has got the pack, or lost it: there are fonts for its texts now, or none.

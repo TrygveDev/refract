@@ -956,9 +956,9 @@ fn rig_late(client: i32) -> Rig {
 }
 
 // What a mob stands on, without which it waits.
-fn ground_comes(rig: mut Rig) {
+fn ground_comes(rig: mut Rig, x: i32 = 0) {
     var chunk = Writer.new()
-    chunk.i32(0)
+    chunk.i32(x)
     chunk.i32(0)
     _ = rig.server("map_chunk", chunk)
 }
@@ -1264,7 +1264,8 @@ fn a_text_that_hangs_still_is_on_a_map() ! Error {
         text_comes(mut rig, "Shop", FIXED)
         let got = rig.names()
         assert(got.contains("map") and got.contains("spawn_entity"), "{client}: {got.join(" ")}")
-        assert(not got.contains("spawn_entity_living"), "{client}: {got.join(" ")}")
+        // The one stand is what the frame rides.
+        assert(got.filter(|name| name == "spawn_entity_living").len() == (if client < 759 { 1usize } else { 0usize }), "{client}: {got.join(" ")}")
         // Another word is another map, and nothing else.
         rig.t.clock(40)
         assert(text_says(mut rig, "Shut") == ["map"], "{client}: {rig.names().join(" ")}")
@@ -1288,17 +1289,186 @@ fn a_text_that_hangs_still_is_on_a_map() ! Error {
         assert(text_says(mut rig, "").any(|name| name.starts_with("entity_destroy") or name.starts_with("destroy")), "{client}: {rig.names().join(" ")}")
         _ = text_says(mut rig, "Shop")
         let gone = rig.server("entity_destroy", Writer.on([1, 6]))
-        assert(gone.len() <= 2usize and gone.all(|name| name.starts_with("entity_destroy") or name.starts_with("destroy")), "{client}: {gone.join(" ")}")
+        // Its own stand, its frame, and what that rides.
+        assert(gone.len() <= 3usize and gone.all(|name| name.starts_with("entity_destroy") or name.starts_with("destroy")), "{client}: {gone.join(" ")}")
         // One of more lines hangs too, and so does one that is wider than it may be.
         for words in ["Shop\nOpen", "Shop\n\nOpen", "Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop"] {
             rig.t.clock(60)
             text_comes(mut rig, words, FIXED)
-            assert(rig.names().contains("map") and not rig.names().contains("spawn_entity_living"), "{client}, {words}: {rig.names().join(" ")}")
+            assert(rig.names().contains("map") and rig.names().filter(|name| name == "spawn_entity_living").len() <= 1usize, "{client}, {words}: {rig.names().join(" ")}")
         }
         // One that turns with the player is a name.
         rig.t.clock(60)
         text_comes(mut rig, "Shop", CENTER)
         assert(not rig.names().contains("map"), "{client}: {rig.names().join(" ")}")
+    }
+}
+
+// What a client has of texts that hang still: the item frames with the number of their map and where they are, what rides what, and everything that is there.
+struct Walls {
+    client: i32
+    maps: Map<i32, i32> = Map<i32, i32>()
+    places: Map<i32, (f64, f64, f64)> = Map<i32, (f64, f64, f64)>()
+    riders: Map<i32, List<i32>> = Map<i32, List<i32>>()
+}
+
+impl Walls {
+    // It gets what `rig` has for it now.
+    fn gets(mut self, rig: Rig) ! Error {
+        for one in rig.out.problems { panic("{self.client}, {one.name}: {one.message}") }
+        for (i, name) in rig.names().enumerate() {
+            var r = Reader.new(rig.out.body(rig.out.to_client[i]))
+            if name == "spawn_entity" or name == "spawn_entity_living" {
+                let id = try r.varint()
+                _ = try r.bytes(16usize)
+                _ = try r.varint()
+                assert(not self.places.contains(id), "{self.client}: {id} comes twice")
+                self.places.insert(id, (try r.f64(), try r.f64(), try r.f64()))
+            } else if name == "entity_metadata" {
+                let id = try r.varint()
+                let data = r.rest()
+                // {map: <number>}
+                let mark: List<u8> = [3, 0, 3, 0x6D, 0x61, 0x70]
+                for at in 0usize..data.len().saturating_sub(9usize) {
+                    if data[at..at + 6usize] != mark[..] { continue }
+                    var number = Reader.new(data[at + 6usize..].copy())
+                    self.maps.insert(id, try number.i32())
+                }
+            } else if name == "set_passengers" {
+                let id = try r.varint()
+                var on = List<i32>()
+                for _ in 0usize..(try r.count(1000usize)) { on.push(try r.varint()) }
+                self.riders.insert(id, on)
+            } else if name == "entity_destroy" or name == "destroy_entity" {
+                for _ in 0usize..(if name == "destroy_entity" { 1usize } else { try r.count(65536usize) }) {
+                    let id = try r.varint()
+                    _ = self.maps.remove(id)
+                    _ = self.places.remove(id)
+                    _ = self.riders.remove(id)
+                }
+            }
+        }
+    }
+
+    // No two frames have the same map, each rides something that is there, and those within `near` blocks of who is at `eye` ride the player in the end.
+    fn are_right(self, eye: (f64, f64, f64), near: f64) {
+        var used = List<i32>()
+        for (id, map) in self.maps {
+            assert(not used.contains(map), "{self.client}: two frames have map {map}")
+            used.push(map)
+            var rack = 0
+            for (one, on) in self.riders { if on.contains(id) and self.places.contains(one) { rack = one } }
+            assert(rack != 0, "{self.client}: frame {id} rides nothing")
+            let (x, y, z) = self.places.get(id)!
+            let off = (x - eye.0) * (x - eye.0) + (y - eye.1) * (y - eye.1) + (z - eye.2) * (z - eye.2)
+            let mine = if let on = self.riders.find(1) { on.contains(rack) } else { false }
+            if off < near * near { assert(mine, "{self.client}: frame {id} can be clicked on") }
+            if off > 144.0 { assert(not mine, "{self.client}: the player carries frame {id} from far away") }
+        }
+    }
+}
+
+// Text `id` comes to `at`, says `words` and hangs still.
+fn hangs_at(rig: mut Rig, had: mut Walls, id: i32, at: (f64, f64, f64), words: String) ! Error {
+    var w = Writer.new()
+    w.varint(id)
+    w.raw([u8.wrap(id); 16])
+    w.varint(i32.wrap(MOBS[..].position(|mob| mob.0 == "text_display")!))
+    for v in [at.0, at.1, at.2] { w.f64(v) }
+    w.raw([0; 5])
+    _ = rig.server("spawn_entity", w)
+    try had.gets(rig)
+    try hung_says(mut rig, mut had, id, words)
+}
+
+fn hung_says(rig: mut Rig, had: mut Walls, id: i32, words: String) ! Error {
+    var w = Writer.new()
+    w.varint(id)
+    w.raw([23, 5, 8, 0, u8.wrap(words.len())])
+    w.raw(words.to_bytes())
+    w.raw([15, 0, FIXED, 0xFF])
+    _ = rig.server("entity_metadata", w)
+    try had.gets(rig)
+}
+
+fn walks_to(rig: mut Rig, had: mut Walls, to: (f64, f64, f64)) ! Error {
+    var w = Writer.new()
+    for v in [to.0, to.1, to.2] { w.f64(v) }
+    w.u8(1)
+    _ = rig.does("position", w)
+    try had.gets(rig)
+}
+
+// Two hundred go at once, the player walks off and comes back, changes worlds, and has the pack late.
+@test
+fn no_frame_of_a_text_is_left_behind_and_no_map_is_there_twice() ! Error {
+    for client in [735, 754, 755, 758, 761] {
+        var rig = Rig.new(client, ON, url: COMING)
+        has_worlds(mut rig)
+        rig.login()
+        for x in 0..4 { ground_comes(mut rig, x) }
+        _ = rig.server("chunk_batch_start", Writer.new())
+        _ = rig.ready("")
+        var had = Walls { client: client }
+        var now = 20i64
+        var dice = Dice { now: 0x9E3779B97F4A7C15 + u64(u32.wrap(client)) }
+        // One text each on the walls of a long hall.
+        let place = |i: i32| (0.5 + f64(i % 50) * 1.0, 64.0 + f64(i / 50) * 1.0, 8.02)
+        for i in 0..30 { try hangs_at(mut rig, mut had, 100 + i, place(i), String("Shop")) }
+        assert(had.maps.is_empty(), "{client}: maps without the pack")
+        with_sheets(mut rig)
+        var eye = (8.5, 64.0, 8.5)
+        for round in 0..6 {
+            try walks_to(mut rig, mut had, eye)
+            for i in (if round == 0 { 30 } else { 0 })..200 {
+                now += 1
+                rig.t.clock(now)
+                try hangs_at(mut rig, mut had, 100 + i, place(i), "Shop\nOpen {i}")
+            }
+            for _ in 0..200 {
+                now += i64(dice.below(3))
+                rig.t.clock(now)
+                let id = 100 + dice.below(200)
+                match dice.below(5) {
+                    0 => try hung_says(mut rig, mut had, id, "Shut {dice.below(100)}\n\n{dice.below(3)}"),
+                    1 => try hung_says(mut rig, mut had, id, String()),
+                    2 => try hung_says(mut rig, mut had, id, String("One line that is so long that it takes a map or two more")),
+                    3 => {
+                        // The server lets the player go out of sight of it and come back.
+                        var gone = Writer.new()
+                        gone.varint(1)
+                        gone.varint(id)
+                        _ = rig.server("entity_destroy", gone)
+                        try had.gets(rig)
+                        try hangs_at(mut rig, mut had, id, place(id - 100), String("Back"))
+                    },
+                    _ => {
+                        eye = (f64(dice.below(60)), 64.0, 8.5)
+                        try walks_to(mut rig, mut had, eye)
+                    },
+                }
+                had.are_right(eye, 6.0)
+            }
+            assert(had.maps.len() > 150usize, "{client}: only {had.maps.len()} maps, {had.places.len()} there, round {round}")
+            if round % 2 == 0 {
+                var gone = Writer.new()
+                gone.varint(200)
+                for i in 0..200 { gone.varint(100 + i) }
+                _ = rig.server("entity_destroy", gone)
+                try had.gets(rig)
+                assert(had.places.is_empty() and had.maps.is_empty(), "{client}: {had.places.len()} are left behind")
+            } else {
+                var w = Writer.new()
+                w.varint(0)
+                w.string(String("minecraft:overworld"), MAX_STRING)
+                w.raw([0; 14])
+                w.varint(63)
+                w.u8(0)
+                _ = rig.server("respawn", w)
+                had = Walls { client: client }
+                for x in 0..4 { ground_comes(mut rig, x) }
+            }
+        }
     }
 }
 

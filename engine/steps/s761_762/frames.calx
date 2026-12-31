@@ -7,7 +7,9 @@
 /// - It has a bar behind them, half black, from a dot before them to one behind, 10 high. That is two dots wide then, a hundredth of a block, and is drawn last, a hair behind them. So the words begin where a letter has an upright stroke
 ///   that goes down to its foot, and nobody sees the bar.
 /// - A frame has the light of its block, as a display has. From 1.17 on one that glows shows its map as bright as can be, for a text that shines.
-/// - Clicks on such a frame end here (`serverbound.UseEntity`).
+/// - A frame can be hit, and a display can't. So the frames of a text ride a stand that is far out of the world, and while the player is near the text that stand rides the player (`racks`). A click finds nothing that has the same
+///   mount in the end as who clicks (`ProjectileUtil.getEntityHitResult`), and who rides something that is in no loaded chunk is moved by nobody (`ClientLevel.tickPassenger`, both the same in the 1.16.1 to 1.19.3 jars).
+///   A player who carries something isn't pushed by others and sees no swirl in a portal, so it is only so near by.
 ///
 /// What can't be shown so is a name as before: a text that no frame can be turned to, one inside a block, one with letters the pack doesn't have, one on its way, one that something carries, and one that is somewhere else all the time.
 module steps.s761_762.frames
@@ -19,7 +21,7 @@ import steps.s761_762.hung.{Block, DOTS, mark, plane}
 import steps.s761_762.lines.{Layout, rows}
 import steps.s761_762.printed.{NAMED, Print, piece_mark, scaled}
 import steps.s761_762.slides.{Vec3}
-import steps.s761_762.stands.{destroy, framed, mapped, put, teleported}
+import steps.s761_762.stands.{destroy, framed, mapped, put, ride, teleported}
 import steps.s761_762.store.{Store}
 import types.json_text.{parsing_work}
 import types.letters.{on_maps}
@@ -29,6 +31,11 @@ import wire.{Uuid}
 const ITEM_FRAME: i32 = 56
 const GLOW_ITEM_FRAME: i32 = 43
 const HAS_GLOWING: i32 = 755
+const ARMOR_STAND: i32 = 2
+/// Where the stands are that the frames ride: nobody gets there, and no chunk of it is loaded.
+const NOWHERE: Vec3 = (29999000.5, 0.0, 29999000.5)
+/// How near the middle of a frame's block a player may have to be to click on it: six blocks in creative, and some more for the way they go until it is asked again.
+const WITHIN: f64 = 8.5
 
 /// How many blocks wide a piece of a line is at most. A frame out of sight isn't drawn, and nor is what it shows.
 const WIDEST: f64 = 2.5
@@ -66,6 +73,13 @@ pub fn hangs(ctx: mut Ctx<Store>, shown: mut Shown, wants: bool, changed: bool, 
 /// Takes the maps of `shown` from number `from` on away. These are their frames.
 pub fn taken(displays: mut Displays, shown: mut Shown, from: usize) -> List<i32> {
     var gone = List<i32>()
+    if from == 0usize {
+        if let rack = shown.rack {
+            gone.push(rack)
+            displays.racks.retain(|one| one != rack)
+        }
+        shown.rack = none
+    }
     while shown.sheets.len() > from {
         let last = shown.sheets.remove(shown.sheets.len() - 1usize)
         gone.push(last.id)
@@ -147,6 +161,7 @@ fn hang(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool, layout: Layout) ->
         let gone = taken(mut ctx.store.displays, mut shown, kept)
         destroy(mut ctx, gone)
     }
+    var more = false
     for (i, (block, marks)) in maps.enumerate() {
         let its = marked(marks)
         if i < kept {
@@ -163,9 +178,55 @@ fn hang(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool, layout: Layout) ->
         teleported(mut ctx, id, middle, wall.yaw, wall.pitch)
         try framed(mut ctx, id, map, wall.quarters)
         shown.sheets.push(Sheet { id: id, map: map, block: block, mark: its })
+        more = true
     }
     shown.hung = some(next)
+    if more { try racked(mut ctx, mut shown) }
     return true
+}
+
+// The frames of `shown` ride what is far away, and that rides the player if they are near.
+fn racked(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
+    let rack = if let has = shown.rack { has } else {
+        let id = ctx.store.displays.id()
+        try put(mut ctx, id, Uuid { most: ~shown.uuid.most, least: shown.uuid.least }, ARMOR_STAND, NOWHERE)
+        shown.rack = some(id)
+        id
+    }
+    ride(mut ctx, rack, shown.sheets.map(|one| one.id))
+    if ctx.store.displays.racks.contains(rack) or not is_near(ctx.store.displays, shown) { return }
+    ctx.store.displays.racks.push(rack)
+    ctx.store.displays.racks.sort()
+    laden(mut ctx)
+}
+
+// Whether the player may click where `shown` hangs. While nobody says where they are they may.
+fn is_near(displays: Displays, shown: Shown) -> bool {
+    if not displays.sees { return true }
+    let (x, y, z) = displays.eye
+    return shown.sheets.any(|one| {
+        let (a, b, c) = (f64(one.block.0) + 0.5 - x, f64(one.block.1) + 0.5 - y, f64(one.block.2) + 0.5 - z)
+        a * a + b * b + c * c < WITHIN * WITHIN
+    })
+}
+
+/// The player is somewhere else: other texts may be near them now.
+pub fn nears(ctx: mut Ctx<Store>) {
+    if ctx.store.displays.maps == 0 { return }
+    var racks = List<i32>()
+    for (_, shown) in ctx.store.displays.known { if let rack = shown.rack { if is_near(ctx.store.displays, shown) { racks.push(rack) } } }
+    racks.sort()
+    if racks == ctx.store.displays.racks { return }
+    ctx.store.displays.racks = racks
+    laden(mut ctx)
+}
+
+/// The client is told what the player carries: what the server says, and those.
+pub fn laden(ctx: mut Ctx<Store>) {
+    var on = ctx.store.displays.carries.copy()
+    on.extend(ctx.store.displays.racks.copy())
+    let player = ctx.store.displays.player
+    ride(mut ctx, player, on)
 }
 
 // A number that goes with just these marks (FNV-1a).
