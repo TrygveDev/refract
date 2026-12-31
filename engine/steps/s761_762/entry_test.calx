@@ -160,7 +160,7 @@ fn codec(old: bool) -> String {
 // no death location.
 const LOGIN_HEAD: str = "0000008f0000ff01136d696e6563726166743a6f766572776f726c64"
 
-fn login(t: mut Translator) -> List<String> {
+pub fn login(t: mut Translator) -> List<String> {
     let tail = "{OVERWORLD}{OVERWORLD}{SEED}0203030001000000"
     return down(mut t, "login", "{LOGIN_HEAD}{codec(false)}{tail}")
 }

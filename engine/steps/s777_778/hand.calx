@@ -19,6 +19,10 @@
 ///
 /// Somebody else's horn is never a shield, as they would seem to have one up.
 ///
+/// **A shield beside a spear** does nothing in 26.4.1, as the spear takes every click. A game that lacks spears goes on to the other hand, raises the shield and walks slowly, so that nobody could charge. So on 1.21.5 to
+/// 1.21.10 the shield in the other hand is one that doesn't block (`items.IDLE`) while there is a spear in the hand (`idle`). A player who can't block is worse off than one who can't charge. So it blocks again at once when
+/// the spear is gone or isn't known, and it stops only when nobody holds it up and a creative player isn't moving shields. What the server does with a click never changes, so on a slow connection it blocks before the client knows.
+///
 /// **Other items** matter to a client that tells them apart by how worn they are (`textures.worn`, 1.9 to
 /// 1.13.2).
 ///
@@ -39,7 +43,7 @@
 /// player put in (`steps.s767_768.choices`). So whatever lies there is its stand-in (`chooses`), and then once more what it looks like (`types.window.LOOK`).
 module steps.s777_778.hand
 
-import steps.s777_778.items.{Turns, turns}
+import steps.s777_778.items.{IDLE, SHIELD, Turns, is_spear, turns}
 import textures.looks.{GUARD, OWN}
 import wire.{Reader, WireError, Writer}
 
@@ -66,9 +70,6 @@ const PLACES: usize = 10
 const PACK: i32 = 36
 const BAR_SIZE: i32 = 9
 
-/// The real one, which comes before anything that is held up like it.
-pub const SHIELD: i32 = 1471
-
 /// The other hand in `set_player_inventory`.
 const INVENTORY_OTHER: i32 = 40
 
@@ -92,6 +93,8 @@ pub struct Hand {
     // What the client was sent goes by these two: whether a horn is its usual stand-in because it rests, and whether what is in the hotbar is because there is a shield in the other hand.
     rests: bool = false
     guarded: bool = false
+    // The same of the shield in the other hand: whether it does nothing.
+    idle: bool = false
     // Each stack as in `set_slot`, or no bytes if it isn't known.
     stacks: List<List<u8>> = []
     // The open window, whether it is a crafter, where its hotbar begins, or -1 while that isn't known, and how many
@@ -162,6 +165,7 @@ impl Hand {
         self.up = false
         self.rests = false
         self.guarded = false
+        self.idle = false
         self.stacks.clear()
         for _ in 0usize..PLACES { self.stacks.push([]) }
         self.window = 0
@@ -218,7 +222,9 @@ impl Hand {
             Turns.Riding => self.rides and (used or not self.worn),
             Turns.Always => at == OTHER or not self.guarded,
             Turns.Rested => not self.rests and (at == OTHER or not self.guarded),
+            Turns.Beside => false,
         }
+        if how == Turns.Beside and at == OTHER and self.idle { return IDLE }
         if guards { return GUARD }
         return if used { OWN } else { 0 }
     }
@@ -239,17 +245,25 @@ impl Hand {
     /// The player lets go of it, or has something else in that hand.
     pub fn let_go(mut self) { self.up = false }
 
+    // Whether the shield in the other hand has nothing to do.
+    fn idles(self) -> bool {
+        let (hand, other) = (item_of(self.stacks[self.selected]) ?? -1, item_of(self.stacks[OTHER]) ?? -1)
+        return other == SHIELD and is_spear(hand) and self.used != some(OTHER) and self.owed.is_empty()
+    }
+
     /// Gives the slots of the inventory, as `uses_now`, whose stack is a shield now or no longer, though it stays where it is.
     pub fn settle(mut self) -> List<(i32, List<u8>)> {
-        let (rests, guarded) = (self.cools and not self.up, item_of(self.stacks[OTHER]) == some(SHIELD))
-        if rests == self.rests and guarded == self.guarded { return [] }
+        let (rests, guarded, idle) = (self.cools and not self.up, item_of(self.stacks[OTHER]) == some(SHIELD), self.idles())
+        let (held_up, beside) = (rests != self.rests or guarded != self.guarded, idle != self.idle)
+        if not held_up and not beside { return [] }
         self.rests = rests
         self.guarded = guarded
+        self.idle = idle
         var out = List<(i32, List<u8>)>()
         for (at, stack) in self.stacks.enumerate() {
             let item = item_of(stack) else continue
             let how = turns(item)
-            if how == Turns.Always or how == Turns.Rested { out.push((if at == OTHER { INVENTORY_OTHER } else { i32.wrap(at) }, stack.copy())) }
+            if (held_up and (how == Turns.Always or how == Turns.Rested)) or (beside and at == OTHER and how == Turns.Beside) { out.push((if at == OTHER { INVENTORY_OTHER } else { i32.wrap(at) }, stack.copy())) }
         }
         return out
     }
@@ -567,4 +581,52 @@ fn a_horn_rests_from_when_the_player_lets_go() {
         h.cool(false)
         _ = h.settle()
     }
+}
+
+@test
+fn a_shield_beside_a_spear_does_nothing_and_blocks_again_at_once() {
+    let sword: List<u8> = [1, 20, 0, 0]
+    let spear: List<u8> = [1, 0xC4, 0x0B, 0, 0]
+    let shield: List<u8> = [1, 0xBF, 0x0B, 0, 0]
+    let sent: List<(i32, List<u8>)> = [(40, shield.copy())]
+    var h = Hand {}
+    h.serve(772)
+    h.keep(0, 36, spear.copy())
+    h.keep(0, 37, sword.copy())
+    h.keep(0, 45, shield.copy())
+    assert(h.settle() == sent and h.settle().is_empty() and h.look(0, 45, Turns.Beside) == IDLE and h.look(0, 36, Turns.Beside) == 0)
+    // Another slot, and back.
+    _ = h.take(1)
+    assert(h.settle() == sent and h.look(0, 45, Turns.Beside) == 0)
+    // Who blocks while they take the spear goes on with it until they let go.
+    _ = h.uses_now(USES | USES_OTHER)
+    _ = h.take(0)
+    assert(h.settle().is_empty() and h.look(0, 45, Turns.Beside) == OWN)
+    _ = h.uses_now(0)
+    assert(h.settle() == sent and h.look(0, 45, Turns.Beside) == IDLE)
+    // The charge itself changes nothing.
+    _ = h.uses_now(USES)
+    assert(h.settle().is_empty() and h.look(0, 45, Turns.Beside) == IDLE)
+    _ = h.uses_now(0)
+    // It is thrown away, or a click takes it, or puts something there that the server hasn't said yet.
+    h.toss(false)
+    assert(h.settle() == sent)
+    for left in [-1, 1476, 20] {
+        h.keep(0, 36, spear.copy())
+        assert(h.settle() == sent)
+        assert(not h.moved(0, 36, left) and h.settle() == sent and h.look(0, 45, Turns.Beside) == 0, "{left}")
+    }
+    // A creative player who moves shields has those that block until the window closes.
+    h.keep(0, 36, spear.copy())
+    assert(h.settle() == sent)
+    h.put(20, shield.copy(), true)
+    assert(h.settle() == sent and h.look(0, 45, Turns.Beside) == 0)
+    assert(h.close().len() == 1 and h.settle() == sent and h.look(0, 45, Turns.Beside) == IDLE)
+    // The shield goes, and another world.
+    h.keep(0, 45, [0])
+    assert(h.settle() == [(40, [0u8])] or h.settle().is_empty())
+    h.keep(0, 45, shield.copy())
+    assert(h.settle() == sent)
+    h.start()
+    assert(h.look(0, 45, Turns.Beside) == 0 and h.settle().is_empty())
 }

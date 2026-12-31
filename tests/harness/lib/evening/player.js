@@ -5,9 +5,11 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { frame } from '../framing.js'
 import { hit } from '../survival/entities.js'
 import { hasPack, takePacks } from '../survival/packs.js'
+import { slowRelay } from '../survival/latency.js'
 import { driverFor } from '../survival/run.js'
 import { noteChunks } from './chunks.js'
 import { fly, roam } from './land.js'
+import { MORE, ghosts, wrongItems } from './more.js'
 import { WALK, streetOf } from './town.js'
 
 /** The floor of the village stands at this height, over all but the highest mountains. */
@@ -17,6 +19,8 @@ const APART = 8
 const EDGE = 40
 export const homeOf = (n, apart = APART) => ({ x: (n % WIDE - 5) * apart, y: FLOOR + 1, z: (Math.floor(n / WIDE) % WIDE - 5) * apart })
 export const PORTAL = { x: 0, y: FLOOR + 1, z: EDGE + 4 }
+/** The middle of the portal to the End, which lies on the floor. */
+export const END_PORTAL = { x: 12, y: FLOOR + 1, z: EDGE + 4 }
 
 /** The same numbers in each run. */
 export function numbers (seed) {
@@ -33,26 +37,31 @@ export function numbers (seed) {
 const EVENING = { build: 4, chest: 3, fight: 3, stroll: 3, fly: 3, land: 1, nether: 1 }
 // What nobody does unless they are asked to: past the heights at which the window of a game up to 1.16.5 moves (`docs/dev/WHOLE_HEIGHT.md`).
 const PAST_THE_WINDOW = { shaft: 1, sky: 1 }
-// Nor this, as it takes the player's effects along.
-const SELDOM = { ...PAST_THE_WINDOW, die: 1 }
+// Nor dying, as it takes the player's effects along, nor what more.js has.
+const SELDOM = { ...PAST_THE_WINDOW, die: 1, mine: 3, farm: 2, breed: 1, trade: 2, village: 1, end: 1, pack: 1, display: 1, town: 1, windows: 3, bed: 1, ride: 1, halls: 1 }
 
 export class EveningPlayer {
   /**
    * `ask(command)` runs a console command and returns its feedback. With `record`, a folder, a 26.4.1 player keeps what the
    * server sent on each visit there, for `xlate --state join --bound clientbound`, and what they were doing. With `apart` the houses are
-   * so many blocks from each other, each with a street of its own. With `chunks` the report has each chunk the player's game got.
+   * so many blocks from each other, each with a street of its own. With `chunks` the report has each chunk the player's game got. With `line`,
+   * `{ rtt, jitter }`, they sit so far from the server (`slowRelay`). Who `refuses` says no to every pack. With `strict` they look whether their game
+   * shows what the server has: the blocks before their house after all they do, and what they carry before they leave. `village` is where one of the world's is.
    */
-  constructor ({ n, protocol, port, ask, log, stay = 240, only = null, packs = false, record = null, apart, chunks = false }) {
-    Object.assign(this, { n, protocol, port, ask, log, stay, packs, record, name: `Eve${n}`, home: homeOf(n, apart), middle: apart ? homeOf(n, apart).x : 0, random: numbers(n + 1), flights: 0, glides: 12000 })
-    this.report = { name: this.name, protocol, joins: 0, joinMs: [], putMs: [], deaths: 0, did: {}, failed: {}, lost: [], far: 0, parseErrors: [], handlerErrors: [], ...chunks && { chunks: [] } }
-    this.plan = only?.includes('town') ? ['town'] : [...Object.entries(EVENING).filter(([what]) => !only || only.includes(what)), ...Object.entries(SELDOM).filter(([what]) => only?.includes(what))].flatMap(([what, often]) => Array(often).fill(what))
+  constructor ({ n, seed = 0, protocol, port, ask, log, stay = 240, only = null, packs = false, record = null, apart, chunks = false, line = null, refuses = false, strict = false, village = null }) {
+    Object.assign(this, { n, protocol, port, ask, log, stay, packs, record, line, refuses, strict, village, rtt: line ? line.rtt + line.jitter : 0, offers: [], name: `Eve${n}`, home: homeOf(n, apart), middle: apart ? homeOf(n, apart).x : 0, random: numbers(seed + n + 1), flights: 0, glides: 12000 })
+    this.report = { name: this.name, protocol, joins: 0, joinMs: [], putMs: [], deaths: 0, did: {}, failed: {}, lost: [], far: 0, parseErrors: [], handlerErrors: [], ...chunks && { chunks: [] }, ...refuses && { refuses }, ...line && { rtt: line.rtt }, ...strict && { ghosts: [], items: [] } }
+    this.plan = [...Object.entries(EVENING).filter(([what]) => !only || only.includes(what)), ...Object.entries(SELDOM).filter(([what]) => only?.includes(what))].flatMap(([what, often]) => Array(often).fill(what))
   }
 
   async join () {
-    const { protocol, port, name, report, log } = this
+    const { protocol, name, report, log } = this
+    if (this.line) this.relay ??= await slowRelay({ port: 0, target: this.port, ...this.line })
+    const port = this.relay?.port ?? this.port
     const client = this.client = new (driverFor(protocol))({ port, protocol, username: name, trace: null, report, log })
     const observe = client.observe
     this.worlds = 0
+    this.told = new Set()
     client.observe = (packet, data) => {
       if (packet === 'respawn') this.worlds++
       if (packet === 'update_health' && data.health <= 0) report.deaths++
@@ -64,9 +73,10 @@ export class EveningPlayer {
     if (this.record && protocol === 779) this.keep(client, path.join(this.record, `${name}-${report.joins + 1}`))
     const connecting = client.connect(60000)
     if (report.chunks) noteChunks(client, protocol, report.chunks)
-    const offers = this.packs ? takePacks(client) : []
+    const offers = this.offers = this.packs || this.plan.includes('pack') ? takePacks(client, { no: this.refuses, after: this.strict && !this.refuses && this.n % 5 === 0 ? 3000 : 0 }) : []
     await connecting
-    if (this.packs && hasPack(protocol) && !await this.until(() => offers[0]?.done, 10000)) throw new Error('was offered no pack')
+    // Who has said no isn't asked again.
+    if (this.packs && !this.refuses && hasPack(protocol) && !await this.until(() => offers[0]?.done, 10000)) throw new Error('was offered no pack')
     if (offers[0]?.error) throw new Error(`the pack: ${offers[0].error}`)
     report.joinMs.push(Date.now() - start)
     report.joins++
@@ -280,13 +290,24 @@ export class EveningPlayer {
 
   /** On foot over land of its own. */
   async land () {
+    await this.comeDown(() => {
+      const a = this.away() * Math.PI / 180
+      const far = 150 + this.random() * 350
+      return { x: Math.cos(a) * far, z: Math.sin(a) * far, within: 48 }
+    })
+    await sleep(500)
+    this.report.far += await roam(this.client, this.away(), 30000, this.random)
+    await this.goHome()
+  }
+
+  /** Has the server put the player on the ground somewhere `within` so many blocks of the `x` and `z` that `where()` gives, and waits until their game shows it. */
+  async comeDown (where) {
     const { client } = this
     const before = client.placed
     let answer
     for (let tries = 0; tries < 5; tries++) {
-      const a = this.away() * Math.PI / 180
-      const far = 150 + this.random() * 350
-      answer = await this.ask(`spreadplayers ${Math.round(Math.cos(a) * far)} ${Math.round(Math.sin(a) * far)} 0 48 false ${this.name}`)
+      const { x, z, within } = where()
+      answer = await this.ask(`spreadplayers ${Math.round(x)} ${Math.round(z)} 0 ${within} false ${this.name}`)
       // Out at sea there is nowhere to stand.
       if (!/could not spread/i.test(answer.join(' '))) break
     }
@@ -294,9 +315,30 @@ export class EveningPlayer {
     const told = () => this.protocol > 754 || client.placed !== before
     const stands = () => client.position().y < FLOOR && client.block({ ...client.position(), ...floor(client.position()) })
     if (!await this.until(async () => told() && (stands() || (await this.level(), stands())), 15000)) throw new Error(`never came down on land: ${answer.join(' ').slice(0, 120)}`)
-    await sleep(500)
-    this.report.far += await roam(client, this.away(), 30000, this.random)
-    await this.goHome()
+  }
+
+  /** Whether the player's game shows what the server has before their house, after they did `what`. Each block that is wrong is told once a visit. */
+  async lookAround (what) {
+    for (const g of await ghosts(this)) {
+      if (this.told.has(g.at)) continue
+      this.told.add(g.at)
+      this.report.ghosts.push({ time: Date.now(), after: what, ...g })
+    }
+  }
+
+  async leave () {
+    const { client, report } = this
+    if (this.strict && !client.ended) {
+      try {
+        const problems = await wrongItems(this)
+        if (!client.ended) for (const problem of problems) report.items.push({ time: Date.now(), after: this.busyWith, problem })
+      } catch (e) {
+        if (!client.ended) report.handlerErrors.push(`checking inventory: ${e.message}`)
+      }
+    }
+    if (client.ended) report.lost.push({ at: Date.now(), doing: this.busyWith, why: client.ended })
+    await this.client.quit()
+    this.client = null
   }
 
   async nether () {
@@ -319,10 +361,10 @@ export class EveningPlayer {
     let leaves = Date.now() + this.stay * 1000 * (0.5 + this.random())
     while (!stop()) {
       try {
-        if (!this.client || this.client.ended) { await this.join(); joined() }
+        if (this.client?.ended) throw new Error(this.client.ended)
+        if (!this.client) { this.busyWith = 'join'; await this.join(); joined() }
         if (Date.now() > leaves) {
-          await this.client.quit()
-          this.client = null
+          await this.leave()
           leaves = Date.now() + this.stay * 1000 * (0.7 + this.random() * 0.6)
           await sleep(5000 + this.random() * 10000)
           continue
@@ -332,23 +374,28 @@ export class EveningPlayer {
         this.busyWith = what
         const { deaths } = report
         try {
-          await this[what]()
+          await (MORE[what] ? MORE[what](this) : this[what]())
+          if (this.client.ended) throw new Error(this.client.ended)
           if (report.deaths > deaths) throw new Error('died')
           report.did[what] = (report.did[what] ?? 0) + 1
         } catch (e) {
+          const why = report.failed[what] ??= []
+          why.push(report.deaths > deaths && e.message !== 'died' ? `died, and ${e.message}` : e.message)
           if (this.client.ended) throw e
-          (report.failed[what] ??= []).push(report.deaths > deaths && e.message !== 'died' ? `died, and ${e.message}` : e.message)
           await this.goHome()
         }
+        if (this.strict) await this.lookAround(what)
         await sleep(500 + this.random() * 2000)
       } catch (e) {
-        report.lost.push({ at: Date.now(), doing: this.busyWith, why: String(this.client?.ended ?? e.message).slice(0, 300) })
+        if (this.client?.ended) report.lost.push({ at: Date.now(), doing: this.busyWith, why: String(this.client.ended).slice(0, 300) })
+        else report.handlerErrors.push(`${this.busyWith}: ${e.message}`)
         await this.client?.quit().catch(() => {})
         this.client = null
         await sleep(3000)
       }
     }
-    await this.client?.quit().catch(() => {})
+    if (this.client) await this.leave().catch(e => report.handlerErrors.push(e.message))
+    await this.relay?.close()
     return report
   }
 }
