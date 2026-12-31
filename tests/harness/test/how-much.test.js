@@ -295,6 +295,13 @@ test('only what a game can\'t have leaves its count, and what it can have a part
     'golden_dandelion', ...[...blocks.keys()].filter(name => /^(.*_)?candle$|_wall_hanging_sign$|^(soul_)?lantern$|copper_lantern$/.test(name))]
   left([401, 404], 74, 108, sea)
   left([393], 74, 108, [...sea, 'dead_tube_coral', 'dead_brain_coral', 'dead_bubble_coral', 'dead_fire_coral', 'dead_horn_coral'])
+  const old = [...sea.filter(name => !['chorus_plant', 'pale_oak_sapling', 'vine'].includes(name)), 'crimson_roots', 'firefly_bush', 'heavy_core',
+    'kelp', 'kelp_plant', 'moving_piston', 'pitcher_plant', 'seagrass', 'tall_seagrass', 'warped_roots', ...[...blocks.keys()].filter(name => name.endsWith('_wall'))]
+  left([315, 316, 335, 338, 340], 82, 118, old)
+  const before = old.filter(name => name !== 'golden_dandelion')
+  assert.deepEqual(acts.get(210).get('farmland'), ['form']) // 1.10, fixed in 1.10.1
+  left([210], 82, 130, [...before, 'farmland'])
+  left([107, 108, 109, 110], 82, 131, [...before, 'bamboo_mosaic', 'bamboo_mosaic_slab', 'farmland', 'muddy_mangrove_roots', 'soul_soil', 'warped_planks', 'warped_slab'])
   for (const [id, { blocks: some, gone }] of except) {
     if (id < SINCE) assert.equal(some.size, 0, `protocol ${id}`)
     // No block of that game has the form of any of them, which another program says too, or it is said which.
@@ -333,10 +340,13 @@ test('only items that no item of their game does the work of leave its count', (
   const hot = [...caves, ...plants, 'crimson_roots', 'nether_sprouts', 'twisting_vines', 'warped_fungus', 'warped_roots', 'weeping_vines']
   down([573, 575, 578], ['frogspawn', 'sculk_vein', 'glow_lichen'], [], hot)
   down([477, 480, 485, 490, 498], ['frogspawn', 'sculk_vein', 'glow_lichen'], ['honey_bottle'], hot)
-  for (const id of [393, 401, 404]) {
+  for (const [ids, parts, lacks] of [
+    [[401, 404], 84, 215], [[393], 84, 220], [[335, 338, 340], 88, 260], [[316], 88, 262],
+    [[315], 89, 262], [[210], 90, 292], [[107, 108, 109, 110], 90, 294]
+  ]) for (const id of ids) {
     const { gone, part, missing } = on(id)
     const { left } = except.get(id).items
-    assert.deepEqual([gone.length, part.length, missing.length], [0, 84, id === 393 ? 220 : 215])
+    assert.deepEqual([gone.length, part.length, missing.length], [0, parts, lacks], `protocol ${id}`)
     assert.deepEqual(part, [...left].filter(([, what]) => what.join() === 'stack').map(([name]) => name).sort())
     for (const name of ['lantern', 'goat_horn', 'oak_hanging_sign', 'iron_spear', 'frogspawn', 'wildflowers']) assert.ok(missing.includes(name))
   }
@@ -350,8 +360,9 @@ test('only items that no item of their game does the work of leave its count', (
 
 test('the furnace slots and book controls count, and the hanging signs still lack their boards', () => {
   for (const [id, { windows }] of except) {
-    const older = id >= 393 && id <= 404
-    assert.deepEqual([...windows.keys()], older ? ['blast_furnace', 'lectern', 'smoker'] : [])
+    const older = id >= 107 && id <= 404
+    const before = id < 315 ? ['shulker_box', 'llama'] : []
+    assert.deepEqual([...windows.keys()].sort(), older ? ['blast_furnace', 'lectern', 'smoker', ...before].sort() : [])
     if (!older) continue
     const { blocks, use } = numbers.get(id)
     assert.deepEqual([use.windows.count, use.windows.of], [24, 24])
@@ -414,11 +425,12 @@ test('the list says what left the count of each version, and why', () => {
   assert.deepEqual([row['Blocks not counted'], row['Blocks counted by a part']], ['27', '17'])
   assert.deepEqual([row['Items not counted'], row['Items counted by a part']], ['3', '2'])
   const items = rowsOf(text, ['Items', 'Versions', 'Not counted', 'Why'])
-  const early = items.filter(r => r.Versions === '1.13 to 1.13.2')
-  assert.equal(early.length, 3)
+  const early = items.filter(r => r.Versions.startsWith('1.9 to '))
+  assert.deepEqual(early.map(r => r.Versions), ['1.9 to 1.13.2', '1.9 to 1.13.2', '1.9 to 1.13.2', '1.9 to 1.12.2', '1.9 to 1.11', '1.9 to 1.10.2'])
   assert.ok(early.every(r => r['Not counted'] === 'How many go in a slot'))
   assert.deepEqual(rowsOf(text, ['Windows', 'Versions', 'Not counted', 'Why']).map(r => [r.Windows, r.Versions]), [
-    ['`blast_furnace`, `smoker`', '1.13 to 1.13.2'], ['`lectern`', '1.13 to 1.13.2']
+    ['`blast_furnace`, `smoker`', '1.9 to 1.13.2'], ['`lectern`', '1.9 to 1.13.2'],
+    ['`shulker_box`', '1.9 to 1.10.2'], ['`llama`', '1.9 to 1.10.2']
   ])
   assert.deepEqual(items.filter(r => !early.includes(r)).map(r => [r.Items, r.Versions, r['Not counted']]), [
     ['`wildflowers`, `leaf_litter`', '1.14 to 1.21.4', 'All of it'],
@@ -434,8 +446,10 @@ test('the list says what left the count of each version, and why', () => {
   const rows = rowsOf(text, ['Blocks', 'Versions', 'Not counted', 'Why'])
   assert.ok(rows.length >= 5)
   for (const r of rows) assert.equal(/ counts?\.$/.test(r.Why), r['Not counted'] !== 'All of it', r.Blocks) // what is left of a block is said too
-  assert.deepEqual(rows.filter(r => /shelf` \(13\)/.test(r.Blocks)).map(r => [r.Versions, r['Not counted']]), [['1.13 to 1.21.8', 'All of it']])
-  assert.deepEqual(rows.filter(r => /pink_petals/.test(r.Blocks)).map(r => [r.Versions, r['Not counted']]), [['1.19.4 to 1.20.1', 'Its outline, in 8 of its 16 states'], ['1.13 to 1.19.3', 'Its outline']])
+  assert.deepEqual(rows.filter(r => /shelf` \(13\)/.test(r.Blocks)).map(r => [r.Versions, r['Not counted']]), [['1.9 to 1.21.8', 'All of it']])
+  assert.deepEqual(rows.filter(r => /pink_petals/.test(r.Blocks)).map(r => [r.Versions, r['Not counted']]), [
+    ['1.19.4 to 1.20.1', 'Its outline, in 8 of its 16 states'], ['1.10 to 1.19.3', 'Its outline'], ['1.9 to 1.9.4', 'Its outline']
+  ])
   assert.doesNotMatch(text, /undefined|NaN/)
 })
 
@@ -471,7 +485,7 @@ test('how far a version can go is told for neighbours together', () => {
   assert.equal(atMost([{ names: ['1.21.9', '1.21.10'], most: 99 }, { names: ['1.21.8'], most: 99 }, { names: ['1.21.5'], most: 98 }]), '99 % from 1.21.8 to 1.21.10, 98 % on 1.21.5')
   const rows = familyRows({}, numbers, inShort())
   // Those that have been gone through for what their game can't have can be 100 %.
-  for (const text of [shortTable(rows, none), page({}, numbers, whatDiffers(), none, except)]) assert.match(text, /1\.12\.2 and older .* at most \d+ % (on|from) [\d.]+/)
+  for (const text of [shortTable(rows, none), page({}, numbers, whatDiffers(), none, except)]) assert.match(text, /1\.8\.9 and older .* at most \d+ % (on|from) [\d.]+/)
 })
 
 test('a chain goes as bars with their arms along it, as wet as it is', () => {

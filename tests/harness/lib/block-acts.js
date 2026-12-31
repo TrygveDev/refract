@@ -102,16 +102,20 @@ function unlike (block, protocol, ours, theirs) {
  */
 export function actsOtherwise (protocol, pack = protocol > 47) {
   const [server, theirs, down] = [shapesOf(779), shapesOf(protocol), below(protocol)]
+  // 1.10 shares a protocol with 1.10.1 and 1.10.2. Its farmland (block 60) still has the collision of 1.9.4.
+  const farm = protocol === 210 && shapesOf(110)[60 << 4]
   const as = shownInstead(protocol, pack)
   const out = new Map()
   for (const block of blocks.values()) {
     const found = new Set()
     for (const id of counted(block, protocol)) {
-      const kind = theirs[down[as.get(id) ?? id]]
+      const shown = down[as.get(id) ?? id]
+      const kind = theirs[shown]
       if (!kind || !server[id]) throw new Error(`Protocol ${protocol} has no shape for ${block.name}`)
       // Nobody can click what there is nothing of to aim at, such as air.
       if (kind.touch && kind.aim.length && brief().has(id)) found.add('touch')
       for (const what of unlike(block, protocol, server[id], kind)) found.add(what)
+      if (farm && (shown >> 4) === 60) for (const what of unlike(block, protocol, server[id], farm)) found.add(what)
     }
     if (found.size) out.set(block.name, ACTS.filter(a => found.has(a)))
   }
@@ -328,7 +332,9 @@ export function nearerOnes (protocol, name, pack = protocol > 47) {
  */
 export function allItCan (protocol, names, pack = protocol > 47) {
   const found = [...names].map(name => [name, nearerOnes(protocol, name, pack)])
-  return new Map(found.filter(([name, { bad, nearer }]) => !bad && [...nearer].every(([who, free]) => !free && (DRAWN.test(who) || shows(protocol, name, who) > HIDDEN))))
+  // A difference seen only on an earlier patch (farmland in 1.10) has no proof here. Keep it in the count.
+  return new Map(found.filter(([name, { bad, nearer, body, outline, hasty }]) => !bad && (body || outline || hasty) &&
+    [...nearer].every(([who, free]) => !free && (DRAWN.test(who) || shows(protocol, name, who) > HIDDEN))))
 }
 
 /**

@@ -13,6 +13,7 @@
 // (`scenes/slowed-by-what-is-held-up.json`), and so was a server that makes up for it. On a mount they count, and `item-table.js` asks each version how it uses them there.
 import fs from 'node:fs'
 import path from 'node:path'
+import { load } from '../../../tools/registries/lists.mjs'
 import { allItCan, hiddenBest } from './block-acts.js'
 import { grouped } from './block-acts-page.js'
 import { allTheyCan } from './display-acts.js'
@@ -25,24 +26,31 @@ import { menuNames } from './survival/menu.js'
 import { PROTOCOLS, RELEASES } from './versions.js'
 
 /** The oldest version that has been gone through. Everything of the newest version still counts on those before it. */
-export const SINCE = 393
+export const SINCE = 107
 
 // What was measured there on ten versions from 1.9.4 to 1.21.10 (run 52429815566): 8.6 to 9.1 blocks in two seconds, 1.7 to 1.8 with something held up, and 6.2 to 9.3 in the half
 // second after letting go at five times the speed.
 const WALKED = { free: 'about 9', slowed: 'less than 2', delay: 100, shot: '6 to 9' }
 
 // Only the native controls are out. Check the same layout the bots use to put things in and take them out.
-// The games played both furnaces and the book, including changing the shared page and taking the book (run 52968949141).
+// The games played both furnaces and the book, including changing the shared page and taking the book (runs 52968949141 and 52970481153).
 function windowsByUse (protocol) {
   const out = new Map()
   if (protocol < SINCE || protocol >= 477) return out
   for (const name of menuNames(779)) {
     const { kind, of } = layout({ protocol, options: { packs: true } }, name)
-    if (name !== kind && kind === 'furnace' && [0, 1, 2].every(n => of(n) === n)) {
-      out.set(name, ['A separate furnace type', 'Your game has one furnace screen. The title, slots, flames and progress arrow count. The recipe book is the regular furnace book.'])
+    const sameSlots = count => Array.from({ length: count }, (_, n) => of(n)).every((slot, n) => slot === n)
+    if (name !== kind && kind === 'furnace' && sameSlots(3)) {
+      out.set(name, ['A separate furnace type', 'Your game has one furnace screen. The title, slots, flames and progress arrow count. On 1.13 to 1.13.2 you also see the regular furnace recipe book.'])
+    } else if (name === 'shulker_box' && kind === 'generic_9x3' && sameSlots(27)) {
+      out.set(name, ['The height of your inventory', 'Your game has one screen for three rows of nine. It puts your inventory one pixel lower. The title and all 27 slots count.'])
     } else if (name === 'lectern' && kind === null) {
       out.set(name, ['Buttons beside the book', 'Only the book screen can show the pages. Its arrows turn your own pages and its only other button closes the book. Reading, changing the shared page and taking the book all count. Use the extra page at the end.'])
     }
+  }
+  const mounts = load('entity_type').get(protocol).list
+  if (mounts.includes('EntityHorse') && !mounts.includes('llama')) {
+    out.set('llama', ['The animal and the width of its chest', 'Your game draws the mount itself. A donkey always has five columns with a chest. The carpet and the slots the llama has count. Gray panes fill the rest.'])
   }
   return out
 }
@@ -90,7 +98,7 @@ function saidOf (name, what, part, protocol) {
   if (protocol < 477 && part) {
     if (use(name) === 'drink') return [COUNTED.stack, 'Your game can drink milk and potions. Both take a slot each. Drinking counts.']
     if (kind(name) === 'bed') return [COUNTED.stack, 'Only a bed puts down both halves at once. Each bed takes a slot. Placing it counts.']
-    return [COUNTED.stack, 'Only items that wear out can show a different model for each stack in this game. They take a slot each. Its use counts.']
+    return [COUNTED.stack, 'Only tools and other items that wear out have a spare look without putting down a block. Each takes a slot. Its use counts.']
   }
   if (part) return [what.map(w => COUNTED[w]).join('. '), 'In this version that belongs to the item your game shows, and no item that works the same has it right. Its use counts.']
   const looks = looksAtTheClick(name)
@@ -151,12 +159,15 @@ export function listOf (all) {
     `A server can make you five times as fast to make up for it. But your game stops using the item as soon as you let go, and the server hears of it later. With a delay of only ${WALKED.delay} ms, you shot ${WALKED.shot} blocks ahead.`,
     'On a mount your game doesn\'t slow you. There it holds the spear up itself, and that is what we count.', '',
     '### Blocks', '',
+    'Some releases share a row. Farmland is a full block high in 1.10 and counts as missing, even though 1.10.1 fixed it.',
+    'In 1.11.1 the wall under an icicle is one block high. The four icicle states that differ only in collision on 1.11.2 already match on 1.11.1.', '',
     ...table('Blocks', ({ blocks }, id) => [...blocks].map(([name, lacks]) => [name, ...said(id, name, lacks)])),
     '### Items', '',
     'These you can use, and the server gets it right. Your game does something else until the server answers.',
     'A resource pack changes how an item looks, not what it does. So Refract sends you an item your game has, one that does the same when you click.',
     'What it puts down at the click must look right too. A pack can only change the look of a block your game has twice.', '',
-    'On 1.13 to 1.13.2 a pack can tell two stacks of the same item apart by wear. The hand you use, the time, the compass direction and a cooldown cannot give each stack its own picture.',
+    'On 1.9 to 1.13.2 a pack can tell two stacks of the same item apart by wear. The hand you use, the time, the compass direction and a cooldown cannot give each stack its own picture.',
+    'Up to 1.12.2 your game also knows variants like charcoal and the colors of dye. Players already use those looks. Stones with silverfish have spare looks, but place a block when you click.',
     'We still count a missing action, such as placing a block, even when the stack size cannot match.', '',
     'From 1.14 on we ask every item in your version (`tests/harness/lib/item-acts.js`), and [the games themselves](dev/TESTING.md#what-isnt-counted) which of their blocks go several times in one place.',
     'Pink petals go down like wildflowers and leaf litter, but every one of their looks is a petal you can meet. You would see petals after each click.', '',

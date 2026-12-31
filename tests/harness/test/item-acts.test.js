@@ -41,12 +41,12 @@ test('what is held while the button is down stays missing where a game has a shi
   for (const id of [477, 754, 761]) assert.deepEqual(beyond(id, new Map([['brush', ['use']], ['goat_horn', ['use', 'stack']], ['bundle', ['use']]])), { part: [], gone: [] }, `protocol ${id}`)
 })
 
-test('wear gives a newer item its own picture, but only a stack limit can leave the count on 1.13', () => {
+test('wear gives a newer item its own picture, but only a stack limit can leave the count on 1.9 to 1.13.2', () => {
   const left = new Map(['copper_ingot', 'iron_ingot', 'wind_charge', 'honey_bottle', 'straw_bed'].map(name => [name, ['stack']]))
   left.set('lantern', ['places', 'stack'])
   left.set('blue_egg', ['use', 'stack'])
   left.set('brush', ['use', 'wear'])
-  for (const id of [393, 401, 404]) {
+  for (const id of [107, 108, 109, 110, 210, 315, 316, 335, 338, 340, 393, 401, 404]) {
     const { gone, part } = beyond(id, left)
     assert.deepEqual(gone, [])
     assert.deepEqual(part.sort(), ['copper_ingot', 'honey_bottle', 'straw_bed'])

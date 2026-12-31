@@ -2477,6 +2477,27 @@ A pack cannot change where those clicks go. `windowsByUse` checks the bot's layo
 all three games showed the titles, slots, flames and arrows, took iron and steak, changed the lectern to page three and took the book. Its book in the world is a separate question.
 The [same run](#the-same-bytes-as-before) compared all 37 later protocols against the branch point. All 135,544 packets matched.
 
+**Blocks on 1.9 to 1.13.2.** [Run 52974459957](https://github.com/TrygveDev/refract/actions/runs/52974459957) asked all 17 server jars with `old-facts.mjs`.
+Compare each state from `readFacts` with `shapesOf` by collision, outline and whether hardness is zero. Only ten states differ. Rerunning `allItCan` with those answers changes no block that leaves the count.
+In 1.10 farmland (960 to 967) is as tall as in 1.9.4. It counts as missing for protocol 210. In 1.11.1 the walls (2224 and 2225) are 16 pixels tall instead of 24.
+All 37 walls still lack their outlines. Four states of an icicle already match in 1.11.1 and count by their outlines on 1.11.2.
+
+**1.9 to 1.12.2.** In all 14 client jars, find the item class by the same two strings (`ado`, `adx`, `afg`, `afh`, `ail`, `ain`). The same model properties are registered except for the trident.
+Follow every call to its `e(int)` returning that class. Zero adds no wear property. All eleven constructors that pass a positive durability also set the stack limit to one
+(`d(int)` or the field it sets). Check the two items returning the `DRINK` action and the bed registration too. Each takes a slot.
+
+Before 1.13 items have a data value. In the class registering `stone_sword` and `stone_shovel` models, follow the calls taking an item, an integer and a model name.
+Coal and charcoal, the two apples, fish, dyes and heads all have uses of their own. An unknown value cannot name another model. A pack can draw on a stone with a silverfish
+(`dressStones`), but the stone places a block. That rules it out for the materials that do nothing at a click. We still count all differences in placement.
+
+**Windows on 1.9 to 1.12.2.** In the handlers with both `minecraft:container` and `minecraft:furnace` there is one furnace.
+In the classes with `textures/gui/book.png`, follow the arrows and Done with a signed book. The arrows change a local field. Only the extra page can send a choice.
+Before 1.11 there is no shulker window. The three rows of a chest leave the player's first row at y = 85. The game fixes that position in the container constructor.
+The screen that loads `textures/gui/container/horse.png` draws the mount after drawing the background. It gives its chest a fixed 90 pixels and the container loops over three rows of five.
+In [run 52970481153](https://github.com/TrygveDev/refract/actions/runs/52970481153) 1.9.4, 1.10.2, 1.11.2 and 1.12.2 took both furnace outputs, turned the shared page, took the book and shift-clicked both ends of a shulker box.
+In [run 52972545900](https://github.com/TrygveDev/refract/actions/runs/52972545900) 1.9, 1.10.2 and 1.11.2 took the carpet and both stacks from a llama with three columns, one in the second row and one in the last slot.
+The first two games drew the donkey and five columns. All three stacks reached the player's inventory in each game.
+
 A block that an item puts down has to look right at the click too, so its item only helps if a pack can draw on enough of its states. What goes several times in one place, as petals do, needs the looks of the first and of the second from the same
 stack, as the next click can come before the server has answered the last. `node tools/blocks/again.mjs` asks the games which blocks go like that, and writes `again.json`.
 
