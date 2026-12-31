@@ -617,7 +617,7 @@ pub fn is_turned(ctx: mut Ctx<Store>, mount: i32) ! Error {
 }
 
 // Whether something goes along with `mount`, and that is a cart or a boat.
-fn is_slow(ctx: Ctx<Store>, mount: i32) -> bool { return if let it = ctx.store.displays.mounts.find(mount) { it.leads and it.placed and it.takes() > 0 } else { false } }
+fn is_slow(ctx: Ctx<Store>, mount: i32) -> bool { return if let it = ctx.store.displays.mounts.find(mount) { it.leads and it.placed and it.slow } else { false } }
 
 // Such a one is on its way to `to` from now on, or turns to `yaw`. The host comes back until it is there.
 fn rolls(ctx: mut Ctx<Store>, mount: i32, to: Vec3?, yaw: u8?) {
