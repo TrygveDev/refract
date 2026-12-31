@@ -100,7 +100,8 @@ impl Client {
             name = try r.string(32767)
             _ = try r.bool()
         }
-        _ = try r.varint()
+        // Whose sound it is. 1.8 isn't told.
+        if self.protocol >= 107 { _ = try r.varint() }
         if packet == "entity_sound_effect" {
             // Only the player's own does, where the game takes a name for it.
             assert((try r.varint()) == ME and self.protocol >= 761, "{self.protocol}: it goes with a mob")
@@ -243,7 +244,7 @@ fn a_bubble_of_air_pops_up_to_1_21_1() {
 
 @test
 fn a_bee_is_heard_where_it_flies_up_to_1_14() {
-    for protocol in [107, 340, 404, 498, 573] {
+    for protocol in [47, 107, 340, 404, 498, 573] {
         var c = joined(protocol)
         _ = c.walks(10.0, 64.0, 5.0)
         c.meets("bee")
@@ -265,7 +266,7 @@ fn a_bee_is_heard_where_it_flies_up_to_1_14() {
 
 @test
 fn the_wind_is_heard_on_a_happy_ghast_until_it_stands() {
-    for protocol in [107, 340, 404, 758, 763, 770, 771] {
+    for protocol in [47, 107, 340, 404, 758, 763, 770, 771] {
         var c = joined(protocol)
         _ = c.walks(10.0, 64.0, 5.0)
         c.meets("happy_ghast")

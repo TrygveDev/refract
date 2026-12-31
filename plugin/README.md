@@ -209,8 +209,7 @@ The game saves the download. The textures take up to 8 MB. The sounds add the fo
 
 | Version | Sounds |
 |---|---:|
-| 1.8 | 15 MB |
-| 1.9 to 1.12.2 | 16 to 17 MB |
+| 1.8 to 1.12.2 | 16 to 17 MB |
 | 1.13 to 1.16.5 | 12 to 15 MB |
 | 1.17 to 1.18.2 | 11 to 12 MB |
 | 1.19 to 1.20.2 | 9 MB |

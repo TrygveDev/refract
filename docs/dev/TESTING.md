@@ -1943,6 +1943,24 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
   ([what is known](ROADMAP.md#remaining-work)), and in none of the 37 million calls of the evenings with 50 and 100.
 
+### A crowd
+
+How many older players does one server hold? `node tests/harness/bin/crowd.js --slot <n> --players 500` has that many bots join, on five versions in turn, and stand there. It says how many got in, what the server's memory
+is, and on Linux the memory of each heap. Everybody has to get in. `--room 256` says that only so many can, and the run fails with more or fewer. With `--beside <plugin>` a worldgen plugin has to make new land while they are
+all there, to see that the players leave it memory to work with. Run it on GitHub, with `-f versions=none -f bots="crowd.js --players 500"`.
+
+*Measured* on 31 December 2026 on GitHub's machines with 4 processors, on `7be89bf56`, with a view distance of 4 and without the pack (runs 53011835694 and 53011839315):
+
+| Who came | Calcite | Got in | The server's memory, before and with them | A heap, middle and largest |
+|---|---|---|---|---|
+| 300 | b4b0c85c | 256 | 48 and 1,072 MiB | 3.4 and 4.2 MiB |
+| 256 | with [#2714](https://github.com/ellipog/calcite/pull/2714) | 256 | 48 and 1,071 MiB | 3.4 and 4.2 MiB |
+| 500 | with #2714 | 500 | 48 and 2,046 MiB | 3.5 and 4.4 MiB |
+| 1,000 | with #2714 | 768 | 48 and 3,176 MiB | 3.6 and 4.5 MiB |
+
+So each costs 4 MiB as long as they stand still. A player who explores with a larger view distance takes up to 6. New land was made with every heap taken, in about a second for 256 chunks.
+All of it is given back when they leave, but for some 300 MiB that the server keeps for itself. The bots were on the same machine, so the times say little.
+
 ### Many older players, near each other and far apart
 
 *Measured* on 28 December 2026 on `936aaa0b4`, four minutes for each row and each on a machine of its own with 4 processors, the players on the same machine. In a village they build, fight, stroll and open chests around
