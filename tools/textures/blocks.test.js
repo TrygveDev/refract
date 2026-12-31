@@ -9,11 +9,12 @@ import { deflateSync } from 'node:zlib'
 import { aims } from './aims.js'
 import { pairUp, partsLeft } from './blocks.js'
 import { carriers, strays } from './carriers.js'
+import { keptForClicks, putDown } from './clicks.js'
 import { CLIENTS } from './clients.js'
 import { atRest, besideMiddle, factsOf, held, leans, missed } from './facts.js'
 import { nearest } from './far.js'
 import { fewer, least } from './fewer.js'
-import { PAST, hung, match, posts, way } from './match.js'
+import { PAST, hung, match, onRods, posts, rodUnder, way } from './match.js'
 import { shownOn } from './shown.js'
 import { dots, locks, partsOf, reach, shapeOf, still } from './states.js'
 import { strangers } from './verify.js'
@@ -233,6 +234,47 @@ test('what juts out from a wall goes on an iron trapdoor that is open there, and
   // What stands on the ground has no use for it, whatever it takes.
   const lamp = block('shelf_mushroom', [ledge('up', [1, 0, 1, 15, 8, 15])])
   assert.notEqual(on(match([lamp], spare, stand, 763)).shelf_mushroom, 'iron_trapdoor')
+})
+
+// Its young looks are first in a game's list, and each comes in four ways.
+const WALLS = ['north', 'south', 'west', 'east']
+const mushrooms = () => block('shelf_mushroom', ['0', '1'].flatMap(age => WALLS.map(facing => look({ drawn: `${facing}_${age}`, props: { facing, age }, usual: age === '0' && facing === 'north' }))))
+
+test('a young shelf mushroom goes on a rod that lies and was just struck, and a grown one near by over it', () => {
+  const ROD = { class: 'LightningRodBlock', layer: 'cutout', states: { facing: [...WALLS, 'up', 'down'], powered: ['true', 'false'], waterlogged: ['true', 'false'] } }
+  const { states } = spareOf(game({ stone: {}, lightning_rod: ROD }))
+  states.forEach(s => { s.wet = s.props.waterlogged === 'true' })
+  const found = hangs => { const b = mushrooms(); return { shown: [{ block: b, looks: b.looks.map((l, i) => ({ look: l, carrier: { block: 'tripwire', id: 100 + i, hangs, facts: facts() }, how: 'whole' })) }], left: [], free: [] } }
+  const old = found(false)
+  const on = onRods(old, states, id => id + 1000, 760)
+  const [{ block: its, looks }] = on.shown
+  for (const { look: { props }, carrier: c } of looks) {
+    if (props.age === '1') { assert.equal(c.block, 'tripwire'); continue }
+    assert.deepEqual([c.block, c.props.facing, c.props.powered, c.props.waterlogged, c.as], ['lightning_rod', props.facing, 'true', 'false', c.id + 1000])
+    // A real one is shown as one that wasn't struck.
+    assert.deepEqual({ ...states[c.to].props }, { ...c.props, powered: 'false' })
+  }
+  // What it was on is free again.
+  assert.deepEqual(on.free.map(c => c.id), [100, 101, 102, 103])
+  assert.deepEqual(looks.map(({ look }) => rodUnder(on.shown, its, look)?.as), [undefined, undefined, undefined, undefined, ...looks.slice(0, 4).map(l => l.carrier.as)])
+  // Not where it hangs on trapdoors, nor in a game without rods.
+  const kept = found(true)
+  assert.equal(onRods(kept, states, id => id, 761), kept)
+  const none = onRods(found(false), states.slice(0, 1), id => id, 754)
+  assert.ok(none.shown[0].looks.every(l => l.carrier.block === 'tripwire') && !none.free.length && rodUnder(none.shown, none.shown[0].block, none.shown[0].looks[4].look) === undefined)
+})
+
+test('a shelf mushroom in the hand puts down a locked hopper, which points to the wall it grows from', () => {
+  const HOPPER = { class: 'HopperBlock', states: { enabled: ['true', 'false'], facing: ['down', ...WALLS] }, look: p => `hopper_${p.facing}` }
+  const { spare } = spareOf(game({ stone: {}, hopper: HOPPER }))
+  // One at work is what a player puts down, so that one is kept for real ones.
+  assert.deepEqual([spare.length, new Set(spare.map(s => s.props.enabled))], [5, new Set(['false'])])
+  const clicks = keptForClicks(spare, [mushrooms()], 760)
+  assert.deepEqual(clicks.map(({ look: l, carrier: { props } }) => [props.facing, l?.props.facing, l?.props.age]), [['north', 'south', '0'], ['east', 'west', '0'], ['south', 'north', '0'], ['west', 'east', '0'], ['down', undefined, undefined]])
+  const put = putDown(clicks, 760)
+  assert.deepEqual(put.map(({ block: b, looks: [{ look: { states, parts }, how }] }) => [b.name, states, parts?.length, how]), [...Array(4).fill(['shelf_mushroom', [], undefined, 'whole']), ['air', [], 0, 'whole']])
+  assert.equal(put[4].looks[0].look.bits, 'block/shelf_mushroom_particle')
+  assert.deepEqual([keptForClicks(spare, [mushrooms()], 761), keptForClicks(spare, [mushrooms()], 404)], [[], []])
 })
 
 test('what is as low and as wide as a bed goes on a daylight detector, and the pillow somebody sleeps on stays a bed', () => {

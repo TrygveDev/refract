@@ -12,7 +12,7 @@ import { dressItems, dressWorn, looksRight, restsFor } from './items.js'
 import { fetchJar } from './jar.js'
 import { above, below } from './mappings.js'
 import { markOf, marked } from './marks.js'
-import { ASKS } from './match.js'
+import { ASKS, rodUnder } from './match.js'
 import { FLAT, dressStones, drawnHere, oldStates, partsBeside } from './old.js'
 import { LAMP, dressPlates } from './plates.js'
 import { SHADERS } from './shaders.js'
@@ -21,13 +21,14 @@ import { HANGS, dressSigns, fewer, real, thinned, under } from './signs.js'
 import { partsOf } from './states.js'
 import { dressTexts } from './texts.js'
 import { SHOWS, beneath, emptied, lain, overSkulls, owners, undrawn, under as lying } from './under.js'
+import { LAST } from './wanted.js'
 
 // The first protocol (1.17) whose client learns from the server which tools dig a block.
 const TAGGED = 755
 // What has a look without a picture over it too, and lies over a block of its own form for who can reach it, on an armor stand. The first two are only where players put them. Of moss there can be a whole
 // floor, so only the nearest have one (`AT_HAND` in engine/steps/s777_778/laid.calx). Up to 1.16.5 a flower on a stand has three quarters of the light it has in the ground, and one would see it change 8 blocks
 // away, so there the dandelion keeps its look alone.
-const few = protocol => protocol < SHADERS ? /^(heavy_core|(pale_)?moss_carpet)$/ : /^(golden_dandelion|heavy_core|(pale_)?moss_carpet)$/
+const few = protocol => protocol < SHADERS ? /^(heavy_core|(pale_)?moss_carpet)$/ : /^(golden_dandelion|heavy_core|(pale_)?moss_carpet|shelf_mushroom)$/
 
 /** The first protocol whose models can go by how worn an item is. */
 export const WORN = 107
@@ -163,7 +164,8 @@ export async function make (entry, world, minecraftData) {
     const find = beneath({ newest, client, chosen, protocol, down: below(protocol) })
     // An armor stand costs a game more than a display. So there it is only for these.
     const near = stands ? chosen.shown.filter(({ block }) => few(protocol).test(block.name)) : chosen.shown
-    coats.push(...closeUp(newest, near, (block, look, coat, now) => stands ? alike(look, coat) || over(look, coat, find(block, look, coat, false, now)) : find(block, look, coat, false, now), stands ? along : undefined))
+    const twin = stands ? (block, look, coat, now) => block.name === LAST ? rodUnder(near, block, look) : alike(look, coat) || over(look, coat, find(block, look, coat, false, now)) : (block, look, coat, now) => find(block, look, coat, false, now)
+    coats.push(...closeUp(newest, near, twin, stands ? along : undefined))
   }
   const empty = [...emptied(coats), ...putDown(chosen?.clicks ?? [], protocol)]
   if (empty.length) {

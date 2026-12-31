@@ -175,7 +175,8 @@ export function carriers (jar, facts, list) {
 }
 
 // How far a state is from an idle block's: the one of a group nothing happens to is sent for all.
-const busy = ({ props }) => Object.values(props).filter(v => v === 'true').length + (Number(props.power) || 0) + (Number(props.age) || 0) + (props.instrument && props.instrument !== 'harp' ? 1 : 0)
+// A hopper is at work when it is `enabled`, as each is that a player puts down.
+const busy = ({ props }) => Object.entries(props).filter(([k, v]) => k === 'enabled' ? v === 'false' : v === 'true').length + (Number(props.power) || 0) + (Number(props.age) || 0) + (props.instrument && props.instrument !== 'harp' ? 1 : 0)
 
 const inside = s => s.facts.class === 'HugeMushroomBlock' && Object.values(s.props).every(v => v === 'false') ? (s.block === 'mushroom_stem' ? 2 : 1) : 0
 

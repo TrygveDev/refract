@@ -31,7 +31,7 @@ test('a shelf mushroom in the hand puts down the very state that shows a young o
 
 test('a plant in the hand puts down what the pack draws it on', () => {
   const pack = CLICKS.map(({ name, as, props }) => [itemId(name), itemId(as), props])
-  assert.deepEqual(engine.filter(([item]) => item !== MUSHROOM), pack)
+  assert.deepEqual(engine.filter(([, as]) => as !== itemId('iron_trapdoor')), pack)
 })
 
 // One that lay on something else too would be a cactus flower there, or have another block flash at the click.
