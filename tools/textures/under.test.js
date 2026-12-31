@@ -224,11 +224,11 @@ test('real ones that go as the same state are all drawn as the first of them', (
   assert.deepEqual(block.looks.map(l => [l.states, l.parts.map(p => [p.model, p.y])]), [[[west, east], [['block/lever_floor_true', 270]]]])
 })
 
-test('the two azaleas share the dry top slab on 1.13 to 1.13.2', () => {
+test('the two azaleas share the dry top slab on 1.9 to 1.13.2', () => {
   const slab = (id, type, wet) => ({ ...carrier(id, 'SlabBlock', { type }), block: 'petrified_oak_slab', wet })
   const states = [slab(0, 'top', true), slab(1, 'bottom', false), slab(2, 'top', false)]
   const { empty } = setAside(states)
-  for (const protocol of [393, 401, 404]) {
+  for (const protocol of [107, 108, 109, 110, 210, 315, 316, 335, 338, 340, 393, 401, 404]) {
     const find = beneath({ client: {}, chosen: { states, empty, spare: [], free: [] }, protocol, down: [0, 1, 1, 2] })
     for (const name of ['azalea', 'flowering_azalea']) {
       const one = find({ name }, {}, null)
