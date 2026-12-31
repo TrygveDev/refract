@@ -105,9 +105,9 @@ pub struct Thing {
     pub ground: bool = true
 }
 
-/// What needs a new spawn packet when the window moves. Vehicles glide to the new place, and the client can
-/// discard objects and orbs below the bottom of its world.
-pub enum Spawned { Vehicle, Mount, Object, Orb }
+/// Boats, minecarts and fishing bobbers need a new spawn packet on every shift. Other objects and orbs
+/// can disappear below the bottom of the client's world.
+pub enum Spawned { OnShift, Mount, Object, Orb }
 
 /// What the client got of the entity, in its own form.
 pub struct Kept {

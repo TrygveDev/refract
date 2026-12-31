@@ -1389,8 +1389,23 @@ fn a_teleport_of_the_servers_waits_for_the_chunks_there() {
     assert(far == ["{cb("unload_chunk")}:0000000000000000", "{cb("position")}:{place(9000.0, 186.0, 1.5)}{TURN}0003"], "{far}")
 }
 
-// An object of 1.17's type `kind` at `x`, `y`, 1.5, and 1.16.5's form of it with `old_kind`, `up` higher.
-fn object(id: i32, kind: i32, x: f64, y: f64) -> String { return "{v(id)}{"00".repeat(16)}{v(kind)}{place(x, y, 1.5)}0000{"00".repeat(10)}" }
+// An object of type `kind` at `x`, `y`, 1.5.
+fn object(id: i32, kind: i32, x: f64, y: f64, data: str = "00000000") -> String { return "{v(id)}{"00".repeat(16)}{v(kind)}{place(x, y, 1.5)}0000{data}{"00".repeat(6)}" }
+
+@test
+fn a_fishing_line_comes_back_with_its_owner_when_the_window_moves() {
+    var t = whole_height()
+    let chunk = tall_chunk(24, [1], 70, [])
+    _ = down(mut t, "map_chunk", chunk.copy())
+    // Fishing bobber, 112 on 1.17 and 107 on 1.16.5. The data is the angler's entity ID.
+    _ = down(mut t, "spawn_entity", object(20, 112, 3.0, 23.5, "00000007"))
+    _ = goes(mut t, 23.5)
+    let went = down(mut t, "map_chunk", chunk)
+    assert(went[3..went.len()] == [
+        "{cb("entity_destroy")}:0114",
+        "{cb("spawn_entity")}:{object(20, 107, 3.0, 87.5, "00000007")}",
+    ])
+}
 
 @test
 fn objects_below_the_old_window_come_back_with_their_data() {

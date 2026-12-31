@@ -250,7 +250,7 @@ fn entities(store: Store, one: i32?, but: bool, before: i32) -> List<(str, Write
             // A dropped item below the client's world can fall away even when it rests on the server's floor.
             // A teleport alone won't bring back an entity the game no longer has.
             let again = match kept.kind {
-                Spawned.Vehicle => true,
+                Spawned.OnShift => true,
                 Spawned.Mount => store.mount == some(id),
                 Spawned.Object | Spawned.Orb => thing.y + f64(before) < 0.0 and thing.y + f64(lift) >= 0.0,
             }

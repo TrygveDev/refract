@@ -149,7 +149,7 @@ impl Handler<Store> for SpawnEntity {
         let data = try ctx.r.i32()
         ctx.w.i32(if kind == FALLING_BLOCK { try ctx.store.down.state(data) } else { data })
         ctx.r.copy_rest_to(mut ctx.w)
-        if ctx.store.window.moves { keep(mut ctx.store, id, ctx.w, tail, if glides(shown) { Spawned.Vehicle } else { Spawned.Object }) }
+        if ctx.store.window.moves { keep(mut ctx.store, id, ctx.w, tail, if respawns(shown) { Spawned.OnShift } else { Spawned.Object }) }
     }
 }
 
@@ -203,7 +203,10 @@ impl Handler<Store> for SpawnLiving {
 const BOAT: i32 = 6
 const MINECARTS: (i32, i32) = (45, 51)
 
-fn glides(kind: i32) -> bool { return kind == BOAT or (kind >= MINECARTS.0 and kind <= MINECARTS.1) }
+// A fishing line can disappear when the player and the bobber move 64 blocks apart during a shift.
+const FISHING_BOBBER: i32 = 107
+
+fn respawns(kind: i32) -> bool { return kind == BOAT or (kind >= MINECARTS.0 and kind <= MINECARTS.1) or kind == FISHING_BOBBER }
 
 /// 1.16.5's types of the mobs a player can ride: donkey, horse, llama, mule, pig, skeleton horse, strider, trader llama and zombie horse.
 const MOUNTS: [i32; 9] = [14, 33, 42, 52, 59, 74, 83, 89, 103]
