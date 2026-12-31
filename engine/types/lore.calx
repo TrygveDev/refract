@@ -57,3 +57,26 @@ pub fn read_line(lines: mut Lines<String>, r: mut Reader, read: fn(mut Reader) -
     if lines.room(r, start, made.len()) { lines.keep(mut r, start, made.copy()) }
     return made
 }
+
+fn read_string(r: mut Reader) -> String ! Error { return try r.java_string() }
+
+@test
+fn lines_with_the_same_start_and_a_different_end() ! Error {
+    var seen = Lines<String> {}
+    let sent = [String("Same start A"), String("Same start B"), String("Same start A"), String("x").repeat(SIZE)]
+    var input = Writer.new()
+    for line in sent { input.java_string(line) }
+    var r = Reader.new(input.into_bytes())
+    for line in sent { assert((try read_line(mut seen, mut r, read_string)) == line) }
+    assert(r.left() == 0 and seen.known.len() == 2)
+}
+
+@test
+fn the_lines_after_the_first_few_are_still_read() ! Error {
+    var seen = Lines<String> {}
+    var input = Writer.new()
+    for i in 0usize..LINES + 2usize { input.java_string("Line {i}") }
+    var r = Reader.new(input.into_bytes())
+    for i in 0usize..LINES + 2usize { assert((try read_line(mut seen, mut r, read_string)) == "Line {i}") }
+    assert(r.left() == 0 and seen.known.len() == LINES)
+}
