@@ -437,8 +437,13 @@ test('a shelf has an open trapdoor of iron too, for a click at its side', () => 
   assert.equal([...asides([shelf('ShelfBlock')], empty, 498).values()][0].cracks, undefined)
   assert.equal(emptied([{ unders: under }]).length, 8)
   assert.deepEqual([asides([shelf('ChestBlock')], empty, 772).size, asides([], [], 772).size], [0, 0])
-  // Before 1.14 there is so little to spare that nothing is lent, and a game with shelves of its own needs none.
-  assert.deepEqual([set(404).empty.filter(e => e.aside), set(477).empty.filter(e => e.aside).length], [[], 8])
+  // Up to 1.10.2 even iron takes a click. Until 1.13 there is one dry state for each way it faces.
+  const old = doors.filter(d => !d.wet && d.props.powered === 'false').map(d => ({ ...d, line: String(d.id) }))
+  const before = protocol => setAside([], old, id => id + 1000, protocol).empty.filter(e => e.aside)
+  assert.deepEqual(before(210), [])
+  assert.equal(before(315).length, 4)
+  for (const { carrier } of before(340)) assert.equal(carrier.twins.get(carrier.id), at({ ...carrier.props, half: 'bottom' }).id)
+  assert.deepEqual([393, 404, 477].map(p => set(p).empty.filter(e => e.aside).length), [8, 8, 8])
   assert.deepEqual(set(773, [{ block: 'oak_shelf', props: {}, facts: { class: 'ShelfBlock' }, is: {} }]).empty.filter(e => e.aside), [])
 })
 

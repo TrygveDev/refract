@@ -4,7 +4,7 @@ import { meta } from './clients.js'
 import { putDown } from './clicks.js'
 import { DRAWN, bookOn, hasShape, reshaped, withShapes } from './code.js'
 import { COATS, DISPLAYS, NUMBERED, betterUnder, closeUp, coated, dressCoats } from './coats.js'
-import { dataFile, itemId, items, stateOf } from './data.js'
+import { dataFile, itemId, items, stateOf, statesOf } from './data.js'
 import { FACTS } from './facts/all.mjs'
 import { factsOf, leans } from './facts.js'
 import { Files, SINCE, bytes, text } from './files.js'
@@ -175,7 +175,13 @@ export async function make (entry, world, minecraftData) {
   dressTexts(files)
   // What newer games have a display for, 1.8 has as pictures on the heads of armor stands, and only whole blocks.
   const plates = protocol < COATS && chosen ? dressPlates(files, chosen.left.filter(one => one.why !== 'same')) : null
-  let laid = plates ?? (coats.length && !wearing ? dressCoats(files, coats, undefined, [...aside.values()].map(one => one.as)) : null)
+  // Up to 1.12.2 a shelf in water has the dry trapdoor too. Both numbers of 26.4 give the game the same one.
+  const sides = [...aside.values()].flatMap(({ as, carrier }) => {
+    if (!flat) return [as]
+    const [[wet]] = statesOf('iron_trapdoor', { ...carrier.props, waterlogged: 'true' })
+    return [wet, as]
+  })
+  let laid = plates ?? (coats.length && !wearing ? dressCoats(files, coats, undefined, sides) : null)
   let looks = []
   let lacks = 0
   let same = 0
@@ -203,7 +209,7 @@ export async function make (entry, world, minecraftData) {
       ;({ looks, bases } = dressWorn(files, missing, named, uses, items))
       looks = looks.map(i => early.has(i.id) ? { ...i, early: true } : i)
       if (coats.length) {
-        laid = dressCoats(files, coats, { named, uses, bases })
+        laid = dressCoats(files, coats, { named, uses, bases }, sides)
         bases = laid.bases
       }
     }

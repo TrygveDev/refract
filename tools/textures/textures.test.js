@@ -798,12 +798,32 @@ test('the upper half of a small pitcher crop is nothing, up to 1.21.4', () => {
   }
 })
 
+test('no real iron trapdoor goes as a shelf side, even with a signal, from 1.11 to 1.13.2', () => {
+  for (const protocol of [315, 316, 335, 338, 340, 393, 401, 404]) {
+    const { real, looks, asides } = shownOn(protocol)
+    const [down, up] = [below(protocol), above(protocol)]
+    const lent = new Set(asides.map(([, as]) => down[as]))
+    assert.equal(lent.size, protocol < 393 ? 4 : 8)
+    const sent = new Map([...real, ...looks])
+    for (const [id, props] of states(blocks.get('iron_trapdoor'))) {
+      const target = down[sent.get(id) ?? id]
+      assert.ok(!lent.has(target), `${stateText(id)}, protocol ${protocol}`)
+      const [name, shown] = stateOf(up[target])
+      assert.equal(name, 'iron_trapdoor')
+      assert.equal(shown.open, props.open)
+      assert.equal(shown.facing, props.facing)
+      if (props.open === 'false') assert.equal(shown.half, props.half)
+      if (protocol >= 393) assert.equal(shown.waterlogged, props.waterlogged)
+    }
+  }
+})
+
 // Else a click would shut the trapdoor of its own wood that the player's game has there. The one of iron has the form of the other.
-test('each state of every shelf has a trapdoor for its front and one for its other sides, from 1.14 to 1.21.8, and the first is lent from 1.19 on', () => {
+test('each state of every shelf has a trapdoor for its front and one for its other sides, from 1.11 to 1.21.8, and the first is lent from 1.19 on', () => {
   const shelves = [...blocks.values()].filter(b => b.name.endsWith('_shelf')).flatMap(b => [...states(b)].map(([id]) => id))
   // An open trapdoor has one form, whichever half it hangs in.
   const formOf = id => { const [name, { facing, open, waterlogged }] = stateOf(id); assert.match(name, /_trapdoor$/); assert.equal(open, 'true'); return `${facing} ${waterlogged}` }
-  for (const protocol of CLIENTS.flatMap(c => c.protocols).filter(p => p >= 477 && p < 773)) {
+  for (const protocol of CLIENTS.flatMap(c => c.protocols).filter(p => p >= 315 && p < 773)) {
     const { under, asides } = shownOn(protocol)
     const [down, up] = [below(protocol), above(protocol)]
     const [at, aside] = [under, asides].map(pairs => new Map(pairs))
