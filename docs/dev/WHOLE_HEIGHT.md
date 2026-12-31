@@ -35,6 +35,9 @@ The overworld has three windows.
 | High | y 64 to 319 | 64 lower | down again below y 208, or when there is nothing to see up there |
 
 Between y 56 and 208, F3, `/tp` and signs usually agree with the server. Taller worlds from data packs have more windows.
+
+On a flat world, going up at y 56 would leave the whole plain below the window. Refract stays low until y 160 if at least two of the nine chunks around you
+have blocks only below y 0. It goes back down below y 136 if at least five do. A small quarry or a built up plot can still hide the ground from above.
 Worlds at most 256 blocks tall, including the Nether and the End, have one fixed window.
 
 **Only for something to see**
@@ -69,7 +72,7 @@ Refract allows enough ticks for the chunks and network delay so the shift arrive
 
 1. Refract asks Calcite for the chunks once more (`connection_resend`). They come nearest first.
 2. They are translated for the window to come and set aside (`Ctx.to_client_aside`), and no longer sent.
-3. When the 25 around the player are there, everything goes in one row: the old chunks away, the new ones, the player, the entities. After five seconds it goes with what it has.
+3. When the nearest 25 chunks are there (9 on 1.13 to 1.13.2), everything goes in one row: the old chunks away, the new ones, the player, the entities. After five seconds it goes with what it has.
    It is a few MiB, and leaves in portions of 1 MiB a tick (`engine/portions.calx`). Whatever else the server says meanwhile waits behind it, so the game gets everything in the same order as if it came at once.
 4. The chunks further away follow as they come, no faster than the player's line takes them (`steps/s763_764/pace.calx`).
 5. If the player fell as it moved, the game is told to draw the land around them again when they are down (`Window.lands`). It draws what is near at once, but only if it has changed since it was last
@@ -85,14 +88,17 @@ away, where these games don't draw it. Entities come behind the chunks both time
 
 The player's new place is a `position` that is relative in all, so speed, a fall and the look stay. Whoever steers a horse or a boat goes with a `vehicle_move`. A boat, a minecart and a mount somebody
 else steers would glide to a new place for three ticks, so they are taken away and come back.
+When a teleport gives a relative y, Refract adds the difference between the two windows to the distance. From y 80 to -20, for instance, the client moves down 36 blocks.
+The game can discard a drop, arrow or experience orb below its world. When the window brings one back into view, Refract sends its spawn packet and data again.
+An object that stayed in view gets just its new position.
 
 **The old land.** A game goes on showing what it has drawn until it has drawn that piece anew, and it draws only what the player looks at. So the land from before would hang 64 blocks too high or too low in a new direction, for as long as the
 game has more to draw than it can.
 
 - *A teleport of the server's* from one window to another waits for the land there anyway. Meanwhile the client's player stands 2,048 blocks further off (`shift.waits_away`), where the client has no chunk: it shows the sky, its player neither moves nor falls, and
   the game throws away everything it had drawn, since all of that is further off than it draws (`ViewFrustum.updateChunkPositions`, 1.8.9 to 1.13.2 jars, and `ViewArea.repositionCamera`, 1.14.4 jar). It does so as it draws a picture there, so the window waits until it has:
-  two `transaction`s, the second sent behind the answer to the first, and two ticks (`Window.looks_on`). So it looks like any other teleport: the sky for a moment, and then the land from the nearest on. The server never hears of it. Not so for who rides, and for who is
-  already further off than the client has land.
+  two `transaction`s, the second sent behind the answer to the first, and two ticks (`Window.looks_on`). So it looks like any other teleport: the sky for a moment, and then the land from the nearest on. The server never hears of it.
+  This works even when the player keeps facing the same way. It is skipped for riders, relative coordinates and a place where the client has no chunks.
 - *From 1.14 on* the game shows a piece of land only if it has the four chunks around that one. So of the chunks that lie wrong only every fifth is taken away, in a pattern that leaves each of the others with one of those beside it, and nothing of them is shown
   until theirs come. Taking all of them away made the picture stand still: the game's engine for light goes over all 4,096 blocks of every piece it loses light from (`LayerLightSectionStorage.markNewInconsistencies`, 1.14.4 jar), and did
   that for nearly 400 chunks in one picture. A chunk that lies wrong goes as soon as the player is next to it (`Window.met`), so nobody stands on it.
@@ -120,6 +126,9 @@ the chunk under it is there. Up to 1.13.2 it gets a new world anyway ([why](../s
 **What is on its way.** The game answers a teleport as it carries it out. Whatever it sent before that answer counts from the old window,
 and whatever comes behind it from the new one. That holds with any latency, because both directions keep their order. The server never
 hears of this teleport or its answer. 1.8 answers nothing, so its next position says it: one that is where the player was sent.
+
+If a sign, command block, structure block or jigsaw editor is open during a shift, Refract sends the edit back at the height where the screen opened.
+A spectator looking through another entity's eyes sends no moves. Its `camera` packet and that entity's moves take the place of the player's.
 
 ## What it costs
 
@@ -151,13 +160,8 @@ With 20 older players a trip down a shaft and home took 0.24 MiB on `main` (37 t
 In the usual evening with 20 players the activities together averaged 368 and 317 MiB per evening. The players did different amounts of each thing.
 Those sums leave out joins, waits between activities and unfinished trips.
 
-**Slow calls.** In the same run, `slowest.js --ms --all` sent ten chunks of hills in each direction around the player, with 400 cows, boats and minecarts in sight.
-With the setting on in both builds the slowest single call during the shift took these times. These are calls in a replay. The whole shift takes several ticks.
-
-| Build | 1.8.9 | 1.9.4 | 1.12.2 | 1.13.2 | 1.14.4 | 1.16.5 |
-|---|---|---|---|---|---|---|
-| `main` | 2.0 ms | 1.7 ms | 1.6 ms | 1.2 ms | 1.1 ms | 0.6 ms |
-| This branch | 0.5 ms | 0.3 ms | 0.3 ms | 0.3 ms | 0.2 ms | 0.1 ms |
+**Slow calls.** The replay of a shift in this run stopped at a temporary teleport on this branch. Its times for that case only measured setting chunks aside.
+The replay now starts on the surface and checks for a change of position, new chunks and the old ones going away.
 
 The longest calls in the whole replay were for recipes, 13.6 and 12.9 ms. In the evenings the longest calls by elapsed time were 19.0 and 26.8 ms.
 Calcite limits processor time to 20 ms. No call hit that limit. In `small-packets.js` a common packet cost 176 and 179 turns on 1.8.9, 158 and 161 on 1.16.5 and 123 in both on 1.21.8.
@@ -184,20 +188,33 @@ The server kicked bots on 26.4.1 for flying four times here and never on `main`.
 Across the four evenings with 50 players on each build, the older games had a correction on 10 of 110 trips down a shaft here and 16 of 112 on `main`.
 The bots on 26.4.1 had 33 kicks here and 10 on `main`, counting repeat kicks. Both servers took over twice as long as they had for a tick in every pair.
 These measurements predate the changes to chunk translation in #1054 and Calcite in #1053.
-[Run 52989201218](https://github.com/TrygveDev/refract/actions/runs/52989201218) repeats the same three pairs after both changes, on `main` at `0eba02b22` and `c71d8c591`.
-The new Calcite leaves repeated speed warnings out of the log for 30 seconds. Keep those counts separate from the ones above.
-
-**Why 26.4.1 bots were kicked.** None finished a shaft trip on either build. The evening waits for gravity to take the player down.
-The driver for 26.2 and newer moves only when told (`ModernDriver.tick`). The shaft test never calls its `fall`.
-In 300 ticks on its own the driver sent 15 positions, all at y 141. On rejoining in the air a bot could be kicked again.
-On the new Calcite we also tried two tower drops and a shaft in Mojang's 1.17.1 and 26.4.1, with 100 ms each way at 10 Mbit/s.
-Both games reached the bottom. The server reported no speed corrections.
 
 | Players | Refract in a tick, ms | Whole tick, ms | Server memory, MiB |
 |---|---|---|---|
 | 20 mixed, usual evening | 8.28 / 7.97 | 44.54 / 43.11 | 983 / 989 |
 | 20 older, at every height | 11.67 / 12.44 | 44.42 / 45.86 | 988 / 1,048 |
 | 50 mixed, at every height | 39.39 / 41.31 | 136.95 / 139.61 | 1,289 / 1,337 |
+
+**On Calcite after #1053.** [Run 52989201218](https://github.com/TrygveDev/refract/actions/runs/52989201218) repeated the same three pairs after #1053 and #1054, on `main` at `0eba02b22` and this branch at `c71d8c591`.
+No player died or timed out. With 20 older players, memory was up by 60 MiB. With 20 mixed players in the usual evening the differences varied too much between runs to say whether the server took more or less.
+Even the usual evening took more than 50 ms a tick on both builds. The longest call here took 23.4 ms by elapsed time. None hit the limit on processor time.
+
+| Players | Refract in a tick, ms | Whole tick, ms | Server memory, MiB |
+|---|---|---|---|
+| 20 mixed, usual evening | 10.31 / 9.87 | 52.48 / 50.16 | 1,037 / 1,005 |
+| 20 older, at every height | 17.81 / 17.43 | 59.76 / 56.93 | 1,013 / 1,073 |
+| 50 mixed, at every height | 49.91 / 52.19 | 166.29 / 166.56 | 1,282 / 1,295 |
+
+With 20 older players there were no speed warnings in 20 trips down a shaft here and 21 on `main`.
+With 50 players there were warnings on two trips in 24 here (13.7 and 20.0 blocks) and two in 25 on `main` (10.0 and 16.6 blocks).
+This Calcite leaves repeated warnings out of the log for 30 seconds. Keep the counts separate from the earlier ones.
+The server kicked bots on 26.4.1 for flying eight times here and twice on `main`.
+
+**Why 26.4.1 bots were kicked.** None finished a shaft trip on either build. The evening waits for gravity to take the player down.
+The driver for 26.2 and newer moves only when told (`ModernDriver.tick`). The shaft test never calls its `fall`.
+In 300 ticks on its own the driver sent 15 positions, all at y 141. On rejoining in the air a bot could be kicked again.
+On the new Calcite we also tried two tower drops and a shaft in Mojang's 1.17.1 and 26.4.1, with 100 ms each way at 10 Mbit/s.
+Both games reached the bottom. The server reported no speed corrections.
 
 ## Deaths and timeouts in the evening tests
 
@@ -229,6 +246,21 @@ There is one number per crossing, even when two packets marked it. The machines 
 
 No fall in either run had a speed correction. Both runs failed a separate check after respawn. A camera command using `~ ~ ~` moved the player to the console's position before the check.
 With `rotate` instead, the mine and both respawns passed on 1.13.2 and 26.4.1.
+
+**On a slow line.** We tried two more changes on 1.13.2 with the pack and 100 ms each way at 10 Mbit/s. Each run included two trips to the shaft and four drops from the tower.
+For each drop we took the time from the inventory refresh at the start of a shift to the game confirming its new position.
+That includes the trip over the line both ways. The game can still be drawing the land after it answers.
+
+| Chunks ready before the shift, then chunks per tick by default | Run | Median time to confirmation, ms | Pauses in the shaft, ms | Pauses at the four mine crossings, ms |
+|---|---|---|---|---|
+| 25, then 12 | 52990853652 | 396 | 281, 247 | 207, 168, 143, 310 |
+| 25, then 6 | 52991903898 | 518 | 269, 339 | 255, 206, 219, 378 |
+| 9, then 12 | 52992426629 | 292 | 269, 281 | 161, 157, 158, 248 |
+
+We kept the last change. All six confirmations came sooner than before on the same drop. The pauses in the shaft varied little.
+In the pictures of the last two tower drops the first grass was visible about half a second before landing both with 25 and with 9.
+The view still takes time to draw. A smaller move than 64 blocks would still change the height of every section. It would take more moves to reach the bottom.
+No run had a speed warning. The first used the original fall scene on its own route, without the platform described below.
 
 ## What was seen
 
@@ -274,6 +306,14 @@ Both riders were still seated on landing all three times. The server sent no cor
 The server saw the wings open before the teleport and full health at home in every game. It reported no speed correction in the 18 drops.
 The median of each drop's longest pause near a shift was 198 ms. Two lasted over half a second, 675 ms on 1.13.2 and 555 ms on 1.16.5, both in the shaft.
 One visit to each game is too little to rule out a correction.
+
+With the nearest nine chunks going first on 1.13, another 36 drops had full health at the bottom and no speed warning. The median pause was 248 ms without the pack
+(run 52993981580) and 156 ms with it on the slow line (52993406301). The longest were 846 ms on 1.13.2 and 878 ms on 1.16.5 on the way off the tower.
+Both runs failed two later checks in `return`. The player had fallen to y 74 before the glass floor was there, so a relative teleport down 114 blocks went to y -40.
+
+After putting the player on the glass at y 90, the server saw full health at y -24 and back in all six games with movement checks off, the pack and the slow line
+(run 52994725481). On returning from y 301 the arrow, apple, diamond and orb were still there. With a teleport that kept the player's direction the view above
+the glass showed the land below.
 
 ### Earlier visits
 

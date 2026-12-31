@@ -458,6 +458,8 @@ even if you are looking at a block.
 When the view shifts, the game has to load the land again. The picture can pause, especially on 1.13.2.
 On a slow line the ground can disappear for about a second. If you fall fast, the server can put you back part of the way.
 The view shifts less often if you keep crossing the same height. From the ground a tall tower ends at y 255.
+Over a flat world with the ground below y 0 the low view can stay up to y 160. From higher up, over a deep quarry or where most plots are built up,
+you can see sky below y 0. To keep that ground in sight, set both `whole_height` and `true_heights` to `false`.
 On 1.8 to 1.13.2 the view also shifts when you fly above y 255 over open land.
 
 The Nether, the End and other worlds up to 256 blocks tall never shift. Players on 1.17 and newer always see the whole world.
