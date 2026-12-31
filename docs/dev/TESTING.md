@@ -1039,7 +1039,7 @@ with the thirteen stages from `storage` on.
 | `elytra` | On every version, on 1.8 with two presses of the jump key: the server hears that the player glides, lets them without taking a move back, tells the client so, has a rocket used on the way, and hears them land. While the rocket burns, 1.9 to 1.11 are told with every move how it pulls, and 1.11.1 and newer aren't, as they know. 1.8 is told its whole speed with every move. `tests/harness/scenes/rockets.json` has Mojang's own games fly. |
 | `bed` | A click on a bed at night lays the player down for both sides. They get up by the button and in the morning, stand where the server has them, and walk on from there. |
 | `other-player` | A second player with a sword and a helmet walks, goes far away, dies, goes to the Nether, is a spectator, is invisible, rides a pig and sleeps in a bed, and is back each time. The client has them once, within 0.2 blocks of where the server does, with both things, sitting, lying or invisible while they are and not after, and not at all while they are away. The same after the client's own player was in the Nether and after they died. |
-| `own-worlds` | On a server of its own, with two data packs of ours (`lib/data-pack.js`). One has something newer than every older game in each place where an entry can name something, and the player gets in all the same. The other has four worlds: one like the Overworld, one 1,024 blocks high from y -256, one with a roof and without light, and one with the End's sky. In each the player stands where the server has them, on grass, digs a block, places one and walks, and the server follows without a word. Seven items with something of the pack's own, such as a horn with its melody, are moved in creative mode and come back to the server as they were. A jukebox plays the pack's song and Tears, a newer one of the game's, and up to 1.20.6 the client is told to play their sounds by name, and to stop them once the jukebox is gone (1.8 can't). A horn with the pack's melody is heard once by who blows it: up to 1.20.4 the client is told, and later games play it. |
+| `own-worlds` | On a server of its own, with two data packs of ours (`lib/data-pack.js`). One has something newer than every older game in each place where an entry can name something, and the player gets in all the same. The other has five worlds: one like the Overworld, one 1,024 blocks high from y -256, one with a roof and without light, one with the End's sky, and one where time stands still. In each the player stands where the server has them, on grass, digs a block, places one and walks, and the server follows without a word. Seven items with something of the pack's own, such as a horn with its melody, are moved in creative mode and come back to the server as they were. A jukebox plays the pack's song and Tears, a newer one of the game's, and up to 1.20.6 the client is told to play their sounds by name, and to stop them once the jukebox is gone (1.8 can't). A horn with the pack's melody is heard once by who blows it: up to 1.20.4 the client is told, and later games play it. |
 | `scoreboard` | Objectives and teams whose names share their first 16 characters, and score owners that share 40, arrive short enough for a client up to 1.17.1 to read, stay apart, and match between the scores and the teams. A title and a team's prefix keep their colours, and a title that is the name of a block says so in words up to 1.12.2. Removing them works too. |
 | `sidebar` | Scores with a name of their own, two of them the same, one of sixty letters and one with a fixed text for its number: the sidebar says so on every version (up to 1.12.2 the longest is cut). Twenty new names for a line change its team and nothing else, and no line is ever missing. The player's own team and the player list stay as they are, and nothing is left when the objective goes. |
 | `boss-bar` | Two boss bars with title, fullness, colour and notches, a new title, hidden, shown again and removed. On 1.8 the title and a percentage stand above the hotbar and are still there after five seconds. |
@@ -1875,6 +1875,29 @@ node tests/harness/bin/wait.js <run>
 gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f calcite=<release> -f file_run=<run of release-file.yml> -f bots="evening.js --players 21 --minutes 60 --stay 300 --rest 60 --steady 8 --packs \
   --among 20 --only build,chest,fight,stroll,fly,land,nether,die --clients 1.8.9,1.9.4,1.10.2,1.12.2,1.13.2,1.14.4,1.15.2,1.16.5,1.17.1,1.18.2,1.19.2,1.19.4,1.20.1,1.20.4,1.21.1,1.21.4,1.21.8,1.21.11,26.2,26.3,26.4.1"
 ```
+
+**A mixed evening** checks what happens when players of different versions do all these things together.
+With `--strict` they compare their plots after each action and their inventories before each departure, including the last.
+A difference still there at a second look, a disconnect, a packet the game cannot read, a fault of Refract's or a missing report fails the run.
+The report lists failed attempts separately. A player might die in a fight or have no room for a purchase.
+
+`--seed` chooses the world and the players' plans. `1.8.9:no` declines every pack. In a strict run every fifth player who accepts waits three seconds to answer.
+With `--latency 100-300` every second player has a round trip of 100 to 300 ms with jitter. On GitHub a strict evening with latency also loses 0.2% of packets
+on the runner's local network, so TCP has to send them again. That part affects everybody.
+
+```sh
+gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="evening-pair.js --before v0.5.0 --rounds 1 --players 22 --minutes 60 --seed 631 --packs both --among 12 --strict --beside build/plugin/shown.calcite \
+  --only build,chest,fight,stroll,fly,land,nether,die,mine,farm,breed,trade,village,end,pack,display,town,bed,ride,windows \
+  --clients 1.8.9,1.8.9:no,1.9.4,1.12.2:no,1.13.2,1.13.2:no,1.14.4,1.16.5:no,1.18.2,1.17.1:no,1.19.3,1.19.2:no,1.19.4,1.20.4:no,1.21.8,1.21.4:no,1.21.11,1.21.10:no,26.1.2,26.3:no,26.4,26.4.1"
+```
+
+The two builds play in turn even if the first fails its checks. For one build use `evening.js --packs`, leaving out `--before` and `--rounds`.
+With the test plugin `halls` installed, add `halls` to `--only` and `build/plugin/halls.calcite` to `--beside` for a visit to its own world.
+The `display` scene turns a sign after a copper golem appears. The same two minutes failed before #1119 (run 53048455134) and passed with it (53048458150).
+
+Calcite keeps the last 6,000 individual ticks. For longer runs `ticks.all` has the means over the whole session, including the time of all plugins together.
+The Refract row gives its own calls during play, the longest one including joins and the peak of its plugin heap at the end of each quarter.
+This is a high water mark. It cannot tell how much is still in use in each player's connection.
 
 The players run on the same machine as the server, which has 4 processors, so they slow it down as well. The report says how long each of
 the server's threads ran and how long it waited for a processor, for each tick. Don't take the numbers for those of a server of your own.

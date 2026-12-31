@@ -1,7 +1,7 @@
 /// Another plugin on the server, for scenes and `every-value.js`: `/see <what>` shows the player who writes it something the
 /// server itself doesn't have, as plugins for lobbies, shops and quests do through Calcite's virtual objects. `/see less`
 /// changes what is shown, and `/see nothing` takes it all away. `/see alone` leaves everybody who is there out of the player's list. `/see below` puts the first of the two lines of `/see players` under the other. What a player answers to `/see question` everybody reads in the chat. `/see pack` sends the player a resource pack with nothing in it, as a plugin does that changes packs from one place to the next: up to 1.20.2 it takes the place of the one the player has. "What the games themselves read" in docs/dev/TESTING.md.
-import calcite.{AbiError, CALL_KIND_COMMAND, CALL_KIND_DIALOG, GlobalCtx, PROTOCOL_STATE_PLAY, Player, RegionCtx, STATUS_OK, VirtualObject}
+import calcite.{AbiError, CALL_KIND_COMMAND, CALL_KIND_DIALOG, GlobalCtx, PROTOCOL_STATE_PLAY, Player, REGISTRY_MENU, RegionCtx, STATUS_OK, VirtualObject}
 import calcite.{VIRTUAL_KIND_BOSS_BAR, VIRTUAL_KIND_CAMERA, VIRTUAL_KIND_DIALOG, VIRTUAL_KIND_FAKE_BLOCK, VIRTUAL_KIND_FAKE_ENTITY, VIRTUAL_KIND_HOLOGRAM, VIRTUAL_KIND_SCOREBOARD, VIRTUAL_KIND_TAB_LIST, VIRTUAL_KIND_WORLD_BORDER}
 import calcite.kit.{CommandInput, Dialog, DialogAnswer, PackSource, arg_spec, arg_text, command_spec, dialog_answer, input_of, publish_pack, to_bytes}
 import std.nbt.{Tag}
@@ -142,6 +142,12 @@ fn below(c: RegionCtx) ! AbiError {
 }
 
 fn see(c: RegionCtx, player: Player, what: String) ! AbiError {
+    // Chests have three or six rows. A plugin's menu can have the other sizes too.
+    if what == "generic_9x1" or what == "generic_9x2" or what == "generic_9x4" or what == "generic_9x5" {
+        let menu = try c.id_resolve(REGISTRY_MENU, "minecraft:{what}")
+        _ = try c.inventory_open_virtual(player, menu, to_bytes(text("Shop")))
+        return
+    }
     if what == "below" {
         try below(c)
         return
