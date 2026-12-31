@@ -1,0 +1,648 @@
+/// A line of floating text in its own size, with its own box and with a shadow, for a game from 1.16 to 1.19.3 that has the pack.
+///
+/// Such a game shows the name of a stand. That has one size, always the game's own box behind it and never a shadow. But a text can name a font from 1.16 on, and the pack has some
+/// (tools/textures/texts.js): the game's own letters in fifteen more sizes, once more a little lower for shadows, plain rectangles, and letters without a picture that lead on or back.
+///
+/// So a line is written like this: back to where the box begins, the box out of rectangles beside each other, back again, the shadow, back again, and the letters. Behind them it leads back so far that the whole name is
+/// less than nothing wide. The game then has no box of its own for it, and what is written first is behind what comes later.
+///
+/// A game gives a letter a whole number of dots and one more behind it whatever its size, so letters that lead stand between the others and keep each where 26.4.1 has it, to half a dot.
+///
+/// Letters the pack doesn't have, such as Chinese ones, have one size and no shadow. A text with any of them gets its box, and is as large as a name is.
+module steps.s761_762.printed
+
+import std.json.{Json, parse}
+import types.letters.{advance_of, exact_advance_of}
+
+/// The first client whose texts can name a font.
+pub const NAMED: i32 = 735
+
+/// The usual size of letters, and all there are, in eighths of that (`BOXED` in tools/textures/texts.js, and so on for the rest of these).
+pub const USUAL: i32 = 8
+const SIZES: [i32; 16] = [3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 20, 24, 32, 40, 64]
+const SHADED: [i32; 6] = [6, 8, 10, 12, 16, 24]
+/// The first letter that leads. In the font for boxes the first two lead back and on by one dot, the next two by two dots and so on. The fonts of letters have others.
+const LEADS: i32 = 0xE000
+const FARTHEST: i32 = 1024
+/// How often that is halved until it is one.
+const FARTHEST_IS: i32 = 10
+/// As many bytes as most lines take.
+const LONG: usize = 512
+const NEAR: [i32; 9] = [-2, -1, 0, 1, 2, 3, 4, 8, 16]
+/// The first letter of a box, how opaque they are, and how wide.
+const BOXES: i32 = 0xE100
+/// The first letter of the lines under and through words: for each size those two, and both once more for a shadow.
+const LINES: i32 = 0xE400
+const OPAQUE: [i32; 4] = [32, 64, 128, 255]
+const WIDE: [i32; 6] = [1, 2, 4, 8, 16, 32]
+const HEX: [str; 16] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "C", "D", "E", "F"]
+
+/// What of a box or a letter is less opaque than this isn't drawn (`rendertype_text_background.fsh`, 1.19.4 jar).
+const UNSEEN: i32 = 26
+/// The box a text has unless a plugin says otherwise (`TextDisplay.INITIAL_BACKGROUND`), which is a name's too.
+pub const USUAL_BOX: i32 = 0x40000000
+
+/// How a text is to be written: how large, by `USUAL`, whether with a shadow, and the color of its box as 26.4.1 says it, with how opaque that is in front.
+pub struct Print {
+    pub size: i32 = USUAL
+    pub shaded: bool = false
+    pub box: i32 = USUAL_BOX
+}
+
+impl Print {
+    /// Whether that is how any name is.
+    pub fn is_usual(self) -> bool { return self.size == USUAL and not self.shaded and self.box == USUAL_BOX }
+
+    /// Whether there is a box to see.
+    pub fn is_boxed(self) -> bool { return (self.box >> 24) & 255 >= UNSEEN }
+}
+
+/// How a letter looks. Its color is -1 if nobody says one.
+pub struct Ink {
+    pub color: i32 = -1
+    pub bold: bool = false
+    pub italic: bool = false
+    pub underlined: bool = false
+    pub strikethrough: bool = false
+    pub obfuscated: bool = false
+}
+
+/// The size there is that is nearest to `scale` times the usual one.
+pub fn nearest(scale: f64) -> i32 {
+    var best = SIZES[0]
+    for size in SIZES {
+        // By how many times it is larger or smaller.
+        let (its, had) = (f64(size) / f64(USUAL), f64(best) / f64(USUAL))
+        if (its / scale).max(scale / its) < (had / scale).max(scale / had) { best = size }
+    }
+    return best
+}
+
+/// Whether there are letters for shadows in this size.
+pub fn has_shadow(size: i32) -> bool { return SHADED.contains(size) }
+
+/// `n` dots of the usual size in one of `size`.
+pub fn scaled(n: i32, size: i32) -> i32 { return (2 * n * size + USUAL) / (2 * USUAL) }
+
+/// How far a letter leads in a line, with what a bold one has more.
+pub fn width_of(ch: rune, ink: Ink) -> i32 { return (exact_advance_of(ch) ?? advance_of(ch, false)) + (if ink.bold { 1 } else { 0 }) }
+
+/// What there is to know of a line before it is written, all from one pass over its letters: how wide it is, how many of them the pack doesn't have, how often their look changes, whether there is one that isn't a space and whether there are
+/// lines under or through them, and a number that goes with just these letters and looks.
+pub struct Look {
+    pub wide: i32 = 0
+    pub strange: i32 = 0
+    runs: i32 = 0
+    seen: bool = false
+    lined: bool = false
+    hidden: bool = false
+    mark: u64 = 0u64
+}
+
+/// The look of the letters `span`.
+pub fn look_of(letters: List<(rune, Ink)>, span: (usize, usize)) -> Look {
+    var out = Look {}
+    var ink = Ink {}
+    var more = 0
+    // Three letters have room in one number, and what is left over says how many it has.
+    var (three, n) = (0u64, 0u64)
+    for i in span.0..span.1 {
+        let (ch, its) = letters[i]
+        if i == span.0 or its != ink {
+            ink = its
+            more = if its.bold { 1 } else { 0 }
+            out.runs += 1
+            out.lined = out.lined or its.underlined or its.strikethrough
+            out.hidden = out.hidden or its.obfuscated
+            var looks = 1u64
+            for is in [its.bold, its.italic, its.underlined, its.strikethrough, its.obfuscated] { looks = looks * 2u64 + (if is { 1u64 } else { 0u64 }) }
+            out.mark = mixed(mixed(out.mark, 1u64 << 63 | n << 42 | three), looks << 32 | u64(u32.wrap(its.color)))
+            three = 0u64
+            n = 0u64
+        } else if n == 3u64 {
+            out.mark = mixed(out.mark, three)
+            three = 0u64
+            n = 0u64
+        }
+        three = three << 21 | u64(u32(ch))
+        n += 1u64
+        out.seen = out.seen or ch != ' '
+        if let wide = exact_advance_of(ch) { out.wide += wide + more } else {
+            out.strange += 1
+            out.wide += advance_of(ch, false) + more
+        }
+    }
+    out.mark = mixed(out.mark, 1u64 << 63 | n << 42 | three)
+    return out
+}
+
+// Which font something is in: the game's own, that for boxes, or one of the others with its size.
+enum Font {
+    Own
+    Boxes
+    Letters(i32)
+    Shadow(i32)
+}
+
+// A line while it is written, as a component in JSON: how what comes next is said so far, and where the next letter comes, in dots from the middle of the name.
+struct Press {
+    out: String
+    begun: bool = false
+    font: Font
+    ink: Ink = Ink {}
+    at: i32 = 0
+    /// Where the text of the part begun last starts.
+    words: usize = 0
+}
+
+impl Press {
+    fn say(mut self, letter: rune, font: Font, ink: Ink, far: i32) {
+        self.is_in(font, ink)
+        self.goes_on(letter, far)
+    }
+
+    // What comes next is in `font` and looks as `ink` says. For many letters it is enough to say so once.
+    fn is_in(mut self, font: Font, ink: Ink) { if not self.begun or self.font != font or self.ink != ink { self.begins(font, ink) } }
+
+    // The next letter, in the part begun last.
+    fn goes_on(mut self, letter: rune, far: i32) {
+        // As in any JSON (`std.json`).
+        if letter == '"' or letter == '\\' { self.out.push('\\') }
+        if letter < ' ' { self.out.push_str("\\u00{if letter < '\u{10}' { 0 } else { 1 }}{HEX[usize(u32(letter) & 15)]}") } else { self.out.push(letter) }
+        self.at += far
+    }
+
+    // What is written in one go is a part of its own, with its text last.
+    fn begins(mut self, font: Font, ink: Ink) {
+        self.ends()
+        self.begun = true
+        self.font = font
+        self.ink = ink
+        self.out.push_str("\{")
+        match font {
+            Font.Own => {},
+            Font.Boxes => self.out.push_str("\"font\":\"refract:text\","),
+            Font.Letters(size) => {
+                self.out.push_str("\"font\":\"refract:text_")
+                self.says_size(size)
+            },
+            Font.Shadow(size) => {
+                self.out.push_str("\"font\":\"refract:shadow_")
+                self.says_size(size)
+            },
+        }
+        if ink.color >= 0 {
+            self.out.push_str("\"color\":\"#")
+            for i in 0..6 { self.out.push_str(HEX[usize.wrap((ink.color >> (20 - 4 * i)) & 15)]) }
+            self.out.push_str("\",")
+        }
+        if ink.bold { self.out.push_str("\"bold\":true,") }
+        if ink.italic { self.out.push_str("\"italic\":true,") }
+        if ink.obfuscated { self.out.push_str("\"obfuscated\":true,") }
+        self.out.push_str("\"text\":\"")
+        self.words = self.out.len()
+    }
+
+    // None is as large as a hundred.
+    fn says_size(mut self, size: i32) {
+        if size >= 10 { self.out.push_str(HEX[usize.wrap(size / 10)]) }
+        self.out.push_str(HEX[usize.wrap(size % 10)])
+        self.out.push_str("\",")
+    }
+
+    fn ends(mut self) {
+        if self.begun { self.out.push_str("\"\},") }
+    }
+
+    // Goes on or back to `to`, in the color of what comes next.
+    fn leads(mut self, to: i32, ink: Ink) {
+        if self.at == to { return }
+        let on = if to > self.at { 1 } else { 0 }
+        var left = (to - self.at).abs()
+        var (far, nth) = (FARTHEST, FARTHEST_IS)
+        self.is_in(Font.Boxes, ink)
+        while left > 0 {
+            while far > left {
+                far /= 2
+                nth -= 1
+            }
+            self.out.push(letter_of(LEADS + 2 * nth + on))
+            left -= far
+        }
+        self.at = to
+    }
+
+    // The same between two letters in `font`. A bold one leads one farther, and one that changes all the time would be another letter.
+    fn nudges(mut self, to: i32, font: Font, ink: Ink) {
+        if self.at == to { return }
+        let quiet = Ink { color: ink.color, bold: ink.bold, italic: ink.italic }
+        let more = if ink.bold { 1 } else { 0 }
+        while self.at != to {
+            let off = to - self.at
+            var best: usize? = none
+            for (i, n) in NEAR.enumerate() {
+                let far = n + more
+                // The farthest that isn't too far, and always one that gets nearer.
+                if far == 0 or (far > 0) != (off > 0) or far.abs() > off.abs() { continue }
+                if best == none or far.abs() > (NEAR[best!] + more).abs() { best = some(i) }
+            }
+            let which = best else break
+            self.say(letter_of(LEADS + i32.wrap(which)), font, quiet, NEAR[which] + more)
+        }
+    }
+
+    // Rectangles beside each other from `from` to `to`. The narrowest of their kind is letter `first`.
+    fn fills(mut self, first: i32, ink: Ink, from: i32, to: i32) {
+        self.leads(from, ink)
+        while self.at < to {
+            var nth = WIDE.len() - 1usize
+            while WIDE[nth] > to - self.at { nth -= 1usize }
+            let there = self.at + WIDE[nth]
+            self.say(letter_of(first + i32.wrap(nth)), Font.Boxes, ink, WIDE[nth] + 1)
+            self.leads(there, ink)
+        }
+    }
+
+    // The box from `from` to `to`.
+    fn boxes(mut self, how: Print, from: i32, to: i32) {
+        for layer in layers((how.box >> 24) & 255) { if layer >= 0 { self.fills(BOXES + (row_of(how.size) * i32.wrap(OPAQUE.len()) + layer) * i32.wrap(WIDE.len()), Ink { color: how.box & 0xFFFFFF }, from, to) } }
+    }
+
+    // The lines under and through the letters `span`, whose first is `from` dots to the right. Those begin a dot before the first letter of all, and end where the last with one does (`Font.PreparedTextBuilder.accept`, 26.4.1 jar).
+    fn lines(mut self, letters: List<(rune, Ink)>, span: (usize, usize), how: Print, shadow: bool, from: f64) {
+        let dot = f64(how.size) / f64(USUAL)
+        for kind in [0, 1] {
+            let first = LINES + ((row_of(how.size) * 2 + (if shadow { 1 } else { 0 })) * 2 + kind) * i32.wrap(WIDE.len())
+            var at = from
+            var under_way: (f64, i32)? = none
+            for i in span.0..span.1 {
+                let (ch, its) = letters[i]
+                let has = if kind == 0 { its.underlined } else { its.strikethrough }
+                let color = if shadow { darker(its).color } else { its.color }
+                if let (began, had) = under_way { if not has or had != color {
+                    self.fills(first, Ink { color: had }, whole(began), whole(at))
+                    under_way = none
+                } }
+                if has and under_way == none { under_way = some((if i == span.0 { at - dot } else { at }, color)) }
+                at += f64(width_of(ch, its)) * dot
+            }
+            if let (began, had) = under_way { self.fills(first, Ink { color: had }, whole(began), whole(at)) }
+        }
+    }
+
+    // The letters `span` in `font` from `from` dots on, of the usual size.
+    fn letters(mut self, letters: List<(rune, Ink)>, span: (usize, usize), how: Print, font: Font, shadow: bool, from: f64) {
+        // Where the next one belongs, in sixteenths of a dot. A line begins at half a dot of the usual size at the least, so nothing is lost.
+        var ideal = i32.saturate(from * 16.0)
+        let as_name = font == Font.Own
+        var (had, ink) = (Ink {}, Ink {})
+        var more = 0
+        // Whether the part begun last is that of these letters.
+        var under_way = false
+        for i in span.0..span.1 {
+            let (ch, its) = letters[i]
+            if i == span.0 or its != had {
+                had = its
+                ink = if shadow { darker(its) } else { Ink { color: its.color, bold: its.bold, italic: its.italic, obfuscated: its.obfuscated } }
+                more = if its.bold { 1 } else { 0 }
+                under_way = false
+            }
+            let wide = exact_advance_of(ch) ?? advance_of(ch, false)
+            // A space is nothing but room.
+            if not as_name and ch != ' ' {
+                let there = (ideal + 8) >> 4
+                if self.at != there {
+                    self.nudges(there, font, ink)
+                    under_way = under_way and not ink.obfuscated
+                }
+            }
+            if as_name or ch != ' ' {
+                if not under_way { self.is_in(font, ink) }
+                self.goes_on(ch, if as_name { wide + more } else { taken(wide, how.size) + more })
+                under_way = true
+            }
+            ideal += (wide + more) * how.size * 2
+        }
+    }
+}
+
+// What `press` has written, once it has led to `end`.
+fn finished(press: own Press, end: i32) -> String {
+    var last = press
+    last.leads(end, Ink {})
+    last.ends()
+    // The last part has no comma behind it.
+    last.out.truncate(last.out.len() - 1usize)
+    last.out.push_str("]\}")
+    return last.out
+}
+
+// How far a letter of the pack leads in `size` that is so wide in the usual one and isn't bold (`BitmapProvider.Glyph.getAdvance`, 1.16.5 jar): its picture, half a dot more, rounded down, and one more.
+fn taken(wide: i32, size: i32) -> i32 { return ((wide - 1) * size + USUAL / 2) / USUAL + 1 }
+
+// Which of `SIZES` it is.
+fn row_of(size: i32) -> i32 {
+    for (i, one) in SIZES.enumerate() { if one == size { return i32.wrap(i) } }
+    return 0
+}
+
+fn letter_of(code: i32) -> rune { return rune.try_from(u32.wrap(code)) ?? ' ' }
+fn whole(at: f64) -> i32 { return i32.saturate((at + 0.5).floor()) }
+
+// The color of a shadow (`Font.StringRenderOutput.getShadowColor`, 26.4.1 jar).
+fn darker(ink: Ink) -> Ink {
+    let color = if ink.color < 0 { 0xFFFFFF } else { ink.color }
+    let dark = ((color >> 16) & 255) / 4 * 65536 + ((color >> 8) & 255) / 4 * 256 + (color & 255) / 4
+    return Ink { color: dark, bold: ink.bold, italic: ink.italic, obfuscated: ink.obfuscated }
+}
+
+// Which boxes to put on each other for one that is `alpha` of 255 opaque, three at most, and -1 for none.
+fn layers(alpha: i32) -> [i32; 3] {
+    var best = [-1, -1, -1]
+    var least = i32.MAX
+    for a in 0..i32.wrap(OPAQUE.len()) {
+        for b in -1..a + 1 {
+            for c in -1..b + 1 {
+                var through = 255 * 255 * 255
+                var all = 0
+                for one in [a, b, c] {
+                    if one < 0 { continue }
+                    through = through / 255 * (255 - OPAQUE[usize.wrap(one)])
+                    all += 1
+                }
+                // A little for each, so that one that is as good as two is taken.
+                let off = ((255 * 255 - through / 255) / 255 - alpha).abs() * 4 + all
+                if off < least {
+                    least = off
+                    best = [a, b, c]
+                }
+            }
+        }
+    }
+    return best
+}
+
+/// All that `line` goes by, as one number: a line with the same one as before is the same. `from` is where the first of its letters begins, and `most` how wide the longest line is.
+pub fn mark_of(look: Look, how: Print, from: f64, most: i32) -> u64 {
+    // Halves of a dot are the least there is.
+    return mixed(mixed(look.mark, u64(u32.wrap(how.box)) << 8 | u64(u32.wrap(how.size * 2 + (if how.shaded { 1 } else { 0 })))), u64(u32.wrap(i32.saturate(from * 2.0))) << 32 | u64(u32.wrap(most)))
+}
+
+// A number that goes with `mark` and `more`, and hardly ever with others (the last step of SplitMix64).
+fn mixed(mark: u64, more: u64) -> u64 {
+    var x = (mark ^ more) * 0x9E3779B97F4A7C15u64 + 0x632BE59BD9B4E019u64
+    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9u64
+    return x ^ (x >> 27)
+}
+
+/// The letters `span`, which look as `look` says, as one line, a component as JSON, written as `how` says. `from` is where the first letter begins, and `box` where the box does and where it ends, all in dots of the usual size to the right of the display. Nothing if
+/// there is nothing to see.
+///
+/// All letters have to be in the pack's fonts unless it is of the usual size and without a shadow.
+pub fn line(letters: List<(rune, Ink)>, span: (usize, usize), look: Look, how: Print, from: f64, box: (f64, f64)) -> String {
+    if not look.seen and not look.lined and not how.is_boxed() { return String() }
+    // The name is as wide as all of it leads, and begins half as far to the left of its middle (`EntityRenderer.renderNameTag`, 1.16.5 jar).
+    // Where nobody knows how wide a letter is, it leads back farther, so that it is less than nothing wide in any case.
+    let end = -1 - 4 * look.strange
+    let dot = f64(how.size) / f64(USUAL)
+    var press = Press { out: String(), font: Font.Own, at: -end }
+    press.out.reserve(LONG)
+    press.out.push_str("\{\"text\":\"\",\"extra\":[")
+    if how.is_boxed() { press.boxes(how, whole(box.0 * dot), whole(box.1 * dot)) }
+    let start = from * dot
+    let font = if how.size == USUAL { Font.Own } else { Font.Letters(how.size) }
+    if how.shaded {
+        let off = scaled(1, how.size).max(1)
+        press.leads(whole(start) + off, Ink {})
+        press.letters(letters, span, how, Font.Shadow(how.size), true, start + f64(off))
+        // In one look those are the letters themselves, but for font and color.
+        let same: String? = if look.seen and look.runs == 1 and not look.lined and not look.hidden and how.size != USUAL { some(press.out[press.words..]) } else { none }
+        if let words = same {
+            let ink = letters[span.0].1
+            let after = press.at - off
+            press.leads(whole(start), Ink {})
+            press.is_in(font, Ink { color: ink.color, bold: ink.bold, italic: ink.italic })
+            press.out.push_str(words)
+            press.at = after
+            return finished(press, end)
+        }
+        if look.lined { press.lines(letters, span, how, true, start + f64(off)) }
+    }
+    press.leads(whole(start), Ink {})
+    let begins = if how.size == USUAL { f64(whole(start)) } else { start }
+    press.letters(letters, span, how, font, false, begins)
+    if look.lined { press.lines(letters, span, how, false, begins) }
+    return finished(press, end)
+}
+
+// What a game before 1.19.4 draws of a name: the letters of each font with where they begin and their color, the boxes, the lines by their size and kind, and how wide it takes the name to be.
+struct Drawn {
+    letters: List<(rune, String, i32, i32)> = []
+    boxes: List<(i32, i32, i32, i32)> = []
+    lines: List<(i32, i32, i32, i32)> = []
+    from: i32 = 0
+    all: i32 = 0
+}
+
+fn member(of: Json, key: str) -> Json { return if let Json.Object(m) = of { if let v = m.find(key) { v.copy() } else { Json.Null } } else { Json.Null } }
+fn text_of(of: Json, key: str) -> String { return if let Json.Str(s) = member(of, key) { s.copy() } else { String() } }
+fn runs_of(component: String) -> List<Json> { return if let Json.Array(all) = member(parse(component)!, "extra") { all.copy() } else { [] } }
+
+fn drawn(component: String) -> Drawn {
+    var out = Drawn {}
+    var at = 0
+    for run in runs_of(component) {
+        let font = text_of(run, "font")
+        let words = text_of(run, "text")
+        let bold = member(run, "bold") == Json.Bool(true)
+        let said = text_of(run, "color")
+        let color = if said == "" { -1 } else { i32.parse_radix(said[1usize..7usize], 16)! }
+        for ch in words.runes() {
+            let code = i32.wrap(u32(ch))
+            let more = if bold { 1 } else { 0 }
+            if font == "refract:text" and code >= LINES {
+                let nth = code - LINES
+                let wide = WIDE[usize.wrap(nth % 6)]
+                out.lines.push((at, at + wide, nth / 24, nth / 6 % 4))
+                at += wide + 1 + more
+            } else if font == "refract:text" and code >= BOXES {
+                let nth = code - BOXES
+                let wide = WIDE[usize.wrap(nth % 6)]
+                out.boxes.push((at, at + wide, OPAQUE[usize.wrap(nth / 6 % 4)], nth / 24))
+                assert(color >= 0)
+                at += wide + 1 + more
+            } else if font == "refract:text" {
+                let nth = code - LEADS
+                let far = 1 << (nth / 2)
+                at += (if nth % 2 == 0 { -far } else { far }) + more
+            } else if font.contains("refract:") and code >= LEADS and code < LEADS + 9 {
+                assert(not "{run}".contains("obfuscated"), "it would be another letter")
+                at += NEAR[usize.wrap(code - LEADS)] + more
+            } else {
+                assert(font == "" or ch != ' ', "a space has no size of its own before 1.19")
+                out.letters.push((ch, font.copy(), at, color))
+                let size = if font == "" { USUAL } else { i32.parse(font[(font.len() - (if font.byte_at(font.len() - 2usize) == 0x5F { 1usize } else { 2usize }))..font.len()])! }
+                at += taken(width_of(ch, Ink {}), size) + more
+            }
+        }
+    }
+    out.all = at
+    // `-width / 2` in whole numbers.
+    out.from = -at / 2
+    return out
+}
+
+fn all_of(letters: List<(rune, Ink)>, how: Print, from: f64, box: (f64, f64)) -> String { return line(letters, (0usize, letters.len()), look_of(letters, (0usize, letters.len())), how, from, box) }
+
+fn hex_of(color: i32) -> String {
+    var out = String("#")
+    for i in 0..6 { out.push_str(HEX[usize.wrap((color >> (20 - 4 * i)) & 15)]) }
+    return out
+}
+
+fn plain_ink(words: str) -> List<(rune, Ink)> {
+    var out = List<(rune, Ink)>()
+    for ch in words.runes() { out.push((ch, Ink {})) }
+    return out
+}
+
+@test
+fn every_letter_is_where_it_belongs_in_every_size() {
+    for size in SIZES {
+        for bold in [false, true] {
+            for text in ["Shop", "ii ll!", "The quick brown fox jumps over the lazy dog", "a"] {
+                var letters = plain_ink(text)
+                for i in 0usize..letters.len() { letters[i].1.bold = bold }
+                var most = 0
+                for (ch, ink) in letters { most += width_of(ch, ink) }
+                let how = Print { size: size, box: 0 }
+                let got = drawn(all_of(letters, how, 1.0 - f64(most) / 2.0, (-f64(most) / 2.0, f64(most) / 2.0 + 1.0)))
+                // Less than nothing wide, so there is no box of the game's own, which would be a dot wider on each side.
+                assert(got.all == -2 and got.from == 1, "{size}: {got.all}")
+                // The usual size is the game's own font, whose first letter begins at a whole dot.
+                var ideal = if size == USUAL { f64(whole(1.0 - f64(most) / 2.0)) } else { 1.0 - f64(most) / 2.0 }
+                var next = 0usize
+                for (ch, ink) in letters {
+                    if ch != ' ' {
+                        let (is, _, at, _) = got.letters[next]
+                        next += 1usize
+                        let off = f64(got.from + at) - ideal * f64(size) / 8.0
+                        assert(is == ch and off.abs() <= 0.5, "{size} {bold} {text}: {ch} is off by {off}")
+                    } else if size == USUAL { next += 1usize }
+                    ideal += f64(width_of(ch, ink))
+                }
+                assert(next == got.letters.len())
+            }
+        }
+    }
+}
+
+@test
+fn a_box_is_whole_and_behind_the_letters() {
+    for size in SIZES {
+        for (color, opaque) in [(0x40000000, 1usize), (i32.wrap(0xFF112233u32), 1usize), (0x7F00FF00, 1usize), (i32.wrap(0xC0FFFFFFu32), 2usize)] {
+            let words = all_of(plain_ink("Open all day"), Print { size: size, box: color }, -30.0, (-31.0, 32.0))
+            let got = drawn(words)
+            assert(got.all == -2)
+            let (from, to) = (whole(-31.0 * f64(size) / 8.0), whole(32.0 * f64(size) / 8.0))
+            var layers_seen = 0usize
+            var at = to
+            for (left, right, _, row) in got.boxes {
+                if at == to {
+                    layers_seen += 1usize
+                    at = from
+                }
+                assert(left + got.from == at and right > left, "{size}: {left} and not {at}")
+                assert(SIZES[usize.wrap(row)] == size)
+                at = right + got.from
+            }
+            assert(at == to and layers_seen == opaque, "{size}: {layers_seen}")
+            assert(words.contains("\"color\":\"{hex_of(color & 0xFFFFFF)}\""))
+        }
+    }
+}
+
+@test
+fn a_line_under_words_or_through_them_is_as_long_as_they_are() {
+    for size in SIZES {
+        for shaded in [false, true] {
+            if shaded and not has_shadow(size) { continue }
+            // `it is` with a line under the first word, and one through the second in another color.
+            var letters = plain_ink("it is")
+            for i in 0usize..2usize { letters[i].1.underlined = true }
+            for i in 3usize..5usize { letters[i].1.strikethrough = true }
+            for i in 3usize..5usize { letters[i].1.color = 0xFF8000 }
+            let words = all_of(letters, Print { size: size, shaded: shaded, box: 0 }, -8.0, (-9.0, 9.0))
+            let got = drawn(words)
+            assert(got.all == -2 and not words.contains("under") and not words.contains("strike"), "the game would draw its own behind our boxes")
+            // How wide `it`, the space and `is` are, by the game's own pictures: 2 and 4, 4, 2 and 6.
+            let dot = f64(size) / 8.0
+            let from = if size == USUAL { -8.0 } else { -8.0 * dot }
+            var wanted: List<(i32, i32, i32)> = [(0, whole(from - dot), whole(from + 6.0 * dot)), (1, whole(from + 10.0 * dot), whole(from + 18.0 * dot))]
+            if shaded {
+                let lower = f64(scaled(1, size).max(1))
+                wanted.insert(0usize, (2, whole(from + lower - dot), whole(from + lower + 6.0 * dot)))
+                wanted.insert(1usize, (3, whole(from + lower + 10.0 * dot), whole(from + lower + 18.0 * dot)))
+            }
+            var seen = List<(i32, i32, i32)>()
+            for (left, right, row, kind) in got.lines {
+                assert(SIZES[usize.wrap(row)] == size)
+                if not seen.is_empty() and seen[seen.len() - 1usize].0 == kind and seen[seen.len() - 1usize].2 == left + got.from { seen[seen.len() - 1usize].2 = right + got.from } else { seen.push((kind, left + got.from, right + got.from)) }
+            }
+            assert(seen == wanted, "{size}: {seen} and not {wanted}")
+        }
+    }
+}
+
+@test
+fn boxes_on_each_other_are_as_opaque_as_wanted() {
+    for alpha in UNSEEN..256 {
+        var through = 1.0
+        for one in layers(alpha) { if one >= 0 { through *= 1.0 - f64(OPAQUE[usize.wrap(one)]) / 255.0 } }
+        assert(((1.0 - through) * 255.0 - f64(alpha)).abs() < 22.0, "{alpha}: {(1.0 - through) * 255.0}")
+    }
+    assert(layers(64) == [1, -1, -1] and layers(255) == [3, -1, -1])
+}
+
+@test
+fn a_shadow_is_a_quarter_as_bright_and_lies_right_and_below() {
+    for size in SHADED {
+        var letters = plain_ink("Shop it")
+        letters[0].1.color = 0xFF8000
+        let got = drawn(all_of(letters, Print { size: size, shaded: true, box: 0 }, -10.0, (-11.0, 20.0)))
+        assert(got.all == -2 and got.letters.len() == (if size == USUAL { 13usize } else { 12usize }), "{got.letters}")
+        let (bright, dark) = (if size == USUAL { String() } else { "refract:text_{size}" }, "refract:shadow_{size}")
+        assert(got.letters[0].1 == dark and got.letters[0].3 == 0x3F2000 and got.letters[1].3 == 0x3F3F3F)
+        assert(got.letters[6].1 == bright and got.letters[6].3 == 0xFF8000 and got.letters[7].3 == -1)
+        let off = got.letters[0].2 - got.letters[6].2
+        assert(off == scaled(1, size).max(1), "{size}: {off}")
+    }
+}
+
+@test
+fn a_size_is_the_nearest_there_is() {
+    for (scale, wanted) in [(1.0, 8), (0.5, 4), (0.01, 3), (2.0, 16), (1.5, 12), (1.2, 10), (0.8, 6), (3.3, 24), (100.0, 64)] { assert(nearest(scale) == wanted, "{scale}: {nearest(scale)}") }
+}
+
+@test
+fn letters_nobody_knows_the_width_of_never_bring_a_box_of_the_games_own() {
+    // The pack has none of them, and a game says how wide each is out of its own files: 9 for these.
+    let got = all_of(plain_ink("商店"), Print { box: 0 }, -8.0, (-9.0, 10.0))
+    assert(got.contains("商店") and not got.contains("text_"))
+    // At most four wider than thought, each, and it still leads back to less than nothing.
+    var all = 0
+    for run in runs_of(got) {
+        let words = text_of(run, "text")
+        if not words.contains("商") { for ch in words.runes() { let nth = i32.wrap(u32(ch)) - LEADS; all += if nth % 2 == 0 { -(1 << (nth / 2)) } else { 1 << (nth / 2) } } } else { all += 2 * (9 + 4) }
+    }
+    assert(all <= -2, "{all}")
+    assert(all_of(plain_ink("  "), Print { box: 0 }, 0.0, (-4.0, 5.0)) == "" and all_of([], Print { size: 16 }, 0.0, (-4.0, 5.0)) != "")
+}
+
+@test
+fn letters_json_has_other_words_for_are_what_they_were() {
+    let got = drawn(all_of(plain_ink("\"a\\\u{1f}b"), Print { size: 16, box: 0 }, 0.0, (0.0, 0.0)))
+    var words = String()
+    for one in got.letters { words.push(one.0) }
+    assert(words == "\"a\\\u{1f}b", "{got.letters}")
+}

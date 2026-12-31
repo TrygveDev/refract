@@ -84,12 +84,16 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
   are laid out close now. What is left is how many models and pictures there are, 12,000 and 1,800 on 1.12.2, and that is nearly all of it on 1.13.2. About 3,000 of the models are parts of mobs, and 1,342 of them are there once more in red for a mob that is hurt, with 330 pictures. 7,000 are coats for displays. Nothing can be left out just like that: 43 of them are there twice and 14 are named by nobody.
   Without the red ones a hurt mob would need a film of red over it, as one of newer blocks has a coat, and that has to be looked at beside the real one. A model for two parts that are never apart would save some too. A game has to open a file for each, so on 1.13.2 only fewer files help.
   Start: `redder` and `drawn` in `tools/textures/mobs.js`, `onHead` in `tools/textures/coats.js`.
+- **Many displays that are told to move at once still make a long tick with players on 1.9 to 1.12.2.** 200 of them with 20 players take 54 ms on 1.9.4 in the slowest of a hundred ticks, 32 ms on 1.12.2 and 17 ms on 1.19.3. *Measured* (runs 52479986641 and 52480830886). From 1.20.1 on it is 6.5 ms,
+  as nothing is left there but two numbers to change. What is left on the older ones is the work of the armor stands that show the displays: each gets a new pose of its head, and every step from 1.19.3 down reads and writes that anew. No single step stands out. `Ctx.to_client_alike` would take such a packet down in one go,
+  but it needs a place for an entity's ID of any length first. Start: `posture` in `engine/steps/s761_762/stands.calx`, `engine/alike.calx`.
+- **The data of ordinary mobs goes through every step**, although most of them only change the number of a type there: flags, pose, health and air. `engine/shortcut.calx` changes such numbers in the packet as it came, for displays. For mobs that would be about 2 µs a packet and not 5 to 10 on 1.20.1 to 1.21.4. That is a guess
+  from what it gave displays. It can't take names, items and particles in the data, nor the mobs the pack draws. Count first how many such packets come on a busy evening: under some hundred a second for each player it isn't worth the code.
 - **A pack of the server's own over 25 MB**, or over what the owner has set, 50 at most, goes to players on 1.20.2 and older without the newer textures. Why, and how smaller ones are joined, is in
   [LEGACY_TEXTURES](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours).
 - **The first player on 1.20.3 to 1.21.8 beside a server's own pack of an old format** plays that visit without the newer textures. Those games hold both packs, but
   need a copy of the server's with a format they can read, and it is made when the first of them comes. On 1.14 to 1.20.2 they get it while they play, and up to 1.13.2 [the next time they join](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours). Begun on the
   branch `textures/copy-while-playing`.
-- **The first call that fetches the textures runs past 10 ms after a restart in place with 52 players**, once: 10.08 and 10.22 ms, and 10.03 ms with 0.4.0 (run 52499304221). It costs one of five faults, and the textures were ready 32 seconds later. *Measured.* Start: `plugin/textures.calx`.
 - **Cauldrons of lava and powder snow don't match the others** up to 1.12.2: the pack gives them today's sides, and the empty one and the one with water have that game's own. *Seen* on 1.10.2 and 1.11.2 (run 52277201871). The
   recipe could take the sides from the game's own cauldron there.
 - **Three items are lit a little differently in a slot** up to 1.16.5: `calibrated_sculk_sensor`, `shelf_mushroom` and `decorated_pot`.
@@ -197,8 +201,9 @@ packets. What is left:
     Powder snow is a cobweb or a vine: one holds the player, the other is climbed. A chain that lies is an end rod, which shines and sparkles.
 - **Some blocks vanish without a sound for who breaks them**, where the server is through at the first hit and the older game isn't: hanging pale moss on 1.21.2 and 1.21.3, vines of the Nether and of caves up to 1.15.2, and what grows under water up to 1.12.2.
   Refract plays that itself for seven other blocks, whose places it remembers (`SOFT` in `engine/gen/obstacles.calx`). There are too many of these to remember each. *Read in code.*
-- **What a game can't have leaves its count**, so that 100 % is everything that game can do. From 1.14 on it has been gone through ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)). Next are 1.13.2
-  to 1.9, and 1.8 last. Still missing from 1.19.3 down, newest first, and what each would take:
+- **What a game can't have leaves its count**, so that 100 % is everything that game can do. We have checked 1.13 and newer ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)).
+  Next are 1.12.2 to 1.9, and 1.8 last. All 26 hanging signs still count as missing in Blocks through 1.13.2. An item that cannot stack still counts as missing if using it differs too.
+  Still missing from 1.19.3 down, newest first, and what each would take:
   - Golden dandelions, heavy cores, sulfur spikes and pale moss have a real block of their form there, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an item frame or an armor stand for each one near by. From 1.18.2 down so do mud and some ages
     of carrots, potatoes and nether wart, and from 1.16.5 down a moss carpet.
   - A shelf mushroom up to 1.19.2 has nothing left to go on. Newer trapdoors have every state of a trapdoor there. A lightning rod has four dry states to spare that lie, and a mushroom eight looks. It also reaches through its
@@ -295,8 +300,9 @@ packets. What is left:
 
 - **Windows that still open as another one with the pack**, of the 24 kinds in [WINDOWS](../WINDOWS.md). The picture of a window is an item that lies in a slot the window has no use for
   ([how](LEGACY_TEXTURES.md#windows)), so one that uses all of its slots can't have a picture. *Read in the games' own code and files*, and the pictures *seen in Mojang's own game*.
-  - The blast furnace and the smoker, up to 1.13.2, are a furnace with their own title. There is nothing left to see: 26.4.1 draws all three with the same pixels, flames and arrow too. They only count as another window.
-  - The lectern, up to 1.13.2, is the book itself with a page of buttons. That says more than a picture would.
+  - The blast furnace and the smoker, up to 1.13.2, are a furnace with their own title. The slots, flames and arrow match. On 1.13 to 1.13.2 the recipe book also lists recipes the machine cannot make.
+  - The lectern, up to 1.13.2, is the book itself with a page of buttons. Its arrows turn only your own pages. Use the last page to change the shared page or take the book.
+    Both furnaces and the lectern count by those controls on 1.13 to 1.13.2. *Seen in all three games*, run 52968949141.
   - A shulker box dyed purple looks like one without a color from 1.11 to 1.12.2, as those games draw their purple one with the pictures 26.4.1 has for that. Up to 1.10.2 it has its own color with the pack (*seen*, run 52479061779).
   - The shulker box, up to 1.10.2, is a chest with its own title. In 26.4.1 it is the picture of a chest too, with the player's own slots one pixel higher.
   - The llama, up to 1.10.2, is a donkey with gray panes. The game draws the donkey into the window by itself, so a picture could only cover what is around it.
@@ -401,7 +407,7 @@ out. All *read in the client's files* unless it says otherwise.
 - **What the pack's sounds don't reach**: what a player digs and steps on, and from 1.9 on what they place, which a game plays by itself.
   *Read in code*, with [the ways around it that don't work](LEGACY_TEXTURES.md#the-newer-sounds). What could help is a stand-in that sounds alike for more blocks. Start: `tools/textures/match.js`.
 - **Wax that comes off copper sounds like scraping** up to 1.16.5, unless the copper is oxidized: the server doesn't say which it was, only what the block is afterwards. Calcite's event `player_interact_block` comes before the
-  change and could tell, but it would call the plugin for every click of every player. *Read in code.* Start: `rubs` in `engine/own_hands.calx`.
+  change and could tell, but it would call the plugin for every click of every player. Since plugin API 1.43 a plugin can say which entities an event is for (`event_subscribe_filtered`), but not for this one, and not which item or block. *Read in code.* Start: `rubs` in `engine/own_hands.calx`.
 - **A few mobs are still silent where today's game makes the sound itself**: a bee's hum up to 1.14.4, the wind on the back of a happy ghast, an illusioner's mirror images. *Read in code.* Start: `engine/voices.calx`.
 - **What a player reads and sees, played but not mended.** *Seen in Mojang's own games* on 24 December 2026, with the `read-*` and `see-*` scenes in `tests/harness/scenes`:
   - Honey looks like a bottle of water on 1.9 to 1.10.2, in the player's own hand, and everywhere without the pack. *Seen* on 1.9.4 and 1.10.2 (runs 52259143587 and 52259147057). A stack there only has a color by an effect, and with one it shines purple, which turns honey pink (run 52255794195).
@@ -410,6 +416,9 @@ out. All *read in the client's files* unless it says otherwise.
   - Up to 1.20.4 a stack without a tooltip leaves a small empty box. *Those games always draw the name.*
 
 ### Joining and tags
+
+- **Older players stay behind when a Calcite network sends its players on**, and are out when the server crashes, where those on 26.4.1 are kept ([why](CALCITE_LIMITS.md#what-the-host-controls)). Networks come with Calcite 1.2. Both take work in Calcite: the process that holds the connections has to be told what to
+  write to each version, or leave that to the server. From 1.20.2 on a game can go back to configuration in play. An older one would have to be shown a new world, as it is now when it changes dimension. *Read in code and docs.* Start: `Translated` in Calcite's `src/server/proxy.calx`.
 
 - **Real accounts.** Mojang's own client has joined and stayed on all 52 versions, but offline. In online mode only four releases
   were tried by hand ([real-client checks](TESTING.md#real-client-checks)), the rest are bots. 1.21.2 was never started: it shares its
