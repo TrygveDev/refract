@@ -1210,6 +1210,19 @@ impl Reader {
     /// The next four bytes as a number, 0 if there are fewer. Reads nothing.
     pub fn next_four(self) -> u32 { return if self.end - self.at < 4usize { 0 } else { u32_be(self.data, self.at) } }
 
+    /// A number made of the next `n` bytes, or of as many as there are. Reads nothing.
+    pub fn next_sum(self, n: usize) -> u32 {
+        let end = self.end.min(self.at + n)
+        var at = self.at
+        var sum: u64 = 0
+        while at + 8usize <= end {
+            sum = (sum ^ u64_le(self.data, at)) * 0x9E3779B97F4A7C15
+            sum = sum ^ (sum >> 32)
+            at += 8usize
+        }
+        return u32.wrap(sum)
+    }
+
     /// Passes over `bytes` if they come next.
     pub fn pass_same(mut self, bytes: List<u8>) -> bool {
         let n = bytes.len()

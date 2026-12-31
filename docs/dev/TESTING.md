@@ -110,7 +110,7 @@ said, and it has passed. When one differs, it runs. Every version is by itself, 
 **Build the translator with `CALX_LTO=0`** when you do it by hand, as `check.js` does: `CALX_LTO=0 calx build --release --fuel tools/xlate/xlate.calx -o build/xlate`. By itself a release build optimizes the program as a whole when it links, which took 57 seconds
 of processors after a change in `wire.calx` and 11 after one in a step, and this takes 3 and 2 (23 December). It gives the same answers and the same count of loop turns, and is a tenth slower. Leave it out when you measure time.
 
-It uses the compiler `ci` uses. When the machine's own `calx` is another release, it fetches that one into the shared folder and leaves the machine's alone. The folder is `refract-dev` in `%LOCALAPPDATA%` or `~/.cache`, or
+It uses the compiler `ci` uses. When the machine's own `calx` is another release, it fetches that one into the shared folder and leaves the machine's alone. From there `plugin/build.sh` takes it too. For `calx` by hand, call `. plugin/calx.sh` first in that Bash. The folder is `refract-dev` in `%LOCALAPPDATA%` or `~/.cache`, or
 `REFRACT_SHARED`: up to 4 GB of programs and as much of compiled files (`CALX_CACHE_MB`), 2 GB of each for the one program with all tests, a compiler, a Calcite, the last thirty plugins, and what has passed. That is 14 GB after a night of ten threads. What nobody has used for two weeks goes by itself, and all of it can be deleted at any time.
 
 **What stays on the disk: nothing but that folder.** Every command that starts a server, a game or a compiler has a temporary folder of its own (`ownTemp` in `lib/own-temp.js`, `refract-run-<process>-…`), which all it starts use too, and which goes when it ends. When it is cut off, the next command removes that
@@ -137,9 +137,10 @@ node tests/harness/bin/engine-tests.js                                          
 What Calx has compiled already comes from its cache, so an answer about `looks_test.calx` came after 2 to 4 seconds on 23 December, where `calx test` took 30 to 145 on the same full machine, and all 1,587 tests after 24. Right after a merge of `main` they took 78. It says which test failed, where and why. For the calls that led there, run
 `calx test <file> <name>`. For the files of `tools/` and `plugin/` there is only `calx test`. It needs no turn in the queue.
 
-**Nothing here compiles only what has changed.** Calx does that by itself after an edit, and makes a wrong program now and then: when two modules have a type of the same name, as our steps all have a `Store`, it can link a call to the function made for the other one. Then a function is missing (`undefined symbol`), a block is freed with a size it wasn't
-allocated with, or a test simply gets a wrong answer (seen in `weight_test.calx` on 28 December, after a comment in `weight.calx`). So `check.js`, `engine-tests.js`, whatever else builds the translator, and `ci` set `CALX_NO_INCR=1`: Calx goes over all of the source and takes from its cache what is the same. On 28 December that took at most two seconds more after an edit. **Set it too when you call
-`calx test` or `calx run` by hand.** The plugin was never made the other way, whatever is set, so no release was either. [calx#288](https://github.com/ellipog/calx/pull/288) and [calx#289](https://github.com/ellipog/calx/pull/289) mend it. When `CALX_RELEASE` has both, the setting can go.
+**Nothing here compiles only what has changed.** Calx does that by itself after an edit. Before 29 December 2026 that made a wrong program now and then: when two modules have a type of the same name, as our steps all have a `Store`, it could link a call to the function made for the other one.
+Then a function was missing (`undefined symbol`), a block was freed with a size it wasn't allocated with, or a test simply got a wrong answer. [calx#288](https://github.com/ellipog/calx/pull/288) and [calx#289](https://github.com/ellipog/calx/pull/289) mended it, and the Calx in `CALX_RELEASE` has both,
+so `calx test` and `calx run` by hand need nothing. **With an older Calx, set `CALX_NO_INCR=1` for them.**
+`check.js`, `engine-tests.js`, whatever else builds the translator, and `ci` still set it, because there is nothing to gain: Calx goes over all of the source and takes from its cache what is the same. After an edit in `engine/weight.calx` on 31 December all the engine's tests took 30 and 61 seconds with it, and 39, 52 and 39 without.
 
 ## A round of bots
 

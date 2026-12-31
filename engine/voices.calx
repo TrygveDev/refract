@@ -192,9 +192,13 @@ struct Voice {
     young: bool = false
 }
 
-/// The mobs with a voice near one player.
+/// The mobs with a voice near one player, and what else they are to hear.
 pub struct Heard {
     voices: List<Voice> = List<Voice>()
+    /// What the steps have the player hear (`Ctx.hears`), as the server's own packets, until the one at hand is done.
+    calls: List<List<u8>> = []
+    /// Whether there is anything here to look at. It is asked for every packet, so all of it is in one flag.
+    awake: bool = false
     /// The player, and how much air they had.
     me: i32 = -1
     air: i32 = 0
@@ -211,10 +215,28 @@ impl Heard {
         self.voices.clear()
         self.air = 0
         self.mount = -1
+        self.settle()
     }
 
-    /// Whether any of them goes by the clock, which `sounds` then has to be told, or something is heard that has to stop.
-    pub fn ticks(self) -> bool { return not self.voices.is_empty() or self.rides }
+    /// Whether any of them goes by the clock, which `sounds` then has to be told, something is heard that has to stop, or a step has called.
+    pub fn ticks(self) -> bool { return self.awake }
+
+    fn settle(mut self) { self.awake = not self.voices.is_empty() or self.rides or not self.calls.is_empty() }
+
+    /// Has the player hear the sound in that packet.
+    pub fn call(mut self, body: own List<u8>) {
+        self.calls.push(body)
+        self.awake = true
+    }
+
+    /// Those that have been called, which are gone from here then.
+    pub fn called(mut self) -> List<List<u8>> {
+        if self.calls.is_empty() { return [] }
+        let all = self.calls.copy()
+        self.calls.clear()
+        self.settle()
+        return all
+    }
 }
 
 /// What a client of protocol `client` needs on a server of protocol `server`, whose clientbound play packets are `names`. None if its game
@@ -258,6 +280,7 @@ impl Voices {
             ok(sound) => sound,
             err(_) => none,
         }
+        h.settle()
         let (mob, sound) = made else return []
         return self.played(near, mob, sound, mut chance, newer)
     }
@@ -386,6 +409,7 @@ impl Voices {
             }
             for sound in due(mut h.voices[i], near, now, mut chance) { out.extend(self.played(near, mob, sound, mut chance, newer)) }
         }
+        h.settle()
         return out
     }
 
