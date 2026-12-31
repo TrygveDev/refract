@@ -39,6 +39,8 @@ Before the next release, move those details into its release files. Remove each 
   *For whoever makes the release:* only say this once Calcite is out with that setting ([Calcite #2710](https://github.com/ellipog/calcite/pull/2710)), and name the version.
   Then turn the two ways around in "Chat on a server in online mode" in `plugin/README.md` and in the log (`plugin/unsigned.calx`): `enforce-secure-profile=false` comes first there as long as no released Calcite has the setting.
 - **On 1.17 to 1.19.3, you can click and bump into a sulfur spike where it is, with the pack.** The outline was thinner than the spike.
+- **On 1.17 to 1.19.3, the outline of a golden dandelion is that of a flower, with the pack.** So is that of a heavy core on 1.18 to 1.19.3, and you stand on it at the right height.
+- **On 1.14 to 1.15.2 and on 1.17 to 1.18.2, you can aim at carrots, potatoes and nether wart of every age where they are, with the pack.** The outline of some was a few pixels too low.
 
 ### Out with 0.5.0, but not in its texts
 

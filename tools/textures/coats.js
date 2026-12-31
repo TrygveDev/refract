@@ -398,7 +398,7 @@ function cracked (newest, client, parts, theirs) {
 }
 
 // Whether a look acts on a state of the client's as in the newest game: the same to bump into and to aim at, but for less than a pixel.
-const acts = (look, is) => same(look.is.collision, is.collision) && same(look.is.outline, is.outline)
+export const acts = (look, is) => same(look.is.collision, is.collision) && same(look.is.outline, is.outline)
 
 // How many states some looks are for.
 const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
@@ -518,14 +518,17 @@ export function betterUnder (shown, lay, at) {
  * - States that show fewer of their sides than they have (fewer.js), as a pale moss carpet that climbs a wall. All sides are on a display in front of what the block is lent.
  * - What acts otherwise on what it is lent, where the game has a block of its own that acts just as it should and doesn't show under the coat: a carpet of moss under a pale one that lies flat, or a pink petal
  *   under one wildflower. `twin` gives that one, for a block, its look and what the coat shows (`beneath` in under.js).
+ *
+ * What the game puts off its place has none, unless `along` says how far off a coat goes with it, as in `coated`.
  */
-export function closeUp (newest, shown, twin) {
+export function closeUp (newest, shown, twin, along = () => 0) {
   return shown.map(({ block, looks, fewer }) => {
     const lent = new Map(looks.flatMap(({ look, carrier }) => look.states.map(id => [id, { parts: JSON.stringify(look.parts), is: carrier.is }])))
-    const unders = new Map(block.looks.filter(look => look.is.outline.length && !look.is.moved && look.states.some(id => !acts(look, lent.get(id).is)) && plain(newest, look.parts))
+    const goes = new Map(block.looks.filter(look => look.is.moved).map(look => [look, Math.min(...look.states.map(id => along(id, look)))]))
+    const unders = new Map(block.looks.filter(look => look.is.outline.length && goes.get(look) !== 0 && look.states.some(id => !acts(look, lent.get(id).is)) && plain(newest, look.parts))
       .map(look => [look, twin(block, look, seen(newest, look.parts), look.states.map(id => lent.get(id).is))]).filter(([, one]) => one))
     const whole = ({ states, parts }) => !fewer || states.every(id => lent.get(id).parts === JSON.stringify(parts))
-    return { block, bare: block.looks.filter(look => !unders.has(look) && whole(look)), unders, close: true }
+    return { block, bare: block.looks.filter(look => !unders.has(look) && whole(look)), unders, leaning: goes, close: true }
   }).filter(({ block, bare }) => bare.length < block.looks.length)
 }
 
@@ -911,12 +914,12 @@ export function dressCoats (files, coats, wears) {
 
 // What lies under a look: 0 for the stand-in, or its place in `unders` from 1 on, times 32, and 16 more if what flies off it is the block's own (`own` in under.js), 2 more if nothing of it is seen, so that its coat needn't be in front of it, and 1 more
 // if the block is only shown to who is near (`CLOSE` in engine/steps/s777_778/laid.calx): what nobody bumps into is small, and there can be hundreds of it in a meadow or a sea. `far` is for what is shown farther off all the same.
-// With displays only what `closeUp` gives is.
+// With displays only what `closeUp` gives is. An armor stand is one that lies over a block of the game's own only to who can reach it, and after all others, as it has a look without it too (`Kind.last` there).
 // Where the coat goes along with what the game puts off its place, that comes on top: by how many eighths of a block, times 4.
 function codeOf (one, look, unders, protocol, close) {
   if (!one) return close ? 1 : 0
   if (one.as !== undefined && !unders.includes(one.as)) unders.push(one.as)
-  const near = protocol >= DISPLAYS ? close : !look.is.collision.length && !one.far
+  const near = close || (protocol < DISPLAYS && !look.is.collision.length && !one.far)
   return (one.as === undefined ? 0 : unders.indexOf(one.as) + 1) * 32 + (one.own ? 16 : 0) + (one.as === undefined || one.carrier || one.unseen ? 2 : 0) + (near ? 1 : 0)
 }
 

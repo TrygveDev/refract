@@ -326,7 +326,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
     if (!kinds.has(key)) kinds.set(key, { s, one: rest })
   }
   for (const { carrier, of, axis, ...how } of empty) if (!of) add(carrier, { as: carrier.as ?? reach.get(carrier.id), carrier, ...how, ...!(carrier.is.hides) && { floor: undefined } })
-  if (protocol >= FLAT) for (const c of chosen.free) if (!c.only && !c.is.solid) add(c, { as: reach.get(c.id), carrier: c, bits: 'block/oak_planks' })
+  if (protocol >= FLAT) for (const c of chosen.free) if (!c.only && !c.is.solid && !c.goes) add(c, { as: reach.get(c.id), carrier: c, bits: 'block/oak_planks' })
   for (const s of states) if (s && !s.is.solid && !s.is.moved && !strays(s.facts, protocol, true) && !lent.has(s.line ?? s.id) && reach.has(s.id)) add(s, { as: reach.get(s.id) })
   const all = [...kinds.values()]
   const drawn = new Map()

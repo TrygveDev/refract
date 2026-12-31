@@ -576,23 +576,24 @@ test('who is near what acts otherwise gets the game\'s own block that acts as it
   const jar = jarOf({ low: [[0, 0, 0], [16, 1, 16]], less: [[0, 0, 0], [8, 1, 16]], old: [[0, 0, 0], [16, 1, 16]] })
   const own = { id: 1, block: 'old', props: {}, wet: false, is: is(2, low), facts }
   jar.files.set('blockstates/old.json', { variants: { '': parts('old')[0] } })
-  const near = (what, states = [own], covers = {}, lent = cane) => {
+  const near = (what, states = [own], covers = {}, lent = cane, along) => {
     const look = { parts: parts('low'), states: [0], wet: false, props: {}, shape: { covers }, is: is(9, low), ...what }
     const find = beneath({ newest: jar, client: jar, chosen: { states: [{ ...own, id: 0, block: 'usual' }, ...states], empty: [], spare: [], free: [] }, protocol: 767, down: [0, 1] })
-    const coats = closeUp(jar, [{ block: { name: 'new', facts, looks: [look] }, looks: [{ look, carrier: { is: lent } }] }], (block, look, coat, now) => find(block, look, coat, false, now))
-    return coats.map(({ unders, bare, close }) => [unders.get(look), bare.length, close])
+    const coats = closeUp(jar, [{ block: { name: 'new', facts, looks: [look] }, looks: [{ look, carrier: { is: lent } }] }], (block, look, coat, now) => find(block, look, coat, false, now), along)
+    return coats.map(({ unders, bare, close, leaning }) => [unders.get(look), bare.length, close, ...along ? [leaning.get(look)] : []])
   }
   assert.deepEqual(near({}), [[{ as: 1 }, 0, true]])
   // It must be hidden, be just as the block is, and stand where the game puts the block.
   assert.deepEqual([near({ parts: parts('less') }), near({}, [{ ...own, is: is(3, [[0, 0, 0, 16, 2, 16]]) }]), near({ is: is(9, low, { moved: true }) })], [[], [], []])
+  // An armor stand goes along with a flower, as far as that is put off its place.
+  assert.deepEqual([2, 0].map(by => near({ is: is(9, low, { moved: true }) }, [own], {}, cane, () => by)), [[[{ as: 1 }, 0, true, 2]], []])
   // With a low side it has no such block, and one to stand on is nearer than a cane. Most clicks on one with a tall side would go past it, and what can be stood on already stays.
   const [side, wall] = [10, 16].map(top => is(9, [...low, [0, 1, 0, 1, top, 16]], { collision: low }))
   assert.deepEqual([near({ is: side }), near({ is: wall }), near({ is: side }, [own], {}, is(3, tall, { collision: low }))], [[[{ as: 1 }, 0, true]], [], []])
   // What acts as it should on what it is lent needs nothing.
   assert.deepEqual(near({ is: cane }), [])
-  const files = new Files(jar, jar, 767)
   const coat = { block: { name: 'new', facts, looks: [{ parts: parts('low'), states: [0], is: is(9, low) }] }, bare: [], close: true }
-  assert.equal(dressCoats(files, [{ ...coat, unders: new Map([[coat.block.looks[0], { as: 1 }]]) }]).patterns[0][0][0], 33)
+  assert.deepEqual([767, 754].map(protocol => dressCoats(new Files(jar, jar, protocol), [{ ...coat, unders: new Map([[coat.block.looks[0], { as: 1 }]]) }]).patterns[0][0][0]), [33, 33])
 })
 
 test('an armor stand that faces south has the block on its head in the place it is for', () => {

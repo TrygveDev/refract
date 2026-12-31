@@ -134,9 +134,9 @@ test('what lies on any side shows fewer of them where there is no room for all',
   assert.deepEqual([64, 63, 22, 21, 7, 6].map(n => drawn(n)), [[64, false, 0], [22, true, 0], [22, true, 0], [7, true, 0], [7, true, 0], [0, undefined, 1]])
   // A block that comes later goes before the sides nobody needs.
   assert.deepEqual(drawn(64, [block('late', [look({ name: 'late' })])]), [22, true, 0])
-  // Nor does a crop give up an age for those, from 1.19 on.
+  // Nor does a crop give up an age for those, from 1.14 on.
   const aged = protocol => match([vein], free(64).map((c, i) => i ? c : { ...c, block: 'carrots', goes: c.is }), () => now, protocol).shown[0].fewer
-  assert.deepEqual([758, 759].map(aged), [false, true])
+  assert.deepEqual([404, 477].map(aged), [undefined, true])
 })
 
 test('crops lend the ages that look like another, though they are aimed at a little higher', () => {
@@ -144,11 +144,22 @@ test('crops lend the ages that look like another, though they are aimed at a lit
   const g = game({ carrots: crop, wheat: { ...crop, class: 'CropBlock' } })
   const { spare } = spareOf(g)
   assert.deepEqual(spare.map(s => [s.id, s.to, s.turns]), [[1, 0, true]])
-  // A real one is aimed at as it should be then, so from 1.19 on something else is lent, even if that is a little worse for the look.
+  // A real one is aimed at as it should be then, so from 1.14 on something else is lent, even if that is a little worse for the look.
   const plant = () => is({ collision: [], solid: false, hard: 0, outline: [[0, 0, 0, 16, 3, 16]] })
   const other = { id: 9, block: 'tripwire', props: {}, wet: false, is: is({ ...plant(), outline: [[0, 0, 0, 16, 2, 16]] }), facts: { ...spare[0].facts, class: 'TripWireBlock' } }
   const on = protocol => match([block('new', [look({ is: plant(), opaque: false, shape: { shape: 'planes', veil: 0 } })], { layer: 'cutout' })], [...spare, other], () => ({ ...now, is: plant() }), protocol).shown[0].looks[0].carrier.block
-  assert.deepEqual([758, 759].map(on), ['carrots', 'tripwire'])
+  assert.deepEqual([404, 477].map(on), ['carrots', 'tripwire'])
+})
+
+test('others move one after the other so that a crop has its ages back', () => {
+  const thin = (high, own = {}) => is({ collision: [], solid: false, hard: 0, outline: [[0, 0, 0, 16, high, 16]], ...own })
+  const carrier = (id, block, its, own = {}) => ({ id, to: id + 10, block, props: {}, wet: false, is: its, facts: facts({ class: block, layer: 'cutout' }), ...own })
+  const [crop, wire, plate] = [carrier(1, 'carrots', thin(11), { goes: thin(9) }), carrier(2, 'tripwire', thin(8)), carrier(3, 'plate', thin(1, { hard: 0.5 }))]
+  const plant = (name, high) => block(name, [look({ name, is: thin(high), opaque: false, shape: { shape: 'planes', veil: 0 } })], { layer: 'cutout' })
+  const on = (spare, protocol = 754) => Object.fromEntries(match([plant('low', 4), plant('high', 13)], spare, () => ({ ...now, is: thin(16) }), protocol).shown.map(s => [s.block.name, s.looks[0].carrier.block]))
+  // Clicks on what is high would go past a plate, so it takes the wire, and what is low the plate.
+  assert.deepEqual(on([crop, wire]), { low: 'tripwire', high: 'carrots' })
+  assert.deepEqual(on([crop, wire, plate]), { low: 'plate', high: 'tripwire' })
 })
 
 test('from 1.19 on what is not gone at a touch goes on what is not either, if there is such a one', () => {

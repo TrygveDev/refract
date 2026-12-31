@@ -78,8 +78,10 @@ const volume = ([missing, extra]) => missing * 4 + extra
 // goes where is a matter of its own.
 export const OWN = 477
 
-// The first protocol (1.19) where a crop that lends an age costs more than that, so that carrots, potatoes and nether wart keep theirs as long as there is anything else. Before it nothing else is left.
-const KEEPS = 759
+// The first protocol (1.14) where a crop that lends an age costs more than that, so that carrots, potatoes and nether wart keep theirs as long as there is anything else. Before it nothing else is left.
+const KEEPS = 477
+// How much worse it may be for others that a crop gets an age back.
+const KEPT = 9
 
 // Whether a player on the ground beside it hardly notices going up on it.
 const low = boxes => boxes.every(b => b[1] === 0 && b[4] <= 2)
@@ -519,12 +521,63 @@ export function match (blocks, spare, now, protocol) {
     return true
   }
 
+  // An age of a crop goes back to its crop where what is on it can go elsewhere, also if others have to move one after the other for it. True if one did. What is flat ends up on a plate that way, which nobody took before.
+  const kept = () => {
+    const held = new Map()
+    for (const { block, looks } of shown) for (const l of looks) held.set(l.carrier, [...held.get(l.carrier) ?? [], { block, l }])
+    const on = new Map()
+    for (const c of held.keys()) if (!c.goes) on.set(kindOf(c), [...on.get(kindOf(c)) ?? [], c])
+    // How much worse each of those is on carriers it could go on, by their kind. Nobody is to bump into more there.
+    const others = (from, those) => {
+      const [first, ...rest] = those.map(({ block, l }) => ({ l, known: offers(block, l.look, true).known }))
+      const out = []
+      for (const kind of first.known.keys()) {
+        const to = on.get(kind)?.[0] ?? free.get(kind)?.[0]
+        if (!to || to.goes || kind === kindOf(from) || !rest.every(({ known }) => known.has(kind))) continue
+        if (those.some(({ l }) => volume(apart(l.look.is.collision, to.is.collision)) > volume(apart(l.look.is.collision, from.is.collision)) + 1e-6)) continue
+        out.push([kind, [first, ...rest].reduce((sum, { l, known }) => sum + known.get(kind) - l.cost, 0) / those.length])
+      }
+      return out
+    }
+    // The way that costs least from the ages to a carrier nothing is on.
+    const [cost, from, done] = [new Map(), new Map(), new Set()]
+    for (const c of held.keys()) if (c.goes) cost.set(c, 0)
+    for (;;) {
+      let [at, least] = [null, KEPT]
+      for (const [c, sum] of cost) if (!done.has(c) && sum <= least && (sum < least || !at)) [at, least] = [c, sum]
+      if (!at) return false
+      done.add(at)
+      if (!held.has(at)) {
+        for (let to = at; from.has(to); to = from.get(to)) {
+          const [before, those] = [from.get(to), held.get(from.get(to))]
+          const key = sameness(those[0].l.look)
+          shared.get(key).delete(before)
+          shared.get(key).add(to)
+          for (const { block, l } of those) Object.assign(l, { carrier: to, cost: offers(block, l.look, true).known.get(kindOf(to)), how: way(l.look, to, protocol) })
+          if (!from.has(before)) free.get(kindOf(before)).push(before)
+        }
+        free.get(kindOf(at)).splice(free.get(kindOf(at)).indexOf(at), 1)
+        return true
+      }
+      for (const [kind, more] of others(at, held.get(at))) {
+        for (const to of free.get(kind)?.length ? [free.get(kind)[0]] : on.get(kind) ?? []) {
+          const sum = least + Math.max(0, more)
+          if (!done.has(to) && sum < (cost.get(to) ?? Infinity)) {
+            cost.set(to, sum)
+            from.set(to, at)
+          }
+        }
+      }
+    }
+  }
+
   // What only a carrier can show that is far too slow to dig by itself waits until the others have had their turn, and on
   // the oldest games what BADLY says.
   for (const block of blocks) give(block, false)
   for (const { block } of later) give(block, true)
   if (protocol < FLAT) while (traded());
   for (const entry of shown.filter(s => s.fewer)) more(entry)
+  if (protocol >= KEEPS) while (kept());
   return { shown, left, doubles: left.flatMap(({ block }) => doubled(block, shared, now, protocol)), free: [...free.values()].flat() }
 }
 
