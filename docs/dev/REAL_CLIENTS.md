@@ -188,7 +188,7 @@ gh workflow run real-client.yml -f versions=1.19.4,1.20.4,1.21.1,26.4.1 -f contr
 `enforce-secure-profile=false`. The player writes a message, `/me` and `/help`, and joins again. Up to 1.19.2 the server has to refuse the first two while it
 wants them signed, and its log has to say once what the owner can set. In every other case the message has to come through, signed from 1.19.3 on.
 
-`online-chat-older` takes only signed chat too, but has `unsigned-chat-for-older-versions=true`, so it needs a Calcite with that setting. Every message has to come through
+`online-chat-older` takes only signed chat too, but has `unsigned-chat-for-older-versions=true`, which 1.0.2 and older don't know. Every message has to come through
 there. The player also meets one on 1.16.5, and the game has to show what that one says, does with `/me` and whispers, and the other way round.
 
 ```sh
