@@ -119,9 +119,11 @@ impl Pace {
     }
 
     /// The chunks to ask for a tick.
-    pub fn rate(self) -> f32 {
-        if self.silent { return A_TICK }
-        return f32.nearest((self.room / 2.0).min(f64(A_TICK)))
+    pub fn rate(self, client: i32 = 0, shifted: bool = false) -> f32 {
+        let rate = if self.silent { A_TICK } else { f32.nearest((self.room / 2.0).min(f64(A_TICK))) }
+        // 1.13 rebuilds heightmaps on the game thread. After a shift give it time to draw between batches.
+        // Calcite sends four times the requested rate by default. See docs/dev/WHOLE_HEIGHT.md.
+        return if shifted and client >= 393 and client <= 404 { rate.min(3.0f32) } else { rate }
     }
 
     /// Looks at the clock: a client that doesn't answer gets its chunks all the same.
@@ -171,6 +173,15 @@ fn drive(p: mut Pace, a_tick: f64, way: i64, chunks: i32) -> (i64, f64) {
         open -= p.due()
     }
     panic("it never ends")
+}
+
+@test
+fn only_1_13_takes_smaller_batches_after_a_shift() {
+    let p = Pace {}
+    for client in [393, 401, 404] {
+        assert(p.rate(client, false) == A_TICK and p.rate(client, true) == 3.0f32)
+    }
+    for client in [340, 477, 754] { assert(p.rate(client, true) == A_TICK) }
 }
 
 @test

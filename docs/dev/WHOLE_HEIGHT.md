@@ -171,6 +171,26 @@ On 29 December 13 bots died after a teleport home from a glide and five lost the
 - With 138 ms ticks the queue of moves could keep growing and renew its own deadline forever. Even replies to keep-alives waited. The queue now [empties on a slow server](#how-it-moves).
   `main` has no such queue, even with `whole_height = true`.
 
+## How often the picture pauses
+
+There is no shift in ordinary play around sea level. Even in a mine the way down and the way back have different thresholds. A trip below y 16 and back to the surface can give two pauses.
+A player staying down there gets no more. The same goes for building high up. Teleports, a change of world or a death can load the land again too.
+
+On 1.13.2 the game thread spends part of the pause rebuilding heightmaps (thread samples from run 52491399596). For up to ten seconds after a shift, 1.13 to 1.13.2 now ask for at most three chunks per tick.
+By default Calcite boosts that to twelve. The more distant land can take longer to arrive. No other game gets this limit.
+
+We recorded the same route in 1.13.2 with the pack, ten chunks of view and no added latency. These are the longest gaps in milliseconds between different pictures near each shift.
+There is one number per crossing, even when two packets marked it. The machines had no graphics card. This small sample says what happened on this route. It can't predict a player's frame rate.
+
+| Route | As before (52974225251) | Smaller batches (52971972182) |
+|---|---|---|
+| Up the ladder, down the waterfall, down and up the stairs | 968, 995, 468, 346 | 363, 399, 334, 326 |
+| Four falls off a tower | 402, 665, 894, 651 | 172, 183, 183, 170 |
+| Two falls down a shaft | 920, 773 | 572, 556 |
+
+No fall in either run had a speed correction. Both runs failed a separate check after respawn. A camera command using `~ ~ ~` moved the player to the console's position before the check.
+With `rotate` instead, the mine and both respawns passed on 1.13.2 and 26.4.1.
+
 ## What was seen
 
 *Measured* on 24 December 2026 with `whole_height = true` in Mojang's own games on GitHub's machines, which have no graphics card. The slow line is 100 ms late each way and carries 10 Mbit/s to the game. 10 chunks of land around the player.
