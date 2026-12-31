@@ -542,6 +542,7 @@ to `trusted-plugins` in `calcite.properties`. Granting permissions in `plugins/c
 | `net_http` and `files` | Fetch [textures](#newer-textures) from Mojang once, read your pack and store the files in `plugins/refract/files`. Without these permissions, players see older blocks and items. |
 | `data_folder` | Remembers in `plugins/refract/discs` whose game has the [largest music discs](#newer-sounds). Without permission those discs play older tracks. |
 | `net_http` alone | Looks up mannequin skins for players on versions before 1.21.9. Newer games do this themselves. If you supply only a player name or UUID, the server sends only that value to Mojang, at most once every ten minutes for that lookup. Without permission the mannequin looks like Alex to those players. |
+| `events` | Checks whether copper had wax on it before an axe took it off, for the right sound on 1.16.5 and older. Without permission it sounds like scraping. |
 | `persistence` | Keeps skins and tracks stalled downloads so Refract can retry them. Both last until the server stops. Refract also saves one word with the world for each 1.8 player's [pack choice](#newer-textures-on-18). |
 
 ## For developers

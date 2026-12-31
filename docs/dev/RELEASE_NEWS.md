@@ -35,6 +35,8 @@ Before the next release, move those details into its release files. Remove each 
 - **In online mode, players on 1.19.2 and older can chat while everyone else still signs**, with `unsigned-chat-for-older-versions=true` in `calcite.properties`. Until now secure chat had to be off for everybody.
   *For whoever makes the release:* only say this once Calcite is out with that setting ([Calcite #2710](https://github.com/ellipog/calcite/pull/2710)), and name the version.
   Then turn the two ways around in "Chat on a server in online mode" in `plugin/README.md` and in the log (`plugin/unsigned.calx`): `enforce-secure-profile=false` comes first there as long as no released Calcite has the setting.
+- **On 1.8 to 1.16.5, taking wax off copper with an axe sounds and looks like that.** It used to be the same as scraping, except on copper that had turned all green.
+  *For whoever makes the release:* the plugin asks for one more permission for it, `events`. If you write your own `capabilities.toml`, add it. Without it Refract works as before.
 
 ### Out with 0.5.0, but not in its texts
 

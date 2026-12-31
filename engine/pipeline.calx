@@ -2721,6 +2721,9 @@ impl Translator {
                 return
             }
         }
+        if let watch = routes.value.own_hands {
+            if watch.answered(mut self.doings, id, body) { return }
+        }
         if let watch = routes.value.geysers {
             var push: Sent? = none
             if watch.hears(mut self.jets, id, body, mut push) {

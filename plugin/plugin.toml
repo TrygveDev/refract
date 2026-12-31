@@ -10,8 +10,9 @@ protocol = [779]
 # fetch them from Mojang once and keep them in plugins/refract/files, and `persistence` to notice
 # when that has come to a stop, and to remember what a player on 1.8 answered about them. `net_http` also
 # asks Mojang for the skin of a mannequin the server only knows by a player's name or UUID. `data_folder`
-# is to remember in plugins/refract/discs whose game has fetched the largest music discs.
-capabilities = ["raw_packets", "net_http", "files", "persistence", "data_folder"]
+# is to remember in plugins/refract/discs whose game has fetched the largest music discs. `events` is
+# to see whether copper had wax on it before an axe took it off.
+capabilities = ["raw_packets", "net_http", "files", "persistence", "data_folder", "events"]
 data_folder = "refract"
 
 [directory]
