@@ -24,6 +24,7 @@ import { ASKS_ALL, changedFiles, graph, mergeBase, needs, oneOfEach, QUICK, reac
 import { bash, calcite, calx, calxRelease, forAllTests, hasPassed, linkingLess, passedBefore, sumOf, tidy, unchanged } from '../lib/shared.js'
 import { cameOf, faultHeard, ofSource, testProgram, whatFailed } from '../lib/test-program.js'
 import { toProtocol } from '../lib/versions.js'
+import { alone, room as memory } from '../../../tools/textures/room.js'
 
 const { values } = parseArgs({
   options: {
@@ -127,7 +128,7 @@ for (const protocol of reached) for (const name of bare.filter(s => !PAGES.inclu
 if (answer.itemTable) {
   const table = program('item-table')
   // A version compares what the page says of it, and all of them together the whole page.
-  if (values.all || values['every-version']) add(sweeps, 'item-table.js --check', { ...node(table, '--check', '--jobs', '8'), xlate: true }, table)
+  if (values.all || values['every-version']) add(sweeps, 'item-table.js --check', { ...node(table, '--check', '--jobs', alone() ? '8' : '4'), xlate: true }, table)
   else for (const protocol of reached) add(sweeps, `item-table.js ${protocol} --check`, { ...node(table, String(protocol), '--check'), xlate: true }, table)
 }
 // Its verdict comes from the games and from what a server sends as well, and lib/again.js knows of neither.
@@ -143,13 +144,13 @@ const running = new Set()
 const begun = []
 let going = 0
 /**
- * Waits until there is memory for one more. Four gigabytes are left for the others on this machine, and one that has just begun
+ * Waits until there is memory for one more beside what room.js leaves for others, 4 or 10 gigabytes. One that has just begun
  * hasn't taken its half yet. Two run in any case, or nothing would ever end.
  */
 async function room () {
   for (;;) {
     while (begun.length && Date.now() - begun[0] > 3000) begun.shift()
-    if (values.jobs || going < 2 || os.freemem() / 2 ** 30 - 4 > 0.5 * (begun.length + 1)) break
+    if (values.jobs || going < 2 || memory() > 0.5 * (begun.length + 1)) break
     await new Promise(resolve => setTimeout(resolve, 200))
   }
   going++

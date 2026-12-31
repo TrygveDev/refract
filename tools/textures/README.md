@@ -41,7 +41,7 @@ node tools/textures/facts/all.mjs [version...]    # says in which folder they ar
 ```
 
 **Only what changed is made again.** `build.js` works through several versions at once, as many as there are processors and
-memory for (4 GB stay free), each in a thread of its own. What came of a version is kept in the shared folder under a hash of all it goes by: the
+memory for, each in a thread of its own. On a machine where somebody may be at work that is four at most, and 10 GB stay free (`room.js`). What came of a version is kept in the shared folder under a hash of all it goes by: the
 programs, 26.4's names, what the mappings say of that version, its facts, its lists and its client (`kept.js`). A new stand-in that only 1.16.5
 sees has one pack made again, and a change in `match.js` all of them. A pack that was read back once isn't read back again. What nobody has asked for
 in a week is deleted. `made.json` has the hash of each of these under `from`, by which `--check` and the tests say what is
@@ -127,6 +127,7 @@ wrote in `engine/gen`. A new kind of item model stops it with the item's name.
 | `data.js`, `mappings.js` | Read the block states, the items and the engine's mappings |
 | `version.js` | What one version's pack is made of |
 | `lanes.js`, `lane.js` | The threads the versions are worked through in |
+| `room.js` | How much of a machine they take, also for `check.js` and the pages |
 | `kept.js` | What the packs are made from, and what was made from it before |
 | `build.js` | Runs it all, and writes `engine/gen/looks.bin`: what the engine sends as what |
 | `made.json` | What came out: each pack's items, size and SHA-1, and the hash of everything they were made from |

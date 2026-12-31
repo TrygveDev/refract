@@ -401,6 +401,15 @@ pub fn on_each_side(packet: i32, event: i32, at: Position) -> List<Sent> {
     return out
 }
 
+/// A sound of the newest game's by its name, for `sound_body`.
+pub fn sound_named(name: str) -> List<u8> {
+    var w = Writer.new()
+    w.varint(0)
+    w.string(String(name), 32767)
+    w.bool(false)
+    return w.into_bytes()
+}
+
 /// The body of a `sound_effect` for the sound `name`, as the server writes one: a number, or a name and a range.
 pub fn sound_body(name: List<u8>, source: i32, at: (f64, f64, f64), volume: f32, pitch: f32, seed: u32) -> List<u8> {
     var w = Writer.new()

@@ -1,4 +1,4 @@
-/// What mobs are heard doing that an older game shows as others, through the real steps (`voices`).
+/// What is heard of mobs an older game shows as others (`voices`), and of the columns of bubbles it takes for water (`steps.s340_393.moves`), through the real steps.
 module voices_test
 
 import gen.packets.{packet_names}
@@ -7,12 +7,14 @@ import pipeline.{Mode, Output, Translator}
 import refract.{atlas}
 import state.{Bound, State}
 import textures.sounds.{newer_for}
-import wire.{Reader, Writer}
+import wire.{Position, Reader, Writer}
 
 const SERVER: i32 = 779
 /// The number of the player, and of the mob.
 const ME: i32 = 1
 const IT: i32 = 20
+/// The first state of a column of bubbles.
+const COLUMN: i32 = 19480
 
 // Whether the client has the recordings of the newest game's `sound`. Which ones a pack holds is `tools/textures/sounds.txt`'s to say, and
 // without them nothing is heard. What is due when is tested in `voices`, whatever the packs hold.
@@ -77,6 +79,10 @@ impl Client {
         for p in out.to_client {
             let what = names[usize.wrap(p.id)]
             if not what.contains("sound") { continue }
+            if what == "stop_sound" {
+                sounds.push(Sound { name: String(what), x: 0, y: 0, volume: 0.0 })
+                continue
+            }
             var r = Reader.new(out.body(p))
             sounds.push(match self.heard(what, mut r) {
                 ok(s) => s,
@@ -95,10 +101,21 @@ impl Client {
             _ = try r.bool()
         }
         _ = try r.varint()
-        assert(packet != "entity_sound_effect", "{self.protocol}: it goes with a mob")
+        if packet == "entity_sound_effect" {
+            // Only the player's own does, where the game takes a name for it.
+            assert((try r.varint()) == ME and self.protocol >= 761, "{self.protocol}: it goes with a mob")
+            return Sound { name: name, x: 0, y: 0, volume: try r.f32() }
+        }
         let (x, y) = (try r.i32(), try r.i32())
         _ = try r.i32()
         return Sound { name: name, x: x, y: y, volume: try r.f32() }
+    }
+
+    fn walks(mut self, x: f64, y: f64, z: f64) -> List<Sound> {
+        var to = Writer.new()
+        for v in [x, y, z] { to.f64(v) }
+        to.bool(true)
+        return self.sees(Bound.Serverbound, "position", to)
     }
 
     fn meets(mut self, kind: str, y: f64 = 64.0) {
@@ -129,14 +146,27 @@ impl Client {
         _ = self.gets("entity_metadata", w)
     }
 
+    // The player gets on the mob or off it.
+    fn rides(mut self, on: bool) {
+        var w = Writer.new()
+        w.varint(IT)
+        w.varint(if on { 1 } else { 0 })
+        if on { w.varint(ME) }
+        _ = self.gets("set_passengers", w)
+    }
+
     // What is heard in so many ticks, in each of which the mob stands where it was.
-    fn waits(mut self, ticks: i32) -> List<(i64, Sound)> {
+    fn waits(mut self, ticks: i32) -> List<(i64, Sound)> { return self.moves(ticks, 0) }
+
+    // The same while it goes so many 4096ths of a block in each. A slow one goes to and fro.
+    fn moves(mut self, ticks: i32, by: i32) -> List<(i64, Sound)> {
         var out: List<(i64, Sound)> = []
-        for _ in 0..ticks {
+        for i in 0..ticks {
             self.now += 1
             var still = Writer.new()
             for n in [IT, 1] { still.varint(n) }
-            for _ in 0..3 { still.i16(0) }
+            still.i16(i16.wrap(if i % 32 < 16 or by > 512 { by } else { -by }))
+            for _ in 0..2 { still.i16(0) }
             for s in self.gets("rel_entity_move", still) { out.push((self.now, Sound { name: s.name.copy(), x: s.x, y: s.y, volume: s.volume })) }
         }
         return out
@@ -172,6 +202,91 @@ fn a_totem_is_heard_up_to_1_10() {
         var c = joined(protocol)
         c.meets("player")
         assert(c.told(35).len() == (if protocol < 315 and has(protocol, "item.totem.use") { 1usize } else { 0 }), "{protocol}")
+    }
+}
+
+@test
+fn a_bubble_of_air_pops_up_to_1_21_1() {
+    for protocol in [47, 107, 340, 758, 763, 767, 768] {
+        var c = joined(protocol)
+        // Where they are is known once their game has said so.
+        _ = c.walks(3.0, 70.0, 3.0)
+        var all: List<(i32, f32)> = []
+        // They dive until they have none left, and it hurts. Then they come up for air, and dive again for a while.
+        let ways: [(i32, i32); 4] = [(299, -20), (0, -20), (4, 300), (299, 200)]
+        for (from, to) in ways {
+            var air = from
+            loop {
+                var w = Writer.new()
+                w.varint(ME)
+                w.u8(1)
+                w.varint(1)
+                w.varint(air)
+                w.u8(0xFF)
+                for s in c.gets("entity_metadata", w) {
+                    assert(s.name == "refract:ui.hud.bubble_pop", "{protocol}: {s.name}")
+                    all.push((air, s.volume))
+                }
+                if air == to { break }
+                air += if to > from { 4 } else { -1 }
+            }
+        }
+        if protocol >= 768 or not has(protocol, "ui.hud.bubble_pop") {
+            assert(all.is_empty(), "{protocol}: {all.len()}")
+            continue
+        }
+        assert(all.map(|s| s.0) == [272, 242, 212, 182, 152, 122, 92, 62, 32, 2, 272, 242, 212], "{protocol}: {all}")
+        // The first ones are as loud, and each after that is louder.
+        assert(all[0].1 == 0.5 and all[2].1 == 0.5 and all[3].1 > 0.59 and all[9].1 > 1.19 and all[9].1 < 1.21, "{protocol}: {all}")
+    }
+}
+
+@test
+fn a_bee_is_heard_where_it_flies_up_to_1_14() {
+    for protocol in [107, 340, 404, 498, 573] {
+        var c = joined(protocol)
+        _ = c.walks(10.0, 64.0, 5.0)
+        c.meets("bee")
+        // An eighth of a block per tick, to and fro, until it is angry, and then it rests.
+        let calm = c.moves(400, 512)
+        c.says(19, 2, 1)
+        let angry = c.moves(400, 512)
+        let after = c.waits(400)
+        if not has(protocol, "entity.bee.loop") {
+            assert(calm.is_empty() and angry.is_empty() and after.is_empty(), "{protocol}")
+            continue
+        }
+        let names = calm.map(|s| s.1.name.copy())
+        assert(calm.len() >= 4usize and calm.len() <= 5usize and names.all(|n| n == "refract:entity.bee.loop"), "{protocol}: {names}")
+        assert(calm.all(|s| (s.1.x - 80).abs() < 24 and s.1.volume > 0.02 and s.1.volume < 0.16), "{protocol}: {calm.map(|s| (s.1.x, s.1.volume))}")
+        assert(angry.len() >= 5usize and angry[angry.len() - 1usize].1.name == "refract:entity.bee.loop_aggressive" and after.len() <= 1usize, "{protocol}: {angry.len()} {after.len()}")
+    }
+}
+
+@test
+fn the_wind_is_heard_on_a_happy_ghast_until_it_stands() {
+    for protocol in [107, 340, 404, 758, 763, 770, 771] {
+        var c = joined(protocol)
+        _ = c.walks(10.0, 64.0, 5.0)
+        c.meets("happy_ghast")
+        assert(c.moves(100, 1024).is_empty(), "{protocol}: nobody rides it")
+        c.rides(true)
+        let on = c.moves(400, 1024)
+        let stands = c.waits(40)
+        // Off again, and the player gets off.
+        let again = c.moves(60, 1024)
+        c.rides(false)
+        let left = c.moves(60, 1024)
+        if not has(protocol, "entity.happy_ghast.riding") {
+            assert(on.is_empty() and stands.is_empty() and again.is_empty() and left.is_empty(), "{protocol}")
+            continue
+        }
+        let loud = if protocol >= 761 { 1.0f32 } else { 16.0 }
+        assert(on.all(|s| s.1.name == "refract:entity.happy_ghast.riding" and s.1.volume == loud) and again.all(|s| s.1.volume == loud), "{protocol}")
+        assert(on.len() == 2usize and on[1].0 - on[0].0 == 235 and again.len() == 1usize, "{protocol}: {on.len()} {again.len()}")
+        // Up to 1.12.2 the word to stop is no packet of its own.
+        let ends = if protocol >= 393 { 1usize } else { 0 }
+        assert(stands.len() == ends and left.len() == ends and stands.all(|s| s.1.name == "stop_sound") and left.all(|s| s.1.name == "stop_sound"), "{protocol}: {stands.len()} {left.len()}")
     }
 }
 
@@ -229,11 +344,35 @@ fn a_sound_that_goes_with_a_mob_is_played_where_it_is() {
         assert(breaks.len() == 1usize and breaks[0].name == "refract:entity.goat.horn_break" and breaks[0].x == 80, "{protocol}: {breaks.len()}")
         // The horn of a data pack, blown by the player, who is somewhere once the game has said so.
         assert(c.gets("entity_sound_effect", with(ME, 0, "shop:horn")).is_empty())
-        var walk = Writer.new()
-        for v in [3.0, 70.0, 3.0] { walk.f64(v) }
-        walk.bool(true)
-        _ = c.sees(Bound.Serverbound, "position", walk)
+        _ = c.walks(3.0, 70.0, 3.0)
         let horn = c.gets("entity_sound_effect", with(ME, 0, "shop:horn"))
         assert(horn.len() == 1usize and horn[0].name == "shop:horn" and horn[0].x == 24, "{protocol}: {horn.len()}")
+    }
+}
+
+@test
+fn a_column_of_bubbles_is_heard_up_to_1_12() {
+    // The first state of a column pulls down, the second lifts.
+    for (protocol, state, kind) in [(47, COLUMN + 1, "upwards"), (107, COLUMN, "whirlpool"), (340, COLUMN + 1, "upwards"), (340, COLUMN, "whirlpool"), (393, COLUMN + 1, "upwards")] {
+        let (inside, around) = ("block.bubble_column.{kind}_inside", "block.bubble_column.{kind}_ambient")
+        var c = joined(protocol)
+        for y in 60..70 {
+            var now = Writer.new()
+            now.position(Position { x: 5, y: y, z: 5 }, SERVER)
+            now.varint(state)
+            _ = c.gets("block_change", now)
+        }
+        // From beside it, into it, and on in it.
+        var all: List<Sound> = []
+        for i in 0..4000 {
+            c.now += 1
+            all.extend(c.walks(if i < 10 { 7.5 } else { 5.5 }, 64.0, 5.5))
+        }
+        let enters = all.filter(|s| s.name == "refract:{inside}")
+        let near = all.filter(|s| s.name == "refract:{around}")
+        let has_it = protocol < 393 and newer_for(protocol)!.by_name(inside) != none
+        assert(enters.len() == (if has_it { 1usize } else { 0 }) and near.is_empty() != (protocol < 393 and newer_for(protocol)!.by_name(around) != none), "{protocol} {kind}: {enters.len()} {near.len()} of {all.len()}")
+        for one in enters { assert(one.x == 44 and one.y == 512 and one.volume == 1.0, "{protocol}: {one.x} {one.y}") }
+        for one in near { assert(one.x == 44 and one.y >= 480 and one.y < 560 and one.volume >= 0.2 and one.volume <= 0.4, "{protocol}: {one.x} {one.y} {one.volume}") }
     }
 }
