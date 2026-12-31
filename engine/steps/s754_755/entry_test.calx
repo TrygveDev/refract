@@ -1241,6 +1241,38 @@ fn who_dies_below_finds_nothing_of_it_above() {
 }
 
 @test
+fn a_relative_teleport_includes_the_change_of_window_once() {
+    var t = whole_height()
+    let chunk = tall_chunk(24, [1, 1, 1, 1, 1], 70, [])
+    _ = down(mut t, "map_chunk", chunk.copy())
+    _ = goes(mut t, 80.0)
+    // From y 80 to -20 the client's own height goes from 80 to 44, and back the other way.
+    for (id, by, shown) in [("02", -100.0, -36.0), ("03", 100.0, 36.0)] {
+        assert(down(mut t, "position", "{place(0.0, by, 0.0)}{TURN}1f{id}00") == [])
+        let went = down(mut t, "map_chunk", chunk.copy())
+        assert(went.contains("{cb("position")}:{place(0.0, shown, 0.0)}{TURN}1f{id}"))
+        assert(up(mut t, "teleport_confirm", id) == ["{sb("teleport_confirm")}:{id}"])
+    }
+    assert(down(mut t, "position", "{place(0.0, 5.0, 0.0)}{TURN}1f0400")[0] == "{cb("position")}:{place(0.0, 5.0, 0.0)}{TURN}1f04")
+}
+
+@test
+fn a_teleport_that_keeps_the_view_waits_away_and_turns_only_once() {
+    var t = whole_height()
+    let chunk = tall_chunk(24, [1, 1, 1, 1, 1], 70, [])
+    _ = down(mut t, "map_chunk", chunk.copy())
+    let turn = "4120000040a00000"
+    assert(down(mut t, "position", "{place(1.5, -50.0, 1.5)}{turn}180200") == [
+        "{cb("position")}:{place(-2046.5, 14.0, 1.5)}{TURN}18{OWN}",
+        "{cb("transaction")}:{LOOK}",
+    ])
+    _ = down(mut t, "map_chunk", chunk)
+    _ = looks(mut t)
+    t.clock(2)
+    assert(looks(mut t).contains("{cb("position")}:{place(1.5, 14.0, 1.5)}{turn}1802"))
+}
+
+@test
 fn a_teleport_of_the_servers_waits_for_the_chunks_there() {
     var t = whole_height()
     let chunk = tall_chunk(24, [1, 1, 1, 1, 1], 70, [])

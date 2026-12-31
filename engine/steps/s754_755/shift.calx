@@ -21,6 +21,8 @@ const ALL_RELATIVE: i8 = 0x1F
 const RELATIVE_X: i8 = 1
 const RELATIVE_Y: i8 = 2
 const RELATIVE_Z: i8 = 4
+const RELATIVE_YAW: i8 = 8
+const RELATIVE_PITCH: i8 = 16
 
 /// 1.16, the first that gets off with a `position`.
 const GETS_OFF: i32 = 735
@@ -89,7 +91,7 @@ fn redraw(ctx: mut Ctx<Store>) {
 // teleport: the sky, and the land from the nearest on. The client has no chunk there, so its player stands still and says nothing.
 fn waits_away(ctx: mut Ctx<Store>, t: Teleport, x: f64, y: f64, z: f64, to: i32) {
     let known = ctx.store.window.chunks.get(chunk_key(x, z)) != none
-    if not known or ctx.store.mount != none or t.flags != 0 { return }
+    if not known or ctx.store.mount != none or t.flags & (RELATIVE_X | RELATIVE_Y | RELATIVE_Z) != 0 { return }
     let id = ctx.store.window.issue()
     let far = if x > 0.0 { x - AWAY } else { x + AWAY }
     ctx.store.window.looks_at(far, id)
@@ -97,9 +99,10 @@ fn waits_away(ctx: mut Ctx<Store>, t: Teleport, x: f64, y: f64, z: f64, to: i32)
     w.f64(far)
     w.f64(y + f64(world.lift_in(ctx.store, to)))
     w.f64(z)
-    w.f32(t.yaw)
-    w.f32(t.pitch)
-    w.i8(0)
+    // A teleport without a turn keeps the player's angles. Add a relative turn only at the destination.
+    w.f32(if t.flags & RELATIVE_YAW != 0 { 0.0f32 } else { t.yaw })
+    w.f32(if t.flags & RELATIVE_PITCH != 0 { 0.0f32 } else { t.pitch })
+    w.i8(t.flags)
     w.varint(id)
     ctx.to_client("position", w)
     let told = ctx.store.window.told
@@ -155,7 +158,7 @@ pub fn go(ctx: mut Ctx<Store>) {
     if over { ctx.fetch_aside(last_first: true) } else { ctx.fetch_aside(of: some(here)) }
     let wheel = ctx.store.window.wheel
     if let t = waits {
-        send_player(mut ctx, t)
+        send_player(mut ctx, t, moved_by: by)
     } else if let at = wheel {
         steer(mut ctx, at)
     } else {
@@ -339,10 +342,11 @@ fn come_back(store: Store, id: i32, thing: Thing, kept: Kept, out: mut List<(str
 // A 1.16 client gets off whatever it rides with every one of these (`ClientPacketListener.handleMovePlayer`, 1.16.5 jar;
 // 1.15.2 doesn't). The server sends one to a player who stays in the saddle when it turns them or puts their mount
 // somewhere else, so the client is told again who rides it.
-fn send_player(ctx: mut Ctx<Store>, t: Teleport, ours: bool = false) {
+fn send_player(ctx: mut Ctx<Store>, t: Teleport, ours: bool = false, moved_by: f64 = 0.0) {
     var w = Writer.new()
     w.f64(t.x)
-    w.f64(if t.flags & RELATIVE_Y != 0 { t.y } else { t.y + f64(world.lift(ctx.store)) })
+    // A server's relative move starts in the previous window. Our own already includes the change.
+    w.f64(t.y + if t.flags & RELATIVE_Y != 0 { moved_by } else { f64(world.lift(ctx.store)) })
     w.f64(t.z)
     w.f32(t.yaw)
     w.f32(t.pitch)
