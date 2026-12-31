@@ -336,7 +336,7 @@ Your game has these entities but cannot show some newer features or behavior.
 | Bee | baby (1.8 to 1.11.2); anger, nectar and stinger (1.8 to 1.14.4) |
 | Birch Boat | shaking over bubbles (1.8 to 1.8.9) |
 | Birch Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
-| Block Display | the exact size, all of its state but the way it faces, sliding, glowing and anything under a fifth of a block (1.8 to 1.19.3) |
+| Block Display | the exact size, all of its state but the way it faces, and anything under a fifth of a block (1.8 to 1.19.3) |
 | Bogged | sheared (1.8 to 1.20.4) |
 | Camel | dash, sitting (1.8 to 1.19.2) |
 | Camel Husk | dash, sitting (1.8 to 1.19.2) |
@@ -362,7 +362,7 @@ Your game has these entities but cannot show some newer features or behavior.
 | Ice Ball | item (1.8 to 1.13.2) |
 | Illusioner | celebrating (1.8 to 1.11.2); casting (1.8 to 1.10.2); what it holds (1.11 to 1.11.2) |
 | Interaction | clicks on it while it rides a mob or a player (1.8 to 1.8.9) |
-| Item Display | the exact size, sliding, and holding still unless it is a block or shines by itself (1.8 to 1.13.2); the exact size, sliding, and turning unless it is a block or shines by itself (1.14 to 1.16.1); the exact size, sliding, and shining by itself if it faces the player (1.16.2 to 1.19.3) |
+| Item Display | the exact size, and holding still unless it is a block or shines by itself (1.8 to 1.13.2); the exact size, and turning unless it is a block or shines by itself (1.14 to 1.16.1); the exact size, and shining by itself if it faces the player (1.16.2 to 1.19.3) |
 | Jungle Boat | shaking over bubbles (1.8 to 1.8.9) |
 | Jungle Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
 | Lingering Potion | item (1.8 to 1.8.9) |
