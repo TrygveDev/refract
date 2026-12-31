@@ -730,7 +730,8 @@ test('a held button breaks at one click, digs, or gets nowhere, by the speed the
 test('a server hurries only until its packs are made, also when they never are', async () => {
   const said = []
   const lines = []
-  const backend = { command: line => { said.push(line); if (line === 'tick rate 100') setTimeout(() => lines.push('[refract] Newer textures are ready for players on older versions'), 20) }, proc: { lines, alive: () => true } }
+  const end = Date.now() + 5000
+  const backend = { command: line => { said.push(line); if (line === 'tick rate 100') setTimeout(() => lines.push('[refract] Newer textures are ready for players on older versions'), 20) }, proc: { lines, alive: () => Date.now() < end } }
   await packsMade(backend)
   assert.equal(lines.length, 1)
   assert.deepEqual(said.splice(0), ['tick rate 100', 'tick rate 20'])
