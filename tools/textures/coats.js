@@ -466,7 +466,9 @@ export function coated ({ newest, client, left, under: now, at, code = () => nul
       const hinged = look.parts.some(p => hingeOf(newest, first(p)))
       const lid = hidden && !stands && hinged
       if (hidden && !lid && block.facts?.class !== 'ShelfBlock') {
-        if (goes ? stands : !hinged && at && !look.states.every(id => acts(look, at(id).is))) {
+        // What one bumps into keeps a stand-in that acts just as it does, though a few dots of that show at its edges: dripstone under a sulfur spike, where the rod for icicles is thinner.
+        const kept = goes && look.is.collision.length && at && look.states.every(id => acts(look, at(id).is))
+        if (goes ? stands && !kept : !hinged && at && !look.states.every(id => acts(look, at(id).is))) {
           const one = beneath(block, look, coat)
           if (one?.carrier && (one.meant || goes || acts(look, one.carrier.is))) unders.set(look, one)
           // The coat goes along with what a game puts off its place, and what is meant for it doesn't show wherever that is.

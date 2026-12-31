@@ -274,8 +274,8 @@ test('only what a game can\'t have leaves its count, and what it can have a part
       assert.deepEqual({ gone: gone.length, part: part.length, missing: [...acts.get(id).keys()].filter(name => !except.get(id).blocks.has(name)).sort() }, { gone: whole, part: some, missing: missing.toSorted() }, `protocol ${id}`)
     }
   }
-  // A picture over the real one would hide the first four, as a display does from 1.19.4 on.
-  const always = ['golden_dandelion', 'heavy_core', 'pale_moss_carpet', 'sulfur_spike']
+  // A picture over the real one would hide the first three, as a display does from 1.19.4 on.
+  const always = ['golden_dandelion', 'heavy_core', 'pale_moss_carpet']
   left([761], 27, 18, always)
   left([759, 760], 41, 31, [...always, 'shelf_mushroom'])
   const crops = ['carrots', 'potatoes', 'nether_wart', 'mud']
@@ -284,7 +284,7 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   const older = always.filter(name => name !== 'heavy_core')
   left([755, 756], 41, 36, [...older, 'shelf_mushroom', ...crops])
   // No older game has a block of the form of a shelf mushroom to spare, nor dripstone.
-  const nether = [...older.filter(name => name !== 'sulfur_spike'), ...crops, 'moss_carpet']
+  const nether = [...older, ...crops, 'moss_carpet']
   left([751, 753, 754], 83, 46, nether)
   left([735, 736], 83, 55, [...nether, 'chorus_plant'])
   const vines = [...nether, 'chorus_plant', 'pale_oak_sapling', 'vine']
