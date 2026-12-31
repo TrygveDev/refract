@@ -30,7 +30,7 @@ import std.nbt.{Tag}
 import std.zlib.{crc32}
 import textures.alike.{sent_as}
 import textures.joined.{Joined, mark_of}
-import textures.looks.{Coats, GUARD, How, Item, LYING, MODEL_BASE, OWN, looks_for, pack_for, packs, states_for}
+import textures.looks.{Coats, GUARD, How, Item, LYING, MODEL_BASE, OWN, in_pack, looks_for, pack_for, packs, states_for}
 import textures.recipe.{recipe}
 import textures.theirs.{Hidden, left_message}
 import types.patch.{MAX_STACK_SIZE, own_word}
@@ -5223,26 +5223,27 @@ fn a_stand_in_that_would_stick_out_from_under_a_display_goes_while_that_is_there
     for client in [110, 340, 404] {
         let coats = looks_for(client).coats
         let plain = below(client, Registry.BlockState)
-        // One that comes after all others from 16 blocks on, and one that doesn't.
-        var (close, far) = (-1, -1)
+        // One that comes after all others from 16 blocks on, one that doesn't, and one that has a coat within reach only, where there is any.
+        var (close, far, reached) = (-1, -1, -1)
         for (first, count) in coats.runs() {
             for state in first..first + count {
                 if coats.lies(state) == none { continue }
                 // Up to 1.12.2 a pot's number says nothing of what is in it (`displays_over_stand_ins`).
                 if client < 393 and plain[usize.wrap(state)] >> 4 == POT >> 4 { continue }
-                if coats.under(state).close { close = state } else { far = state }
+                if coats.under(state).near { reached = state } else if coats.under(state).close { close = state } else { far = state }
             }
         }
         assert(close != -1 and far != -1)
-        for state in [close, far] {
-            let (stand_in, under) = (plain[usize.wrap(state)], plain[usize.wrap(coats.lies(state)!)])
+        for state in [close, far, reached] {
+            if state == -1 { continue }
+            let (stand_in, under) = (plain[usize.wrap(in_pack(client, state))], plain[usize.wrap(coats.lies(state)!)])
             var rig = Rig.new(client, ON)
             rig.login()
             _ = rig.server("chunk_batch_start", Writer.new())
             _ = rig.answer(LOADED)
             // Where the player goes, and what is there then: beside it, 20 blocks away, farther than a stand is shown, and back.
             var before = -1
-            for (x, wanted) in [(2.5, under), (21.5, under), (if client < 393 { 41.5 } else { 73.5 }, stand_in), (2.5, under)] {
+            for (x, wanted) in [(2.5, under), (21.5, if coats.under(state).near { stand_in } else { under }), (if client < 393 { 41.5 } else { 73.5 }, stand_in), (2.5, under)] {
                 var at = Writer.new()
                 for v in [x, 70.0, 1.5] { at.f64(v) }
                 at.u8(1)
