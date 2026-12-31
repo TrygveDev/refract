@@ -212,6 +212,8 @@ const realsOf = carrier => carrier.reals ?? [carrier.as]
 /** What lies under the coat of such a real one: the lent one itself, as it isn't drawn. Null for any other look. */
 export function under (empty, block, look) {
   const one = empty.find(e => isAlone(e) && e.carrier.block === block.name && (e.whole || look.states.some(state => realsOf(e.carrier).includes(state))))
+  // This state already draws mud. Cover it with snow where there really are eight layers.
+  if (one?.carrier.by === 'snow') return { as: one.carrier.as }
   return one ? { as: one.carrier.as, carrier: one.carrier, bits: one.bits } : null
 }
 
@@ -227,11 +229,11 @@ export function setAside (spare, states = [], newest = () => undefined, protocol
   // Eight layers of snow stop the feet two pixels below the top and take a click at the top, just like mud.
   // A real pile keeps its eighth layer under a coat of its own. A neighbor change can take unsupported snow away.
   if (protocol >= PARTS && protocol < 477) {
-    const snow = layers => states.find(s => s?.block === 'snow' && s.props.layers === layers)
-    const [full, lower] = [snow('8'), snow('7')]
-    if (full && lower) {
-      const back = protocol < FLAT ? { ids: [full.id], twins: new Map([[full.id, lower.id]]) } : { to: lower.id }
-      empty.push({ carrier: { ...full, ...back, as: newest(full.id), by: 'alone', turns: true }, bits: 'block/mud', of: /^mud$/ })
+    const full = states.find(s => s?.block === 'snow' && s.props.layers === '8')
+    const pile = states.find(s => s?.block === 'snow_block')
+    if (full && pile) {
+      const back = protocol < FLAT ? { ids: [full.id], twins: new Map([[full.id, pile.id]]) } : { to: pile.id }
+      empty.push({ carrier: { ...full, ...back, as: newest(full.id), by: 'snow', turns: true }, of: /^mud$/ })
     }
   }
   return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }

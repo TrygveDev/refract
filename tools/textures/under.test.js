@@ -19,6 +19,7 @@ const carrier = (id, name, props = {}, is = {}) => ({ id, props, facts: { class:
 
 test('only the eighth layer of snow is lent to mud, and the real pile keeps its height up close', () => {
   const snow = [1, 7, 8].map(id => ({ ...carrier(id, 'SnowLayerBlock', { layers: String(id) }), block: 'snow' }))
+  snow.push({ ...carrier(9, 'Block'), block: 'snow_block' })
   const lent = protocol => setAside([], snow, id => id + 100, protocol).empty
   assert.deepEqual([lent(47), lent(477)], [[], []])
   for (const protocol of [107, 340, 393, 404]) {
@@ -27,10 +28,10 @@ test('only the eighth layer of snow is lent to mud, and the real pile keeps its 
     const [{ carrier: full, of }] = empty
     assert.ok(of.test('mud') && !of.test('packed_mud'))
     assert.equal(full.turns, true)
-    assert.equal(full.to ?? full.twins.get(8), 7)
+    assert.equal(full.to ?? full.twins.get(8), 9)
     const real = id => under(empty, { name: 'snow' }, { states: [id] })
     assert.equal(real(107), null)
-    assert.equal(real(108).carrier, full)
+    assert.deepEqual(real(108), { as: 108 })
   }
 })
 

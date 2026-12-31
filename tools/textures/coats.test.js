@@ -590,9 +590,6 @@ test('who is near what acts otherwise gets the game\'s own block that acts as it
   const files = new Files(jar, jar, 767)
   const coat = { block: { name: 'new', facts, looks: [{ parts: parts('low'), states: [0], is: is(9, low) }] }, bare: [], close: true }
   assert.equal(dressCoats(files, [{ ...coat, unders: new Map([[coat.block.looks[0], { as: 1 }]]) }]).patterns[0][0][0], 33)
-  // Mud keeps its picture from afar. A stand on solid ground can be for who is near too.
-  const old = new Files(jar, jar, 404)
-  assert.equal(dressCoats(old, [{ ...coat, unders: new Map([[coat.block.looks[0], { as: 1 }]]) }]).patterns[0][0][0], 33)
 })
 
 test('an armor stand that faces south has the block on its head in the place it is for', () => {
