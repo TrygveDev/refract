@@ -105,7 +105,8 @@ fn hang(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool, layout: Layout) ->
     let dot = dot_of(size)
     try ctx.r.work(parsing_work(shown.text))
     let all = rows(shown.text, shown.width, layout.side, i32.saturate(WIDEST * DOTS / dot)) else return false
-    if all.letters.any(|one| on_maps(one.0) == none) { return false }
+    // Where a line ends there may be a letter of none, as a newline is.
+    if all.rows.any(|row| all.letters[row.span.0..row.span.1].any(|one| on_maps(one.0) == none)) { return false }
     let how = Print { size: size, shaded: layout.print.shaded and has_shadow(size), box: layout.print.box }
     var maps = List<(Block, List<Mark>)>()
     for row in all.rows {

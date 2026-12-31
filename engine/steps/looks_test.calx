@@ -1234,6 +1234,12 @@ fn a_text_that_hangs_still_is_on_a_map() ! Error {
         _ = text_says(mut rig, "Shop")
         let gone = rig.server("entity_destroy", Writer.on([1, 6]))
         assert(gone.len() <= 2usize and gone.all(|name| name.starts_with("entity_destroy") or name.starts_with("destroy")), "{client}: {gone.join(" ")}")
+        // One of more lines hangs too, and so does one that is wider than it may be.
+        for words in ["Shop\nOpen", "Shop\n\nOpen", "Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop"] {
+            rig.t.clock(60)
+            text_comes(mut rig, words, FIXED)
+            assert(rig.names().contains("map") and not rig.names().contains("spawn_entity_living"), "{client}, {words}: {rig.names().join(" ")}")
+        }
         // One that turns with the player is a name.
         rig.t.clock(60)
         text_comes(mut rig, "Shop", CENTER)

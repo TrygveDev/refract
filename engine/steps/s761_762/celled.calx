@@ -23,6 +23,8 @@ const PIECES: i32 = 0xE200
 const STROKES: i32 = 0xE300
 const NARROWEST: i32 = 2
 const WIDEST: i32 = 10
+/// How wide a cell is (`CELL` in tools/textures/texts.js). An Æ that is bold and has a shadow is a dot wider, and its picture ends there.
+const CELL: i32 = 10
 const WIDTHS: i32 = WIDEST - NARROWEST + 1
 const UNDER: i32 = 0
 const THROUGH: i32 = 1
@@ -85,15 +87,19 @@ pub fn on_map(letters: List<(rune, Ink)>, span: (usize, usize), look: Look, how:
                 let (ch, its) = letters[i]
                 let (at, to) = (places[i - span.0], places[i - span.0 + 1usize])
                 let wide = width_of(ch, its)
-                if wide < NARROWEST or wide > WIDEST {
+                if wide < NARROWEST {
                     press.fills(first, ink, at, to)
                     continue
                 }
-                let more = if (to - at) * USUAL > wide * size { 1 } else { 0 }
-                let piece = PIECES + (kind_of(ch) * 4 + layer) * WIDTHS * 2 + (wide - NARROWEST) * 2 + more
+                let most = wide.min(WIDEST)
+                let more = if wide == most and (to - at) * USUAL > wide * size { 1 } else { 0 }
+                let piece = PIECES + (kind_of(ch) * 4 + layer) * WIDTHS * 2 + (most - NARROWEST) * 2 + more
                 let its_ink = Ink { color: ink.color, italic: its.italic }
+                let long = most * size / USUAL + more
                 press.leads(at, its_ink)
-                press.say(letter_of(piece), Font.Cells(size), its_ink, to - at + 1)
+                press.say(letter_of(piece), Font.Cells(size), its_ink, long + 1)
+                // What is beside the cell of a very wide one has nothing of the letter before it.
+                if wide > most { press.fills(first, ink, at + long, to) }
             }
             if end < right { press.fills(first, ink, end, right) }
         }
@@ -108,7 +114,7 @@ pub fn on_map(letters: List<(rune, Ink)>, span: (usize, usize), look: Look, how:
         let font = Font.OnMap(with | strokes, size)
         let ink = Ink { color: its.color, italic: its.italic, obfuscated: its.obfuscated }
         comes(mut press, places[i - span.0], font, ink)
-        let dots = wide - 1 + (if how.shaded { 1 } else { 0 }) + (if strokes > 0 { 1 } else { 0 })
+        let dots = (wide - 1 + (if how.shaded { 1 } else { 0 }) + (if strokes > 0 { 1 } else { 0 })).min(CELL)
         // As the game works it out from the picture (`BitmapProvider.Glyph.getAdvance`, 1.16.5 jar).
         press.say(ch, font, ink, (dots * size + USUAL / 2) / USUAL + 1)
     }
@@ -130,10 +136,14 @@ fn lined(press: mut Press, letters: List<(rune, Ink)>, span: (usize, usize), pla
     for i in span.0..span.1 {
         let (ch, its) = letters[i]
         let wide = width_of(ch, its)
-        if not (if line == UNDER { its.underlined } else { its.strikethrough }) or wide < NARROWEST or wide > WIDEST { continue }
+        if not (if line == UNDER { its.underlined } else { its.strikethrough }) or wide < NARROWEST { continue }
         let ink = Ink { color: if line == ITS_SHADOW { darker(its).color } else { its.color }, italic: its.italic }
-        press.leads(places[i - span.0], ink)
-        press.say(letter_of(STROKES + (kind_of(ch) * 3 + line) * WIDTHS + wide - NARROWEST), Font.Cells(size), ink, (wide * size + USUAL / 2) / USUAL + 1)
+        // Under one that is wider than any of them there are two, one over the end of the other.
+        let parts = if wide > WIDEST { [(0, WIDEST), (wide - NARROWEST, NARROWEST)].to_list() } else { [(0, wide)].to_list() }
+        for (from, long) in parts {
+            press.leads(places[i - span.0] + from * size / USUAL, ink)
+            press.say(letter_of(STROKES + (kind_of(ch) * 3 + line) * WIDTHS + long - NARROWEST), Font.Cells(size), ink, (long * size + USUAL / 2) / USUAL + 1)
+        }
     }
 }
 
@@ -173,7 +183,8 @@ fn drawn(component: String, size: i32) -> Drawn {
             } else {
                 assert(ch != ' ')
                 out.all.push((ch, at, 2 + has, color))
-                at += ((exact_advance_of(ch)! - 1 + has % 2 + has / 2) * size + USUAL / 2) / USUAL + 1
+                // A cell is ten dots wide, and a picture ends there.
+                at += ((exact_advance_of(ch)! - 1 + has % 2 + has / 2).min(10) * size + USUAL / 2) / USUAL + 1
             }
         }
     }
@@ -200,7 +211,7 @@ fn a_letter_and_the_box_behind_it_begin_at_the_same_dot_in_every_size() {
     for size in ON_MAPS {
         for (bold, shaded) in [(false, false), (true, false), (false, true), (true, true)] {
             if shaded and not has_shadow(size) { continue }
-            for text in ["Shop", "ii ll! fk", "The quick brown fox jumps over the lazy dog", "Ěé Ω ᴀa"] {
+            for text in ["Shop", "ii ll! fk", "The quick brown fox jumps over the lazy dog", "Ěé Ω ᴀa", "Blåbær"] {
                 var letters = plain_ink(text)
                 for i in 0usize..letters.len() { letters[i].1.bold = bold }
                 var most = 0
@@ -250,6 +261,16 @@ fn a_line_is_before_its_letter_and_its_shadow_behind_it() {
     // `it` is 2 and 4 wide, the space 4, and `is` 2 and 6.
     let wanted = [(1, 50, 0x3F2000), (1, 60, 0x3F2000), (3, 0, -1), (3, 10, -1), (3, 50, 0xFF8000), (3, 60, 0xFF8000), (1, 0, -1), (1, 10, -1), (1, 50, 0xFF8000), (1, 60, 0xFF8000)]
     assert(got.end == 0 and got.all.map(|one| (one.2, one.1, one.3)) == wanted.to_list(), "{got.all}")
+}
+
+@test
+fn a_line_under_a_very_wide_letter_is_as_long_as_that() {
+    let letters: List<(rune, Ink)> = [('Æ', Ink { bold: true, underlined: true })]
+    let got = drawn(all_of(letters, Print { size: 40, shaded: true, box: 0x40000000 }, 0.0, (0.0, 11.0)), 40)
+    let lines = got.all.filter(|one| one.2 == 1)
+    // Eleven dots of five: ten and then the last two, and as much of the box, whose piece as wide as the cell is behind the letter.
+    assert(got.end == 0 and lines.map(|one| (one.1, i32.wrap(u32(one.0)) % WIDTHS)) == [(0, (STROKES + 8) % WIDTHS), (45, STROKES % WIDTHS)], "{got.all}")
+    assert(got.all[0].1 == 0 and got.all[0].2 == 0 and piece_wide(i32.wrap(u32(got.all[0].0)), 40) == 50 and got.all[1].1 == 50, "{got.all}")
 }
 
 @test
