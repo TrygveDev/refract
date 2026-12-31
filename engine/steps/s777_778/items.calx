@@ -684,6 +684,8 @@ impl Items {
             let hash = try r.i32()
             if click.takes_mark(kind, hash, self.maps.ids.to) { continue }
             let c = try self.maps.canon(kind)
+            // The server doesn't know of what a head says for our sake.
+            if c == BLOCK_STATE_778 and hash == heads.no_signal_sum() and heads.is_plain(try self.maps.item(item), self.client) { continue }
             if let k = try self.maps.component(kind) { click.add(k, hash, c == CUSTOM_DATA) }
         }
         var gone = Writer.new()

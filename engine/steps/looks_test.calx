@@ -23,6 +23,7 @@ import steps.s316_335.store.{make}
 import steps.s777_778.armor.{own_leather}
 import steps.s777_778.coats.{BARRIER}
 import steps.s777_778.hand.{in_own}
+import steps.s777_778.heads.{no_signal_sum}
 import steps.s777_778.maps.{FALLING_BLOCK}
 import steps.s777_778.numbers.{go_past_numbers, numbers_of}
 import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, PAUSE, joined_message, ready_message, sheets_answer, wake_message}
@@ -4665,6 +4666,40 @@ fn a_players_head_says_that_it_has_no_signal() ! Error {
             // Another head has nothing to do with it.
             let (skull, _) = try there_and_back(mut rig, HEAD_ITEM - 2)
             assert(not to_hex(skull).contains(with_length("powered")), "{client}")
+        }
+    }
+}
+
+// A plugin's head has data of its own, and then a click has a checksum of all it says. The server hears nothing of what it doesn't know, or it would send the head again each time.
+@test
+fn a_click_on_a_plugins_head_says_what_the_server_knows() ! Error {
+    for client in [773, 774, 775, 776] {
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        assert(rig.answer(LOADED).is_empty())
+        var r = Reader.new((try there_and_back(mut rig, HEAD_ITEM)).0)
+        assert((try r.varint()) == 1)
+        let item = try r.varint()
+        assert((try r.varint()) == 1 and (try r.varint()) == 0)
+        let kind = try r.varint()
+        for (sum, stays) in [(no_signal_sum(), false), (no_signal_sum() + 1, true)] {
+            var click = Writer.new()
+            for v in [0, 0] { click.varint(v) }
+            click.i16(i16.wrap(HELD))
+            click.u8(0)
+            for v in [0, 0] { click.varint(v) }
+            click.bool(true)
+            for v in [item, 1, 2, 0] { click.varint(v) }
+            click.i32(0x01020304)
+            click.varint(kind)
+            click.i32(sum)
+            click.varint(0)
+            rig.out = Output.new()
+            _ = rig.does("window_click", click)
+            assert(rig.out.to_server.len() == 1usize and rig.out.problems.is_empty(), "{client}: {rig.out.problems}")
+            let body = to_hex(rig.out.body(rig.out.to_server[0]))
+            assert(body.ends_with("01830b0101000102030400") == not stays, "{client}: {body}")
         }
     }
 }

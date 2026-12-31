@@ -7,6 +7,7 @@
 /// The picture is no part of the block's state. So it goes with every state, and both are taken as one (`Ctx.as_one`): without it a game draws the face of a player it makes up.
 module steps.s777_778.heads
 
+import checksums.{checksum}
 import nbt.tag.{Form, write}
 import std.nbt.{Tag}
 import textures.looks.{Run}
@@ -86,6 +87,13 @@ pub fn held(state: i32) -> i32 { return TRAPDOOR + (state - GROWN) * TRAPDOORS }
 
 /// Whether `item` (26.4) is a player's head that has to say it has no signal, for a client of protocol `client`.
 pub fn is_plain(item: i32, client: i32) -> bool { return item == HEAD_ITEM and client >= FROM and client <= TO }
+
+/// What a click of 1.21.5 and newer says of a head that has `NO_SIGNAL` from here.
+pub fn no_signal_sum() -> i32 {
+    var says = LinkedMap<String, Tag>()
+    says.insert(String("powered"), Tag.String(String("false")))
+    return i32.wrap(checksum(Tag.Compound(says)))
+}
 
 /// The kind and the data of such a head: a picture, and no name of a player.
 pub fn write_face(w: mut Writer) {
