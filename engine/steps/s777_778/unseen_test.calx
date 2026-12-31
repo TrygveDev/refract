@@ -90,6 +90,23 @@ fn an_enchantment_the_game_lacks_is_a_line_on_the_item() ! Error {
 }
 
 @test
+fn a_stack_that_says_not_to_shine_keeps_its_word() ! Error {
+    var off = Writer.new()
+    off.bool(false)
+    var tracker = Writer.new()
+    tracker.present(false)
+    tracker.bool(true)
+    let up = Items.new(Maps.between(777, 778)!)
+    for stack in [one_of(1484, [(GLINT, off.copy())]), one_of(1175, [(70, tracker), (GLINT, off)])] {
+        let (lines, _, sent) = try shown(server_for(47), stack)
+        var r = Reader.new(sent)
+        var w = Writer.new()
+        try up.slot(mut r, mut w)
+        assert(lines.is_empty() and w.into_bytes() == stack)
+    }
+}
+
+@test
 fn a_stack_comes_back_without_the_lines() ! Error {
     let up = Items.new(Maps.between(777, 778)!)
     for own_lines in [lore([]), lore([said("Mine")])] {

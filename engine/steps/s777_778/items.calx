@@ -436,7 +436,7 @@ impl Items {
                 if let line = own_lines.line_of(its, self.client) { others.push((JUKEBOX_PLAYABLE_778, line)) }
             }
             let hides = try self.brewed(mut patch, item, named, depth == 0, usual, mut others)
-            try self.unseen.show(mut patch, self.maps, named, others)
+            try self.unseen.show(mut patch, self.maps, item, named, others)
             if hides { try self.cover(mut patch) }
         } else {
             try jukebox.unsay(mut patch)

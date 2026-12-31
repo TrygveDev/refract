@@ -242,16 +242,19 @@ fn components(s: Store, tag: own LinkedMap<String, Tag>, p: mut Patch, depth: i3
                 body.varint(level.min(MAX_LEVEL))
                 n += 1
             }
+            // A lone empty entry is the glint from `items.finish`. Adding empty enchantments too would
+            // leave a different stack after the step that lent the glint has taken it back.
+            if empty and n == 0 and kind == ENCHANTMENTS {
+                var g = Writer.new()
+                g.bool(true)
+                add(mut p, ENCHANTMENT_GLINT_OVERRIDE, g)
+                continue
+            }
             var w = Writer.new()
             w.varint(n)
             w.raw(body.into_bytes())
             w.bool(flag(hide, bit))
             add(mut p, kind, w)
-            if empty and n == 0 and kind == ENCHANTMENTS {
-                var g = Writer.new()
-                g.bool(true)
-                add(mut p, ENCHANTMENT_GLINT_OVERRIDE, g)
-            }
         }
     }
     if let Tag.List(list) = rest.remove(String("AttributeModifiers")) ?? Tag.End {

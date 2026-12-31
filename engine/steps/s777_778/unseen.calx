@@ -12,7 +12,7 @@ module steps.s777_778.unseen
 import nbt.tag.{Form, copy, write}
 import std.nbt.{Tag}
 import steps.s777_778.maps.{Maps}
-import types.patch.{ATTRIBUTE_MODIFIERS, BEES_778, BLOCK_STATE_778, CUSTOM_DATA, GLINT, JUKEBOX_PLAYABLE_778, LORE, OMEN_LEVEL_778, PAINTING_VARIANT_778, POTION_CONTENTS_778, Patch, TOOLTIP_DISPLAY, WITHIN}
+import types.patch.{ATTRIBUTE_MODIFIERS, BEES_778, BLOCK_STATE_778, CUSTOM_DATA, GLINT, JUKEBOX_PLAYABLE_778, LODESTONE_TRACKER_778, LORE, OMEN_LEVEL_778, PAINTING_VARIANT_778, POTION_CONTENTS_778, Patch, TOOLTIP_DISPLAY, WITHIN}
 import wire.{Reader, Writer}
 import words.lookup.{Known, NAMES_ENCHANTMENTS, find}
 
@@ -37,6 +37,17 @@ const WRITTEN: i32 = 10
 const NOTE: str = "Refract|unseen"
 /// Added to the number of lines if the glint is ours.
 const SHINES: i32 = 1024
+
+// These items shine without enchantments. A lodestone compass has a glint even after it has lost its target
+// (`CompassItem.isFoil`, 26.4.1). From 1.16 through 1.20.4 the game looks for the target's dimension or position.
+fn loses_glint(item: i32, client: i32, patch: Patch) -> bool {
+    if client > 765 { return false }
+    if item == 1484 { return client <= 340 } // debug stick
+    if item == 1458 { return client == 47 } // end crystal
+    if item != 1175 { return false } // compass
+    let tracker = patch.body_of(LODESTONE_TRACKER_778) else return false
+    return client < 735 or tracker[0] == 0
+}
 
 /// An enchantment the client lacks.
 pub struct Enchantment {
@@ -123,10 +134,11 @@ impl Unseen {
 
     /// Gives the stack its lines, unless it is one nobody reads them of (`lines` is false), and the glint. `others` are those of
     /// something else the client lacks, each with the component it is about: a song (`own_lines`) or what a potion does (`brews`).
-    pub fn show(self, patch: mut Patch, maps: Maps, lines: bool, others: List<(i32, Tag)>) ! Error {
-        if patch.unseen.is_empty() and others.is_empty() { return }
+    pub fn show(self, patch: mut Patch, maps: Maps, item: i32, lines: bool, others: List<(i32, Tag)>) ! Error {
+        let glint = loses_glint(item, maps.ids.client, patch)
+        if patch.unseen.is_empty() and others.is_empty() and not glint { return }
         var note = 0
-        if not patch.shines and not patch.says(GLINT) and patch.unseen.any(|e| e.0 == ENCHANTMENTS) {
+        if not patch.shines and not patch.says(GLINT) and (glint or patch.unseen.any(|e| e.0 == ENCHANTMENTS)) {
             var one = Writer.new()
             one.bool(true)
             _ = patch.give(GLINT, GLINT, one)

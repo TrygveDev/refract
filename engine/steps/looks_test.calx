@@ -3421,6 +3421,33 @@ fn hex_text(text: str) -> String {
     return to_hex(String(text).to_bytes())
 }
 
+@test
+fn a_glint_the_game_lacks_has_no_line_and_comes_off_in_creative() ! Error {
+    // lodestone_tracker (70) with and without a target. A creative player sends the length too.
+    let target = "01136d696e6563726166743a6f766572776f726c64000000000000000001"
+    for client in [47, 107, 340, 393, 578, 735, 765, 766] {
+        for answer in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            _ = rig.answer(answer)
+            let ench = hex_text(if client < 393 { "ench" } else { "Enchantments" })
+            for (item, down, up, shines) in [
+                (1175, "010046{target}", "0100461e{target}", client < 735),
+                (1484, "0000", "0000", client <= 340),
+                (1458, "0000", "0000", client == 47),
+                (1175, "0000", "0000", false),
+                (1175, "0100460001", "010046020001", client <= 765),
+            ] {
+                let (shown, back) = try there_and_back(mut rig, item, down)
+                let sent = to_hex(shown)
+                assert(sent.contains(ench) == shines and not sent.contains(hex_text("Lore")), "{client}, {item}, {answer}: {sent}")
+                assert(back == untouched(item, up), "{client}, {item}, {answer}: {back}, wanted {untouched(item, up)}")
+            }
+        }
+    }
+}
+
 // The item a client reads in a stack: numeric `id * 16 + damage` before 1.13.
 fn item_in(stack: List<u8>, client: i32) -> i32 ! Error {
     var r = Reader.new(stack.copy())

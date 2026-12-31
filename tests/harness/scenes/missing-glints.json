@@ -1,0 +1,37 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule advance_time false",
+    "gamerule spawn_mobs false",
+    "clear {player}",
+    "setblock 0 -61 0 lodestone",
+    "item replace entity {player} hotbar.0 with compass[lodestone_tracker={target:{pos:[I;0,-61,0],dimension:\"minecraft:overworld\"}}] 16",
+    "item replace entity {player} hotbar.1 with compass[lodestone_tracker={target:{pos:[I;0,-61,0],dimension:\"minecraft:overworld\"}}] 16",
+    "item replace entity {player} hotbar.2 with compass[lodestone_tracker={}]",
+    "item replace entity {player} hotbar.3 with compass",
+    "item replace entity {player} hotbar.4 with debug_stick",
+    "item replace entity {player} hotbar.5 with end_crystal"
+  ],
+  "names": true,
+  "items": [
+    "compass[lodestone_tracker={target:{pos:[I;0,-61,0],dimension:\"minecraft:overworld\"}}]",
+    "compass[lodestone_tracker={}]",
+    "compass",
+    "debug_stick",
+    "end_crystal",
+    "stick",
+    "prismarine_crystals"
+  ],
+  "steps": [
+    {"key": "1"}, {"wait": 700}, {"shot": "tracking the lodestone"},
+    {"key": "e"}, {"wait": 600}, {"shot": "glints"}, {"wait": 400}, {"shot": "glints again"},
+    {"click": "inventory", "slot": {"hotbar": 0}},
+    {"click": "inventory", "slot": {"hotbar": 1}},
+    {"wait": 700}, {"shot": "two stacks together"}, {"key": "Escape"},
+    {"expect": "items entity {player} hotbar.1 compass[count=32,lodestone_tracker={target:{pos:[I;0,-61,0],dimension:\"minecraft:overworld\"}}]"},
+    {"key": "3"}, {"wait": 700}, {"shot": "after the lodestone is gone"},
+    {"key": "4"}, {"wait": 700}, {"shot": "a plain compass"},
+    {"key": "5"}, {"wait": 700}, {"shot": "a debug stick"},
+    {"key": "6"}, {"wait": 700}, {"shot": "an end crystal"}
+  ]
+}
