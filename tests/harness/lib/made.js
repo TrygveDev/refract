@@ -33,7 +33,6 @@ export const MAKERS = [
   { by: 'tests/harness/bin/sounds.js', measured: true, makes: /^docs\/SOUNDS\.md$/ },
   { by: 'tests/harness/bin/item-table.js', args: ['--write', '--jobs', '8'], measured: true, makes: /^docs\/ITEMS\.md$/ },
   { by: 'tools/blocks/digging.mjs', facts: 'all', measured: true, makes: /^engine\/gen\/digging\.(bin|calx)$/ },
-  { by: 'tools/textures/beside.js', apart: true, long: true, makes: /^tools\/textures\/beside\.json$/ },
   { by: 'tests/harness/bin/compatibility.js', args: ['--write'], apart: true, makes: /^docs\/(COMPATIBILITY|BLOCKS)\.md$|^assets\/compatibility\.svg$/, partly: ['README.md'] }
 ]
 
