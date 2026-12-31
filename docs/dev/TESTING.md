@@ -1761,7 +1761,8 @@ the whole join after their answer, and every recipe of the newest game in the bo
 tuff in a stonecutter, for which a game that lacks it is told of all of that once more. A player up to 1.16.5 goes down a shaft, past the height at which the [window onto the world](WHOLE_HEIGHT.md)
 moves and the land around them is sent once more. Last, a player with the pack from 1.19.4 on sprints
 through a town in which one block in eight is a newer one with displays over it (`lib/town.js`). A tick of that has a limit too, 20,000 turns. From 1.13 on they also
-walk away from a street of 256 written signs that hang, and back. On 1.14 to 1.16.5 they take a light block into the hand in a hall full of them, and put it away again. It prints the slowest packet of each version and fails when one is over its limit.
+walk away from a street of 256 written signs that hang, and back. On 1.14 to 1.16.5 they take a light block into the hand in a hall full of them, and put it away again. It prints the slowest packet of each version and fails when one is over its limit. What takes more than 90 % of its limit
+stands in `ci`'s summary with a warning, and fails nothing. Two changes that are each just under it are over it together, as on 31 December 2026.
 
 ```sh
 calx build --release --fuel tools/xlate/xlate.calx -o build/xlate
