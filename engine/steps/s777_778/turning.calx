@@ -1,0 +1,128 @@
+/// Where a client has blocks that it changes by itself when one beside them does (`textures.looks.turns`), by chunk section.
+///
+/// The host is asked for the blocks beside what a piston moves (`Look.stirs_at`), as the server says nothing of those. Most machines have no such block near them, and a farm
+/// goes all day, so this keeps in mind which sections have one. A chunk nothing is known of has some, as far as anybody can tell.
+///
+/// What was dug away still counts until the chunk comes anew, as looking for the last one in a section would take longer than asking.
+module steps.s777_778.turning
+
+import types.column.{Column, Section}
+import types.fires.{beside}
+import wire.{Position}
+
+// The lowest section there is a bit for, 128 blocks below 0. A section below or above the 64 counts as one that has some.
+const LOWEST: i32 = -8
+const SECTIONS: i32 = 64
+
+pub struct Turning {
+    // A bit for each block state of 26.4.
+    states: List<u64> = []
+    // A bit for each section, by chunk.
+    chunks: Map<i64, u64> = Map<i64, u64>()
+}
+
+impl Turning {
+    /// The states the client changes are `runs`, each the first and the one after the last. No chunk was gone through for those yet.
+    pub fn learn(mut self, runs: List<(i32, i32)>) {
+        self.states.clear()
+        self.chunks.clear()
+        for (first, end) in runs {
+            for state in first..end {
+                let at = usize.wrap(state >> 6)
+                while self.states.len() <= at { self.states.push(0) }
+                self.states[at] = self.states[at] | (1u64 << u64.wrap(state & 63))
+            }
+        }
+    }
+
+    /// The client is in another world, with no chunks yet.
+    pub fn leave(mut self) { self.chunks.clear() }
+
+    /// The chunk at `x` and `z` is gone, or nobody has gone through it.
+    pub fn unload(mut self, x: i32, z: i32) { _ = self.chunks.remove(chunk_key(x, z)) }
+
+    /// `column` comes, whose palettes still have 26.4's states. Its lowest section begins at `bottom`, none if that isn't known.
+    pub fn comes(mut self, column: Column, bottom: i32?) {
+        if self.states.is_empty() { return }
+        let low = bottom else {
+            self.unload(column.x, column.z)
+            return
+        }
+        var has: u64 = 0
+        for (i, section) in column.sections.enumerate() {
+            let bit = (low >> 4) + i32.wrap(i) - LOWEST
+            if bit < 0 or bit >= SECTIONS { continue }
+            for j in section.from..section.to {
+                if self.turns(column.states[j]) {
+                    has = has | (1u64 << u64.wrap(bit))
+                    break
+                }
+            }
+        }
+        self.chunks.insert(chunk_key(column.x, column.z), has)
+    }
+
+    /// The server has `state` at `at` from now on.
+    pub fn set(mut self, at: Position, state: i32) {
+        if not self.turns(state) { return }
+        let (key, bit) = (chunk_key(at.x >> 4, at.z >> 4), (at.y >> 4) - LOWEST)
+        if bit < 0 or bit >= SECTIONS { return }
+        if let has = self.chunks.get(key) { self.chunks.insert(key, has | (1u64 << u64.wrap(bit))) }
+    }
+
+    /// Whether one of the blocks beside `at` may be such a one.
+    pub fn near(self, at: Position) -> bool {
+        if self.holds(at) { return true }
+        for face in 0..6 {
+            let next = beside(at, face) else continue
+            if (next.x >> 4 != at.x >> 4 or next.y >> 4 != at.y >> 4 or next.z >> 4 != at.z >> 4) and self.holds(next) { return true }
+        }
+        return false
+    }
+
+    // Whether the section `at` is in has one.
+    fn holds(self, at: Position) -> bool {
+        let has = self.chunks.get(chunk_key(at.x >> 4, at.z >> 4)) else return true
+        let bit = (at.y >> 4) - LOWEST
+        return bit < 0 or bit >= SECTIONS or (has >> u64.wrap(bit)) & 1 == 1
+    }
+
+    fn turns(self, state: i32) -> bool {
+        let at = usize.wrap(state >> 6)
+        return state >= 0 and at < self.states.len() and (self.states[at] >> u64.wrap(state & 63)) & 1 == 1
+    }
+}
+
+fn chunk_key(x: i32, z: i32) -> i64 { return (i64(x) << 32) | (i64(z) & 0xFFFFFFFF) }
+
+@test
+fn only_sections_with_such_a_block_and_those_beside_them_count() {
+    var t = Turning {}
+    t.learn([(680, 700), (9000, 9001)])
+    let at = |x: i32, y: i32, z: i32| Position { x: x, y: y, z: z }
+    // Nobody knows of the chunk yet.
+    assert(t.near(at(5, 70, 5)))
+    var column = Column.new([])
+    column.z = -1
+    for (i, state) in [1, 699, 700, 9000].enumerate() {
+        column.states.push(0)
+        column.states.push(state)
+        column.sections.push(Section { blocks: 1, fluids: 0, bits: 4, from: 2 * i, to: 2 * i + 2, longs: 0, biome: 0, biome_longs: 0, biome_end: 0 })
+    }
+    t.comes(column, some(-64))
+    // The second section and the fourth have one: y -48 to -33, and -16 to -1.
+    for (y, is) in [(-60, false), (-50, false), (-49, true), (-48, true), (-33, true), (-32, true), (-31, false), (-18, false), (-17, true), (-1, true), (0, true), (1, false)] {
+        assert(t.near(at(5, y, -8)) == is, "{y}")
+    }
+    // At the side of the chunk the one beside it counts, which isn't known.
+    assert(t.near(at(5, 1, -1)) and t.near(at(0, 1, -8)) and not t.near(at(5, 1, -2)))
+    // Another block is put there, and then one of those.
+    t.set(at(5, 20, -8), 1)
+    assert(not t.near(at(5, 20, -8)))
+    t.set(at(5, 20, -8), 680)
+    assert(t.near(at(9, 25, -3)) and not t.near(at(9, 40, -3)))
+    // Higher than there are bits for.
+    assert(t.near(at(5, 2000, -8)))
+    t.unload(0, -1)
+    assert(t.near(at(9, 40, -3)))
+}

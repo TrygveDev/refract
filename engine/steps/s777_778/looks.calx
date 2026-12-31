@@ -13,6 +13,7 @@ module steps.s777_778.looks
 
 import gen.blocks.{FIRSTS}
 import mappings.lookup.{IdMap}
+import steps.s777_778.turning.{Turning}
 import textures.looks.{How, Item, Looks, MOB_BASE, MODEL_BASE, Run}
 import textures.theirs.{Hidden}
 import textures.worn.{Base}
@@ -131,6 +132,8 @@ pub struct Look {
     /// Whether the client changes some of the blocks it has from the pack by itself, when the player
     /// digs or builds beside them.
     pub turns: bool = false
+    /// Where it has such blocks.
+    pub turning: Turning = Turning {}
     // Where it dug or built, with the numbers of those actions, until the server has done them.
     waiting: List<(Position, i32)> = []
     // Where the client puts blocks by itself, and so changes those beside them: how far from there, and until which tick the server tells of it. Then until when that can be anywhere near.
@@ -199,10 +202,11 @@ impl Look {
     /// beside those as they are (`ClientLevel.setKnownState`, `ClientPacketListener.handleBlockUpdate`, 1.14.4 to 1.18.2 jars).
     pub fn stirs_at(mut self, place: Position, state: i32, now: i64) -> bool {
         if not self.turns { return false }
-        if self.anywhere >= now or changes_itself(state) { return true }
+        self.turning.set(place, state)
+        if self.anywhere >= now or changes_itself(state) { return self.turning.near(place) }
         if self.stirred.is_empty() { return false }
         self.stirred.retain(|s| s.2 >= now)
-        return self.stirred.any(|s| (s.0.x - place.x).abs() <= s.1 and (s.0.y - place.y).abs() <= s.1 and (s.0.z - place.z).abs() <= s.1)
+        return self.stirred.any(|s| (s.0.x - place.x).abs() <= s.1 and (s.0.y - place.y).abs() <= s.1 and (s.0.z - place.z).abs() <= s.1) and self.turning.near(place)
     }
 
     /// The server has done all up to number `sequence`: the places to look around now, each once.

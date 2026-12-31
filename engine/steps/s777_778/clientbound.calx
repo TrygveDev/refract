@@ -730,6 +730,8 @@ impl Handler<Store> for Chunk {
         let (shelves, springs) = try copy_entities(mut ctx.store, entities, x, z, packet, mut ctx.r, mut ctx.w, mut ctx.words)
         try stock(mut ctx.store, x, z, shelves, packet, mut ctx.r)
         ctx.store.springs.comes(x, z, springs)
+        // Seldom, and not worth a look at its palettes.
+        ctx.store.look.turning.unload(x, z)
         ctx.r.copy_rest_to(mut ctx.w)
     }
 }
@@ -860,6 +862,7 @@ impl Through<Store> for Chunk {
     fn pass(store: mut Store, column: mut Column, words: mut Words) -> bool ! Error {
         let packet = column.r.mark()
         let (fires, obstacles, coated) = (try open(words.client, store.coats.coats, mut column)) else return false
+        if store.look.turns { store.look.turning.comes(column, store.min_y()) }
         // The palettes still have 26.4's states.
         var under = List<(usize, i32)>()
         for (section, state, other) in load_again(mut store, column.x, column.z, coated) {
@@ -1023,6 +1026,7 @@ impl Handler<Store> for UnloadChunk {
         ctx.store.relights.goes(x, z)
         ctx.store.shelves.unload(x, z)
         ctx.store.springs.gone(x, z)
+        ctx.store.look.turning.unload(x, z)
         ctx.pass()
     }
 }

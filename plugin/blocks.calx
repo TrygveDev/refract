@@ -23,7 +23,7 @@
 ///
 /// What a player placed, or dug in creative (`Output.tried`), is looked at once the server is through with it. Where it refused, the client
 /// is told the blocks around, which it has turned by itself. So it is with a block that comes back after a dig (`Ctx.ask_block`).
-import calcite.{BlockPos, Connection, GAME_MODE_ADVENTURE, GAME_MODE_CREATIVE, GAME_MODE_SURVIVAL, Location, MESSAGE_TARGET_PLAYER, NetCtx, PROTOCOL_STATE_PLAY, Player, RegionCtx, World}
+import calcite.{BlockBox, BlockPos, Connection, GAME_MODE_ADVENTURE, GAME_MODE_CREATIVE, GAME_MODE_SURVIVAL, Location, MESSAGE_TARGET_PLAYER, NetCtx, PROTOCOL_STATE_PLAY, Player, RegionCtx, World}
 import memory.{custom_payload}
 import refract.dig_speed.{CHANNEL}
 import refract.gen.packets.{packet_names}
@@ -34,7 +34,7 @@ import refract.picks
 import refract.pours.{Look}
 import refract.state.{Bound, State}
 import refract.steps.s777_778.packs.{HEARD}
-import refract.textures.looks.{all_turns, turns}
+import refract.textures.looks.{all_turns, in_pack, turns}
 import refract.types.fires.{beside}
 import refract.water_plants
 import refract.wire.{MAX_STRING, Position, Reader, Writer}
@@ -400,34 +400,74 @@ fn tell_refused(region: RegionCtx, player: Player, connection: Connection, place
 // their eyes gets to. The rest look right once the chunk comes again.
 fn tell_beside(region: RegionCtx, player: Player, connection: Connection, protocol: i32, place: Location, r: mut Reader) {
     let id = packet_id("block_change") else return
-    let world = World { raw: place.world }
     let eye = [place.x, place.y + eyes(region, player, protocol), place.z]
-    let turning = all_turns(protocol)
-    var seen = Set<i64>()
+    var known = Set<i64>()
     var places = List<(f64, Position)>()
     while r.left() > 0 {
         let ok(packed) = r.i64() else return
         let at = Position.unpack_xzy(packed)
         let far = away(eye, at)
-        if far >= SIGHT_REACH * SIGHT_REACH or seen.contains(packed) { continue }
-        seen.insert(packed)
+        if far >= SIGHT_REACH * SIGHT_REACH or known.contains(packed) { continue }
+        known.insert(packed)
         places.push((far, at))
     }
     places.sort_by(|a, b| if a.0 < b.0 { Ordering.Less } else if a.0 > b.0 { Ordering.Greater } else { Ordering.Equal })
-    var look = Looking { region: region, world: world, left: LOOKED }
-    for (_, at) in places {
-        for p in sides(at) {
-            if seen.contains(p.pack_xzy()) { continue }
-            seen.insert(p.pack_xzy())
-            let state = look.at(p) else {
-                if look.left == 0 { return }
-                continue
+    let turning = all_turns(protocol)
+    var notes = List<(u32, bool)>()
+    var look = Looking { region: region, world: World { raw: place.world }, left: LOOKED }
+    for near in together(places) {
+        look.read(near)
+        for at in near {
+            for face in 0..6 {
+                let p = beside(at, face) else continue
+                let state = look.at(p) else {
+                    if look.left == 0 { return }
+                    continue
+                }
+                if state == AIR or not among(turning, i32.wrap(state)) { continue }
+                if face != ABOVE and is_note(mut notes, protocol, state) { continue }
+                if known.contains(p.pack_xzy()) { continue }
+                known.insert(p.pack_xzy())
+                if not look.sees(eye, p, away(eye, p) < REACH * REACH) { continue }
+                if not tell(region, connection, id, p, state) { return }
             }
-            if not among(turning, i32.wrap(state)) { continue }
-            if not look.sees(eye, p, away(eye, p) < REACH * REACH) { continue }
-            if not tell(region, connection, id, p, state) { return }
         }
     }
+}
+
+// The side of a block that is up, as `beside` numbers them.
+const ABOVE: i32 = 1
+
+/// The block states of a note block in 26.4, the first and the last.
+const NOTES: (i32, i32) = (680, 2029)
+
+// Whether the client has `state` as a note block. `said` has those that were asked for. A note block only looks at the block below it (`NoteBlock.updateShape`, 1.14.4 to 1.18.2 jars), so
+// nothing that moves beside or above one changes it.
+fn is_note(said: mut List<(u32, bool)>, protocol: i32, state: u32) -> bool {
+    if let i = said.position(|s| s.0 == state) { return said[i].1 }
+    let shown = in_pack(protocol, i32.wrap(state))
+    let is = shown >= NOTES.0 and shown <= NOTES.1
+    said.push((state, is))
+    return is
+}
+
+// The places of a list by the cube of `CUBE` blocks they are in, in the order of the first of each, and no more than `CUBES` of those. The world is read a cube at a time, as a call for
+// one block takes as long as one for a hundred.
+const CUBE: i32 = 3
+const CUBES: usize = 12
+fn together(places: List<(f64, Position)>) -> List<List<Position>> {
+    var cubes = List<Position>()
+    var out = List<List<Position>>()
+    for (_, at) in places {
+        let cube = Position { x: at.x >> CUBE, y: at.y >> CUBE, z: at.z >> CUBE }
+        if let i = cubes.position(|c| c == cube) {
+            out[i].push(at)
+        } else if cubes.len() < CUBES {
+            cubes.push(cube)
+            out.push([at])
+        }
+    }
+    return out
 }
 
 // Whether `state` is in one of `runs`, which are in order.
@@ -440,15 +480,35 @@ fn among(runs: List<(i32, i32)>, state: i32) -> bool {
     return low < runs.len() and state >= runs[low].0
 }
 
-// Looks at blocks of a world until it has seen as many as there is time for.
+// Looks at blocks of a world until it has asked for as many as there is time for. Those of the last box that was read cost nothing.
 struct Looking {
     region: RegionCtx
     world: World
     left: usize
+    box: BlockBox = BlockBox {}
+    states: List<u8> = []
 }
 
 impl Looking {
+    // Reads all that is around `places`, which are near each other. Where that reaches a chunk that isn't there, or that isn't the region's, the blocks are asked for one by one.
+    fn read(mut self, places: List<Position>) {
+        self.states.clear()
+        var (low, high) = (places[0], places[0])
+        for p in places {
+            low = Position { x: low.x.min(p.x), y: low.y.min(p.y), z: low.z.min(p.z) }
+            high = Position { x: high.x.max(p.x), y: high.y.max(p.y), z: high.z.max(p.z) }
+        }
+        self.box = BlockBox { min_x: low.x - 1, min_y: low.y - 1, min_z: low.z - 1, max_x: high.x + 1, max_y: high.y + 1, max_z: high.z + 1 }
+        if let ok(states) = self.region.blocks_read(self.world, self.box) { self.states = states }
+    }
+
     fn at(mut self, p: Position) -> u32? {
+        if not self.states.is_empty() {
+            if let i = placed_in(self.box, p) {
+                if 4 * i + 4 > self.states.len() { return none }
+                return some(u32(self.states[4 * i]) | u32(self.states[4 * i + 1]) << 8 | u32(self.states[4 * i + 2]) << 16 | u32(self.states[4 * i + 3]) << 24)
+            }
+        }
         if self.left == 0 { return none }
         self.left -= 1
         let ok(state) = self.region.block_get(self.world, BlockPos { x: p.x, y: p.y, z: p.z }) else return none
@@ -480,6 +540,13 @@ impl Looking {
         for p in picks.between(from, to, LINE) { if not self.clear(p) { return false } }
         return true
     }
+}
+
+// Which of the blocks of `box` is at `p`, as `blocks_read` numbers them: in Y, then Z, then X order. None if it is outside.
+fn placed_in(box: BlockBox, p: Position) -> usize? {
+    if p.x < box.min_x or p.x > box.max_x or p.y < box.min_y or p.y > box.max_y or p.z < box.min_z or p.z > box.max_z { return none }
+    let (wide, deep) = (box.max_x - box.min_x + 1, box.max_z - box.min_z + 1)
+    return some(usize.wrap(((p.y - box.min_y) * deep + p.z - box.min_z) * wide + p.x - box.min_x))
 }
 
 // No line of `SIGHT_REACH` goes through more.
@@ -620,6 +687,41 @@ fn runs_of_states_and_what_covers_a_block() {
     for state in 0..40 { assert(among(runs, state) == (state == 5 or state == 6 or state == 9 or (state >= 20 and state < 30)), "{state}") }
     // Air, stone, and a state no block has.
     assert(not covers(0) and covers(1) and not covers(4_000_000) and not among([], 3))
+}
+
+@test
+fn what_moves_together_is_read_together() {
+    let at = |x: i32, y: i32, z: i32| (0.0, Position { x: x, y: y, z: z })
+    let cubes = together([at(7, 64, 0), at(8, 64, 0), at(0, 71, 7), at(-1, 64, 0)])
+    assert(cubes.len() == 3 and cubes[0].len() == 2 and cubes[0][1] == at(0, 71, 7).1 and cubes[1] == [at(8, 64, 0).1])
+    var far = List<(f64, Position)>()
+    for i in 0..40 { far.push(at(100 * i, 64, 0)) }
+    assert(together(far).len() == CUBES)
+    // The rows of a box go from west to east, those of a layer from north to south, and the layers up.
+    let box = BlockBox { min_x: -2, min_y: 60, min_z: 5, max_x: 1, max_y: 62, max_z: 7 }
+    var next = 0usize
+    for y in 60..63 {
+        for z in 5..8 {
+            for x in -2..2 {
+                assert(placed_in(box, Position { x: x, y: y, z: z }) == some(next))
+                next += 1
+            }
+        }
+    }
+    assert(placed_in(box, Position { x: 2, y: 60, z: 5 }) == none and placed_in(box, Position { x: 0, y: 59, z: 5 }) == none and placed_in(box, Position { x: 0, y: 60, z: 8 }) == none)
+}
+
+@test
+fn a_note_block_is_told_from_what_else_a_client_turns() {
+    var said = List<(u32, bool)>()
+    let lent = all_turns(754)
+    assert(is_note(mut said, 754, u32.wrap(NOTES.0)) and not is_note(mut said, 754, 1u32) and said.len() == 2)
+    // Up to 1.18.2 newer blocks are on note blocks, and on tripwires too.
+    var counts = [0, 0]
+    for (first, _) in lent {
+        if first > NOTES.1 { counts[if is_note(mut said, 754, u32.wrap(first)) { 0usize } else { 1usize }] += 1 }
+    }
+    assert(counts[0] > 10 and counts[1] > 10, "{counts[0]} and {counts[1]}")
 }
 
 @test

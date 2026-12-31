@@ -34,6 +34,7 @@ Players stand around a pen in which mobs walk about. Prints how long Refract wor
   --rows            the mob is a boat, such as poplar_boat: each player sits in one there and rows round and round, instead of --mobs
   --machine <n>     no mobs, but a machine of so many sticky pistons with newer blocks between them. Each lifts two or three newer blocks and takes them down again, all on one clock of ten ticks.
                     Over them a piston moves two slime blocks and the nine blocks that stick to those to and fro, which is about what a flying machine moves
+  --plain           the machine is of blocks that every game has
   --chests          with full copper chests on one side of the pen and empty chests on the other, for golems that carry
   --shown <a,b>     what newer_mobs is set to, in turn. Default 0,32,32,0
   --config <line>   one more line of this build's settings, such as "smooth_displays = 128"
@@ -92,11 +93,11 @@ function display (how, n, every) {
 }
 
 /** Builds a machine of `count` pistons (`--machine`), and gives back how it is switched on or off. */
-async function machine (server, count) {
+async function machine (server, count, plain) {
   const rows = Math.ceil(count / 10)
   const row = i => 2 * i - rows + 1
   // Half of them go on note blocks up to 1.18.2, which those games change by themselves beside what moves.
-  const blocks = ['poplar_planks', 'polished_deepslate', 'stripped_poplar_log', 'tuff_bricks']
+  const blocks = plain ? ['stone', 'bricks', 'oak_planks', 'dirt'] : ['poplar_planks', 'polished_deepslate', 'stripped_poplar_log', 'tuff_bricks']
   for (let i = 0; i < rows; i++) {
     const z = 2 * row(i)
     await server.order(`fill ${-WIDE} -60 ${z} ${WIDE} -58 ${z} minecraft:${blocks[i % blocks.length]}`)
@@ -110,9 +111,9 @@ async function machine (server, count) {
   await server.order(`setblock ${x} ${y} 0 minecraft:sticky_piston[facing=east]`)
   for (const by of [1, 2]) {
     await server.order(`setblock ${x + by} ${y} 0 minecraft:slime_block`)
-    for (const [dy, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) await server.order(`setblock ${x + by} ${y + dy} ${dz} minecraft:tuff_bricks`)
+    for (const [dy, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) await server.order(`setblock ${x + by} ${y + dy} ${dz} minecraft:${blocks[3]}`)
   }
-  await server.order(`setblock ${x + 3} ${y} 0 minecraft:tuff_bricks`)
+  await server.order(`setblock ${x + 3} ${y} 0 minecraft:${blocks[3]}`)
   return async on => {
     const what = on ? 'redstone_block' : 'stone'
     for (let i = 0; i < rows; i++) server.backend.command(`fill ${-WIDE} -61 ${2 * row(i)} ${WIDE} -61 ${2 * row(i)} minecraft:${what}`)
@@ -146,11 +147,11 @@ function keepMoving (server, mob, how, every) {
 run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, clients: { type: 'string', default: '1.19.4,1.20.1,1.21.1,1.21.4,1.21.8' }, players: { type: 'string', default: '10' },
-    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, data: { type: 'string' }, moves: { type: 'string' }, config: { type: 'string', default: '' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, machine: { type: 'string' }, walk: { type: 'boolean' }, later: { type: 'boolean' }, water: { type: 'boolean' }, chests: { type: 'boolean', default: false }, before: { type: 'string' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' }, every: { type: 'string', default: '20' }, perf: { type: 'string' },
+    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, data: { type: 'string' }, moves: { type: 'string' }, config: { type: 'string', default: '' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, machine: { type: 'string' }, plain: { type: 'boolean' }, walk: { type: 'boolean' }, later: { type: 'boolean' }, water: { type: 'boolean' }, chests: { type: 'boolean', default: false }, before: { type: 'string' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' }, every: { type: 'string', default: '20' }, perf: { type: 'string' },
     plugin: { type: 'string' }, calcite: { type: 'string' }, out: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const [players, mobs, seconds] = [values.players, values.rows ? values.players : values.machine ? 0 : values.mobs, values.seconds].map(Number)
-  const what = values.machine ? `a machine of ${values.machine} pistons` : `${mobs} of ${values.mob}`
+  const what = values.machine ? `a ${values.plain ? 'plain ' : ''}machine of ${values.machine} pistons` : `${mobs} of ${values.mob}`
   const port = portsFor(taskFrom(values)).backend
   const folder = values['log-dir'] ? path.resolve(values['log-dir']) : path.join(cacheRoot(), 'mobs-load', String(Date.now()))
   fs.mkdirSync(folder, { recursive: true })
@@ -184,7 +185,7 @@ run(async () => {
         for (let i = 0; i < mobs; i++) await server.order(`summon minecraft:${values.mob} ${(i * 5) % (2 * WIDE - 1) - WIDE + 1} -60 ${(i * 7) % (2 * WIDE - 1) - WIDE + 1} {PersistenceRequired:1b${worn}}`)
       }
       if (!values.rows && !values.later) await summon()
-      const switches = values.machine && await machine(server, Number(values.machine))
+      const switches = values.machine && await machine(server, Number(values.machine), values.plain)
       for (const version of values.clients.split(',')) {
         const all = []
         const rowing = []

@@ -146,6 +146,7 @@ impl Store {
         self.springs.leave()
         self.lights.leave()
         self.relights.leave()
+        self.look.turning.leave()
         self.mount = -1
     }
 
