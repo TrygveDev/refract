@@ -2345,8 +2345,9 @@ session service gave, load ground, chat and leave. The other has to be turned aw
 speak the server's own login: `upstream/check-online.mjs` alone tests those two as well, but it needs Calcite's sources (`--calcite-src`).
 
 With `--secure-chat` the server asks for signed chat, as it does by default. Each version below 26.2 joins once and says something: from 1.19.3 on it has to come through, and through 1.19.2 the server has to
-tell the player why it doesn't. With `--any-chat` the server doesn't ask for it, as the README tells an owner to set it. What each version says has to come through then, and the
-server's log has to mark it `[Not Secure]` through 1.19.2 and no later.
+tell the player why it doesn't. With `--any-chat` the server doesn't ask for it, as the README tells an owner whose Calcite can't tell the versions apart. What each version says has
+to come through then, and the server's log has to mark it `[Not Secure]` through 1.19.2 and no later. `--older-unsigned` is the same on a server that asks for it and has `unsigned-chat-for-older-versions=true`. It needs
+a Calcite with that setting, so `--every-way` leaves it out.
 
 `--every-way` does all three, one after the other, in two minutes and a half on GitHub. That is what runs every night and in the round before a release. For a branch: `node tests/harness/bin/bots.js online.js --every-way --github --machines 1`. The last line says how long Refract's slowest
 call took. All versions join the same server, one after the other. With four servers side by side, each still making its packs, the first login on one took 20.8 ms where Calcite allows 20, and the

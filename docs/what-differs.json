@@ -90,7 +90,7 @@
   {"up_to": "1.19.3", "from": "1.16", "what": "with the pack, text displays have the nearest of 16 sizes, and grow in steps. Those with Chinese, Japanese or Korean letters keep the size of a name tag and have no shadow", "how": "its own game"},
   {"up_to": "1.19.3", "from": "1.13", "what": "with the pack, an item on top of a copper golem statue sinks into it, and from 1.15 on into a dried ghast too", "how": "measured"},
   {"up_to": "1.19.2", "readme": "In online mode, players can read chat but cannot send messages unless the owner allows unsigned chat."},
-  {"up_to": "1.19.2", "what": "in online mode, nobody sees your messages until the owner sets `enforce-secure-profile=false`", "how": "measured"},
+  {"up_to": "1.19.2", "what": "in online mode, nobody sees your messages until the owner allows unsigned chat", "how": "measured"},
   {"up_to": "1.19.2", "what": "a piglin head looks like a skeleton skull when worn", "how": "measured"},
   {"up_to": "1.19.2", "from": "1.14", "what": "with the pack, jungle signs look like oak while you edit them and from more than 64 blocks away", "how": "measured"},
   {"up_to": "1.19.2", "from": "1.14", "what": "with the pack, hanging signs look like standing or wall signs while you edit them or if they contain underlined, italic or Chinese text", "how": "measured"},
