@@ -67,6 +67,10 @@ const REACHED: i32 = 8
 const AT_HAND: usize = 24
 const ARM: f64 = 5.0
 
+/// How much nearer to there than it is one counts that has a stand already, in blocks, so that none comes and goes where they end. Those within `AIMED` of there come before all others: it is one of them that is clicked.
+const KEEPS: f64 = 1.5
+const AIMED: f64 = 1.0
+
 /// How far ahead of the eyes a place is looked at that has the choice made anew when it has gone `AGAIN` (`Laid.due`).
 const AHEAD: f64 = 4.0
 
@@ -604,7 +608,7 @@ impl Around {
                     // One in the ground has none wherever the player goes.
                     if shut != 0 and takes(self.kinds[kind].sides, 63 & ~shut) == 0 { continue }
                     let at = Position { x: x + i32.wrap(bx), y: y + i32.wrap(by), z: z + i32.wrap(bz) }
-                    let on = plates and shown.contains(key_of(at))
+                    let on = (plates or (self.kinds[kind].last and away <= REACHED * REACHED)) and shown.contains(key_of(at))
                     self.blocks.push(Near { away: away, at: at, kind: kind, shut: shut, on: on })
                     if enough or (not first and all <= most) or away > far * far or (away > CLOSE * CLOSE and not on and self.kinds[kind].under.close) or (far <= FARTHER and self.kinds[kind].last) or (away > WITHIN * WITHIN and self.kinds[kind].mark) or (plates and not on and away > NEW * NEW) { continue }
                     let count = takes(self.kinds[kind].sides, (side_x[bx] | side_y[by] | side_z[bz]) & ~shut)
@@ -660,7 +664,7 @@ impl Around {
         self.crowded = at_hand > AT_HAND
         if self.crowded {
             var there = List<(f64, usize)>()
-            for (i, near) in self.blocks.enumerate() { if near.counts >= 0 and self.kinds[near.kind].last { there.push((beside_line(near.at, eye, ahead), i)) } }
+            for (i, near) in self.blocks.enumerate() { if near.counts >= 0 and self.kinds[near.kind].last { there.push((turn_of(beside_line(near.at, eye, ahead).sqrt(), near.on), i)) } }
             there.sort_by(|a, b| if a.0 != b.0 { a.0.total_cmp(b.0) } else { a.1.cmp(b.1) })
             var sum = 0usize
             for (_, i) in there {
@@ -713,6 +717,9 @@ fn beside_line(at: Position, eye: Place, ahead: Place) -> f64 {
     let (dx, dy, dz) = (x - far * ahead.0, y - far * ahead.1, z - far * ahead.2)
     return dx * dx + dy * dy + dz * dz
 }
+
+// What one that far from there counts as, if it has a stand and if it doesn't.
+fn turn_of(far: f64, has: bool) -> f64 { return if has { (far - KEEPS).max(far.min(AIMED)) } else { far } }
 
 // The place of block state `state` in `unders`, from 1 on, or 0.
 fn place_among(unders: List<i32>, state: i32) -> i32 { return if let i = unders.position(|u| u == state) { i32.wrap(i) + 1 } else { 0 } }
@@ -2037,7 +2044,7 @@ fn what_has_a_look_without_a_stand_gets_one_last_and_within_reach() {
         for x in -16..16 { for y in 60..78 { laid.set(Position { x: x, y: y, z: 14 }, 1) } }
         _ = laid.look()
         assert(laid.shown.len() == 2usize, "{client}: {laid.shown.len()}")
-        // Of a whole floor only the nearest to where the player looks have one, wherever they go, and all others have theirs beside those.
+        // Of a whole floor only the nearest to where the player looks have one, wherever they go, and all others have theirs beside those. One that has it is never more than `KEEPS` farther off than one that doesn't.
         for x in -10..11 { for z in -10..11 { laid.set(Position { x: x, y: 64, z: z }, flower) } }
         for x in -2..3 { laid.set(Position { x: x, y: 66, z: 12 }, stair) }
         for step in 0..5 {
@@ -2047,18 +2054,31 @@ fn what_has_a_look_without_a_stand_gets_one_last_and_within_reach() {
                 laid.turned(yaw, pitch)
                 assert(laid.due() and laid.is_crowded() == (step > 0 or yaw != 0.0f32 or pitch != 90.0f32), "{client} at {step}")
                 _ = laid.look()
-                var (near, far, ahead) = (0, 0, 0)
-                for (key, _) in laid.shown {
-                    let at = place_of(key)
-                    if at.y == 66 { far += 1 } else {
+                var (near, far, ahead, farthest, nearest) = (0, 0, 0, 0.0, 99.0)
+                for x in -10..11 {
+                    for z in -10..11 {
+                        let at = Position { x: x, y: 64, z: z }
+                        let off = beside_line(at, (0.5 + f64(step), 64.0 + EYES, 0.5), ahead_of((yaw, pitch))).sqrt()
+                        if not laid.shown.contains(key_of(at)) {
+                            nearest = nearest.min(off)
+                            continue
+                        }
                         near += 1
-                        if at.z > 1 { ahead += 1 }
-                        let (dx, dz) = (at.x - step, at.z)
-                        assert(dx * dx + dz * dz <= if pitch == 20.0f32 { 40 } else { 13 }, "{client}: {at.x} {at.z} at {step} for {yaw} {pitch}")
+                        if z > 1 { ahead += 1 }
+                        farthest = farthest.max(off)
                     }
                 }
-                assert(near == 24 and far == 5 and (ahead >= 12) == (pitch == 20.0f32), "{client} at {step} for {yaw} {pitch}: {near} and {far}, {ahead} ahead")
+                for (key, _) in laid.shown { if place_of(key).y == 66 { far += 1 } }
+                assert(nearest > AIMED and farthest <= nearest + KEEPS, "{client} at {step} for {yaw} {pitch}: {farthest} and {nearest}")
+                assert(near == 24 and far == 5 and (ahead >= 9) == (pitch == 20.0f32), "{client} at {step} for {yaw} {pitch}: {near} and {far}, {ahead} ahead")
             }
+        }
+        // Who sways a little has the same ones all the time.
+        for n in 0..60 {
+            laid.went((0.5 + f64(n % 2) * 0.4, 64.0, 0.5 - f64(n % 3) * 0.2))
+            laid.turned(f32.nearest(f64(n % 4) * 4.0), f32.nearest(40.0 + f64(n % 5) * 2.0))
+            let said = if laid.due() { told(laid.look()) } else { (0usize, 0usize, 0usize) }
+            assert(n == 0 or said == (0usize, 0usize, 0usize), "{client}, {n}: {said}")
         }
         // The one the player points at is always among them, though they aren't looked for anew at each step and turn.
         laid.went((0.5, 64.0, 0.5))
