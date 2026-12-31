@@ -88,7 +88,8 @@ export const PARTS = [
     why: 'It goes on 20 times a second and not with each picture.', left: () => null
   },
   {
-    part: 'riding', values: [], why: 'What is beside a boat, a minecart or the player themself is over the middle of it, as those go their own way.', left: () => null
+    part: 'riding', values: [], why: 'What is beside the player themself, or a boat they steer, is over the middle of it, as their own game moves those.',
+    left: () => 'what is beside a dropped item or anything thrown, by reckoning how that flies'
   },
   { part: 'how far it is seen', values: ['view_range'], left: () => null },
   { part: 'its shadow', values: ['shadow_radius', 'shadow_strength'], why: 'No wider than that of a dropped item.', left: () => 'a small shadow, of a dropped item without a look' },

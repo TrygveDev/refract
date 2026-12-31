@@ -146,6 +146,7 @@ export function traceClient (client, file, identity) {
 export function entityName (name) {
   switch (name) {
     case 'Cow': return 'cow'
+    case 'EntityHorse': return 'horse'
     case 'Sheep': return 'sheep'
     case 'Zombie': return 'zombie'
     case 'ArmorStand':

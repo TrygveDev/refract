@@ -1350,8 +1350,8 @@ impl Walls {
         }
     }
 
-    // No two frames have the same map, each rides something that is there, and those within `near` blocks of who is at `eye` ride the player in the end.
-    fn are_right(self, eye: (f64, f64, f64), near: f64) {
+    // No two frames have the same map, each rides something that is there, and those within six blocks of who is at `eye` ride the player in the end. So do all while nobody can say where the player is.
+    fn are_right(self, eye: (f64, f64, f64), lost: bool) {
         var used = List<i32>()
         for (id, map) in self.maps {
             assert(not used.contains(map), "{self.client}: two frames have map {map}")
@@ -1362,8 +1362,8 @@ impl Walls {
             let (x, y, z) = self.places.get(id)!
             let off = (x - eye.0) * (x - eye.0) + (y - eye.1) * (y - eye.1) + (z - eye.2) * (z - eye.2)
             let mine = if let on = self.riders.find(1) { on.contains(rack) } else { false }
-            if off < near * near { assert(mine, "{self.client}: frame {id} can be clicked on") }
-            if off > 144.0 { assert(not mine, "{self.client}: the player carries frame {id} from far away") }
+            if lost or off < 36.0 { assert(mine, "{self.client}: frame {id} can be clicked on") }
+            if not lost and off > 144.0 { assert(not mine, "{self.client}: the player carries frame {id} from far away") }
         }
     }
 }
@@ -1399,7 +1399,19 @@ fn walks_to(rig: mut Rig, had: mut Walls, to: (f64, f64, f64)) ! Error {
     try had.gets(rig)
 }
 
-// Two hundred go at once, the player walks off and comes back, changes worlds, and has the pack late.
+// The player gets on pig 90 or off it, or sees the world as it does or as themself again.
+fn is_elsewhere(rig: mut Rig, had: mut Walls, name: str, there: bool) ! Error {
+    var w = Writer.new()
+    if name == "camera" { w.varint(if there { 90 } else { 1 }) } else {
+        w.varint(90)
+        w.varint(if there { 1 } else { 0 })
+        if there { w.varint(1) }
+    }
+    _ = rig.server(name, w)
+    try had.gets(rig)
+}
+
+// Two hundred go at once, the player walks off and comes back, rides, looks from somewhere else, changes worlds, and has the pack late.
 @test
 fn no_frame_of_a_text_is_left_behind_and_no_map_is_there_twice() ! Error {
     for client in [735, 754, 755, 758, 761] {
@@ -1420,6 +1432,16 @@ fn no_frame_of_a_text_is_left_behind_and_no_map_is_there_twice() ! Error {
         var eye = (8.5, 64.0, 8.5)
         for round in 0..6 {
             try walks_to(mut rig, mut had, eye)
+            var pig = Writer.new()
+            pig.varint(90)
+            pig.raw([90; 16])
+            pig.varint(i32.wrap(MOBS[..].position(|mob| mob.0 == "pig")!))
+            for v in [8.5, 64.0, 12.5] { pig.f64(v) }
+            pig.raw([0; 5])
+            _ = rig.server("spawn_entity", pig)
+            try had.gets(rig)
+            // Whether the player rides, whether they see as the pig does, and whether they have said nothing of where they are since.
+            var (rides, sees, lost) = (false, false, false)
             for i in (if round == 0 { 30 } else { 0 })..200 {
                 now += 1
                 rig.t.clock(now)
@@ -1429,7 +1451,7 @@ fn no_frame_of_a_text_is_left_behind_and_no_map_is_there_twice() ! Error {
                 now += i64(dice.below(3))
                 rig.t.clock(now)
                 let id = 100 + dice.below(200)
-                match dice.below(5) {
+                match dice.below(8) {
                     0 => try hung_says(mut rig, mut had, id, "Shut {dice.below(100)}\n\n{dice.below(3)}"),
                     1 => try hung_says(mut rig, mut had, id, String()),
                     2 => try hung_says(mut rig, mut had, id, String("One line that is so long that it takes a map or two more")),
@@ -1442,18 +1464,33 @@ fn no_frame_of_a_text_is_left_behind_and_no_map_is_there_twice() ! Error {
                         try had.gets(rig)
                         try hangs_at(mut rig, mut had, id, place(id - 100), String("Back"))
                     },
+                    4 => {
+                        rides = not rides
+                        lost = true
+                        try is_elsewhere(mut rig, mut had, "set_passengers", rides)
+                    },
+                    5 => {
+                        sees = not sees
+                        lost = true
+                        try is_elsewhere(mut rig, mut had, "camera", sees)
+                    },
                     _ => {
+                        if rides or sees { continue }
+                        lost = false
                         eye = (f64(dice.below(60)), 64.0, 8.5)
                         try walks_to(mut rig, mut had, eye)
                     },
                 }
-                had.are_right(eye, 6.0)
+                had.are_right(eye, lost)
             }
             assert(had.maps.len() > 150usize, "{client}: only {had.maps.len()} maps, {had.places.len()} there, round {round}")
             if round % 2 == 0 {
+                // The server has the player see as themself again when what they look from goes.
+                if sees { try is_elsewhere(mut rig, mut had, "camera", false) }
                 var gone = Writer.new()
-                gone.varint(200)
+                gone.varint(201)
                 for i in 0..200 { gone.varint(100 + i) }
+                gone.varint(90)
                 _ = rig.server("entity_destroy", gone)
                 try had.gets(rig)
                 assert(had.places.is_empty() and had.maps.is_empty(), "{client}: {had.places.len()} are left behind")

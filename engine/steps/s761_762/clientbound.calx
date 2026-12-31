@@ -8,9 +8,9 @@ import std.bytes.{base64}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through, WAKE}
 import steps.s736_751.store.{THIN_AT_ONCE}
+import steps.s761_762.displays.{board, camera, displayed, enlarges, go_on, is_put, is_turned, leads, metadata, mounted, remove, sits, spawn, step_by, teleport, turned_over}
 import steps.s761_762.frames.{laden}
-import steps.s761_762.displays.{board, camera, displayed, enlarges, go_on, is_put, leads, metadata, mounted, remove, sits, spawn, step_by, teleport, turned_over}
-import steps.s761_762.mounts.{Mount, PLAYER}
+import steps.s761_762.mounts.{Mount, PLAYER, newcomer}
 import steps.s761_762.names.{DROWN, FIRE, FREEZE, SWEET_BERRY_BUSH, THORNS}
 import steps.s761_762.printed.{NAMED}
 import steps.s761_762.stands.{RED_CROSS, UNSEEN_MARK}
@@ -305,8 +305,10 @@ impl Handler<Store> for SpawnEntity {
         }
         let start = ctx.r.mark()
         let at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+        _ = try ctx.r.angle()
+        let yaw = try ctx.r.angle()
         ctx.r.seek(start)
-        ctx.store.displays.arrives(entity, Mount { kind: u8.wrap(kind), at: at })
+        ctx.store.displays.arrives(entity, newcomer(u8.wrap(kind), at, yaw))
         var w = Writer.new()
         w.varint(entity)
         w.uuid(uuid)
@@ -367,6 +369,8 @@ impl Quick<Store> for Moved {
         let it = mut store.displays.mounts.find(entity) else return if store.displays.has(entity) { Seen.Full } else { Seen.Same }
         if it.leads { return Seen.Full }
         it.goes(try r.i16(), try r.i16(), try r.i16())
+        // One that also turns has two angles and whether it is on the ground behind that. A boat has its riders by how it is turned.
+        if it.slow and r.left() > 1usize { it.turns(try r.angle()) }
         return Seen.Same
     }
 }
@@ -374,7 +378,14 @@ impl Quick<Store> for Moved {
 pub struct Turned {}
 
 impl Quick<Store> for Turned {
-    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error { return if store.displays.has(try r.varint()) { Seen.Full } else { Seen.Same } }
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
+        let entity = try r.varint()
+        let it = mut store.displays.mounts.find(entity) else return if store.displays.has(entity) { Seen.Full } else { Seen.Same }
+        if not it.slow { return Seen.Same }
+        if it.leads { return Seen.Full }
+        it.turns(try r.angle())
+        return Seen.Same
+    }
 }
 
 pub struct Put {}
@@ -383,7 +394,7 @@ impl Quick<Store> for Put {
     fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
         let entity = try r.varint()
         if store.displays.has(entity) or store.displays.carried.contains(entity) { return Seen.Full }
-        store.displays.puts(entity, (try r.f64(), try r.f64(), try r.f64()))
+        store.displays.puts(entity, (try r.f64(), try r.f64(), try r.f64()), try r.angle())
         return Seen.Same
     }
 }
@@ -428,7 +439,7 @@ impl Handler<Store> for RelEntityMove {
             try step_by(mut ctx, entity, true, false)
         } else {
             ctx.pass()
-            try leads(mut ctx, entity)
+            try leads(mut ctx, entity, false)
         }
     }
 }
@@ -442,7 +453,7 @@ impl Handler<Store> for EntityMoveLook {
             try step_by(mut ctx, entity, true, true)
         } else {
             ctx.pass()
-            try leads(mut ctx, entity)
+            try leads(mut ctx, entity, true)
         }
     }
 }
@@ -456,6 +467,7 @@ impl Handler<Store> for EntityLook {
             try step_by(mut ctx, entity, false, true)
         } else {
             ctx.pass()
+            try is_turned(mut ctx, entity)
         }
     }
 }
@@ -536,6 +548,7 @@ impl Handler<Store> for Passengers {
             on.push(try ctx.r.varint())
         }
         let seat = ctx.store.displays.seat
+        let steers = ctx.store.displays.steers
         try sits(mut ctx, vehicle, on)
         if vehicle == ctx.store.displays.player { ctx.store.displays.carries = on.copy() }
         if not (try board(mut ctx, vehicle, on)) {
@@ -544,7 +557,7 @@ impl Handler<Store> for Passengers {
         }
         try mounted(mut ctx, on)
         // What the player sits on goes where their own game says, and nothing can go along with that.
-        if seat != ctx.store.displays.seat { for one in [seat, ctx.store.displays.seat] { if let its = one { try turned_over(mut ctx, its) } } }
+        if seat != ctx.store.displays.seat or steers != ctx.store.displays.steers { for one in [seat, ctx.store.displays.seat] { if let its = one { try turned_over(mut ctx, its) } } }
     }
 }
 

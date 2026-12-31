@@ -9,6 +9,7 @@ Check each claim against the release notes or [compatibility report](../COMPATIB
 Record later changes here when the pull request title alone would miss something important.
 Before the next release, move those details into its release files. Remove each line once you have covered it.
 
+- On 1.21.5 to 1.21.10 you can charge with a spear while you have a shield in your other hand.
 - **On 1.14 to 1.21.8 with the pack, you can use what you hold at the sides, the back and the top of a shelf.** You can put a block there, eat and throw, as on 26.4. A click there used to do nothing.
 - On 1.19.4 to 1.20.2 with the pack, an oxidized copper door opens right at your click, and the block in your hand isn't put down for a moment. It sounds of wood when you hit it, like the other copper doors, and no longer of iron.
 - On 1.9 to 1.13.2 with the pack you can hold the button to blow a goat horn or empty a bundle. You can use a shield while the horn cools down.
@@ -30,7 +31,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.16 to 1.19.3, floating text from plugins has its own size with the pack, with its own box and its shadow.** It used to look like a name tag, however large the plugin made it. On 1.19.3 and older, floating text also stands a pixel lower, as on 26.4.
 - **On 1.16 to 1.19.3 with the pack, floating text that is meant to hang still does**, on a wall, a floor or in the air. It used to turn with the player. Those players download 0.3 MB more.
 - **On 1.14 to 1.19.3, blocks that a plugin or a map puts up as displays are as large as they should be, with the pack.** They used to be five eighths of that. Newer blocks look like themselves there now too, such as resin bricks. Those players download 0.3 to 0.4 MB more.
-- **On 1.19.3 and older, blocks, items and texts that a plugin puts beside, behind or low on a mob or a player are where they belong, and go along with them.** They used to be over the middle, up to a third of a block too high or too low, and more than eight on one mob were small and spun. On 1.8 a text over somebody was one line inside their head.
+- **On 1.19.3 and older, blocks, items and texts that a plugin puts beside, behind or low on a mob or a player are where they belong, and go along with them.** So are they on a minecart or a boat, on 1.9 and newer. They used to be over the middle, up to a third of a block too high or too low, and more than eight on one mob were small and spun. On 1.8 a text over somebody was one line inside their head.
 - **On 1.9 to 1.19.3, players are no longer thrown out when a plugin takes away more than 64 moving blocks, items or texts at once.** That could happen on 0.5.0 too.
   *For whoever makes the release:* then take the two sentences about 0.5.0 and the next release out of "Keep Refract running" in `plugin/README.md`.
 - **Many turning blocks and items from plugins cost the server far less with players on 1.9 to 1.12.2.** With 200 of them and 20 players, the longest ticks went from 56 to 24 ms on 1.9.4.
