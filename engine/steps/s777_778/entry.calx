@@ -69,7 +69,7 @@ pub fn step() -> Step {
     t.quick<StepBy>(down, play, cb, "entity_move_look")
     t.rewrite<SyncEntityPosition>(down, play, cb, "sync_entity_position")
     t.rewrite<Explode>(down, play, cb, "explosion")
-    t.rewrite<Commands>(down, play, cb, "declare_commands")
+    t.custom<Commands>(down, play, cb, "declare_commands")
     t.rewrite<UpdateTags>(down, play, cb, "tags")
 
     // Clientbound play: registry IDs.

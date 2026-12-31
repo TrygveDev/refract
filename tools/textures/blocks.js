@@ -151,6 +151,8 @@ function pairsOf (shown, down, up) {
   for (const { looks } of shown) {
     for (const { look, carrier } of looks) {
       for (const [id, twin] of carrier.twins ?? [[carrier.id, carrier.to]]) taken.set(id, up[twin])
+      // Only the bare vine, as one on the ceiling alone shares its number up to 1.12.2.
+      if (carrier.farAs !== undefined) map.set(carrier.as, carrier.farAs)
       for (const id of look.states) map.set(id, carrier.as ?? up[carrier.id])
     }
   }

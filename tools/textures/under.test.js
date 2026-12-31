@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateSync } from 'node:zlib'
-import { dressBlocks, stateFile } from './blocks.js'
+import { dressBlocks, pairs, stateFile } from './blocks.js'
 import { blocks, stateOf, states, statesOf } from './data.js'
 import { Files } from './files.js'
 import { beneath, emptied, lain, owners, setAside, under, undrawn } from './under.js'
@@ -56,9 +56,12 @@ test('one state of each kind is kept to lie under coats, and the rest is lent as
 
 test('a vine that hangs on nothing lies under what is climbed, up to 1.12.2', () => {
   const vine = (id, props, line = `vine#${id}`) => ({ ...carrier(id, 'VineBlock', { north: 'false', east: 'false', south: 'false', west: 'false', up: 'false', ...props }), block: 'vine', line })
-  const all = [undefined, { ...carrier(1, 'Block'), line: 'stone' }, vine(2, { north: 'true' }), vine(3, {}), vine(4, { up: 'true' })]
-  const { spare, empty: [{ carrier: loose }, ...more] } = setAside([], all, id => id + 100)
-  assert.deepEqual([spare, loose.id, loose.as, more], [[], 3, 103, []])
+  const all = [undefined, { ...carrier(1, 'Block'), line: 'stone' }, vine(2, { north: 'true' }), vine(3, {}), vine(4, { up: 'true' }), vine(5, { north: 'true', south: 'true', east: 'true', west: 'true' })]
+  const { spare, empty: [{ carrier: loose, restore }, ...more] } = setAside([], all, id => id + 100)
+  assert.deepEqual([spare, loose.id, loose.as, restore, more], [[], 3, 103, true, []])
+  const down = new Map([[103, 3], [104, 3]])
+  const blank = [{ looks: [{ look: { states: [] }, carrier: loose }] }]
+  assert.deepEqual(pairs({ shown: [], doubles: [] }, down, [], blank), [[103, 105]])
   assert.deepEqual(setAside([], [vine(3, {}, null)]).empty, [])
 })
 
@@ -221,11 +224,11 @@ test('real ones that go as the same state are all drawn as the first of them', (
   assert.deepEqual(block.looks.map(l => [l.states, l.parts.map(p => [p.model, p.y])]), [[[west, east], [['block/lever_floor_true', 270]]]])
 })
 
-test('the two azaleas share the dry top slab on 1.13 to 1.13.2', () => {
+test('the two azaleas share the dry top slab on 1.9 to 1.13.2', () => {
   const slab = (id, type, wet) => ({ ...carrier(id, 'SlabBlock', { type }), block: 'petrified_oak_slab', wet })
   const states = [slab(0, 'top', true), slab(1, 'bottom', false), slab(2, 'top', false)]
   const { empty } = setAside(states)
-  for (const protocol of [393, 401, 404]) {
+  for (const protocol of [107, 108, 109, 110, 210, 315, 316, 335, 338, 340, 393, 401, 404]) {
     const find = beneath({ client: {}, chosen: { states, empty, spare: [], free: [] }, protocol, down: [0, 1, 1, 2] })
     for (const name of ['azalea', 'flowering_azalea']) {
       const one = find({ name }, {}, null)
