@@ -5,9 +5,10 @@
 module steps.s761_762.lines
 
 import std.json.{Json, parse}
-import steps.s761_762.printed.{Ink, Print, USUAL, has_shadow, line as print_line, width_of as width_in_ink}
+import steps.s761_762.printed.{Ink, Print, USUAL, has_shadow, line as print_line, mark_of, width_of as width_in_ink}
+import types.json_text.{add_string}
 import types.letters.{WORD_WIDTH, advance_of, exact_advance_of}
-import types.named_colors.{NAMES, rgb_of}
+import types.named_colors.{NAMES, nearest, rgb_of}
 
 /// How the lines of a text stand together (`Display.TextDisplay.getAlign` and `TextDisplayRenderer.submitInner`, 26.4.1 jar): in the middle, all from the left or all up to the right, and whether there is a box behind them.
 pub enum Side {
@@ -32,51 +33,53 @@ const MOST_WIDER: i32 = 24
 /// More lines than a display anyone reads has. The rest is left out.
 pub const MAX_LINES: usize = 64
 
-/// The keys of a style that a name shows, with what its children inherit.
-const STYLE: str = "color bold italic underlined strikethrough obfuscated font"
 /// The keys of contents the client fills in itself, so that their length isn't known here.
-const FILLED_IN: str = "translate keybind score selector nbt"
+const FILLED_IN: [str; 5] = ["translate", "keybind", "score", "selector", "nbt"]
+/// What stands among the letters for such contents. No text has it.
+const FILLED: rune = '\u{10FFFF}'
 
-/// A stretch of text in one style, or contents the client fills in.
+/// All of a style that a name shows, which its children inherit: how it looks, and its color and its font as the component has them.
+struct Style {
+    ink: Ink = Ink {}
+    color: String = ""
+    font: Json? = none
+}
+
+/// A stretch of text in one style, or contents the client fills in, which are one letter. It goes from letter `from` to where the next begins.
 struct Piece {
-    style: LinkedMap<String, Json>
-    filled_in: Json?
+    from: usize
+    style: Style
+    filled_in: String = ""
 }
 
-/// One letter, with the piece it is from. Filled in contents are one letter.
-struct Letter {
-    piece: usize
-    ch: rune
-}
-
+/// The letters with how each looks. Old style codes are none of them.
 struct Text {
-    pieces: List<Piece>
-    letters: List<Letter>
+    pieces: List<Piece> = []
+    letters: List<(rune, Ink)> = []
+    /// Whether nobody but the client knows how wide it is: it fills something in, or a plugin has a font of its own.
+    unknown: bool = false
 }
 
-/// The lines of `text`, a component as JSON, `width` pixels wide at most, from the top. A line with
-/// nothing to see is empty. `joined`: all of it in one line instead.
+/// The lines of a text as components, each empty if there is nothing to see, or none for one that is as it was before. And in which size they are written (`printed.USUAL`), which isn't the one asked for where the pack doesn't
+/// have all letters, and what each was written from.
+pub struct Written {
+    pub lines: List<String?>
+    pub size: i32 = USUAL
+    pub marks: List<u64> = []
+}
+
+/// The lines of `text`, a component as JSON, `width` pixels wide at most, from the top. `joined`: all of it in one line instead. `had` are the marks from the last time.
 ///
 /// A game gives each name a box of its own and has it in the middle. So where there are more lines, they get spaces beside them until all are as wide as each other (`beside`).
-pub fn lines(text: String, width: i32, joined: bool, layout: Layout = Layout {}) -> List<String> { return laid(text, width, joined, layout).0 }
-
-/// The same, with the size it is written in (`printed.USUAL`), which isn't the one asked for where the pack doesn't have all letters.
-pub fn laid(text: String, width: i32, joined: bool, layout: Layout) -> (List<String>, i32) {
-    let tree = match parse(text.copy()) {
-        ok(value) => value,
-        err(_) => Json.Str(text.copy()),
+pub fn laid(text: String, width: i32, joined: bool, layout: Layout, had: List<u64> = []) -> Written {
+    var all = Text {}
+    match parse(text) {
+        ok(tree) => flatten(tree, Style {}, mut all),
+        err(_) => add(text, Style {}, mut all),
     }
-    var all = Text { pieces: [], letters: [] }
-    flatten(tree, LinkedMap<String, Json>(), mut all)
-    var out = List<String>()
     if joined {
-        for i in 0usize..all.letters.len() {
-            if all.letters[i].ch == '\n' {
-                all.letters[i].ch = ' '
-            }
-        }
-        out.push(line(all, 0usize, all.letters.len()))
-        return (out, USUAL)
+        for i in 0usize..all.letters.len() { if all.letters[i].0 == '\n' { all.letters[i].0 = ' ' } }
+        return Written { lines: [some(line(all, 0usize, all.letters.len()))] }
     }
     var parts = List<(usize, usize)>()
     var start = 0usize
@@ -86,87 +89,52 @@ pub fn laid(text: String, width: i32, joined: bool, layout: Layout) -> (List<Str
         if end == all.letters.len() {
             break
         }
-        let ch = all.letters[end].ch
+        let ch = all.letters[end].0
         start = if ch == '\n' or ch == ' ' { end + 1usize } else { end }
     }
-    if not layout.print.is_usual() { if let done = in_print(all, parts, layout) { return done } }
+    if not layout.print.is_usual() and not all.unknown { if let done = in_print(all, parts, layout, had) { return done } }
     let pads = if parts.len() > 1usize and (layout.boxed or layout.side != Side.Middle) { beside(all, parts, layout) } else { none }
+    var out = List<String?>()
     for i in 0usize..parts.len() {
         let (from, to) = parts[i]
-        out.push(line(all, from, to, if let of = pads { of[i] } else { (0, 0) }, layout.boxed))
+        out.push(some(line(all, from, to, if let of = pads { of[i] } else { (0, 0) }, layout.boxed)))
     }
-    return (out, USUAL)
+    return Written { lines: out }
 }
 
-// The lines in the fonts of the pack, and in which size. None if the client fills something in itself, or a plugin has a font of its own, so that nobody knows how wide it is, or if there is no need for them.
-fn in_print(all: Text, parts: List<(usize, usize)>, layout: Layout) -> (List<String>, i32)? {
-    var rows = List<List<(rune, Ink)>>()
+// The lines in the fonts of the pack. None if there is no need for them.
+fn in_print(all: Text, parts: List<(usize, usize)>, layout: Layout, had: List<u64>) -> Written? {
+    var there = true
+    var most = 0
+    var lengths = List<i32>()
     for (start, end) in parts {
-        let row = inked(all, start, end) else return none
-        rows.push(row)
+        var sum = 0
+        for i in start..end {
+            let (ch, ink) = all.letters[i]
+            sum += width_in_ink(ch, ink)
+            // Letters that the pack doesn't have are only in the game's own font.
+            there = there and exact_advance_of(ch) != none
+        }
+        lengths.push(sum)
+        most = most.max(sum)
     }
-    // Letters that the pack doesn't have are only in the game's own font.
-    let there = not rows.any(|row| row.any(|one| exact_advance_of(one.0) == none))
     let how = if there { Print { size: layout.print.size, shaded: layout.print.shaded and has_shadow(layout.print.size), box: layout.print.box } } else { Print { box: layout.print.box } }
     if how.is_usual() { return none }
-    let lengths = rows.map(|row| {
-        var sum = 0
-        for (ch, ink) in row { sum += width_in_ink(ch, ink) }
-        sum
-    })
-    var most = 0
-    for one in lengths { most = most.max(one) }
     // The box begins a dot before the letters and ends where the longest line does, which has one behind its last letter (`TextDisplayRenderer.submitInner`, 26.4.1 jar).
     let left = -f64(most) / 2.0
-    var out = List<String>()
-    for (i, row) in rows.enumerate() {
+    var out = Written { lines: [], size: how.size }
+    for (i, span) in parts.enumerate() {
         let aside = match layout.side {
             Side.Left => 0.0,
             Side.Right => f64(most - lengths[i]),
             Side.Middle => f64(most) / 2.0 - f64(lengths[i]) / 2.0,
         }
-        out.push(print_line(row, how, left + 1.0 + aside, (left, left + f64(most) + 1.0)))
-    }
-    return some((out, how.size))
-}
-
-// Letters `start` to `end` with how each looks, or nothing if the client fills one in or it is in a font of a plugin's.
-fn inked(all: Text, start: usize, end: usize) -> List<(rune, Ink)>? {
-    var out = List<(rune, Ink)>()
-    if start == end { return some(out) }
-    var piece = all.letters[start].piece
-    var bare_ink = Ink {}
-    if let its = ink_of(all.pieces[piece]) { bare_ink = its } else { return none }
-    var ink = bare_ink
-    for code in codes_before(all, start).runes() { ink = after(ink, code, bare_ink) }
-    var i = start
-    while i < end {
-        let letter = all.letters[i]
-        if letter.piece != piece {
-            piece = letter.piece
-            if let its = ink_of(all.pieces[piece]) { bare_ink = its } else { return none }
-            ink = bare_ink
-        }
-        if starts_code(all, i) {
-            ink = after(ink, all.letters[i + 1usize].ch, bare_ink)
-            i += 2usize
-            continue
-        }
-        out.push((letter.ch, ink))
-        i += 1usize
+        let mark = mark_of(all.letters, span, how, left + aside, most)
+        out.marks.push(mark)
+        out.lines.push(if i < had.len() and had[i] == mark { none } else { some(print_line(all.letters, span, how, left + 1.0 + aside, (left, left + f64(most) + 1.0))) })
     }
     return some(out)
 }
-
-// How the letters of a piece look, if it is nothing the client fills in and in the game's own font.
-fn ink_of(piece: Piece) -> Ink? {
-    if piece.filled_in != none or piece.style.contains("font") { return none }
-    var color = -1
-    if let value = piece.style.find("color") { if let Json.Str(name) = value { color = rgb_of(name) ?? -1 } }
-    return some(Ink { color: color, bold: has(piece, "bold"), italic: has(piece, "italic"), underlined: has(piece, "underlined"), strikethrough: has(piece, "strikethrough"), obfuscated: has(piece, "obfuscated") })
-}
-
-fn has(piece: Piece, key: str) -> bool { return if let value = piece.style.find(key) { value.as_bool() == some(true) } else { false } }
 
 // The codes of colors, as many as there are names.
 const DIGITS: str = "0123456789abcdef0123456789ABCDEF"
@@ -203,70 +171,67 @@ fn halves(wide: i32) -> (i32, i32)? {
 
 // How wide the spaces before and after each line are to be, or nothing if a line's width isn't known here. The text gets a little wider where that puts the lines nearer to their places.
 fn beside(all: Text, parts: List<(usize, usize)>, layout: Layout) -> List<(i32, i32)>? {
-    var wide = List<i32>()
+    if all.unknown and parts.any(|part| is_unknown(all, part)) { return none }
+    let wide = parts.map(|part| width_of(all, part))
     var most = 0
-    for (start, end) in parts {
-        let its = width_of(all, start, end) else return none
-        wide.push(its)
-        most = most.max(its)
-    }
-    var best: List<(i32, i32)>? = none
+    for its in wide { most = most.max(its) }
+    var best: i32? = none
     var least = i32.MAX
     for wider in 0..MOST_WIDER + 1 {
-        var pads = List<(i32, i32)>()
+        if wider >= least { break }
         var off = 0
+        var fits = true
         for its in wide {
-            let left = most + wider - its
-            // One without letters has no middle.
-            let pad = if layout.side == Side.Left { (0, left) } else if layout.side == Side.Right or its == 0 { (left, 0) } else { halves(left) ?? (1, 1) }
-            if not made_of_spaces(pad.0) or not made_of_spaces(pad.1) { break }
+            let pad = pad_of(most + wider - its, its, layout.side)
+            fits = made_of_spaces(pad.0) and made_of_spaces(pad.1)
+            if not fits { break }
             if layout.side == Side.Middle and its != 0 { off = off.max(pad.1 - pad.0) }
-            pads.push(pad)
         }
-        if pads.len() == wide.len() and wider + 2 * off < least {
+        if fits and wider + 2 * off < least {
             least = wider + 2 * off
-            best = some(pads)
+            best = some(wider)
         }
     }
-    return best
+    let wider = best else return none
+    return some(wide.map(|its| pad_of(most + wider - its, its, layout.side)))
 }
 
-// How many pixels letters `start` to `end` take, if they are all known here: contents the client fills in aren't, and another font isn't.
-fn width_of(all: Text, start: usize, end: usize) -> i32? {
-    var codes = codes_before(all, start)
+// How `left` pixels are shared out before and after a line that is `its` wide. One without letters has no middle.
+fn pad_of(left: i32, its: i32, side: Side) -> (i32, i32) { return if side == Side.Left { (0, left) } else if side == Side.Right or its == 0 { (left, 0) } else { halves(left) ?? (1, 1) } }
+
+// Whether only the client knows how wide something in `part` is.
+fn is_unknown(all: Text, part: (usize, usize)) -> bool {
+    for (i, piece) in all.pieces.enumerate() {
+        let end = if i + 1usize < all.pieces.len() { all.pieces[i + 1usize].from } else { all.letters.len() }
+        if piece.from < part.1 and end > part.0 and (piece.filled_in != "" or piece.style.font != none) { return true }
+    }
+    return false
+}
+
+// How many pixels the letters of `part` take.
+fn width_of(all: Text, part: (usize, usize)) -> i32 {
     var used = 0
-    var i = start
-    while i < end {
-        let letter = all.letters[i]
-        if let _ = all.pieces[letter.piece].filled_in { return none }
-        if all.pieces[letter.piece].style.contains("font") { return none }
-        if i > start and all.letters[i - 1usize].piece != letter.piece { codes = String() }
-        if starts_code(all, i) {
-            codes = with_code(codes, all.letters[i + 1usize].ch)
-            i += 2usize
-            continue
-        }
-        used += advance(all, letter, codes)
-        i += 1usize
-    }
-    return some(used)
+    for i in part.0..part.1 { used += advance(all.letters[i]) }
+    return used
 }
 
-// Spaces that take `wide` pixels, as components after which `runs` goes on.
-fn spaces(wide: i32, runs: mut List<Json>) {
+// Spaces that take `wide` pixels, as components after which `runs` goes on. How many those are.
+fn spaces(wide: i32, runs: mut String) -> i32 {
     var bold = 0
     while bold * BOLD <= wide and (wide - bold * BOLD) % SPACE != 0 { bold += 1 }
+    var count = 0
     for (n, heavy) in [((wide - bold * BOLD) / SPACE, false), (bold, true)] {
         if n <= 0 { continue }
-        var run = LinkedMap<String, Json>()
-        run.insert(String("text"), Json.Str(" ".repeat(usize.wrap(n))))
-        if heavy { run.insert(String("bold"), Json.Bool(true)) }
-        runs.push(Json.Object(run))
+        runs.push_str("\{\"text\":\"")
+        for _ in 0..n { runs.push(' ') }
+        runs.push_str(if heavy { "\",\"bold\":true\}," } else { "\"\}," })
+        count += 1
     }
+    return count
 }
 
 // `tree` and its children as pieces, each with the style it ends up with.
-fn flatten(tree: Json, style: LinkedMap<String, Json>, all: mut Text) {
+fn flatten(tree: Json, style: Style, all: mut Text) {
     match tree {
         Json.Str(text) => add(text, style, mut all),
         Json.Array(items) => {
@@ -303,172 +268,137 @@ fn flatten(tree: Json, style: LinkedMap<String, Json>, all: mut Text) {
     }
 }
 
-fn holds(letters: str, ch: rune) -> bool {
-    for one in letters.runes() {
-        if one == ch {
-            return true
-        }
-    }
-    return false
-}
-
 // The style of `tree` as a child of one with `style`.
-fn styled(tree: Json, style: LinkedMap<String, Json>) -> LinkedMap<String, Json> {
+fn styled(tree: Json, style: Style) -> Style {
     var out = style.copy()
-    if let Json.Object(m) = tree {
-        for key in STYLE.split(" ") {
-            if let value = m.find(key) {
-                out.insert(key.copy(), value.copy())
-            }
-        }
-    }
+    if let Json.Object(m) = tree { for (key, value) in m { _ = says(mut out, key, value) } }
     return out
 }
 
-fn add(text: String, style: LinkedMap<String, Json>, all: mut Text) {
-    let piece = all.pieces.len()
-    all.pieces.push(Piece { style: style.copy(), filled_in: none })
+// Has `style` be as `key` of a component says. Whether that is a key of a style at all.
+fn says(style: mut Style, key: String, value: Json) -> bool {
+    let on = value.as_bool() == some(true)
+    match key[..] {
+        "color" => if let Json.Str(name) = value {
+            style.color = name.copy()
+            style.ink.color = rgb_of(name) ?? -1
+        },
+        "bold" => style.ink.bold = on,
+        "italic" => style.ink.italic = on,
+        "underlined" => style.ink.underlined = on,
+        "strikethrough" => style.ink.strikethrough = on,
+        "obfuscated" => style.ink.obfuscated = on,
+        "font" => style.font = some(value.copy()),
+        _ => return false,
+    }
+    return true
+}
+
+fn add(text: String, style: Style, all: mut Text) {
+    all.unknown = all.unknown or (style.font != none and text != "")
+    all.pieces.push(Piece { from: all.letters.len(), style: style.copy() })
+    var ink = style.ink
+    var coded = false
     for ch in text.runes() {
-        all.letters.push(Letter { piece: piece, ch: ch })
+        if coded {
+            ink = after(ink, ch, style.ink)
+            coded = false
+        } else if ch == '§' { coded = true } else { all.letters.push((ch, ink)) }
     }
 }
 
-fn add_filled_in(m: LinkedMap<String, Json>, style: LinkedMap<String, Json>, all: mut Text) {
+fn add_filled_in(m: LinkedMap<String, Json>, style: Style, all: mut Text) {
     var known = false
-    var out = style.copy()
+    var out = String("\{")
+    say_style(mut out, style, style.ink)
     for (key, value) in m {
-        known = known or FILLED_IN.split(" ").contains(key)
-        if key != "extra" and not STYLE.split(" ").contains(key) {
-            out.insert(key.copy(), value.copy())
-        }
+        for one in FILLED_IN { known = known or key == one }
+        var unused = Style {}
+        if key == "extra" or says(mut unused, key, value) { continue }
+        out.push(',')
+        add_string(mut out, key)
+        out.push_str(":{value}")
     }
-    if known {
-        all.letters.push(Letter { piece: all.pieces.len(), ch: 'W' })
-        all.pieces.push(Piece { style: style.copy(), filled_in: some(Json.Object(out)) })
+    if not known { return }
+    out.push('}')
+    all.unknown = true
+    // What comes first has no comma before it.
+    all.pieces.push(Piece { from: all.letters.len(), style: Style {}, filled_in: "\{{out[2usize..]}" })
+    all.letters.push((FILLED, Ink {}))
+}
+
+// How a letter with `ink` in a piece with `style` looks, as the rest of a component after its text.
+fn say_style(out: mut String, style: Style, ink: Ink) {
+    // One that a code has given it is one of the sixteen.
+    if ink.color != style.ink.color { out.push_str(",\"color\":\"{nearest(ink.color)}\"") } else if style.color != "" {
+        out.push_str(",\"color\":")
+        add_string(mut out, style.color)
     }
+    for (is, what) in [(ink.bold, ",\"bold\":true"), (ink.italic, ",\"italic\":true"), (ink.underlined, ",\"underlined\":true"), (ink.strikethrough, ",\"strikethrough\":true"), (ink.obfuscated, ",\"obfuscated\":true")] {
+        if is { out.push_str(what) }
+    }
+    if let font = style.font { out.push_str(",\"font\":{font}") }
 }
 
 // Where the line that starts at letter `start` ends (`StringSplitter.LineBreakFinder.accept`).
 fn line_end(all: Text, start: usize, width: i32) -> usize {
     var used = 0
     var space: usize? = none
-    var i = start
-    var codes = codes_before(all, start)
-    while i < all.letters.len() {
+    for i in start..all.letters.len() {
         let letter = all.letters[i]
-        if i > start and all.letters[i - 1usize].piece != letter.piece {
-            codes = String()
-        }
-        if letter.ch == '\n' {
-            return i
-        }
-        if starts_code(all, i) {
-            codes = with_code(codes, all.letters[i + 1usize].ch)
-            i += 2usize
-            continue
-        }
-        if letter.ch == ' ' {
-            space = some(i)
-        }
+        if letter.0 == '\n' { return i }
+        if letter.0 == ' ' { space = some(i) }
         let before = used
-        used += advance(all, letter, codes)
-        if before > 0 and used > width {
-            return space ?? i
-        }
-        i += 1usize
+        used += advance(letter)
+        if before > 0 and used > width { return space ?? i }
     }
     return all.letters.len()
 }
 
-fn advance(all: Text, letter: Letter, codes: String) -> i32 {
-    if let _ = all.pieces[letter.piece].filled_in {
-        return WORD_WIDTH
-    }
-    var bold = codes.contains("l")
-    if let value = all.pieces[letter.piece].style.find("bold") {
-        bold = bold or value.as_bool() == some(true)
-    }
-    return advance_of(letter.ch, bold)
-}
-
-// Whether letter `i` is a `§` with a letter after it in the same piece: old style code, no text.
-fn starts_code(all: Text, i: usize) -> bool {
-    return all.letters[i].ch == '§' and i + 1usize < all.letters.len() and all.letters[i + 1usize].piece == all.letters[i].piece
-}
-
-// `codes`, the letters of the codes at work, after one more: a colour or a reset ends the others.
-fn with_code(codes: String, code: rune) -> String {
-    if holds("klmnoKLMNO", code) {
-        return "{codes}{code}"
-    }
-    return "{code}"
-}
-
-// The codes at work at letter `at`, from the start of its piece.
-fn codes_before(all: Text, at: usize) -> String {
-    var codes = String()
-    if at >= all.letters.len() {
-        return codes
-    }
-    var i = at
-    while i > 0usize and all.letters[i - 1usize].piece == all.letters[at].piece {
-        i -= 1usize
-    }
-    while i < at {
-        if starts_code(all, i) {
-            codes = with_code(codes, all.letters[i + 1usize].ch)
-            i += 1usize
-        }
-        i += 1usize
-    }
-    return codes
-}
+fn advance(letter: (rune, Ink)) -> i32 { return if letter.0 == FILLED { WORD_WIDTH } else { advance_of(letter.0, letter.1.bold) } }
 
 // Letters `start` to `end` as a component, with spaces before and after them that take so many pixels, or nothing if there is nothing to see. In a box a line without letters is seen too.
 fn line(all: Text, start: usize, end: usize, pad: (i32, i32) = (0, 0), boxed: bool = false) -> String {
-    var runs = List<Json>()
-    spaces(pad.0, mut runs)
+    var runs = String()
+    var count = spaces(pad.0, mut runs)
     var seen = false
     var i = start
-    while i < end {
-        let first = all.letters[i].piece
-        if let whole = all.pieces[first].filled_in {
-            runs.push(whole.copy())
+    for (nth, piece) in all.pieces.enumerate() {
+        let last = if nth + 1usize < all.pieces.len() { all.pieces[nth + 1usize].from.min(end) } else { end }
+        if i >= last { continue }
+        if piece.filled_in != "" {
+            runs.push_str(piece.filled_in)
+            runs.push(',')
+            count += 1
             seen = true
-            i += 1usize
+            i = last
             continue
         }
-        var text = String()
-        if i == start {
-            for code in codes_before(all, start).runes() {
-                text.push('§')
-                text.push(code)
+        while i < last {
+            let ink = all.letters[i].1
+            var words = String()
+            while i < last and all.letters[i].1 == ink {
+                let ch = all.letters[i].0
+                words.push(ch)
+                seen = seen or (ch != ' ' and ch != '\n')
+                i += 1usize
             }
+            runs.push_str("\{\"text\":")
+            add_string(mut runs, words)
+            say_style(mut runs, piece.style, ink)
+            runs.push_str("\},")
+            count += 1
         }
-        while i < end and all.letters[i].piece == first {
-            text.push(all.letters[i].ch)
-            seen = seen or (all.letters[i].ch != ' ' and all.letters[i].ch != '\n')
-            i += 1usize
-        }
-        var run = LinkedMap<String, Json>()
-        run.insert(String("text"), Json.Str(text))
-        for (key, value) in all.pieces[first].style {
-            run.insert(key.copy(), value.copy())
-        }
-        runs.push(Json.Object(run))
     }
-    if not seen and (not boxed or pad == (0, 0)) {
-        return String()
-    }
-    spaces(pad.1, mut runs)
-    if runs.len() == 1usize {
-        return "{runs[0]}"
-    }
-    var whole = LinkedMap<String, Json>()
-    whole.insert(String("text"), Json.Str(String()))
-    whole.insert(String("extra"), Json.Array(runs))
-    return "{Json.Object(whole)}"
+    if not seen and (not boxed or pad == (0, 0)) { return String() }
+    count += spaces(pad.1, mut runs)
+    // The last one has no comma behind it.
+    runs.truncate(runs.len() - 1usize)
+    return if count == 1 { runs } else { "\{\"text\":\"\",\"extra\":[{runs}]\}" }
 }
+
+// The lines of a text whose marks nobody has.
+fn lines(text: String, width: i32, joined: bool, layout: Layout = Layout {}) -> List<String> { return laid(text, width, joined, layout).lines.map(|one| one.copy()!) }
 
 fn plain(words: str) -> String {
     return "\{\"text\":\"{words}\"\}"
@@ -495,9 +425,9 @@ fn lines_are_as_wide_as_each_other() {
 
 // How wide a line is as it goes out.
 fn width_told(component: String) -> i32 {
-    var all = Text { pieces: [], letters: [] }
-    flatten(parse(component)!, LinkedMap<String, Json>(), mut all)
-    return width_of(all, 0usize, all.letters.len()) ?? -1
+    var all = Text {}
+    flatten(parse(component)!, Style {}, mut all)
+    return width_of(all, (0usize, all.letters.len()))
 }
 
 @test
@@ -513,16 +443,10 @@ fn every_line_of_a_box_is_as_wide() {
 @test
 fn any_width_from_three_spaces_on_can_be_made() {
     for wide in 0..200 {
-        var runs = List<Json>()
         if not made_of_spaces(wide) { continue }
-        spaces(wide, mut runs)
-        var made = 0
-        for run in runs {
-            if let Json.Object(m) = run {
-                let n = if let Json.Str(s) = m["text"] { i32.wrap(s.len()) } else { 0 }
-                made += n * (if m.contains("bold") { BOLD } else { SPACE })
-            }
-        }
+        var runs = String()
+        let count = spaces(wide, mut runs)
+        let made = if count == 0 { 0 } else { width_told("[\"\",{runs[..runs.len() - 1usize]}]") }
         assert(made == wide, "{wide}: {made}")
     }
 }
@@ -548,7 +472,8 @@ fn a_text_breaks_where_it_gets_too_wide() {
     assert(lines("\"aaaa aaaa\"", 51, false, bare()) == [plain("aaaa"), plain("aaaa")])
     // Bold is one more for each.
     assert(lines("\{\"text\":\"aaaa aaaa\",\"bold\":true\}", 60, false, bare()).len() == 2usize)
-    assert(lines("\"§laaaa aaaa\"", 60, false, bare()) == [plain("§laaaa"), plain("§laaaa")])
+    let heavy = String("\{\"text\":\"aaaa\",\"bold\":true\}")
+    assert(lines("\"§laaaa aaaa\"", 60, false, bare()) == [heavy.copy(), heavy])
     // A word that is wider by itself, and an `i` of 2.
     assert(lines("\"aaaaa\"", 12, false, bare()) == [plain("aa"), plain("aa"), plain("a")])
     assert(lines("\"iiiiiia\"", 12, false, bare()) == [plain("iiiiii"), plain("a")])
@@ -567,28 +492,36 @@ fn a_line_keeps_its_colours() {
     ])
     // A list: the first is the others' parent.
     assert(lines("[\{\"text\":\"a\",\"color\":\"red\"\},\"b\"]", 200, false, bare()) == [String("\{\"text\":\"\",\"extra\":[\{\"text\":\"a\",\"color\":\"red\"\},\{\"text\":\"b\",\"color\":\"red\"\}]\}")])
-    // Old style codes go on after a newline, and a new colour ends them.
-    assert(lines("\"§c§lA\\nB§aC\\nD\"", 200, false, bare()) == [plain("§c§lA"), plain("§c§lB§aC"), plain("§aD")])
+    // Old style codes go on after a newline, and a new colour ends them. What isn't a code leaves all as it is, and one at the end is none.
+    let (heavy, green) = (|ch: str| "\{\"text\":\"{ch}\",\"color\":\"red\",\"bold\":true\}", |ch: str| "\{\"text\":\"{ch}\",\"color\":\"green\"\}")
+    assert(lines("\"§c§lA\\nB§aC\\nD§z§\"", 200, false, bare()) == [heavy("A"), "\{\"text\":\"\",\"extra\":[{heavy("B")},{green("C")}]\}", green("D")])
+    // One that takes all of it back leaves how the component itself looks, whose color no game knows by a name.
+    assert(lines("\{\"text\":\"§aA§rB\",\"color\":\"#123456\"\}", 200, false, bare()) == ["\{\"text\":\"\",\"extra\":[{green("A")},\{\"text\":\"B\",\"color\":\"#123456\"\}]\}"])
+}
+
+fn told(text: String, width: i32, joined: bool, layout: Layout) -> (List<String>, i32) {
+    let all = laid(text, width, joined, layout)
+    return (all.lines.map(|one| one.copy()!), all.size)
 }
 
 @test
 fn a_text_the_pack_has_fonts_for_is_written_in_them() {
     let how = |its_print: Print| Layout { print: its_print }
     // The size, a box of its own or none and a shadow are what it takes, and each line has all of it.
-    let (twice, size) = laid("\"Shop\\nOpen\"", 200, false, how(Print { size: 16 }))
+    let (twice, size) = told("\"Shop\\nOpen\"", 200, false, how(Print { size: 16 }))
     assert(size == 16 and twice.len() == 2usize and not twice.any(|one| not one.contains("refract:text_16")), "{twice}")
     // The box of the last line is a dot higher, so it is out of other letters.
     assert(twice[0] != twice[1])
-    let (free, usual) = laid("\"Shop\"", 200, false, how(Print { box: 0 }))
+    let (free, usual) = told("\"Shop\"", 200, false, how(Print { box: 0 }))
     assert(usual == USUAL and free[0].contains("\"text\":\"Shop\"") and not free[0].contains("text_"), "{free}")
     // As any name is, it stays as it was, and so it does where the client fills something in or a plugin has a font of its own.
-    assert(laid("\"Shop\"", 200, false, how(Print {})).0 == [plain("Shop")])
+    assert(told("\"Shop\"", 200, false, how(Print {})).0 == [plain("Shop")])
     for text in ["\{\"translate\":\"item.minecraft.apple\"\}", "\{\"text\":\"a\",\"font\":\"minecraft:alt\"\}"] {
-        let (same, its) = laid(String(text), 200, false, how(Print { size: 16, box: 0 }))
+        let (same, its) = told(String(text), 200, false, how(Print { size: 16, box: 0 }))
         assert(its == USUAL and not same[0].contains("refract"), "{same}")
     }
     // Letters the pack doesn't have keep their size, and get the box.
-    let (far, its) = laid("\"商店\"", 200, false, how(Print { size: 16, shaded: true, box: 0x7F0000FF }))
+    let (far, its) = told("\"商店\"", 200, false, how(Print { size: 16, shaded: true, box: 0x7F0000FF }))
     assert(its == USUAL and far[0].contains("refract:text") and not far[0].contains("text_") and not far[0].contains("shadow_") and far[0].contains("#0000FF"), "{far}")
 }
 
@@ -596,10 +529,38 @@ fn a_text_the_pack_has_fonts_for_is_written_in_them() {
 fn letters_keep_how_they_look_in_those_fonts() {
     // Codes with a § and what a component says come to the same.
     let how = Layout { print: Print { size: 12, box: 0 } }
-    let by_codes = laid("\"§cRed §lbold§r plain\"", 200, false, how).0
-    let by_parts = laid("[\"\",\{\"text\":\"Red \",\"color\":\"red\"\},\{\"text\":\"bold\",\"color\":\"#FF5555\",\"bold\":true\},\" plain\"]", 200, false, how).0
+    let by_codes = told("\"§cRed §lbold§r plain\"", 200, false, how).0
+    let by_parts = told("[\"\",\{\"text\":\"Red \",\"color\":\"red\"\},\{\"text\":\"bold\",\"color\":\"#FF5555\",\"bold\":true\},\" plain\"]", 200, false, how).0
     assert(by_codes == by_parts and by_codes[0].contains("\"color\":\"#FF5555\",\"bold\":true") and not by_codes[0].contains("§"), "{by_codes}")
     // A code goes on behind a newline, and what a font can't tell apart is in one piece.
-    let two = laid("\"§aOne\\nTwo\"", 200, false, how).0
+    let two = told("\"§aOne\\nTwo\"", 200, false, how).0
     assert(two.len() == 2usize and two[1].contains("#55FF55"), "{two}")
+}
+
+// Whether what is written of `all` is what a client that knows nothing gets.
+fn as_new(all: Written, whole: Written) -> bool {
+    for (i, one) in all.lines.enumerate() { if one != none and one != whole.lines[i] { return false } }
+    return true
+}
+
+@test
+fn only_the_lines_that_changed_are_written_anew() {
+    let how = |side: Side, size: i32| Layout { side: side, print: Print { size: size, shaded: true } }
+    let text = |points: i32, color: str| "[\"\",\{\"text\":\"Top players\\n\",\"color\":\"{color}\"\},\"Someone: {points} points\\n\",\"and more\"]"
+    let first = laid(text(17, "gold"), 200, false, how(Side.Middle, 12))
+    assert(first.lines.len() == 3usize and first.marks.len() == 3usize and not first.lines.any(|one| one == none))
+    let anew = |all: Written| all.lines.map(|one| one != none)
+    let same = laid(text(17, "gold"), 200, false, how(Side.Middle, 12), first.marks)
+    assert(anew(same) == [false, false, false] and same.marks == first.marks)
+    // Another number, as wide as the one before.
+    let number = laid(text(18, "gold"), 200, false, how(Side.Middle, 12), first.marks)
+    assert(anew(number) == [false, true, false] and as_new(number, laid(text(18, "gold"), 200, false, how(Side.Middle, 12))))
+    // Another color, and a line that makes all of it wider: the box goes farther then, and the letters begin elsewhere.
+    let color = laid(text(17, "red"), 200, false, how(Side.Middle, 12), first.marks)
+    assert(anew(color) == [true, false, false])
+    let wider = laid(text(100, "gold"), 200, false, how(Side.Middle, 12), first.marks)
+    assert(anew(wider) == [true, true, true] and as_new(wider, laid(text(100, "gold"), 200, false, how(Side.Middle, 12))))
+    // Another size and another side.
+    assert(anew(laid(text(17, "gold"), 200, false, how(Side.Middle, 16), first.marks)) == [true, true, true])
+    assert(anew(laid(text(17, "gold"), 200, false, how(Side.Left, 12), first.marks)) == [true, false, true])
 }

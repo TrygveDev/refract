@@ -1,0 +1,36 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule advance_time false",
+    "gamerule spawn_mobs false",
+    "kill @e[type=!player]",
+    "gamemode creative {player}",
+    "clear {player}",
+    "fill -4 -61 0 20 -58 10 air",
+    "fill -4 -61 0 20 -61 10 smooth_stone",
+    "setblock 0 -60 4 decorated_pot[facing=north]",
+    "setblock 4 -60 4 waxed_copper_golem_statue[facing=north]",
+    "setblock 8 -60 4 dried_ghast[facing=north]",
+    "setblock 12 -60 4 heavy_core",
+    "setblock 16 -60 4 smooth_stone"
+  ],
+  "steps": [
+    {"wait": 2500},
+    {"stand": [2.5, 1, -0.5], "look": [2.5, 0.8, 4.5]}, {"wait": 1500},
+    {"command": "summon item 0.5 -58.8 4.5 {Item:{id:\"minecraft:diamond\",count:1}}"},
+    {"command": "summon item 0.2 -59.9 3.9 {Item:{id:\"minecraft:emerald\",count:1}}"},
+    {"command": "summon item 4.5 -58.8 4.5 {Item:{id:\"minecraft:diamond\",count:1}}"},
+    {"command": "summon item 4.2 -59.9 3.9 {Item:{id:\"minecraft:emerald\",count:1}}"},
+    {"wait": 400}, {"shot": "a pot and a statue at once"}, {"wait": 3500}, {"shot": "a pot and a statue later"},
+    {"stand": [10.5, 1, -0.5], "look": [10.5, 0.8, 4.5]}, {"wait": 1500},
+    {"command": "summon item 8.5 -58.8 4.5 {Item:{id:\"minecraft:diamond\",count:1}}"},
+    {"command": "summon item 8.2 -59.9 3.9 {Item:{id:\"minecraft:emerald\",count:1}}"},
+    {"command": "summon item 12.5 -58.8 4.5 {Item:{id:\"minecraft:diamond\",count:1}}"},
+    {"command": "summon item 12.2 -59.9 3.9 {Item:{id:\"minecraft:emerald\",count:1}}"},
+    {"wait": 400}, {"shot": "a dried ghast and a heavy core at once"}, {"wait": 3500}, {"shot": "a dried ghast and a heavy core later"},
+    {"stand": [16.5, 1, -0.5], "look": [16.5, 0.8, 4.5]}, {"wait": 1500},
+    {"command": "summon item 16.5 -58.8 4.5 {Item:{id:\"minecraft:diamond\",count:1}}"},
+    {"command": "summon item 16.2 -59.9 3.87 {Item:{id:\"minecraft:emerald\",count:1}}"},
+    {"wait": 3900}, {"shot": "stone"}
+  ]
+}

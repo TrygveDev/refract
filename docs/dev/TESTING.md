@@ -1281,6 +1281,10 @@ Each time it looks at which packs they are offered, at the SHA-1 of every record
 calls Calcite dropped. Those up to 1.20.2 come to a second server too, one with a pack of its own: the first gets that alone and then, while they play, one pack with the textures in it too, the next one pack with the server's own files, the textures and the sounds in it, and one whose game can't
 fetch it the one without the sounds, and then the server's own. After the restart neither Mojang nor the server's web server is asked for any of it again. In every other test the newer sounds are off, unless the server is one nobody has set up: each version that joins costs Mojang up to 16 MB.
 
+`--discs 1.20.4,1.21.1,1.21.5 --fresh none --clients none --fetch none --no-asked` is about [the largest music discs](LEGACY_TEXTURES.md#the-largest-discs), in some seven minutes, as a game has its turn after half a minute. Bots that do with several packs what a game does (`lib/pack-game.js`)
+must be told to fetch them while they play, and to put them away before they are there. At the next visit they must be offered them with the others, and fetch nothing. Then they say no, lose the files their game had, stay through a `restart`, and come back after the server was stopped and started. Last the owner denies `data_folder`.
+With `--offline` that server has no network when it is first started, and one from its second start on. It takes Linux and a user who may use `sudo`, as on GitHub: Mojang's names lead nowhere, for that one process only. With `--velocity` all of them come through one.
+
 `--update-from <refract.calcite>` starts a server with an older Refract, waits until that one has made its packs, stops it, puts the new file in its place and starts it again. The bots must get
 their packs, and the report says how many files were kept, made and deleted. A pack that is still right must be kept as it is, none may be missing, and none that nothing uses may be left. It does so a second time with
 what the owner allowed the older version written down in `capabilities.toml`, and that time it doesn't wait for the older version's packs.
@@ -1557,7 +1561,7 @@ game fails on" when
 
 - a window gets a stack or a number for a place it lacks,
 - an entity gets a value of another kind than it keeps there, or one past its last,
-- something that isn't alive swings, picks something up or has attributes,
+- something that isn't alive swings, picks something up, gets something to wear or has attributes,
 - a boss bar or a waypoint changes that isn't there,
 - an objective is made twice, or a player leaves a team without being on it.
 
@@ -1694,7 +1698,7 @@ and honeycomb on copper, each with a torch in the other hand and without. The to
 A game can also know a block and think that it can't go where it is clicked. Then it tells the server of the click, plays nothing and leaves the arm still (`BlockItem.place` and `Minecraft.startUseItem`, 1.14.4 to 1.21.4 jars), and up to 1.12.2 it doesn't even
 tell. Pale moss is wool to 1.13 to 1.21.1, where no flower grows, so a flower on it came without a sound and without a swing. The game sends its swing right behind a click that did something, so the module waits two ticks for that and
 then has the client hear the block and move the arm. The stage `other-hand` has a flower on pale moss, and `a-flower-the-game-doubts.json` is for Mojang's own game. The plants that go down at the click with the pack are in the stage too, and Mojang's own game has
-`plants-by-hand.json`, also for where it puts down what the server doesn't allow, and `plants-a-server-refuses.json` for a place where nobody may build.
+`plants-by-hand.json` from 1.19.4 on and `spikes-and-plants-by-hand.json` from 1.16 to 1.19.3, both also for where it puts down what the server doesn't allow, and `plants-a-server-refuses.json` for a place where nobody may build.
 
 Up to 1.19.2 a sound that goes with a mob is put where the mob is, and what a mob is heard doing by a number of the server's needs the recordings (`engine/voices.calx`). The check gives every client each of the 2,049 sounds with a copper golem
 and fails unless it hears what it does for that sound at a place, with the pack and without. It has fangs snap, a sniffer dig, an armadillo peek and a totem save somebody (`tests/harness/lib/mob-voices.js`). What goes by the clock is
@@ -1971,6 +1975,58 @@ Runs 52240275665 (the village), 52240279768 (the usual evening, and the village 
 
 It holds, but not at full speed: every tick was over 50 ms, as this machine is too small for the server and 100 players together. What each player costs in Refract, 0.7 to 0.8 ms of a tick, is as in the evenings of four minutes.
 Refract translates nothing for a player on 26.4.1, so that wasn't its doing. That the slow server took a player who glided for one who floats is *suspected*, not shown.
+
+### What a profile gives
+
+The plugin is compiled after an evening of play ([BUILDING](BUILDING.md#the-profile)). *Measured* on 28 December 2026 with the files of two release builds of one commit, `main` at `c2c22126f` (run 52241986923). Each cell is a machine of its own that
+played four evenings of 20 players, without, with, with, without: Refract's milliseconds of a tick, and what a call takes of what it took.
+
+| | With the pack, among 20 newer mobs | The same on another machine | Without the pack | In a town, with the pack |
+|---|---|---|---|---|
+| Linux x64 | 8.7 to 7.1, 78 % | 19.8 to 14.7, 76 % | 6.7 to 5.3, 79 % | 10.9 to 8.9, 86 % |
+| Linux ARM64 | 7.8 to 6.0, 79 % | 16.9 to 13.0, 73 % | 13.2 to 9.3, 72 % | 12.4 to 9.5, 77 % |
+| Windows | 14.1 to 12.6, 92 % | 22.1 to 19.0, 90 % | 11.1 to 9.3, 90 % | 13.3 to 11.0, 85 % |
+
+Two evenings with the same build on one machine differed by up to 9 % a call. On all twelve, both evenings with the profile took less than both without. Without the pack, some hours and 40 pull requests before, it was 73 to 79 % on Linux x64, 74 and 75 % on ARM64, and 82 to 90 % on
+Windows (runs 52195807549, 52201305902 and 52202890258).
+
+Once more with the profiles that are kept in the repository, `3f9abbc32`, 14 players and a machine for each pair (run 52396330936), a call took with the pack and without it: 85 and 82 % on Linux x64, 74 and 75 % on ARM64, 87 and 83 % on Windows.
+
+Each version by itself on 29 December, with displays, hats and name tags in the profile (`265c803f`, run 52496287196). 8 players with the pack among 20 newer mobs, a machine for each pair. What a call took of what it takes without a profile:
+
+| | 1.8.9 | 1.12.2 | 1.16.5 | 1.19.3 | 1.21.4 | 26.3 |
+|---|---|---|---|---|---|---|
+| Linux x64 | 80 % | 80 % | 82 % | 80 % | 79 % | 86 % |
+| Windows | 80 % | 83 % | 81 % | 91 % | 93 % | 96 % |
+
+200 blocks that all turn every half second took 16 to 81 µs less of a tick for each of 10 players on Linux, and 6 to 53 less on Windows, on 1.12.2, 1.16.5, 1.19.3 and 1.21.4.
+Both builds gave the same bytes on all 51 older versions on both systems, and every sweep passed with the profiled engine.
+
+With the profiles 0.5.0 is built after, of `843b62909`, a call took 80 % on Linux x64 and 86 % on Windows: 12 players on those six versions with the pack among 20 newer mobs, on three machines for each system, which gave 77 to 87 % and 83 to 90 % (run 52516703847).
+The bytes were the same again.
+
+**A whole tick on Windows is no longer than without.** Those three machines had it 2.0 ms longer, of 39.9, so eight more played the same evening, half of them the other way round (run 52521833189). It was 0.5 ms shorter of 36.3, give or take 1.2, 0.9 shorter in the middle, give or take 1.3,
+and 2 shorter of 117 at the 99th of 100, give or take 11. It was longer on three of the eight. Refract's own part was shorter on all eight, by 0.9 ms of 6.6, give or take 0.4. Two evenings with the same build on one machine differ by 0.1 to 10 ms. Over all 25 pairs of that day it comes out even.
+
+- **The longest call of an evening is as long as before.** In 56 evenings with the profile and 56 without (runs 52241986923, 52381744424, 52385160152 and 52396330936) it took in the middle 9.1 and 9.4 ms on Linux x64, 5.2 and 8.5 on ARM64, and 31.6 and 31.4 on Windows. These have the machine's own pauses in them.
+- **The same bytes** come out for all 51 older versions, on all three systems (`same-bytes.js` with `tools/xlate` built both ways, the same run). With what the sweeps ask, 4.5 million packets, it was only done with the programs for Windows.
+- **The longest single calls get shorter.** Of the calls of `slowest.js` that take half a millisecond or more, the middle one takes 86 % of before on Linux x64, 89 % on ARM64 and 84 % on Windows, and the longest went from 6.6 to 5.5 ms, from 6.2 to 5.7 and from
+  3.9 to 3.3. A few take longer: the join of seven versions on ARM64, by 0.1 to 0.3 ms of 3, and by 0.1 ms five or six others on each system, such as the statistics on Windows.
+- **In the plugin itself** (three turns with each on one machine for each system, 1.8.9 and 1.16.5): all calls of a join take 9 to 20 % less together, those of large fills 23 to 35 % less, and those of a chest with 27 full books 14 to 26 % less. Making the packs takes as long as before on
+  Linux x64, 11 % less on ARM64 and 7 % less on Windows. The longest call stayed at 1.2 to 2.5 ms on Linux, but for one of 4.3 in a join, and at 3.5 to 4 on Windows, where it is the start of the server. None came near the limit.
+- **The long calls have to be in the profile.** After the evening alone the statistics took up to 29 % longer on Linux x64 (run 52195807549), and it saved an evening no more (101 and 102 %, run 52198775018).
+- **ARM64 needs a profile of its own.** With the one from Linux x64 a call took 82 and 84 % (run 52195807549), as the compiler can't use it for 512 functions, and some of those run all the time.
+- **Windows doesn't.** After a profile made on Windows a call took 99 % of what it does after the one from Linux x64 with the pack, and 98 % without, one machine each. The slowest calls took 82 and 83 % of what they do without a profile, and the longest 6.3 and 6.6 ms (run 52389789533).
+  That is within the noise, so Windows gains less than Linux for another reason.
+- **The server holds no more memory.** Ten pairs of evenings on machines of their own, six with 20 players and four with 8 (runs 52381744424 and 52385160152): with the profile the whole server had 5 MiB less on average, from 28 less to 28 more, of 660 to 1,030. What is Refract's of it, its heaps,
+  stacks and library, was the same within 1 MiB in each pair. With nobody there it is 73.3 and 73.4 MiB. Two evenings with the same build differ by up to 48 MiB, all in Calcite's own blocks, so one pair says nothing.
+  On Windows eight pairs with 8 players gave 3 MiB less of 663 while they play, give or take 5, and 14 less of 177 with nobody there (run 52502632712).
+- **What does stay is a block of 24 to 32 MiB** in most starts, with either build: Calcite reads the plugin's file, and a list that grows later takes that block over and keeps all of it. That is Calx's, and [a pull request there](https://github.com/ellipog/calx/pull/293) gives it back. With it a server
+  with Refract and nobody there held 44.6 MiB and not 72.2, and one with 20 players 37 and 42 less, with calls as fast as before (run 52385160152).
+- **The file is a tenth larger**, 37.2 MB and not 33.9 (`e08d14b1b`). With what came since it is 39.3 MB (`265c803f`). Memory for code is the system's to take back.
+- **An older profile loses some of it.** `e08d14b1b` after a profile of 82 commits before took 108 % of what a call takes after its own without the pack, and 110 % on two machines with the pack and newer mobs (run 52389789652, Linux x64, 14 players). 225 functions with 20.9 % of all counts no longer
+  fitted. The slowest calls took as long as after its own in the middle, on all three systems, and so they did with one of 131 commits before (run 52385344498).
+- **Two evenings give nearly the same profile**: 98.8 and 99.1 % alike on Linux x64 and ARM64, and 28 and 7 of 8,745 functions ran in only one of the two (runs 52383068207 and 52383857262).
 
 ### Players at every height
 
@@ -2428,4 +2484,4 @@ that goes for it. `pack` is for 1.8, which has two rows: `off` for who has no pa
 A sentence about blocks can name one and what it does, such as `"while": "touch candle"` (the words are in
 `tests/harness/lib/block-acts.js`). The script then stops when the tables no longer say so for just those versions.
 Who mends something changes or takes out its line in the same pull request. While the last release still has the fault, the line says so:
-"with Refract 0.4.0 ...". It goes when the next one is out.
+"with Refract 0.5.0 ...". It goes when the next one is out.

@@ -13,7 +13,7 @@ module steps.s761_762.display
 import calls.{Calls}
 import std.math
 import steps.s761_762.area.{Offset, Sort}
-import steps.s761_762.heads.{Heads}
+import steps.s761_762.heads.{Heads, LIGHTS_ALL}
 import steps.s761_762.lines.{Layout}
 import steps.s761_762.printed.{USUAL, scaled}
 import steps.s761_762.slides.{EVERY, Glide, Look, Quat, Slide, Spot, Vec3}
@@ -50,10 +50,8 @@ const DROPPED: f64 = 0.25
 
 /// A thrown item shows how it looks on the ground, and there its middle is this far up (`item/generated`). It is lit as far above its feet as a dropped one.
 const THROWN_AT: f64 = 0.125
-/// The first client whose snowballs carry an item of their own (1.14), and the first that lights a stand without a size by the brightest block it would be in
-/// (`ArmorStand.getLightProbePosition`, 1.16.3 jar, not in the 1.16.1 one, and `likeness` goes by the same). Those before take the light at its feet, which are far below what it wears and may be in the ground.
+/// The first client whose snowballs carry an item of their own (1.14).
 const HAS_THROWN: i32 = 477
-const LIGHTS_ALL: i32 = 751
 /// The first client that has a flat item upright above a head (`display.head` of `item/generated`, 1.9.4 jar).
 const HAS_UPRIGHT: i32 = 107
 /// The least light of a display's own that a client shows as all there is, which is what it can.
@@ -184,7 +182,7 @@ pub struct Shown {
     pub style: u8 = 0
     /// The item, or the one that shows the block, as 1.19.3 reads a stack. Empty for none.
     pub stack: List<u8> = []
-    /// How that is drawn on a head (`worn.WORN`), and flat if there is no saying.
+    /// How that is drawn on a head (`worn.WORN`), `m` for a model of the server's own (`heads.by_number`), and flat if there is no saying.
     pub worn: rune = 'f'
     /// The client's protocol.
     pub client: i32 = 761
@@ -223,6 +221,9 @@ pub struct Shown {
     /// How those lines stand together and in which size they are, by `printed.USUAL`.
     pub laid: Layout = Layout {}
     pub printed: i32 = USUAL
+    /// What each of those lines or of the words below was written from (`printed.mark_of`), and whether the text has changed since.
+    pub marks: List<u64> = []
+    pub behind: bool = false
     pub others: List<i32> = []
     pub dropped: i32? = none
     pub flies: bool = false
@@ -435,17 +436,18 @@ impl Shown {
     /// Whether it can be a thrown item, which has the picture of any item but not its depth.
     pub fn may_be_thrown(self) -> bool { return self.is_flat() and self.client >= HAS_THROWN }
 
-    fn is_flat(self) -> bool { return self.worn == 'f' or self.worn == 'u' }
+    // A model of the server's own may be flat or not, and goes the same ways.
+    fn is_flat(self) -> bool { return self.worn == 'f' or self.worn == 'u' or self.worn == 'm' }
 
-    // Whether a flat item can stand above a head, turned as the display is: if it doesn't face the player, and the client lights it right. On somebody the stand's feet aren't in the ground.
+    // Whether a flat item can stand above a head, or such a model on it, turned as the display is: if it doesn't face the player, and the client lights it right. On somebody the stand's feet aren't in the ground.
     fn is_upright(self) -> bool {
-        if self.kind != Kind.Item or self.worn != 'u' or not (self.billboard == FIXED or self.billboard == HORIZONTAL) { return false }
+        if self.kind != Kind.Item or not (self.worn == 'u' or self.worn == 'm') or not (self.billboard == FIXED or self.billboard == HORIZONTAL) { return false }
         return self.client >= LIGHTS_ALL or ((self.bright or self.vehicle != none) and self.client >= HAS_UPRIGHT)
     }
 
     // How big the thing is at a scale of 1.
     fn unit(self) -> f64 {
-        let context = if self.context > IN_FRAME { 1.0 } else if self.is_flat() { FLAT_CONTEXTS[usize(self.context)] } else { CONTEXTS[usize(self.context)] }
+        let context = if self.context > IN_FRAME or self.worn == 'm' { 1.0 } else if self.is_flat() { FLAT_CONTEXTS[usize(self.context)] } else { CONTEXTS[usize(self.context)] }
         return if self.worn == 'h' { context / 2.0 } else { context }
     }
 
@@ -482,7 +484,7 @@ impl Shown {
     }
 
     // The middle of what is shown, on the display.
-    fn middle(self) -> Vec3 { return if self.kind == Kind.Block { self.transformed((0.5, 0.5, 0.5)) } else if self.worn == 'u' { self.picture() } else { self.translation } }
+    fn middle(self) -> Vec3 { return if self.kind == Kind.Block { self.transformed((0.5, 0.5, 0.5)) } else if self.worn == 'u' or self.worn == 'm' { self.picture() } else { self.translation } }
 
     /// How far above the display's place the feet go of what shows it as `form` says.
     pub fn feet(self, form: Form) -> f64 {
@@ -490,8 +492,9 @@ impl Shown {
         return self.moved(self.middle()).1 - self.at.1 - (if form == Form.Thrown { THROWN_AT } else { DROPPED_AT })
     }
 
-    // The middle of a flat item, which some of its models have elsewhere.
+    // The middle of a flat item, which some of its models have elsewhere. A model of the server's own that a head wears is taken to be in the middle.
     fn picture(self) -> Vec3 {
+        if self.worn == 'm' and self.is_upright() { return self.translation }
         return self.transformed(match self.context {
             IN_HEAD => (0.0, 0.8125, 0.4375),
             ON_GROUND => (0.0, 0.125, 0.0),
@@ -507,7 +510,7 @@ impl Shown {
             Kind.Block => self.transformed((0.5, 0.5, 0.5)),
             _ => match self.worn {
                 'h' => self.transformed((0.0, -0.25, 0.0)),
-                'u' => self.picture(),
+                'u' | 'm' => self.picture(),
                 _ => self.translation,
             },
         }
@@ -862,6 +865,35 @@ fn a_flat_item_stands_above_a_head_turned_as_the_display_is() {
     assert(near(item.wearer(false).1, (0.0, 0.0, 0.0)))
     item.context = 7
     assert(item.form() == Form.Worn(true) and near(item.wearer(true).0, (10.0, 65.125 - 0.53046875 - 0.72575, 20.0 + 0.19140625)), "{item.wearer(true).0}")
+}
+
+@test
+fn a_model_of_the_servers_own_has_its_middle_where_a_blocks_is() {
+    var item = example(Kind.Item)
+    item.stack = [1]
+    item.worn = 'm'
+    item.translation = (0.0, 1.0, 0.0)
+    // It isn't turned, and as large in a frame, on the ground and on a head as anywhere else, as nothing in the item says how large it is there.
+    for context in [0, 5, 7, 8] {
+        item.context = u8.wrap(context)
+        assert(item.form() == Form.Worn(false), "{context}")
+        let (at, turned) = item.wearer(false)
+        assert(near(at, (10.0, 65.0 - 0.25 - 1.4385, 20.0)) and near(turned, (0.0, 0.0, 0.0)), "{context}: {at} {turned}")
+    }
+    item.context = 0
+    item.yaw = 64
+    let (west, quarter) = item.wearer(false)
+    assert(near(west, (10.0, 63.3115, 20.0)) and near(quarter, (0.0, 90.0, 0.0)), "{west} {quarter}")
+    item.scale = (0.5, 0.5, 0.5)
+    assert(item.form() == Form.Worn(true) and near(item.wearer(true).0, (10.0, 65.0 - 0.175 - 0.72575, 20.0)))
+    // One that faces the player is thrown like any other item, and so is each on a client that would light a stand in the ground wrong.
+    item.billboard = 3
+    assert(item.form() == Form.Thrown)
+    item.billboard = FIXED
+    item.client = 736
+    assert(item.form() == Form.Thrown)
+    item.lit_by(15 << 4)
+    assert(item.form() == Form.Worn(true))
 }
 
 @test

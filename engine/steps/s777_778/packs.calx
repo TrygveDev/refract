@@ -22,7 +22,7 @@
 ///
 /// - Up to 1.20.2 the plugin makes one pack out of the other one and Refract's (`textures.joined`), and that
 ///   goes out in the other's offer: the same question, and one answer, which is the server's. The first
-///   player of a version gets the other one alone, as that is when the plugin hears of it, and the joined one in its place some seconds later, in
+///   player of a version gets the other one alone, as that is when the plugin hears of it, and from 1.14 on the joined one in its place some seconds later, in
 ///   the world and without a question (`change_over`). One whose game can't fetch the joined one keeps the other alone. The server never hears of that. Once there is one with the newer sounds in it too, that goes out, and
 ///   the one without them to a client that couldn't fetch it.
 /// - From 1.20.3 on Refract's goes out right before the first of them, or is there already, and lies beneath. It holds block states of the
@@ -35,10 +35,25 @@
 ///
 /// A pack nobody can read may change anything. After one of those Refract takes its look back.
 ///
+/// Up to 1.13.2 a game that has a server's pack on gets no other one while its player is in the world (`TAKES_ONE`). It takes the old one off first, and one that begins a sound in that moment
+/// can stand still for good. On 1.12.2 the click on "Yes" is such a sound (runs 52499824123 and 52499823969). 1.8 to 1.13.2 have the same sound library, and
+/// 1.14 has another. So who gets the server's own alone has it until they leave, and so has one whose server restarts in place with another Refract (`keeps_another`). The next join has the right one.
+/// What the server itself sends goes to them as ever.
+///
 /// The newer sounds go out in the same offer (`textures.sounds`), if the host has them by then: up to 1.20.2 in one pack with
 /// the textures, from 1.20.3 on in a second one right behind, which the game asks about and loads together with the
 /// first. A client that holds one pack and couldn't fetch it is offered it once more if it knew soon (`SOON`), and then the textures alone, which are a small part
 /// of it. The client is only told to play newer sounds once it says it has them (`Ctx.sounding`).
+///
+/// From 1.20.3 to 1.21.5 the largest music discs come in a third pack, and nobody waits for it. A game fetches a pack while its player goes on playing, and starts to use it,
+/// with the loading screen in front, only when it has all it was offered. If one is taken back by then the game still ends the download and keeps the file, but starts nothing. So
+/// once a client has loaded what it was offered, the host hears that it would take that pack (`Ctx.want_discs`). At a quiet moment the host has it offered
+/// (`fetch_discs`), and it is taken back as soon as the client says that it has begun. From the next visit on (`Settings.discs`) it goes out in front of the others, comes from the client's
+/// own files, and is loaded with them.
+///
+/// A client may have lost it since, as a game keeps the last 20 packs of all servers. So that nobody waits then either, the address it is offered with leads nowhere: the client says at once that
+/// it couldn't fetch it, and gives up the others that came along, as games do. Those it is offered once more, as after any download that failed (see below), or at once while it isn't in the
+/// world yet (`anew`). Most of them come from its own files, and the server hears nothing of that.
 ///
 /// A client that couldn't fetch the textures is offered them once more, as a line can break off. The player isn't asked again, as they said yes.
 /// From 1.20.3 on the game now and then drops a download by itself: the thread that fetches goes through the game's notices while another one
@@ -81,10 +96,11 @@ import steps.s777_778.laid.{DISPLAYS}
 import steps.s777_778.marks.{HOLDS}
 import steps.s777_778.invite
 import steps.s777_778.items.{Tools}
-import steps.s777_778.looks.{ItemLooks, Other, Phase}
+import steps.s777_778.looks.{ItemLooks, Other, Phase, Songs}
 import steps.s777_778.store.{Store}
 import textures.joined.{Joined, mark_of}
 import textures.looks.{How, MODEL_BASE, looks_for, pack_at, pack_for, states_for}
+import textures.sounds.{Discs, has_discs}
 import textures.theirs.{CHANNEL, Hidden, hear}
 import types.pictures
 import types.rules.{Redrawn}
@@ -98,6 +114,9 @@ pub const SEVERAL_PACKS: i32 = 765
 /// 1.8 to 1.8.9.
 const V1_8: i32 = 47
 
+/// The last protocol whose client isn't offered another pack in the world while it has one on: 1.13.2.
+const TAKES_ONE: i32 = 404
+
 /// The channel of the host's answer to `Ctx.await_pack`.
 pub const READY: str = "refract:pack"
 
@@ -107,6 +126,9 @@ pub const JOINED: str = "refract:joined"
 pub const SHEETS: str = "refract:sheets"
 /// The channel on which the host's part for blocks says that it is done with a question. The host's part for the connection takes it, but for one that comes too late.
 pub const HEARD: str = "refract:heard"
+
+/// The channel on which the host says that the client is to fetch the largest music discs now.
+pub const DISCS: str = "refract:discs"
 
 /// The channel on which the host says that it can't send light by itself (`Ctx.resend_light`).
 pub const UNLIT: str = "refract:unlit"
@@ -128,7 +150,7 @@ pub const PAUSE: i32 = 7
 /// as the one without them, and the player waits for it. Who waited longer has a line on which it would take as long again, and may break off again.
 pub const SOON: i64 = 200
 
-/// How often a client from 1.20.3 on is offered once more what it lacks. The textures and the sounds may each fail twice, and never together.
+/// How often a client from 1.20.3 on is offered once more what it lacks. The discs may be gone, and the textures and the sounds may each fail twice, and never together.
 const ROUNDS: i32 = 4
 
 /// Refract's pack, in the packets that name it.
@@ -170,6 +192,11 @@ pub fn joined(ctx: mut Ctx<Store>) {
     if ctx.store.look.pause > 0 { ctx.store.look.pause = PAUSE }
     match ctx.store.look.phase {
         Phase.Off => {
+            if ctx.store.look.others.is_empty() and keeps_another(ctx) {
+                // As after a no: nothing comes before the next join.
+                ctx.store.look.refused = true
+                return
+            }
             if waits(ctx) {
                 ctx.store.look.phase = Phase.Waiting
                 ctx.store.look.asked = false
@@ -198,7 +225,8 @@ pub fn joined(ctx: mut Ctx<Store>) {
 
 // Has the world come as it can stay should the client get the pack while the player is in it.
 fn foresee(ctx: mut Ctx<Store>) {
-    let comes = ctx.store.look.phase != Phase.Off or ctx.store.look.late or ctx.store.look.invited or ctx.store.look.others.any(|other| other.waits)
+    let joins = ctx.words.client > TAKES_ONE and ctx.store.look.others.any(|other| other.waits)
+    let comes = ctx.store.look.phase != Phase.Off or ctx.store.look.late or ctx.store.look.invited or joins
     if not comes { return }
     ctx.store.look.keep(mut ctx.store.down.maps.ids.maps.value.states, states_for(ctx.words.client))
 }
@@ -238,6 +266,29 @@ fn address(ctx: Ctx<Store>) -> String {
     return if at.is_empty() { ctx.pack_url() } else { at }
 }
 
+// The packs that a client which can't change them in the world has from before a restart.
+fn on_since(ctx: Ctx<Store>) -> List<Joined> {
+    return if ctx.words.client <= TAKES_ONE { ctx.had() } else { [] }
+}
+
+// Whether it has one on that isn't Refract's of today, and so keeps that until it leaves.
+fn keeps_another(ctx: Ctx<Store>) -> bool {
+    let on = on_since(ctx)
+    if on.is_empty() { return false }
+    var today = List<String>()
+    let url = address(ctx)
+    if not url.is_empty() {
+        if let pack = pack_at(ctx.words.client, url) { today.push(pack.sha1) }
+    } else {
+        // It isn't served yet, and the host says later which of the two it is.
+        for clouds in [false, true] {
+            if let pack = pack_for(ctx.words.client, clouds) { today.push(pack.sha1) }
+        }
+    }
+    if let served = ctx.sound_pack() { today.push(served.sha1) }
+    return not on.any(|one| today.contains(one.sha1))
+}
+
 // Whether this client is told about its pack in the chat, and not offered it.
 fn invites(ctx: Ctx<Store>) -> bool {
     return chats(ctx) and is_there(ctx)
@@ -274,6 +325,15 @@ pub fn sheets_answer(sheets: List<List<u8>>) -> List<u8> {
     var w = Writer.new()
     w.string(String(SHEETS), MAX_STRING)
     w.raw(sheets_message(sheets))
+    return w.into_bytes()
+}
+
+/// What the host sends for `Output.discs`, once the client is to fetch them.
+pub fn discs_message(discs: Discs) -> List<u8> {
+    var w = Writer.new()
+    w.string(String(DISCS), MAX_STRING)
+    w.uuid(discs.id)
+    for part in [discs.url.copy(), discs.sha1.copy()] { w.string(part, MAX_STRING) }
     return w.into_bytes()
 }
 
@@ -323,6 +383,11 @@ fn arrived(ctx: mut Ctx<Store>) ! Error {
         return
     }
     ctx.store.look.at = url
+    if keeps_another(ctx) {
+        ctx.store.look.refused = true
+        finish(mut ctx, false)
+        return
+    }
     let invited = invites(ctx)
     ctx.store.look.invited = invited
     if invited {
@@ -352,12 +417,24 @@ fn offer(ctx: mut Ctx<Store>) {
     ctx.store.look.pause = 0
     ctx.store.look.resounded = false
     let several = ctx.words.client >= SEVERAL_PACKS
-    if several or ctx.sound_pack() == none { offer_textures(mut ctx) }
-    ctx.store.look.sounds = offer_sounds(mut ctx) and not several
+    if several and ctx.store.look.songs == Songs.Unsaid { offer_discs(mut ctx) }
+    // One that has the textures on from before a restart keeps them, and gets the sounds when it joins again.
+    let on = on_since(ctx)
+    let silent = not on.is_empty() and not on.any(|one| if let served = ctx.sound_pack() { served.sha1 == one.sha1 } else { false })
+    if several or silent or ctx.sound_pack() == none { offer_textures(mut ctx) }
+    ctx.store.look.sounds = not silent and offer_sounds(mut ctx) and not several
     ctx.store.look.phase = Phase.Offered
     if ctx.store.look.invited {
         ctx.remember(String(TRYING))
     }
+}
+
+// Offers the pack with the largest music discs to a client that should have it from a visit before.
+fn offer_discs(ctx: mut Ctx<Store>) {
+    let discs = ctx.disc_pack() else return
+    push(mut ctx, discs.id, discs.url, discs.sha1)
+    ctx.store.look.songs = Songs.Offered
+    ctx.store.look.discs = some(discs.id)
 }
 
 // Offers the pack with the newer sounds, if there is one: up to 1.20.2 the textures are in it too.
@@ -404,6 +481,8 @@ fn offer_again(ctx: mut Ctx<Store>) {
     ctx.store.look.rounds += 1
     // Refract may have taken its look back meanwhile.
     let textures = all.contains(PACK) and ctx.store.look.phase == Phase.Offered
+    let discs = if let id = ctx.store.look.discs { all.contains(id) } else { false }
+    if discs { offer_discs(mut ctx) }
     if textures { offer_textures(mut ctx) }
     if all.contains(SOUNDS) { _ = offer_sounds(mut ctx) }
     // The server's own lie on top of the textures, and the client may have given up those too.
@@ -663,7 +742,65 @@ fn beside(ctx: mut Ctx<Store>, other: own Other) {
 // Whether the client has the recordings of the newer sounds from now on.
 fn sounding(ctx: mut Ctx<Store>, on: bool) {
     ctx.store.sounding = on
-    ctx.sounding(on)
+    let discs = ctx.store.discs
+    ctx.sounding(on, discs)
+}
+
+// The client has all it was offered, so it could fetch the largest music discs too, if there are any for it and it hasn't loaded them.
+fn want_discs(ctx: mut Ctx<Store>) {
+    if not has_discs(ctx.words.client) or not ctx.flag("newer_sounds") { return }
+    let lost = match ctx.store.look.songs {
+        Songs.Unsaid => false,
+        Songs.Gone | Songs.Lost => true,
+        _ => return,
+    }
+    ctx.store.look.songs = Songs.Wanted
+    ctx.want_discs(lost)
+}
+
+// The host's word that the client is to fetch them now.
+fn fetch_discs(ctx: mut Ctx<Store>) ! Error {
+    let (id, url, sha1) = (try ctx.r.uuid(), try ctx.r.string(MAX_STRING), try ctx.r.string(40))
+    if ctx.store.look.songs != Songs.Wanted { return }
+    push(mut ctx, id, url, sha1)
+    ctx.store.look.songs = Songs.Fetched
+    ctx.store.look.discs = some(id)
+}
+
+// The client's answer about the pack with the largest music discs.
+fn about_discs(ctx: mut Ctx<Store>, id: Uuid, action: i32) {
+    if ctx.store.look.songs == Songs.Fetched {
+        if action != ACCEPTED { return }
+        // It has begun, and ends what it has begun. Were it to have the pack still by then, it would load all it has anew.
+        var w = Writer.new()
+        w.present(true)
+        w.uuid(id)
+        ctx.to_client("remove_resource_pack", w)
+    } else if action == FAILED {
+        ctx.store.look.songs = Songs.Gone
+    } else if action == DISCARDED {
+        // It has it, and gave it up because it couldn't fetch another.
+        ctx.store.look.given_up.push(id)
+    } else if action == LOADED {
+        ctx.store.discs = true
+        let sounds = ctx.store.sounding
+        ctx.sounding(sounds, true)
+    }
+}
+
+// The client has given up the pack `id` on its way in, because it lost the one with the discs. There the server may wait for its own, and the host can't come back, so
+// it is offered it anew at once, and not after `PAUSE`. False says that this isn't one to offer.
+fn anew(ctx: mut Ctx<Store>, id: Uuid) -> bool {
+    if id == SOUNDS { return offer_sounds(mut ctx) }
+    if id == PACK {
+        // Refract may have taken its look back meanwhile.
+        if ctx.store.look.phase != Phase.Offered { return false }
+        offer_textures(mut ctx)
+        return true
+    }
+    let at = ctx.store.look.others.position(|other| other.id == id) else return false
+    push_other(mut ctx, at)
+    return true
 }
 
 // The client will have the one at `url` in the place of what it has. Offers it the pack made of that one and Refract's, and is false if there
@@ -684,7 +821,27 @@ fn instead(ctx: mut Ctx<Store>, id: Uuid, url: String) -> bool ! Error {
         finish(mut ctx, false)
         return false
     }
-    let made = ctx.joined_pack(url, sha1) else {
+    let on = on_since(ctx)
+    var found = ctx.joined_pack(url, sha1)
+    if not sha1.is_empty() and on.any(|one| one.sha1 == sha1 or one.of == sha1) {
+        // It has that one on, alone or in one with Refract's, and keeps it.
+        found = none
+        for sounds in [false, true] {
+            if let made = ctx.joined_pack(url, sha1, sounds: sounds) {
+                if on.any(|one| one.sha1 == made.sha1) { found = some(made) }
+            }
+        }
+        if found == none and not on.any(|one| one.sha1 == sha1) {
+            // With one of another build, so the server hears what it would of its own, and the game nothing.
+            ctx.store.look.others[0].waits = true
+            ctx.store.look.others[0].loaded = true
+            finish(mut ctx, false)
+            vouch(mut ctx, id)
+            wonder(mut ctx, false)
+            return true
+        }
+    }
+    let made = found else {
         ctx.store.look.others[0].waits = true
         finish(mut ctx, false)
         wonder(mut ctx, false)
@@ -713,8 +870,10 @@ fn made_since(ctx: mut Ctx<Store>) ! Error {
 }
 
 // Offers a client that has the other one alone the pack of both, if there is one by now. The player isn't asked about it, as they said yes to the
-// other one, and the server knows since then that they have its pack. One who hasn't answered yet, or is still fetching it, gets it after that.
+// other one, and the server knows since then that they have its pack. One who hasn't answered yet, or is still fetching it, gets it after that. Up to
+// 1.13.2 the next join has it (`TAKES_ONE`).
 fn change_over(ctx: mut Ctx<Store>, since: Joined?) {
+    if ctx.words.client <= TAKES_ONE { return }
     let at = ctx.store.look.others.position(|other| other.waits and other.loaded) else return
     let other = ctx.store.look.others[at].copy()
     var found = ctx.joined_pack(other.url, other.sha1)
@@ -816,6 +975,8 @@ impl Handler<Store> for Told {
         } else if channel == SHEETS {
             let sheets = ctx.r.rest()
             ctx.sheets(sheets)
+        } else if channel == DISCS {
+            try fetch_discs(mut ctx)
         } else if channel == LENT {
             ctx.store.coats.lend(usize.wrap(try ctx.r.varint()))
         } else if channel == HOLDS {
@@ -881,13 +1042,20 @@ pub struct Answer {}
 impl Handler<Store> for Answer {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let id = try ctx.r.uuid()
+        let action = try ctx.r.varint()
+        if ctx.store.look.discs == some(id) {
+            about_discs(mut ctx, id, action)
+            return
+        }
+        if ctx.store.look.songs == Songs.Gone {
+            if action == DISCARDED and ctx.state != State.Play and anew(mut ctx, id) { return }
+            if action == ACCEPTED { ctx.store.look.songs = Songs.Lost }
+        }
         if id == SOUNDS {
-            let action = try ctx.r.varint()
             if action == ACCEPTED { ctx.store.look.since = ctx.now() }
             if action != ACCEPTED and action != DOWNLOADED and not comes_again(mut ctx, id, action) { sounding(mut ctx, action == LOADED) }
             return
         }
-        let action = try ctx.r.varint()
         if id != PACK {
             if let at = ctx.store.look.others.position(|other| other.id == id and other.both) {
                 try joined_answer(mut ctx, id, at, action)
@@ -952,7 +1120,10 @@ impl Handler<Store> for Answer {
             }
         }
         ctx.store.look.refused = action == DECLINED
-        if action == LOADED { took_it(mut ctx) } else { finish(mut ctx, false) }
+        if action == LOADED {
+            took_it(mut ctx)
+            want_discs(mut ctx)
+        } else { finish(mut ctx, false) }
         if ctx.store.look.invited {
             settle(mut ctx, action)
         }

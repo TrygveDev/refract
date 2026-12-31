@@ -11,6 +11,7 @@ See [how to run the check](dev/TESTING.md#every-sound) and [how Refract picks a 
 - **The same recordings** includes sounds your game knows by another name. If it has the recording but no number for it, Refract plays it by name.
 - **From the pack** counts recordings you hear from your second visit if you accept [the resource pack](../plugin/README.md#newer-sounds).
   The server gets the recordings from Mojang. The last column shows how much you download once.
+  On 1.20.3 to 1.21.5, the largest music discs have their own pack. Your game downloads it while you play, and you hear them from your next visit.
 - **Stand-in** means you hear the closest suitable sound at about the same volume. We measured the volume in Mojang's recordings.
 - **Nothing** means there is no suitable sound. Without the pack, you also hear a stand-in or silence for the sounds in **From the pack**.
 
@@ -32,12 +33,12 @@ See [how to run the check](dev/TESTING.md#every-sound) and [how Refract picks a 
 | 1.19.4 | 1499 | 543 | 7 | 0 | 7.7 MB |
 | 1.20 to 1.20.1 | 1500 | 543 | 6 | 0 | 7.7 MB |
 | 1.20.2 | 1515 | 528 | 6 | 0 | 7.6 MB |
-| 1.20.3 to 1.20.4 | 1590 | 453 | 6 | 0 | 6.8 MB |
-| 1.20.5 to 1.20.6 | 1623 | 421 | 5 | 0 | 7.7 MB |
-| 1.21 to 1.21.1 | 1633 | 413 | 3 | 0 | 7.0 MB |
-| 1.21.2 to 1.21.3 | 1653 | 393 | 3 | 0 | 6.7 MB |
-| 1.21.4 | 1669 | 377 | 3 | 0 | 6.4 MB |
-| 1.21.5 | 1725 | 322 | 2 | 0 | 7.2 MB |
+| 1.20.3 to 1.20.4 | 1590 | 459 | 0 | 0 | 6.8 MB, and 11.2 MB while you play |
+| 1.20.5 to 1.20.6 | 1623 | 426 | 0 | 0 | 7.7 MB, and 9.8 MB while you play |
+| 1.21 to 1.21.1 | 1633 | 416 | 0 | 0 | 7.0 MB, and 5.2 MB while you play |
+| 1.21.2 to 1.21.3 | 1653 | 396 | 0 | 0 | 6.7 MB, and 5.2 MB while you play |
+| 1.21.4 | 1669 | 380 | 0 | 0 | 6.4 MB, and 5.2 MB while you play |
+| 1.21.5 | 1725 | 324 | 0 | 0 | 7.2 MB, and 3.6 MB while you play |
 | 1.21.6 to 1.21.8 | 1754 | 295 | 0 | 0 | 7.2 MB |
 | 1.21.9 to 1.21.10 | 1791 | 258 | 0 | 0 | 6.7 MB |
 | 1.21.11 | 1854 | 195 | 0 | 0 | 5.7 MB |

@@ -86,6 +86,7 @@ async function translating (backend, { port, dir, feet }) {
     modern: true,
     lines: backend.proc.lines,
     command: backend.command,
+    pid: backend.proc.child.pid,
     crashes: () => crashReports(dir),
     /** How long Refract's calls took, once the server has stopped. */
     profile: () => backend.profile,

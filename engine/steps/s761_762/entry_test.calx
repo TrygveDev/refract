@@ -618,6 +618,14 @@ fn an_item_display_is_worn_and_one_that_faces_the_player_is_a_snowball() {
     assert(none_left.contains(moved_to(8, 70.0)) and none_left.contains(cb("entity_destroy", "01{varint(FURTHER + 3)}")), "{none_left}")
     _ = down(mut t, "entity_metadata", data_of(8, "160701{varint(760)}0100"))
     assert(down(mut t, "entity_destroy", String("0108")) == [cb("entity_destroy", "0208{varint(FURTHER + 4)}")])
+    // A model of the server's own, by the number 1001, is on the head and not above it: its middle is a quarter of a block over the joint, and nothing is turned.
+    _ = down(mut t, "spawn_entity", spawned(8, same, "37", 70.0))
+    let number = "0a000003000f437573746f6d4d6f64656c44617461000003e900"
+    let chair = down(mut t, "entity_metadata", data_of(8, "160701{varint(760)}01{number}"))
+    var unturned = again(10.0, 70.0 - 0.25 - 1.4385, 5.0)
+    unturned.extend([posture(8, "10", 0.0, 0.0, 0.0), cb("entity_equipment", "080501{varint(739)}01{number}")])
+    assert(chair == unturned, "{chair}")
+    _ = down(mut t, "entity_destroy", String("0108"))
     // A mob's head is worn (1055, 1031 in 1.19.3).
     _ = down(mut t, "spawn_entity", spawned(8, same, "37", 70.0))
     let head = down(mut t, "entity_metadata", data_of(8, "160701{varint(1055)}0100"))

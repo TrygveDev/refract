@@ -46,11 +46,13 @@ const CLICKS = [
   { item: 'dandelion', on: 'pale_moss_block', above: 'dandelion', doubts: [393, 767] },
   // No game up to 26.2 knows this one as a block. With the pack it goes as one from 1.19.3 on.
   { item: 'shelf_mushroom', on: 'stone', side: WEST, above: 'shelf_mushroom' },
-  // With the pack these are older blocks from 1.19.4 to 1.21.4, and go down at the click where those may stand. A cactus takes only sand.
+  // With the pack these are older blocks from 1.16 to 1.21.4, and go down at the click where those may stand. A cactus takes only sand, and what is a twisting vine up to 1.19.3 any floor.
   { item: 'cactus_flower', on: 'sand', above: 'cactus_flower' },
   { item: 'tall_dry_grass', on: 'sand', above: 'tall_dry_grass' },
   { item: 'short_dry_grass', on: 'dirt', above: 'short_dry_grass', doubts: [762, 769], as: 'cactus' },
   { item: 'firefly_bush', on: 'grass_block', above: 'firefly_bush' },
+  { item: 'sulfur_spike', on: 'stone', above: 'sulfur_spike' },
+  { item: 'icicle', on: 'stone', above: 'icicle' },
   { item: 'copper_axe', on: 'oak_log', becomes: 'stripped_oak_log' },
   { item: 'copper_shovel', on: 'grass_block', becomes: 'dirt_path' },
   { item: 'bone_meal', on: 'grass_block', becomes: 'grass_block' },

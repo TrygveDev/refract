@@ -93,8 +93,9 @@ fn held_up() -> Writer {
     return w
 }
 
-// The block state `item` says it puts down where it goes as `shown`, or as any of AT_THE_CLICK if that is none.
-fn put_down(item: i32, shown: i32?) -> Writer? {
+// The block state `item` says it puts down where it goes as `shown`, or those of all it can go as if that is none.
+fn put_down(item: i32, shown: i32?) -> List<Writer> {
+    var out = List<Writer>()
     for (one, as_item, said) in AT_THE_CLICK {
         if one != item or (shown ?? as_item) != as_item { continue }
         let parts = said.split(",")
@@ -103,9 +104,9 @@ fn put_down(item: i32, shown: i32?) -> Writer? {
         for part in parts {
             for word in part.split("=") { w.string(word, MAX_STRING) }
         }
-        return some(w)
+        out.push(w)
     }
-    return none
+    return out
 }
 
 /// How deeply stacks may nest inside stacks. Vanilla sets no limit of its own; this one keeps a
@@ -145,10 +146,13 @@ const CONTAINER: i32 = 78
 /// puts it down by itself then, and the pack draws the newer block on that state, so it is there at the click (`BlockItem.place`, `BlockItem.updateBlockStateFromTag`, 1.19.3 to 26.2 jars).
 ///
 /// A shelf mushroom goes as an iron trapdoor from 1.19.3 on. The game sets it facing away from the wall like the real one. It has to be open, with a signal nobody gave it, or a closed trapdoor would be seen until
-/// the server has answered. From 1.19.4 on a cactus flower and dry grass go as a cactus, a firefly bush as an acacia sapling and pale hanging moss as a weeping vine.
-const AT_THE_CLICK: [(i32, i32, str); 6] = [
+/// the server has answered. A plant and a spike go as a cactus, a sapling, a propagule or a vine of the Nether, from 1.16 on (`CLICKS` in clicks.js).
+const AT_THE_CLICK: [(i32, i32, str); 16] = [
     (331, 933, "half=top,open=true,powered=true,waterlogged=false"),
     (430, 429, "age=15"), (258, 429, "age=14"), (259, 429, "age=13"), (257, 93, "stage=1"), (347, 337, "age=25"),
+    (257, 97, "age=3,hanging=false,stage=1,waterlogged=false"), (257, 338, "age=25"), (258, 338, "age=24"), (259, 338, "age=23"), (430, 338, "age=22"),
+    (1599, 338, "age=21"), (1600, 338, "age=20"), (1598, 338, "age=19"),
+    (328, 337, "age=24"), (349, 337, "age=23"),
 ]
 // What a stack is called by: custom_name, item_name, potion_contents, written_book_content, lodestone_tracker,
 // profile and base_color.
@@ -467,7 +471,7 @@ impl Items {
                 if self.client >= HIDES_DYE_FROM { _ = try patch.leave_out(try self.dye()) }
             }
             if let (shown, name, rarity) = self.goes_as(there, bare) {
-                if let state = put_down(item, some(shown)) { _ = patch.give(BLOCK_STATE_778, (try self.maps.component(BLOCK_STATE_778)) ?? BLOCK_STATE_778, state) }
+                for state in put_down(item, some(shown)) { _ = patch.give(BLOCK_STATE_778, (try self.maps.component(BLOCK_STATE_778)) ?? BLOCK_STATE_778, state) }
                 try patch.stand_for(self.maps.ids, item, name, rarity, named, kinds)
                 return try self.maps.item(shown)
             }
@@ -495,7 +499,7 @@ impl Items {
             patch.take_back(TOOLTIP_DISPLAY, Writer.on([1, 0, 1, u8.wrap(DYED_COLOR_778)]))
         }
         if is_spear(back) { patch.take_back(CONSUMABLE_778, held_up()) }
-        if let state = put_down(back, none) { patch.take_back(BLOCK_STATE_778, state) }
+        for state in put_down(back, none) { patch.take_back(BLOCK_STATE_778, state) }
         if let looks = self.looks {
             // One that a creative player took out of a frame by a click has the look it had there, and one from their hand may have that of a charge or a ride.
             for look in [back, looks.there(back, LYING), looks.there(back, OWN), looks.there(back, GUARD)] {

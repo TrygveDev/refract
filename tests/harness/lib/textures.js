@@ -14,7 +14,7 @@ import { repoRoot } from './paths.js'
 import { withFiles } from './plugin-pack.js'
 import { portsFor } from './ports.js'
 import { onCleanup } from './proc.js'
-import { COPIED, JOINED, SOUNDS_MADE, besideOwn, looksIntoOwn, needsCopy, ownFiles, ownPack, packFaults, packFor, serveOwn } from './real-client/packs.js'
+import { COPIED, JOINED, SOUNDS_MADE, TAKES_ONE, besideOwn, looksIntoOwn, needsCopy, ownFiles, ownPack, packFaults, packFor, serveOwn } from './real-client/packs.js'
 import { faultLines, overBudget } from './survival/diagnostics.js'
 import { MineflayerDriver } from './survival/driver-mineflayer.js'
 import { ModernDriver } from './survival/driver-modern.js'
@@ -303,6 +303,8 @@ async function handItems (client, server, report) {
   client.dropHeld(false)
   await client.select(0)
   await see('once one is thrown away', [[36, true], [37, false]])
+  // Two seconds later another bot could pick it up, who counts its own.
+  await server.ask('kill @e[type=item]')
   const left = client.bot.inventory.slots[37]?.count
   await client.click(36)
   await sleep(120)
@@ -1129,6 +1131,8 @@ export async function runTextures ({ protocol, task, plugin, packPlugin, calcite
     }
     await withOwn('unread', nowhere, false)
   }
+  // Whether the first player beside another pack gets the one of both in the world.
+  const changes = protocol > TAKES_ONE
   const joined = protocol < 765 ? await withJoined() : 0
   const beside = packPlugin ? await withPlugin() : 0
   // The usual look, each answer, and a server with a pack of its own, which is there a second time where Refract looks into it.
@@ -1149,7 +1153,7 @@ export async function runTextures ({ protocol, task, plugin, packPlugin, calcite
 
   // A plugin's files, which Calcite makes a pack of. A game that holds several packs gets it on top of Refract's, up to 1.21.8 as a copy it can
   // read, which the second player is the first to get. One that holds only one gets it
-  // alone at first, one of both in its place as soon as that is made, and from the second player on that at once. Returns how many players that takes.
+  // alone at first, from 1.14 on one of both in its place as soon as that is made, and from the second player on that at once. Returns how many players that takes.
   async function withPlugin () {
     const { items, blocks, plain } = inCommon()
     const bundle = withFiles(packPlugin, ownFiles(gameVersionOf(protocol), { items, blocks }), path.join(logDir, 'pack.calcite'))
@@ -1197,13 +1201,13 @@ export async function runTextures ({ protocol, task, plugin, packPlugin, calcite
       }
       const visits = await withServer('plugin', options, async (go, backend) => {
         // The address of the plugin's is the first there is.
-        const first = await go('yes', 1, url => { at ||= url; return url === at }, true)
+        const first = await go(changes ? 'yes' : null, 1, url => { at ||= url; return url === at }, changes)
         if (!await until(() => backend.proc.lines.some(l => JOINED.test(l)), 30000)) first.report.problems.push('no pack of both was made')
         const all = [first]
         for (const answer of ['yes', 'no', 'failed']) all.push(await go(answer, '', url => url === at))
         return all
       })
-      for (const [i, [own, dressed]] of [[1, true], [0, true], [0, false], [1, false]].entries()) check(visits[i], own, dressed)
+      for (const [i, [own, dressed]] of [[1, changes], [0, true], [0, false], [1, false]].entries()) check(visits[i], own, dressed)
       // It is there for the first player after a restart.
       await removeDir(path.join(dir, 'world'))
       const [again] = await withServer('plugin-again', { ...options, plugin: undefined, beside: undefined }, async go => { await sleep(3000); return [await go('yes', '', url => url === at)] })
@@ -1214,7 +1218,7 @@ export async function runTextures ({ protocol, task, plugin, packPlugin, calcite
     }
   }
 
-  // These games hold only one pack. The first player gets the server's own as it is, and the one Refract makes of both while they play. The next has
+  // These games hold only one pack. The first player gets the server's own as it is, and from 1.14 on the one Refract makes of both while they play. The next has
   // that at once. Returns how many players that takes.
   async function withJoined () {
     const { items, blocks, plain } = inCommon()
@@ -1229,7 +1233,7 @@ export async function runTextures ({ protocol, task, plugin, packPlugin, calcite
     }
     try {
       const [first, yes, no, failed] = await withServer('joined', options, async (go, backend) => {
-        const visits = [await go('yes', 1, undefined, true)]
+        const visits = [await go(changes ? 'yes' : null, 1, undefined, changes)]
         if (!await until(() => backend.proc.lines.some(l => JOINED.test(l)), READY_WITHIN)) visits[0].report.problems.push('no pack of both was made')
         for (const answer of ['yes', 'no', 'failed']) visits.push(await go(answer))
         const { url } = visits[1].report.pack ?? {}
@@ -1240,7 +1244,7 @@ export async function runTextures ({ protocol, task, plugin, packPlugin, calcite
         }
         return visits
       })
-      check(first, 1, true)
+      check(first, 1, changes)
       check(yes, 0, true)
       check(no, 0, false)
       // A game that couldn't fetch it is given the server's own after all.

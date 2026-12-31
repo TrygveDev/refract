@@ -38,7 +38,7 @@ import steps.s761_762.areas.{INTERACTION, area, cleared}
 import steps.s761_762.captions.{CLOUDS, all_shine, captions, uncaptioned}
 import steps.s761_762.display.{Form, Kind, MOST_DEEP, MOST_PILES, NORTH, Shown, Stance, quarters}
 import steps.s761_762.hats.{ITEM, SNOWBALL, hat, unhat}
-import steps.s761_762.heads.{on_head}
+import steps.s761_762.heads.{by_number, on_head}
 import steps.s761_762.lines.{Layout, Side, laid}
 import steps.s761_762.slides.{EVERY, GLIDES, Glide, Slide, Spot, Vec3}
 import steps.s761_762.outlines.{colored, nearest, uncolored}
@@ -363,7 +363,12 @@ fn item(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
     let start = ctx.r.mark()
     var w = Writer.new()
     let present = try ctx.r.present()
-    if present { shown.worn = on_head(ctx.store.displays.heads.of_item(try ctx.r.varint()), ctx.words.client) }
+    if present {
+        let id = try ctx.r.varint()
+        // How many there are says nothing.
+        _ = try ctx.r.u8()
+        shown.worn = by_number(on_head(ctx.store.displays.heads.of_item(id), ctx.words.client), id, ctx.words.client, mut ctx.r)
+    }
     ctx.r.seek(start)
     try v120.slot(ctx.store.down, mut ctx.r, mut w, false)
     shown.stack = if present { w.into_bytes() } else { [] }
@@ -636,9 +641,11 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
     if rides {
         if wants and (changed or other or shown.words.is_empty()) {
             try ctx.r.work(parsing_work(shown.text))
-            let (words, size) = laid(shown.text, shown.width, false, how)
-            shown.words = words
-            shown.printed = size
+            if shown.words.is_empty() { shown.marks = [] }
+            let its = laid(shown.text, shown.width, false, how, shown.marks)
+            shown.words = filled(its.lines, shown.words)
+            shown.printed = its.size
+            shown.marks = its.marks
             shown.laid = how
         }
         let all = if wants { shown.words.copy() } else { [] }
@@ -653,13 +660,16 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
     let blank = had == 1usize and shown.lines[0] == ""
     var wanted: List<String> = [String()]
     let had_size = shown.printed
-    if drawn and (changed or other or blank) {
+    var marks = List<u64>()
+    if drawn and (changed or other or blank or shown.behind) {
         try ctx.r.work(parsing_work(shown.text))
-        let (written, size) = laid(shown.text, shown.width, shown.vehicle != none, how)
-        wanted = written
-        shown.printed = size
+        let its = laid(shown.text, shown.width, shown.vehicle != none, how, shown.marks)
+        wanted = filled(its.lines, shown.lines)
+        marks = its.marks
+        shown.printed = its.size
     } else if drawn {
         wanted = shown.lines.copy()
+        marks = shown.marks.copy()
     }
     let n = wanted.len()
     if n < had {
@@ -674,9 +684,12 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
     let from = if shown.is_moving() and n == had { shown.stood } else { none }
     if from != none and moved and ctx.now() - shown.went < EVERY {
         // It isn't written that way yet.
+        shown.behind = shown.behind or (changed and drawn)
         shown.printed = had_size
         return
     }
+    shown.behind = false
+    if not rides { shown.marks = marks }
     if drawn { shown.laid = how }
     if from != none { shown.went = ctx.now() }
     for i in 0usize..n {
@@ -696,6 +709,13 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
     }
     if shown.vehicle == none { shown.stood = some(first) }
     shown.lines = wanted
+}
+
+// The lines there are to be, by what was written of them: those that weren't are as the client `had` them.
+fn filled(written: List<String?>, had: List<String>) -> List<String> {
+    var out = List<String>()
+    for (i, one) in written.enumerate() { out.push(if let words = one { words.copy() } else { had[i].copy() }) }
+    return out
 }
 
 // Whether the first stand is too far from `at` to begin to show something there.
