@@ -26,9 +26,9 @@ test('a picture lies on its side of the block, a hair outside it', () => {
   }
 })
 
-test('what most blocks go on is cheap to paint', () => {
+test('what most blocks go on is cheaper to paint', () => {
   const smaller = shape => quadsOf(shape).filter(q => q.faces.north).length - 1
-  assert.deepEqual(['cube', 'end_portal_frame', 'stairs', 'slab'].map(smaller), [4, 4, 4, 4])
+  assert.deepEqual(['cube', 'end_portal_frame', 'stairs', 'slab'].map(smaller), [8, 8, 8, 8])
   assert.deepEqual(['enchanting_table', 'daylight_detector', 'pressure_plate', 'snow', 'carpet'].map(smaller), [16, 16, 16, 16, 16])
 })
 

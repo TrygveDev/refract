@@ -67,9 +67,9 @@ export const CARRIERS = Object.entries(HATS).flatMap(([hat, names]) => names.spl
 // The shape of each item in 1.8, by the model it has in the pack: what of its north side the picture covers, as [left, lower, right, upper], which has to be all of the item, or else one sees the rest
 // beside it on a head. `behind` has the sides that look the other way, each as [how deep in the model, left, right]: on a head they are as near as the picture. `near` is how deep the north side itself is.
 // `flat` are those whose model lies in 1.8, and so stands here (`upright`). `inset`, `copies` and `thick` are `INSET`, `COPIES` and `THICK` for that shape alone.
-// Most blocks go on what is as deep as a block or half of one, so those are cheap to draw. They can be thicker on a head than a carpet before one sees the item itself, and then hardly need smaller pictures.
-const WHOLE = { copies: 4, thick: 1.8e-5 }
-const HALF = { copies: 4, thick: 1.2e-5, inset: 0.005 }
+// Most blocks go on what is as deep as a block or half of one, so those are cheaper to draw. They can be thicker on a head than a carpet before one sees the item itself, and then need fewer smaller pictures.
+const WHOLE = { copies: 8, thick: 1.8e-5 }
+const HALF = { copies: 8, thick: 1.1e-5, inset: 0.005 }
 const SHAPES = {
   cube: { ...WHOLE, over: [0, 0, 16, 16], near: 0, behind: [[16, 0, 16]] },
   enchanting_table: { over: [0, 0, 16, 12], near: 0, behind: [[16, 0, 16]] },
@@ -134,8 +134,8 @@ export function upright (display) {
 // is the same for a wall, but not for a floor. So that it is seldom seen there, the front has the picture `COPIES` times more, each a little smaller than the one before, by so much of a sixteenth of a
 // block on each side in turn: one of so many is nearly always nearest. How often something else than the picture was seen, worked out for floors and walls 2 to 16 blocks away: 1 to 2 % of it with
 // the smaller ones alone, as it was in Mojang's 1.8.9 too, and hardly any like this, drawn by a graphics card the way 1.8 does (`THICK`, and docs/dev/LEGACY_TEXTURES.md).
-// Each picture costs the player time to paint, so there are only as many as it takes. Seen from standing height and from a block above the floor in 120 views, each beside one of the picture alone, a plate of
-// `WHOLE` differed on 0.028 % of the dots with 4 smaller pictures and on 0.034 % with 16 at `THICK`, and one of `HALF` on 0.073 and 0.090 %. With only 4 at `THICK` it was 0.19 and 0.24 %, with dark patches six blocks off.
+// Each picture costs the player time to paint, so there are only as many as it takes. Seen from standing height and from a block above the floor in 60 views, each beside one of the picture alone, a plate of
+// `WHOLE` differed on 0.011 % of the dots with 8 smaller pictures and on 0.029 % with 16 at `THICK`, and one of `HALF` on 0.058 and 0.087 %. With 8 at `THICK` it was 0.071 and 0.14 %, with patches six blocks off.
 const COPIES = 16
 const LESS = 0.05
 const SHRINKS = [[1, 0.3, 0.6, 0.1], [0.1, 1, 0.3, 0.6], [0.6, 0.1, 1, 0.3], [0.3, 0.6, 0.1, 1]]
