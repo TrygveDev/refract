@@ -18,7 +18,7 @@ import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { portsFor, taskFrom } from '../lib/ports.js'
 import { overBudget } from '../lib/survival/diagnostics.js'
 import { TOWN, townCommands } from '../lib/evening/town.js'
-import { PACKS_OFF, PACKS_ON, READY, READY_WITHIN } from '../lib/survival/packs.js'
+import { PACKS_OFF, PACKS_ON, packsMade } from '../lib/survival/packs.js'
 import { ServerView } from '../lib/survival/server.js'
 import { buildOf, commitOf } from '../lib/translator.js'
 import { toProtocol } from '../lib/versions.js'
@@ -150,9 +150,7 @@ run(async () => {
     await buildVillage(server, first + players, apart)
     if (values.town) await buildTown(server)
     await letInMobs(server, Number(values.among))
-    if (packs) {
-      for (const by = Date.now() + READY_WITHIN; !backend.proc.lines.some(l => READY.test(l)); await sleep(500)) if (Date.now() > by) throw new Error('the plugin made no packs')
-    }
+    if (packs) await packsMade(backend)
     const load = machineLoad()
     stopWatching = watchProcess(backend.proc.child.pid, 5, s => report.samples.push({ ...s, load: load(), free: Math.round(os.freemem() / 1048576) }))
     mark('empty')

@@ -4,6 +4,7 @@
 // and the place in front of it have to be the same afterwards. Where the block takes no click, the item has to work.
 // The same with an item in the other hand, and with mobs that take one.
 import { at, spot } from '../context.js'
+import { goesOn } from '../player.js'
 
 const LECTERN = '{Page:0,Book:{id:"minecraft:written_book",count:1,components:{"minecraft:written_book_content":{title:{raw:"Tale"},author:"Someone",pages:[{raw:"one"}]}}}}'
 const CORE = ['ender_pearl', 'lava_bucket']
@@ -96,9 +97,9 @@ export default {
       if (item === 'bow') await ctx.give(37, 'arrow', 5)
       await ctx.give(36, item, /bucket|bow/.test(item) ? 1 : 5)
       await client.select(0)
-      await client.use(pos, 2)
+      if (again) await goesOn(client, () => client.use(pos, 2), () => client.useItem())
+      else await client.use(pos, 2)
       if (again) {
-        client.useItem()
         if (HELD[item]) await ctx.idle(HELD[item])
         else await ctx.idle(80)
         if (/^(?:bow|golden_apple|bread|beef)$/.test(item)) client.letGo()
@@ -133,8 +134,8 @@ export default {
         if (!await reset(block)) break
         await ctx.give(45, 'ender_pearl', 5)
         await client.select(0)
-        await client.use(pos, 2)
-        if (both) client.useOtherHand(pos, 2)
+        if (both) await goesOn(client, () => client.use(pos, 2), () => client.useOtherHand(pos, 2))
+        else await client.use(pos, 2)
         await ctx.idle(450)
         left.push(await picture())
       }
@@ -151,8 +152,8 @@ export default {
       const id = await ctx.until(() => client.entityAt({ x, y, z }, 3), 3000)
       if (!id) { ctx.problem(`${mob} never reached the client`); return null }
       const shown = client.mobName(id)
-      await client.useEntity(id)
-      if (again) client.useItem()
+      if (again) await goesOn(client, () => client.useEntity(id), () => client.useItem())
+      else await client.useEntity(id)
       // Milk that the player never asked to drink takes a second and a half.
       await ctx.idle(item === 'bucket' ? 2200 : 450)
       const there = (await server.ask(`execute if entity @e[type=minecraft:${mob}]`)).join(' ')

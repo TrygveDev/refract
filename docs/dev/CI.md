@@ -6,6 +6,7 @@ All branches and workflows share 40 jobs at a time. Additional jobs queue. Run `
 | Workflow | When | What |
 |---|---|---|
 | `ci.yml` | Every pull request, every push to `main`, from `nightly.yml` and by hand | Checks, formatting and unit tests on Linux and Windows, plus [sweeps across versions](TESTING.md) |
+| `stores.yml` | Every push to `main`, and by hand for a newer Calcite | [Builds what the others read from the cache](#caches) |
 | `real-client.yml` | By hand | [Mojang's own game](REAL_CLIENTS.md) |
 | `nightly.yml` | Daily at 01:23 UTC, at 03:47 UTC if GitHub missed the first run, and by hand | Checks `main` across all 52 versions. See [`nightly-due.mjs` for the fallback schedule](../../.github/scripts/nightly-due.mjs) |
 | `reads.yml` | From `nightly.yml` and `release-file.yml`, or by hand for a branch | [Each game reads every value the server can send](TESTING.md#what-the-games-themselves-read). The server reads every value a player can send |
@@ -17,6 +18,7 @@ All branches and workflows share 40 jobs at a time. Additional jobs queue. Run `
 The nightly run covers all of `ci` and these checks on `main`, on the Calcite that `plugin/get-sdk.sh` names.
 **If `main` hasn't changed since the last night**, it plays on Calcite's newest public nightly instead and leaves out `ci`. A red one then means that something in Calcite has changed for us.
 To choose a public Calcite yourself: `gh workflow run nightly.yml -f calcite=nightly-2026-12-31`.
+**Started by hand it takes about twelve machines at a time**, so that others get some too, and the jobs of `ci` when the rest is done. It checks the same as at night, in about 40 minutes by the times of its jobs.
 
 - Mojang's own game on all 52 versions, including [five on one server](REAL_CLIENTS.md#several-at-once).
 - [Every server value](TESTING.md#what-the-games-themselves-read) through the code of 51 older games and [online login](TESTING.md#online-login).
@@ -40,6 +42,23 @@ Before is 21 and 22 December, now is the night to 23 December. With the wait for
 | The one file for a release | 114 to 119 s | 44 s |
 
 What a pull request no longer looks at itself is told [below](#only-what-a-change-reaches). `main` and the night do.
+
+### Since 31 December
+
+Work on many branches at once filled all 40 machines that day. In the worst hour half of the jobs waited more than 3 min 20 s for one. "Before" is all of 29 December, and "after" the first half hour with the changes, which is
+eight runs of the packs and 18 of the harness. Two numbers are the middle and what nine of ten stay under.
+
+| | Before | After |
+|---|---|---|
+| Resource packs | 474 and 606 s | 353 and 490 s (#1039) |
+| Harness unit tests on Linux, and on Windows | 205 and 444 s, 185 and 363 s | 100 and 155 s, 165 and 187 s (#1039) |
+| Calx test on `main`, the parts on Linux, and on Windows | 276 and 118 s, 269, 154 and 160 s | 218 and 187 s, 191, 158 and 144 s in one run, 167 and 198 s, 247, 159 and 165 s in the next (#1051) |
+| Resource packs ready on a test server | 29 to 32 s | 6 to 7 s (#1050) |
+| All stages of the bots on five versions | 7 machines | 4 machines (#1051) |
+| Machine time of a pull request while it is a draft | all of it | 44 % of it ([a draft](#while-it-is-a-draft), #1041) |
+| A round of six versions of Mojang's game | four at a time, although machines were free | ten at a time, and four when others wait (#1051) |
+
+A run also ends sooner for whoever waits for it. `ci` on `main` no longer ends with the job that throws away old caches, which held up the next run, and `wait.js` doesn't wait for a table that says nothing new (#1052).
 
 ## The checks of a pull request
 
@@ -116,6 +135,19 @@ Which of `ci` runs for a change in one file, for example:
 | `engine/wire.calx` | `calx test` of 249 files, and all the rest |
 
 A tie that `reach.js` doesn't know would leave out a check that matters. So every run notes which files the sweeps and Node tests open, and is red when one of them isn't known.
+
+### While it is a draft
+
+A draft leaves Windows and the resource packs until you mark it as ready. All that Linux checks runs on each push, as always.
+
+Of 153 runs on 29 and 31 December those two took 56% of the machines' time. What a draft still runs was done 3 min 53 s after the push in the middle of 110 finished runs, and all of it after 7 min 54 s.
+A pull request that begins as a draft has had three or four such runs, and one when it is ready is enough.
+
+- **Marked as ready, it runs the rest.** Was the draft green on that commit, only Windows and the packs run. If it was red or still running, everything does.
+- **Nothing merges on a draft's checks.** The last job is called "ci for a draft" there, and [the rule for `main`](#the-rule-for-main) asks for `ci`.
+- **Mark it as ready with your last push** and don't wait for the draft to be green first. Then all of it runs side by side: `gh pr ready <number> && gh pr merge <number> --auto --squash`.
+
+To see Windows or the packs on a draft: `gh workflow run ci.yml --ref <branch>` runs everything, and `gh workflow run packs.yml --ref <branch>` the packs.
 
 ### The rule for `main`
 
@@ -226,13 +258,17 @@ its own branch or `main` has stored**, never another branch's. So `main` stores,
 
 | Cache | Size | Stored by |
 |---|---|---|
-| `calcite-<system>-<arch>-<commit>-<calx>`: the server built at the commit in `plugin/get-sdk.sh` | 35 MB | The job `calcite` of `ci` on `main`, once for each commit. A branch that moves the commit builds its own until it is merged. `<arch>` is `x64` or `arm64`, and `<calx>` is the compiler that server is built with, which `.github/scripts/get-calcite.sh` names: Calcite moves to a newer one more often than Refract does |
+| `calcite-<system>-<arch>-<commit>-<calx>`: the server built at the commit in `plugin/get-sdk.sh` | 35 MB | `stores.yml` on `main`, once for each commit. A branch that moves the commit builds its own until it is merged, unless [it was stored before](#caches). `<arch>` is `x64` or `arm64`, and `<calx>` is the compiler that server is built with, which `.github/scripts/get-calcite.sh` names: Calcite moves to a newer one more often than Refract does |
 | `calcite-<system>-<arch>-<release>-<sum>`: a public release | 45 MB | The first run that asks for it. The sum is that of the release's `SHA256SUMS`, so a release made again under its old name is fetched again |
-| `display-<machine>-<version>-<script>`: Ubuntu's packages for the hidden display Mojang's client runs on | 60 MB | The same job, or the first run on a new version of GitHub's machine. Without it each client fetches them, which mostly takes 10 seconds and has taken 12 minutes |
+| `display-<machine>-<version>-<script>`: Ubuntu's packages for the hidden display Mojang's client runs on | 60 MB | The same workflow, or the first run on a new version of GitHub's machine. Without it each client fetches them, which mostly takes 10 seconds and has taken 12 minutes |
 | `calx-<system>-<arch>-<calx>`: the compiler | 90 to 140 MB | The first run after `CALX_RELEASE` in `ci.yml` has changed |
 | `calx-build-<system>-<arch>-<plugin, xlate or a part of the tests>-<calx>-<sources>`: what Calx compiled | up to 500 MB | `ci` on `main`, for each push that changes Calx code. Pull requests and `release-file.yml` start from the newest one |
-| `built-plugin-<machine>-<sum>`: a finished `refract.calcite`, for Linux | 4 MB | The job `calcite` of `ci` on `main`, and `real-client.yml` for a branch with other sources |
+| `built-plugin-<machine>-<sum>`: a finished `refract.calcite`, for Linux | 4 MB | `stores.yml` on `main`, and `real-client.yml` for a branch with other sources |
 | `built-xlate-<machine>-<sum>`: the finished translator, `tools/xlate` | 5 MB | The first job that needs it, on every branch |
+
+**Before you move to a newer Calcite**, have `main` store it: `gh workflow run stores.yml -f commit=<commit>`, and `-f calx=<release>` if it needs a newer Calx than `get-calcite.sh` names. That takes eight minutes. Then neither your branch
+nor anybody else's compiles it, before the merge or after. Without it `main` stores it as soon as you merge, and who starts a visit in those eight minutes compiles it too. Until 31 December this was a job of `ci` on `main`, which waits
+for the run before it: that day three branches compiled the same Calcite, seven minutes each.
 
 **Nothing is built twice from the same sources.** The sum in the last two is made from what is in the sources, the compiler and, for the plugin, the Calcite that packs it (`built-key.sh`), and
 not from the commit. So a branch that changes a test or a page takes the files of `main`, and a second run on a branch those of the first. A release is always built.
@@ -245,7 +281,7 @@ the visits and the round before a release play that one.
 
 **Windows links on all processors already.** One thread took 262 seconds against 217 (run 51208240954), and leaving out the line numbers 171 against 138 (run 51208705376), so neither was kept.
 
-After each push to `main` the job `tidy` runs `.github/scripts/tidy-caches.mjs`. It deletes all of Calx's builds but the
+After each run of `ci` on `main`, `tidy.yml` runs `.github/scripts/tidy-caches.mjs`. It is no job of `ci`, as the next run there waits for all of the one before. It deletes all of Calx's builds but the
 two newest of each system and kind, all finished files but the two newest of each kind on each branch, and every copy a branch keeps of something `main` has. To see what it would delete:
 
 ```sh

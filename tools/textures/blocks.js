@@ -1,5 +1,5 @@
 // The blocks of one version's pack: which states they go on, and the files that give those their looks.
-import { carriers, idle, takesItems } from './carriers.js'
+import { carriers, idle, strays } from './carriers.js'
 import { keptForClicks } from './clicks.js'
 import { stateOf } from './data.js'
 import { apartBy, colorOf, nearest } from './far.js'
@@ -36,7 +36,7 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   // From 1.9 to 1.13.2 we have coats for the plants that would otherwise take a crop's age.
   // Keep every height a player can aim at, even when two ages have the same picture.
   const keepAges = coats && protocol < OWN
-  const usable = mapped.filter(s => !takesItems(s.facts, protocol) && !(keepAges && ['carrots', 'potatoes', 'nether_wart'].includes(s.block)))
+  const usable = mapped.filter(s => !strays(s.facts, protocol, coats) && !(keepAges && ['carrots', 'potatoes', 'nether_wart'].includes(s.block)))
   // In 1.13 a change next door can remove a cane growing away from water. Send its block again as for saplings.
   if (keepAges && !old) for (const s of usable) if (s.block === 'sugar_cane') s.turns = true
   const now = look => states[down[look.states[0]]]
@@ -58,7 +58,7 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   }
   const { spare: rest, empty } = coats ? setAside(usable, states, id => up[id], protocol) : { spare: usable, empty: [] }
   const clicks = keptForClicks(rest, missing, protocol)
-  const lend = rest.filter(c => !clicks.some(({ carrier }) => carrier === c))
+  const lend = rest.filter(c => !strays(c.facts, protocol) && !clicks.some(({ carrier }) => carrier === c))
   // The upper half of a small pitcher crop is nothing, and goes as air. Any other block would have a frame around it, with nothing in it.
   const whole = new Map(missing.map(b => [b, b.looks]))
   const seen = l => l.shape.shape !== 'none' || l.is.outline.length || now(l)?.block !== 'air'

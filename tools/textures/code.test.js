@@ -1,7 +1,7 @@
 // The models for what the newest game draws by code: how they are turned, and that each state of a block has one. Mojang's pictures aren't here, and how it all looks was seen in the games.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { hasShape, quarters, reshaped, swung, withShapes } from './code.js'
+import { bookOn, hasShape, quarters, reshaped, swung, withShapes } from './code.js'
 import { blocks, stateOf, states } from './data.js'
 import { PLACES, partsOf, turned } from './states.js'
 
@@ -129,6 +129,18 @@ test('a bell hangs in its frame, and a block has a look for each way it is drawn
   for (const look of looksOf('copper_chest')) assert.deepEqual([look.states.length, look.parts.length, look.shape], [2, 1, { veil: 0, shape: 'model' }])
   const plain = { name: 'stone', looks: [] }
   assert.equal(reshaped(plain, newest), plain)
+})
+
+test('on 1.13 the stand shows only the book, in all four directions, with or without a signal', () => {
+  const states = idsOf('lectern')
+  const frame = { name: 'lectern', looks: [{ parts: [{ model: 'block/lectern' }], states }] }
+  const [{ block, unders }] = bookOn([{ block: frame }], newest)
+  assert.equal(unders.size, 0)
+  assert.equal(block.looks.length, 4)
+  assert.deepEqual(block.looks.flatMap(l => l.states).sort(), states.filter(id => stateOf(id)[1].has_book === 'true').sort())
+  for (const look of block.looks) for (const id of look.states) assert.deepEqual(look.parts, drawn(id).slice(1))
+  assert.equal(frame.looks[0].parts[0].model, 'block/lectern')
+  assert.deepEqual(bookOn([], newest), [])
 })
 
 test('a book lies on a lectern as the game puts it there, with its pages up and to the reader', () => {

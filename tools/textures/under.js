@@ -1,7 +1,7 @@
 // What lies *under* a coat (coats.js) that is smaller than the usual stand-in, which would stick out beside it: a block state the pack draws nothing for, or
 // another of the client's own that the coat hides. The client gets it in place of the stand-in for as long as the coat is there (engine/steps/s777_778/laid.calx),
 // so that farther off it has the stand-in as before. The player bumps into it, aims at it and digs it, so it is no worse at any of these than the stand-in is.
-import { idle, takesItems } from './carriers.js'
+import { idle, strays } from './carriers.js'
 import { DISPLAYS, covers, seen } from './coats.js'
 import { blocks, statesOf } from './data.js'
 import { apart, atRest, missed } from './facts.js'
@@ -17,6 +17,7 @@ import { looked } from './wanted.js'
 // `until` is the last protocol with a use for it: from 1.19.4 on plants are on states of their own, and nothing would lie over a sapling.
 const EMPTY = [
   { of: 'SaplingBlock', bits: 'block/moss_block', until: 761 },
+  { of: 'CactusBlock', bits: 'block/terracotta', until: 761 },
   { of: 'WeightedPressurePlateBlock', bits: 'block/oak_planks' },
   { of: 'FarmBlock', bits: 'block/copper_block' },
   { of: 'ChorusFlowerBlock', bits: 'block/oak_planks' },
@@ -236,7 +237,7 @@ const STEP = 0.6 * 16
  */
 const SHORT = 2
 
-/** Whether `its` is one box as `real` is, on the same side of the block and as wide, and ends at most so much before it. */
+/** Whether `its` is one box as `real` is, on the same side of the block and as wide, and ends at most so much before it. So does a cactus under a decorated pot, which is a dot lower. */
 function shorter ([real, ...more], [its, ...rest]) {
   if (!real || !its || more.length || rest.length) return false
   const apart = real.map((n, i) => Math.abs(n - its[i])).filter(n => n > 1e-6)
@@ -312,7 +313,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   }
   for (const { carrier, of, axis, ...how } of empty) if (!of) add(carrier, { as: carrier.as ?? reach.get(carrier.id), carrier, ...how, ...!(carrier.is.hides) && { floor: undefined } })
   if (protocol >= FLAT) for (const c of chosen.free) if (!c.only && !c.is.solid) add(c, { as: reach.get(c.id), carrier: c, bits: 'block/oak_planks' })
-  for (const s of states) if (s && !s.is.solid && !s.is.moved && !takesItems(s.facts, protocol) && !lent.has(s.line ?? s.id) && reach.has(s.id)) add(s, { as: reach.get(s.id) })
+  for (const s of states) if (s && !s.is.solid && !s.is.moved && !strays(s.facts, protocol, true) && !lent.has(s.line ?? s.id) && reach.has(s.id)) add(s, { as: reach.get(s.id) })
   const all = [...kinds.values()]
   const drawn = new Map()
   const formOf = s => {
@@ -405,7 +406,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
       const post = !one.carrier ? undefined : off ? posts(...[real, is].map(({ collision }) => atRest({ outline: collision, moved: true }))) : posts(real.collision, is.collision)
       const bump = apart(real.collision, is.collision)
       const lifts = [real, is].every(({ collision }) => collision.some(box => box[1] === 0) && collision.every(box => box[4] <= STEP))
-      if (!open && ((worse(bump[0], free) && post === undefined && (one.carrier || !shorter(real.collision, is.collision))) || (!lifts && worse(post ?? bump[1], Math.max(more, 0.05))))) continue
+      if (!open && ((worse(bump[0], free) && post === undefined && !shorter(real.collision, is.collision)) || (!lifts && worse(post ?? bump[1], Math.max(more, 0.05))))) continue
       const past = missed(atRest(real), atRest(is))
       if (!open && past > Math.max(0.5, aside)) continue
       if (s.wet !== look.wet && nows.some(n => s.wet !== n.wet)) continue
@@ -419,7 +420,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
       if (is.hard === 0 && real.hard > QUICK && nows.every(n => n.is.hard > 0)) continue
       const slower = Math.abs(Math.log2((Math.max(is.hard, 0) + 0.1) / (Math.max(real.hard, 0) + 0.1)))
       const cost = 8 * (bump[0] * 4 + bump[1]) + 4 * Math.min(1, past + apart(atRest(real), atRest(is))[1]) + (facts.sound === block.facts.sound ? 0 : 0.5) + (climbs(facts) === climbs(block.facts) ? 0 : 2) + (one.carrier ? 0 : 1.5) +
-        (clicks(facts) && !clicks(block.facts) ? 1 : 0) + slower / 4 + (is.hard === 0 && real.hard > 0 ? 1 : 0) + (is.replaced === real.replaced ? 0 : 1) + (s.wet === look.wet ? 0 : 4) + Math.abs(is.dims - real.dims) / 15
+        (clicks(facts) && !clicks(block.facts) ? 1 : 0) + slower / 4 + (is.hard === 0 && real.hard > 0 ? 1 : 0) + (is.replaced === real.replaced ? 0 : 1) + (s.wet === look.wet ? 0 : 8) + Math.abs(is.dims - real.dims) / 15
       if (best && cost >= best.cost) continue
       // One that can be seen may not stick out either.
       if (!one.carrier && !(formOf(s)?.spots.length && covers(coat.form, formOf(s), SHOWS))) continue

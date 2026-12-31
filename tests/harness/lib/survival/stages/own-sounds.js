@@ -3,7 +3,7 @@
 // told as well. For a few it is the other way round.
 import { load } from '../../../../../tools/registries/lists.mjs'
 import { at } from '../context.js'
-import { listen, watcher } from '../player.js'
+import { goesOn, listen, watcher } from '../player.js'
 import { played } from './sounds.js'
 
 /** The first version that makes each sound itself, and what it is called there, the newest first; before 1.9 by 1.8's own names. */
@@ -89,9 +89,9 @@ export default {
         await hears(deed.what, want ? [want] : [], async () => {
           if (deed.by) return client[deed.by]()
           if (!deed.on) return client.place({ ...spot, y: spot.y - 1 }, 1)
-          await client.use(spot, 1)
           // These games know no use of an axe on a log, and so go on with the other hand at once.
-          if (protocol >= 107 && protocol < 393 && deed.on.endsWith('_log')) client.useOtherHand(spot, 1)
+          if (protocol >= 107 && protocol < 393 && deed.on.endsWith('_log')) await goesOn(client, () => client.use(spot, 1), () => client.useOtherHand(spot, 1))
+          else await client.use(spot, 1)
         })
         // Or the next deed would hear it.
         if (deed.again === protocol && !await ctx.until(() => heard.length > 1, 2000)) ctx.problem(`${deed.what} isn't heard as it comes out again`)
