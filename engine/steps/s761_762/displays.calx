@@ -334,7 +334,8 @@ fn ranks(ctx: mut Ctx<Store>, now: i64) {
     var all = List<f64>()
     for id in ctx.store.displays.moving { if let it = ctx.store.displays.known.find(id) { all.push(away(ctx.store.displays.eye, it.at)) } }
     all.sort_by(|a, b| a.total_cmp(b))
-    ctx.store.displays.reach = if most == 0usize { -1.0 } else { all[most.min(all.len()) - 1usize] }
+    // Those the server has just removed are still in the list, so there may be fewer than so many, or none.
+    ctx.store.displays.reach = if all.len() <= most { f64.INFINITY } else if most == 0usize { -1.0 } else { all[most - 1usize] }
     ctx.store.displays.ranked = now
 }
 
