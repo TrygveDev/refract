@@ -8,6 +8,9 @@ import gen.versions.{game_version, protocols}
 /// The first protocol (1.20.2) that has the Configuration state.
 pub const CONFIGURATION_FROM: i32 = 764
 
+/// The first protocol whose game is told the server's tags and commands (1.13). Step `s340_393` drops both for the ones before.
+pub const TOLD_TAGS_FROM: i32 = 393
+
 /// Whether `protocol` is a release protocol Refract knows.
 pub fn is_known(protocol: i32) -> bool {
     return index_in(protocols(), protocol) != none

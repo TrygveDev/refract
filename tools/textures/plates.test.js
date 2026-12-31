@@ -48,6 +48,14 @@ test('a quarter of a picture lies on its quarter of a side, in the middle of a b
   }
 })
 
+test('what most blocks go on is cheaper to paint', () => {
+  const smaller = shape => quadsOf(shape).filter(q => q.faces.north).length - 1
+  assert.deepEqual(['cube', 'end_portal_frame', 'stairs', 'slab'].map(smaller), [8, 8, 8, 8])
+  assert.deepEqual(['enchanting_table', 'daylight_detector', 'pressure_plate', 'snow', 'carpet'].map(smaller), [16, 16, 16, 16, 16])
+  // A quarter of a side has more, whatever it is on.
+  for (const shape of SMALL) assert.ok(quadsOf(shape, 0.5).filter(q => q.faces.north).length > 16, shape)
+})
+
 test('all of an item is covered on a head, its back as well', () => {
   const box = (from, to, sides) => ({ from, to, faces: Object.fromEntries(sides.split(' ').map(side => [side, { texture: '#own' }])) })
   const all = 'down up north south west east'
