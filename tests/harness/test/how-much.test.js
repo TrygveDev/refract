@@ -336,10 +336,10 @@ test('only items that no item of their game does the work of leave its count', (
   for (const id of [393, 401, 404]) {
     const { gone, part, missing } = on(id)
     const { left } = except.get(id).items
-    assert.deepEqual([gone.length, part.length, missing.length], [0, 84, id === 393 ? 214 : 209])
+    assert.deepEqual([gone.length, part.length, missing.length], [0, 84, id === 393 ? 207 : 202])
     assert.deepEqual(part, [...left].filter(([, what]) => what.join() === 'stack').map(([name]) => name).sort())
-    for (const name of ['copper_helmet', 'copper_leggings', 'copper_boots', 'netherite_leggings', 'netherite_boots', 'warped_fungus_on_a_stick']) assert.ok(!left.has(name), name)
-    for (const name of ['lantern', 'goat_horn', 'oak_hanging_sign', 'iron_spear', 'frogspawn', 'wildflowers']) assert.ok(missing.includes(name))
+    for (const name of ['copper_helmet', 'copper_leggings', 'copper_boots', 'netherite_leggings', 'netherite_boots', 'warped_fungus_on_a_stick', 'wooden_spear', 'golden_spear', 'iron_spear']) assert.ok(!left.has(name), name)
+    for (const name of ['lantern', 'goat_horn', 'oak_hanging_sign', 'frogspawn', 'wildflowers']) assert.ok(missing.includes(name))
   }
   for (const [id, { items: { left, gone } }] of except) {
     if (id < SINCE || id >= 778) { assert.equal(left.size, 0, `protocol ${id}`); continue }

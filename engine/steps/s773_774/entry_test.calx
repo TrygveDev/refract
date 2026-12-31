@@ -8,9 +8,10 @@ import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import state.{Bound, State}
 import step.{Step, WAKE, expect_complete}
 import steps.s773_774.entry.{step}
+import steps.s773_774.spears.{spear_in}
 import steps.s773_774.store.{new_store, serve}
 import types.pictures.{WINDOW_BASE}
-import wire.{MAX_STRING, Writer, from_hex, to_hex}
+import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
 @test
 fn covers_every_packet() ! Error {
@@ -460,6 +461,18 @@ fn a_creative_client_puts_a_spear_in_its_own_hand() {
     // The same slot emptied.
     _ = up(mut t, "set_creative_slot", sent_as("002500"))
     assert(up(mut t, "arm_animation", sent_as("00")) == ["{sb("arm_animation")}:00"])
+}
+
+@test
+fn only_an_older_games_diamond_sword_marked_as_a_spear_is_a_spear() ! Error {
+    let store = new_store()
+    // The same iron spear as below on a diamond sword (936), and a real diamond sword.
+    var spear = Reader.new(from_hex("01a8070100000a03000b526566726163747c37373800000b8600"))
+    var sword = Reader.new(from_hex("01a8070000"))
+    for client in [47, 107, 340, 393, 404, 477, 773] {
+        assert((try spear_in(store.down, mut spear, client)) == (client >= 107 and client <= 404))
+        assert(not (try spear_in(store.down, mut sword, client)))
+    }
 }
 
 @test
