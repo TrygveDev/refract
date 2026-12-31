@@ -471,7 +471,7 @@ test('how far a version can go is told for neighbours together', () => {
   assert.equal(atMost([{ names: ['1.21.9', '1.21.10'], most: 99 }, { names: ['1.21.8'], most: 99 }, { names: ['1.21.5'], most: 98 }]), '99 % from 1.21.8 to 1.21.10, 98 % on 1.21.5')
   const rows = familyRows({}, numbers, inShort())
   // Those that have been gone through for what their game can't have can be 100 %.
-  for (const text of [shortTable(rows, none), page({}, numbers, whatDiffers(), none, except)]) assert.match(text, /1\.13\.2 and older .* at most \d+ % (on|from) [\d.]+/)
+  for (const text of [shortTable(rows, none), page({}, numbers, whatDiffers(), none, except)]) assert.match(text, /1\.12\.2 and older .* at most \d+ % (on|from) [\d.]+/)
 })
 
 test('a chain goes as bars with their arms along it, as wet as it is', () => {

@@ -170,7 +170,7 @@ export function shortTable (rows, none) {
     'The last column gives examples. [See all known differences by version](docs/COMPATIBILITY.md#what-works-differently).', '',
     '**Use** counts blocks, items and windows that work the same as on 26.4.1.',
     'On 1.9 to 1.13.2, the pack gives newer items their own textures by showing them as tools. Those tools do not stack.',
-    'The server still handles the item correctly, but it does not count under Use.', '',
+    'The server still handles the item correctly. An item that works differently when you click still counts as missing.', '',
     '**100 % means everything that version can do.** [See which limits we exclude and why](docs/COMPATIBILITY.md#what-isnt-counted).',
     ...notYet ? [`On ${notYet} and older we still count everything, including what the game cannot do. Use can reach at most ${atMost(far)}.`] : [],
     `${TWICE}.`
@@ -235,7 +235,7 @@ export function page (results, numbers, facts, none, except) {
     `- **Sounds** counts how many of the ${count(of.sounds.of)} [sounds](SOUNDS.md) use the same recording. The pack adds sounds from your second visit. Your own footsteps and digging still depend on the block your game shows.`,
     `- **Use: blocks** compares collision, aiming and breaking for ${count(of.use.blocks.of)} [blocks](BLOCKS.md) down to the pixel. [Some blocks count only in part or drop out entirely](#what-isnt-counted).`,
     `- **Use: items** checks placement, stacking, durability and use for ${count(of.use.items.of)} items. On 1.9 to 1.13.2 the pack shows newer items as tools. They do not stack and the hand moves late,`,
-    '  so fewer count even though the server uses them correctly. [Compare scores without the pack](ITEMS.md#by-version) or [check individual differences](ITEMS.md#stand-ins-that-arent-like-the-real-thing).',
+    '  even though the server uses them correctly. [Compare scores without the pack](ITEMS.md#by-version) or [check individual differences](ITEMS.md#stand-ins-that-arent-like-the-real-thing).',
     `- **Use: windows** counts how many of the ${of.use.windows.of} window types open with their own layout. [Some count by the controls your game can show](#windows).`,
     '  A ▸ means bots ran [every window check](WINDOWS.md#what-has-been-tried) on a release in that row.', '',
     'The block, item, mob and sound figures are **schema-checked**. We read the data Refract sends the way each version reads it.',
