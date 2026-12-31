@@ -457,7 +457,7 @@ fn moved(ctx: mut Ctx<Store>, name: str) ! Error {
     if ctx.store.window.stands_away(x) { return }
     let turns = name == "position_look"
     // The server knows where the player is, and may take only one place a tick.
-    if turns and (ctx.store.window.answering or (ctx.words.client < CONFIRMS and ctx.store.window.arrived(ctx.store.bottom, own_y))) {
+    if (turns and ctx.store.window.answering) or (ctx.words.client < CONFIRMS and ctx.store.window.arrived(ctx.store.bottom, own_y, turns)) {
         ctx.store.window.answering = false
         return
     }

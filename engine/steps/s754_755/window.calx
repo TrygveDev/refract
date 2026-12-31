@@ -159,6 +159,8 @@ pub struct Asked {
     pub seen: bool = false
     /// When it was sent.
     pub at: i64 = 0
+    /// The server's destination, or for our own relative move, the last height the player reported.
+    y: f64 = 0.0
 }
 
 /// A block the player digs: where the client has it, and the window it was then in.
@@ -596,6 +598,7 @@ impl Window {
         if self.asked.len() >= MAX_ASKED { _ = self.asked.remove(0) }
         var sent = one
         sent.at = self.clock
+        sent.y = self.y
         self.asked.push(sent)
     }
 
@@ -615,12 +618,19 @@ impl Window {
 
     /// A client that names no teleport as it answers sends a place at its own height `y`. Notes the window it has got to by that, and says
     /// whether it is the answer to one of the step's own.
-    pub fn arrived(mut self, bottom: i32, y: f64) -> bool {
+    pub fn arrived(mut self, bottom: i32, y: f64, turns: bool) -> bool {
         if self.asked.is_empty() or self.asked[0].seen or self.asked[0].first == self.told { return false }
         let one = self.asked[0]
-        let before = (y - f64((self.told - bottom) * 16) - self.y).abs()
-        let after = (y - f64((one.first - bottom) * 16) - self.y).abs()
-        if not (if one.ours { after < before } else { after < NEAR }) { return false }
+        let after = (y - f64((one.first - bottom) * 16) - one.y).abs()
+        if one.ours {
+            // Only position_look can answer, but a player can fall more than half the shift on the way.
+            // Compare with the preceding move, including a position without a turn.
+            let before = y - f64((self.told - bottom) * 16)
+            if not turns or after >= (before - one.y).abs() {
+                self.asked[0].y = before
+                return false
+            }
+        } else if not turns or after >= NEAR { return false }
         self.asked[0].seen = true
         self.told = one.first
         return one.ours
@@ -1039,10 +1049,37 @@ fn the_answer_says_which_window_a_move_is_from() {
     // 1.8 shows it by its height first: its 39 is still the server's, and so is its 103 once it is there.
     var old = Window { moves: true, fresh: false, told: -4 }
     old.moved(0.0, 39.0, 0.0)
-    old.asked.push(Asked { id: id, first: 0, ours: true })
-    assert(not old.arrived(-4, 38.5) and old.told == -4)
-    assert(old.arrived(-4, 102.5) and old.told == 0 and not old.arrived(-4, 102.5))
+    old.ask(Asked { id: id, first: 0, ours: true })
+    assert(not old.arrived(-4, 38.5, true) and old.told == -4)
+    assert(old.arrived(-4, 102.5, true) and old.told == 0 and not old.arrived(-4, 102.5, true))
     assert(old.answered(id) and not old.answering)
+}
+
+@test
+fn a_falling_player_on_1_8_can_move_more_than_half_a_window_shift_before_the_answer() {
+    for (moves, turns) in [(10, false), (15, true)] {
+        var w = Window { moves: true, fresh: false, told: -4, y: 31.0 }
+        let id = w.issue()
+        w.ask(Asked { id: id, first: 0, ours: true })
+        var y = w.y
+        // Forty or sixty blocks down while the teleport and the answer are on their way.
+        for _ in 0..moves {
+            y -= 4.0
+            assert(not w.arrived(-4, y, turns) and w.told == -4)
+        }
+        assert(w.arrived(-4, y + 64.0, true) and w.told == 0)
+        assert(w.answered(id) and not w.answering)
+    }
+}
+
+@test
+fn the_destination_of_a_server_teleport_on_1_8_stays_where_it_was() {
+    var w = Window { moves: true, fresh: false, told: -4, y: -24.0 }
+    w.ask(Asked { id: 3, first: 0, ours: false })
+    assert(not w.arrived(-4, 44.0, true) and w.told == -4)
+    assert(not w.arrived(-4, 40.0, false) and w.told == -4)
+    assert(not w.arrived(-4, 40.0, true) and w.told == 0)
+    assert(not w.answered(3))
 }
 
 @test
