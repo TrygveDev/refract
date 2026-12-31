@@ -19,7 +19,7 @@ import { asDrawn, compareLooks, looksOf, recordedLooks } from '../lib/real-clien
 import { allTurnedUp, asksWhatIsHeard, earsFor, recordingsOf, soundLines } from '../lib/real-client/heard.js'
 import { connects, errors, inScene, inWords, newTroubles, rawKeys, troubles, withoutBroken, withoutLateItems, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
-import { ANSWERS, BY_CHAT, COPIED, DISCS_FETCHED, DISCS_MADE, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAID_OF_A_PACK, SAYS_IT_FAILED, SEVERAL_PACKS, SOUNDS_MADE, SOUNDS_WITH_OWN, TAKES_ONE, THINKS_MS, answerPack, breaker, expected, isAnswer, itemsOf, kindOf, largestDiscs, newerSounds, ownFiles, ownPack, packFor, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
+import { ANSWERS, BY_CHAT, COPIED, DISCS_FETCHED, DISCS_MADE, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAID_OF_A_PACK, SAYS_IT_FAILED, SEVERAL_PACKS, SOUNDS_KEPT, SOUNDS_MADE, SOUNDS_WITH_OWN, TAKES_ONE, THINKS_MS, answerPack, breaker, discsIn, expected, isAnswer, itemsOf, kindOf, largestDiscs, newerSounds, ownFiles, ownPack, packFor, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
 import { another } from '../lib/real-client/other.js'
 import { Crowd, besideEachOther, waits } from '../lib/real-client/waits.js'
 import { onlineChat, startAccount, startKeys, takesAccount, takesChatKey } from '../lib/real-client/account.js'
@@ -32,7 +32,7 @@ import { pairs } from '../lib/real-client/pairs.js'
 import { FEET } from '../lib/real-client/tour.js'
 import { serversBehindVelocity, velocityPort, visitBoth } from '../lib/real-client/velocity.js'
 import { stopwatch, timesInWords } from '../lib/real-client/times.js'
-import { slowMojang } from '../lib/texture-fetch.js'
+import { packsIn, slowMojang } from '../lib/texture-fetch.js'
 
 const USAGE = `usage: node bin/real-client.js --version <game version> --out <dir> [options]
 
@@ -490,9 +490,11 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       return took
     }
     // The owner puts this build in the place of the older one the server began with, and restarts. Its packs are made then, and the player who is still there gets
-    // the textures at once, and the sounds when they join again. Up to 1.13.2 both come when they join again.
+    // the textures at once, and the sounds when they join again. Up to 1.13.2 both come when they join again. When the older one had the same textures, nobody gets any again.
     player.throughUpdate = async () => {
-      const [from, had] = [server.lines.length, gate.packs.length]
+      const [from, had, seen] = [server.lines.length, gate.packs.length, client.lines.length]
+      const same = pack && fs.existsSync(path.join(packsIn(dir), `${packFor(version)?.sha1}.zip`))
+      const discs = heard && largestDiscs(version).length ? discsIn(dir, version) : null
       const fetched = () => gate.packs.length > had
       // What the older one did wrong until now is no fault of this build's. The report has it beside.
       report.older = { crashes: server.crashes().map(file => path.basename(file)), lines: from }
@@ -500,14 +502,22 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       const took = await player.throughRestart()
       const made = async () => {
         await server.waitFor(READY, 120000, from)
-        if (heard) await server.waitFor(want.own === 0 ? SOUNDS_WITH_OWN : SOUNDS_MADE, 120000, from)
-        if (heard && largestDiscs(version).length) await server.waitFor(DISCS_MADE, 120000, from)
+        if (heard) await server.waitFor(new RegExp(`${SOUNDS_KEPT.source}|${(want.own === 0 ? SOUNDS_WITH_OWN : SOUNDS_MADE).source}`), 120000, from)
+        // It says nothing of discs it still has. Those it makes otherwise now it has deleted by then.
+        if (discs && !discsIn(dir, version).some(file => discs.includes(file))) await server.waitFor(DISCS_MADE, 120000, from)
       }
       if (pack && toProtocol(version) <= TAKES_ONE) {
         await keepsPack(had, made)
         return took
       }
       await made()
+      if (same) {
+        await sleep(10000)
+        const again = gate.packs.slice(had).find(name => gate.packs.indexOf(name) < had)
+        const loaded = client.lines.slice(seen).find(l => /Reloading ResourceManager/.test(l))
+        if (again || loaded) throw new Error(`the packs are the same as before, and the game got them again: ${loaded ?? again}`)
+        return took
+      }
       // Up to 1.16.5 the game asks once more, in the world. Later ones know the answer.
       if (pack && !await within(10000, fetched)) await reply()
       if (pack && !fetched()) throw new Error('the player who stayed has fetched none of the newer packs')
