@@ -9,7 +9,7 @@ module steps.s754_755.shift
 import session.{Seen}
 import step.{Ctx, Handler, Quick}
 import steps.s754_755.store.{Store}
-import steps.s754_755.window.{Asked, Kept, STEERED, Teleport, Thing, Wheel, chunk_key, chunk_of, key}
+import steps.s754_755.window.{Asked, Kept, STEERED, Spawned, Teleport, Thing, Wheel, chunk_key, chunk_of, key}
 import steps.s754_755.world
 import types.height.{MOVED}
 import types.v116
@@ -147,6 +147,7 @@ pub fn go(ctx: mut Ctx<Store>) {
     let waits = ctx.store.window.teleport
     ctx.store.window.clock = ctx.now()
     let sections = to - ctx.store.first
+    let before = world.lift(ctx.store)
     ctx.store.window.goes(sections)
     ctx.store.first = to
     ctx.moves_world()
@@ -168,10 +169,10 @@ pub fn go(ctx: mut Ctx<Store>) {
     let steers = waits == none and wheel != none
     if not over {
         // Who sits is where the mount is.
-        if not steers and mount != none { for (name, w) in entities(ctx.store, mount, false) { ctx.to_client(name, w) } }
+        if not steers and mount != none { for (name, w) in entities(ctx.store, mount, false, before) { ctx.to_client(name, w) } }
         ctx.fetch_aside()
     }
-    for (name, w) in entities(ctx.store, if not over or steers { mount } else { none }, true) { ctx.to_client(name, w) }
+    for (name, w) in entities(ctx.store, if not over or steers { mount } else { none }, true, before) { ctx.to_client(name, w) }
     if not steers and mount != none { ctx.to_client("title", no_hint()) }
     // The step that lays things over blocks (`steps.s777_778.coats`) has told of most of them past this one.
     var word = Writer.new()
@@ -232,7 +233,7 @@ fn no_hint() -> Writer {
 }
 
 // What the client is told of where the entities are that it has: of `one` alone, or of all `but` that one.
-fn entities(store: Store, one: i32?, but: bool) -> List<(str, Writer)> {
+fn entities(store: Store, one: i32?, but: bool, before: i32) -> List<(str, Writer)> {
     let lift = world.lift(store)
     var out: List<(str, Writer)> = []
     var left: List<i32> = []
@@ -240,7 +241,14 @@ fn entities(store: Store, one: i32?, but: bool) -> List<(str, Writer)> {
     for (id, thing) in store.window.things {
         if (one == some(id)) == but { continue }
         if let kept = store.window.kept.find(id) {
-            if not kept.living or store.mount == some(id) {
+            // A dropped item below the client's world can fall away even when it rests on the server's floor.
+            // A teleport alone won't bring back an entity the game no longer has.
+            let again = match kept.kind {
+                Spawned.Vehicle => true,
+                Spawned.Mount => store.mount == some(id),
+                Spawned.Object | Spawned.Orb => thing.y + f64(before) < 0.0 and thing.y + f64(lift) >= 0.0,
+            }
+            if again {
                 left.push(id)
                 come_back(store, id, thing, kept, mut back)
                 continue
@@ -307,16 +315,26 @@ fn come_back(store: Store, id: i32, thing: Thing, kept: Kept, out: mut List<(str
     w.varint(id)
     w.raw(kept.head)
     put(thing, world.lift(store), mut w)
-    w.u8(if kept.living { thing.yaw } else { thing.pitch })
-    w.u8(if kept.living { thing.pitch } else { thing.yaw })
+    let living = kept.kind == Spawned.Mount
+    if kept.kind != Spawned.Orb {
+        w.u8(if living { thing.yaw } else { thing.pitch })
+        w.u8(if living { thing.pitch } else { thing.yaw })
+    }
     w.raw(kept.tail)
-    out.push((if kept.living { "spawn_entity_living" } else { "spawn_entity" }, w))
+    out.push((if living { "spawn_entity_living" } else if kept.kind == Spawned.Orb { "spawn_entity_experience_orb" } else { "spawn_entity" }, w))
     if not kept.entries.is_empty() {
         var data = Writer.new()
         data.varint(id)
         for (_, entry) in kept.entries { data.raw(entry) }
         data.u8(v116.END)
         out.push(("entity_metadata", data))
+    }
+    // Older games give a newly seen drop or orb a kick of their own. What rested on the ground stays there.
+    if thing.ground and (kept.kind == Spawned.Object or kept.kind == Spawned.Orb) {
+        var still = Writer.new()
+        still.varint(id)
+        still.raw([0; 6])
+        out.push(("entity_velocity", still))
     }
     if not kept.attributes.is_empty() {
         var all = Writer.new()
@@ -613,6 +631,7 @@ fn step(store: mut Store, id: i32, r: mut Reader, goes: bool, turns: bool) ! Err
         thing.yaw = try r.u8()
         thing.pitch = try r.u8()
     }
+    thing.ground = try r.bool()
 }
 
 /// `rel_entity_move` and `entity_move_look` of what the player rides.

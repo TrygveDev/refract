@@ -1316,6 +1316,30 @@ fn a_teleport_of_the_servers_waits_for_the_chunks_there() {
 fn object(id: i32, kind: i32, x: f64, y: f64) -> String { return "{v(id)}{"00".repeat(16)}{v(kind)}{place(x, y, 1.5)}0000{"00".repeat(10)}" }
 
 @test
+fn objects_below_the_old_window_come_back_with_their_data() {
+    var t = whole_height()
+    let chunk = tall_chunk(24, [1], 70, [])
+    _ = down(mut t, "map_chunk", chunk.copy())
+    // Two arrows, only the first below the client's world, and seven points of experience.
+    _ = down(mut t, "spawn_entity", object(20, 2, 3.0, -24.0))
+    _ = down(mut t, "entity_metadata", "14080001ff")
+    _ = down(mut t, "spawn_entity", object(21, 2, 3.0, 12.0))
+    _ = down(mut t, "rel_entity_move", "1500000000000000")
+    _ = down(mut t, "spawn_entity_experience_orb", "16{place(3.0, -24.0, 1.5)}0007")
+    _ = down(mut t, "spawn_entity_experience_orb", "17{place(3.0, -24.0, 1.5)}0002")
+    _ = down(mut t, "destroy_entity", "17")
+    _ = goes(mut t, 23.5)
+    let went = down(mut t, "map_chunk", chunk)
+    let back = went[3..went.len()]
+    assert(back.contains("{cb("entity_destroy")}:021416") or back.contains("{cb("entity_destroy")}:021614"), "{back}")
+    assert(back.contains("{cb("spawn_entity")}:{object(20, 2, 3.0, 40.0)}"))
+    assert(back.contains("{cb("entity_metadata")}:14070001ff"))
+    assert(back.contains("{cb("spawn_entity_experience_orb")}:16{place(3.0, 40.0, 1.5)}0007"))
+    assert(back.contains("{cb("entity_velocity")}:16000000000000"))
+    assert(back.contains("{cb("entity_teleport")}:15{place(3.0, 76.0, 1.5)}000000"))
+}
+
+@test
 fn what_would_glide_comes_back_anew() {
     var t = whole_height()
     let chunk = tall_chunk(24, [1], 70, [])

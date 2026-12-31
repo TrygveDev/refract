@@ -11,7 +11,7 @@ import steps.s754_755.split.{title_times}
 import steps.s754_755.store.{FALLING_BLOCK, GOAT, SHULKER, Store, TITLE_TIMES, old_custom_stat, old_index, watched}
 import steps.s754_755.shift.{remember}
 import steps.s754_755.anew.{LIGHTS_ITSELF}
-import steps.s754_755.window.{Kept, Painting, Thing, key}
+import steps.s754_755.window.{Kept, Painting, Spawned, Thing, key}
 import steps.s754_755.world
 import types.map_colors.{copy_colors}
 import types.stats
@@ -149,7 +149,7 @@ impl Handler<Store> for SpawnEntity {
         let data = try ctx.r.i32()
         ctx.w.i32(if kind == FALLING_BLOCK { try ctx.store.down.state(data) } else { data })
         ctx.r.copy_rest_to(mut ctx.w)
-        if ctx.store.window.moves and glides(shown) { keep(mut ctx.store, id, ctx.w, tail, false) }
+        if ctx.store.window.moves { keep(mut ctx.store, id, ctx.w, tail, if glides(shown) { Spawned.Vehicle } else { Spawned.Object }) }
     }
 }
 
@@ -177,7 +177,7 @@ impl Handler<Store> for SpawnLiving {
         w.u8(thing.pitch)
         let tail = w.len()
         ctx.r.copy_rest_to(mut w)
-        if ctx.store.window.moves and carries(shown) { keep(mut ctx.store, id, w, tail, true) }
+        if ctx.store.window.moves and carries(shown) { keep(mut ctx.store, id, w, tail, Spawned.Mount) }
         ctx.to_client("spawn_entity_living", w)
         if kind != SHULKER {
             return
@@ -212,11 +212,11 @@ fn carries(kind: i32) -> bool { return MOUNTS.contains(kind) }
 
 // Keeps what a spawn packet says of an entity besides its place: `spawn` as the client gets it, with what comes behind the angles from
 // `tail` on.
-fn keep(store: mut Store, id: i32, spawn: Writer, tail: usize, living: bool) {
+fn keep(store: mut Store, id: i32, spawn: Writer, tail: usize, kind: Spawned) {
     let all = spawn.copy().into_bytes()
     var w = Writer.new()
     w.varint(id)
-    store.window.kept.insert(id, Kept { living: living, head: all[w.len()..tail - PLACE], tail: all[tail..all.len()] })
+    store.window.kept.insert(id, Kept { kind: kind, head: all[w.len()..tail - PLACE], tail: all[tail..all.len()] })
 }
 
 /// The bytes of a place and two angles.
@@ -545,7 +545,9 @@ impl Handler<Store> for SpawnOrb {
         ctx.w.varint(id)
         let thing = try place(ctx.store, mut ctx.r, mut ctx.w)
         remember(mut ctx.store, id, thing)
-        ctx.r.copy_rest_to(mut ctx.w)
+        let amount = ctx.r.rest()
+        ctx.w.raw(amount)
+        if ctx.store.window.moves { ctx.store.window.kept.insert(id, Kept { kind: Spawned.Orb, head: [], tail: amount }) }
     }
 }
 

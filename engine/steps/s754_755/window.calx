@@ -105,11 +105,14 @@ pub struct Thing {
     pub ground: bool = true
 }
 
-/// An entity that glides for some ticks to where a packet puts it, so that it comes into the world anew instead: a boat, a minecart, or
-/// the mount under the player. What the client got of it, in its own form.
+/// What needs a new spawn packet when the window moves. Vehicles glide to the new place, and the client can
+/// discard objects and orbs below the bottom of its world.
+pub enum Spawned { Vehicle, Mount, Object, Orb }
+
+/// What the client got of the entity, in its own form.
 pub struct Kept {
-    /// Whether `spawn_entity_living` brought it, and what that packet has between the ID and the place, and behind the angles.
-    pub living: bool
+    /// What the spawn packet has between the ID and the place, and behind the angles.
+    pub kind: Spawned
     pub head: List<u8>
     pub tail: List<u8>
     /// Its entity data by index, its attributes by name, and what it wears by slot.
