@@ -1,0 +1,137 @@
+/// The recipe book of 1.13.2, whose only machine is the furnace. It shows a blast furnace and a smoker as
+/// one, with its book.
+///
+/// So the client is told of what those two make as recipes for a furnace, and knows only those of the machine
+/// it opened last. Every window of the three says which it is, so it doesn't matter how the last one closed.
+/// The change waits its turn among the packets of the book (`Ctx.again`), which a large book has a few of.
+///
+/// `RecipeCollection` and the book's screen (1.13.2 jar, `cmk` and `cmg`): a packet of recipes has the tabs shown by what fitted before
+/// it, and then sees what fits. So a tab goes with the packet after the one that takes its last recipe, and each change here ends in one more.
+module steps.s404_477.shelf
+
+import wire.{MAX_STRING, Writer}
+
+/// 1.14's menus with a book of what they cook.
+pub const BLAST_FURNACE: i32 = 9
+pub const FURNACE: i32 = 13
+pub const SMOKER: i32 = 20
+/// For recipes that no window of 1.13.2 has.
+pub const NOWHERE: i32 = -1
+
+/// `unlock_recipes` actions.
+pub const KNOWN: i32 = 0
+pub const LEARNED: i32 = 1
+pub const FORGOTTEN: i32 = 2
+
+pub struct Shelf {
+    // Where each declared recipe is made that isn't crafted.
+    made_at: Map<String, i32> = Map<String, i32>()
+    // Those of them the player knows, and whether each is marked as new.
+    known: LinkedMap<String, bool> = LinkedMap<String, bool>()
+    // The machine whose recipes the client knows, and the one it opened last.
+    at: i32 = FURNACE
+    opened: i32 = FURNACE
+    // Whether the client's two books are open and show only what can be made. It takes this from every `unlock_recipes`.
+    pub settings: List<u8> = [0; 4]
+}
+
+impl Shelf {
+    /// The server is about to say what all recipes are.
+    pub fn clear(mut self) { self.made_at.clear() }
+
+    /// Learns where a recipe is made: one of the menus above.
+    pub fn declare(mut self, name: String, at: i32) { self.made_at.insert(name.copy(), at) }
+
+    /// All recipes are declared. Those that are gone are nowhere in the client either.
+    pub fn declared(mut self) {
+        var gone = List<String>()
+        for (name, _) in self.known {
+            if not self.made_at.contains(name) { gone.push(name.copy()) }
+        }
+        for name in gone { _ = self.known.remove(name) }
+    }
+
+    /// The player has seen a recipe that was marked as new.
+    pub fn seen(mut self, name: String) {
+        if self.known.contains(name) { self.known.insert(name.copy(), false) }
+    }
+
+    /// A window opens. Gives the packet that has the client's book changed, if it has to be.
+    pub fn open(mut self, menu: i32) -> List<u8>? {
+        if (menu != BLAST_FURNACE and menu != FURNACE and menu != SMOKER) or menu == self.opened { return none }
+        self.opened = menu
+        // Before 1.13 the book has nothing that is cooked.
+        if self.made_at.is_empty() { return none }
+        return some(self.told(KNOWN, [], []).into_bytes())
+    }
+
+    // `unlock_recipes` for the client.
+    fn told(self, action: i32, names: List<String>, new: List<String>) -> Writer {
+        var w = Writer.new()
+        w.varint(action)
+        w.raw(self.settings)
+        w.count(names.len())
+        for name in names { w.string(name, MAX_STRING) }
+        if action == KNOWN {
+            w.count(new.len())
+            for name in new { w.string(name, MAX_STRING) }
+        }
+        return w
+    }
+
+    // The recipes the player knows of the machine the client has the book of, and those that are marked as new.
+    fn of_machine(self) -> (List<String>, List<String>) {
+        var (names, new) = (List<String>(), List<String>())
+        for (name, marked) in self.known {
+            if self.made_at.get(name) != some(self.at) { continue }
+            names.push(name.copy())
+            if marked { new.push(name.copy()) }
+        }
+        return (names, new)
+    }
+
+    // Has the client know the recipes of the machine it opened last, and no longer those of the one before.
+    fn turn(mut self, out: mut List<Writer>) {
+        if self.at == self.opened { return }
+        let (gone, _) = self.of_machine()
+        self.at = self.opened
+        let (names, new) = self.of_machine()
+        if not gone.is_empty() { out.push(self.told(FORGOTTEN, gone, [])) }
+        if not names.is_empty() { out.push(self.told(KNOWN, names, new)) }
+    }
+
+    /// What the client is told when the server says this.
+    pub fn hear(mut self, action: i32, names: List<String>, new: List<String>) -> List<Writer> {
+        var out = List<Writer>()
+        self.turn(mut out)
+        var (told, marked) = (List<String>(), List<String>())
+        // The note comes with the furnace's recipe, also while the client has the book of another machine, whose own is marked as new.
+        var (noted, quiet) = (List<String>(), List<String>())
+        var cooked = false
+        for name in names {
+            let at = self.made_at.get(name) else {
+                told.push(name.copy())
+                continue
+            }
+            if at == NOWHERE { continue }
+            if action == FORGOTTEN { _ = self.known.remove(name) } else { self.known.insert(name.copy(), action == LEARNED or (self.known.get(name) ?? false)) }
+            cooked = true
+            if at == FURNACE and action == LEARNED {
+                told.push(name.copy())
+                if self.at != FURNACE { noted.push(name.copy()) }
+            } else if at == self.at {
+                if action == LEARNED { quiet.push(name.copy()) } else { told.push(name.copy()) }
+            }
+        }
+        for name in new {
+            let at = self.made_at.get(name) ?? self.at
+            if self.known.contains(name) { self.known.insert(name.copy(), true) }
+            if at == self.at { marked.push(name.copy()) }
+        }
+        out.push(self.told(action, told, marked))
+        if not noted.is_empty() { out.push(self.told(FORGOTTEN, noted, [])) }
+        if not quiet.is_empty() { out.push(self.told(KNOWN, quiet, quiet)) }
+        if cooked { out.push(self.told(KNOWN, [], [])) }
+        return out
+    }
+}
