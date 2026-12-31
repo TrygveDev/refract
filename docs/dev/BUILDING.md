@@ -28,6 +28,8 @@ commit or a newer one. The Calx that Calcite itself is built with is named in `.
 CALCITE=/absolute/path/to/calcite bash plugin/build.sh
 ```
 
+If your own Calx is another release, run `node tests/harness/bin/engine-tests.js` once. It fetches the right one into [a folder of its own](TESTING.md#while-you-work), where the script finds it.
+
 The script fetches the pinned SDK, builds a safe-only plugin with interrupt polling,
 and packs `build/plugin/refract.calcite` for the local OS and CPU. No compiler is needed to install it.
 

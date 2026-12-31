@@ -219,7 +219,8 @@ own game first. A detector is six pixels high, and a straw bed four and five.
 **What would act otherwise on a carrier gets a display instead**, from 1.19.4 on, if what lies under that acts just as the block does and is hidden by it (`betterUnder` in `coats.js`). A poplar button is an oak button to who
 aims at it now, and was a gold plate, a sapling or sugar cane. So it is with the pressure plates of pale oak and poplar, the golden dandelion, and on 1.21.9 to 26.2 a potted one and a potted poplar sapling. A display costs a game
 little and is there as far as one sees. On 1.9 to 1.19.3 those blocks stay on their carriers: an armor stand costs more, and they reach 64 blocks at most.
-Two of them have a stand as well, for who is within 8 blocks: a golden dandelion over a real dandelion from 1.14 on, and a heavy core over a skull on 1.18 to 1.19.3 (`FEW` in `version.js`). They are only where players put them, so there are never many. They get a stand after all others (`Kind.last` in `laid.calx`),
+Two of them have a stand as well, for who is within 8 blocks: a golden dandelion over a real dandelion from 1.17 to 1.19.3, and a heavy core over a skull on 1.18 to 1.19.3 (`few` in `version.js`). Up to 1.16.5 a flower on a stand is a quarter darker than the same flower as a block
+(*measured*, runs 52979632487 and 52981677711), as no pack can [take the shade away](#light-without-shade) there, so the dandelion would change its light 8 blocks away. They are only where players put them, so there are never many. They get a stand after all others (`Kind.last` in `laid.calx`),
 as they have a look without it too.
 
 **A crop that lends an age** is aimed at like a younger one from then on. From 1.14 on that counts too (`KEEPS` in `match.js`), so carrots, potatoes and nether wart keep their ages, and what lay on them lies on a tripwire, kelp or a sapling.
@@ -428,6 +429,22 @@ Not on 1.9 to 1.13.2: those games draw every sign with one picture (`entity/sign
 
 No other block can lie under one there. *Read in the 1.13.2 jar*, by every class that draws with the game's font: in the world that is the sign and the name over a head, and nothing else. The game writes what a sign says only where it has a sign, and a name always turns to the player, on a gray plate.
 A map shows only its picture, and only flat on the side of a block, never in the middle of one or turned a little. What is left is a picture of each letter on a stand of its own. A full one has some 40 on a side, so a dozen of them would take all 512 stands, and every other block would lose its coat.
+
+#### The sizes, boxes and shadows of floating text
+
+No game before 1.19.4 has text displays. There the text is the name of an armor stand, which has one size, always the same box behind it and no shadow. From 1.16 on a text can name a font, and a font says how high its letters are and how far up they stand. So the
+pack has 22 fonts for 1.16 to 1.19.3 (`tools/textures/texts.js`), and the engine writes with them (`engine/steps/s761_762/printed.calx`).
+
+- **Fifteen sizes** beside the usual one, from three eighths of it to eight times it, made of the game's own letters: Latin, Greek, Cyrillic and what else 26.4.1 has in those three pictures. A display gets the nearest, which is at most 15 % off up to five times the usual size and 27 % above that. What is smaller or larger than all of them gets the smallest or the largest.
+- **Letters without a picture lead on or back.** A game gives a letter a whole number of dots and one more behind it, whatever its size, so a text at three times its size would stand too close and one at half too wide. The engine puts those letters between the others, and each stands where 26.4.1
+  has it, to half a dot. From 1.19 on a font can say how far such a letter leads. Before that it is one of a picture with less than no height, drawn 800 blocks away.
+- **A box is made of plain rectangles**, 1 to 32 dots wide, of four strengths, with the color of the text they are in. The game draws one of its own from one dot before a name to one behind it. A name that leads back to less than nothing has none, as its sides are the wrong way round.
+- **A shadow is the text once more**, darker and a dot lower, written first. Six sizes have one.
+- **Lines under and through words are low boxes.** A game draws its own a hundredth of a dot behind the letters, so a box of ours hid them (*seen* on 1.16.1 to 1.19.3, run 52485958687).
+- **What those letters can't say has the usual size**: letters the game takes from elsewhere, such as Chinese ones, words the game finds by itself, such as the name of a key, and a font of a server's own. It still gets its box.
+- **They make the pack 130 to 140 kB larger**, of 3.2 to 4.3 MB. Each font is loaded into the game with a picture of its own for its letters, about 0.8 MB.
+
+Before 1.16 a text can't name a font. Its letters could be in the game's one, as those of signs that hang are. There isn't room for fifteen sizes of each.
 
 #### The mark of a light block
 

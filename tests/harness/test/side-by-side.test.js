@@ -33,3 +33,26 @@ test('versions that play at the same time are all reported, in order, and none t
   assert.deepEqual([...new Set(workers)].sort(), [0, 1])
   assert.equal(said.length, 5)
 })
+
+test('only so many start at a time, and one that never says it has started lets the next one in when it ends', async t => {
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-side-'))
+  t.after(() => fs.rmSync(outDir, { recursive: true, force: true }))
+  const at = path.join(outDir, 'log')
+  // Each notes when it begins, when it has started and when it ends. `quiet` never says that it has started, and `gone` ends at once.
+  const play = `const fs = require('fs'); const [, name, out] = process.argv; const note = what => fs.appendFileSync(${JSON.stringify(at)}, what + ' ' + name + '\\n')
+    const wait = ms => new Promise(r => setTimeout(r, ms))
+    note('begins'); if (name === 'gone') process.exit(3)
+    wait(150).then(() => { note('started'); if (name !== 'quiet') console.error('  ' + name + ' in the game'); return wait(name === 'quiet' ? 0 : 400) })
+      .then(() => { fs.writeFileSync(out, JSON.stringify({ clients: [{ client: name, ok: true }] })) })`
+  const results = await sideBySide(['a', 'quiet', 'gone', 'b', 'c', 'd'], 6, {
+    outDir, command: (client, worker, out) => ['-e', play, client, out], log: () => {}, starting: { most: 1, over: / in the game$/m }
+  })
+  assert.deepEqual(results.map(r => r.ok), [true, true, false, true, true, true])
+  const lines = fs.readFileSync(at, 'utf8').trim().split('\n').map(l => l.split(' '))
+  // Between one that begins and that it has started nobody else begins.
+  let starts = null
+  for (const [what, name] of lines) {
+    if (what === 'begins') { assert.equal(starts, null, `${name} began while ${starts} started`); starts = name === 'gone' ? null : name } else if (starts === name) starts = null
+  }
+  assert.equal(lines.filter(([what]) => what === 'begins').length, 6)
+})

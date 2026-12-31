@@ -11,7 +11,7 @@ import { profiled, sampleProcess } from '../lib/evening/measure.js'
 import { readProfile, readTicks } from '../lib/evening/summary.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { portsFor, taskFrom } from '../lib/ports.js'
-import { PACKS_ON, READY, READY_WITHIN, takePacks } from '../lib/survival/packs.js'
+import { PACKS_ON, packsMade, takePacks } from '../lib/survival/packs.js'
 import { driverFor } from '../lib/survival/run.js'
 import { ServerView } from '../lib/survival/server.js'
 import { toProtocol } from '../lib/versions.js'
@@ -25,7 +25,7 @@ Players stand around a pen in which mobs walk about. Prints how long Refract wor
   --mob <type>      which, default copper_golem
   --wears <item>    what each has on its body, such as red_harness
   --data <nbt>      what else is said of each, such as item:{id:arrow},spawn_item_after_ticks:99999L for an ominous_item_spawner
-  --moves <how>     the mob is a display, and all are told in one tick to spin, tip or slide until they are told again, as data packs do
+  --moves <how>     the mob is a display, and all are told in one tick to spin, tip or slide until they are told again, as data packs do, or to count: a text that says another number each time
   --every <ticks>   how often that is, default 20
   --mobs <n>        how many of them walk there, default 32
   --later           they come once the players have the pack, for what is shown as itself only then, such as wind_charge
@@ -79,8 +79,9 @@ async function sitDown (server, client, boat, n) {
   }, 50)
 }
 
-/** What a display is told the `n`th time: a third of a turn about the vertical or about another axis, or three blocks up or down again. */
+/** What a display is told the `n`th time: a third of a turn about the vertical or about another axis, three blocks up or down again, or another number in two lines. */
 function display (how, n, every) {
+  if (how === 'count') return `{text:{text:"Top players\\n",color:"gold",extra:[{text:"Someone: ${n} points",color:"white"}]}}`
   const half = n * Math.PI / 3
   const turn = [how === 'tip' ? Math.sin(half) : 0, how === 'spin' ? Math.sin(half) : 0, 0, how === 'slide' ? 1 : Math.cos(half)]
   const list = numbers => `[${numbers.map(x => `${x.toFixed(4)}f`)}]`
@@ -121,7 +122,7 @@ run(async () => {
     })
     try {
       const server = new ServerView(backend, 'Nobody')
-      for (const by = Date.now() + READY_WITHIN; !backend.proc.lines.some(l => READY.test(l)); await sleep(500)) if (Date.now() > by) throw new Error('the plugin made no packs')
+      await packsMade(backend)
       for (const rule of ['spawn_mobs false', 'mob_griefing false', 'advance_time false']) await server.order(`gamerule minecraft:${rule}`)
       // Some burn by day, and in peace there are none of them.
       for (const order of ['time set midnight', 'difficulty normal']) await server.order(order)
