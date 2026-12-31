@@ -1,6 +1,6 @@
 // A click whose second half comes late. An older game that doesn't know the block uses the item too, in the same tick (`used-once`). The line
 // may lose that packet and send it again some 100 to 300 ms later, with all that came behind it, and it is still one click. Calcite takes it for one up to half a second
-// late from ellipog/calcite#0000 on, and for two before. So this only runs when asked for until that is the oldest Calcite the bots play on.
+// late from ellipog/calcite#2698 on, and for two before. So this only runs when asked for until that is the oldest Calcite the bots play on.
 import { at, spot } from '../context.js'
 import { goesOn } from '../player.js'
 

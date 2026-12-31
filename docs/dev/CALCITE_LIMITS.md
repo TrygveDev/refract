@@ -32,6 +32,9 @@ See [Building Refract](BUILDING.md) for the builds.
   better, so Refract calls `connection_use_once` ([Calcite #1457](https://github.com/ellipog/calcite/pull/1457)) for every
   client it translates. What takes time, such as eating or drawing a bow, the client starts to show until the server stops it.
   From a boat it holds for 1.17 to 1.20.1 since [Calcite #1487](https://github.com/ellipog/calcite/pull/1487).
+  - The rest of the click has to come in the same tick or the next. If the line loses that packet and sends it again, it comes later and is a click of its own: now and then from 90 ms
+    late on, and nearly always from 120 ms (*measured* with bots on 1.8.9, 1.12.2 and 1.16.5, run 52982362068). [Calcite #2698](https://github.com/ellipog/calcite/pull/2698) makes it half a
+    second, if nothing came between, and isn't merged yet. Refract can't do that itself, as only the server knows whether the block took the click. Stage `late-click` checks it.
 - **Calcite sends a client its chunks and items once more** when Refract calls `connection_resend` ([Calcite #1517](https://github.com/ellipog/calcite/pull/1517), plugin API 1.16), for one that got
   the newer textures while it was in the world ([LEGACY_TEXTURES](LEGACY_TEXTURES.md#how-it-works)). Two small things are left there: with a view distance over 32 the near chunks wait for all the
   far ones, and a torch placed in the tick its chunk goes again can come with the light from before.
