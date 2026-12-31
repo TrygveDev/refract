@@ -36,6 +36,9 @@ pub const END: i32 = 1
 
 const MAX_WORLDS: usize = 1048576
 
+/// The ticks of a day.
+const DAY: i64 = 24000
+
 /// The longest generator type 1.15.2 reads (`ClientboundLoginPacket.read`, 1.15.2 jar).
 const MAX_LEVEL_TYPE: i32 = 16
 
@@ -80,6 +83,22 @@ pub fn types(codec: Tag) -> Map<String, i32> {
     return out
 }
 
+/// The time of day of each type of a 1.16 codec that has one of its own (`fixed_time`), by name. Only
+/// for those that are shown as the overworld: no other sky of 1.15.2 has a time.
+pub fn times(codec: Tag) -> Map<String, i64> {
+    var out = Map<String, i64>()
+    let Tag.List(list) = codec.get(String("dimension")) ?? Tag.End else {
+        return out
+    }
+    for e in list {
+        let name = (e.get(String("name")) ?? Tag.End).as_str() else { continue }
+        if let Tag.Long(time) = e.get(String("fixed_time")) {
+            if dimension_of(name.copy(), some(e.copy())) == OVERWORLD { out.insert(name, time) }
+        }
+    }
+    return out
+}
+
 /// The generator type 1.15.2 is told: 1.16 says only whether the world is flat or the debug
 /// world, so any other is `default`.
 fn level_type(debug: bool, flat: bool) -> String {
@@ -112,11 +131,13 @@ impl Handler<Store> for Login {
         for _ in 0usize..worlds {
             _ = try ctx.r.string(MAX_STRING)
         }
-        let codec = try read(mut ctx.r, Form.Named)
-        ctx.store.types = types(codec ?? Tag.End)
+        let codec = (try read(mut ctx.r, Form.Named)) ?? Tag.End
+        ctx.store.types = types(codec)
+        ctx.store.times = times(codec)
         let kind = try ctx.r.string(MAX_STRING)
         let world = try ctx.r.string(MAX_STRING)
         let dimension = shown(ctx.store, kind)
+        ctx.store.time = ctx.store.times.get(kind)
         ctx.store.dimension = dimension
         ctx.store.world = world
         ctx.w.i32(dimension)
@@ -149,6 +170,7 @@ impl Handler<Store> for Respawn {
         let flat = try ctx.r.bool()
         let keep = try ctx.r.bool()
         let dimension = shown(ctx.store, kind)
+        ctx.store.time = ctx.store.times.get(kind)
         if world != ctx.store.world and dimension == ctx.store.dimension {
             ctx.to_client("respawn", respawn(if dimension == OVERWORLD { NETHER } else { OVERWORLD }, seed, mode, debug, flat))
         }
@@ -162,6 +184,24 @@ impl Handler<Store> for Respawn {
             ctx.to_client("entity_update_attributes", w)
         }
     }
+}
+
+/// `update_time`. Where a world has a time of its own, the server's clock goes on all the same, and
+/// 1.16 doesn't look at it. 1.15.2 and older have only the clock, and it stands still for them at a
+/// time below 0, as much as that is.
+pub struct UpdateTime {}
+
+impl Handler<Store> for UpdateTime {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.w.i64(try ctx.r.i64())
+        let time = try ctx.r.i64()
+        ctx.w.i64(if let fixed = ctx.store.time { stopped(fixed) } else { time })
+    }
+}
+
+fn stopped(time: i64) -> i64 {
+    let day = time % DAY
+    return if day > 0 { -day } else { -(day + DAY) }
 }
 
 fn attributes(store: Store) -> Writer {
