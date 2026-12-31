@@ -211,7 +211,7 @@ test('nothing goes as a cactus up to 1.17.1, whose game takes items that touch o
   const old = [107, 340, 393, 404, 477, 498, 573, 578, 735, 754, 755, 756]
   assert.deepEqual(old.flatMap(id => goingAs(id, 'cactus')), [])
   assert.deepEqual([47, 340, 404, 498, 578, 754, 756].flatMap(id => goingAs(id, 'cactus', false)), [])
-  assert.ok(goingAs(757, 'cactus').includes('heavy_core')) // from 1.18 on the items stay
+  assert.ok(goingAs(757, 'cactus').includes('decorated_pot')) // from 1.18 on the items stay
 })
 
 test('what can\'t act as in 26.4.1 is told from the forms the older game has', () => {
@@ -279,15 +279,15 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   left([761], 27, 18, always)
   left([759, 760], 41, 31, [...always, 'shelf_mushroom'])
   left([757, 758], 41, 35, [...always, 'shelf_mushroom', 'mud'])
-  left([755, 756], 41, 36, [...always, 'shelf_mushroom', 'mud'])
+  left([755, 756], 42, 35, [...always, 'shelf_mushroom', 'mud'])
   // No older game has a block of the form of a shelf mushroom to spare, nor dripstone.
   const older = [...always, 'mud', 'moss_carpet']
   const nether = [...older, 'carrots', 'potatoes', 'nether_wart']
-  left([751, 753, 754], 83, 46, nether)
-  left([735, 736], 83, 55, [...nether, 'chorus_plant'])
+  left([751, 753, 754], 84, 45, nether)
+  left([735, 736], 84, 54, [...nether, 'chorus_plant'])
   const vines = [...older, 'chorus_plant', 'pale_oak_sapling', 'vine']
-  left([573, 575, 578], 83, 104, vines)
-  left([477, 480, 485, 490, 498], 83, 105, vines)
+  left([573, 575, 578], 84, 103, vines)
+  left([477, 480, 485, 490, 498], 84, 104, vines)
   for (const [id, { blocks: some, gone }] of except) {
     if (id < SINCE) assert.equal(some.size, 0, `protocol ${id}`)
     // No block of that game has the form of any of them, which another program says too, or it is said which.
@@ -335,8 +335,8 @@ test('only items that no item of their game does the work of leave its count', (
 })
 
 test('a block stays missing as long as its game has one that is nearer and could be used', () => {
-  // A skull would hide under a heavy core there, as it does from 1.19.4 on. A decorated pot lies over a cactus, which is a dot lower, and the one block of its very form answers each click with sparks.
-  assert.deepEqual([...allItCan(761, ['decorated_pot', 'heavy_core']).keys()], ['decorated_pot'])
+  // Pale moss could lie over a real carpet there, as it does from 1.19.4 on. A decorated pot lies over a cactus, which is a dot lower, and the one block of its very form answers each click with sparks.
+  assert.deepEqual([...allItCan(761, ['decorated_pot', 'pale_moss_carpet']).keys()], ['decorated_pot'])
   assert.equal(nearerOnes(754, 'decorated_pot').unfit.get('dragon_egg'), 'scatters sparks at each click')
   // One that stands in water has water around it on 1.19 to 1.19.3, as leaves do. A cactus is nearer in form, and dry. A core is dry there already.
   assert.equal(nearerOnes(761, 'decorated_pot').unfit.get('cactus'), 'has no water around it')
@@ -351,9 +351,9 @@ test('what players meet as itself can\'t be lent, unless its game has it twice',
   const nearer = (id, name) => Object.fromEntries(nearerOnes(id, name).nearer)
   assert.deepEqual(nearer(777, 'ice_crystal'), { amethyst_cluster: false })
   assert.deepEqual(nearer(776, 'red_shrub'), { bush: false })
-  // A rod that was struck looks like one that wasn't, but for a moment. A skull with a signal looks like one without, and there is none with it before 1.20.2: a heavy core lies over that one from there on, and over a real one on 1.19.4 to 1.20.1.
-  assert.deepEqual([nearer(760, 'shelf_mushroom').lightning_rod, nearer(761, 'heavy_core').skeleton_skull], [true, false])
-  assert.deepEqual([765, 762, 761].map(id => acts.get(id).has('heavy_core')), [false, false, true])
+  // A rod that was struck looks like one that wasn't, but for a moment. A skull with a signal looks like one without, and there is none with it before 1.20.2: a heavy core lies over that one from there on, and over a real one before.
+  assert.equal(nearer(760, 'shelf_mushroom').lightning_rod, true)
+  assert.deepEqual([765, 762, 761, 757, 756].map(id => acts.get(id).has('heavy_core')), [false, false, false, false, false])
   // Snow is as low as a straw bed's foot, but a click on it is no click on a bed.
   assert.deepEqual([764, 776].flatMap(id => [...nearerOnes(id, 'straw_bed').unfit]), Array(2).fill(['snow', 'leaves a click to what the player holds']))
   // A sugar cane is as thick as an icicle at its top, and there are sixteen of the same, but it breaks at one click.
