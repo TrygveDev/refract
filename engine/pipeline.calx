@@ -116,7 +116,7 @@ import unheard.{Ear, Unheard, unheard}
 import voices.{Heard as Voiced, Voices, voices}
 import weight.{Body, WEIGHED, Weights, weights}
 import whereabouts.{Follow, Followed, OWN_MOVES, follow}
-import world_events.{Chance, Smash, WorldEvents, world_events}
+import world_events.{Chance, Smash, WorldEvents, sound_body, sound_named, world_events}
 
 /// A tick that doesn't come.
 const NEVER: i64 = 0x7FFFFFFFFFFFFFFF
@@ -1430,6 +1430,8 @@ pub struct Translator {
     // The mobs followed for `moods` and `voices`, and those with a voice.
     followed: Followed
     voiced: Voiced = Voiced {}
+    // What the steps have the player hear (`Ctx.hears`), as the server's own packets, until the one at hand is done.
+    calls: List<List<u8>> = []
     // The mannequins near the player, and where the player looks.
     sight: Sight = Sight {}
     // The same mannequins, and what is known of their skins.
@@ -2362,8 +2364,19 @@ impl Translator {
         return out
     }
 
-    // What the mobs with a voice near the player are heard doing by now (`voices`).
+    // What the steps have the player hear, and what the mobs with a voice near them are heard doing by now (`voices`).
     fn speak(mut self, out: mut Output) {
+        if not self.calls.is_empty() {
+            let calls = self.calls.copy()
+            self.calls.clear()
+            let play = if let sounds = self.routes.value.sounds { sounds.play } else { -1 }
+            if play >= 0 and self.held == none and self.server_state(Bound.Clientbound) == State.Play {
+                for body in calls {
+                    self.hops_left = MAX_HOPS
+                    self.enter(Bound.Clientbound, play, body.copy(), mut out)
+                }
+            }
+        }
         if not self.voiced.ticks() or self.held != none or self.server_state(Bound.Clientbound) != State.Play { return }
         let routes = self.routes.copy()
         let v = routes.value.voices else return
@@ -3627,6 +3640,7 @@ impl Translator {
                 Effect.Pictured(on) => self.picture(on),
                 Effect.Sounding(on, discs) => self.sounding(on, discs: discs),
                 Effect.WantDiscs(lost) => out.discs = some(lost),
+                Effect.Hears { name, source, at, volume, pitch } => self.calls.push(sound_body(sound_named(name), source, at, volume, pitch, self.chance.next())),
                 Effect.Close(reason) => {
                     if out.close == none {
                         out.close = some(reason.copy())

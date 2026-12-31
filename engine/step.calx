@@ -305,6 +305,9 @@ impl<S> Ctx<S> {
     /// (`dig_speed.DigSpeeds.follow`), as the server leaves that to the digger's own game.
     pub fn breaks(mut self, at: Position, state: i32) { self.effects.push(Effect.Breaks(at, state)) }
 
+    /// Has the player hear the newest server's sound `name` at a place, from one of `SoundSource`. For what the newest game plays by itself. A client that has no recordings of it hears nothing.
+    pub fn hears(mut self, name: str, source: i32, at: (f64, f64, f64), volume: f32, pitch: f32) { self.effects.push(Effect.Hears { name, source, at, volume, pitch }) }
+
     /// Asks the host for what it remembers about this player (`remember`). The answer comes later, as a
     /// `custom_payload` of the server's on the channel `MEMORY` with one string: what was remembered, nothing
     /// if nothing was, or `NO_MEMORY` if the host can't remember. A host without players never answers, and a busy
