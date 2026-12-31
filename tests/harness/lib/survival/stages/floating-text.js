@@ -1,6 +1,7 @@
 // Text that floats in the world. From 1.19.4 on the client has text displays. An older one sees an armor
 // stand for each line, invisible and without a size, whose name is the line. Over who carries the text the
-// lines are on potion clouds and an evoker's fangs, which nobody sees (engine/steps/s761_762/captions.calx).
+// lines are on potion clouds and an evoker's fangs, which nobody sees (engine/steps/s761_762/captions.calx),
+// and on 1.8, which has neither, on stands that go along.
 import { HOME } from '../context.js'
 import { listen, typeOf } from '../entities.js'
 import { nameOf } from './mob-names.js'
@@ -18,6 +19,8 @@ const CLOUD_NAME = 0.9
 /** The radius with which a cloud's name is seen as far as any. Without one it is gone from eleven blocks on. */
 const SEEN = 0.625
 export const HIGHER = 0.32
+/** How high above its place a cow has its riders in the newest game. */
+export const COW = 1.3687
 /** How far a line over somebody may be off. 1.9 and 1.10 have no fangs, and room for a line in every three eighths of a block, so the third line from below is .28 too high. */
 const offBy = protocol => protocol < 315 ? 0.29 : 0.14
 /** The first client whose names can have a font, by which the pack gives a text its own size, box and shadow (engine/steps/s761_762/printed.calx). All sizes stand on one line, so the middle of a larger one is higher: by this for each time the usual size. */
@@ -152,9 +155,18 @@ export default {
       await server.order(`summon cow ${x + 1} -60 ${z} {NoAI:1b,Silent:1b,Tags:["seat"]}`)
       await server.order(`ride ${mine} mount @e[tag=seat,limit=1]`)
       if (protocol < 107) {
-        if (!await ctx.until(() => shown().filter(l => l.text === 'up here').length === 1 && shown().filter(l => l.text).length === 1, 1500)) {
-          ctx.problem(`riding: the client shows ${JSON.stringify(shown().map(l => l.text))}, and should show the text as one line`)
+        // One thing can be on another there and no more, so each line is on a stand of its own that goes along with the cow (engine/steps/s761_762/mounts.calx). What rides says nothing.
+        const lines = () => shown().filter(l => l.text)
+        const goes = async (what, words, low) => {
+          const bottom = low + COW + 0.3
+          const right = () => { const now = lines(); return now.length === words.length && now.every((l, i) => amid(l.text, words[i]) && l.always && l.hidden && Math.abs(l.at - (bottom + LETTERS + (words.length - 1 - i) * SPACING)) < NEAR) }
+          if (!await ctx.until(right, 1500)) ctx.problem(`${what}: the client shows ${JSON.stringify(lines())}, and should show ${JSON.stringify(words)} with the last line ${LETTERS} above ${bottom}`, ctx.packets(/entity|passengers/))
         }
+        await goes('riding a cow', ['up', 'here'], -60)
+        await server.order(`data merge entity ${mine} {text:"up\\nand\\nhere"}`)
+        await goes('a line more while it rides', ['up', 'and', 'here'], -60)
+        await server.order(`tp @e[tag=seat,limit=1] ${x + 0.5} -59.5 ${z + 0.5}`)
+        await goes('on a cow that went', ['up', 'and', 'here'], -59.5)
       } else {
         await over('riding a cow', ['up', 'here'])
         await server.order(`data merge entity ${mine} {text:"up\\nand\\nhere"}`)

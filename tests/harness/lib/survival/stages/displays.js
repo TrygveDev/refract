@@ -4,7 +4,7 @@
 // What rides a mob is worn by a stand of its own on potion clouds and an evoker's fangs, as high as it belongs (engine/steps/s761_762/hats.calx). What is beside it is on a stand that goes along.
 import { HOME } from '../context.js'
 import { listen } from '../entities.js'
-import { HIGHER, LIFTS, piles } from './floating-text.js'
+import { COW, HIGHER, LIFTS, piles } from './floating-text.js'
 import { seats } from './riders.js'
 
 /** How high the middle of what a stand wears is above its feet, and of what a small one wears. */
@@ -15,8 +15,6 @@ const WORN_FLAT = [2.1963, 0.2734]
 /** How far below an item display that lies on a block the stand is that its dropped or thrown item rides: high enough for the item to be lit from the block it is in. */
 const BELOW = 0.1725
 const NEAR = 0.05
-/** How high above its place a cow has its riders in the newest game. */
-const COW = 1.3687
 /** How far a thing over somebody may be off: half of what a cloud lifts. */
 const OFF = 0.19
 
