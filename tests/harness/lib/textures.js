@@ -987,7 +987,7 @@ const LETS_GO = 33000
  * never heard of again the server must let go in time.
  *
  * With `waits`, the seconds a Calcite with `resource-pack-load-seconds` is told to wait, those who stand still for long do so until 10 seconds before
- * that is over, and it lets the last one go then.
+ * that is over, and it lets the last one go then. Without it that is 0, with which it waits as long as a Calcite that has no such setting.
  *
  * With `velocity` they come through a Velocity that forwards nothing, the only kind that lets these versions in. It has a clock of its own
  * for who sends nothing (`read-timeout`), and `letGo` in the report has what it and the server said about each, with the time since the
@@ -1000,12 +1000,12 @@ export async function runStandstill ({ protocols, waits, velocity = false, task,
   const report = { ok: false, runs: [] }
   const games = waits ? GAMES.map(game => game.stands === LONG ? { ...game, stands: (waits - 10) * 1000 } : game) : GAMES
   const letsGo = waits ? waits * 1000 + 3000 : LETS_GO
-  const server = await startCalcite({ port: backend, plugin, calcite, copyLogTo: path.join(logDir, 'server.log'), pluginConfig: 'newer_textures_1_8 = true\n', properties: { 'max-players': protocols.length * GAMES.length }, calciteProperties: waits ? { 'resource-pack-load-seconds': waits } : {} })
+  const server = await startCalcite({ port: backend, plugin, calcite, copyLogTo: path.join(logDir, 'server.log'), pluginConfig: 'newer_textures_1_8 = true\n', properties: { 'max-players': protocols.length * GAMES.length }, calciteProperties: { 'resource-pack-load-seconds': waits ?? 0 } })
   const front = velocity && await startVelocity({ port, backendPort: backend, secret: 'none', forwarding: 'none', copyLogTo: path.join(logDir, 'velocity.log') }).catch(async e => { await server.stop(); throw e })
   const visit = async (protocol, { name, from, stands }) => {
     const run = { protocol, answer: `${gameVersionOf(protocol)}, ${stands ? `stands still for ${stands / 1000} s` : 'is never heard of again'}${from === 'yes' ? ' from its yes on' : ''}`, letGo: [], problems: [], parseErrors: [], handlerErrors: [] }
     const username = `${name}${protocol}`
-    const client = new MineflayerDriver({ port, protocol, username, trace: path.join(logDir, `${username}.txt`), report: run, log })
+    const client = new MineflayerDriver({ port, protocol, username, trace: path.join(logDir, `${username}.txt`), report: run, log, silence: waits ? (waits + 60) * 1000 : undefined })
     const lost = () => server.proc.lines.find(l => l.includes(`${username} lost connection: `))
     let [offer, questions, stood] = [null, 0, 0]
     const clocks = [['server', server], ...front ? [['Velocity', front]] : []].map(([who, { proc }]) => ({ who, lines: proc.lines, read: 0 }))

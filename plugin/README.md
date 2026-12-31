@@ -116,7 +116,8 @@ If it fails, the log says why. The server tries again on its next start.
 - Players can decline or keep playing after a failed download. On 1.17 to 1.20.2, choose *Proceed* if the game asks.
   The game remembers a refusal for later packs from the same server. To change your answer, edit the server in your multiplayer list.
 - On 1.13.2 and older, the game pauses for a few seconds while it loads the pack. A slow computer can take 20 seconds or more.
-  **On 1.12.2 and older, players lose the connection if loading takes more than 30 seconds.**
+  **On 1.12.2 and older, players lose the connection if loading takes more than 30 seconds.** A Calcite that has `resource-pack-load-seconds` in
+  `calcite.properties` waits two minutes, or as long as you set there.
 
 ### Which blocks change
 

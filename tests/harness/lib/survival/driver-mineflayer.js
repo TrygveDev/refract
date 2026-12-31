@@ -132,9 +132,9 @@ const WINDOW = /^(?:open_window|open_horse_window|close_window|craft_progress_ba
 const hidden = (name, p) => WINDOW.test(name) || (/^(?:window_items|set_slot)$/.test(name) && p.windowId > 0)
 
 export class MineflayerDriver {
-  /** `account` is `{ id, keys }` for a player who has a key for their chat, from 1.19 on. */
-  constructor ({ port, protocol, username, trace, report, log, account = null }) {
-    Object.assign(this, { port, protocol, username, trace, report, log, account })
+  /** `account` is `{ id, keys }` for a player who has a key for their chat, from 1.19 on. `silence`: for how long the client hears nothing before it leaves. */
+  constructor ({ port, protocol, username, trace, report, log, account = null, silence = 60000 }) {
+    Object.assign(this, { port, protocol, username, trace, report, log, account, silence })
     this.lift = consoleLiftFor('calcite', protocol)
     this.texts = []
     this.collects = []
@@ -167,7 +167,7 @@ export class MineflayerDriver {
       version: lib.version,
       auth: 'offline',
       hideErrors: true,
-      checkTimeoutInterval: 60000,
+      checkTimeoutInterval: this.silence,
       // It says yes by itself to a pack that is offered in the configuration phase. Whoever joins with a pack about answers it (`takePacks`).
       plugins: { resource_pack: false }
     }
