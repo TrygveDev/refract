@@ -395,6 +395,11 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   }
   return (block, look, coat, open = false, twin = null) => {
     const real = look.is
+    // The slab fits the crown. The sides of a full block catch even a click past the stem.
+    if (protocol >= FLAT && protocol < 477 && (block.name === 'azalea' || block.name === 'flowering_azalea')) {
+      const top = empty.find(({ carrier: c }) => c.block === 'petrified_oak_slab' && !c.wet && c.props.type === 'top')
+      if (top) return { ...top, as: reach.get(top.carrier.id), meant: true }
+    }
     const meant = empty.find(one => one.of?.test(block.name) && (one.skull ? onSkull(one, block, look) : one.ways || one.wets || !!one.carrier.wet === !!look.wet) && (!one.axis || look.props.axis === one.axis) && (!one.face || look.props.face === one.face) && (!one.ways || one.ways.includes(look.props.facing)))
     if (meant) return { as: meant.carrier.as, carrier: meant.carrier, bits: meant.bits, own: !meant.its || meant.its.test(block.name), meant: true, ...meant.skull && { skull: true } }
     const skull = SKULLS.some(one => onSkull(one, block, look)) && skullOf(states, '0')

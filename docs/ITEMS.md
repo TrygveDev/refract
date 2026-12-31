@@ -22,19 +22,19 @@ This tells us what reaches the game. It cannot tell us what happens on screen. S
 | Version | Not in that game | Used alike | With the pack | On a mount | Broken | Another kind | Block or item | Held back | Used another way | Stack size | Durability | Material | Known word in English | Changed on the way back |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1.8 to 1.8.9 | 1135 | 1515 | 1515 | 0 | 0 | 161 | 106 | 0 | 31 | 51 | 1 | 183 | 2 | 0 of 31102 |
-| 1.9 | 1105 | 1525 | 1306 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.9.1 | 1105 | 1525 | 1306 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.9.2 | 1105 | 1525 | 1306 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.9.3 to 1.9.4 | 1105 | 1525 | 1306 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.10 to 1.10.2 | 1098 | 1525 | 1308 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 188 | 2 | 0 of 31102 |
-| 1.11 | 1066 | 1542 | 1339 | 0 | 0 | 131 | 97 | 0 | 30 | 34 | 1 | 188 | 3 | 0 of 31102 |
-| 1.11.1 to 1.11.2 | 1065 | 1542 | 1340 | 0 | 0 | 131 | 97 | 0 | 30 | 34 | 1 | 188 | 3 | 0 of 31102 |
-| 1.12 | 1000 | 1543 | 1342 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
-| 1.12.1 | 1000 | 1543 | 1342 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
-| 1.12.2 | 1000 | 1543 | 1342 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
-| 1.13 | 901 | 1565 | 1386 | 0 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
-| 1.13.1 | 896 | 1565 | 1391 | 0 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
-| 1.13.2 | 896 | 1565 | 1391 | 0 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
+| 1.9 | 1105 | 1525 | 1307 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.9.1 | 1105 | 1525 | 1307 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.9.2 | 1105 | 1525 | 1307 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.9.3 to 1.9.4 | 1105 | 1525 | 1307 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.10 to 1.10.2 | 1098 | 1525 | 1309 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 188 | 2 | 0 of 31102 |
+| 1.11 | 1066 | 1542 | 1340 | 0 | 0 | 131 | 97 | 0 | 30 | 34 | 1 | 188 | 3 | 0 of 31102 |
+| 1.11.1 to 1.11.2 | 1065 | 1542 | 1341 | 0 | 0 | 131 | 97 | 0 | 30 | 34 | 1 | 188 | 3 | 0 of 31102 |
+| 1.12 | 1000 | 1543 | 1343 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
+| 1.12.1 | 1000 | 1543 | 1343 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
+| 1.12.2 | 1000 | 1543 | 1343 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
+| 1.13 | 901 | 1565 | 1387 | 0 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
+| 1.13.1 | 896 | 1565 | 1392 | 0 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
+| 1.13.2 | 896 | 1565 | 1392 | 0 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
 | 1.14 | 809 | 1588 | 1624 | 7 | 0 | 94 | 64 | 0 | 28 | 23 | 1 | 132 | 3 | 0 of 31102 |
 | 1.14.1 | 809 | 1588 | 1624 | 7 | 0 | 94 | 64 | 0 | 28 | 23 | 1 | 132 | 3 | 0 of 31102 |
 | 1.14.2 | 809 | 1588 | 1624 | 7 | 0 | 94 | 64 | 0 | 28 | 23 | 1 | 132 | 3 | 0 of 31102 |
@@ -424,7 +424,6 @@ These items work like the original only without the pack.
 | `ice_ball`, `blue_egg`, `brown_egg` | throw as nothing, 16 as 1 | 1.9 to 1.13.2 |
 | `axolotl_bucket`, `tadpole_bucket` | pour or fill as nothing | 1.9 to 1.13.2 |
 | `frogspawn` | a block as an item, put on water as nothing | 1.14 to 1.18.2 |
-| `warped_fungus_on_a_stick` | 100 uses shown as 25 | 1.9 to 1.13.2 |
 | `frogspawn` | a block as an item, put on water as nothing, 64 as 1 | 1.9 to 1.13.2 |
 | `firefly_bush` | a block as an item | 1.14 to 1.15.2 |
 | `parrot_spawn_egg` | spawn as nothing, 64 as 1 | 1.9 to 1.11.2 |
@@ -491,12 +490,12 @@ Some of these are the best your version can do. [What isn't counted](COMPATIBILI
 | `pufferfish_bucket`, `salmon_bucket`, `cod_bucket`, `tropical_fish_bucket` | Used another way | pour or fill as nothing | 1.9 to 1.12.2 |
 | `ice_ball`, `blue_egg`, `brown_egg` | Used another way, Another stack size | throw as nothing, 16 as 1 | 1.9 to 1.13.2 |
 | `straw_bed` | Another stack size | 16 as 1 | 1.9 to 1.20.4 |
+| `brush` | Used another way | can't brush | 1.9 to 1.19.3 |
 | `resin_clump` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.21.3 |
 | `glow_berries` | A block for an item, or an item for a block | a block as an item | 1.9 to 1.16.5 |
 | `powder_snow_bucket`, `sulfur_cube_bucket` | Used another way | let out as nothing | 1.9 to 1.13.2 |
 | `axolotl_bucket`, `tadpole_bucket` | Used another way | pour or fill as nothing | 1.9 to 1.13.2 |
 | `pink_petals` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.19.3 |
-| `brush` | Used another way | can't brush | 1.14 to 1.19.3 |
 | `shelf_mushroom` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.19.2 |
 | `ominous_bottle` | Another stack size | 64 as 16 | 1.15 to 1.20.4 |
 | `honey_bottle` | Another stack size | 16 as 1 | 1.9 to 1.14.4 |
@@ -505,9 +504,7 @@ Some of these are the best your version can do. [What isn't counted](COMPATIBILI
 | `frogspawn` | A block for an item, or an item for a block, Used another way | a block as an item, put on water as nothing | 1.14 to 1.18.2 |
 | `sweet_berries` | A block for an item, or an item for a block | a block as an item | 1.9 to 1.13.2 |
 | `frogspawn` | A block for an item, or an item for a block, Used another way, Another stack size | a block as an item, put on water as nothing, 64 as 1 | 1.9 to 1.13.2 |
-| `warped_fungus_on_a_stick` | Durability | 100 uses shown as 25 | 1.9 to 1.13.2 |
 | `goat_horn` | Used another way | can't blow | 1.9 to 1.13.2 |
-| `brush` | Used another way, Durability | can't brush, 64 uses shown as 25 | 1.9 to 1.13.2 |
 | `golden_spear` | Used another way, Durability | can't charge, 32 uses shown as 32 | 1.9 to 1.13.2 |
 | `wooden_spear` | Used another way, Durability | can't charge, 59 uses shown as 59 | 1.9 to 1.13.2 |
 | `trident` | Used another way | can't aim | 1.9 to 1.12.2 |
