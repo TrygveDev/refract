@@ -144,7 +144,6 @@
   {"up_to": "1.13.2", "from": "1.13", "what": "blast furnaces and smokers use the furnace recipe book, including recipes they cannot make", "how": "read in code"},
   {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, some newer full blocks such as planks and sulfur look dark at the base on thin floors with little light underneath, like double slabs", "how": "measured"},
   {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, a ladder appears inside scaffolding", "how": "measured"},
-  {"up_to": "1.13.2", "from": "1.13", "what": "the book on a lectern is invisible", "how": "read in code"},
   {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, a stack briefly shows the wrong count when you add items", "how": "measured"},
   {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, newer full blocks and food look like older items while you hold them", "how": "measured"},
   {"up_to": "1.13.2", "what": "scaffolding works like a ladder. Walk against it to climb and sneak to avoid sliding down from the top", "how": "measured"},

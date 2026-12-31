@@ -206,3 +206,13 @@ export function reshaped (block, jar) {
   })))
   return { ...block, looks }
 }
+
+/** On 1.13 a block already shows the lectern. Only a book needs a stand. Older games show both together on one. */
+export function bookOn (shown, jar) {
+  const lectern = shown.find(s => s.block.name === 'lectern')
+  if (!lectern) return []
+  const block = reshaped(lectern.block, jar)
+  // beside() adds the book after the lectern's own model.
+  block.looks = block.looks.filter(l => l.props.has_book === 'true').map(l => ({ ...l, parts: l.parts.slice(1) }))
+  return [{ block, bare: [], unders: new Map() }]
+}
