@@ -322,6 +322,54 @@ export const TRIDENT = (() => {
 })()
 
 /**
+ * A brush at work for games up to 1.19.3, which know of no such use and hold it up as a shield. The newest game turns the brush in the hand by -15 degrees and 75 more or less, all in ten ticks (`applyBrushTransform` in
+ * `FirstPersonHandsAndItemsRenderer`, 26.4.1 jar). A model of an item stands still, but its pictures may move. So this is the brush six times, each turned another way, and the picture of each is empty but
+ * for the ticks when it is its turn (`shows`). A model turns by steps of 22.5 degrees, so the brush is up to 9 degrees beside its place.
+ *
+ * It is as thick as a brush by copies, as a spear is (`SPEAR`), and as long as the button is down a slot has this model too, where only its last piece is seen, a brush at rest.
+ *
+ * The hands hold it so that it turns about the place it does in the right hand. The test in textures.test.js works all of them out again.
+ */
+export const BRUSH = (() => {
+  const [COPIES, NEAR, FAR] = [8, -16, 32]
+  const [x, y] = [4.505, 4.437]
+  const step = (FAR - NEAR) / (2 * COPIES - 1)
+  // How many steps each of the six is turned, and which of them shows in each tick.
+  const steps = [3, 2, 1, -1, -3, -4]
+  const shows = [0, 1, 2, 3, 4, 5, 4, 3, 2, 1]
+  const faces = (texture, turned) => ({
+    south: { uv: [0, 0, 16, 16], texture, ...turned && { rotation: turned > 0 ? 270 : 90 } },
+    north: { uv: [16, 0, 0, 16], texture, ...turned && { rotation: turned > 0 ? 90 : 270 } }
+  })
+  // An element turns by 45 degrees at most, so one that has to go farther lies a quarter turn on already.
+  const one = (by, i) => {
+    const quarter = Math.abs(by) > 45 ? Math.sign(by) : 0
+    const [left, low] = [[x - y, x + y - 16], [0, 0], [x + y - 16, y - x]][quarter + 1].map(round)
+    const angle = by - quarter * 90
+    return [...Array(COPIES).keys()].map(n => {
+      const [near, far] = [2 * n, 2 * n + 1].map(k => round(NEAR + k * step))
+      return { from: [left, low, near], to: [round(left + 16), round(low + 16), far], ...angle && { rotation: { origin: [x, y, 8], axis: 'z', angle } }, faces: faces(`#${i}`, quarter) }
+    })
+  }
+  const held = (rotation, translation, size) => ({ rotation, translation, scale: [size, size, Math.round(size / (FAR - NEAR) * 1e4) / 1e4] })
+  return {
+    turns: steps.length,
+    shows,
+    elements: [
+      ...steps.flatMap((n, i) => one(-22.5 * n, i)),
+      { from: [6, 8, 6], to: [10, 8, 10], faces: { up: { uv: [0, 0, 16, 16], texture: '#slot' }, down: { uv: [0, 16, 16, 0], texture: '#slot' } } }
+    ],
+    display: {
+      gui: { rotation: [90, 0, 0], scale: [4, 0.000001, 4] },
+      firstperson_righthand: held([-80, 0, 32.5], [-3.297, 2.984, 2.134], 0.68),
+      firstperson_lefthand: held([-78.115, 2.126, -32.185], [-2.825, 1.48, -0.72], 1),
+      thirdperson_righthand: held([-21.822, -17.091, 13.308], [5.927, 0.109, 0.18], 0.9),
+      thirdperson_lefthand: held([-21.822, -17.091, -63.381], [5.223, 0.348, -0.149], 0.9)
+    }
+  }
+})()
+
+/**
  * The places `display` of a model of ours as the client of `files` needs them. Up to 1.10.2 a game turns an item in a frame around by itself when the item
  * it goes by is flat (`RenderItemFrame`, 1.9.4 and 1.10.2 jars), and those are: tools and swords (worn.js). So a model is turned around there once more.
  */

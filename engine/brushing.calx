@@ -4,6 +4,9 @@
 /// too, that they use what is in that hand. Each stroke it leaves to the game of the player who brushes, which moves the arm and plays the
 /// sound, and it tells only the others of the sound (`BrushItem.onUseTick`, 26.4.1 jar). An old game stands still and is silent.
 ///
+/// With the pack a game from 1.14 on holds the brush up, and its look moves by itself (`Turns.Aimed` in steps/s777_778/items.calx). A swing of the arm would throw that about for who sees themselves from outside, so there only
+/// the sound comes.
+///
 /// So while the server says that the player uses a brush, the client is told of each stroke when the server makes it: five ticks after the
 /// beginning, and every ten from there. Then the arm swings and the brush is heard on the block that was clicked. There is no clock of its
 /// own for that. It goes by the first packet either way at that time or after it: many come every second where anything moves, and the server
@@ -25,8 +28,12 @@ import world_events.{BLOCKS, Chance, place, sound_body}
 /// The first protocol (1.19.4) with a brush.
 const HAS_ONE_FROM: i32 = 762
 
+/// The first protocol (1.14) that holds a brush up with the pack.
+const HOLDS_FROM: i32 = 477
+
 /// `brush` among the items, and `item.brush.brushing.generic` among the sounds of 26.4.1. The older games have one sound for every block.
 const BRUSH: i32 = 1606
+const SHIELD: i32 = 1471
 const STROKE: i32 = 154
 
 /// The ticks to the first stroke, and from one to the next.
@@ -48,6 +55,7 @@ const SWING_TICKS: i32 = 6
 
 /// What a (client, server) pair needs.
 pub struct Brushing {
+    client: i32
     items: Items
     // The server's packets.
     login: i32
@@ -86,7 +94,7 @@ pub fn brushing(client: i32, server: i32, clientbound: List<str>, serverbound: L
     if client >= HAS_ONE_FROM or server != NEWEST { return none }
     let ok(names) = Maps.between(778, 777) else return none
     return some(Brushing {
-        items: Items.new(names), login: place(clientbound, "login"), respawn: place(clientbound, "respawn"), metadata: place(clientbound, "entity_metadata"),
+        client: client, items: Items.new(names), login: place(clientbound, "login"), respawn: place(clientbound, "respawn"), metadata: place(clientbound, "entity_metadata"),
         swing: place(clientbound, "swing_animation"), sound: place(clientbound, "sound_effect"), use: place(serverbound, "block_place"),
     })
 }
@@ -124,8 +132,13 @@ impl Brushing {
         }
     }
 
-    /// What the client gets for the stroke that is due at `now`: the arm, whose swing it will tell the server of, and the sound.
-    pub fn stroke(self, b: mut Brush, now: i64, chance: mut Chance) -> List<Sent> {
+    /// Whether the client holds the brush up, if it is `dressed` in the pack. One in the first hand waits for a shield in the other (`Hand` in steps/s777_778/hand.calx).
+    pub fn held_up(self, b: Brush, hands: Hands, dressed: bool) -> bool {
+        return dressed and self.client >= HOLDS_FROM and (b.off or (hands.stack(OFF_HAND)?.item ?? -1) != SHIELD)
+    }
+
+    /// What the client gets for the stroke that is due at `now`: the arm, whose swing it will tell the server of, unless the brush is `held` up, and the sound.
+    pub fn stroke(self, b: mut Brush, now: i64, chance: mut Chance, held: bool) -> List<Sent> {
         let due = b.due else return []
         let at = b.at else return []
         // A stroke that nothing came for in time is left out, and the next keeps to the server's ticks.
@@ -135,7 +148,8 @@ impl Brushing {
         var name = Writer.new()
         name.varint(STROKE + 1)
         let middle = (f64(at.x) + 0.5, f64(at.y) + 0.5, f64(at.z) + 0.5)
-        return [Sent { id: self.swing, body: swing.into_bytes() }, Sent { id: self.sound, body: sound_body(name.into_bytes(), BLOCKS, middle, 1.0, 1.0, chance.next()) }]
+        let sound = Sent { id: self.sound, body: sound_body(name.into_bytes(), BLOCKS, middle, 1.0, 1.0, chance.next()) }
+        return if held { [sound] } else { [Sent { id: self.swing, body: swing.into_bytes() }, sound] }
     }
 }
 
@@ -174,13 +188,19 @@ fn each_stroke_is_seen_and_heard_once_while_the_player_brushes() ! Error {
     // The server says it again when something else about the player changes.
     try tell(old, mut b, hands, 9, IN_USE, 103)
     assert(not b.waits(104) and b.waits(105))
-    let got = old.stroke(mut b, 105, mut chance)
+    let got = old.stroke(mut b, 105, mut chance, false)
     assert(got.len() == 2 and got[0].id == 3 and got[0].body == [9u8, 0, 1, 6] and got[1].id == 4)
     var heard = Reader.new(got[1].body.copy())
     assert((try heard.varint()) == STROKE + 1 and (try heard.varint()) == BLOCKS and (try heard.i32()) == 20)
     assert(not b.waits(114) and b.waits(115))
     // Nothing came for 27 ticks.
-    assert(old.stroke(mut b, 142, mut chance).len() == 2 and not b.waits(144) and b.waits(145))
+    assert(old.stroke(mut b, 142, mut chance, false).len() == 2 and not b.waits(144) and b.waits(145))
+    // One that is held up is only heard: with the pack, from 1.14 on, and without a shield in the other hand.
+    let still = old.stroke(mut b, 145, mut chance, true)
+    assert(still.len() == 1 and still[0].id == 4)
+    assert(old.held_up(b, hands, true) and not old.held_up(b, hands, false) and not brushing(404, NEWEST, names, ["block_place"])!.held_up(b, hands, true))
+    mob_clicks(761, NEWEST, [], [])!.put(mut hands, PLAYER, 40, some(Parts { count: 1, item: SHIELD, added: [], removed: [] }))
+    assert(not old.held_up(b, hands, true))
     try tell(old, mut b, hands, 9, 0, 146)
     assert(not b.waits(200))
 }

@@ -209,7 +209,6 @@ packets. What is left:
   - Golden dandelions, heavy cores, sulfur spikes and pale moss have a real block of their form there, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an item frame or an armor stand for each one near by. From 1.18.2 down so do mud and some ages
     of carrots, potatoes and nether wart, and from 1.16.5 down a moss carpet.
   - A decorated pot could be a cactus from 1.18 on (up to 1.17.1 items that touch one go out of sight), up to 1.19.2 a shelf mushroom a lightning rod, and a pale oak sapling up to 1.15.2 another sapling. All of these have states to spare.
-  - A brush could be a shield with another look, as goat horns and bundles are since. But a shield goes up wherever you click, and slows the player down, where a brush does nothing in the air. *Not tried.*
   - Glow berries, dripleaves, amethyst, ice crystals and candles are there when the server has answered up to 1.16.5. The vines that plants go down as have states to spare, but no berries to eat and no side to turn to. Of 17 candles each needs a look for the second as well, and
     of what takes another of its own in the same place only one kind of slab has states to spare, six of them. On 1.14 and 1.15 the same goes for all plants, as there are no such vines.
   - A chorus plant in 2 of its 64 states up to 1.16.1, and a vine on all five sides up to 1.15.2, are states that are lent to others.
