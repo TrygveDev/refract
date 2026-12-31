@@ -221,7 +221,12 @@ aims at it now, and was a gold plate, a sapling or sugar cane. So it is with the
 little and is there as far as one sees. On 1.9 to 1.19.3 those blocks stay on their carriers: an armor stand costs more, and they reach 64 blocks at most.
 
 **A crop that lends an age** is aimed at like a younger one from then on. From 1.19 on that counts too (`KEEPS` in `match.js`), so carrots, potatoes and nether wart keep their ages from 1.19.4 on, and what lay on them lies on a tripwire, kelp or a sapling.
-1.19 to 1.19.3 have too few of those, so two ages of carrots are lent there. Older games have so little to lend that something else would only take them.
+1.19 to 1.19.3 have too few of those, so two ages of carrots are lent there.
+
+On 1.9 to 1.13.2 `chooseBlocks` keeps the ages before it sets aside blocks for stands. Some plants then need a stand of their own.
+In the 1.13, 1.13.1 and 1.13.2 client jars the wire (`bie`, `bim`, `bin`) checks for an entity or shears only on the server. The game itself can change its connections.
+Sugar cane (`bhw`, `bie`, `bif`) can vanish when the player puts down a block next to it away from water. The server sends both kinds again as it does for saplings.
+Up to 1.12.2 the world checks for a change next door only on the server. In the client jars, follow the method that takes a position, a state and flags in `aht` on 1.9 and `amu` on 1.12.2.
 
 **What takes a moment to dig** goes on what breaks at a touch only if there is nothing else, from 1.19 on. Such a block is gone at the first click, and stays gone if the server is through with it within half a second. So a block of pale moss is a target
 there and no longer TNT, which a block of resin has now, as that breaks at a touch itself.
