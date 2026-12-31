@@ -13,7 +13,7 @@ import { CLIENTS } from './clients.js'
 import { atRest, besideMiddle, factsOf, held, leans, missed } from './facts.js'
 import { nearest } from './far.js'
 import { fewer, least } from './fewer.js'
-import { PAST, hung, match, posts, way } from './match.js'
+import { PAST, hooked, hung, match, posts, way } from './match.js'
 import { shownOn } from './shown.js'
 import { dots, locks, partsOf, reach, shapeOf, still } from './states.js'
 import { strangers } from './verify.js'
@@ -222,6 +222,33 @@ test('what juts out from a wall goes on an iron trapdoor that is open there, and
   // What stands on the ground has no use for it, whatever it takes.
   const lamp = block('shelf_mushroom', [ledge('up', [1, 0, 1, 15, 8, 15])])
   assert.notEqual(on(match([lamp], spare, stand, 763)).shelf_mushroom, 'iron_trapdoor')
+})
+
+test('a hook that is pulled but tied to nothing is for young shelf mushrooms alone, and a real one goes as one that is tied', () => {
+  const small = { north: [5, 0, 10, 11, 10, 16], south: [5, 0, 0, 11, 10, 6] }
+  const bare = box => is({ collision: [], outline: [box], solid: false, hard: 0 })
+  const HOOK = {
+    class: 'TripWireHookBlock', layer: 'cutout', states: { facing: ['north', 'south'], attached: ['true', 'false'], powered: ['true', 'false'] },
+    look: p => `hook_${p.facing}_${p.attached}_${p.powered}`, is: p => bare(small[p.facing])
+  }
+  const WIRE = { class: 'TripWireBlock', layer: 'tripwire', states: { powered: ['true', 'false'], disarmed: ['true', 'false'] }, look: () => 'wire', is: () => bare([0, 0, 0, 16, 8, 16]) }
+  const { spare, states } = spareOf(game({ tripwire_hook: HOOK, tripwire: WIRE }))
+  const hooks = spare.filter(s => s.by === 'unmet')
+  assert.deepEqual(hooks.map(s => [s.props.facing, s.props.attached, s.props.powered, states[s.to].props.facing, states[s.to].props.attached, states[s.to].props.powered]), [['north', 'false', 'true', 'north', 'true', 'true'], ['south', 'false', 'true', 'south', 'true', 'true']])
+  const grows = (age, facing, outline) => ({ ...look({ opaque: false, shape: { shape: 'other', veil: 0 } }), is: bare(outline), drawn: `${facing}_${age}`, props: { age, facing } })
+  const young = [grows('0', 'north', [3, 8, 9, 13, 11, 16]), grows('0', 'south', [3, 8, 0, 13, 11, 7])]
+  const wires = spare.filter(s => s.by !== 'unmet')
+  const cane = () => ({ block: 'sugar_cane', props: {}, is: bare([2, 0, 2, 14, 16, 14]), facts: facts({ class: 'SugarCaneBlock' }), wet: false })
+  const on = (name, its = hooks) => { const found = match([block(name, young, { sound: 'stone' })], wires, cane, 758); return [found, hooked(found, its, cane, 758)] }
+  const [, found] = on('shelf_mushroom')
+  assert.deepEqual(found.shown[0].looks.map(l => [l.look.props.facing, l.carrier.block, l.carrier.props.facing]), [['north', 'tripwire_hook', 'north'], ['south', 'tripwire_hook', 'south']])
+  // What it had is free again, and no state is there twice.
+  assert.deepEqual([found.free.length, new Set(found.free).size], [wires.length, wires.length])
+  for (const [before, after] of [on('resin_clump'), on('shelf_mushroom', [])]) assert.equal(after, before)
+  // Nor where more clicks would go past the hook than past what it has.
+  const high = hooks.map(s => ({ ...s, is: { ...s.is, outline: [[0, 0, 0, 1, 1, 1]] } }))
+  const [before, after] = on('shelf_mushroom', high)
+  assert.equal(after, before)
 })
 
 test('what is as low and as wide as a bed goes on a daylight detector, and the pillow somebody sleeps on stays a bed', () => {

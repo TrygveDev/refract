@@ -86,6 +86,12 @@ export const FREE = {
  */
 const STRAYS = { CactusBlock: [0, 756], ChorusFlowerBlock: [477, 754, true], TargetBlock: [735, 9999], TntBlock: [0, 769] }
 
+/**
+ * States the game never leaves a block in, by the class of the block, and what a real one is sent as (`as`): only a command or a debug stick gives one. A tripwire hook that is pulled but tied to nothing: whether it is pulled the game works out
+ * together with whether it is tied (`TripWireHookBlock.calculateState`, 26.4.1 jar), and a client changes neither by itself. A real one looks like one that is pulled and tied, with a bit of string on it.
+ */
+const UNMET = { TripWireHookBlock: { is: p => p.powered === 'true' && p.attached === 'false', as: { attached: 'true' } } }
+
 /** Whether a client of `protocol` changes a block with these `facts` by itself where it stands for another one, or lies under the display of one if it is `covered`. */
 export function strays (facts, protocol, covered = false) {
   const [first, last, hides] = STRAYS[facts.class] ?? []
@@ -142,6 +148,12 @@ export function carriers (jar, facts, list) {
       const [first, ...others] = group.sort((a, b) => busy(a) - busy(b) || a.id - b.id)
       for (const s of others) spare(s, first, own.class, { ...rule, ...rule.grows && { goes: first.is }, ...rule.hangs && { hangs: rule.hangs(s.block, s.props) } })
     }
+  }
+  for (const s of all) {
+    const unmet = s && UNMET[s.facts.class]
+    if (!unmet?.is(s.props)) continue
+    const goes = { ...s.props, ...unmet.as }
+    spare(s, all.find(o => o?.block === s.block && Object.entries(goes).every(([k, v]) => o.props[k] === v)), 'unmet', {})
   }
   // Blocks that are all of another block.
   for (const block of list) {
