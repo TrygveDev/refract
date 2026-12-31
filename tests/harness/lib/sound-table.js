@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { allAs, filed, OLDEST_SOUNDS, sameAs, soundsOf } from '../../../tools/registries/same.mjs'
+import { allAs, filed, OLDEST_SOUNDS, SILENT, sameAs, soundsOf } from '../../../tools/registries/same.mjs'
 import { read } from '../../../tools/textures/sounds.js'
 import { encodeVarInt, frame, readVarInt, splitFrames } from './framing.js'
 import { repoRoot } from './paths.js'
@@ -67,7 +67,7 @@ export async function clientSounds (xlate, protocol) {
   return sounds.map((sound, n) => {
     const { is: h = null, loud } = heard.get(n) ?? {}
     const { is: pack = null, loud: takenLoud } = (taken ?? heard).get(n) ?? {}
-    return { sound, heard: h, same: allAs(sound, protocol).includes(h), taken: pack, loud, takenLoud }
+    return { sound, heard: h, same: allAs(sound, protocol).includes(h) || (h === null && SILENT.has(sound)), taken: pack, loud, takenLoud }
   })
 }
 
@@ -103,7 +103,7 @@ const MUTE = new Set(['entity.allay.ambient_with_item', 'entity.allay.ambient_wi
  * without a rule in tools/datagen/mappings/fallbacks.txt it is mute on every older game.
  */
 export function voiceless (protocol, rows) {
-  return rows.filter(({ sound, heard }) => /^entity\.(?!generic\.).*\b(?:ambient|hurt|death)(?:_[a-z_]+)?$/.test(sound) && !MUTE.has(sound) && (heard === null || heard.startsWith('entity.generic.')))
+  return rows.filter(({ sound, heard }) => /^entity\.(?!generic\.).*\b(?:ambient|hurt|death)(?:_[a-z_]+)?$/.test(sound) && !MUTE.has(sound) && !SILENT.has(sound) && (heard === null || heard.startsWith('entity.generic.')))
     .map(({ sound, heard }) => `${protocol} ${sound}: ${heard ?? 'nothing'}, though it is a mob's own voice`)
 }
 

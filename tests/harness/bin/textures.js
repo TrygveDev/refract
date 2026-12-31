@@ -44,7 +44,7 @@ keeps, and with 1.8 bots that are asked in the chat. One server runs at a time.
                      (default "none")
   --early <a,b>      also join one while it makes its packs, all at once (default "none")
   --sounds <a,b>     also join one that makes the packs with the newer sounds, before and after they are there, and with those up
-                     to 1.20.2 one that has a resource pack of its own. It fetches the recordings from Mojang, up to 13 MB for
+                     to 1.20.2 one that has a resource pack of its own. It fetches the recordings from Mojang, up to 17 MB for
                      each version and server (default "none")
   --discs <a,b>      also join one with games that fetch the largest music discs while their players go on, from 1.20.3 to 1.21.5,
                      and come back with them (default "none")

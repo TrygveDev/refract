@@ -1279,7 +1279,7 @@ script or service does. Hence the run on Linux, in the [real client workflow](RE
 recordings from Mojang and makes the pack while they are there, and then they come back: to take it, to say no, to lose it on the way, after the server was stopped and started, and with `newer_sounds` off.
 Each time it looks at which packs they are offered, at the SHA-1 of every recording in them, and at the name by which they are told to play a sound their game lacks. The report says how long the pack took and how many
 calls Calcite dropped. Those up to 1.20.2 come to a second server too, one with a pack of its own: the first gets that alone and then, while they play, one pack with the textures in it too, the next one pack with the server's own files, the textures and the sounds in it, and one whose game can't
-fetch it the one without the sounds, and then the server's own. After the restart neither Mojang nor the server's web server is asked for any of it again. In every other test the newer sounds are off, unless the server is one nobody has set up: each version that joins costs Mojang up to 16 MB.
+fetch it the one without the sounds, and then the server's own. After the restart neither Mojang nor the server's web server is asked for any of it again. In every other test the newer sounds are off, unless the server is one nobody has set up: each version that joins costs Mojang up to 17 MB.
 
 `--discs 1.20.4,1.21.1,1.21.5 --fresh none --clients none --fetch none --no-asked` is about [the largest music discs](LEGACY_TEXTURES.md#the-largest-discs), in some seven minutes, as a game has its turn after half a minute. Bots that do with several packs what a game does (`lib/pack-game.js`)
 must be told to fetch them while they play, and to put them away before they are there. At the next visit they must be offered them with the others, and fetch nothing. Then they say no, lose the files their game had, stay through a `restart`, and come back after the server was stopped and started. Last the owner denies `data_folder`.
@@ -1661,7 +1661,7 @@ has Mojang's own games play one of each.
 
 [docs/SOUNDS.md](../SOUNDS.md) is the result. The check fails when the page is out of date, when a client hears something else, or
 nothing, for a sound whose recordings it has, when it is told a sound it doesn't know, and when it hears the click of a button for
-anything else. It fails too when a client with the pack isn't told to play a sound the pack has by its name there. Which recordings are the same comes from the rules ([MAPPINGS.md](MAPPINGS.md#sounds)), not from the engine's tables.
+anything else. Seven sounds have no recording in today's game either, such as a cod's idle one (`SILENT` in `tools/registries/same.mjs`): for those silence is right, and counts as the same. It fails too when a client with the pack isn't told to play a sound the pack has by its name there. Which recordings are the same comes from the rules ([MAPPINGS.md](MAPPINGS.md#sounds)), not from the engine's tables.
 
 It also fails if a client isn't told to play a sound as loud and as high as `engine/gen/loudness.calx` says. That table has what the games' own lists of sounds differ by (`tools/textures/loudness.js`),
 and how loud a stand-in is beside the real sound, measured in Mojang's recordings (`tools/textures/measure.js`). `packs.yml` compares it with Mojang's lists on `main` and every night. How loud a game really is nobody has measured: it says in its log what it plays, not how loud.
