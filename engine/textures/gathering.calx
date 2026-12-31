@@ -456,7 +456,7 @@ pub fn want<H: Host>(h: mut H, protocol: i32, tick: i64) {
     }
     if not news { return }
     give_way(mut h, mut now, none)
-    if now.at() == none { next(mut h, mut now) }
+    begin(mut h, mut now)
     h.remember(now.write())
 }
 
@@ -495,15 +495,18 @@ fn add(now: mut Now, job: own Job) -> bool {
 fn give_up<H: Host>(h: mut H, now: mut Now, at: usize) {
     now.jobs[at].most = 0
     if now.jobs[at].stage == Stage.Served { h.withdraw(now.jobs[at].name()) }
-    if now.jobs[at].stage == Stage.Making {
-        let step = (now.waits >> 20) & 0xF
-        // It is on its way up, and comes down as soon as it is there (`go_on`).
-        if step == OLD or step == SERVED { return }
-        for file in [now.jobs[at].path(), String(HALFWAY)] {
-            if let err(_) = h.ask(Ask.Delete(file.copy()), number_of(GONE, 0, 0)) { break }
-        }
+    // One that is on its way up comes down as soon as it is there (`go_on`).
+    if now.jobs[at].stage != Stage.Making or stops(mut h, now, at) { now.jobs[at].stage = Stage.Failed }
+}
+
+// Stops making the pack at `at`. False if it is on its way up already.
+fn stops<H: Host>(h: mut H, now: Now, at: usize) -> bool {
+    let step = (now.waits >> 20) & 0xF
+    if step == OLD or step == SERVED { return false }
+    for file in [now.jobs[at].path(), String(HALFWAY)] {
+        if let err(_) = h.ask(Ask.Delete(file.copy()), number_of(GONE, 0, 0)) { break }
     }
-    now.jobs[at].stage = Stage.Failed
+    return true
 }
 
 // What is left for the larger packs, in bytes and in jobs, once every other pack has its place, whether it is there already or may still be asked for: one with the sounds for each version, one with
@@ -574,7 +577,7 @@ pub fn want_larger<H: Host>(h: mut H, protocol: i32, alone: bool, tick: i64) {
         }
     }
     if not news { return }
-    if now.at() == none { next(mut h, mut now) }
+    begin(mut h, mut now)
     h.remember(now.write())
 }
 
@@ -609,7 +612,7 @@ pub fn want_again<H: Host>(h: mut H, protocol: i32, tick: i64) {
         some_failed = true
     }
     if not some_failed { return }
-    if now.at() == none { next(mut h, mut now) }
+    begin(mut h, mut now)
     h.remember(now.write())
 }
 
@@ -661,7 +664,7 @@ pub fn want_with<H: Host>(h: mut H, protocol: i32, url: String, theirs: Own) {
         }
         let help = if theirs.size > FITS { "make it smaller. Up to {FITS / 1000000} MB fits on every version" } else { "use fewer packs" }
         h.say("Players on {games(protocol)} hear older sounds because adding {whose(url)} would exceed the space Calcite allows per plugin. To change that, {help}")
-        if now.at() == none { next(mut h, mut now) }
+        begin(mut h, mut now)
         h.remember(now.write())
         return
     }
@@ -691,17 +694,26 @@ pub fn want_with<H: Host>(h: mut H, protocol: i32, url: String, theirs: Own) {
             now.jobs.push(kept)
         }
     }
-    if now.at() == none { next(mut h, mut now) }
+    begin(mut h, mut now)
     h.remember(now.write())
 }
 
-// Begins with the first job that waits.
+// Begins with a job that waits, if none is under way. No other pack waits for a larger one, which begins again behind it.
+fn begin<H: Host>(h: mut H, now: mut Now) {
+    if let at = now.at() {
+        if not now.jobs[at].is_larger() or not now.jobs.any(|j| not j.is_larger() and (j.stage == Stage.Waiting or j.stage == Stage.Finished)) or not stops(mut h, now, at) { return }
+        now.jobs[at].stage = Stage.Waiting
+    }
+    next(mut h, mut now)
+}
+
+// Begins with the first job that waits: the packs players wait for, then the largest discs from 1.20.3 on, and the larger ones last.
 fn next<H: Host>(h: mut H, now: mut Now) {
     now.waits = 0
     now.flying.clear()
     now.placed.clear()
     let old = now.jobs.position(|j| j.stage == Stage.Finished)
-    let at = old ?? now.jobs.position(|j| j.stage == Stage.Waiting and not j.discs) ?? now.jobs.position(|j| j.stage == Stage.Waiting) else {
+    let at = old ?? now.jobs.position(|j| j.stage == Stage.Waiting and not j.discs) ?? now.jobs.position(|j| j.stage == Stage.Waiting and not j.is_larger()) ?? now.jobs.position(|j| j.stage == Stage.Waiting) else {
         h.watch(false)
         return
     }
@@ -759,7 +771,7 @@ pub fn took<H: Host>(h: mut H, number: u32, answer: own Answer, tick: i64) -> bo
         if not answer.ok { return true }
         let there = String.from_utf8(answer.data.copy()) ?? String()
         if at == 0 and left(h, mut now, there) {
-            if now.at() == none { next(mut h, mut now) }
+            begin(mut h, mut now)
             h.remember(now.write())
         }
         tidy(mut h, now, there, at == 1)
@@ -769,7 +781,7 @@ pub fn took<H: Host>(h: mut H, number: u32, answer: own Answer, tick: i64) -> bo
         if answer.ok { finished(h, mut now, String.from_utf8(answer.data.copy()) ?? String()) }
         // What isn't among those is left of something else.
         if let err(_) = h.ask(Ask.List(String(FOLDER)), number_of(NAMES, 0, 0)) { now.why = String() }
-        if now.at() == none { next(mut h, mut now) }
+        begin(mut h, mut now)
         h.remember(now.write())
         return true
     }
@@ -1810,6 +1822,43 @@ fn the_first_who_came_before_the_servers_own_was_known_leaves_room_for_larger_pa
         h.settle(Stage.Served)
     }
     assert(most > 5usize and larger_of(h) + 1 >= most, "{larger_of(h)}, and {most} without theirs")
+}
+
+@test
+fn no_other_pack_waits_for_a_larger_one() {
+    // How far the larger one is when somebody comes on another version: in ticks.
+    for far in [1usize, 5, 40, 200] {
+        var h = pretend()
+        h.starts()
+        h.comes(340)
+        h.runs()
+        want_larger(mut h, 340, true, 0)
+        h.done()
+        for tick in 0usize..far { _ = h.ticks(tick) }
+        assert(recalled(h).jobs.any(|j| j.is_larger() and j.stage == Stage.Making), "{far}")
+        h.comes(763)
+        let now = recalled(h)
+        assert(now.jobs[now.at()!].protocol == 763 and not now.jobs[now.at()!].discs, "{far}: {now.jobs[now.at()!].protocol}")
+        // It begins again behind that one, and both come out as they should.
+        h.runs()
+        assert(h.has(340) and h.has(340, discs: true) and h.has(763) and not h.files.contains(HALFWAY), "{far}: {h.log}")
+    }
+    // The largest discs of a newer game come before a larger pack that waits longer.
+    var h = pretend()
+    h.starts()
+    for protocol in [340, 763] { h.comes(protocol) }
+    h.runs()
+    for protocol in [340, 763] { want_larger(mut h, protocol, true, 0) }
+    h.comes(765)
+    var order = List<String>()
+    for tick in 0usize..200000 {
+        if let at = recalled(h).at() {
+            let name = recalled(h).jobs[at].name()
+            if order.is_empty() or order[order.len() - 1] != name { order.push(name) }
+        }
+        if not h.ticks(tick) { break }
+    }
+    assert(order == [name_for(765), discs_name_for(765), larger_name_for(335), larger_name_for(763)], "{order}")
 }
 
 @test
