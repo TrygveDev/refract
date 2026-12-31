@@ -6,7 +6,7 @@
 module steps.s761_762.hung
 
 import std.math
-import steps.s761_762.printed.{LOWER}
+import steps.s761_762.celled.{LOWER}
 import steps.s761_762.slides.{Vec3}
 import wire.{angle_to_degrees}
 

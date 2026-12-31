@@ -80,12 +80,18 @@ test('the engine is told which letters there are, and that a space is one', () =
 test('a letter is as wide as its picture shows, with a dot behind it, and a space is 4', () => {
   // Two letters of 4 dots each, 8 high: one shows its first dot, the other its first three.
   const chunk = (type, body) => { const size = Buffer.alloc(4); size.writeUInt32BE(body.length); return Buffer.concat([size, Buffer.from(type), body, Buffer.alloc(4)]) }
-  const head = Buffer.alloc(13)
-  head.writeUInt32BE(8, 0); head.writeUInt32BE(8, 4); head.set([1, 0], 8)
-  const rows = Array.from({ length: 8 }, (_, y) => [0, y === 2 ? 0b10001110 : 0]).flat()
-  const picture = Buffer.concat([Buffer.alloc(8), chunk('IHDR', head), chunk('tRNS', Buffer.from([0, 0])), chunk('IDAT', deflateSync(Buffer.from(rows)))])
-  const jar = { json: () => ({ providers: [{ file: 'minecraft:font/a.png', chars: ['Ab'] }] }), read: () => picture }
-  assert.deepEqual(widths(jar), [4, 2, 4])
+  const drawn = down => {
+    const head = Buffer.alloc(13)
+    head.writeUInt32BE(8, 0); head.writeUInt32BE(8 * down, 4); head.set([1, 0], 8)
+    const rows = Array.from({ length: 8 * down }, (_, y) => [0, y === 8 * down - 6 ? 0b10001110 : 0]).flat()
+    return Buffer.concat([Buffer.alloc(8), chunk('IHDR', head), chunk('tRNS', Buffer.from([0, 0])), chunk('IDAT', deflateSync(Buffer.from(rows)))])
+  }
+  const of = (file, ascent, chars = ['Ab']) => ({ json: () => ({ providers: [{ file: `minecraft:font/${file}.png`, ascent, chars }] }), read: () => drawn(chars.length) })
+  assert.deepEqual(widths(of('ascii', 7)), [4, 2, 4])
+  // It also says of each what a map can show of it, for the engine (`on_maps`).
+  assert.deepEqual(widths(of('accented', 10)), [4, 18, 20])
+  const last = of('accented', 10, [...Array(25).fill('\0\0'), 'Ab'])
+  assert.deepEqual(widths(last), [4, 2 + 16 + 32 + 64, 4 + 16 + 32 + 64])
 })
 
 test('before 1.16 the letters both games have are in the one font, once for each line', () => {

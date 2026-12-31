@@ -165,19 +165,23 @@ pub fn rows(text: String, width: i32, side: Side, longest: i32) -> Rows? {
             out.rows.push(Row { span: span, look: looks[i], nth: i, from: at, box: (from, to) })
             continue
         }
-        // Each piece has the letters whose middle is over its part of the box.
+        // Each piece has the letters whose middle is over its part of the box, and ends where the last of them does.
         let each = (to - from) / f64(count)
         var next = span.0
+        var its_from = from
         for piece in 0..count {
-            let (its_from, its_to) = (from + each * f64(piece), if piece == count - 1 { to } else { from + each * f64(piece + 1) })
+            let last = piece == count - 1
+            let middle = from + each * f64(piece + 1)
             let (first, began) = (next, at)
             while next < span.1 {
                 let wide = f64(width_of(all, (next, next + 1usize)))
-                if piece < count - 1 and at + wide / 2.0 > its_to { break }
+                if not last and at + wide / 2.0 > middle { break }
                 at += wide
                 next += 1usize
             }
+            let its_to = if last { to } else if next < span.1 { at.min(middle).max(its_from) } else { at.max(middle).min(to) }
             out.rows.push(Row { span: (first, next), look: look_of(all.letters, (first, next)), nth: i, from: began, box: (its_from, its_to) })
+            its_from = its_to
         }
     }
     return some(out)

@@ -407,6 +407,54 @@ pub fn enlarged(png: List<u8>, times: usize, mark: (u8, u8, u8, u8), parts: List
     return try colors.picture(width, height, 8, rows, [255, 255, 255, 0])
 }
 
+/// How wide the cell of a letter is (`celled`), and what one has beside the letter: 1 a shadow, 2 the strokes of a bold one.
+const CELL: usize = 10
+const SHADOW: u8 = 1
+const BOLD: u8 = 2
+
+/// The letters in the first `count` rows of `png`, a picture with `across` of them beside each other and `down` below, each in a cell `high` dots high whose first row is `top` above the letter's. They are white there. `how` says what else there is: a shadow a dot to
+/// the right and below, a quarter as bright, and a second stroke a dot to the right, as a game draws a bold letter.
+pub fn celled(png: List<u8>, across: usize, down: usize, count: usize, high: usize, top: usize, how: u8) -> List<u8> ! String {
+    let p = try decode(png, MOST_PIXELS)
+    if across == 0 or down == 0 or p.width % across != 0 or p.height % down != 0 or count > down { fail "a picture of {p.width} by {p.height} without {across} by {down} letters" }
+    let (wide, tall) = (p.width / across, p.height / down)
+    if wide > CELL or top + tall > high { fail "a letter of {wide} by {tall} in a cell of {CELL} by {high}" }
+    // A letter's dots in a row are the bits of a number, the first the lowest.
+    let depth = if how & SHADOW != 0 { 2usize } else { 1usize }
+    let line = (across * CELL * depth + 7usize) / 8usize + 1usize
+    if line * count * high > BLOCK { fail "a picture of {count * high} rows of letters is too large" }
+    var rows = List<u8>()
+    var above = List<u32>()
+    for y in 0usize..count * high {
+        let in_cell = y % high
+        let there = in_cell >= top and in_cell < top + tall
+        let from = y / high * tall + in_cell - (if there { top } else { in_cell })
+        var bits = 0u64
+        var many = 0usize
+        rows.push(0)
+        for i in 0usize..across {
+            var letter = 0u32
+            if there { for x in 0usize..wide { if pixel(p, i * wide + x, from).3 > 0 { letter |= 1u32 << u32.wrap(x) } } }
+            if how & BOLD != 0 { letter |= letter << 1 }
+            let had = if in_cell == 0 { 0u32 } else { above[i] }
+            let shade = if depth == 2 { (had << 1) & ~letter } else { 0u32 }
+            if i < above.len() { above[i] = letter } else { above.push(letter) }
+            for x in 0usize..CELL {
+                let dot = if letter >> u32.wrap(x) & 1 == 1 { 1u64 } else if shade >> u32.wrap(x) & 1 == 1 { 2u64 } else { 0u64 }
+                bits = bits << u64(depth) | dot
+                many += depth
+                if many >= 8 {
+                    many -= 8usize
+                    rows.push(u8.wrap(bits >> u64(many)))
+                }
+            }
+        }
+        if many > 0 { rows.push(u8.wrap(bits << u64(8usize - many))) }
+    }
+    let (list, clear): (List<u8>, List<u8>) = if depth == 2 { ([0, 0, 0, 255, 255, 255, 63, 63, 63], [0, 255, 255]) } else { ([0, 0, 0, 255, 255, 255], [0, 255]) }
+    return try written(across * CELL, count * high, (u8.wrap(depth), 3), [("PLTE", list), ("tRNS", clear)], rows)
+}
+
 fn pixel(p: Decoded, x: usize, y: usize) -> (u8, u8, u8, u8) {
     let at = (y * p.width + x) * p.channels
     let v = p.pixels[at]
@@ -513,6 +561,24 @@ fn a_picture_gets_finer_and_has_others_in_it() ! String {
     let same = try decode(try enlarged(one.copy(), 1, (1, 2, 3, 255), []))
     assert(same.width == 16 and pixel(same, 0, 0) == (1, 2, 3, 255) and pixel(same, 3, 2) == (200, 100, 50, 255))
     if let ok(_) = enlarged(one, 4, (1, 2, 3, 255), [(other, [Piece { x: 0, y: 0, width: 16, height: 16, left: 49, top: 0 }])]) { panic("it reaches over the edge") }
+}
+
+@test
+fn a_letter_is_in_its_cell_with_its_shadow() ! String {
+    // Four letters of eight by eight: a dot in the middle of the first, one in the last corner of the last.
+    let png = drawing(|x, y| (x == 3 and y == 4) or (x == 15 and y == 15))
+    let at = |p: Decoded, x: usize, y: usize| pixel(p, x, y)
+    let plain = try decode(try celled(png.copy(), 2, 2, 2, 10, 1, 0), MOST_PIXELS)
+    assert(plain.width == 20 and plain.height == 20)
+    var seen = 0
+    for y in 0usize..20 { for x in 0usize..20 { if at(plain, x, y).3 > 0 { seen += 1 } } }
+    assert(seen == 2 and at(plain, 3, 5) == (255, 255, 255, 255) and at(plain, 17, 18) == (255, 255, 255, 255), "{seen}")
+    let shaded = try decode(try celled(png.copy(), 2, 2, 2, 10, 1, SHADOW), MOST_PIXELS)
+    assert(at(shaded, 3, 5) == (255, 255, 255, 255) and at(shaded, 4, 6) == (63, 63, 63, 255) and at(shaded, 18, 19) == (63, 63, 63, 255) and at(shaded, 4, 5).3 == 0)
+    let bold = try decode(try celled(png.copy(), 2, 2, 2, 14, 0, SHADOW | BOLD), MOST_PIXELS)
+    assert(bold.height == 28 and at(bold, 3, 4).0 == 255 and at(bold, 4, 4).0 == 255 and at(bold, 4, 5).0 == 63 and at(bold, 5, 5).0 == 63 and at(bold, 3, 5).3 == 0)
+    assert((try decode(try celled(png.copy(), 2, 2, 1, 10, 1, 0), MOST_PIXELS)).height == 10)
+    if let ok(_) = celled(png, 3, 2, 2, 10, 1, 0) { panic("letters that aren't as wide as others") }
 }
 
 @test

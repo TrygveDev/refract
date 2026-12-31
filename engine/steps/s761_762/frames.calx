@@ -1,6 +1,6 @@
 /// A text that hangs still, as most do that a map or a plugin puts on a wall, for a game from 1.16 to 1.19.3 that has the pack.
 ///
-/// The name of a stand turns with the player. What a mark on a map says under it doesn't, and shows on a map in an item frame. So each piece of a line is what such a mark says, in the pack's fonts (`printed`), on an empty map in a frame
+/// The name of a stand turns with the player. What a mark on a map says under it doesn't, and shows on a map in an item frame. So each piece of a line is what such a mark says, in the pack's fonts (`celled`), on an empty map in a frame
 /// nobody sees (`hung`). The mark's own picture is one of the pack too, with nothing in it.
 ///
 /// - A game makes the words of a mark smaller until they are 25 dots wide, and never larger than two thirds of a dot of the map each. A line that leads back to where it began is no dot wide, so it always has that size.
@@ -13,14 +13,16 @@
 module steps.s761_762.frames
 
 import step.{Ctx}
+import steps.s761_762.celled.{dot_of, has_shadow, nearest_on_map, on_map, stroke}
 import steps.s761_762.display.{Displays, FIXED, Hung, Sheet, Shown}
 import steps.s761_762.hung.{Block, DOTS, mark, plane}
 import steps.s761_762.lines.{Layout, rows}
-import steps.s761_762.printed.{NAMED, Print, dot_of, has_shadow, line, nearest_on_map, scaled, stroke}
+import steps.s761_762.printed.{NAMED, Print, scaled}
 import steps.s761_762.slides.{Vec3}
 import steps.s761_762.stands.{destroy, framed, mapped, put, teleported}
 import steps.s761_762.store.{Store}
 import types.json_text.{parsing_work}
+import types.letters.{on_maps}
 import wire.{Uuid}
 
 /// 1.19.4's entity types (registry reports), and the first client that has the second.
@@ -103,6 +105,7 @@ fn hang(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool, layout: Layout) ->
     let dot = dot_of(size)
     try ctx.r.work(parsing_work(shown.text))
     let all = rows(shown.text, shown.width, layout.side, i32.saturate(WIDEST * DOTS / dot)) else return false
+    if all.letters.any(|one| on_maps(one.0) == none) { return false }
     let how = Print { size: size, shaded: layout.print.shaded and has_shadow(size), box: layout.print.box }
     var maps = List<(Block, List<Mark>)>()
     for row in all.rows {
@@ -121,7 +124,7 @@ fn hang(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool, layout: Layout) ->
         let ((to_right, down), is_at) = mark(right * DOTS + begins, top * DOTS)
         // Where the middle of this piece is from where the words begin, in dots of the usual size.
         let off = (right * DOTS - is_at) / dot - middle
-        let words = line(all.letters, row.span, row.look, how, row.from + off, (row.box.0 + off, row.box.1 + off))
+        let words = on_map(all.letters, row.span, row.look, how, row.from + off, (row.box.0 + off, row.box.1 + off))
         if words != "" { maps[nth].1.push(Mark { x: to_right, y: down, words: words }) }
     }
     maps.retain(|map| not map.1.is_empty())
