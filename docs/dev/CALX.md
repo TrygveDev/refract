@@ -1,6 +1,6 @@
 # Calx field guide for Refract
 
-Use this reference if you know Rust, C or Java and the Minecraft protocol. The plugin and CI use `calx 0.1.0-nightly.202612252353`.
+Use this reference if you know Rust, C or Java and the Minecraft protocol. The plugin and CI use `calx 0.1.0-nightly.202612310930`.
 **Do not run `calx update`.** We first tested the examples with `calx 0.1.0-nightly.202612171854`.
 Where the compiler disagrees with `$REF/calx-docs/calx-full.md`, we flag the difference and follow the compiler.
 
@@ -93,7 +93,7 @@ import net.listener
 | Command | Does |
 |---|---|
 | `calx check f.calx` | Compiles `f.calx` and every module it imports, runs nothing. Use it after every edit. |
-| `calx test f.calx [word...]` | Runs the `@test` functions **of that one file**, each in its own process, in parallel. Words select tests whose names contain one. Set `CALX_NO_INCR=1` for it and for `calx run` ([why](TESTING.md#one-test-again-and-again)). |
+| `calx test f.calx [word...]` | Runs the `@test` functions **of that one file**, each in its own process, in parallel. Words select tests whose names contain one. A Calx from before 29 December 2026 needs `CALX_NO_INCR=1` for it and for `calx run` ([why](TESTING.md#one-test-again-and-again)). |
 | `calx fmt <folder or file>`, `calx fmt --check` | Formats in place, or reports and exits 1. No settings. |
 | `calx build [--release] f.calx [-o out]` | Writes `f.exe` and `f.pdb` beside the source unless `-o`. |
 | `calx run f.calx -- args` | Builds and runs. Worked from Git Bash here; an earlier report of exit 127 did not reproduce. |
@@ -428,8 +428,7 @@ fn quarter(n: i32) -> i32 {
 `word?.trim()` chain and give an optional; `p!.name` unwraps (panics on `none`, with
 ``unwrapped `none` with `!` ``). `while let x = stack.pop() { .. }` drains.
 
-- **Errors from handlers**: a function value or interface method may fail, but a
-  `fn(..) ! E` value cannot be named in a `pub` signature (section 7).
+- **Errors from handlers**: a function value or interface method may fail (section 7).
 - `never` is the return type of a function that does not return (`fn fatal(..) -> never` in
   `proxy/refract_proxy.calx`).
 - Reading untrusted bytes: nothing in `engine/wire.calx` panics on input; every read checks
@@ -622,8 +621,8 @@ fn describe(s: dyn Shape) -> String {
 
 Three ways to keep *different* handlers in one table. Pick by what a handler needs.
 
-**1. Function values**: same signature, no captured state. Simplest. A `fn(..) ! E` value works
-inside one module:
+**1. Function values**: same signature, no captured state. Simplest. A `fn(..) ! E` value is a type
+like any other:
 
 ```calx
 // file: 07_interfaces_and_handlers.calx
@@ -635,15 +634,8 @@ fn same(c: mut Ctx, body: List<u8>) -> usize ! String {
 }
 ```
 
-**It cannot cross a module boundary.** A function value that can fail may not appear in a `pub`
-signature, type alias or field (e46):
-
-``` text
-error: `Result` isn't `pub`, so a `pub` type alias can't name it
-```
-
-(The documentation says the `! E` function type is unbuilt; it works in one module, and that is
-the limit.) So the engine's step contract (`engine/step.calx`) is the second shape:
+It can cross a module boundary too: a `pub` signature, type alias or field may name such a type. Older releases of Calx refused that,
+which is why the engine's step contract (`engine/step.calx`) is the second shape:
 
 **2. An interface with a static method, registered through a generic method.** The type *is* the
 handler; `H.run` names its static method as a function value kept in a **private** field.
@@ -1247,9 +1239,8 @@ real. All of them are errors; there are no warnings and no flags to relax anythi
 | 25 | [e32](calx-examples/errors/e32_try_needs_from.calx) `` `try` passes the error up, but this call fails with an `IoError` and `packet` fails with a `NetError`; to convert one to the other, implement `From<IoError>` for `NetError` `` | two error types | `impl From<IoError> for NetError` |
 | 26 | [e33](calx-examples/errors/e33_no_such_module.calx) `` there's no module `util` `` | wrong import path or a file in a folder without its `module` line (full message ends `it would be the file util.calx`) | check the path from the package root |
 | 27 | [e34](calx-examples/errors/e34_method_on_optional.calx) `` `s` is a `String?`, which has no method `len`; for `String.len`, take the value out first: `s ?? String()`, `let s = ... else { ... }` or `s?.len()` `` | method on an optional | unwrap first |
-| 28 | [e46](calx-examples/errors/e46_fallible_fn_in_pub.calx) `` `Result` isn't `pub`, so a `pub` type alias can't name it `` | `pub type H = fn(..) ! E`, also `pub fn make() -> H` and a `pub` field | interface + generic `add<H>` (section 7) |
-| 29 | [e47](calx-examples/errors/e47_extend_from_own_field.calx) `` `ctx` is changed by `extend`, so it can't be what's added; add a copy `` | `ctx.out.extend(ctx.input...)` | `let data = ctx.input.copy()` first |
-| 30 | [e45](calx-examples/errors/e45_brace_in_string.calx.txt) `` unclosed string literal `` | `"{\"id\": 7}"`: `{` starts interpolation (second message: `unclosed { in a string; write \{ for a brace`) | `\{`, or `#"..."#` |
+| 28 | [e47](calx-examples/errors/e47_extend_from_own_field.calx) `` `ctx` is changed by `extend`, so it can't be what's added; add a copy `` | `ctx.out.extend(ctx.input...)` | `let data = ctx.input.copy()` first |
+| 29 | [e45](calx-examples/errors/e45_brace_in_string.calx.txt) `` unclosed string literal `` | `"{\"id\": 7}"`: `{` starts interpolation (second message: `unclosed { in a string; write \{ for a brace`) | `\{`, or `#"..."#` |
 
 Also real, one line each (files in the same folder):
 

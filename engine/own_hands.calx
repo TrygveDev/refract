@@ -23,7 +23,8 @@
 /// with the click. One that only shows a picture of it does nothing, and goes on to the other hand.
 ///
 /// A sulfur cube has no water with it, so no block changes and the server says nothing of a hand at all. But the cube comes at once, before the server is through with the click, and where the player has put it. No game
-/// before 26.2 plays anything for it, and only one that has the bucket as a boat moves the arm (`usedAs` in tools/textures/items.js), and that only where a boat would have room.
+/// before 26.2 plays anything for it, and only one that has the bucket as a boat moves the arm (`usedAs` in tools/textures/items.js), and that only where a boat would have room. Powder snow is a block, and
+/// up to 1.16.5 its bucket a boat as well.
 ///
 /// Up to 1.16.5 no game knows that an axe scrapes copper or takes its wax off, or that honeycomb puts wax on. Today's server leaves both the sound
 /// and the arm to the player's own game (`BlockTransformer.transformBlock`), and what flies off the copper, so the client is told of all three.
@@ -172,8 +173,9 @@ struct Use {
     idle: bool = false
     idle_other: bool = false
     passed: bool = false
-    /// Whether the client's arm has moved for it.
+    /// Whether the client's arm has moved for it, and which, 0 for the main one and 1 for the other.
     moved: bool = false
+    arm: i32 = -1
     /// Whether the player held the sneak key.
     sneaking: bool = false
     sequence: i32
@@ -332,7 +334,12 @@ impl OwnHands {
     pub fn stops(self, d: mut Doings, id: i32, body: List<u8>, now: i64) -> bool {
         if id != self.swung { return false }
         // Of a use on a block, or of one in the air behind it, the client has told before.
-        if d.fresh and d.waits() { d.uses[d.uses.len() - 1].moved = true }
+        if d.fresh and d.waits() {
+            let last = d.uses.len() - 1
+            d.uses[last].moved = true
+            var r = Reader.new(body.copy())
+            d.uses[last].arm = arm(mut r)
+        }
         d.fresh = false
         d.unsaid = none
         if now - d.told_at > UNANSWERED { d.echoes = 0 }
@@ -469,7 +476,8 @@ impl OwnHands {
             let made = if tool >= 0 { some((rubbed + 1, 1.0f32, 1.0f32)) } else { self.sound_of(hand >= 0, idle or still, state, clicked) }
             let (number, volume, pitch) = made else continue
             var told: List<Sent> = [self.heard(number, BLOCKS, at, volume, pitch, mut chance)]
-            if (idle or still) and d.player >= 0 { told.push(self.swing_of(d.player, hand)) }
+            // Powder snow comes out of what is a boat to the game, which moves the arm for that in the air.
+            if (idle or still) and d.uses[i].arm != hand and d.player >= 0 { told.push(self.swing_of(d.player, hand)) }
             if still {
                 d.unsaid = some(Unsaid { told, until: now + BEHIND })
                 _ = d.uses.remove(i)
@@ -649,6 +657,17 @@ fn a_block_the_game_does_nothing_with_is_heard_and_swings_the_arm() ! Error {
         assert(got[0].id == 1 and got[1].id == 4 and got[1].body == [9, u8.wrap(hand), 1, 6])
         // The client says that its arm swung, once, and after that means it.
         assert(not old.again(mut d, got[1].id, got[1].body, 0) and not old.stops(mut d, 1, [], 0) and old.stops(mut d, 0, [u8.wrap(hand)], 0) and not old.stops(mut d, 0, [u8.wrap(hand)], 0))
+    }
+    // What the item is to the game can move the arm in the air behind it, as a boat does. That arm doesn't move once more, and the other one would.
+    for (swung, gets) in [(0u8, 1usize), (1u8, 2)] {
+        var chance = Chance {}
+        var d = Doings { player: 9, fresh: true }
+        d.uses.push(Use { at: Position { x: 20, y: -61, z: -5 }, beside: on, item: given(PLANKS), sequence: 1 })
+        var r = Reader.new([0, 1])
+        try old.follow(mut d, Hands.new(), 1, mut r)
+        assert(not old.stops(mut d, 0, [swung], 0) and old.hears(mut d, 0, block.copy(), mut chance).is_empty())
+        let got = old.hears(mut d, 0, block.copy(), mut chance)
+        assert(got.len() == gets and got[0].id == 1, "{swung}: {got.len()}")
     }
 }
 
