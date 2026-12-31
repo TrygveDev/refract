@@ -4,7 +4,8 @@ import { below } from '../../../../../tools/textures/mappings.js'
 import { shownOn, stateText } from '../../../../../tools/textures/shown.js'
 import { at, spot } from '../context.js'
 
-const SHELF = 'pale_oak_shelf[facing=north,powered=false,side_chain=unconnected,waterlogged=false]'
+// As `stateText` writes it.
+const SHELF = 'pale_oak_shelf[waterlogged=false,side_chain=unconnected,powered=false,facing=north]'
 const TOP = 1
 /** Longer than a look has to rest at a side, and than the answer to it takes. */
 const LONG = 600
