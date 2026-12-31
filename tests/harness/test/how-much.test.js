@@ -336,7 +336,7 @@ test('only what a game can\'t have leaves its count, and what it can have a part
     'weeping_vines_plant', 'crimson_roots', 'vine', 'nether_sprouts', 'warped_roots']
   left([573, 575, 578], 18, 46, [...vines, 'moss_carpet'])
   left([477, 480, 485, 490, 498], 18, 46, [...vines, 'moss_carpet', 'honey_block'])
-  const sea = [...vines.filter(name => !['carrots', 'potatoes', 'nether_wart', 'vine', 'chorus_plant'].includes(name)), 'honey_block', 'bamboo', 'sweet_berry_bush', 'lily_of_the_valley', 'cornflower', 'wither_rose', 'short_dry_grass',
+  const sea = [...vines.filter(name => !['carrots', 'potatoes', 'nether_wart', 'vine', 'chorus_plant', 'mud'].includes(name)), 'honey_block', 'bamboo', 'sweet_berry_bush', 'lily_of_the_valley', 'cornflower', 'wither_rose', 'short_dry_grass',
     'hanging_roots', 'bell', 'grindstone', 'lectern', 'stonecutter', 'bamboo_sapling', ...matching(/^(soul_)?lantern$|copper_lantern$/)]
   left([401, 404], 41, 44, sea)
   const coral = [...sea, ...matching(/^dead_.*_coral$/)]
