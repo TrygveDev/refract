@@ -42,7 +42,8 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
   --scenario <a,b,...>  join, survival, or the path of a scene file (default join). Or tour, alone: a visit to a
                         server with nothing set up but refract.calcite in plugins/, with the pack accepted.
                         Or online-chat, alone: a server in online mode with a login service of ours, and
-                        online-chat-any the same with enforce-secure-profile=false. From 1.16.5 to
+                        online-chat-any the same with enforce-secure-profile=false, and
+                        online-chat-older with unsigned-chat-for-older-versions=true. From 1.16.5 to
                         1.21.11, but for 1.19.3 and 1.19.4.
                         Or velocity, alone: two servers behind a Velocity, with the pack accepted. The player goes
                         from one to the other and back. From 1.13.2
@@ -733,11 +734,11 @@ run(async () => {
   let updates = false
   // Parts of the errors its game is to log.
   const belongs = []
-  const enforced = { 'online-chat': true, 'online-chat-any': false }[values.scenario.trim()]
-  if (enforced !== undefined && !(takesAccount(version) && takesChatKey(version))) throw new Error('only the games from 1.16.5 to 1.21.11 can be told of a login service of ours, and 1.19.3 and 1.19.4 take no chat key from it')
+  const chat = { 'online-chat': { enforced: true }, 'online-chat-any': { enforced: false }, 'online-chat-older': { enforced: true, older: true } }[values.scenario.trim()]
+  if (chat && !(takesAccount(version) && takesChatKey(version))) throw new Error('only the games from 1.16.5 to 1.21.11 can be told of a login service of ours, and 1.19.3 and 1.19.4 take no chat key from it')
   // Behind Velocity the player logs in online where the game can be told of our login service.
-  const account = enforced === undefined && !(behindVelocity && takesAccount(version)) ? null : await startAccount(portsFor(values.slot).spare[1], NAME, { chatKey: takesChatKey(version, { behindVelocity }) })
-  const scenarios = behindVelocity ? [visitBoth] : account ? [onlineChat(version, enforced)] : values.scenario.split(',').map(s => s.trim()).filter(Boolean).map(s => {
+  const account = !chat && !(behindVelocity && takesAccount(version)) ? null : await startAccount(portsFor(values.slot).spare[1], NAME, { chatKey: takesChatKey(version, { behindVelocity }) })
+  const scenarios = behindVelocity ? [visitBoth] : account ? [onlineChat(version, chat, account)] : values.scenario.split(',').map(s => s.trim()).filter(Boolean).map(s => {
     if (s === 'join') return (t) => SCENARIOS.join(t, { stayMs: Number(values.stay) })
     if (Object.hasOwn(SCENARIOS, s)) return SCENARIOS[s]
     const scene = JSON.parse(fs.readFileSync(s, 'utf8'))
@@ -781,7 +782,7 @@ run(async () => {
   // The server's own pack without one of Refract's.
   if (pack?.answer === 'own') pack.alone = /^newer_textures = false\s*$/m.test(settings)
 
-  const startServer = (o) => untouched ? freshServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), feet: FEET, budgetMs: values.budget }) : calciteServer({ ...o, soon: pack && !pack.alone && !['early', 'late'].includes(pack.comes), calcite: values.calcite, plugin: path.resolve(updates ? values.against : values.plugin), beside, dataPacks, settings: o.source ? `${settings}\nnewer_textures_source = "${o.source}"\n` : settings, operator, args: account?.server.args, properties: { ...world, ...account?.server.properties, ...(account ? { 'enforce-secure-profile': enforced } : {}), ...o.properties } })
+  const startServer = (o) => untouched ? freshServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), feet: FEET, budgetMs: values.budget }) : calciteServer({ ...o, soon: pack && !pack.alone && !['early', 'late'].includes(pack.comes), calcite: values.calcite, plugin: path.resolve(updates ? values.against : values.plugin), beside, dataPacks, settings: o.source ? `${settings}\nnewer_textures_source = "${o.source}"\n` : settings, operator, args: account?.server.args, properties: { ...world, ...account?.server.properties, ...(chat ? { 'enforce-secure-profile': chat.enforced } : {}), ...o.properties }, calciteProperties: chat?.older ? { 'unsigned-chat-for-older-versions': true } : {} })
   const startBoth = (o) => serversBehindVelocity({ ...o, account, calcite: values.calcite, plugin: path.resolve(values.plugin), settings })
   // The server takes some seconds until it has its packs, and the game is downloaded meanwhile. Not when another server
   // comes first, or when it has to be told of a pack that isn't made yet. The session waits for it and says what went wrong.
