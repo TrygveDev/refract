@@ -19,7 +19,7 @@ const TABLE = [
   { recipe: 'copper_block', have: { copper_ingot: 18 }, grid: 9, makes: ['copper_block', 1] },
   { recipe: 'copper_block', have: { copper_ingot: 8 }, ghost: true },
   // A tag, with one of its newest and one of its oldest, and one that takes both a newer item and an old one.
-  { recipe: 'crafting_table', have: { poplar_planks: 3, oak_planks: 1 }, grid: 4, makes: ['crafting_table', 1], quiet: true },
+  { recipe: 'crafting_table', have: { poplar_planks: 3, oak_planks: 1 }, grid: 4, makes: ['crafting_table', 1], quiet: () => true },
   { recipe: 'lightning_rod', have: { copper_ingot: 3 }, grid: 3, makes: ['lightning_rod', 1] },
   { recipe: 'spyglass', have: { copper_ingot: 2, amethyst_shard: 1 }, grid: 3, makes: ['spyglass', 1] },
   { recipe: 'spyglass', have: { copper_ingot: 3 }, ghost: true },
@@ -27,7 +27,7 @@ const TABLE = [
 ]
 const HAND = [
   // Vanilla shows no note for this one (`show_notification`).
-  { recipe: 'crafting_table', have: { oak_planks: 5 }, grid: 4, makes: ['crafting_table', 1], quiet: true },
+  { recipe: 'crafting_table', have: { oak_planks: 5 }, grid: 4, makes: ['crafting_table', 1], quiet: () => true },
   { recipe: 'spruce_planks', have: { spruce_log: 5 }, all: true, grid: 5, makes: ['spruce_planks', 20] }
 ]
 const COOKED = [
@@ -35,9 +35,14 @@ const COOKED = [
   { block: 'furnace', from: 393, recipe: 'glass', have: { sand: 5 }, all: true, grid: 5 },
   // From 1.17 to 1.20.4 the game hides a recipe to cook that takes nothing, so this one stays red there.
   { block: 'furnace', from: 393, recipe: 'charcoal', have: { pale_oak_log: 5 }, grid: 1, red: p => p >= 755 && p <= 765 },
-  { block: 'blast_furnace', from: 477, recipe: 'gold_ingot_from_blasting_raw_gold', have: { raw_gold: 4 }, all: true, grid: 4 },
-  { block: 'smoker', from: 477, recipe: 'cooked_beef_from_smoking', have: { beef: 4 }, grid: 1 }
+  // Up to 1.13.2 the note is that of the furnace's recipe alone.
+  { block: 'blast_furnace', from: 393, recipe: 'gold_ingot_from_blasting_raw_gold', have: { raw_gold: 4 }, all: true, grid: 4, quiet: p => p < 477 },
+  { block: 'smoker', from: 393, recipe: 'cooked_beef_from_smoking', have: { beef: 4 }, grid: 1, quiet: p => p < 477 }
 ]
+
+// How many recipes 26.4.1 has for each machine, and what a smoker makes.
+const MACHINES = { furnace: 73, blast_furnace: 25, smoker: 9 }
+const SMOKED = ['baked_potato', 'cooked_beef', 'cooked_chicken', 'cooked_cod', 'cooked_mutton', 'cooked_porkchop', 'cooked_rabbit', 'cooked_salmon', 'dried_kelp']
 
 const total = stacks => stacks.reduce((n, raw) => n + (isEmpty(raw) ? 0 : raw.itemCount ?? raw.count ?? 1), 0)
 
@@ -67,7 +72,7 @@ function click ({ client, protocol }, screen, id, all = false) {
 }
 
 /** Clicks one recipe in the book and checks what came of it. `parts` as for `act`. */
-async function pick (ctx, screen, { recipe, have, all, grid, makes, ghost, quiet, red = () => ghost }, { cells, parts = [] }) {
+async function pick (ctx, screen, { recipe, have, all, grid, makes, ghost, quiet = () => false, red = () => ghost }, { cells, parts = [] }) {
   const { client, server, protocol } = ctx
   const { book } = client
   const what = `${recipe}${all ? ' with shift' : ''}${ghost ? ' with too little' : ''}${screen.id ? '' : ' by hand'}`
@@ -79,7 +84,7 @@ async function pick (ctx, screen, { recipe, have, all, grid, makes, ghost, quiet
     if (protocol >= 393 || Object.keys(have).concat(makes?.[0] ?? []).every(name => isNative(protocol, name))) ctx.problem(`${what}: the book does not have it`)
     return false
   }
-  if (book.noted.map(recipeOf).includes(recipeOf(id)) === Boolean(quiet)) ctx.problem(`${what}: the client shows ${quiet ? 'a' : 'no'} note for the new recipe`)
+  if (book.noted.map(recipeOf).includes(recipeOf(id)) === quiet(protocol)) ctx.problem(`${what}: the client shows ${quiet(protocol) ? 'a' : 'no'} note for the new recipe`)
   const shown = book.makes(id)
   const name = makes?.[0] ?? recipe
   if (shown && isNative(protocol, name) && makes && shown.name !== name) ctx.problem(`${what}: the book shows ${shown.name}`)
@@ -119,6 +124,88 @@ function set ({ client, protocol }, open, filter) {
       blastingBookOpen: open, blastingFilter: filter, smokingBookOpen: open, smokingFilter: filter
     })
   }
+}
+
+/**
+ * Up to 1.13.2 a blast furnace and a smoker open as a furnace, and have to have the book of what they make. The player knows every recipe.
+ * However the smoker closes, the furnace has its own after it, with the same marks and without a note.
+ */
+async function machines (ctx) {
+  const { client, server } = ctx
+  const { book } = client
+  const [pos, beside] = [at(0, 0, 2), at(2, 0, 2)]
+  const cooked = () => book.known.filter(id => book.recipes.get(id).type === 'smelting').map(recipeOf).sort()
+  const marked = () => cooked().filter(id => book.marked.has(id))
+  const shown = {}
+  const same = (a, b) => a.join() === b.join()
+  const check = async (what, block, { gone = 0 } = {}) => {
+    if (!await ctx.until(() => cooked().length === MACHINES[block] - gone, 1500)) { ctx.problem(`${what}: the book of the ${block} has ${cooked().length} recipes, not ${MACHINES[block] - gone}`); return }
+    if (block === 'smoker' && cooked().some(id => !SMOKED.includes(book.makes(id)?.name))) ctx.problem(`${what}: the smoker's book has ${cooked().map(id => book.makes(id)?.name).join(', ')}`)
+    if (!same([...book.tabs].filter(id => book.recipes.get(id)?.type === 'smelting').map(recipeOf).sort(), cooked())) ctx.problem(`${what}: the tabs of the ${block}'s book are those of another`)
+    if (gone) return
+    shown[block] ??= { cooked: cooked(), marked: marked() }
+    if (!same(cooked(), shown[block].cooked)) ctx.problem(`${what}: the book of the ${block} has other recipes than before`)
+    if (!same(marked(), shown[block].marked)) ctx.problem(`${what}: ${marked().length} recipes of the ${block} are marked as new, not ${shown[block].marked.length}`)
+  }
+  const open = async (what, block, where = pos) => {
+    const screen = await openBlock(ctx, where, block, block)
+    if (screen) await check(what, block)
+    return screen
+  }
+
+  await server.order(`clear ${ctx.username}`)
+  // The player has looked at one of the new ones.
+  if (!await openBlock(ctx, pos, 'furnace', 'furnace')) return
+  const [seen] = cooked()
+  client.write('crafting_book_data', { type: 0, displayedRecipe: seen })
+  book.marked.delete(seen)
+  await check('the first time', 'furnace')
+  client.closeWindow()
+  await open('the first time', 'blast_furnace')
+  client.closeWindow()
+  book.noted = []
+
+  const back = async () => { await server.order(`tp ${ctx.username} 8.5 -60 8.5 0 0`); await ctx.idle(500) }
+  const ways = {
+    'closed by the player': () => client.closeWindow(),
+    'the smoker breaks': () => server.setBlock(pos, 'air'),
+    'taken far away': async () => { await server.order(`tp ${ctx.username} 8.5 -60 -14.5 0 0`); await ctx.until(() => !client.screen, 2000); await back() },
+    'a second window': () => {},
+    'to the nether and back': async () => {
+      await server.order(`execute in minecraft:the_nether run tp ${ctx.username} 8.5 200 8.5`)
+      await ctx.idle(1500)
+      await server.order(`execute in minecraft:overworld run tp ${ctx.username} 8.5 -60 8.5 0 0`)
+      await ctx.idle(1500)
+    },
+    death: async () => {
+      await server.order(`kill ${ctx.username}`)
+      if (!await ctx.until(async () => !client.dead() && await server.data('Health') > 0, 6000)) ctx.problem('death: the client did not respawn')
+      await back()
+    }
+  }
+  for (const [what, close] of Object.entries(ways)) {
+    if (!await open(what, 'smoker')) continue
+    await close()
+    await open(what, 'furnace', beside)
+    client.closeWindow()
+    if (book.noted.length) ctx.problem(`${what}: ${book.noted.splice(0).length} notes about new recipes`)
+  }
+
+  // What the player learns and forgets while the smoker is open.
+  if (await open('before the change', 'smoker')) {
+    const learn = async (verb, ...recipes) => { for (const name of recipes) await server.order(`recipe ${verb} ${ctx.username} minecraft:${name}`) }
+    await learn('take', 'glass', 'cooked_beef_from_smoking')
+    await check('two are taken away', 'smoker', { gone: 1 })
+    await learn('give', 'glass', 'cooked_beef_from_smoking')
+    await check('and given back', 'smoker')
+    if (book.noted.length !== 1 || book.makes(book.noted[0])?.name !== 'glass') ctx.problem(`and given back: ${book.noted.length} notes about new recipes, not one for glass`)
+    book.noted = []
+    client.closeWindow()
+    await open('and given back', 'furnace')
+    client.closeWindow()
+    if (book.noted.length) ctx.problem(`and given back: ${book.noted.length} notes about new recipes in the furnace`)
+  }
+  for (const where of [pos, beside]) await server.setBlock(where, 'air')
 }
 
 async function settings (ctx) {
@@ -233,6 +320,7 @@ export default {
       if (!await ctx.until(() => makes().includes('furnace') && !makes().includes('lever'), 2000)) ctx.problem(`with cobbled deepslate alone, the filter shows ${makes().join(', ') || 'nothing'}`)
       detail.newer = makes()
     }
+    if (protocol >= 393 && protocol < 477) await machines(ctx)
     set(ctx, false, false)
     return detail
   }

@@ -141,7 +141,6 @@
   {"up_to": "1.13.2", "what": "copper horse armor looks like iron and netherite horse armor looks like diamond", "how": "measured"},
   {"up_to": "1.13.2", "what": "a lectern opens as an ordinary book. Use the extra page at the end to turn the lectern's page or take the book. Without the pack, looms, stonecutters, grindstones and cartography tables use other windows", "how": "measured"},
   {"up_to": "1.13.2", "from": "1.13", "what": "with the pack, the recipe book lists newer blocks such as planks under tools", "how": "its own game"},
-  {"up_to": "1.13.2", "from": "1.13", "what": "blast furnaces and smokers use the furnace recipe book, including recipes they cannot make", "how": "read in code"},
   {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, some newer full blocks such as planks and sulfur look dark at the base on thin floors with little light underneath, like double slabs", "how": "measured"},
   {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, a ladder appears inside scaffolding", "how": "measured"},
   {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, a stack briefly shows the wrong count when you add items", "how": "measured"},
