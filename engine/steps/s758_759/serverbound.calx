@@ -5,9 +5,10 @@ module steps.s758_759.serverbound
 import step.{Ctx, Handler}
 import steps.s758_759.digs.{START, STOP, Unfinished}
 import steps.s758_759.store.{Store}
+import types.fires.{beside}
 import types.v119
 import types.window.{NOWHERE, NO_STATE}
-import wire.{Writer}
+import wire.{Position, Writer}
 
 const MAX_LIST: usize = 128
 
@@ -57,8 +58,17 @@ impl Handler<Store> for Swing {
     }
 }
 
-/// `position`, `position_look`, `look` and `flying`, unchanged. The step sees by them that a client
-/// no longer digs.
+/// `position` and `position_look`, unchanged. The step sees by them how far the player is from what they dug (`digs`), and what `Move` does.
+pub struct Walk {}
+
+impl Handler<Store> for Walk {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if not ctx.store.digs.is_empty() { ctx.store.digs.stands(try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64()) }
+        try Move.run(mut ctx)
+    }
+}
+
+/// `look` and `flying`, unchanged. The step sees by them that a client no longer digs.
 pub struct Move {}
 
 impl Handler<Store> for Move {
@@ -69,10 +79,29 @@ impl Handler<Store> for Move {
     }
 }
 
-/// `block_place` (`use_item_on`) and `use_item`: 1.19 added a sequence number at the end, which
+/// `block_place` (`use_item_on`): the hand, the block and the side of it, and at the end the number `Sequenced` gives. The step remembers where
+/// the client may have put a block until the server has said what is there (`digs`).
+pub struct Place {}
+
+impl Handler<Store> for Place {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.w.varint(try ctx.r.varint())
+        let at = try ctx.r.i64()
+        let face = try ctx.r.varint()
+        ctx.w.i64(at)
+        ctx.w.varint(face)
+        ctx.r.copy_rest_to(mut ctx.w)
+        let sequence = ctx.store.next_sequence()
+        ctx.w.varint(sequence)
+        let next = beside(Position.unpack_xzy(at), face)
+        ctx.store.digs.put(if let p = next { [at, p.pack_xzy()] } else { [at] }, sequence)
+    }
+}
+
+/// `use_item`: 1.19 added a sequence number at the end, which
 /// the server acknowledges (`clientbound.BlockChangedAck`) and up to which it holds back nothing
-/// (`ServerGamePacketListenerImpl.ackBlockChangesUpTo`, 1.19 jar). Each gets the next number of
-/// the connection.
+/// (`ServerGamePacketListenerImpl.ackBlockChangesUpTo`, 1.19 jar). It gets the next number of
+/// the connection, as every block action does.
 pub struct Sequenced {}
 
 impl Handler<Store> for Sequenced {
