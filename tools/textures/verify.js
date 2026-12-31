@@ -94,8 +94,8 @@ export function faults (pack, client, protocol) {
         if (!name.startsWith('#') && protocol >= LISTED && !made.has(spread(name)[1]) && !lists.some(l => l(name))) out.push(`${path}: the game has no list with the picture ${name} for a model`)
       }
       if (protocol < SINCE.inner) for (const key of inner(json.textures ?? {})) out.push(`${path}: ${key} names a picture through another`)
-      // The side that faces the player is lit as it should be, and one seen at a slant isn't.
-      if (json.gui_light === 'front' && protocol < SINCE.front && json.elements?.some(e => Object.keys(e.faces).some(side => slanted(side, e.rotation, json)))) out.push(`${path} is lit from the front`)
+      // The side that faces the player is lit as it should be, or nearly, as in a window that leans back. Another one seen at a slant isn't.
+      if (json.gui_light === 'front' && protocol < SINCE.front && json.elements?.some(e => Object.keys(e.faces).some(side => side !== 'south' && slanted(side, e.rotation, json)))) out.push(`${path} is lit from the front`)
       for (const e of json.elements ?? []) {
         if (e.shade_direction_override && protocol < SINCE.shade) out.push(`${path}: its light is written the new way`)
         if ([...e.from, ...e.to].some(v => v < -16 || v > 32)) out.push(`${path}: an element is too large`)

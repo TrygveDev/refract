@@ -153,7 +153,7 @@
   {"up_to": "1.13.2", "what": "soul torches and soul lanterns give off as much light as regular ones", "how": "read in code"},
   {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, the picture of a light block you see while holding one stays upright, so from right above you only see its edge", "how": "measured"},
   {"up_to": "1.12.2", "from": "1.9", "readme": "Beyond 32 blocks, some newer blocks look like similar older ones."},
-  {"up_to": "1.12.2", "what": "bubble columns lift you and show their bubbles, but make no sound", "how": "read in code"},
+  {"up_to": "1.12.2", "from": "1.9", "what": "without the pack, bubble columns lift you and show their bubbles, but make no sound", "how": "read in code"},
   {"up_to": "1.12.2", "from": "1.9", "what": "with the pack, some newer blocks look like older ones from 32 blocks away, or closer if there are many nearby", "how": "measured"},
   {"up_to": "1.12.2", "from": "1.9", "what": "with the pack, mossy cobblestone walls have no moss, brown glass panes are gray and some levers that are on look off from 32 blocks away, or closer if there are many newer blocks nearby", "how": "measured"},
   {"up_to": "1.12.2", "from": "1.9", "what": "with the pack, active conduits look like inactive ones", "how": "its own game"},
