@@ -10,8 +10,9 @@
 set -euo pipefail
 
 # The Calx a commit is built with. Calcite moves to a newer one more often than Refract does, so it has its own: change it
-# when the commit in plugin/get-sdk.sh doesn't build with this one. Releases bring theirs along.
+# when the commit in plugin/get-sdk.sh doesn't build with this one. Releases bring theirs along. $CALCITE_CALX is one to try instead.
 calx=v0.1.0-nightly.202612310930
+calx="${CALCITE_CALX:-$calx}"
 
 mode="${1:?usage: get-calcite.sh key | get <dir>}"
 here="$(cd "$(dirname "$0")" && pwd)"

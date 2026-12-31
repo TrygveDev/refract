@@ -1,0 +1,76 @@
+# Builds what every other run reads from the cache, as soon as something is merged: docs/dev/CI.md, "Caches". Not a part of ci, because a run of ci on
+# main waits for the one before it, and until it is stored every branch with a newer Calcite compiles it for itself, seven minutes each time.
+#
+# By hand it stores a Calcite `main` doesn't name yet, for a branch that is to move to it and for everybody after the merge:
+#   gh workflow run stores.yml -f commit=<commit of Calcite> [-f calx=<the Calx that builds it>]
+name: stores
+run-name: ${{ inputs.commit && format('Calcite {0}', inputs.commit) || format('Calcite and Refract of {0}', github.sha) }}
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: The commit of Calcite to build
+        required: true
+      calx:
+        description: The Calx release to build it with (empty for the one .github/scripts/get-calcite.sh names)
+        default: ""
+
+# One at a time, so that nothing is built twice. Of those that wait only the newest stays.
+concurrency:
+  group: stores${{ inputs.commit }}
+
+permissions:
+  contents: read
+
+env:
+  CALX_NO_UPDATE_CHECK: "1"
+  CALCITE_CALX: ${{ inputs.calx }}
+
+jobs:
+  # A branch can read what main has in the cache and nothing of another branch's. So the server at the commit
+  # plugin/get-sdk.sh pins is built here, once for each new commit, and every run of real-client.yml finds it. So is
+  # refract.calcite itself, for the branches that change nothing in it.
+  calcite:
+    name: Calcite, Refract and a display for the other workflows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # ci.yml is the one place that names the Calx release.
+      - run: |
+          echo "CALX_RELEASE=$(sed -n 's/^  CALX_RELEASE: //p' .github/workflows/ci.yml)" >> "$GITHUB_ENV"
+      - name: Read the Calcite commit
+        env: { ASKED: "${{ inputs.commit }}" }
+        run: echo "COMMIT=${ASKED:-$(sed -n 's/^COMMIT=//p' plugin/get-sdk.sh)}" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/calcite
+        id: calcite
+        with:
+          commit: ${{ env.COMMIT }}
+      - uses: ./.github/actions/display
+        with:
+          store: true
+      # The rest is Refract as `main` has it, on the Calcite `main` names.
+      - if: github.event_name == 'push'
+        id: built
+        run: echo "key=$(bash .github/scripts/built-key.sh plugin "${{ steps.calcite.outputs.key }}")" >> "$GITHUB_OUTPUT"
+      - if: github.event_name == 'push'
+        id: file
+        uses: actions/cache/restore@v4
+        with:
+          path: bundle/refract.calcite
+          key: ${{ steps.built.outputs.key }}
+          lookup-only: true
+      - if: github.event_name == 'push' && steps.file.outputs.cache-hit != 'true'
+        uses: ./.github/actions/calx
+        with:
+          builds: plugin
+      - if: github.event_name == 'push' && steps.file.outputs.cache-hit != 'true'
+        run: CALCITE="$GITHUB_WORKSPACE/calcite-bin/calcite" REFRACT_OUT="$GITHUB_WORKSPACE/bundle" bash plugin/build.sh
+      - if: github.event_name == 'push' && steps.file.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: bundle/refract.calcite
+          key: ${{ steps.built.outputs.key }}
