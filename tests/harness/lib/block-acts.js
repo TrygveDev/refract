@@ -280,6 +280,8 @@ export function nearerOnes (protocol, name, pack = protocol > 47) {
     const [ours, is, ticks] = [server[id], theirs[down[as.get(id) ?? id]], digs[id]]
     const [body, outline] = farOff(block, protocol, ours, is)
     const hasty = is.touch && is.aim.length > 0 && brief().has(id)
+    // Keep the loss or gain of a solid body in the older rows, even if no nearer shape is known.
+    if (protocol < 477 && body > 1) out.bad = true
     if (outline > 1 && (is.aim.length || inReach(protocol, does(name, protocol)))) out.bad = true
     out.hasty += hasty
     out.body += body > 0

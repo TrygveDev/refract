@@ -160,12 +160,10 @@ function onAMount (reports) {
 }
 
 const LEFT = '## Used another way even with the pack'
-/** The first protocol whose items have looks of their own with the pack. Before that hundreds are swords and tools, and `PACKED` says so. */
-const OWN_LOOKS = 477
 
 /** The items that are used another way with the pack, on a mount too, by their whole names: `leftIn` reads them for the count. */
 function leftOver (reports) {
-  const some = reports.filter(r => r.pack && r.protocol >= OWN_LOOKS).map(r => {
+  const some = reports.filter(r => r.pack && r.protocol >= 107).map(r => {
     const riding = new Set(onlyRiding(r))
     const why = Map.groupBy(r.pack.faults.filter(f => IN_USE.includes(f.class) && f.variant === 'plain' && !riding.has(f.item)), f => f.item)
     const said = (all, what) => IN_USE.flatMap(c => all.filter(f => f.class === c)).map(what).join(', ')
@@ -175,7 +173,7 @@ function leftOver (reports) {
   if (!found.length) return []
   return [
     LEFT, '',
-    'From 1.14 on, everything else is used like the original with the pack, but for [what you can only hold up on a mount](#used-like-the-original-on-a-mount).',
+    'From 1.9 on, everything else is used like the original with the pack, except for [what you can only hold up on a mount](#used-like-the-original-on-a-mount).',
     'Some of these are the best your version can do. [What isn\'t counted](COMPATIBILITY.md#what-isnt-counted) names them and says why.', '',
     ...tableOf(['Items', 'In what', 'How', 'Versions'], found.map(r => [r.items.map(name => `\`${name}\``).join(', '), ...r.key.split('\t'), r.span]))
   ]
