@@ -1,5 +1,5 @@
-/// What burns, for the games that lack it and are shown it (`steps.s777_778.laid`): the smoke of a campfire from 1.9 to 1.13.2, the flames of candles from 1.9 to 1.16.5, and the smoke and the crackle of soul
-/// fire up to 1.12.2, with the pack.
+/// What burns, for the games that lack it and are shown it (`steps.s777_778.laid`): the smoke and the crackle of a campfire from 1.9 to 1.13.2, the flames and the soft crackle of candles from 1.9 to 1.16.5, and the smoke and the crackle of
+/// soul fire up to 1.12.2, with the pack.
 ///
 /// The server says nothing of either. Each game makes it by itself for the campfires it has (`CampfireBlockEntity.particleTick`, 26.4.1 jar): in a tick in nine two or
 /// three puffs, which go up by 0.07 blocks a tick for some five seconds, and over a bale of hay for fifteen (`CampfireSmokeParticle`). So there are some thirty of them
@@ -7,12 +7,15 @@
 /// at the fire: they are put along the whole column, as many as it takes to have it as full. None is as gray either: a `poof` is nearly white and a `large_smoke`
 /// nearly black. Two of the first to one of the second make the gray of the newer games.
 ///
+/// **What is heard.** A game does that when it comes by the block, too, with one chance in ten for a campfire (`CampfireBlock.animateTick`) and 17 in 100 for each wick of a candle (`AbstractCandleBlock.addParticlesAndSound`). How often
+/// it comes by hangs on how far the player is (`comes_by`).
+///
 /// **Candles.** A game makes these flames by itself too, the more often the nearer the player is: two or three a second for each wick close by, one every five seconds 16 blocks off, and with three
 /// in ten of them some smoke (`ClientLevel.animateTick`, `AbstractCandleBlock.addParticlesAndSound`). A flame lasts for 12 to 44 ticks in every game. So each wick near the player gets a few once
 /// a second. Theirs are half as large as those of a torch (`small_flame`), which no game before 1.17 has.
 ///
 /// **Soul fire.** Up to 1.12.2 it lies over a tripwire (`lentOld` in tools/textures/under.js), as those games have no second fire to lend. So the fire that was its stand-in doesn't smoke and crackle there any
-/// longer. A game does both when it comes by the block (`BaseFireBlock.animateTick`): three dark puffs each time, and a crackle one time in 24. How often it comes by hangs on how far the player is (`comes_by`).
+/// longer. A game does both when it comes by the block (`BaseFireBlock.animateTick`): three dark puffs each time, and a crackle one time in 24.
 ///
 /// It is told when the client's tick ends, so with each step the player takes, and once a second while they stand still. It makes up for the ticks between.
 module steps.s777_778.smoke
@@ -55,9 +58,20 @@ const CAKE_OUT: i32 = 1
 /// Soul fire in 26.4, and what stands for it in place of one of `WICKS`.
 const SOUL_FIRE: i32 = 5443
 const NO_WICKS: usize = 5
-/// How many puffs a fire makes each time the game comes by, and how many times that is for each crackle.
+/// How many puffs a fire makes each time the game comes by.
 const THREE: i32 = 3
-const CRACKLES: f32 = 24.0
+
+/// What is heard: the sound of the newest game, how likely it is each time the game comes by, how loud it is at least, and how high it is at least and how much higher at most.
+struct Noise {
+    sound: str
+    odds: f32
+    volume: f32
+    pitch: f32
+    higher: f32
+}
+const FIRE: Noise = Noise { sound: "minecraft:block.fire.ambient", odds: 1.0 / 24.0, volume: 1.0, pitch: 0.3, higher: 0.7 }
+const CAMP: Noise = Noise { sound: "minecraft:block.campfire.crackle", odds: 0.1, volume: 0.5, pitch: 0.6, higher: 0.7 }
+const WICK: Noise = Noise { sound: "minecraft:block.candle.ambient", odds: 0.17, volume: 1.0, pitch: 0.3, higher: 0.7 }
 
 /// Where the wicks are in the block, in sixteenths (`CandleBlock.PARTICLE_OFFSETS`): of one candle, two, three and four, and of the one on a cake.
 const WICKS: [[(f64, f64, f64); 4]; 5] = [
@@ -120,8 +134,9 @@ pub struct Puff {
     pub always: bool = false
 }
 
-/// A fire that crackles: in the middle of which block, how loud and how high.
+/// A fire that crackles: with which sound, in the middle of which block, how loud and how high.
 pub struct Crackle {
+    pub sound: str
     pub at: (f64, f64, f64)
     pub volume: f32
     pub pitch: f32
@@ -134,6 +149,9 @@ fn comes_by(x: f64, y: f64, z: f64) -> f32 {
     for away in [x, y, z] { often = often * (FAR - away.abs()).max(0.0) / (FAR * FAR) }
     return f32.nearest(often)
 }
+
+// The same for the block at `at` and a player whose eyes are at `eye`.
+fn visits(at: Position, eye: (f64, f64, f64)) -> f32 { return comes_by(f64(at.x) + 0.5 - eye.0, f64(at.y) + 0.5 - eye.1, f64(at.z) + 0.5 - eye.2) }
 
 /// The campfires, the candles and the soul fire that the client is shown.
 pub struct Smoke {
@@ -191,10 +209,16 @@ impl Smoke {
     /// Soul fire at `at`, for a second and a player whose eyes are at `eye`: its smoke, and now and then a crackle.
     fn smolders(mut self, at: Position, eye: (f64, f64, f64)) -> Puff? {
         let (x, y, z) = (f64(at.x) + 0.5, f64(at.y), f64(at.z) + 0.5)
-        let times = (comes_by(x - eye.0, y + 0.5 - eye.1, z - eye.2) + self.chance.roll()).floor()
+        let times = (visits(at, eye) + self.chance.roll()).floor()
         if times < 1.0 { return none }
-        if self.chance.roll() < times / CRACKLES { self.heard.push(Crackle { at: (x, y + 0.5, z), volume: 1.0 + self.chance.roll(), pitch: 0.3 + self.chance.roll() * 0.7 }) }
+        self.crackle(FIRE, at, times)
         return some(Puff { particle: LARGE_SMOKE, at: (x, y + 0.75, z), aside: 0.25, spread: 0.13, count: THREE * i32.saturate(times) })
+    }
+
+    // What makes a noise at `at` may be heard, after the game has come by so many `times`.
+    fn crackle(mut self, noise: Noise, at: Position, times: f32) {
+        if self.chance.roll() >= times * noise.odds { return }
+        self.heard.push(Crackle { sound: noise.sound, at: (f64(at.x) + 0.5, f64(at.y) + 0.5, f64(at.z) + 0.5), volume: noise.volume + self.chance.roll(), pitch: noise.pitch + self.chance.roll() * noise.higher })
     }
 
     /// What has crackled since this was asked last.
@@ -229,8 +253,12 @@ impl Smoke {
     /// The puffs and the flames that are due at tick `now`, for a player whose eyes are at `eye`.
     pub fn puffs(mut self, now: i64, eye: (f64, f64, f64)) -> List<Puff> {
         var out = List<Puff>()
-        if not self.lit.is_empty() and now - self.burnt >= AGAIN {
+        if (not self.lit.is_empty() or not self.fires.is_empty()) and now - self.burnt >= AGAIN {
             self.burnt = now
+            for i in 0..self.fires.len() {
+                let at = self.fires[i].at
+                self.crackle(CAMP, at, visits(at, eye))
+            }
             for (away, place) in self.nearest(eye) {
                 let one = self.lit[place]
                 if one.wicks == NO_WICKS {
@@ -238,6 +266,7 @@ impl Smoke {
                     continue
                 }
                 let flames = if away < NEAR * NEAR { FULL } else { 1 }
+                self.crackle(WICK, one.at, visits(one.at, eye) * f32.nearest(one.count))
                 for i in 0..usize.wrap(one.count) {
                     let wick = WICKS[one.wicks][i]
                     let at = (f64(one.at.x) + wick.0 / 16.0, f64(one.at.y) + wick.1 / 16.0, f64(one.at.z) + wick.2 / 16.0)
@@ -360,11 +389,33 @@ fn soul_fire_smokes_and_crackles_where_its_game_has_none() {
         for n in 1..=1000 {
             for puff in smoke.puffs(i64(n) * AGAIN, (x, -59.0, -6.5)) { dark += puff.count }
             let all = smoke.crackles()
-            assert(all.all(|c| c.at == (3.5, -59.5, -6.5) and c.volume >= 1.0 and c.volume < 2.0 and c.pitch >= 0.3 and c.pitch < 1.0))
+            assert(all.all(|c| c.sound == FIRE.sound and c.at == (3.5, -59.5, -6.5) and c.volume >= 1.0 and c.volume < 2.0 and c.pitch >= 0.3 and c.pitch < 1.0))
             heard += all.len()
         }
         assert(smoke.crackles().is_empty())
         assert(f64(dark) >= puffs * 0.9 and f64(dark) <= puffs * 1.1, "{x}: {dark}")
         assert(f64.nearest(heard) >= crackles * 0.6 and f64.nearest(heard) <= crackles * 1.4, "{x}: {heard}")
+    }
+}
+
+@test
+fn campfires_and_candles_crackle_as_often_as_in_a_game_that_has_them() {
+    let at = Position { x: 3, y: -60, z: -7 }
+    // The state, up to which client, with what sound and how often in 1000 seconds, for a player beside it.
+    for (state, until, noise, times) in [(CAMPFIRE + 3, 404, CAMP, 310.0), (SOUL_CAMPFIRE + 3, 404, CAMP, 310.0), (CAMPFIRE + 7, 404, CAMP, 0.0), (CANDLE + 1, 754, WICK, 520.0), (CAKE, 754, WICK, 520.0), (CANDLE + 3, 754, WICK, 0.0)] {
+        for client in [107, 340, 404, 477, 754, 755] {
+            var smoke = Smoke {}
+            smoke.serve(client)
+            smoke.sees(at, state)
+            var heard = 0usize
+            for n in 1..=1000 {
+                _ = smoke.puffs(i64(n) * AGAIN, (3.5, -59.0, -6.5))
+                let all = smoke.crackles()
+                assert(all.all(|c| c.sound == noise.sound and c.at == (3.5, -59.5, -6.5) and c.volume >= noise.volume and c.volume < noise.volume + 1.0 and c.pitch >= noise.pitch and c.pitch < noise.pitch + noise.higher), "{client} {state}")
+                heard += all.len()
+            }
+            let right = if client <= until { times } else { 0.0 }
+            assert(f64.nearest(heard) >= right * 0.7 and f64.nearest(heard) <= right * 1.3, "{client} {state}: {heard}")
+        }
     }
 }

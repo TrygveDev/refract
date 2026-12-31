@@ -10,8 +10,8 @@
 #        that is the same recording each time sounds like a machine, a door doesn't.
 # sounds separated by spaces; `*` is any text. The first line that fits counts.
 
-# The game plays these by itself and no server sends them (read in 26.4.1's own classes). An older game never does. Refract plays the bubble columns, the bees, the
-# mounts and the illusioner for it (engine/voices.calx, engine/steps/s340_393/fizz.calx), once each, so one recording is all they need.
+# The game plays these by itself and no server sends them (read in 26.4.1's own classes). An older game never does. Refract plays the bubble columns, campfires,
+# candles, bees, mounts and the illusioner for it (engine/voices.calx, fizz.calx and smoke.calx in engine/steps).
 0 0 *.idle *.crackle *.fire_crackle *.smoke block.*.ambient block.*.ambient_water block.*.ambient_ominous block.*.ambient.short
 0 0 block.bubble_column.* block.pointed_dripstone.drip_lava block.pointed_dripstone.drip_water block.beehive.drip block.potent_sulfur.noxious_gas
 0 0 entity.bee.loop entity.bee.loop_aggressive entity.happy_ghast.riding entity.nautilus.riding entity.zombie_nautilus.riding entity.minecart.inside.underwater
