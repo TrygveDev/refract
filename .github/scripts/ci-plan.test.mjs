@@ -179,3 +179,19 @@ test('what the night shares out between machines is played whole', () => {
   assert.deepEqual([...reads.matchAll(/matrix\.part \}\}\/(\d+)/g)].map(m => Number(m[1])), [parts.length, parts.length, parts.length])
   assert.deepEqual(parts, parts.map((_, i) => i + 1))
 })
+
+// GitHub reads some of them on main alone, where a pull request doesn't show that it can't. A colon and a space in a line of its own, without quotes, are where it stops.
+test('no line of a workflow has a second colon that ends it', () => {
+  const files = globSync(['.github/workflows/*.yml', '.github/actions/*/action.yml'], { cwd: root })
+  assert.ok(files.length > 10)
+  for (const file of files) {
+    let block = -1
+    for (const [i, line] of readFileSync(join(root, file), 'utf8').split(/\r?\n/).entries()) {
+      const deep = line.search(/\S/)
+      if (deep < 0 || (block >= 0 && deep > block)) continue
+      const [, before, value] = /^(\s*(?:- )?)[\w-]+:\s+(.*)$/.exec(line) ?? []
+      block = /^[|>]/.test(value ?? '') ? before.length : -1
+      if (value && !/^['"|>{[#&*]/.test(value)) assert.doesNotMatch(value.replace(/ #.*/, ''), /: |:$/, `${file}:${i + 1}`)
+    }
+  }
+})

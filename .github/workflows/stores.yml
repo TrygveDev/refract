@@ -40,7 +40,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # ci.yml is the one place that names the Calx release.
-      - run: echo "CALX_RELEASE=$(sed -n 's/^  CALX_RELEASE: //p' .github/workflows/ci.yml)" >> "$GITHUB_ENV"
+      - run: |
+          echo "CALX_RELEASE=$(sed -n 's/^  CALX_RELEASE: //p' .github/workflows/ci.yml)" >> "$GITHUB_ENV"
       - name: Read the Calcite commit
         env: { ASKED: "${{ inputs.commit }}" }
         run: echo "COMMIT=${ASKED:-$(sed -n 's/^COMMIT=//p' plugin/get-sdk.sh)}" >> "$GITHUB_ENV"
