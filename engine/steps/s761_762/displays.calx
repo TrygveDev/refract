@@ -37,9 +37,10 @@ module steps.s761_762.displays
 import step.{Ctx}
 import steps.s761_762.areas.{INTERACTION, area, cleared}
 import steps.s761_762.captions.{CLOUDS, all_shine, along, captions, parts, uncaptioned}
-import steps.s761_762.display.{Form, Kind, MOST_DEEP, MOST_PILES, NORTH, Said, Shown, Stance, add, quarters, spacing_of}
+import steps.s761_762.display.{Kind, MOST_DEEP, MOST_PILES, NORTH, Said, Shown, Stance, add, part_of, quarters, spacing_of}
+import steps.s761_762.forms.{By, Form}
 import steps.s761_762.hats.{ITEM, SNOWBALL, hat, unhat}
-import steps.s761_762.heads.{by_number, larger, on_head}
+import steps.s761_762.heads.{by_number, is_armor, larger, on_head}
 import steps.s761_762.lines.{Layout, Side, laid}
 import steps.s761_762.slides.{EVERY, GLIDES, Glide, Slide, Spot, Vec3}
 import steps.s761_762.outlines.{colored, nearest, uncolored}
@@ -406,6 +407,7 @@ fn item(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
         shown.item = id
         // How many there are says nothing.
         _ = try ctx.r.u8()
+        shown.armor = is_armor(id)
         shown.worn = by_number(on_head(ctx.store.displays.heads.of_item(id), ctx.words.client), id, ctx.words.client, mut ctx.r)
     }
     ctx.r.seek(start)
@@ -651,7 +653,7 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
         let had = shown.dropped
         let piles = ctx.words.client >= CLOUDS and not shown.crowded
         if shown.vehicle != none and (piles or over != none) {
-            if shown.wears { wear(mut ctx, entity, []) }
+            if shown.wears { wear(mut ctx, entity, shown.stance.part, []) }
             shown.wears = false
             if let id = had { destroy(mut ctx, [id]) }
             shown.dropped = none
@@ -665,7 +667,7 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
         if shown.perch() != before { seats(mut ctx, entity, shown) }
     }
     let form = shown.form_at(ctx.now())
-    let burns = shown.bright and form != Form.Dropped and form != Form.Thrown and form != Form.Nothing
+    let burns = shown.bright and (form.is_worn() or form == Form.Lines)
     // No game draws an outline around a text.
     let outlined = shown.glows and form.is_worn()
     if burns != shown.burns or outlined != shown.outlined {
@@ -678,37 +680,36 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
         try text(mut ctx, entity, mut shown, form == Form.Lines, changed, over)
         return
     }
-    if let Form.Worn(small, full) = form {
+    if let Form.Worn(small, by) = form {
         let whose = shown.uuid
         colored(mut ctx, mut shown, whose)
-        let at = shown.wearer(small).0
-        if (if shown.wears { small != shown.stance.small } else { is_off(shown, at) }) and shown.vehicle == none and shown.riders.is_empty() { try another(mut ctx, entity, mut shown, at) }
-        let had = shown.stance
-        var stance = shown.to_stand(had, small, ctx.now())
-        if not go(mut ctx, entity, mut shown, at, stance.faces) { stance.faces = had.faces }
-        if not shown.wears or small != had.small or stance.head != had.head { posture(mut ctx, entity, stance) }
-        shown.stance = stance
-        if changed or not shown.wears or full != shown.whole { wear(mut ctx, entity, shown.worn_as(form)) }
-        shown.wears = true
-        shown.whole = full
+        let (had, part, free) = (shown.stance, part_of(by), shown.vehicle == none and shown.riders.is_empty())
+        let there = shown.wearer(small, by, had.faces)
+        if free and (if shown.wears { had.differs(Stance { small: small, part: part, whole: by != By.Head }) } else { is_off(shown, there) }) {
+            let new = shown.wearer(small, by)
+            try another(mut ctx, entity, mut shown, new)
+        }
+        try has(mut ctx, entity, mut shown, form, changed)
     } else {
-        if shown.wears { wear(mut ctx, entity, []) }
+        if shown.wears { wear(mut ctx, entity, shown.stance.part, []) }
         shown.wears = false
-        let at = if form == Form.Nothing { shown.at } else { shown.under(form == Form.Thrown) }
+        let at = if form == Form.Nothing { shown.at } else { shown.under(form.is_thrown()) }
         let faces = shown.stance.faces
         _ = go(mut ctx, entity, mut shown, at, faces)
     }
     if let id = shown.dropped {
         // A dropped one doesn't become a thrown one.
-        if form == Form.Dropped or form == Form.Thrown {
-            if shown.flies != (form == Form.Thrown) {
+        if form == Form.Dropped or form.is_thrown() {
+            if shown.flies != form.is_thrown() {
                 destroy(mut ctx, [id])
                 shown.dropped = none
             }
         }
     }
-    if form == Form.Dropped or form == Form.Thrown {
-        shown.flies = form == Form.Thrown
+    if form == Form.Dropped or form.is_thrown() {
+        shown.flies = form.is_thrown()
+        let other = shown.large != form.is_whole()
+        shown.large = form.is_whole()
         let had = shown.dropped
         let id = had ?? ctx.store.displays.id()
         let uuid = Uuid { most: shown.uuid.most ^ 1, least: ~shown.uuid.least }
@@ -716,7 +717,7 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
         if had == none {
             try put(mut ctx, id, uuid, if shown.flies { SNOWBALL } else { ITEM }, shown.stood ?? shown.at)
         }
-        if had == none or changed { contents(mut ctx, id, shown.stack, shown.glows) }
+        if had == none or changed or other { contents(mut ctx, id, shown.stack_for(form), shown.glows) }
         if had == none {
             shown.dropped = some(id)
             seats(mut ctx, entity, shown)
@@ -821,6 +822,24 @@ fn written(shown: Shown, how: Layout, joined: bool, had: Said) -> Said {
 
 // Whether the first stand is too far from `at` to begin to show something there.
 fn is_off(shown: Shown, at: Vec3) -> bool { return if let old = shown.stood { away(old, at) > NEAR } else { false } }
+
+// The first stand has what `form` says, in the place and the pose for that.
+fn has(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, form: Form, changed: bool) ! Error {
+    let Form.Worn(small, by) = form else return
+    let had = shown.stance
+    var stance = shown.to_stand(had, small, by, ctx.now())
+    // What is in a hand goes in a circle when the stand turns.
+    let at = shown.wearer(small, by, stance.faces)
+    if not go(mut ctx, entity, mut shown, at, stance.faces) { stance.faces = had.faces }
+    if shown.wears and stance.part != had.part {
+        wear(mut ctx, entity, had.part, [])
+        shown.wears = false
+    }
+    if not shown.wears or stance.differs(had) or stance.head != had.head { posture(mut ctx, entity, stance) }
+    shown.stance = stance
+    if changed or not shown.wears or stance.whole != had.whole { wear(mut ctx, entity, stance.part, shown.stack_for(form)) }
+    shown.wears = true
+}
 
 // The first stand goes and comes again at `at`, where it is to begin to wear or to say something, or to be of the other size, whose head is half a block higher or lower. A stand that is told another place takes three ticks to get
 // there, and what it shows would hang in the wrong one until then.

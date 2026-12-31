@@ -8,6 +8,8 @@ import steps.s761_762.entry_test.{FURTHER, data_of, down, hex_of, id_of, spawned
 import steps.s761_762.display.{HAT_IDS}
 import steps.s761_762.slides.{GLIDES}
 import steps.s777_778.packs.{wake_message}
+import textures.looks.{OWN_FULL}
+import types.full.{message}
 import wire.{Reader, Writer, from_hex, to_hex}
 
 /// How high the head of a stand is, and how far from there the middle of a block on it.
@@ -16,6 +18,9 @@ const BLOCK_AT: f64 = 0.25
 /// The same of a small one.
 const SMALL_JOINT: f64 = 0.72575
 const SMALL_AT: f64 = 0.25 * 0.7
+/// How high the shoulder of a stand is and how far to the side, where its hand has what the pack's models are for. A small one has half of that.
+const SHOULDER: f64 = 1.376
+const BESIDE: f64 = 0.3125
 
 type Vec3 = (f64, f64, f64)
 type Quat = (f64, f64, f64, f64)
@@ -29,7 +34,11 @@ struct Stand {
     yaw: f64 = 180.0
     turns_to: f64 = 180.0
     steps: i32 = 0
+    /// How its head, its right arm and its left one are turned, and which of them has the thing.
     head: Vec3 = (0.0, 0.0, 0.0)
+    right: Vec3 = (0.0, 0.0, 0.0)
+    left: Vec3 = (0.0, 0.0, 0.0)
+    part: i32 = 0
     small: bool = false
     wears: bool = false
     told: i32 = 0
@@ -85,13 +94,15 @@ impl Stand {
                     let index = try r.u8()
                     if index == 255 { break }
                     let kind = try r.varint()
-                    if index == 15 { self.small = (try r.u8()) & 1 != 0 } else if index == 16 {
-                        self.head = (f64(try r.f32()), f64(try r.f32()), f64(try r.f32()))
+                    if index == 15 { self.small = (try r.u8()) & 1 != 0 } else if index == 16 or index == 18 or index == 19 {
+                        let pose = (f64(try r.f32()), f64(try r.f32()), f64(try r.f32()))
+                        if index == 16 { self.head = pose } else if index == 18 { self.left = pose } else { self.right = pose }
                     } else if kind == 0 { _ = try r.u8() } else { break }
                 }
             } else if name == 6 {
-                _ = try r.u8()
+                let slot = try r.u8()
                 self.wears = try r.bool()
+                self.part = if slot == 5 { 0 } else if slot == 0 { 1 } else { 2 }
             } else {
                 _ = (try r.i64(), try r.i64(), try r.varint())
                 self.base = (try r.f64(), try r.f64(), try r.f64())
@@ -120,7 +131,15 @@ impl Stand {
 
     // How what it wears is turned, and where the middle of that is.
     fn shows(self) -> (Vec3, Quat) {
-        let turned = product(around(1, 180.0 - self.yaw), product(around(2, self.head.2), product(around(1, -self.head.1), around(0, -self.head.0))))
+        let pose = if self.part == 0 { self.head } else if self.part == 1 { self.right } else { self.left }
+        let stands = around(1, 180.0 - self.yaw)
+        let turned = product(stands, product(around(2, pose.2), product(around(1, -pose.1), around(0, -pose.0))))
+        if self.part != 0 {
+            let size = if self.small { 0.5 } else { 1.0 }
+            // The right arm of one that looks north is to the east.
+            let side = rotated(stands, (if self.part == 1 { BESIDE * size } else { -BESIDE * size }, 0.0, 0.0))
+            return ((self.at.0 + side.0, self.at.1 + SHOULDER * size, self.at.2 + side.2), turned)
+        }
         let (joint, middle) = if self.small { (SMALL_JOINT, SMALL_AT) } else { (JOINT, BLOCK_AT) }
         let (x, y, z) = rotated(turned, (0.0, middle, 0.0))
         return ((self.at.0 + x, self.at.1 + joint + y, self.at.2 + z), turned)
@@ -213,6 +232,29 @@ fn a_block_that_turns_about_the_vertical_turns_with_its_stand() ! Error {
         try it.hears(wake(mut t, tick % 3 == 2))
         it.ticks()
         assert(apart(it.shows().1, around(1, 510.0)) < 1.5, "{tick}: {apart(it.shows().1, around(1, 510.0))}")
+    }
+}
+
+// The pack has stone as large as it is, and a stand has it in a hand if it is half as large or twice.
+@test
+fn what_a_stand_has_in_a_hand_turns_about_itself() ! Error {
+    for (size, small, part) in [(0.25, true, 1), (0.5, false, 1), (2.0, true, 2), (4.0, false, 2)] {
+        var t = translator()
+        assert(down(mut t, "custom_payload", to_hex(message([OWN_FULL + 1]))).is_empty())
+        t.clock(100)
+        var it = Stand { id: 8 }
+        // About its middle, which is a block over the display.
+        let place = "0a1a{floats([-size / 2.0, 1.0 - size / 2.0, -size / 2.0])}0b1a{floats([size, size, size])}"
+        _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "08", 70.0))
+        try it.hears(down(mut t, "entity_metadata", data_of(8, "{place}160e{varint(1)}")))
+        for _ in 0..3 { it.ticks() }
+        let middle = (10.0, 71.0, 5.0)
+        assert(it.wears and it.small == small and it.part == part and far(it.shows().0, middle) < 0.002, "{size}: {it.shows().0}")
+        t.clock(110)
+        // A quarter turn in a second by way of its yaw, and the stand goes around the place. Its hand is within a hundredth of a block of where it should be.
+        assert(down(mut t, "entity_metadata", data_of(8, "{varint(i32(GLIDES))}01{varint(20)}")).is_empty())
+        let first = down(mut t, "entity_look", String("08400000"))
+        try follow(mut t, mut it, first, 110, 20, 0.02, 2.0, |p| ((10.0, 71.0, 5.0), around(1, -90.0 * p)))
     }
 }
 

@@ -46,7 +46,12 @@ const NUMBERED: i32 = 477
 /// How many of those numbers are Refract's own, from `MODEL_BASE` on: its items, blocks, mobs and windows.
 const OURS: i32 = 1000000
 /// What a head doesn't show by such a number: helmets, which are worn, and a spyglass and a trident, which have another model in a hand and there.
-const WITHOUT: [i32; 9] = [752, 812, 816, 820, 824, 828, 832, 889, 1133]
+const WITHOUT: [i32; 9] = [752, 812, 816, 820, 824, 828, 832, SPYGLASS, TRIDENT]
+const SPYGLASS: i32 = 889
+const TRIDENT: i32 = 1133
+
+/// Whether a head wears `item` of 1.19.4 as armor, and so doesn't have it there as a thing.
+pub fn is_armor(item: i32) -> bool { return item != SPYGLASS and item != TRIDENT and WITHOUT.to_list().contains(item) }
 
 /// How `client` draws `item` on a head that it draws as `kind` without a tag, with the tag `r` comes to: `m` if it has a model of the server's own there.
 ///
@@ -63,9 +68,9 @@ pub fn by_number(kind: rune, item: i32, client: i32, r: mut Reader) -> rune {
     return if client < LIGHTS_ALL and kind != 'u' and kind != 'f' { 'b' } else { 'm' }
 }
 
-/// `stack`, which is item `item` of 1.19.4 and drawn on a head as `kind`, as the client reads it, with the number of the model that is as large there as a block, if the pack has one: `full` is what that has. Else empty.
+/// `stack`, which is item `item` of 1.19.4 and drawn on a head as `kind`, as the client reads it, with the number of the model that is as large on a stand as the item, if the pack has one: `full` is what that has. Else empty.
 pub fn larger(stack: List<u8>, kind: rune, item: i32, full: List<i32>) -> List<u8> {
-    if full.is_empty() or stack.is_empty() or not (kind == 'b' or kind == 'r' or kind == 't' or kind == 'l') { return [] }
+    if full.is_empty() or stack.is_empty() or kind == 'm' { return [] }
     return if let ok(its) = enlarged(stack, item, full) { its ?? [] } else { [] }
 }
 

@@ -13,6 +13,7 @@ module steps.s761_762.display
 import calls.{Calls}
 import std.math
 import steps.s761_762.area.{Offset, Sort}
+import steps.s761_762.forms.{BLOCK, By, Form, SMALL, held, is_least, on_a_stand}
 import steps.s761_762.heads.{Heads, LIGHTS_ALL}
 import steps.s761_762.lines.{Layout}
 import steps.s761_762.mounts.{GLIDES, Mount, SITS, SNEAKS}
@@ -46,8 +47,6 @@ const DROPPED_AT: f64 = 0.35
 const DROPPED_LIT: f64 = 0.2125
 /// How far up in its block that is at least. 1.8.9 has places in steps of 1/32, so it has to be more than one of those.
 const LIT_AT: f64 = 0.04
-/// The size of a dropped block. A flat item is twice that.
-const DROPPED: f64 = 0.25
 
 /// A thrown item shows how it looks on the ground, and there its middle is this far up (`item/generated`). It is lit as far above its feet as a dropped one.
 const THROWN_AT: f64 = 0.125
@@ -58,22 +57,27 @@ const HAS_UPRIGHT: i32 = 107
 /// The least light of a display's own that a client shows as all there is, which is what it can.
 const BRIGHT: i32 = 12
 
-/// How big a block or a mob's head on a stand's head is, how far its middle is from the head's joint, and
-/// how high the joint is: of a stand, and of a small one, whose head is seven tenths of that.
-const BLOCK: f64 = 0.625
+/// How far the middle of a block or a mob's head is from the joint of the stand's head that has it, and how high the joint is: of a stand, and of a small one, whose head is seven tenths of that.
 const BLOCK_AT: f64 = 0.25
-const HEAD: f64 = 0.59375
 const HEAD_AT: f64 = 0.296875
 /// Where a flat item is above the middle of a block on that head, and in front of it: `display.head` of `item/generated` in every jar from 1.9.4 to 1.19.3, by the size of a block there. It is turned by half.
-const FLAT_UP: f64 = 0.8125 * 0.625
-const FLAT_BEFORE: f64 = 0.4375 * 0.625
+const FLAT_UP: f64 = 0.8125 * BLOCK
+const FLAT_BEFORE: f64 = 0.4375 * BLOCK
 const JOINT: f64 = 1.4385
-const SMALL: f64 = 0.7
 const SMALL_JOINT: f64 = 0.72575
+/// The same of its shoulders (`ArmorStandModel`), which is where a hand has the middle of what the pack's model is for: how high they are, and how far to the side. A small stand has arms of half the size.
+const SHOULDER: f64 = 1.376
+const SMALL_SHOULDER: f64 = 0.6885
+const BESIDE: f64 = 0.3125
+const SMALL_ARM: f64 = 0.5
+/// How much lower the pack's models are for a client before `LIGHTS_ALL`, on a head and in a hand (`placed` in tools/textures/full.js). So they are at the stand's feet, and have the light of their place.
+const LOWER: f64 = 1.6885
+const LOWER_IN_HAND: f64 = 1.375
 
 /// A block display smaller than this isn't shown. Many small ones together make one thing, and as blocks of
-/// the size a stand can wear they would hide it.
+/// the size a stand can wear they would hide it. With the pack that size is half as large.
 const LEAST: f64 = 0.2
+const LEAST_WITH_IT: f64 = 0.15
 
 /// How many things may ride one mob or player and each have a pile of its own (`hats`). A plugin's model of a mob is made of dozens. Those go along with it on stands (`mounts`), and are dropped ones where that can't be.
 pub const MOST_PILES: usize = 8
@@ -81,13 +85,6 @@ pub const MOST_PILES: usize = 8
 /// How deep displays may ride on displays.
 pub const MOST_DEEP: i32 = 16
 
-/// How big a block is in each `ItemDisplayContext`: none, the four hands, head, gui, ground, fixed (`block/block.json`).
-const CONTEXTS: [f64; 9] = [1.0, 0.375, 0.375, 0.4, 0.4, 1.0, 0.625, 0.25, 0.5]
-/// The same for a flat item (`item/generated.json`), and those of them that move it.
-const FLAT_CONTEXTS: [f64; 9] = [1.0, 0.55, 0.55, 0.68, 0.68, 1.0, 1.0, 0.5, 1.0]
-const IN_HEAD: u8 = 5
-const ON_GROUND: u8 = 7
-const IN_FRAME: u8 = 8
 
 pub enum Kind {
     Text
@@ -95,23 +92,6 @@ pub enum Kind {
     Block
     /// An `interaction`, which has nothing to see but takes clicks (`area`).
     Area
-}
-
-/// What the client is shown.
-pub enum Form {
-    /// Nothing, with a stand where the display is, for who rides it.
-    Nothing
-    Lines
-    /// An item as if somebody dropped it.
-    Dropped
-    /// One as if somebody threw it, which holds still and faces the player.
-    Thrown
-    /// On the head of a stand: whether that is a small one, and whether it is the model of the pack that is as large there as the block (`heads.larger`).
-    Worn(bool, bool)
-}
-
-impl Form {
-    pub fn is_worn(self) -> bool { return if let Form.Worn(_, _) = self { true } else { false } }
 }
 
 /// A thing of a click area that the client has.
@@ -147,12 +127,23 @@ pub struct Caption {
     pub at: Vec3 = (0.0, 0.0, 0.0)
 }
 
-/// How a stand is turned that wears something, and how it holds its head from there. A stand turns evenly by itself, and its head doesn't (`slides`).
+/// How a stand is turned that wears something, and how it holds its head or its arm from there. A stand turns evenly by itself, and its head and arms don't (`slides`).
 pub struct Stance {
     pub small: bool = false
+    /// What has the thing: 0 for the head, 1 for the right hand and 2 for the left one, and whether it is the pack's model.
+    pub part: u8 = 0
+    pub whole: bool = false
     pub faces: u8 = NORTH
     pub head: Quat = (0.0, 0.0, 0.0, 1.0)
 }
+
+impl Stance {
+    /// Whether the thing would be elsewhere at the same place of the stand.
+    pub fn differs(self, other: Stance) -> bool { return self.small != other.small or self.part != other.part or self.whole != other.whole }
+}
+
+/// The part of a stand that has what `by` says (`Stance`).
+pub fn part_of(by: By) -> u8 { return match by { By.Right => 1, By.Left => 2, _ => 0 } }
 
 /// What shows an item or a block on who carries it (`hats`), where that is, and how the stand that wears it stands and whether it burns and glows.
 pub struct Hat {
@@ -200,6 +191,8 @@ pub struct Shown {
     pub item: i32 = 0
     /// How that is drawn on a head (`worn.WORN`), `m` for a model of the server's own (`heads.by_number`), and flat if there is no saying.
     pub worn: rune = 'f'
+    /// Whether a head wears it as armor (`heads.is_armor`).
+    pub armor: bool = false
     /// The client's protocol.
     pub client: i32 = 761
     /// How the state of a block turns its model about the middle.
@@ -244,8 +237,9 @@ pub struct Shown {
     pub others: List<i32> = []
     pub dropped: i32? = none
     pub flies: bool = false
+    /// Whether that one has the pack's model.
+    pub large: bool = false
     pub wears: bool = false
-    pub whole: bool = false
     pub stance: Stance = Stance {}
     pub burns: bool = false
     pub outlined: bool = false
@@ -457,8 +451,8 @@ impl Shown {
         return [if self.clouds.is_empty() { self.tiles[0].id } else { self.clouds[0] }]
     }
 
-    /// What the stand wears that shows it as `form` says.
-    pub fn worn_as(self, form: Form) -> List<u8> { return if let Form.Worn(_, true) = form { self.larger.copy() } else { self.stack.copy() } }
+    /// What a stand wears or somebody threw that shows it as `form` says.
+    pub fn stack_for(self, form: Form) -> List<u8> { return if form.is_whole() { self.larger.copy() } else { self.stack.copy() } }
 
     /// The ID of the stand of line `i`.
     pub fn id(self, entity: i32, i: usize) -> i32 {
@@ -485,26 +479,32 @@ impl Shown {
             return if drawn { Form.Lines } else { Form.Nothing }
         }
         if self.stack.is_empty() { return Form.Nothing }
+        let larger = not self.larger.is_empty()
         if self.is_flat() {
             // It may well be flat in one direction.
             let drawn = (x != 0.0 and y != 0.0) or (x != 0.0 and z != 0.0) or (y != 0.0 and z != 0.0)
             if not drawn { return Form.Nothing }
             if self.is_carried() { return Form.Dropped }
-            if self.is_upright() {
-                let large = (x * y).abs() * self.unit() * self.unit()
-                return Form.Worn(large < BLOCK * BLOCK * SMALL, false)
-            }
-            return if self.may_be_thrown() { Form.Thrown } else { Form.Dropped }
+            let size = (x * y).abs().sqrt() * self.unit()
+            if self.is_upright() { return on_a_stand(size, self.worn, larger, self.armor) }
+            return if self.may_be_thrown() { self.thrown(scale) } else { Form.Dropped }
         }
         let size = math.cbrt((x * y * z).abs()) * self.unit()
-        if size == 0.0 or (self.kind == Kind.Block and size < LEAST) { return Form.Nothing }
+        if size == 0.0 or (self.kind == Kind.Block and size < (if larger { LEAST_WITH_IT } else { LEAST })) { return Form.Nothing }
         if self.is_carried() { return Form.Dropped }
-        let head = if self.worn == 'h' { HEAD } else { BLOCK }
-        if self.kind == Kind.Item and size * size < head * SMALL * DROPPED { return Form.Dropped }
-        // There are four sizes with the pack: a block and seven tenths of it, and those a head makes of it.
-        let full = not self.larger.is_empty() and size * size >= SMALL * head
-        let whole = if full { 1.0 } else { head }
-        return Form.Worn(size * size < whole * whole * SMALL, full)
+        if not larger and self.kind == Kind.Item and is_least(size, self.worn) { return Form.Dropped }
+        // One that turns to the player is there for them in one size.
+        if larger and self.kind == Kind.Item and self.faces_all() and size * size >= 0.5 and size * size < 2.0 { return Form.Thrown(true) }
+        return on_a_stand(size, self.worn, larger, self.armor)
+    }
+
+    /// A flat one as if somebody threw it, `scale` as large: it is half as large there as the item, or as large with the pack's model.
+    pub fn thrown(self, scale: Vec3) -> Form { return Form.Thrown(not self.larger.is_empty() and (scale.0 * scale.1).abs() * self.unit() * self.unit() >= 0.5) }
+
+    // Whether it turns to whoever looks at it, and not some other way too.
+    fn faces_all(self) -> bool {
+        if self.billboard == FIXED or self.billboard == HORIZONTAL or self.context != 0 { return false }
+        return alike(product(self.left, self.right), HALF)
     }
 
     // What can't go along with its mount has to ride it, and then 1.8 has nothing that brings a stand's head to the right height (`hats`). A pile for each of many would be too much for a game.
@@ -513,7 +513,7 @@ impl Shown {
     /// Whether its stands ride nothing, so that they can be anywhere.
     pub fn is_free(self) -> bool { return self.vehicle == none or self.loose }
 
-    /// Whether it can be a thrown item, which has the picture of any item but not its depth.
+    /// Whether it can be a thrown item, which has the picture of any item.
     pub fn may_be_thrown(self) -> bool { return self.is_flat() and self.client >= HAS_THROWN }
 
     // A model of the server's own may be flat or not, and goes the same ways.
@@ -521,15 +521,19 @@ impl Shown {
 
     // Whether a flat item can stand above a head, or such a model on it, turned as the display is: if it doesn't face the player, and the client lights it right. On somebody the stand's feet aren't in the ground.
     fn is_upright(self) -> bool {
-        if self.kind != Kind.Item or not (self.worn == 'u' or self.worn == 'm') or not (self.billboard == FIXED or self.billboard == HORIZONTAL) { return false }
+        if self.kind != Kind.Item or not (self.billboard == FIXED or self.billboard == HORIZONTAL) { return false }
+        // With the pack's model any item is as upright as it is in the world, and has the light of its place.
+        if not self.larger.is_empty() { return true }
+        return (self.worn == 'u' or self.worn == 'm') and self.has_light()
+    }
+
+    // Whether what is on its stand's head has the light it should.
+    fn has_light(self) -> bool {
         return self.client >= LIGHTS_ALL or ((self.bright or self.vehicle != none) and self.client >= HAS_UPRIGHT)
     }
 
     // How big the thing is at a scale of 1.
-    fn unit(self) -> f64 {
-        let context = if self.context > IN_FRAME or self.worn == 'm' { 1.0 } else if self.is_flat() { FLAT_CONTEXTS[usize(self.context)] } else { CONTEXTS[usize(self.context)] }
-        return if self.worn == 'h' { context / 2.0 } else { context }
-    }
+    fn unit(self) -> f64 { return held(self.worn, self.context).size }
 
     /// The light of its own that the server gives it, or -1: that of blocks from the fifth bit on, that of the sky from the 21st.
     pub fn lit_by(mut self, light: i32) { self.bright = light >= 0 and (light >> 4 & 15) >= BRIGHT }
@@ -563,12 +567,15 @@ impl Shown {
         return (x, (y - (if thrown { THROWN_AT } else { DROPPED_AT })).max(y.floor() + LIT_AT - DROPPED_LIT), z)
     }
 
-    // The middle of what is shown, on the display.
-    fn middle(self) -> Vec3 { return if self.kind == Kind.Block { self.transformed((0.5, 0.5, 0.5)) } else if self.worn == 'u' or self.worn == 'm' { self.picture() } else { self.translation } }
+    // The middle of what is shown, on the display. That of a model of the server's own is taken to be where a head has a block's, and else it is a picture.
+    fn middle(self) -> Vec3 {
+        if self.kind == Kind.Block { return self.transformed((0.5, 0.5, 0.5)) }
+        return self.transformed(if self.worn == 'm' and not self.is_upright() { held('u', self.context).moved } else { held(self.worn, self.context).moved })
+    }
 
-    /// How far from the display's place the feet go of what shows it as `form` says.
-    pub fn feet(self, form: Form) -> Vec3 {
-        let (x, y, z) = if let Form.Worn(small, _) = form { self.wearer(small).0 } else { add(self.moved(self.middle()), (0.0, if form == Form.Thrown { -THROWN_AT } else { -DROPPED_AT }, 0.0)) }
+    /// How far from the display's place the feet go of what shows it as `form` says, by a stand that looks to `faces`.
+    pub fn feet(self, form: Form, faces: u8 = NORTH) -> Vec3 {
+        let (x, y, z) = if let Form.Worn(small, by) = form { self.wearer(small, by, faces) } else { add(self.moved(self.middle()), (0.0, if form.is_thrown() { -THROWN_AT } else { -DROPPED_AT }, 0.0)) }
         return (x - self.at.0, y - self.at.1, z - self.at.2)
     }
 
@@ -579,55 +586,48 @@ impl Shown {
         return ((x - self.at.0) * (x - self.at.0) + (z - self.at.2) * (z - self.at.2)).sqrt()
     }
 
-    // The middle of a flat item, which some of its models have elsewhere. A model of the server's own that a head wears is taken to be in the middle.
-    fn picture(self) -> Vec3 {
-        if self.worn == 'm' and self.is_upright() { return self.translation }
-        return self.transformed(match self.context {
-            IN_HEAD => (0.0, 0.8125, 0.4375),
-            ON_GROUND => (0.0, 0.125, 0.0),
-            _ => (0.0, 0.0, 0.0),
-        })
-    }
-
-    /// Where the stand goes that wears it, and how its head is turned, in degrees. The stand itself looks
-    /// north (`NORTH`), so that a block on it does what the block of a display does.
-    pub fn wearer(self, small: bool) -> (Vec3, Vec3) {
-        // A mob's head lies on the ground of its block.
-        let middle = match self.kind {
-            Kind.Block => self.transformed((0.5, 0.5, 0.5)),
-            _ => match self.worn {
-                'h' => self.transformed((0.0, -0.25, 0.0)),
-                'u' | 'm' => self.picture(),
-                _ => self.translation,
-            },
-        }
+    /// Where the stand goes that has it as `by` says and looks to `faces`.
+    pub fn wearer(self, small: bool, by: By, faces: u8 = NORTH) -> Vec3 {
+        // A mob's head lies on the ground of its block, and a head has it by its own middle.
+        let bare = by == By.Head
+        let middle = if bare and self.worn == 'h' {
+            let its = held('h', self.context)
+            self.transformed(if self.kind == Kind.Block { (0.5, 0.25, 0.5) } else { add(its.moved, rotated(from_degrees(its.turned), (0.0, -0.25 * its.size, 0.0))) })
+        } else { self.middle() }
         let turned = self.turned_by(self.left, self.right, self.yaw, self.pitch)
+        let low = not bare and self.client < LIGHTS_ALL
+        if by == By.Right or by == By.Left {
+            let part = if small { SMALL_ARM } else { 1.0 }
+            let side = rotated(about(faces), (if by == By.Right { BESIDE * part } else { -BESIDE * part }, 0.0, 0.0))
+            let (x, y, z) = if low { rotated(turned, (0.0, -LOWER_IN_HAND * part, 0.0)) } else { (0.0, 0.0, 0.0) }
+            return add(self.moved(middle), (-x - side.0, -y - (if small { SMALL_SHOULDER } else { SHOULDER }), -z - side.2))
+        }
         let part = if small { SMALL } else { 1.0 }
-        let (up, before) = match self.worn {
-            'h' => (HEAD_AT, 0.0),
-            'u' => (BLOCK_AT + FLAT_UP, FLAT_BEFORE),
-            _ => (BLOCK_AT, 0.0),
+        let (up, before) = if not bare { (if low { BLOCK_AT - LOWER } else { BLOCK_AT }, 0.0) } else {
+            match self.worn {
+                'h' => (HEAD_AT, 0.0),
+                'u' => (BLOCK_AT + FLAT_UP, FLAT_BEFORE),
+                _ => (BLOCK_AT, 0.0),
+            }
         }
         let (x, y, z) = rotated(turned, (0.0, part * up, part * before))
-        let joint = if small { SMALL_JOINT } else { JOINT }
-        return (add(self.moved(middle), (-x, -y - joint, -z)), pose(turned))
+        return add(self.moved(middle), (-x, -y - (if small { SMALL_JOINT } else { JOINT }), -z))
     }
 
-    // How the head of a stand that looks north is turned for what it wears to be as the display is with these two turns and this yaw and pitch.
+    // How the head of a stand that looks north is turned, or its arm, for what it has there to be as the display is with these two turns and this yaw and pitch.
     fn turned_by(self, left: Quat, right: Quat, yaw: u8, pitch: u8) -> Quat {
         var turned = product(product(self.facing(yaw, pitch), left), right)
-        // A block on a head looks the way it was placed, and so does an item in a display of this game. A mob's head looks
-        // the way the stand does on a head, and the other way in a display.
-        if self.kind == Kind.Item and self.worn == 'h' { turned = product(turned, HALF) }
-        if self.kind == Kind.Block { turned = product(turned, self.state) }
-        // What its model does to it on a head is undone first.
+        if self.kind == Kind.Block { turned = product(turned, self.state) } else if self.context != 0 {
+            let how = held(self.worn, self.context).turned
+            if how != (0.0, 0.0, 0.0) { turned = product(turned, from_degrees(how)) }
+        }
+        // What its model does to it on a head is undone first. Any that is no block is turned by half there, and the pack's models do the same (`TURNS` in tools/textures/full.js). So is a mob's head, which looks the way the stand
+        // does, and the other way in a display.
         match self.worn {
             'r' => { turned = product(turned, (0.0, -QUARTER, 0.0, QUARTER)) },
-            't' => { turned = product(turned, HALF) },
             'l' => { turned = product(turned, (0.0, QUARTER, 0.0, QUARTER)) },
-            // In a frame and on a head a picture is turned by half in a display too.
-            'u' => if self.context != IN_FRAME and self.context != IN_HEAD { turned = product(turned, HALF) },
-            _ => {},
+            'b' | 'm' => {},
+            _ => { turned = product(turned, HALF) },
         }
         return turned
     }
@@ -646,23 +646,24 @@ impl Shown {
         return self.turned_by(left, right, yaw, pitch)
     }
 
-    /// How the stand stands that wears it at tick `now`, and has stood as `had` says.
-    pub fn to_stand(self, had: Stance, small: bool, now: i64) -> Stance {
+    /// How the stand stands that has it as `by` says at tick `now`, and has stood as `had` says.
+    pub fn to_stand(self, had: Stance, small: bool, by: By, now: i64) -> Stance {
+        let (part, whole) = (part_of(by), by != By.Head)
         let moves = self.is_moving()
-        if not moves and not self.spins and had.faces == NORTH { return Stance { small: small, head: self.turned_at(0.0) } }
+        if not moves and not self.spins and had.faces == NORTH { return Stance { small: small, part: part, whole: whole, head: self.turned_at(0.0) } }
         if self.spins {
             let ahead = self.goal(now)
             var head = had.head
-            var by = product(ahead, undone(head))
-            if by.0.abs() > LEANS or by.2.abs() > LEANS {
+            var on = product(ahead, undone(head))
+            if on.0.abs() > LEANS or on.2.abs() > LEANS {
                 head = product(undone(about(had.faces)), self.turned_at(f64.nearest(now)))
-                by = product(ahead, undone(head))
+                on = product(ahead, undone(head))
             }
-            return Stance { small: small, faces: yaw_of(by), head: head }
+            return Stance { small: small, part: part, whole: whole, faces: yaw_of(on), head: head }
         }
         // A tick lasts, and in the middle of it a head is right that stays as it is for all of it.
         let head = product(undone(about(had.faces)), self.turned_at(f64.nearest(now) + 0.5))
-        return Stance { small: small, faces: had.faces, head: if alike(head, had.head) { had.head } else { head } }
+        return Stance { small: small, part: part, whole: whole, faces: had.faces, head: if alike(head, had.head) { had.head } else { head } }
     }
 
     /// Its stand can't turn, so its head does.
@@ -757,6 +758,13 @@ pub fn quarters(turn: (i32, i32)) -> Quat {
     return product((0.0, math.sin(half_y), 0.0, math.cos(half_y)), (math.sin(half_x), 0.0, 0.0, math.cos(half_x)))
 }
 
+/// A turn by so many degrees about z, and then about y and x, as a model says it for a context (`ItemTransform`).
+fn from_degrees(angles: Vec3) -> Quat {
+    let half = math.PI / 360.0
+    let (x, y, z) = (angles.0 * half, angles.1 * half, angles.2 * half)
+    return product(product((math.sin(x), 0.0, 0.0, math.cos(x)), (0.0, math.sin(y), 0.0, math.cos(y))), (0.0, 0.0, math.sin(z), math.cos(z)))
+}
+
 const NO_TURN: Quat = (0.0, 0.0, 0.0, 1.0)
 /// How much of another turn a turn about the vertical may have, and how much of one makes two turns alike: about a degree.
 const LEANS: f64 = 0.01
@@ -843,34 +851,37 @@ fn a_line_is_as_high_as_26_4_1_draws_it() {
     assert(near(text.line(0usize, 1usize), (10.0, 63.725, 21.0)) and not text.turns())
 }
 
+// Where the stand goes that has it on its head, and how that is turned, in degrees.
+fn on_head(shown: Shown, small: bool) -> (Vec3, Vec3) { return (shown.wearer(small, By.Head), pose(shown.turned_by(shown.left, shown.right, shown.yaw, shown.pitch))) }
+
 @test
 fn a_worn_block_has_the_place_and_the_turn_of_the_displays_block() {
     var block = example(Kind.Block)
     block.stack = [1]
     block.worn = 'b'
-    assert(block.form() == Form.Worn(false, false))
+    assert(block.form() == Form.Worn(false, By.Head))
     // The middle of the block is half a block from its corner.
-    let (at, turned) = block.wearer(false)
+    let (at, turned) = on_head(block, false)
     assert(near(at, (10.5, 64.5 - 0.25 - 1.4385, 20.5)) and near(turned, (0.0, 0.0, 0.0)))
     // A quarter turn to the west: its north side looks east, as does the head of who looks north and turns it by 90.
     block.yaw = 64
-    let (west, quarter) = block.wearer(false)
+    let (west, quarter) = on_head(block, false)
     assert(near(west, (9.5, 62.8115, 20.5)) and near(quarter, (0.0, 90.0, 0.0)))
     // Tipped over to the front, about x: the joint is behind the middle, and no longer under it.
     block.yaw = 0
     block.left = (0.7071067811865476, 0.0, 0.0, 0.7071067811865476)
-    let (tipped, front) = block.wearer(false)
+    let (tipped, front) = on_head(block, false)
     assert(near(tipped, (10.5, 63.5 - 1.4385, 20.25)) and near(front, (-90.0, 0.0, 0.0)), "{tipped} {front}")
     // Half the size is nearer to what a small stand wears. A tenth is too little to show.
     block.left = (0.0, 0.0, 0.0, 1.0)
     block.scale = (0.5, 0.5, 0.5)
-    assert(block.form() == Form.Worn(true, false) and near(block.wearer(true).0, (10.25, 64.25 - 0.175 - 0.72575, 20.25)))
+    assert(block.form() == Form.Worn(true, By.Head) and near(on_head(block, true).0, (10.25, 64.25 - 0.175 - 0.72575, 20.25)))
     block.scale = (0.1, 0.1, 0.1)
     assert(block.form() == Form.Nothing)
     // On a mob it rides along as an item on 1.8.
     block.scale = (1.0, 1.0, 1.0)
     block.vehicle = some(5)
-    assert(block.form() == Form.Worn(false, false))
+    assert(block.form() == Form.Worn(false, By.Head))
     block.client = 47
     assert(block.form() == Form.Dropped)
 }
@@ -893,7 +904,7 @@ fn a_blocks_state_turns_it_about_its_middle() {
         assert(near(rotated(block.state, (0.0, 0.0, -1.0)), front) and near(rotated(block.state, (0.0, 1.0, 0.0)), top), "{turn}")
     }
     block.state = quarters((0, 1))
-    let (at, turned) = block.wearer(false)
+    let (at, turned) = on_head(block, false)
     assert(near(at, (10.5, 64.5 - 0.25 - 1.4385, 20.5)) and near(turned, (0.0, 90.0, 0.0)), "{at} {turned}")
 }
 
@@ -920,12 +931,12 @@ fn an_item_is_dropped_there_unless_a_head_can_wear_it() {
     item.right = HALF
     item.scale = (1.0, 1.0, 1.0)
     item.worn = 'h'
-    let (at, turned) = item.wearer(false)
-    assert(item.form() == Form.Worn(false, false) and near(at, (10.0, 65.0 - 0.25 - 0.296875 - 1.4385, 20.0)))
+    let (at, turned) = on_head(item, false)
+    assert(item.form() == Form.Worn(false, By.Head) and near(at, (10.0, 65.0 - 0.25 - 0.296875 - 1.4385, 20.0)))
     assert(near(turned, (0.0, 0.0, 0.0)), "{turned}")
     // A block is turned around.
     item.worn = 'b'
-    let (_, around) = item.wearer(false)
+    let (_, around) = on_head(item, false)
     assert(near(around, (0.0, 180.0, 0.0)) or near(around, (180.0, 0.0, 180.0)) or near(around, (-180.0, 0.0, 180.0)), "{around}")
     // One as if it lay on the ground is as small as a dropped one.
     item.context = 7
@@ -939,19 +950,19 @@ fn a_flat_item_stands_above_a_head_turned_as_the_display_is() {
     item.worn = 'u'
     item.translation = (0.0, 1.0, 0.0)
     // Its front looks south, and the one above a head is turned by half and in front of it. A full stand has it 0.625 wide.
-    assert(item.form() == Form.Worn(false, false))
-    let (at, turned) = item.wearer(false)
+    assert(item.form() == Form.Worn(false, By.Head))
+    let (at, turned) = on_head(item, false)
     assert(near(at, (10.0, 65.0 - 0.7578125 - 1.4385, 20.0 + 0.2734375)) and near(turned, (-180.0, 0.0, 180.0)), "{at} {turned}")
     // A quarter turn to the west.
     item.yaw = 64
-    let (west, _) = item.wearer(false)
+    let (west, _) = on_head(item, false)
     assert(near(west, (10.0 - 0.2734375, 65.0 - 0.7578125 - 1.4385, 20.0)), "{west}")
     // In a frame it looks the other way, and on the ground it is half as large and an eighth of a block higher.
     item.yaw = 0
     item.context = 8
-    assert(near(item.wearer(false).1, (0.0, 0.0, 0.0)))
+    assert(near(on_head(item, false).1, (0.0, 0.0, 0.0)))
     item.context = 7
-    assert(item.form() == Form.Worn(true, false) and near(item.wearer(true).0, (10.0, 65.125 - 0.53046875 - 0.72575, 20.0 + 0.19140625)), "{item.wearer(true).0}")
+    assert(item.form() == Form.Worn(true, By.Head) and near(on_head(item, true).0, (10.0, 65.125 - 0.53046875 - 0.72575, 20.0 + 0.19140625)), "{on_head(item, true).0}")
 }
 
 @test
@@ -963,24 +974,24 @@ fn a_model_of_the_servers_own_has_its_middle_where_a_blocks_is() {
     // It isn't turned, and as large in a frame, on the ground and on a head as anywhere else, as nothing in the item says how large it is there.
     for context in [0, 5, 7, 8] {
         item.context = u8.wrap(context)
-        assert(item.form() == Form.Worn(false, false), "{context}")
-        let (at, turned) = item.wearer(false)
+        assert(item.form() == Form.Worn(false, By.Head), "{context}")
+        let (at, turned) = on_head(item, false)
         assert(near(at, (10.0, 65.0 - 0.25 - 1.4385, 20.0)) and near(turned, (0.0, 0.0, 0.0)), "{context}: {at} {turned}")
     }
     item.context = 0
     item.yaw = 64
-    let (west, quarter) = item.wearer(false)
+    let (west, quarter) = on_head(item, false)
     assert(near(west, (10.0, 63.3115, 20.0)) and near(quarter, (0.0, 90.0, 0.0)), "{west} {quarter}")
     item.scale = (0.5, 0.5, 0.5)
-    assert(item.form() == Form.Worn(true, false) and near(item.wearer(true).0, (10.0, 65.0 - 0.175 - 0.72575, 20.0)))
+    assert(item.form() == Form.Worn(true, By.Head) and near(on_head(item, true).0, (10.0, 65.0 - 0.175 - 0.72575, 20.0)))
     // One that faces the player is thrown like any other item, and so is each on a client that would light a stand in the ground wrong.
     item.billboard = 3
-    assert(item.form() == Form.Thrown)
+    assert(item.form() == Form.Thrown(false))
     item.billboard = FIXED
     item.client = 736
-    assert(item.form() == Form.Thrown)
+    assert(item.form() == Form.Thrown(false))
     item.lit_by(15 << 4)
-    assert(item.form() == Form.Worn(true, false))
+    assert(item.form() == Form.Worn(true, By.Head))
 }
 
 @test
@@ -990,9 +1001,9 @@ fn a_flat_item_holds_still_wherever_a_game_can_have_it_so() {
     item.worn = 'u'
     // By the client: what it is, what it is if it faces the player, and if it shines by itself.
     for (client, fixed, faces, shines) in [
-        (47, Form.Dropped, Form.Dropped, Form.Dropped), (107, Form.Dropped, Form.Dropped, Form.Worn(false, false)), (404, Form.Dropped, Form.Dropped, Form.Worn(false, false)),
-        (477, Form.Thrown, Form.Thrown, Form.Worn(false, false)), (736, Form.Thrown, Form.Thrown, Form.Worn(false, false)), (751, Form.Worn(false, false), Form.Thrown, Form.Worn(false, false)),
-        (761, Form.Worn(false, false), Form.Thrown, Form.Worn(false, false)),
+        (47, Form.Dropped, Form.Dropped, Form.Dropped), (107, Form.Dropped, Form.Dropped, Form.Worn(false, By.Head)), (404, Form.Dropped, Form.Dropped, Form.Worn(false, By.Head)),
+        (477, Form.Thrown(false), Form.Thrown(false), Form.Worn(false, By.Head)), (736, Form.Thrown(false), Form.Thrown(false), Form.Worn(false, By.Head)), (751, Form.Worn(false, By.Head), Form.Thrown(false), Form.Worn(false, By.Head)),
+        (761, Form.Worn(false, By.Head), Form.Thrown(false), Form.Worn(false, By.Head)),
     ] {
         item.client = client
         for (billboard, light, wanted) in [(FIXED, -1, fixed), (HORIZONTAL, -1, fixed), (1, -1, faces), (3, -1, faces), (FIXED, 15 << 4 | 15 << 20, shines), (FIXED, 15 << 20, fixed), (3, 15 << 4, faces)] {
@@ -1004,13 +1015,65 @@ fn a_flat_item_holds_still_wherever_a_game_can_have_it_so() {
         item.lit_by(-1)
         item.billboard = FIXED
         item.worn = 'f'
-        assert(item.form() == (if client < 477 { Form.Dropped } else { Form.Thrown }), "{client}")
+        assert(item.form() == (if client < 477 { Form.Dropped } else { Form.Thrown(false) }), "{client}")
         item.worn = 'u'
         item.vehicle = some(5)
-        assert(item.form() == (if client == 47 { Form.Dropped } else { Form.Worn(false, false) }), "{client}")
+        assert(item.form() == (if client == 47 { Form.Dropped } else { Form.Worn(false, By.Head) }), "{client}")
         item.vehicle = none
     }
     // The middle of one that is thrown is an eighth of a block above its feet.
     item.translation = (0.0, 1.5, 0.0)
     assert(near(item.under(true), (10.0, 65.375, 20.0)))
+}
+
+@test
+fn with_the_packs_models_a_stand_has_any_item_where_it_is() {
+    var item = example(Kind.Item)
+    item.stack = [1]
+    item.larger = [2]
+    item.translation = (0.1, 1.0, -0.2)
+    // The step before has turned each item by half.
+    item.right = HALF
+    item.yaw = 40
+    item.pitch = 25
+    let turned = product(product(item.facing(40, 25), item.left), item.right)
+    for client in [477, 736, 751, 761] {
+        item.client = client
+        for (worn, armor) in [('b', false), ('l', false), ('u', false), ('f', false), ('f', true), ('h', false)] {
+            item.worn = worn
+            item.armor = armor
+            for size in [0.2, 0.25, 0.5, 0.7, 1.0, 2.0, 4.0, 9.0] {
+                item.scale = (size, size, size)
+                let Form.Worn(small, by) = item.form() else { panic("{client} {worn} {size}") }
+                assert((by != By.Head or worn == 'h') and not (armor and by == By.Whole))
+                if by == By.Head { continue }
+                for faces in [NORTH, 0u8, 70u8] {
+                    // From the stand's feet to the shoulder or the joint of the head, and from there to the middle, which is a quarter of a block above that joint. Up to 1.16.1 it is at the height of the feet of a large one.
+                    let part = if small { 0.5 } else { 1.0 }
+                    let up = if client >= LIGHTS_ALL { if by == By.Whole { 0.25 } else { 0.0 } } else if by == By.Whole { -1.4385 } else { -1.375 }
+                    let lever = rotated(turned, (0.0, up * (if by == By.Whole and small { 0.7 } else { part }), 0.0))
+                    let joint = if by == By.Whole { (0.0, if small { 0.72575 } else { 1.4385 }, 0.0) } else { rotated(about(faces), ((if by == By.Right { 0.3125 } else { -0.3125 }) * part, if small { 0.6885 } else { 1.376 }, 0.0)) }
+                    let middle = add(add(item.wearer(small, by, faces), joint), lever)
+                    let wanted = item.moved(item.translation)
+                    assert(near(middle, wanted), "{client} {worn} {size} {faces}: {middle}, not {wanted}")
+                }
+            }
+        }
+    }
+    // One that turns to the player is thrown, a block too if it is about as large as a thrown one is with such a model.
+    item.billboard = 3
+    for (worn, size, wanted) in [('u', 0.6, Form.Thrown(false)), ('u', 0.8, Form.Thrown(true)), ('b', 0.6, Form.Worn(true, By.Whole)), ('b', 0.8, Form.Thrown(true)), ('b', 1.5, Form.Worn(true, By.Left))] {
+        item.worn = worn
+        item.scale = (size, size, size)
+        assert(item.form() == wanted, "{worn} {size}")
+    }
+    // A stairs' model says how it is held somewhere, and a picture's too.
+    item.billboard = FIXED
+    item.scale = (1.0, 1.0, 1.0)
+    for (worn, context, at) in [('b', 7, (0.0, 0.1875, 0.0)), ('u', 5, (0.0, 0.8125, 0.4375)), ('h', 8, (0.0, 0.25, 0.0)), ('b', 5, (0.0, 0.0, 0.0))] {
+        item.worn = worn
+        item.context = u8.wrap(context)
+        let wanted = item.moved(add(item.translation, rotated(HALF, at)))
+        assert(near(item.moved(item.middle()), wanted), "{worn} {context}")
+    }
 }

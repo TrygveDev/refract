@@ -4,6 +4,7 @@ module steps.s761_762.stands
 
 import step.{Ctx}
 import steps.s761_762.display.{NORTH, Stance, pose}
+import steps.s761_762.heads.{LIGHTS_ALL}
 import steps.s761_762.slides.{Vec3}
 import steps.s761_762.store.{Store}
 import types.v120
@@ -30,14 +31,16 @@ const AIR: i32 = 0
 /// How far a game draws a thing hangs on its size, and without a radius a cloud's name is gone from eleven blocks on. One of this radius is an even block in the middle of its three sides, and seen as
 /// far as any name is.
 const SEEN: f32 = 0.625f32
-const HEAD_POSE: u8 = 16
+/// The poses of the head, the right arm and the left one, by a stand's parts (`Stance`), and which of its equipment those have.
+const POSES: [u8; 3] = [16, 19, 18]
+const SLOTS: [u8; 3] = [5, 0, 1]
 pub const INVISIBLE: u8 = 0x20
 pub const GLOWING: u8 = 0x40
 const BURNS: u8 = 0x01
 const SMALL: u8 = 0x01
 const MARKER: u8 = 0x10
-/// The head in `entity_equipment`.
-const ON_HEAD: u8 = 5
+/// Ours, for step s736_751: what it has is at its feet and not above it, so it needn't burn to be seen.
+const AT_ITS_FEET: u8 = 0x40
 
 fn position(w: mut Writer, at: Vec3) {
     let (x, y, z) = at
@@ -165,10 +168,11 @@ pub fn contents(ctx: mut Ctx<Store>, id: i32, stack: List<u8>, glows: bool) {
     ctx.to_client("entity_metadata", w)
 }
 
-pub fn wear(ctx: mut Ctx<Store>, entity: i32, stack: List<u8>) {
+/// What a stand has on its head or in a hand (`Stance`), or nothing.
+pub fn wear(ctx: mut Ctx<Store>, entity: i32, part: u8, stack: List<u8>) {
     var w = Writer.new()
     w.varint(entity)
-    w.u8(ON_HEAD)
+    w.u8(SLOTS[usize(part)])
     if stack.is_empty() { w.present(false) } else { w.raw(stack) }
     ctx.to_client("entity_equipment", w)
 }
@@ -179,8 +183,8 @@ pub fn posture(ctx: mut Ctx<Store>, entity: i32, how: Stance) {
     w.varint(entity)
     w.u8(STAND_FLAGS)
     w.varint(v120.S_BYTE)
-    w.u8(if how.small { MARKER | SMALL } else { MARKER })
-    w.u8(HEAD_POSE)
+    w.u8(MARKER | (if how.small { SMALL } else { 0u8 }) | (if how.whole and ctx.words.client < LIGHTS_ALL { AT_ITS_FEET } else { 0u8 }))
+    w.u8(POSES[usize(how.part)])
     w.varint(v120.S_ROTATIONS)
     w.f32(f32.nearest(x))
     w.f32(f32.nearest(y))

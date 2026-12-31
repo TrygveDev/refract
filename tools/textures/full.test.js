@@ -1,8 +1,8 @@
-// Blocks at their full size on the head of an armor stand, for the games from 1.14 to 1.19.3.
+// Items as large as displays have them, on the head of an armor stand and in its hands, for the games from 1.14 to 1.19.3.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { itemId } from './data.js'
-import { FULLER, OWN_FULL, dressFull, shownAsBlocks } from './full.js'
+import { FULLER, OWN_FULL, dressFull, placed, shownAsBlocks } from './full.js'
 import { above } from './mappings.js'
 
 const BASE = 14000000
@@ -31,17 +31,55 @@ test('only a game whose items can have numbers and that has no displays gets the
   for (const protocol of [477, 578, 736, 758, 761]) assert.ok(packed(protocol).made.includes(OWN_FULL + before('stone')), `${protocol}`)
 })
 
-test('a block is as large on a head as it is, and faces as it does at the usual size', () => {
-  const { models, numbers } = packed(754)
-  const { parent, display: { head } } = models.get('oak_stairs')
-  assert.equal(parent, 'item/oak_stairs')
-  // What a head makes of any model (`CustomHeadLayer`, 1.14.4 to 1.19.3 jars).
-  for (const by of head.scale) assert.equal(by * 0.625, 1)
-  assert.deepEqual([head.rotation, models.get('chest').display.head.rotation, models.get('stone').display.head.rotation], [[0, 270, 0], [0, 180, 0], [0, 0, 0]])
-  assert.deepEqual(numbers.get('stone'), [[BASE + OWN_FULL + before('stone'), 'refract:full/stone']])
+// What a game does to a model a stand wears, from the joint of the head or the arm on (`CustomHeadLayer`, `ItemInHandLayer`, `ItemTransform`, 1.14.4 to 1.19.3 jars): where `at` of the model comes to, in blocks, seen from a
+// stand that looks north. x is east and y up. A small stand has it all at 0.7 on its head, and at half the size in its hands.
+const turned = ([x, y, z], [ofX, ofY, ofZ]) => {
+  const by = (a, b, angle) => [a * Math.cos(angle * Math.PI / 180) - b * Math.sin(angle * Math.PI / 180), a * Math.sin(angle * Math.PI / 180) + b * Math.cos(angle * Math.PI / 180)]
+  ;[x, y] = by(x, y, ofZ)
+  ;[z, x] = by(z, x, ofY)
+  ;[y, z] = by(y, z, ofX)
+  return [x, y, z]
+}
+const shown = (at, place, { rotation = [0, 0, 0], translation = [0, 0, 0], scale }) => {
+  const mirror = place === 'thirdperson_lefthand' ? -1 : 1
+  const v = turned(at.map((n, i) => (n / 16 - 0.5) * scale[i]), [rotation[0], mirror * rotation[1], mirror * rotation[2]]).map((n, i) => n + (i ? 1 : mirror) * translation[i] / 16)
+  if (place === 'head') {
+    const [x, y, z] = turned(v.map((n, i) => n * [0.625, -0.625, -0.625][i]), [0, 180, 0])
+    // A part of a mob is drawn with x and y the other way around.
+    return [-x, -(y - 0.25), z]
+  }
+  const [x, y, z] = turned(turned([v[0] + mirror / 16, v[1] + 0.125, v[2] - 0.625], [0, 180, 0]), [-90, 0, 0])
+  return [-x, -y, z]
+}
+const near = (a, b, about) => a.forEach((n, i) => assert.ok(Math.abs(n - b[i]) < 0.001, `${about}: ${a}, not ${b}`))
+
+test('a thing has its size in each place a stand can have it, and looks the same way in all of them', () => {
+  for (const [name, turn, right] of [['stone', 0, 0.5], ['oak_stairs', 270, 0.5], ['stick', 180, 0.5], ['iron_helmet', 180, 1], ['player_head', 180, 1]]) {
+    for (const protocol of [754, 578]) {
+      const all = placed(name, turn, protocol)
+      for (const [place, size, low] of [['head', 1, -1.4385], ['thirdperson_righthand', right, -1.375], ['thirdperson_lefthand', 4, -1.375]]) {
+        // Up to 1.16.1 it hangs as far below the joint as that is above the stand's feet.
+        const middle = [0, protocol >= 751 ? (place === 'head' ? 0.25 : 0) : low, 0]
+        const about = `${name} ${protocol} ${place}`
+        near(shown([8, 8, 8], place, all[place]), middle, about)
+        // East, up and south of the model, turned about the vertical as a head turns it.
+        for (const at of [[16, 8, 8], [8, 16, 8], [8, 8, 16]]) near(shown(at, place, all[place]), turned(at.map(n => (n / 16 - 0.5) * size), [0, turn, 0]).map((n, i) => n + middle[i]), `${about} ${at}`)
+      }
+      assert.deepEqual(all.ground, { rotation: [0, 0, 0], translation: [0, 2, 0], scale: [1, 1, 1] })
+    }
+  }
 })
 
-test('so is a newer block, by the model the pack has for it, and not what has other looks beside its number', () => {
+test('every item gets a model, and not what changes with the world or has another model in a hand', () => {
+  const { models, numbers } = packed(754)
+  const { parent, display } = models.get('oak_stairs')
+  assert.equal(parent, 'item/oak_stairs')
+  assert.deepEqual([display, models.get('chest').display, models.get('ladder').display], [placed('oak_stairs', 270, 754), placed('chest', 180, 754), placed('ladder', 180, 754)])
+  assert.deepEqual(numbers.get('stone'), [[BASE + OWN_FULL + before('stone'), 'refract:full/stone']])
+  for (const name of ['trident', 'compass', 'clock', 'crossbow', 'air']) assert.ok(!models.has(name) && !numbers.has(name), name)
+})
+
+test('so does a newer one, by the model the pack has for it, and not what has other looks beside its number', () => {
   const [newer, looks] = [itemId('pale_oak_planks'), itemId('test_block')]
   const had = [[BASE + newer, 'refract:item/pale'], [BASE + looks, 'refract:item/of_many', { damage: 1 }], [BASE + 20000 + newer, 'refract:item/on_guard']]
   const { models, numbers, made } = packed(754, [['oak_planks', had]])
@@ -52,6 +90,6 @@ test('so is a newer block, by the model the pack has for it, and not what has ot
   assert.equal(new Set(made).size, made.length)
 })
 
-test('an item that isn\'t a block for this game stops the build', () => {
+test('a block that is flat for this game stops the build', () => {
   assert.throws(() => packed(754, [], name => name === 'stone' ? 'ladder' : name), /no block on a head/)
 })

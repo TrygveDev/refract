@@ -1,5 +1,6 @@
-// Blocks at their full size on the head of an armor stand, for the games from 1.14 to 1.19.3. Those have no displays, and show the blocks that a plugin or a map puts up on the heads of stands
-// (engine/steps/s761_762/displays.calx). A head has a block at five eighths of its size. So every item that is a block there gets one number more, whose model is as large as the block and has its middle in the same place.
+// Items as large as displays have them, on the head of an armor stand and in its hands, for the games from 1.14 to 1.19.3. Those have no displays, and show the blocks and items that a plugin or a map puts up on stands
+// (engine/steps/s761_762/displays.calx). A head has a block at five eighths of its size, and a flat item somewhere above it. So every item gets one number more, whose model is as large as the item and has its middle in the
+// same place, in three sizes by where the stand has it. A small stand makes three more of them.
 import fs from 'node:fs'
 import { items } from './data.js'
 import { bare, resolve, text } from './files.js'
@@ -7,6 +8,8 @@ import { above, below } from './mappings.js'
 
 /** The first (1.14) and the last protocol (1.19.3) this is for. */
 export const FULL = [477, 761]
+/** The first that lights a stand by the brightest block it would be in (`LIGHTS_ALL` in engine/steps/s761_762/heads.calx). Those before take the light at its feet, so there the thing hangs at the feet. */
+const LIGHTS_ALL = 751
 /** The first with displays, whose items the step below it counts (1.19.4). */
 const DISPLAYS = 762
 /** What is added to the number of a newer item for its model at full size, and where those of the client's own items begin, each at the ID it has in 1.19.4 (`FULLER` and `OWN_FULL` in engine/textures/looks.calx). */
@@ -15,11 +18,39 @@ export const OWN_FULL = 600000
 /** How many IDs there may be of either. What comes behind the newer items are other looks of theirs. */
 const IDS = 10000
 
-/** How much larger the model is than what a head makes of any (`CustomHeadLayer`, 1.14.4 to 1.19.3 jars): 0.625 times this is one. */
-const TIMES = 1.6
+/** How large a thing is on a head, in the right hand, in the left one and thrown. A head makes 0.625 of any model (`CustomHeadLayer`, 1.14.4 to 1.19.3 jars), and no model is made more than four times as large (`ItemTransform`). */
+const SIZES = { head: 1, right: 0.5, left: 4, thrown: 1 }
+const ON_HEAD = 0.625
+/** What a head doesn't show as an item: a helmet is worn there, and a mob's head is drawn without its model. Their size on a head is the one they have in the right hand. */
+const NOT_ON_A_HEAD = /(_helmet|_head|_skull)$/
+/** From a stand's feet to the middle of a block on its head, in pixels of that block, and to its shoulder (`ArmorStandModel`). */
+const TO_HEAD = 1.6885 * 16 / ON_HEAD
+const TO_SHOULDER = 22
+/** Where a hand has a thing, from the shoulder (`ItemInHandLayer`). */
+const IN_HAND = [1, 2, -10]
+/** A thrown item is an eighth above its place, as it is without a number (`item/generated`). */
+const THROWN = [0, 2, 0]
 
-// How far a head turns each kind of block about the vertical, because the models of stairs and chests say so (tools/displays/worn.mjs). The engine undoes it, for both sizes.
+/** What has another model in a hand or on a head, and what changes with the world or with what is in it. It stays as it is. */
+const APART = new Set(['trident', 'spyglass', 'compass', 'recovery_compass', 'clock', 'light', 'crossbow', 'bundle'])
+
+// How far a head turns each kind of block about the vertical, because the models of stairs and chests say so (tools/displays/worn.mjs), and any other item. The engine undoes it, for all sizes.
 const TURNS = { b: 0, r: 90, t: 180, l: 270 }
+const FLAT = 180
+
+/** How a stand has the thing `name` in each of its places, whose model a head turns by `turn`. */
+export function placed (name, turn, protocol) {
+  const [size, down] = [n => [n, n, n], protocol < LIGHTS_ALL ? 1 : 0]
+  const right = NOT_ON_A_HEAD.test(name) ? SIZES.head : SIZES.right
+  // A hand is turned over by a quarter, and the left one is the right one in a mirror.
+  const at = [-IN_HAND[0], -IN_HAND[1], -IN_HAND[2] - down * TO_SHOULDER]
+  return {
+    head: { rotation: [0, turn, 0], ...down && { translation: [0, -TO_HEAD, 0] }, scale: size(SIZES.head / ON_HEAD) },
+    thirdperson_righthand: { rotation: [90, turn, 0], translation: at, scale: size(right) },
+    thirdperson_lefthand: { rotation: [90, (360 - turn) % 360, 0], translation: at, scale: size(SIZES.left) },
+    ground: { rotation: [0, 0, 0], translation: THROWN, scale: size(SIZES.thrown) }
+  }
+}
 
 /** The items of 1.19.4 that a head shows as a block, by the engine's own table: from the ID to one of `TURNS`. */
 export function shownAsBlocks (source = fs.readFileSync(new URL('../../engine/steps/s761_762/worn.calx', import.meta.url), 'utf8')) {
@@ -39,30 +70,31 @@ export function shownAsBlocks (source = fs.readFileSync(new URL('../../engine/st
  * Returns the numbers there are, without `base`.
  */
 export function dressFull (files, numbers, named, base) {
-  const { newest, client, protocol } = files
+  const { client, protocol } = files
   if (protocol < FULL[0] || protocol > FULL[1]) return []
   const all = [...items.values()]
   const [from, down, up] = [above(DISPLAYS, 'item'), below(protocol, 'item'), above(protocol, 'item')]
+  const blocks = shownAsBlocks()
   const out = []
-  for (const [id, kind] of shownAsBlocks()) {
-    const item = from[id]
-    if (up[down[item]] !== item) continue
+  if (from.length > IDS) throw new Error('there are more items than numbers')
+  for (const [id, item] of from.entries()) {
+    if (item === undefined || up[down[item]] !== item) continue
     const name = named(all[item].name)
+    if (name === 'air' || APART.has(name)) continue
+    const turn = TURNS[blocks.get(id)] ?? FLAT
+    if (blocks.has(id) && /generated$/.test(resolve(client, `item/${name}`).builtin ?? '')) throw new Error(`${name} is no block on a head`)
     const list = numbers.get(name) ?? []
     const put = (number, as, model) => {
-      files.put(`assets/refract/models/full/${as}.json`, text({ parent: model, display: { head: { rotation: [0, TURNS[kind], 0], scale: [TIMES, TIMES, TIMES] } } }))
+      files.put(`assets/refract/models/full/${as}.json`, text({ parent: model, display: placed(name, turn, protocol) }))
       list.push([base + number, `refract:full/${as}`])
       out.push(number)
     }
-    const { builtin = '' } = resolve(client, `item/${name}`)
-    if (/generated$/.test(builtin)) throw new Error(`${name} is no block on a head`)
-    // The newer items that go as this one. Those that go by more than their number are no blocks.
+    // The newer items that go as this one. What goes by more than its number has other looks.
     for (const [number, model, more] of [...list]) {
       const its = number - base
       if (its > 0 && its < IDS && !more) put(its + FULLER, all[its].name, bare(model))
     }
     put(OWN_FULL + id, name, `item/${name}`)
-    if (id >= IDS) throw new Error('there are more items than numbers')
     numbers.set(name, list)
   }
   return out.sort((a, b) => a - b)

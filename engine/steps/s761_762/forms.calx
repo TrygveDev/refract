@@ -1,0 +1,164 @@
+/// What a client before 1.19.4 can be shown of an item or a block, how large that is, and how a stand has it (`display`, `stands`).
+///
+/// A stand has what it wears on its head at five eighths of its size, and a flat item somewhere above it. The pack has a model more for most items (tools/textures/full.js), which is as large on a head as the item is, half as large in
+/// the right hand and four times as large in the left one. A small stand makes seven tenths of that on its head and half of it in its hands.
+module steps.s761_762.forms
+
+import steps.s761_762.slides.{Vec3}
+
+/// Which part of a stand has a thing, and with which model.
+pub enum By {
+    /// Its head, with the one the game has.
+    Head
+    /// Its head and its hands, with the one of the pack.
+    Whole
+    Right
+    Left
+}
+
+/// What the client is shown.
+pub enum Form {
+    /// Nothing, with a stand where the display is, for who rides it.
+    Nothing
+    Lines
+    /// An item as if somebody dropped it.
+    Dropped
+    /// One as if somebody threw it, which holds still and faces the player: whether it has the pack's model, which is twice as large there.
+    Thrown(bool)
+    /// On a stand: whether that is a small one, and what has it there.
+    Worn(bool, By)
+}
+
+impl Form {
+    pub fn is_worn(self) -> bool { return if let Form.Worn(_, _) = self { true } else { false } }
+    pub fn is_thrown(self) -> bool { return if let Form.Thrown(_) = self { true } else { false } }
+    /// Whether it has the model of the pack.
+    pub fn is_whole(self) -> bool {
+        return match self {
+            Form.Worn(_, by) => by != By.Head,
+            Form.Thrown(large) => large,
+            _ => false,
+        }
+    }
+}
+
+/// How large a block and a mob's head are on a stand's head, by what they are in the world, and what a small stand makes of what is there.
+pub const BLOCK: f64 = 0.625
+const HEAD: f64 = 1.1875
+pub const SMALL: f64 = 0.7
+/// How large a dropped block is, and a dropped mob's head. A flat item is twice the first.
+const DROPPED: f64 = 0.25
+const DROPPED_HEAD: f64 = 0.5
+
+/// A thing `size` times as large as in the world, on a stand, with the size there is that comes nearest. `worn` is how the game has it on a head (`worn.WORN`), `larger` whether the pack has a model for it, and `armor` whether a head wears it as that, and so not as a thing.
+pub fn on_a_stand(size: f64, worn: rune, larger: bool, armor: bool) -> Form {
+    // Between two sizes the border is where it is as many times the one as the other is of it.
+    let s = size * size
+    if not larger {
+        let whole = if worn == 'h' { HEAD } else { BLOCK }
+        return Form.Worn(s < whole * whole * SMALL, By.Head)
+    }
+    if s >= 2.0 and (worn != 'h' or s >= 2.0 * HEAD) { return Form.Worn(s < 8.0, By.Left) }
+    // In the right hand these are as large as they are.
+    if armor { return Form.Worn(s < 0.5, By.Right) }
+    if worn == 'h' {
+        if s >= HEAD { return Form.Worn(false, By.Head) }
+        return if s >= HEAD * SMALL and s >= 0.5 { Form.Worn(false, By.Right) } else if s >= 0.5 * HEAD * SMALL { Form.Worn(true, By.Head) } else { Form.Worn(true, By.Right) }
+    }
+    return if s >= 0.5 * SMALL { Form.Worn(s < SMALL, By.Whole) } else { Form.Worn(s < 0.125, By.Right) }
+}
+
+/// Whether a dropped block or mob's head comes nearer to `size` than the least a stand has without the pack.
+pub fn is_least(size: f64, worn: rune) -> bool { return size * size < (if worn == 'h' { HEAD * SMALL * DROPPED_HEAD } else { BLOCK * SMALL * DROPPED }) }
+
+/// What the model of an item does to it in an `ItemDisplayContext` (`display` in the models of the 26.4.1 jar): how far it is moved, in blocks, how it is turned about x, y and z, in degrees, and how large it is.
+pub struct Held {
+    pub moved: Vec3 = (0.0, 0.0, 0.0)
+    pub turned: Vec3 = (0.0, 0.0, 0.0)
+    pub size: f64 = 1.0
+}
+
+/// The contexts are none, the left and the right hand as others see them, the same as who has them does, head, gui, ground and fixed.
+pub fn held(worn: rune, context: u8) -> Held {
+    if context == 0 or context > 8 or worn == 'm' { return Held {} }
+    let (moved, turned, size) = match worn {
+        'u' | 'f' => of_a_picture(context),
+        'h' => of_a_head(context),
+        _ => of_a_block(context, worn),
+    }
+    return Held { moved: (moved.0 / 16.0, moved.1 / 16.0, moved.2 / 16.0), turned: turned, size: size }
+}
+
+// `block/block`, and what `block/stairs`, a chest and a shulker box have else. A left hand has the turns of the right one in a mirror, unless its own are there.
+fn of_a_block(context: u8, worn: rune) -> (Vec3, Vec3, f64) {
+    let still = (0.0, 0.0, 0.0)
+    let chest = worn == 't'
+    return match context {
+        1 => ((0.0, 2.5, 0.0), (75.0, if chest { 45.0 } else if worn == 'l' { 135.0 } else { -45.0 }, 0.0), 0.375),
+        2 => ((0.0, 2.5, 0.0), (75.0, if chest { -45.0 } else { 45.0 }, 0.0), 0.375),
+        3 => (still, (0.0, if chest { 45.0 } else { 135.0 }, 0.0), 0.4),
+        4 => (still, (0.0, if chest { -45.0 } else { 45.0 }, 0.0), 0.4),
+        5 => (still, (0.0, match worn { 'r' => 90.0, 't' => 180.0, 'l' => 270.0, _ => 0.0 }, 0.0), 1.0),
+        6 => (still, (30.0, if chest { 45.0 } else if worn == 'l' { 135.0 } else { 225.0 }, 0.0), 0.625),
+        7 => ((0.0, 3.0, 0.0), still, 0.25),
+        _ => (still, (0.0, if chest { 180.0 } else { 0.0 }, 0.0), 0.5),
+    }
+}
+
+// `item/generated`. A tool is held some other way.
+fn of_a_picture(context: u8) -> (Vec3, Vec3, f64) {
+    let still = (0.0, 0.0, 0.0)
+    return match context {
+        1 | 2 => ((0.0, 3.0, 1.0), still, 0.55),
+        3 => ((-1.13, 3.2, 1.13), (0.0, 90.0, -25.0), 0.68),
+        4 => ((1.13, 3.2, 1.13), (0.0, -90.0, 25.0), 0.68),
+        5 => ((0.0, 13.0, 7.0), (0.0, 180.0, 0.0), 1.0),
+        7 => ((0.0, 2.0, 0.0), still, 0.5),
+        8 => (still, (0.0, 180.0, 0.0), 1.0),
+        _ => (still, still, 1.0),
+    }
+}
+
+// `item/template_skull`.
+fn of_a_head(context: u8) -> (Vec3, Vec3, f64) {
+    let still = (0.0, 0.0, 0.0)
+    return match context {
+        1 => ((0.0, 3.0, 0.0), (45.0, -45.0, 0.0), 0.5),
+        2 => ((0.0, 3.0, 0.0), (45.0, 45.0, 0.0), 0.5),
+        6 => ((0.0, 3.0, 0.0), (30.0, 45.0, 0.0), 1.0),
+        7 => ((0.0, 3.0, 0.0), still, 0.5),
+        8 => ((0.0, 4.0, 0.0), (0.0, 180.0, 0.0), 1.0),
+        _ => (still, still, 1.0),
+    }
+}
+
+// How large each form is, by what a head does with the thing and whether the pack has a model for it.
+fn sizes(worn: rune, larger: bool, armor: bool) -> List<(Form, f64)> {
+    if not larger { return if worn == 'h' { [(Form.Worn(true, By.Head), 0.83125), (Form.Worn(false, By.Head), 1.1875)] } else { [(Form.Worn(true, By.Head), 0.4375), (Form.Worn(false, By.Head), 0.625)] } }
+    var all: List<(Form, f64)> = [(Form.Worn(true, By.Left), 2.0), (Form.Worn(false, By.Left), 4.0)]
+    if armor or worn == 'h' { all.extend([(Form.Worn(true, By.Right), 0.5), (Form.Worn(false, By.Right), 1.0)]) } else {
+        all.extend([(Form.Worn(true, By.Right), 0.25), (Form.Worn(false, By.Right), 0.5), (Form.Worn(true, By.Whole), 0.7), (Form.Worn(false, By.Whole), 1.0)])
+    }
+    if worn == 'h' { all.extend(sizes(worn, false, false)) }
+    return all
+}
+
+@test
+fn a_thing_is_of_the_size_that_comes_nearest() {
+    for (worn, larger, armor) in [('b', false, false), ('u', false, false), ('h', false, false), ('b', true, false), ('u', true, false), ('f', true, true), ('h', true, false)] {
+        for step in 1..200 {
+            let size = f64(step) * 0.0303
+            var best = Form.Nothing
+            var least = f64.INFINITY
+            for (form, its) in sizes(worn, larger, armor) {
+                let off = (its / size).max(size / its)
+                if off < least {
+                    best = form
+                    least = off
+                }
+            }
+            let form = on_a_stand(size, worn, larger, armor)
+            assert(form == best, "{worn} {larger} {armor} {size}")
+        }
+    }
+}
