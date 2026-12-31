@@ -79,6 +79,21 @@ function lentIron (states, newest, protocol) {
 }
 
 /**
+ * Two plants of chorus for the middle and the thin piece of an icicle, on 1.17 to 1.21.8: one with an arm up and no other, which is as wide as the middle piece and has a gap of three pixels below it, and one with no arm at all,
+ * which is a pixel wider than the thin piece on each side. The game itself makes neither, nor do `/setblock` and `/fill`, as a plant stays only on another or on end stone and has an arm to that (`ChorusPlantBlock.canSurvive`
+ * and `updateShape`, 26.4.1 jar). But a plugin that sets the block as it comes leaves one with no arm, and one with an arm up at the foot of a column (*seen*, run 53020371788). So near the player a real one keeps its value and has
+ * a coat of its own, and farther off it goes as one that has a stalk below. Where the piece beside it breaks it takes the arm in. The tip stays on its rod: no click would go past the plant, but a player would bump into two
+ * pixels more on each side.
+ */
+function lentStumps (states, newest) {
+  const plant = (...sides) => states.find(s => s?.block === 'chorus_plant' && [...SIDES, 'up', 'down'].every(side => s.props[side] === String(sides.includes(side))))
+  return [['middle', ['up']], ['frustum', []]].flatMap(([piece, sides]) => {
+    const [stump, stalk] = [plant(...sides), plant(...sides, 'down')]
+    return stump && stalk ? [{ carrier: { ...stump, to: stalk.id, as: newest(stump.id), by: 'stump', turns: true }, bits: ICE, of: /^icicle$/, piece, restore: true }] : []
+  })
+}
+
+/**
  * What lies over the skull of a wither skeleton, which is as dark. A heavy core has its very form, and a dried ghast is a pixel wider on each side and two higher, where a cactus is two wider and five higher. The game draws a
  * skull by code, so the coat has to lie over it (`OVER_SKULL` in coats.js), and it shows no cracks. A dried ghast has none to show, as it breaks at the first hit.
  *
@@ -256,7 +271,7 @@ export function setAside (spare, states = [], newest = () => undefined, protocol
   const iron = lentIron(states, newest, protocol)
   // One with a signal is spare too, and what a real one of those goes as is lent now.
   for (const { carrier } of iron) for (const c of spare) if (c.to === carrier.id) c.to = carrier.to
-  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...iron, ...lentVine(states, newest, protocol), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...iron, ...lentVine(states, newest, protocol), ...lentStalks(states, newest), ...struckRod(states, newest), ...protocol >= 755 ? lentStumps(states, newest) : [], ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }
 }
 
 // A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into
@@ -420,7 +435,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
       const top = empty.find(({ carrier: c }) => c.block === 'petrified_oak_slab' && !c.wet && c.props.type === 'top')
       if (top) return { ...top, as: reach.get(top.carrier.id), meant: true }
     }
-    const meant = empty.find(one => one.of?.test(block.name) && (one.skull ? onSkull(one, block, look) : one.ways || one.wets || !!one.carrier.wet === !!look.wet) && (!one.axis || look.props.axis === one.axis) && (!one.face || look.props.face === one.face) && (!one.ways || one.ways.includes(look.props.facing)))
+    const meant = empty.find(one => one.of?.test(block.name) && (one.skull ? onSkull(one, block, look) : one.ways || one.wets || !!one.carrier.wet === !!look.wet) && (!one.axis || look.props.axis === one.axis) && (!one.face || look.props.face === one.face) && (!one.piece || look.props.thickness === one.piece) && (!one.ways || one.ways.includes(look.props.facing)))
     if (meant) return { as: meant.carrier.as, carrier: meant.carrier, bits: meant.bits, own: !meant.its || meant.its.test(block.name), meant: true, ...meant.skull && { skull: true } }
     const skull = SKULLS.some(one => onSkull(one, block, look)) && skullOf(states, '0')
     if (skull) return { as: reach.get(skull.id), skull: true }

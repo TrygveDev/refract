@@ -63,6 +63,8 @@ export default {
       await client.use(pos, TOP, { x: 0.5, y: 1, z: 0.95 })
       const above = { ...pos, y: pos.y + 1 }
       if (!await ctx.until(() => server.hasBlock(above, 'stone'), 1500)) ctx.problem('stone used at the top of the shelf is not on it')
+      // The server answers a click with both blocks, a moment after the stone is there.
+      await ctx.idle(200)
       await stays('with a stone on it', iron)
       await server.setBlock(above, 'air')
       await ctx.until(() => client.block(above)?.air)

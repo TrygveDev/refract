@@ -70,6 +70,15 @@ test('a rod that hangs down and was struck lies under icicles, up to where there
   assert.deepEqual(set([...all, { ...carrier(5, 'LightningRodBlock'), block: 'waxed_lightning_rod' }]), [])
 })
 
+test('two plants of chorus lie under an icicle from 1.17 to 1.21.8, and a real one keeps its value under a coat of its own', () => {
+  const plant = (id, ...sides) => ({ ...carrier(id, 'ChorusPlantBlock', Object.fromEntries(['north', 'east', 'south', 'west', 'up', 'down'].map(side => [side, String(sides.includes(side))]))), block: 'chorus_plant' })
+  const all = [plant(0, 'up', 'down'), plant(1, 'up'), plant(2), plant(3, 'up', 'east'), plant(4, 'down')]
+  const set = (protocol, of = all) => setAside([], of, id => id + 100, protocol).empty.map(({ carrier: c, bits, piece, restore }) => [c.id, c.to, c.as, bits, piece, restore])
+  const both = [[1, 0, 101, 'block/icicle_side', 'middle', true], [2, 4, 102, 'block/icicle_side', 'frustum', true]]
+  assert.deepEqual([754, 755, 772].map(protocol => set(protocol)), [[], both, both])
+  assert.deepEqual(set(772, all.slice(1)), both.slice(1))
+})
+
 test('a skull with a signal lies under a heavy core, for the games that know of one and have no core', () => {
   const skull = (id, powered, rotation = '0', block = 'wither_skeleton_skull') => ({ ...carrier(id, 'WitherSkullBlock', { rotation, ...powered && { powered } }), block, is: { key: 1, collision: [], outline: [] } })
   const all = [skull(0, 'true', '1'), skull(1, 'true'), skull(2, 'false'), skull(3, 'true', '0', 'skeleton_skull')]
