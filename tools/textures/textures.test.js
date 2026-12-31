@@ -167,6 +167,12 @@ test('a model goes by how worn a stack is, and a real one looks like itself', ()
   const leather = 'item/leather_helmet'
   assert.deepEqual([1, 2, 3, 4, 5, 49, 50, 51, 54].map(n => seen(cap, n, true, {}, 55)),
     ['copper', 'netherite', leather, leather, 'copper', 'copper', 'netherite', leather, leather])
+  const stick = wornModel({ newest: jar(own), client: jar(own) }, 'carrot_on_a_stick', 25, ['fungus', 'brush'], 2)
+  const carrot = 'item/carrot_on_a_stick'
+  const shows = n => seen(stick, n, true, {}, 25)
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(shows), ['fungus', 'brush', 'fungus', carrot, 'brush', carrot, carrot])
+  for (let n = 1; n <= 18; n++) assert.equal(shows(n + 7), shows(n))
+  assert.deepEqual([0, 1, 2, 3].map(n => seen(stick, n, false, {}, 25)), ['itself', 'fungus', 'brush', carrot])
 })
 
 test('a picture a game before 1.13 misreads is written anew for it', () => {

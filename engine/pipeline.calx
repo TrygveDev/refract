@@ -108,6 +108,7 @@ import version.{CONFIGURATION_FROM, describe, index_in, path, step_name}
 import types.column.{Column}
 import types.parts.{Parts}
 import types.plain
+import textures.met.{Larger}
 import textures.sounds.{Newer, newer_for}
 import types.sound.{Names as SoundNames, sound_names}
 import whole.{Known, Packets, TRIP_WORK, Stack, Whole, arrived, leaving, mend, noted, number, stack_packets}
@@ -1203,6 +1204,9 @@ pub struct Output {
     /// If set, the client would take the pack with the largest music discs (`Ctx.want_discs`), and whether it lost the one it had: at a quiet moment send
     /// it what `steps.s777_778.packs.discs_message` makes of it, as a packet of the server's, and say so in `Settings.discs` when they come back.
     pub discs: bool?
+    /// If set, what the host is to remember of the player whose client this is (`textures.met.after`), for `Settings.larger` and `Settings.joined` at their next visit. As they
+    /// have met one of the discs, the host may make the larger pack meanwhile.
+    pub larger: Larger?
     /// Whether a handler asked for the sheets of the mobs in the packs (`Ctx.ask_sheets`): send the client what `likeness.sheets_message` makes of
     /// them, on the channel `steps.s777_778.packs.SHEETS` as a packet of the server's. A host that has none leaves it.
     pub sheets: bool
@@ -1236,7 +1240,7 @@ impl Output {
     pub fn new() -> Output {
         return Output {
             bytes: [], to_client: [], to_server: [], close: none, asks: [], recall: false, remember: none, around: [],
-            digs: [], picks: [], looks: [], halves: [], plants: [], springs: none, aims: [], tried: [], packs: [], awaits: false, discs: none, sheets: false, skins: [], wakes: false, wakes_each: false, resend: false, chunks: [], lights: [], chat_refused: false, steers: none,
+            digs: [], picks: [], looks: [], halves: [], plants: [], springs: none, aims: [], tried: [], packs: [], awaits: false, discs: none, larger: none, sheets: false, skins: [], wakes: false, wakes_each: false, resend: false, chunks: [], lights: [], chat_refused: false, steers: none,
             problems: [],
         }
     }
@@ -1262,6 +1266,7 @@ impl Output {
         self.packs.clear()
         self.awaits = false
         self.discs = none
+        self.larger = none
         self.sheets = false
         self.skins.clear()
         self.wakes = false
@@ -1414,6 +1419,8 @@ pub struct Translator {
     body: Body = Body {}
     // The newer sounds the client has from Refract's pack, for `sounds`.
     newer: Newer? = none
+    // Whether the host was told that they have met a disc which only a larger pack has.
+    met: bool = false
     // What the sounds of `events` are drawn from.
     chance: Chance = Chance {}
     // Where a mace hit the ground, until the host has said which block is there.
@@ -2276,6 +2283,7 @@ impl Translator {
                 let (named, placed) = self.put_sound(id, known)
                 now = named
                 who = self.looks_at(now)
+                self.meet_disc(now, placed, mut out)
                 let heard = self.name_sound(now, placed) else return
                 known = heard
             }
@@ -2594,6 +2602,19 @@ impl Translator {
         if id != events.event { return none }
         if let place = events.smashed(body, self.digger.now, mut self.smashes) { out.asks.push(place) }
         return events.instead(body, mut self.chance, newer: self.newer)
+    }
+
+    // Tells the host if the server's packet `id` plays a disc that only a larger pack than the client's has (`textures.met`). Once is enough.
+    fn meet_disc(mut self, id: i32, body: List<u8>, out: mut Output) {
+        if self.met { return }
+        let newer = self.newer else return
+        if not newer.lacks_any() { return }
+        let routes = self.routes.copy()
+        let sounds = routes.value.sounds else return
+        // A packet that can't be read is reported by the step that reads it.
+        let ok(true) = sounds.lacks(id, body, newer) else return
+        self.met = true
+        out.larger = some(Larger.Met)
     }
 
     // The server's packet `id` with the client's own name for the sound it names, if it names one. None if the
@@ -3722,6 +3743,11 @@ impl Translator {
                 Effect.Pictured(on) => self.picture(on),
                 Effect.Sounding(on, discs) => self.sounding(on, discs: discs),
                 Effect.WantDiscs(lost) => out.discs = some(lost),
+                Effect.Larger(news) => {
+                    let is_met = if let Larger.Met = news { true } else { false }
+                    if not (is_met and self.met) { out.larger = some(news) }
+                    self.met = self.met or is_met
+                },
                 Effect.Hears { start, end } => self.voiced.call(bytes[start..end]),
                 Effect.Close(reason) => {
                     if out.close == none {
@@ -3730,6 +3756,7 @@ impl Translator {
                 },
                 Effect.AskBlock(place) => out.asks.push(place),
                 Effect.Breaks(at, what) => self.digger.soft = some((at.pack_xzy(), what)),
+                Effect.Unwaxes(at) => self.doings.unwaxed(at),
                 Effect.Recall => {
                     out.recall = true
                     if let h = mut self.held { h.wait(ANSWER_TICKS) }

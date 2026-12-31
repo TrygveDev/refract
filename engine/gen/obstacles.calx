@@ -74,7 +74,7 @@ pub const MARKED: [u64; 592] = [
     0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0x5400000000000000, 0x5555555555555555, 0x5555555555555555,
-    0x5555555555555555, 0xa955555555555555, 0xaaaaaaaaaaaaaaaa, 0xaaaaaaaaaaaaaaaa, 0xfaaaaaaaaaaaaaaa, 0xffffffffffffffff, 0x7ff, 0,
+    0x5555555555555555, 0xa955555555555555, 0xaaaaaaaaaaaaaaaa, 0xaaaaaaaaaaaaaaaa, 0xfaaaaaaaaaaaaaaa, 0xffffffffffffffff, 0x7ff, 0xc,
     0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0,
@@ -82,7 +82,7 @@ pub const MARKED: [u64; 592] = [
 ]
 
 /// Runs of states in order: the first, how many, the number of their shape, and the newest protocol that has less of them.
-pub const OBSTACLES: [(i32, i32, i32, i32); 624] = [
+pub const OBSTACLES: [(i32, i32, i32, i32); 625] = [
     (2286, 1, 0, 776), // straw_bed
     (2287, 1, 1, 776),
     (2288, 1, 0, 776),
@@ -687,43 +687,42 @@ pub const OBSTACLES: [(i32, i32, i32, i32); 624] = [
     (35711, 4, 114, 754),
     (35715, 4, 115, 754),
     (35719, 4, 116, 754),
-    (37560, 1, 117, 758), // decorated_pot
-    (37561, 1, 117, 761),
-    (37562, 1, 117, 758),
-    (37563, 1, 117, 761),
-    (37564, 1, 117, 758),
-    (37565, 1, 117, 761),
-    (37566, 1, 117, 758),
-    (37567, 1, 117, 761),
-    (37568, 1, 117, 758),
-    (37569, 1, 117, 761),
-    (37570, 1, 117, 758),
-    (37571, 1, 117, 761),
-    (37572, 1, 117, 758),
-    (37573, 1, 117, 761),
-    (37574, 1, 117, 758),
-    (37575, 1, 117, 761),
-    (37673, 1, 118, 767), // pale_moss_carpet
-    (37675, 5, 118, 767),
-    (37681, 17, 118, 767),
-    (37699, 53, 118, 767),
+    (35778, 2, 117, 404), // azalea
+    (37560, 1, 118, 758), // decorated_pot
+    (37561, 1, 118, 761),
+    (37562, 1, 118, 758),
+    (37563, 1, 118, 761),
+    (37564, 1, 118, 758),
+    (37565, 1, 118, 761),
+    (37566, 1, 118, 758),
+    (37567, 1, 118, 761),
+    (37568, 1, 118, 758),
+    (37569, 1, 118, 761),
+    (37570, 1, 118, 758),
+    (37571, 1, 118, 761),
+    (37572, 1, 118, 758),
+    (37573, 1, 118, 761),
+    (37574, 1, 118, 758),
+    (37575, 1, 118, 761),
+    (37673, 1, 119, 767), // pale_moss_carpet
+    (37675, 5, 119, 767),
+    (37681, 17, 119, 767),
+    (37699, 53, 119, 767),
 ]
 
 /// The blocks the server breaks at the first hit and some older client doesn't: the first state, how many, and the newest such protocol.
-pub const SOFT: [(i32, i32, i32); 9] = [
+pub const SOFT: [(i32, i32, i32); 7] = [
     (10665, 128, 768), // resin_clump
     (11068, 1, 768), // resin_block
     (11640, 8, 776), // shelf_mushroom
-    (17605, 10, 754), // pitcher_crop
     (19291, 32, 770), // dried_ghast
     (35778, 1, 754), // azalea
     (35779, 1, 754), // flowering_azalea
-    (37558, 1, 754), // frogspawn
     (37560, 16, 761), // decorated_pot
 ]
 
 /// Each shape: its first box in `BOXES`, how many it has, and how far it can stand from the middle of its place, in 64ths of a block.
-pub const SHAPES: [(i32, i32, i32); 119] = [
+pub const SHAPES: [(i32, i32, i32); 120] = [
     (0, 2, 0),
     (2, 1, 0),
     (3, 2, 0),
@@ -841,12 +840,13 @@ pub const SHAPES: [(i32, i32, i32); 119] = [
     (250, 1, 8),
     (251, 1, 8),
     (252, 1, 8),
-    (253, 1, 0),
-    (254, 1, 0),
+    (253, 5, 0),
+    (258, 1, 0),
+    (259, 1, 0),
 ]
 
 /// Boxes in 64ths of a block: the least x, y and z, and the most.
-pub const BOXES: [[i32; 6]; 255] = [
+pub const BOXES: [[i32; 6]; 260] = [
     [0, 0, 0, 64, 16, 64],
     [0, 16, 0, 64, 20, 32],
     [0, 0, 0, 64, 16, 64],
@@ -1100,6 +1100,11 @@ pub const BOXES: [[i32; 6]; 255] = [
     [16, 0, 16, 48, 64, 48],
     [12, 0, 12, 52, 64, 52],
     [8, 0, 8, 56, 64, 56],
+    [24, 0, 24, 40, 64, 40],
+    [0, 32, 0, 24, 64, 64],
+    [24, 32, 0, 64, 64, 24],
+    [24, 32, 40, 64, 64, 64],
+    [40, 32, 24, 64, 64, 40],
     [4, 0, 4, 60, 64, 60],
     [0, 0, 0, 64, 4, 64],
 ]

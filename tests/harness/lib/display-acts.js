@@ -88,8 +88,7 @@ export const PARTS = [
     why: 'It goes on 20 times a second and not with each picture.', left: () => null
   },
   {
-    part: 'riding', values: [],
-    left: kind => kind === 'text' ? 'text beside or behind who carries it' : 'what is beside, behind or low on who carries it, and more than eight on one mob'
+    part: 'riding', values: [], why: 'What is beside a boat, a minecart or the player themself is over the middle of it, as those go their own way.', left: () => null
   },
   { part: 'how far it is seen', values: ['view_range'], left: () => null },
   { part: 'its shadow', values: ['shadow_radius', 'shadow_strength'], why: 'No wider than that of a dropped item.', left: () => 'a small shadow, of a dropped item without a look' },

@@ -1,6 +1,8 @@
 // A dig the server does not allow, outside the world border. The block has to come back on the
 // client, which took it away by itself. On 1.8 to 1.13.2 it does so too when its chunk is sent
 // anew while the client digs, as one is for its light.
+//
+// And a dig and a stone put down that reach the server when it has just teleported the player away. It has nothing to say to either, as they are out of reach.
 import { setTimeout as sleep } from 'node:timers/promises'
 import { HOME, at, spot } from '../context.js'
 
@@ -13,6 +15,12 @@ const CHUNK = [HOME.x >> 4, HOME.z >> 4]
 const INTO_THE_DIG = 200
 const APART = 4000
 const TRIES = 5
+/** In the same chunk as the blocks, and out of reach of them. */
+const AWAY = at(-7, 0, 0)
+/** Within a second or two the step sees that the server says nothing. The rest is for the chunk and a busy machine. */
+const PATIENCE = 6000
+/** The first protocol (1.19) whose game takes back by itself what the server didn't do. */
+const TAKES_BACK_FROM = 759
 
 export default {
   name: 'refused',
@@ -40,8 +48,35 @@ export default {
       return chunk
     }
     world?.on('chunkColumnLoad', comes)
+    const away = async (what, pos, block, act) => {
+      const before = client.block(pos)?.name
+      const start = Date.now()
+      await server.order(`tp ${ctx.username} ${AWAY.x + 0.5} ${AWAY.y} ${AWAY.z + 0.5}`)
+      await act()
+      const guessed = client.block(pos)?.name
+      const back = await ctx.until(() => client.block(pos)?.name === before, PATIENCE + latency)
+      rows.push({ block: what, before, shown: client.block(pos)?.name, guessed, ms: Date.now() - start })
+      if (!await server.hasBlock(pos, block)) ctx.problem(`${what}: the server let it through`)
+      else if (guessed === before && ctx.protocol < TAKES_BACK_FROM) ctx.problem(`${what}: the bot did nothing by itself`)
+      else if (!back) ctx.problem(`${what}: the server said nothing to it, and the client still shows ${client.block(pos)?.name}`, ctx.packets(/block_dig|block_place|block_change|acknowledge|map_chunk/, start, 12))
+      await server.order(`tp ${ctx.username} ${HOME.x + 0.5} ${HOME.y} ${HOME.z + 0.5}`)
+      await ctx.idle(400 + latency)
+    }
     try {
       for (const [block, pos] of CASES) await ctx.put(pos, block)
+      await client.select(8)
+      const [dirt, pos] = CASES[0]
+      await away('dirt out of reach', pos, dirt, () => client.dig(pos, { ms: client.digMs(pos) }))
+      if (ctx.protocol < TAKES_BACK_FROM) {
+        const free = at(1, 0, 2)
+        const { stone } = client.bot.registry.blocksByName
+        await ctx.give(36, 'stone', 5)
+        await client.select(0)
+        await away('stone out of reach', free, 'air', async () => {
+          client.bot._updateBlockState(client.toClient(free), ctx.protocol >= 393 ? stone.defaultState : stone.id << 4)
+          await client.place({ ...free, y: free.y - 1 }, 1)
+        })
+      }
       // The border runs between the player and the blocks.
       await server.order(`worldborder center ${HOME.x - 9} ${HOME.z}`)
       await server.order('worldborder set 20')
