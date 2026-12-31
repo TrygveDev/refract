@@ -328,6 +328,24 @@ fn only_the_nearest_go_there_in_steps_when_there_are_very_many() {
     assert(third.len() == 64usize, "{third.len()}")
 }
 
+// Calcite tells of every new one that it has gone nowhere. That isn't a way of its own, or many that come together would jump when they first go somewhere.
+@test
+fn a_move_that_goes_nowhere_takes_nobodys_turn() {
+    var t = translator()
+    t.clock(100)
+    for i in 0..128 {
+        _ = down(mut t, "spawn_entity", spawned(1000 + i, "11".repeat(16usize), "08", 70.0))
+        _ = down(mut t, "entity_metadata", data_of(1000 + i, "160e{varint(1)}{varint(i32(GLIDES))}01{varint(59)}"))
+    }
+    t.clock(101)
+    for i in 0..128 { assert(down(mut t, "rel_entity_move", "{varint(1000 + i)}00000000000000").is_empty(), "{i}") }
+    t.clock(103)
+    assert(wake(mut t, false).is_empty())
+    var went = 0
+    for i in 0..128 { if down(mut t, "rel_entity_move", "{varint(1000 + i)}10000000000000").any(|p| p.starts_with("c {id_of(761, Bound.Clientbound, "rel_entity_move")}:")) { went += 1 } }
+    assert(went == 128, "{went}")
+}
+
 @test
 fn the_lines_of_a_text_go_together() ! Error {
     var t = translator()

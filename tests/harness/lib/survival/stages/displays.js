@@ -106,6 +106,25 @@ export default {
       if (protocol >= 107) await shows('one that faces the player', protocol >= 477 ? 'thrown' : 'dropped', false)
       await server.order(`kill ${show}`)
       if (!await ctx.until(() => !stands().length, 1500)) ctx.problem('the item display is gone, and the client still has its stand')
+
+      // Many that are on their way and go away in the same tick, as a plugin that is done with its show has them do: at once after they set out, and later.
+      if (protocol < 762) {
+        const many = '{Tags:["many"],block_state:"minecraft:gold_block"}'
+        for (const after of [0, 500]) {
+          // Seven commands make 128 of one.
+          await server.order(`summon block_display ${x} ${y} ${z} ${many}`)
+          for (let i = 0; i < 7; i++) await server.order(`execute at @e[tag=many] run summon block_display ~ ~ ~ ${many}`)
+          if (!await ctx.until(() => stands().length === 128, 3000)) ctx.problem(`the client has ${stands().length} of 128 displays`, lines())
+          await server.order('execute as @e[tag=many] run data merge entity @s {teleport_duration:59}')
+          const from = Math.min(...stands().map(e => e.position.x))
+          await server.order('execute as @e[tag=many] at @s run tp @s ~1 ~ ~')
+          await ctx.idle(after)
+          const there = stands().map(e => e.position.x - from)
+          if (after && protocol >= 107 && !there.every(n => n > 0.05 && n < 0.6)) ctx.problem(`${after} ms after they set out on a way of 3 s the displays are ${Math.min(...there)} to ${Math.max(...there)} of it farther`, lines())
+          await server.order('kill @e[tag=many]')
+          if (!await ctx.until(() => !stands().length, 1500)) ctx.problem(`128 displays went away on their way, and the client still has ${stands().length} stands`, lines())
+        }
+      }
       if (protocol < 107) return {}
 
       /** The gold block over the cow: how far above where an older client has a rider, and whether it burns. */
