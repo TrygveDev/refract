@@ -2017,6 +2017,42 @@ fn the_newer_sounds_come_in_the_pack_that_has_the_servers_own_too() ! Error {
     }
 }
 
+// The server can be through with a click before the client has said what its own game did with it. Then the block is heard some ticks later (`own_hands`), and still as itself.
+@test
+fn a_block_that_is_heard_late_has_its_own_sound_out_of_the_pack() ! Error {
+    let bricks = 11069
+    let floor = Position { x: 1, y: 69, z: 1 }
+    for client in [107, 340, 404, 758, 763] {
+        for (sounds, heard) in [(true, "refract:"), (false, "")] {
+            var rig = offered(client, EITHER, true, sounds: sounds)
+            assert(says_of_it(mut rig, LOADED) == 1usize)
+            rig.t.set_state(State.Play)
+            rig.login()
+            _ = rig.server("custom_payload", left_of(some(Hidden { items: [], runs: [] })))
+            _ = try there_and_back(mut rig, picks.given(bricks))
+            rig.t.clock(100)
+            var click = Writer.new()
+            if client >= 477 { click.varint(0) }
+            click.position(floor, client)
+            click.varint(1)
+            if client < 477 { click.varint(0) }
+            if client < 315 { click.raw([8u8, 16u8, 8u8]) } else { for _ in 0..3 { click.f32(0.5f32) } }
+            if client >= 477 { click.bool(false) }
+            if client >= 759 { click.varint(1) }
+            _ = rig.does("block_place", click)
+            // The block as it is after the click, and once more at the end of the tick, as it has changed.
+            var said = List<(String, List<u8>)>()
+            for now in [100i64, 100, 101, 102, 103, 104, 105] {
+                rig.t.clock(now)
+                said.extend(try laid_with(mut rig, bricks))
+            }
+            let sound = said.filter(|p| p.0.contains("sound"))
+            assert(sound.len() == 1, "{client}: {said.map(|p| p.0.copy())}")
+            assert(to_hex(sound[0].1).contains(to_hex("refract:".to_bytes())) == (heard != ""), "{client}: {to_hex(sound[0].1)}")
+        }
+    }
+}
+
 // What the host heard of the larger pack.
 fn news_of(rig: Rig) -> String {
     let news = rig.out.larger else return String()
