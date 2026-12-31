@@ -239,6 +239,9 @@ packets. What is left:
   Start: `engine/in_the_way.calx`.
 - **Kelp is often something else for a moment on 1.13 to 1.13.2 with the pack**, until the server has answered. The game gives it one of 25 ages by chance when it is put down, and the pack has other blocks on 17 to 22 of those. From 1.14 on
   the item says which age it is ([how](LEGACY_TEXTURES.md#how-it-works)). A stack can't say that on 1.13 (no `BlockStateTag` in the 1.13.2 jar), so the pack would have to keep those ages free.
+- **Kelp, seagrass and sea pickles have no outline on 1.9 to 1.12.2 for who looks at them from above the water.** Under water those games outline no block at all (*seen in Mojang's own games*, run 53022222970, and read in the
+  1.12.2 jar), so it is missing only from the shore or a boat. An armor stand could wear one, but it would follow the crosshair late by the player's ping (seen with another picture at 100 ms each way, run 53022226755). How its
+  lines would look wasn't tried: it is our choice to leave it out.
 - **Without the pack a poplar boat is one of oak on every older version**, with a chest or without. The game draws a boat by its kind and has no other picture to lend. With the pack it is the real one from 1.9 on.
 - **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on (*measured* with bots), and who stands on it freezes all the same. So it is white glass there and not
   snow, which nobody would step off. A cauldron of lava is a burning furnace there, and who stands on it burns as in the lava (*measured*, scene `what-hides-a-danger.json`). A cobweb is the one block 1.8 has that lets a player in as slowly, but it holds them at a quarter of their speed, which the snow doesn't, and nobody would take it for snow. [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).

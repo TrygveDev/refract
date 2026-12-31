@@ -579,9 +579,13 @@ What an old world has of its own, on 1.9.4 and 1.12.2: sugar cane of all 16 ages
 air in the sea, so they go as the water they stand in. Corals are too much of a reef to be left out, and go as flowers in such a hole. A coral fan has its own look there.
 
 From 1.9 on displays draw kelp, seagrass and sea pickles over that water, but the crosshair still goes through them: a click on kelp began to dig the sand behind it, or was a swing at
-nothing. So with each start of a dig, and with a swing that is a click of its own, the host is asked for the first of these plants on the player's line of sight, up to the block they hit or as
-far as they reach (`engine/water_plants.calx`, `tell_plants` in `plugin/blocks.calx`). If there is one, the server gets the start of a dig at it, and as it has no hardness it is gone at once. The
-boxes are those a 26.4.1 game aims at. The block behind is dug as well while the button is held, since the player's own game does so. In creative both go with one click.
+nothing. So with each start of a dig, and with a swing that is a click of its own, the newest step looks for the first of these plants on the player's line of sight, up to the block they hit or as
+far as they reach (`engine/water_plants.calx`, `plant_ahead` in `engine/steps/s777_778/laid.calx`). It knows where they are from the displays it has shown. If there is one, the server gets the start of a dig
+at it, and as it has no hardness it is gone at once. The boxes are those a 26.4.1 game aims at. The block behind is dug as well while the button is held, since the player's own game does so. In creative both go
+with one click.
+
+Today's server leaves the sound and the pieces of a broken block to the digger's own game, which has only water there. So the player is told of the plant's end too. That game would break the water like
+stone, as it did for whoever stood by, so up to 1.12.2 these plants break as grass, and sea pickles as slime (`IN_WATER` in `engine/world_events.calx`). With the newer sounds each has its own.
 
 A line has room for one model. Where the newest game puts several together, such as the parts of a sculk shrieker, the plugin joins them if they
 lie alike and don't mean two pictures by one name. 1.8 to 1.8.9 take a model's parent or its elements but not both, so the pack has them joined there.
