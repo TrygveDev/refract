@@ -114,8 +114,8 @@ packets. What is left:
 - **A spear on a mount without the pack** goes up as a sword from 1.21.2 to 1.21.10, and up to 1.21.1 it stays down, since that game has nothing to hold up that looks like a weapon.
 - **A brush and a warped fungus on a stick can be one pixel off on the durability bar** on 1.9 to 1.13.2 with the pack. They share the 25 uses of a carrot on a stick. Each picture comes round again after seven uses, the cost of a boost on a pig. The game still has no brushing action.
 - **The durability bar of copper and netherite armor can be one pixel off** on 1.9 to 1.13.2 with the pack. The game picks the picture by the wear of leather armor. The server alone wears it, so one use per picture is enough.
-- **A rider's spear has no durability bar while it is held up** up to 1.13.2, as its look is in the wear there. It has one again when the button is up.
-- **Wolf armor doesn't show how worn it is while the player rides** from 1.14 to 1.20.4, and never up to 1.13.2. What shows it is a warped fungus on a stick, which steers a strider, and on 1.14 and 1.15 a carrot on one, which steers a pig.
+- **The bar of a spear can be a pixel off** on 1.9 to 1.13.2 with the pack. The game uses the wear of a diamond sword on foot and of a shield while you charge on a mount. A sword or shield can be a pixel off too.
+- **Wolf armor has no durability bar** without the pack through 1.20.4. With the pack the bar is there on 1.9 to 1.13.2, even on a pig. From 1.14 to 1.20.4 it disappears while you ride. What shows it there would steer the pig or strider.
 - **A rider's raised spear points 18 degrees too high from outside** up to 1.21.10, since those games lift the arms of who rides (`HumanoidModel`: 0.63 on a mount, half of it is left in `poseBlockingArm`, *read in the 1.20.4 and 1.21.10 jars*, *seen* in third person).
   Before the eyes it is right. A look of its own for riders would mend it, and nobody has made that.
 - **Both arms move when both hands hold something** from 1.9 to 26.2, if the main one has a block that game only knows as an item, such as a lantern up to 1.13.2, a candle up to 1.16.5, wildflowers up to 1.21.4 or, without the pack, a shelf mushroom up to 26.2, and the other a block like a torch.
@@ -261,6 +261,7 @@ packets. What is left:
 - **What has no look of its own with the pack yet**: hanging signs up to 1.13.2.
 - **On 1.9 to 1.12.2 a mossy cobblestone wall loses its moss, and a pane of brown glass is gray,** farther off than 32 blocks, or past the nearest 512 blocks with a coat, with the pack. The wall is lent to spikes and the pane to chains, as those games
   have nothing else for them whose joints don't show ([more](LEGACY_TEXTURES.md#something-else-under-a-coat)). A wall of plain cobblestone beside a spike reaches out for it, and a pane or iron bars for a chain, since that game takes them for a wall and a pane.
+- **A vine with no sides set by a plugin** has four sides on 1.9 to 1.12.2 with the pack. The top shows only nearby. On 1.13 to 1.16.5 the game draws only the south side. You can cut it there, with or without the pack.
 - **An azalea has no stem to aim at** on 1.13 to 1.13.2 with the pack. A top slab stops a player at the leaves and leaves the space under them open. From farther off a click anywhere on the block still hits the bush.
 - **A hanging sign stays a standing sign with its words on 1.13 to 1.13.2**, with the pack too. That is our choice: it could look like itself, but then every ordinary sign would lose its board in the editor, beyond the nearest 512 blocks with a coat and more than 64 blocks away.
   One board is drawn for all signs there, and no other block can carry words ([more](LEGACY_TEXTURES.md#signs-that-hang)). The 26 kinds count as missing.

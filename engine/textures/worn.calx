@@ -29,10 +29,10 @@ pub struct Base {
 }
 
 impl Base {
-    // A hit wears armor on the server only. Leather armor (1091 through 1094 in 26.4)
-    // can use one number per look, enough for even the bar of a cap with only 55 uses.
+    // Only the server wears armor and shields. Leather armor (1091 to 1094 in 26.4)
+    // and the shield (1471) can use one number per look.
     fn width(self) -> i32 {
-        return if self.id >= 1091 and self.id <= 1094 { 1 } else { WIDE }
+        return if self.id == 1471 or (self.id >= 1091 and self.id <= 1094) { 1 } else { WIDE }
     }
 
     // How many stretches its uses are cut in, and how long one is.
@@ -98,7 +98,7 @@ fn the_last_boost_still_works_and_seven_uses_do_not_change_the_picture() {
 @test
 fn every_look_keeps_its_numbers() {
     // As the pack's models read them: the last mark at or below a number says what it shows.
-    let bases = [(32, 1), (59, 1), (131, 2), (250, 5), (1561, 3), (25, 1), (384, 1)]
+    let bases = [(32, 1), (59, 1), (131, 2), (250, 5), (1561, 3), (1561, 15), (25, 1), (384, 1)]
     for (uses, worn) in bases {
         let base = Base { id: 0, uses: uses, looks: worn, worn: worn }
         let (count, long) = base.stretches()
@@ -148,6 +148,29 @@ fn the_bar_of_each_piece_is_within_one_pixel_of_its_own() {
                 let want = ((lasts - wear) * 26 + lasts) / (2 * lasts)
                 let got = ((uses - n) * 26 + uses) / (2 * uses)
                 assert((got - want).max(want - got) <= 1, "{id}: {wear} of {lasts} shows {got} pixels")
+            }
+        }
+    }
+}
+
+@test
+fn seven_spears_raised_or_lowered_leave_their_own_bars_and_the_swords_and_shields() {
+    // A shield takes the seven spears. A diamond sword takes a netherite sword and each spear twice.
+    for (uses, worn) in [(336, 7), (1561, 15)] {
+        let base = Base { id: if worn == 7 { 1471 } else { 0 }, uses: uses, looks: worn, worn: worn }
+        let lasts = [59, 131, 190, 250, 32, 1561, 2031]
+        for look in 0..worn + 1 {
+            let first = if worn == 7 { 1 } else { 2 }
+            let whole = if look == 0 { uses } else if look < first { 2031 } else { lasts[usize.wrap((look - first) % 7)] }
+            for wear in 1..whole {
+                let n = if look == 0 { base.itself(wear, false) } else { base.shown(look, wear, whole) }
+                assert(n > 0 and n < uses)
+                let (count, long) = base.stretches()
+                let at = (n % long) / base.width()
+                assert((if n / long >= count or at > worn { 0 } else { at }) == look)
+                let want = ((whole - wear) * 26 + whole) / (2 * whole)
+                let got = ((uses - n) * 26 + uses) / (2 * uses)
+                assert((got - want).max(want - got) <= 1, "{look}: {wear} of {whole} shows {got} pixels")
             }
         }
     }

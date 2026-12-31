@@ -22,19 +22,19 @@ This tells us what reaches the game. It cannot tell us what happens on screen. S
 | Version | Not in that game | Used alike | With the pack | On a mount | Broken | Another kind | Block or item | Held back | Used another way | Stack size | Durability | Material | Known word in English | Changed on the way back |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1.8 to 1.8.9 | 1135 | 1515 | 1515 | 0 | 0 | 161 | 106 | 0 | 31 | 51 | 1 | 183 | 2 | 0 of 31102 |
-| 1.9 | 1105 | 1525 | 1307 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.9.1 | 1105 | 1525 | 1307 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.9.2 | 1105 | 1525 | 1307 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.9.3 to 1.9.4 | 1105 | 1525 | 1307 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.10 to 1.10.2 | 1098 | 1525 | 1309 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 188 | 2 | 0 of 31102 |
-| 1.11 | 1066 | 1542 | 1340 | 0 | 0 | 131 | 97 | 0 | 30 | 34 | 1 | 188 | 3 | 0 of 31102 |
-| 1.11.1 to 1.11.2 | 1065 | 1542 | 1341 | 0 | 0 | 131 | 97 | 0 | 30 | 34 | 1 | 188 | 3 | 0 of 31102 |
-| 1.12 | 1000 | 1543 | 1343 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
-| 1.12.1 | 1000 | 1543 | 1343 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
-| 1.12.2 | 1000 | 1543 | 1343 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
-| 1.13 | 901 | 1565 | 1387 | 0 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
-| 1.13.1 | 896 | 1565 | 1392 | 0 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
-| 1.13.2 | 896 | 1565 | 1392 | 0 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
+| 1.9 | 1105 | 1525 | 1307 | 7 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.9.1 | 1105 | 1525 | 1307 | 7 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.9.2 | 1105 | 1525 | 1307 | 7 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.9.3 to 1.9.4 | 1105 | 1525 | 1307 | 7 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.10 to 1.10.2 | 1098 | 1525 | 1309 | 7 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 188 | 2 | 0 of 31102 |
+| 1.11 | 1066 | 1542 | 1340 | 7 | 0 | 131 | 97 | 0 | 30 | 34 | 1 | 188 | 3 | 0 of 31102 |
+| 1.11.1 to 1.11.2 | 1065 | 1542 | 1341 | 7 | 0 | 131 | 97 | 0 | 30 | 34 | 1 | 188 | 3 | 0 of 31102 |
+| 1.12 | 1000 | 1543 | 1343 | 7 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
+| 1.12.1 | 1000 | 1543 | 1343 | 7 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
+| 1.12.2 | 1000 | 1543 | 1343 | 7 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
+| 1.13 | 901 | 1565 | 1387 | 7 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
+| 1.13.1 | 896 | 1565 | 1392 | 7 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
+| 1.13.2 | 896 | 1565 | 1392 | 7 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
 | 1.14 | 809 | 1588 | 1624 | 7 | 0 | 94 | 64 | 0 | 28 | 23 | 1 | 132 | 3 | 0 of 31102 |
 | 1.14.1 | 809 | 1588 | 1624 | 7 | 0 | 94 | 64 | 0 | 28 | 23 | 1 | 132 | 3 | 0 of 31102 |
 | 1.14.2 | 809 | 1588 | 1624 | 7 | 0 | 94 | 64 | 0 | 28 | 23 | 1 | 132 | 3 | 0 of 31102 |
@@ -239,7 +239,7 @@ Does the item have a durability bar? Does its length match when the item is new,
 
 | Items | What | Shown as | Versions | Why |
 |---|---|---|---|---|
-| `wolf_armor` | no durability bar | `iron_horse_armor` | 1.8 to 1.20.4 | No animal's armor wears out then, and what does is a tool or worn by the player. With the pack it is a warped fungus on a stick, and before 1.16 a carrot on one, but not while you ride. |
+| `wolf_armor` | no durability bar | `iron_horse_armor` | 1.8 to 1.20.4 | No animal's armor wears out then, and what does is a tool or worn by the player. With the pack you see the bar from 1.9 on. On 1.14 to 1.20.4 you lose it when you ride, as the stick would steer your pig or strider. |
 
 ### Another material
 
@@ -457,11 +457,11 @@ These items work like the original only with the pack.
 
 From 1.9 to 1.21.10, every version slows you to a fifth of your walking speed while you hold something up. That is why a spear is a sword in your hand on foot.
 On a mount you are not slowed. With the pack your game holds these up there for as long as you hold the button.
-From 1.9 to 1.13.2 it does too, but the spear has no durability bar while it is up, so it isn't counted there.
+On 1.9 to 1.13.2 the bar stays when you raise a spear. It can be one pixel off.
 
 | Items | Versions |
 |---|---|
-| `wooden_spear`, `stone_spear`, `copper_spear`, `iron_spear`, `golden_spear`, `diamond_spear`, `netherite_spear` | 1.14 to 1.21.10 |
+| `wooden_spear`, `stone_spear`, `copper_spear`, `iron_spear`, `golden_spear`, `diamond_spear`, `netherite_spear` | 1.9 to 1.21.10 |
 
 ## Used another way even with the pack
 
@@ -482,7 +482,6 @@ Some of these are the best your version can do. [What isn't counted](COMPATIBILI
 | `firefly_bush`, `short_dry_grass`, `tall_dry_grass`, `spore_blossom`, `warped_fungus`, `crimson_roots`, `warped_roots`, `nether_sprouts`, `weeping_vines`, `twisting_vines`, `pale_hanging_moss`, `hanging_roots`, `cactus_flower`, `icicle`, `pointed_dripstone`, `sulfur_spike` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.15.2 |
 | `shulker_box`, `white_shulker_box`, `orange_shulker_box`, `magenta_shulker_box`, `light_blue_shulker_box`, `yellow_shulker_box`, `lime_shulker_box`, `pink_shulker_box`, `gray_shulker_box`, `light_gray_shulker_box`, `cyan_shulker_box`, `purple_shulker_box`, `blue_shulker_box`, `brown_shulker_box`, `green_shulker_box`, `red_shulker_box`, `black_shulker_box` | A block for an item, or an item for a block | a block as an item | 1.9 to 1.10.2 |
 | `cod_spawn_egg`, `dolphin_spawn_egg`, `pufferfish_spawn_egg`, `salmon_spawn_egg`, `tropical_fish_spawn_egg`, `turtle_spawn_egg`, `drowned_spawn_egg`, `phantom_spawn_egg` | Used another way, Another stack size | spawn as nothing, 64 as 1 | 1.9 to 1.12.2 |
-| `stone_spear`, `copper_spear`, `iron_spear`, `diamond_spear`, `netherite_spear` | Used another way | can't charge | 1.9 to 1.13.2 |
 | `donkey_spawn_egg`, `mule_spawn_egg`, `llama_spawn_egg`, `husk_spawn_egg`, `skeleton_horse_spawn_egg`, `stray_spawn_egg`, `wither_skeleton_spawn_egg`, `zombie_horse_spawn_egg`, `zombie_villager_spawn_egg`, `elder_guardian_spawn_egg`, `evoker_spawn_egg`, `vindicator_spawn_egg`, `vex_spawn_egg` | Used another way, Another stack size | spawn as nothing, 64 as 1 | 1.9 to 1.10.2 |
 | `wildflowers`, `leaf_litter` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.21.4 |
 | `dead_brain_coral`, `dead_bubble_coral`, `dead_fire_coral`, `dead_horn_coral`, `dead_tube_coral` | A block for an item, or an item for a block, Another stack size | a block as an item, 64 as 1 | 1.9 to 1.13 |
@@ -505,8 +504,6 @@ Some of these are the best your version can do. [What isn't counted](COMPATIBILI
 | `sweet_berries` | A block for an item, or an item for a block | a block as an item | 1.9 to 1.13.2 |
 | `frogspawn` | A block for an item, or an item for a block, Used another way, Another stack size | a block as an item, put on water as nothing, 64 as 1 | 1.9 to 1.13.2 |
 | `goat_horn` | Used another way | can't blow | 1.9 to 1.13.2 |
-| `golden_spear` | Used another way, Durability | can't charge, 32 uses shown as 32 | 1.9 to 1.13.2 |
-| `wooden_spear` | Used another way, Durability | can't charge, 59 uses shown as 59 | 1.9 to 1.13.2 |
 | `trident` | Used another way | can't aim | 1.9 to 1.12.2 |
 | `knowledge_book` | Used another way | read as nothing | 1.9 to 1.11.2 |
 | `parrot_spawn_egg` | Used another way, Another stack size | spawn as nothing, 64 as 1 | 1.9 to 1.11.2 |

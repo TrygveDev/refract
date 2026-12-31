@@ -5,13 +5,13 @@
 ///
 /// **On a mount a client may use what it is shown for a spear**, as a game slows nobody there. So as long as the player rides, the spears in their hands and in the hotbar are what a spear in somebody else's
 /// hand is (`textures.looks.GUARD`): something that is held up as long as the button is down. The arm goes up at once then, with the spear along the look, and the game itself tells the server when it lets go.
-/// Up to 1.13.2 only the one they charge with is that, as such a stack doesn't show how worn the spear is.
+/// On 1.9 to 1.13.2 the spear is a shield only during the charge. A diamond sword shows it the rest of the time.
 ///
-/// **Wolf armor** goes as a warped fungus on a stick up to 1.20.4 with the pack, and before 1.16 as a carrot on one, as that wears out and does nothing by itself. But it steers a strider or a pig, so on a mount the armor is that of a horse
+/// **Wolf armor** goes as a sword on 1.9 to 1.13.2 with the pack. On 1.14 to 1.20.4 a carrot on a stick or, from 1.16, a warped fungus on one shows the wear. It steers a pig or strider, so on a mount the armor is that of a horse
 /// (`tools/textures/items.js`).
 ///
 /// **A goat horn and a bundle** are used for as long as the button is down, and a game that lacks them does nothing with their stand-in. So up to 1.18.2 and 1.16.5 they are a shield at hand too, on foot as well, with
-/// the look of what they are. A real shield comes before that:
+/// the look of what they are. This starts at 1.14. A real shield comes before that:
 ///
 /// - With one in the other hand, what is in the hotbar is its usual stand-in. That does nothing, so the click goes on to the shield (`guarded`).
 /// - A cooldown is one of an item. The horn's is sent for its usual stand-in and never for a shield, and the horn is that stand-in until it can be blown again (`rests`).
