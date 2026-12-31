@@ -921,6 +921,9 @@ model to draw. Up to 1.21.1 that is the number 14000000 + the item's 26.4 ID in 
 has the stand-in's own model again with one line more for each number. From 1.21.2 it is the item's name in
 `item_model`. The mark comes off again when the client sends the item back.
 
+From 1.14 to 1.19.3 a block has one more number, 500000 higher, and every block those games know themselves has one from 14600000 on. The model behind it is as large on the head of a stand as the block is in the world. Only the
+displays of plugins and maps go with these ([`full.js`](../../tools/textures/full.js), [notes](../steps/notes/s761_762.md)).
+
 From 1.21.2 on what a recipe takes has that name in the recipe book as well (`shown_of` in [`values.calx`](../../engine/steps/s777_778/values.calx)). The server names a set of items there, which has no room for a look, so
 a set with a newer item in it goes as its items one by one. From 1.13 to 1.21.1 an ingredient is a list of stacks, and each is the same as in a slot, with its name and its look (`write_ingredient` in
 [`recipes.calx`](../../engine/steps/s767_768/recipes.calx)). Those games compare the item alone, so a look takes nothing away from what the book counts. 1.12 has its recipes built in and knows none of a newer item.
@@ -951,6 +954,10 @@ has answered: a cactus or a sapling in a flower pot, dry grass on top of a cactu
 From 1.16 to 1.19.3 all cacti and saplings are lent to others. There the same plants go down as the vines of the Nether, which have 25 ages each to spare, and up to 1.16.5 so do dripstone, a sulfur spike, an icicle, a spore blossom and hanging roots, which those games lack. What stands is a twisting vine and what hangs is a
 weeping one, as those stand on and hang from any whole side. On 1.19 to 1.19.3 a firefly bush is a propagule, which stands where the bush does. A twisting vine doesn't ask for sand or dirt, so dry grass and the bush of older games show for a moment on a stone too. A spike goes down on a floor at once, and hangs from a ceiling when the
 server has answered. 1.17 has dripstone of its own, which the other two spikes still go down as there, so those are brown for a moment.
+
+**A plant whose age is chance** says its age too. The game puts kelp, twisting vines and weeping vines down with one of 25 ages that all look the same to it (`KelpBlock` and `GrowingPlantHeadBlock.getStateForPlacement`, 1.14.4 to 1.21.3 jars), and the pack has other blocks on many of those. On 1.14 to 1.16.5
+kelp was a dripleaf or a propagule in more than 20 of 25 cases until the server had answered, on 1.21.2 resin, and a twisting vine on 1.16 a cave vine in 4 of 25. So the item says `age=0`, which is always the plant itself, on the versions where one of the other ages is lent (`BY_CHANCE` in
+[`items.calx`](../../engine/steps/s777_778/items.calx)). `placed-as.test.js` goes red when a pack takes an age that chance can give and the item says none. What this costs: a game up to 1.21.3 compares all that a stack says when the player middle clicks a block, so it no longer finds that plant in the inventory in survival.
 
 From 1.9 to 1.13.2 a model can only go by how worn a stack is, and only for an item that wears out. So an item
 goes as another that does wear out, its *base*, with a number of its own
@@ -1165,6 +1172,9 @@ offer waits for the player's own word:
 3. The offer itself is remembered as `trying` until the game says that it has the pack. So a game that crashes leaves
    `trying` behind, and its player gets the message at the next join and not the offer.
 
+A game that has downloaded any server's pack has the folder already. The server can't tell, but the player may know, so the message also
+has a button that goes straight to the offer. It says in which case that works, and that the game may crash otherwise.
+
 A click in 1.8's chat can run a command, put text in the chat line or open a web address. It can't open a folder, but the game
 has a button that opens the one beside it, and both ways start there. The command is `/refract textures <word>`. It
 is taken out of the stream in the top step, for these players only, so the server never sees it.
@@ -1190,6 +1200,7 @@ What was looked at:
 | The same with Calcite `4a01b34d` (run 50933843575, each picture read) | 1.8.9 and 1.16.5: the game asked, downloaded the pack from Calcite and loaded it. On 1.16.5 all 710 missing items show a look of their own, and six were right in the hand. On 1.8.9 leaf litter and the moss block show theirs, and the rest their stand-ins. Two faults, neither in how the pack gets there: `dirt_path` on 1.8.9 becomes an item the game has no picture for, and `cherry_leaves` and `pale_oak_leaves` on 1.16.5 look tinted green |
 | The message on 1.8 (`tests/harness/bin/textures.js`, Calcite `9a5fc47c`, on Windows) | Verified end to end with bots: five players make the folder, download by hand, say no, say nothing and crash, and come back after the server was started again |
 | The message in Mojang's own 1.8.9, each picture read | Making the folder (run 50945576655): the message, the steps, the folder's name put in the chat line, the game's own question after the last click, and the pack loaded in 1.7 s. By hand (run 50946656297): the game asks before it opens the pack's address. The harness put the file among the game's packs itself, as a player would after the download. Leaf litter and moss then showed as themselves, as blocks and as items |
+| The button that turns it on at once, in Mojang's own 1.8.9 and 1.8 with the folder there (runs 53008708115 and 53011124258, each picture read), and with bots | One click on it, the game's own question, and the pack loaded in 1.6 s. Leaf litter and moss showed as themselves |
 | **Every look of every block** beside the same block in 26.4.1, in Mojang's own client (run 50963510619, scene `new-blocks.json`, each picture read and compared with `compare-gallery.js`) | Right on both: 1,199 looks on 1.16.5 and 669 on 1.21.1. What differs is where in its place a plant stands, the sparks of a vault, and water: some looks sit on a state that can't stand in it, so they show dry. A big dripleaf on 1.16.5 is one of them. It sits on leaves, so that players can stand on it. The kinds of blocks that lend a state look as they always did |
 | **The same on 1.14.4, 1.15.2 and 1.18.2**, which has 1.17.1's looks (run 50964423485, each picture read; compared: 1,121, 1,117 and 1,399 looks) | Right but for the sculk vein on 1.18.2, whose top was half black. That is put right and was looked at again in Mojang's 1.17.1 and 1.18.2 (run 50972336605, the two pages with veins read beside 26.4.1; nothing else had changed). What the pictures of 1.14.4 and 1.15.2 had shown before is put right: one petal of the spore blossom was black where there is a block below, because up to 1.16.5 the game works out the soft shadow too far on a model that reaches out of its place. Such a model goes without that shadow now, as the game's own pitcher plant does |
 | **What flies off a block on 1.14.4**, from the logs of the runs and the games' code | It was purple and black for powder snow, mangrove roots and the crafter, and for items such as the copper chests and golem statues. Up to 1.14.4 the game can't follow a picture that is named through another one of the same model. The pack names each one itself for those games now, and the build refuses a pack that doesn't. Unit-tested |
@@ -1583,11 +1594,11 @@ beside the looks: `engine/gen/sounds.bin`, written by `tools/textures/sounds.js`
 they lack, which recordings those need, and under which SHA-1 Mojang hands each one out. Names, sizes and sums are all that is in Refract.
 
 **Which ones.** First the 5 MB that are worth most. What a recording is worth is how often its sound is heard (`tools/textures/sounds.txt`: steps, digging and a mob's own
-noise first), and a second recording of the same sound is worth less than the first. Then one recording for every other sound that a server or Refract can play, unless it is larger than 100 KB, as only discs are. From 1.9 on every other sound comes along too that takes no more than 256 KB, or no more than that for each of those that share it. Those are what a newer game plays by itself, such as the hum of a trial
+noise first), and a second recording of the same sound is worth less than the first. Then one recording for every other sound that a server or Refract can play, unless it is larger than 100 KB, as only discs are. Every other sound comes along too that takes no more than 256 KB, or no more than that for each of those that share it. Those are what a newer game plays by itself, such as the hum of a trial
 spawner, so on an older one a player hears them from a plugin or a command only. And if there are less than 8 MB by then, one for each sound that is left, the smallest first, discs and what a game plays by itself too, until there are 8 MB. So a game from 1.21.6 on has them all, and an older one from 1.19.3 on lacks two to seven discs, which 1.20.3 to 1.21.5 get [in a pack of their own](#the-largest-discs). Up to 1.20.2 one disc comes along whatever else does, [Lava Chicken](#one-disc-for-every-version), 1.4 MB. What a game has itself is named in the list and not brought. Nothing else of
 `sounds.json` is changed: the pack has a namespace of its own, `refract`, so it stands in the way of no game's sound and no other pack's.
 
-How much that should be was weighed on 24 December 2026, without the 8 MB, which came on the 28th, and without the small sounds a game plays by itself, which came on the 29th and are 0.2 MB on 1.19 to 1.19.2, 0.9 to 1.6 on 1.16 to 1.18.2, 2.1 on 1.13 to 1.15.2 and 2.5 to 2.7 on 1.9 to 1.12.2. They change nothing up to 1.18.2, where there is more already. The time is that of the sounds alone on a line of 10 Mbit/s, which a player waits for once:
+How much that should be was weighed on 24 December 2026, without the 8 MB, which came on the 28th, and without the small sounds a game plays by itself, which came on the 29th and are 0.2 MB on 1.19 to 1.19.2, 0.9 to 1.6 on 1.16 to 1.18.2, 2.1 on 1.13 to 1.15.2 and 2.5 to 2.7 on 1.9 to 1.12.2, and on the 31st 2.2 on 1.8. They change nothing up to 1.18.2, where there is more already. The time is that of the sounds alone on a line of 10 Mbit/s, which a player waits for once:
 
 | What comes along | 1.9.4 | 1.16.5 | 1.20.4 | 26.3 | What is still wrong |
 |---|---:|---:|---:|---:|---|
