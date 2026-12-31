@@ -4178,8 +4178,11 @@ fn a_click_through_the_water_picks_the_plant_in_the_way() ! Error {
             act(mut rig, "block_dig", 0, behind, [1])
             assert((try digs_of(rig)) == both, "{client}: {try digs_of(rig)}")
             if not taken { continue }
-            // Its end is for the client, as the server leaves that to the digger's own game.
+            // Its end is for the client, as the server leaves that to the digger's own game. That has only water there, so it is grass that breaks.
             assert(rig.names() == ["world_event"], "{client}: {rig.names()}")
+            var end = Reader.new(rig.out.body(rig.out.to_client[0]))
+            let (event, _, block) = (try end.i32(), try end.i64(), try end.i32())
+            assert(event == 2001 and block == 31 | 1 << 12, "{client}: {event} {block}")
             // Beside it, over it, with a block that is hit before it, and with one before it that the look has gone past since.
             for (yaw, pitch, hit) in [(0.0f32, 9.0f32, Position { x: 0, y: 70, z: 0 }), (40.0, 9.0, Position { x: 2, y: 69, z: 3 }), (0.0, 0.0, Position { x: 1, y: 70, z: 3 }), (0.0, 9.0, Position { x: 1, y: 70, z: 0 })] {
                 looks_at_it(mut rig, yaw, pitch)

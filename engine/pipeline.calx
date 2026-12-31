@@ -1965,7 +1965,7 @@ impl Translator {
         for (at, state, shows) in picked {
             let (dig, broken) = digs.picks(at.pack_xzy(), state)
             out.push(Bound.Serverbound, dig.id, dig.body)
-            if shows { self.send_all([broken], mut out) }
+            if shows { self.tell_digger(digs, [broken], mut out) }
         }
     }
 
