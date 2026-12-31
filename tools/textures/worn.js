@@ -47,11 +47,14 @@ export function wornModel ({ newest, client }, base, uses, looks, worn) {
       overrides.push({ predicate: from(n, true), model: look ? looks[look - 1] : 'item/carrot_on_a_stick' })
     }
   } else if (worn) {
-    // Armor wears on the server alone. Leave the same space as Base.width in worn.calx.
-    const wide = /^leather_(helmet|chestplate|leggings|boots)$/.test(base) ? 1 : WIDE
+    // Armor and shields wear on the server alone. Leave the same space as Base.width in worn.calx.
+    const wide = base === 'shield' || /^leather_(helmet|chestplate|leggings|boots)$/.test(base) ? 1 : WIDE
     const { count, long } = stretches(uses, worn, wide)
     for (let i = 0; i < count; i++) {
-      for (let k = 1; k <= worn; k++) overrides.push({ predicate: from(i * long + wide * k, true), model: looks[k - 1] })
+      for (let k = 1; k <= worn; k++) {
+        const when = from(i * long + wide * k, true)
+        for (const [model, more] of held(looks[k - 1])) overrides.push({ predicate: { ...when, ...more }, model })
+      }
       overrides.push(...itself(from(i * long + wide * (worn + 1), true)))
     }
   }
