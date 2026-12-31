@@ -80,7 +80,8 @@ export function dressFull (files, numbers, named, base) {
   for (const [id, item] of from.entries()) {
     if (item === undefined || up[down[item]] !== item) continue
     const name = named(all[item].name)
-    if (name === 'air' || APART.has(name)) continue
+    // Air is no item in the lists of the games up to 1.18.2.
+    if (!name || name === 'air' || APART.has(name)) continue
     const turn = TURNS[blocks.get(id)] ?? FLAT
     if (blocks.has(id) && /generated$/.test(resolve(client, `item/${name}`).builtin ?? '')) throw new Error(`${name} is no block on a head`)
     const list = numbers.get(name) ?? []

@@ -77,6 +77,8 @@ test('every item gets a model, and not what changes with the world or has anothe
   assert.deepEqual([display, models.get('chest').display, models.get('ladder').display], [placed('oak_stairs', 270, 754), placed('chest', 180, 754), placed('ladder', 180, 754)])
   assert.deepEqual(numbers.get('stone'), [[BASE + OWN_FULL + before('stone'), 'refract:full/stone']])
   for (const name of ['trident', 'compass', 'clock', 'crossbow', 'air']) assert.ok(!models.has(name) && !numbers.has(name), name)
+  // The lists of the games up to 1.18.2 have no air.
+  assert.ok(!packed(754, [], n => n === 'air' ? undefined : n).numbers.has(undefined))
 })
 
 test('so does a newer one, by the model the pack has for it, and not what has other looks beside its number', () => {
