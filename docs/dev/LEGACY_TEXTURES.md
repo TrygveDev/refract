@@ -241,6 +241,15 @@ other, and only what sticks out farther is still walked through. An iron trapdoo
 Up to 1.20.2 a trapdoor of oxidized copper went as one of iron. It is one of warped wood now, which leaves the iron ones to the mushroom and opens as soon as it is clicked (`hung`). On 1.13 to 1.13.2 and 1.17 to 1.19.2 the mushroom has states of a tripwire.
 **On 1.14 to 1.16.5 there aren't eight left**, so there an armor stand shows it, over [a sapling nobody sees](#something-else-under-a-coat).
 
+**A grown one is the head of a player on the wall from 1.21.9 to 26.2** (`closer` in `match.js`, `heads.calx`). A head is 8 pixels wide, high and thick, and the mushroom's cap 14 wide and 10 thick, so one stops at it, stands on it and hits it far closer to where it is
+than with a plate of 3 pixels: 16 % of the clicks at one go past, where 31 % did. Those games draw a head's block out of the pack and its face over that. From 1.21.9 on a head can name a picture of a pack as its face (`profile.texture`, `PlayerSkin.Patch` in the 1.21.9 jar),
+so this one wears a clear one, `refract:clear`, and the block has the mushroom's shape. A head looks the same with a signal and without. So the mushroom has the four with one, and every real head goes without. The item of a head says so too, or one that is put
+down beside redstone would be a mushroom until the server has answered.
+  - The face is no part of the block's state. So it goes with every state and every chunk, and the game takes both as one (`Ctx.as_one`, a bundle). When a creative player digs one and the server doesn't let them, the game puts the state back by itself but not the face, so the face goes again then.
+  - A block display draws a head's face whatever the pack says, so a mushroom in one is still the trapdoor, which has kept its picture (`besides`).
+  - A young one is 2 pixels high and stays a trapdoor. Its four states with a signal are taken, and without one every real head would look like it. Painted on the face itself it can't look right either: its cap is 10 pixels wide and 9 to 11 up, and the larger box of a face is 8.5 wide and goes from 3.75 to 12.25.
+  - Without the pack, before it is loaded and after a no, both are what they were.
+
 **An icicle goes on a lightning rod** from 1.21.9 on, its thicker parts on a cactus and the root of a wet one on wet leaves. No older block has its body: a rod is up to a quarter of a block thinner on each side. The rod stands
 in the middle of the icicle and is as high, so the server is told that the player is beside it or on top of it, as with a carpet below. Its stand-in, dripstone, is moved a little by where it is, and an icicle isn't.
 The rule is for posts alone (`posts` in `match.js`): room on each side, at most 4.5 pixels thinner and two thicker there, and at most one lower.
