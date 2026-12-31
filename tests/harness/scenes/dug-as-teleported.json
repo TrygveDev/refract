@@ -1,0 +1,53 @@
+{
+  "commands": [
+    "gamerule minecraft:spawn_mobs false",
+    "gamerule minecraft:advance_time false",
+    "gamerule minecraft:advance_weather false",
+    "time set noon",
+    "weather clear",
+    "forceload add 96 112 127 127",
+    "gamemode creative {player}",
+    "tp {player} 100.5 -60 121.5 0 0"
+  ],
+  "steps": [
+    {"wait": 3000},
+    {"command": "fill 97 -60 124 116 -56 124 minecraft:stone"},
+    {"command": "fill 97 -31 118 116 -31 124 minecraft:glass"},
+    {"command": "setblock 106 -59 124 minecraft:dirt"},
+    {"wait": 1500},
+    {"shot": "the wall before anything"},
+
+    {"command": "tp {player} 100.5 -30 121.5 0 0"},
+    {"left": 80},
+    {"wait": 5000},
+    {"command": "tp {player} 100.5 -60 121.5 0 0"},
+    {"wait": 2500},
+    {"shot": "stone dug in creative as the server teleported the player"},
+    {"expect": "block 100 -59 124 minecraft:stone"},
+
+    {"command": "gamemode survival {player}"},
+    {"command": "tp {player} 106.5 -60 121.5 0 0"},
+    {"wait": 2500},
+    {"press": "left"},
+    {"wait": 550},
+    {"command": "tp {player} 106.5 -30 121.5 0 0"},
+    {"wait": 600},
+    {"release": "left"},
+    {"wait": 5000},
+    {"command": "tp {player} 106.5 -60 121.5 0 0"},
+    {"wait": 2500},
+    {"shot": "dirt dug by hand as the server teleported the player"},
+    {"expect": "block 106 -59 124 minecraft:dirt"},
+
+    {"command": "item replace entity {player} weapon.mainhand with minecraft:gold_block 5"},
+    {"command": "tp {player} 112.5 -60 121.5 0 0"},
+    {"wait": 2500},
+    {"command": "tp {player} 112.5 -30 121.5 0 0"},
+    {"right": 80},
+    {"wait": 5000},
+    {"command": "tp {player} 112.5 -60 121.5 0 0"},
+    {"wait": 2500},
+    {"shot": "gold put down as the server teleported the player"},
+    {"expect": "block 112 -59 123 minecraft:air"}
+  ]
+}
