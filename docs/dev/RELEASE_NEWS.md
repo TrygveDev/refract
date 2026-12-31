@@ -30,6 +30,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.14 to 1.15.2, wolf armor shows how worn it is, with the pack.** The bar hides while you ride.
 - **On 1.8 you can stay on top of a shulker.** After at most ten seconds you used to sink into it and be put back again and again, until it moved.
 - **On 1.14 to 1.21.4, some newer blocks no longer change when an arrow hits them, with the pack.** From 1.16 on planks and logs such as cherry and mangrove could turn into another kind, and up to 1.16.5 a copper grate could vanish, each until you came back to the place.
+- **On 1.14 to 1.21.3, kelp, twisting vines and weeping vines are themselves as soon as you place them, with the pack.** Kelp in particular looked like a dripleaf or another newer plant for a moment.
 - **On 1.15 to 1.18.2, pale moss blocks take a moment to dig with the pack**, instead of breaking in one click.
 - **On 1.18 to 1.19.3, the outline of a decorated pot is the size of the pot, with the pack.** It used to be a whole block.
 - **In online mode, players on 1.19.2 and older can chat while everyone else still signs**, with `unsigned-chat-for-older-versions=true` in `calcite.properties`. Until now secure chat had to be off for everybody.
