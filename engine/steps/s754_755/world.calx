@@ -271,7 +271,6 @@ pub fn chunk(store: Store, first: i32, was: i64?, r: mut Reader, w: mut Writer) 
     var out = Writer.room(size)
     var kept = 0
     var emptied = 0
-    var gone = Writer.new()
     for k in 0..(store.sections) {
         // The client's section.
         let y = k + first
@@ -297,8 +296,7 @@ pub fn chunk(store: Store, first: i32, was: i64?, r: mut Reader, w: mut Writer) 
             try v116.section(store.down, mut r, mut out)
             kept = kept | (1 << y)
         } else {
-            gone.clear()
-            try v116.section(store.down, mut r, mut gone)
+            try v116.skip_section(mut r)
         }
     }
     r.widen(after)
