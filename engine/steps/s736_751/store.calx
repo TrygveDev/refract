@@ -3,6 +3,7 @@
 /// jars (`--reports`); `docs/steps/notes/s736_751.md` has how they were checked.
 module steps.s736_751.store
 
+import calls.{Calls}
 import std.nbt.{Tag}
 import types.ids.{Ids}
 
@@ -12,6 +13,10 @@ pub const ARMOR_STAND: i32 = 1
 pub const PIGLIN: i32 = 60
 pub const PIGLIN_BRUTE: i32 = 61
 pub const FALLING_BLOCK: i32 = 26
+
+/// The first client whose marker stand has no width as soon as it is told (`EntityArmorStand.setSize`, 1.11.2 jar). In an older one that takes until its next tick (`onUpdate`, 1.8.9 to 1.10.2 jars), and one that
+/// burns would be in flames until then.
+pub const THIN_AT_ONCE: i32 = 315
 
 /// The item 1.16.2 added (registry reports): `piglin_brute_spawn_egg`.
 pub const BRUTE_EGG: i32 = 791
@@ -88,6 +93,9 @@ pub struct Store {
     pub dimensions: List<Dimension>
     /// Entities whose metadata the step changes, by entity ID.
     pub kinds: Map<i32, Kind>
+    /// Marker stands that don't burn yet, and the tick from which they do (`clientbound.stand`).
+    pub unlit: List<(i32, i64)>
+    pub calls: Calls
 }
 
 impl Store {
@@ -102,7 +110,7 @@ impl Store {
 }
 
 pub fn new_store() -> Store {
-    return Store { down: Ids.between(751, 736)!, up: Ids.between(736, 751)!, biomes: [], dimensions: [], kinds: Map<i32, Kind>() }
+    return Store { down: Ids.between(751, 736)!, up: Ids.between(736, 751)!, biomes: [], dimensions: [], kinds: Map<i32, Kind>(), unlit: [], calls: Calls {} }
 }
 
 @test

@@ -5,12 +5,16 @@
 module steps.s761_762.serverbound
 
 import step.{Ctx, Handler}
+import steps.s761_762.displays.{sees_from}
 import steps.s761_762.store.{Store}
 import types.v120
 import types.window.{NOWHERE, NO_STATE}
 import wire.{Writer}
 
 const MAX_LIST: usize = 128
+
+/// How high the eyes of who stands are, from where a display's distance is measured (`Entity.shouldRender`, 26.4.1 jar, by the camera).
+const EYES: f64 = 1.62
 
 /// What `use_entity` says the player did, and their main hand (`ServerboundInteractPacket.ActionType`, `InteractionHand`).
 const INTERACT: i32 = 0
@@ -139,7 +143,31 @@ impl Handler<Store> for UseItem {
     }
 }
 
-/// `position`, `look`, `position_look` and `flying` (vanilla `move_player_*`), which end a click after a while.
+/// `position` and `position_look` (vanilla `move_player_pos` and `move_player_pos_rot`): the same as `Move`, and where the player is, for the displays near them.
+pub struct Walk {}
+
+impl Handler<Store> for Walk {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if ctx.store.click > 0 { ctx.store.click -= 1 }
+        let at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+        // Who rides says where they are by what they steer, if they do.
+        if ctx.store.displays.seat == none { try sees_from(mut ctx, some((at.0, at.1 + EYES, at.2))) }
+        ctx.pass()
+    }
+}
+
+/// `vehicle_move`: where the player steers what they ride.
+pub struct Steer {}
+
+impl Handler<Store> for Steer {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+        try sees_from(mut ctx, some((at.0, at.1 + EYES, at.2)))
+        ctx.pass()
+    }
+}
+
+/// `look` and `flying` (vanilla `move_player_rot` and `move_player_status_only`), which end a click after a while.
 pub struct Move {}
 
 impl Handler<Store> for Move {

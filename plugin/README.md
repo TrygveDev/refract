@@ -10,7 +10,7 @@ They use your usual address and install nothing. Your login and whitelist still 
 1. Check that you have **Calcite 1.0.0 or newer** for Minecraft 26.4.1. The same plugin file works on Linux x64, Linux ARM64 and Windows x64.
    You can use the Legacy build of Calcite on processors without AVX2.
 2. Stop the server. Download [**refract.calcite**](https://github.com/TrygveDev/refract/releases/latest/download/refract.calcite) and put it in `plugins/`. Keep only one copy.
-3. Start the server. Look for `Loaded plugin refract 0.4.0` in the log. If it is missing, [check your Calcite version](#is-calcite-too-old).
+3. Start the server. Look for `Loaded plugin refract 0.5.0` in the log. If it is missing, [check your Calcite version](#is-calcite-too-old).
 
 You need no proxy, extra port or new folder. If you already use [Velocity](#a-velocity-proxy), [a resource pack](#a-resource-pack-of-your-own)
 or [strict trust](#servers-with-strict-trust), check the instructions for your setup.
@@ -64,8 +64,8 @@ You can also look up a specific [item](../docs/ITEMS.md), [block texture](../doc
 
 ### On the server
 
-- **Restarts.** On Windows, `restart` stops Calcite. You or your server manager must start it again, and everyone must reconnect.
-  On Linux, everyone stays connected. Older games reload the world where the player stood.
+- **Restarts.** On Windows, everyone must reconnect after `restart`. Calcite stops and starts itself again, unless `calcite.properties` has `crash-guard=false`.
+  Then you or your server manager must start it. On Linux, everyone stays connected. Older games reload the world where the player stood.
 - **Many players on older versions.** A server tick lasts 50 ms. On GitHub's small machines, Refract used 7 to 16 ms per tick for 20 bots
   building and flying continuously on a mix of versions with the pack. Without the pack it used up to a quarter less.
   With 50 or 100 bots the server ran slowly, though everyone could play. [See the measurements](../docs/dev/TESTING.md#what-older-players-cost).
@@ -201,9 +201,9 @@ The game saves the download. The textures take up to 8 MB. The sounds add the fo
 
 | Version | Sounds |
 |---|---:|
-| 1.8 | 13 MB |
+| 1.8 | 14 MB |
 | 1.9 to 1.12.2 | 15 to 16 MB |
-| 1.13 to 1.16.5 | 11 to 13 MB |
+| 1.13 to 1.16.5 | 11 to 14 MB |
 | 1.17 to 1.18.2 | 9 to 10 MB |
 | 1.19 to 1.20.2 | 8 MB |
 | 1.20.3 to 1.21.10 | 6 to 8 MB |
@@ -212,14 +212,18 @@ The game saves the download. The textures take up to 8 MB. The sounds add the fo
 
 At 10 Mbit/s, 13 MB takes ten seconds and 16 MB takes 13. To save bandwidth, set `newer_sounds = false` in [settings](#settings). Players keep the textures.
 
-Your server downloads that much once per version and serves the packs itself. It keeps a file of 2 to 23 MB per version in
-`plugins/refract/files/textures/sounds`, about 360 MB for all versions. Calcite keeps an extra copy of each while running.
+Your server downloads that much once per version and serves the packs itself. It keeps a file of 2 to 24 MB per version in
+`plugins/refract/files/textures/sounds`, about 400 MB for all versions. Calcite keeps an extra copy of each while running.
 After an update that changes the sounds, the server rebuilds these files at startup without waiting for players.
 
 - **Your own footsteps and blocks.** Your game still plays the older sounds when you walk, dig, break or place blocks.
   You hear the new sounds when other players walk, build or break blocks.
-- **Music discs.** From 1.21.6 on, the pack includes every newer sound. On earlier versions some newer discs play older tracks.
-  On 1.18.2 and older, all newer discs do. Including those tracks would add up to 19 MB.
+- **Music discs on 1.20.3 to 1.21.5.** Two to six newer discs play older tracks until your next visit.
+  Half a minute after you join, your game downloads them while you play, 4 to 11 MB, once. You see a small message in the corner.
+  The server sends them to one player at a time, and not while someone else is joining. To remember who has them,
+  it keeps an empty file per player, named by UUID, in `plugins/refract/discs`. If you delete that folder, those games download the discs again.
+- **Music discs on 1.20.2 and older.** Some newer discs play older tracks. On 1.18.2 and older, all newer discs do.
+  Including those tracks would add up to 19 MB, and these games cannot download them while you play.
 - **[Minecraft 1.8](#newer-textures-on-18).** The pack you enable in chat includes sounds. The file you install yourself does not.
 - **[Your own pack](#a-resource-pack-of-your-own) or another plugin's pack.** On 1.20.2 and older the server combines it with Refract's pack.
   The sounds fit in all versions if your pack is up to 13 MB, in 7 of the 18 downloads at 25 MB, and in none at 42 MB or more.
@@ -273,7 +277,8 @@ These games can load only one server pack at a time. Players answer one prompt a
 Your server combines both packs into one file and serves it on the game port.
 
 1. The first player on each version gets your pack alone while Refract builds the combined file.
-   After a few seconds their game loads it while they play. The server keeps it in `plugins/refract/files/textures/joined` across restarts.
+   On 1.14 to 1.20.2 their game loads it a few seconds later, while they play. On 1.13.2 and older they get it the next time they join,
+   because those games can freeze when they change packs in the world. The server keeps it in `plugins/refract/files/textures/joined` across restarts.
 2. About half a minute later Refract builds a second file with [newer sounds](#newer-sounds).
    Anyone who got the first file downloads this one on their next visit, including your pack again.
 3. If that download fails, the game gets another chance to download the first file, then your pack alone.
@@ -397,6 +402,11 @@ fault-limit = 0
 Normally, five such faults in a minute disable Refract for everyone until the next restart.
 With `fault-limit = 0` the affected player still disconnects, but Calcite keeps Refract running for everyone else.
 
+### A join stands still on Linux
+
+On Linux with 1.13 to 1.13.2, a join can stand still on an empty dirt screen until you move the mouse.
+This is a fault in the game and also happens on Mojang's own server.
+
 ## Settings
 
 On first start Refract writes the defaults to `plugins/refract/config.toml`. You can leave them as they are.
@@ -408,9 +418,10 @@ If you misspell a key or use the wrong type of value, Refract warns you at start
 | Key | Default | What it does |
 |---|---|---|
 | `newer_textures` | `true` | Offers older games the [resource pack](#newer-textures) for newer blocks and items. |
-| `newer_sounds` | `true` | Adds [newer sounds](#newer-sounds) to the pack. Each player downloads up to 16 MB extra once. Requires `newer_textures`. |
+| `newer_sounds` | `true` | Adds [newer sounds](#newer-sounds) to the pack. Each player downloads up to 16 MB extra once, and up to 11 MB of music discs while they play on 1.20.3 to 1.21.5. Requires `newer_textures`. |
 | `newer_textures_displays` | `1024` | Limits block displays per player on 1.19.4 to 26.3. Choose 0 to 1024. Games on 1.9 to 1.19.3 use half as many armor stands, and 1.8 uses a quarter. At 0 these blocks look like older ones. This can [save up to 0.1 ms per tick per player](#newer-textures) on 1.9 to 1.12.2. |
 | `newer_mobs` | `32` | Limits [new mob models](#newer-mobs) per player on 1.19.4 to 26.3. Choose 0 to 256. Games on 1.9 to 1.19.3 get half as many. Beyond the limit, or for all of them at 0, players see similar older mobs. |
+| `smooth_displays` | `64` | Limits how many nearby displays may slide, turn or grow smoothly at once per player on 1.9 to 1.19.3. Displays are the blocks, items and text that plugins and commands put up. Choose 0 to 128. Beyond the limit they jump to where they end up. At 0 all of them do, as in earlier releases. For a player who sees 64 on the move, a tick takes 0.05 to 0.55 ms longer. It costs nothing while they stand still. |
 | `newer_textures_1_8` | `false` | Offers the pack to everyone on 1.8 at login. **[Check the folder first](#newer-textures-on-18).** Accepting the pack without it crashes Minecraft 1.8.7 to 1.8.9. |
 | `newer_textures_1_8_message` | `true` | When `newer_textures_1_8` is `false`, sends players on 1.8 a chat message so they can [turn on the pack](#newer-textures-on-18). |
 | `newer_textures_joined_mb` | `25` | Maximum size in MB of [your pack](#a-resource-pack-of-your-own) for combining with Refract's on 1.20.2 and older. Choose 0 to 50. Set 0 to disable combining. |
@@ -514,6 +525,7 @@ to `trusted-plugins` in `calcite.properties`. Granting permissions in `plugins/c
 |---|---|
 | `raw_packets` | Translates traffic, including login. Refract cannot translate anything without it. |
 | `net_http` and `files` | Fetch [textures](#newer-textures) from Mojang once, read your pack and store the files in `plugins/refract/files`. Without these permissions, players see older blocks and items. |
+| `data_folder` | Remembers in `plugins/refract/discs` whose game has the [largest music discs](#newer-sounds). Without permission those discs play older tracks. |
 | `net_http` alone | Looks up mannequin skins for players on versions before 1.21.9. Newer games do this themselves. If you supply only a player name or UUID, the server sends only that value to Mojang, at most once every ten minutes for that lookup. Without permission the mannequin looks like Alex to those players. |
 | `persistence` | Keeps skins and tracks stalled downloads so Refract can retry them. Both last until the server stops. Refract also saves one word with the world for each 1.8 player's [pack choice](#newer-textures-on-18). |
 

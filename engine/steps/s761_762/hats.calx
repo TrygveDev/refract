@@ -1,0 +1,185 @@
+/// An item or a block that rides a mob or a player, for a client before 1.19.4: a plugin's hat, or a picture over somebody's head.
+///
+/// The display's own stand is where an older client has a rider, which is lower than 1.19.4 has it (`captions.rise`), and nobody can tell it another place. What it wears would be 1.7 blocks above that. So
+/// something else shows the thing, on a pile of clouds and fangs as the lines of a text are (`captions`): a stand that wears it, a thrown item or a dropped one, whichever comes nearest to how it is to look.
+/// A small stand has its head lowest, 0.9 above its feet. A thing that is to be lower than that on who carries it is a dropped one, which spins, or a thrown one if it is flat.
+///
+/// What rides is always in the middle of its mount. So a thing beside somebody or behind them is on them.
+module steps.s761_762.hats
+
+import step.{Ctx}
+import steps.s761_762.captions.{CLOUD_LIFTS, CLOUD_TYPE, FANGS, FANGS_LIFT, FANGS_TYPE, MOST_CLOUDS, MOST_FANGS, comes, rise, uncaptioned, uuid}
+import steps.s761_762.display.{Form, Hat, Kind, NORTH, Rung, Shown, Stance}
+import steps.s761_762.outlines.{colored}
+import steps.s761_762.stands.{cloud, contents, destroy, line, posture, ride, shines, stand, turned, wear}
+import steps.s761_762.store.{Store}
+import wire.{Uuid}
+
+/// A dropped item and a snowball in 1.19.4's registry.
+pub const ITEM: i32 = 54
+pub const SNOWBALL: i32 = 92
+
+/// How many blocks off its place a thing may be before another way to show it is better: a stand of the wrong size, a picture that faces the player though it shouldn't, and a small thing that spins.
+/// A picture shows its front to those behind it too.
+const OTHER_SIZE: f64 = 0.25
+const FACES: f64 = 0.6
+const SPINS: f64 = 0.8
+/// How much better another place has to be for a thing to go there. A picture that floats up and down a little would come anew each time.
+const STAYS: f64 = 0.25
+/// How much a thing below counts for that, so that of two places as near as each other the one with less below it is taken.
+const A_THING: f64 = 0.002
+
+// How far off its place a thing is whose feet are to be `high` above the display's own stand.
+fn off_by(rung: Rung, high: f64) -> f64 { return (high - f64(rung.fangs) * FANGS_LIFT - f64(rung.clouds) * CLOUD_LIFTS).abs() + f64(rung.clouds + rung.fangs) * A_THING }
+
+// Where what is to have its feet `high` above the display's own stand is nearest to that, and how far off it is.
+fn nearest(high: f64, fangs: bool) -> (Rung, f64) {
+    var best = Rung {}
+    var least = f64.INFINITY
+    for bites in 0..(if fangs { MOST_FANGS + 1 } else { 1 }) {
+        let left = high - f64(bites) * FANGS_LIFT
+        let clouds = i32.wrap(i64.saturate(((left / CLOUD_LIFTS).max(0.0).min(f64(MOST_CLOUDS)) + 0.5).floor()))
+        let rung = Rung { clouds: clouds, fangs: bites }
+        let off = off_by(rung, high)
+        if off < least {
+            least = off
+            best = rung
+        }
+    }
+    return (best, least)
+}
+
+/// How `shown` is shown on something that has its riders `higher` in the newest game than for the client, and where. It stays as it is if that is about as good.
+fn looks_best(shown: Shown, higher: f64, fangs: bool) -> (Form, Rung) {
+    let free = shown.form()
+    if free == Form.Nothing { return (free, Rung {}) }
+    var ways: List<(Form, f64)> = [(free, 0.0)]
+    if free == Form.Worn(false) { ways.push((Form.Worn(true), OTHER_SIZE)) }
+    if free != Form.Thrown and shown.may_be_thrown() { ways.push((Form.Thrown, FACES)) }
+    if free != Form.Dropped { ways.push((Form.Dropped, SPINS)) }
+    var out = (free, Rung {})
+    var least = f64.INFINITY
+    for (form, bad) in ways {
+        let high = shown.feet(form) + higher
+        let (rung, off) = nearest(high, fangs)
+        if off + bad < least {
+            least = off + bad
+            out = (form, rung)
+        }
+        if let had = shown.hat {
+            if had.form == form and off_by(had.rung, high) + bad - STAYS < least {
+                least = off_by(had.rung, high) + bad - STAYS
+                out = (form, had.rung)
+            }
+        }
+    }
+    return out
+}
+
+/// Brings what the client has of `shown`, which rides something that isn't a display at rest, in line with that. `changed`: its item may be another one.
+pub fn hat(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool) ! Error {
+    let (form, rung) = looks_best(shown, rise(ctx.store.displays, ctx.words.client, ctx.store.displays.root(shown)), ctx.words.client >= FANGS)
+    // Who rides a mob looks where that does, give or take (`RenderLivingBase.doRender`, 1.12.2 jar), and the display's own stand is one. A cloud and fangs aren't.
+    if rung == (Rung {}) { shown.is_held() }
+    let burns = shown.bright and form.is_worn()
+    var stance = if let had = shown.hat { had.stance } else { Stance {} }
+    if let Form.Worn(small) = form { stance = shown.to_stand(stance, small, ctx.now()) }
+    if let had = shown.hat {
+        // A stand becomes a small one where it is.
+        if had.rung == rung and (had.form == form or (had.form.is_worn() and form.is_worn())) {
+            if had.stance.small != stance.small or had.stance.head != stance.head { posture(mut ctx, had.id, stance) }
+            if had.stance.faces != stance.faces { turned(mut ctx, had.id, stance.faces) }
+            let whose = above(shown)
+            colored(mut ctx, mut shown, whose)
+            if form.is_worn() and (had.burns != burns or had.glows != shown.glows) { shines(mut ctx, had.id, burns, shown.glows) }
+            if changed { if form.is_worn() { wear(mut ctx, had.id, shown.stack) } else { contents(mut ctx, had.id, shown.stack, shown.glows) } }
+            shown.hat = some(Hat { id: had.id, form: form, rung: rung, stance: stance, burns: burns, glows: shown.glows })
+            return
+        }
+    }
+    unhat(mut ctx, mut shown)
+    if form == Form.Nothing { return }
+    // A new stand looks north.
+    if let Form.Worn(small) = form { stance = shown.to_stand(Stance {}, small, ctx.now()) }
+    var below: i32? = none
+    for i in 0..rung.clouds + rung.fangs + 1 {
+        var id = 0
+        if i < rung.clouds {
+            id = try comes(mut ctx, mut shown, CLOUD_TYPE)
+            cloud(mut ctx, id, "")
+        } else if i < rung.clouds + rung.fangs {
+            id = try comes(mut ctx, mut shown, FANGS_TYPE)
+        } else if form.is_worn() {
+            id = ctx.store.displays.hat_id()
+            try stand(mut ctx, id, uuid(shown, shown.pile.len()), shown.at)
+            shown.pile.push(id)
+            line(mut ctx, id, "", true, burns, shown.glows)
+            posture(mut ctx, id, stance)
+            if stance.faces != NORTH { turned(mut ctx, id, stance.faces) }
+            wear(mut ctx, id, shown.stack)
+        } else {
+            id = try comes(mut ctx, mut shown, if form == Form.Thrown { SNOWBALL } else { ITEM })
+            contents(mut ctx, id, shown.stack, shown.glows)
+        }
+        if let it = below { ride(mut ctx, it, [id]) } else { shown.perched = [id] }
+        below = some(id)
+    }
+    let whose = above(shown)
+    colored(mut ctx, mut shown, whose)
+    if let id = below { shown.hat = some(Hat { id: id, form: form, rung: rung, stance: stance, burns: burns, glows: shown.glows }) }
+}
+
+// The UUID of what is on top of the pile, which came as the last.
+fn above(shown: Shown) -> Uuid { return uuid(shown, shown.pile.len() - 1usize) }
+
+/// Takes away what `hat` put there, if anything.
+pub fn unhat(ctx: mut Ctx<Store>, shown: mut Shown) {
+    if shown.hat == none { return }
+    destroy(mut ctx, uncaptioned(mut shown))
+}
+
+@test
+fn a_thing_is_as_near_its_place_as_clouds_and_fangs_allow() {
+    for fangs in [true, false] {
+        for step in 0..100 {
+            let high = f64(step) * 0.05
+            let (rung, off) = nearest(high, fangs)
+            assert(off < (if not fangs or high < 1.2 { 0.24 } else { 0.12 }) and (fangs or rung.fangs == 0), "{fangs}, {high}: {off}")
+        }
+        // Nothing is lower than on the display's own stand, or higher than the highest pile.
+        assert(nearest(-0.5, fangs) == (Rung {}, 0.5) and nearest(99.0, fangs).0.clouds == MOST_CLOUDS)
+    }
+}
+
+@test
+fn a_hat_that_floats_a_little_stays_on_what_it_is_on() {
+    var thing = Shown { kind: Kind.Item, uuid: Uuid { most: 0, least: 0 }, at: (0.5, 64.0, 0.5), yaw: 0, pitch: 0, vehicle: some(7), stack: [1], worn: 'b', translation: (0.0, 1.5, 0.0) }
+    let (form, rung) = looks_best(thing, 0.45, true)
+    thing.hat = some(Hat { id: 9, form: form, rung: rung, stance: Stance {}, burns: false, glows: false })
+    for up in [1.4, 1.6, 1.35, 1.65] {
+        thing.translation = (0.0, up, 0.0)
+        assert(looks_best(thing, 0.45, true) == (form, rung), "{up}")
+    }
+    thing.translation = (0.0, 2.5, 0.0)
+    assert(looks_best(thing, 0.45, true) != (form, rung))
+}
+
+@test
+fn a_hat_holds_still_wherever_a_stand_can_bring_it() {
+    // An item that is a block, and one that is flat, by how high above a player's head the middle is to be. Nothing on a head is lower than a small stand's.
+    for (client, sort, up, wanted) in [
+        (761, 'b', 1.5, Form.Worn(false)), (761, 'b', 0.3, Form.Worn(true)), (761, 'b', 0.0, Form.Worn(true)), (761, 'b', -0.6, Form.Dropped),
+        (107, 'b', 0.3, Form.Worn(true)), (340, 'u', 1.5, Form.Worn(false)), (340, 'u', 0.5, Form.Worn(true)), (340, 'u', 0.0, Form.Dropped),
+        (498, 'u', 1.5, Form.Worn(false)), (498, 'u', 0.0, Form.Thrown), (498, 'f', 0.5, Form.Thrown), (404, 'f', 0.5, Form.Dropped),
+    ] {
+        var thing = Shown { kind: Kind.Item, uuid: Uuid { most: 0, least: 0 }, at: (0.5, 64.0, 0.5), yaw: 0, pitch: 0, vehicle: some(7), client: client, stack: [1], worn: sort, translation: (0.0, up, 0.0) }
+        let (form, rung) = looks_best(thing, 0.45, client >= FANGS)
+        assert(form == wanted, "{client} {sort} {up}: {rung.clouds} {rung.fangs}")
+        // One that faces the player is a picture from 1.14 on, and its height is right.
+        thing.billboard = 3
+        if sort != 'b' and client >= 477 {
+            let (faces, where) = looks_best(thing, 0.45, true)
+            assert(faces == Form.Thrown and (f64(where.clouds) * CLOUD_LIFTS + f64(where.fangs) * FANGS_LIFT - thing.feet(faces) - 0.45).abs() < (if up < 0.0 { 0.3 } else { 0.24 }), "{up}")
+        }
+    }
+}

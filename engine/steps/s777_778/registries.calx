@@ -142,7 +142,7 @@ impl Handler<Store> for RegistryData {
 fn with_recordings(ctx: mut Ctx<Store>, n: usize) -> List<(String, Tag)> ! Error {
     var out = List<(String, Tag)>()
     ctx.store.recorded.clear()
-    let newer = newer_for(ctx.words.client) else return out
+    let newer = newer_for(ctx.words.client, discs: true) else return out
     let here = ctx.r.mark()
     for i in 0usize..n {
         _ = try ctx.r.string(MAX_STRING)
@@ -155,7 +155,7 @@ fn with_recordings(ctx: mut Ctx<Store>, n: usize) -> List<(String, Tag)> ! Error
         whole.insert(String("sound_id"), Tag.String(theirs))
         var song = says.copy()
         song.insert(String("sound_event"), Tag.Compound(whole))
-        ctx.store.recorded.insert(i32.wrap(i), i32.wrap(n + out.len()))
+        ctx.store.recorded.insert(i32.wrap(i), (i32.wrap(n + out.len()), newer.is_disc(name)))
         out.push(("refract:song_{i}", Tag.Compound(song)))
     }
     ctx.r.seek(here)

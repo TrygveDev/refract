@@ -11,13 +11,13 @@ const LETTERS = 0.15
 const SPACING = 0.25
 const NEAR = 0.05
 /** How much what rides on each of them is lifted, how far the middle of a cloud's name is above its feet, and how much higher a rider of a cow is now than it was. */
-const LIFTS = { areaeffectcloud: 0.375, evocationfangs: 0.6, evokerfangs: 0.6 }
+export const LIFTS = { areaeffectcloud: 0.375, evocationfangs: 0.6, evokerfangs: 0.6 }
 /** The numbers those games spawn them by that this program has no name for. */
 const THINGS = { 3: 'areaeffectcloud', 79: 'evokerfangs' }
 const CLOUD_NAME = 0.9
 /** The radius with which a cloud's name is seen as far as any. Without one it is gone from eleven blocks on. */
 const SEEN = 0.625
-const HIGHER = 0.32
+export const HIGHER = 0.32
 /** How far a line over somebody may be off. 1.9 and 1.10 have no fangs, and room for a line in every three eighths of a block. */
 const offBy = protocol => protocol < 315 ? 0.26 : 0.14
 
@@ -32,6 +32,21 @@ export function words (name) {
   const value = v => v && typeof v === 'object' && 'type' in v && 'value' in v ? value(v.value) : v
   const m = value(name)
   return typeof m === 'object' ? (value(m.text ?? m['']) ?? '') + (value(m.extra) ?? []).map(e => words(value(e))).join('') : String(m)
+}
+
+/** Whether a name says `line` in the middle of spaces, which make each line as wide as the widest. The ends are alike but for one that is left over. */
+const amid = (name, line) => name.trim() === line && Math.abs(name.indexOf(line) - (name.length - name.indexOf(line) - line.length)) <= 1
+
+/** What rides on what for the client, told from what it has `heard`: the mount of each rider, what the client takes entity `id` for that a thing may be on, and how far those below `id` lift it. */
+export function piles (client, heard, protocol) {
+  const on = new Map()
+  for (const { data } of heard.since(0, /^set_passengers$/)) {
+    for (const [id, below] of on) if (below === data.entityId) on.delete(id)
+    for (const id of data.passengers) on.set(id, data.entityId)
+  }
+  const under = id => protocol < 477 ? THINGS[heard.since(0, /^spawn_entity$/).findLast(p => p.data.entityId === id)?.data.type] : typeOf(client, id)
+  const lift = id => { let up = 0; for (let it = on.get(id); it !== undefined; it = on.get(it)) up += LIFTS[under(it)] ?? 0; return up }
+  return { on, under, lift }
 }
 
 export default {
@@ -51,7 +66,7 @@ export default {
     const expect = async (what, lines, bottom) => {
       const right = () => {
         const now = shown()
-        return now.length === lines.length && now.every((l, i) => l.text === lines[i] && l.always && l.hidden &&
+        return now.length === lines.length && now.every((l, i) => amid(l.text, lines[i]) && l.always && l.hidden &&
           (bottom === null || Math.abs(l.at - (bottom + LETTERS + (lines.length - 1 - i) * SPACING)) < NEAR))
       }
       if (!await ctx.until(right, 1500)) {
@@ -59,28 +74,20 @@ export default {
           ctx.packets(/entity|passengers/))
       }
     }
-    /** What the client takes entity `id` for that a line may be on. */
-    const under = id => protocol < 477 ? THINGS[heard.since(0, /^spawn_entity$/).findLast(p => p.data.entityId === id)?.data.type] : typeOf(client, id)
     /** The lines over who carries the text, from the top, with how high the middle of each is above where an older client has a rider. */
     const piled = () => {
-      const on = new Map()
-      for (const { data } of heard.since(0, /^set_passengers$/)) {
-        for (const [id, below] of on) if (below === data.entityId) on.delete(id)
-        for (const id of data.passengers) on.set(id, data.entityId)
-      }
+      const { on, under, lift } = piles(client, heard, protocol)
       return Object.values(client.bot.entities).flatMap(e => {
         const { name, always } = nameOf(client, e.id)
         if (!name || !always || !words(name) || !on.has(e.id)) return []
         const cloud = under(e.id) in LIFTS
-        let at = cloud ? CLOUD_NAME : NAME
-        for (let id = on.get(e.id); id !== undefined; id = on.get(id)) at += LIFTS[under(id)] ?? 0
-        return [{ text: words(name), at, seen: !cloud || Object.values(e.metadata).includes(SEEN) }]
+        return [{ text: words(name), at: lift(e.id) + (cloud ? CLOUD_NAME : NAME), seen: !cloud || Object.values(e.metadata).includes(SEEN) }]
       }).sort((a, b) => b.at - a.at)
     }
     const over = async (what, lines) => {
       const right = () => {
         const now = piled()
-        return now.length === lines.length && now.every((l, i) => l.text === lines[i] && l.seen &&
+        return now.length === lines.length && now.every((l, i) => amid(l.text, lines[i]) && l.seen &&
           Math.abs(l.at - (0.3 + HIGHER + LETTERS + (lines.length - 1 - i) * SPACING)) < offBy(protocol))
       }
       if (!await ctx.until(right, 1500)) ctx.problem(`${what}: the client shows ${JSON.stringify(piled())} over the cow, and should show ${JSON.stringify(lines)}`, ctx.packets(/entity|passengers/))
@@ -128,7 +135,7 @@ export default {
       await server.order(`kill ${mine}`)
       await server.order('kill @e[tag=seat]')
       await expect('removed', [], null)
-      const left = () => Object.values(client.bot.entities).filter(e => under(e.id) in LIFTS)
+      const left = () => Object.values(client.bot.entities).filter(e => piles(client, heard, protocol).under(e.id) in LIFTS)
       if (!await ctx.until(() => left().length === 0, 1500)) ctx.problem(`removed: the client still has ${left().map(e => e.name).join(', ')}`, ctx.packets(/entity|passengers/))
     } finally {
       heard.stop()

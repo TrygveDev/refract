@@ -3,7 +3,8 @@
 module steps.s761_762.stands
 
 import step.{Ctx}
-import steps.s761_762.display.{NORTH, Vec3}
+import steps.s761_762.display.{NORTH, Stance, pose}
+import steps.s761_762.slides.{Vec3}
 import steps.s761_762.store.{Store}
 import types.v120
 import wire.{MAX_STRING, Uuid, Writer}
@@ -79,6 +80,41 @@ pub fn teleported(ctx: mut Ctx<Store>, entity: i32, at: Vec3, yaw: u8 = NORTH, p
     ctx.to_client("entity_teleport", w)
 }
 
+// How far a move is along one axis for a client that counts in 4096ths of a block, or none if a move can't say that.
+fn steps(from: f64, to: f64) -> i16? {
+    let by = i64.saturate((to * 4096.0).floor()) - i64.saturate((from * 4096.0).floor())
+    return if by >= -32768 and by <= 32767 { some(i16.wrap(by)) } else { none }
+}
+
+/// Stand `entity` goes on from `from` to `at`, which takes it three ticks. One that is turning has to be told the turn as well (`faces`), or stops with it. Unlike a teleport, 1.9 to 1.12.2 take the
+/// smallest step of this kind.
+pub fn goes_on(ctx: mut Ctx<Store>, entity: i32, from: Vec3, at: Vec3, faces: u8?) {
+    let (dx, dy, dz) = (steps(from.0, at.0), steps(from.1, at.1), steps(from.2, at.2))
+    if dx == none or dy == none or dz == none {
+        teleported(mut ctx, entity, at, faces ?? NORTH)
+        return
+    }
+    var w = Writer.new()
+    w.varint(entity)
+    for by in [dx, dy, dz] { w.i16(by ?? 0) }
+    if let yaw = faces {
+        w.angle(yaw)
+        w.angle(0)
+    }
+    w.bool(false)
+    ctx.to_client(if faces == none { "rel_entity_move" } else { "entity_move_look" }, w)
+}
+
+/// What rides something is only turned, which takes it three ticks.
+pub fn turned(ctx: mut Ctx<Store>, entity: i32, faces: u8) {
+    var w = Writer.new()
+    w.varint(entity)
+    w.angle(faces)
+    w.angle(0)
+    w.bool(false)
+    ctx.to_client("entity_look", w)
+}
+
 /// A stand turns with its head, which is where who sees the world from it looks. 1.9 to 1.12.2 take no turn from a teleport to
 /// where the stand is already (`NetHandlerPlayClient.handleEntityTeleport`).
 pub fn looks(ctx: mut Ctx<Store>, entity: i32, yaw: u8, pitch: u8) {
@@ -132,13 +168,13 @@ pub fn wear(ctx: mut Ctx<Store>, entity: i32, stack: List<u8>) {
     ctx.to_client("entity_equipment", w)
 }
 
-pub fn posture(ctx: mut Ctx<Store>, entity: i32, small: bool, pose: Vec3) {
-    let (x, y, z) = pose
+pub fn posture(ctx: mut Ctx<Store>, entity: i32, how: Stance) {
+    let (x, y, z) = pose(how.head)
     var w = Writer.new()
     w.varint(entity)
     w.u8(STAND_FLAGS)
     w.varint(v120.S_BYTE)
-    w.u8(if small { MARKER | SMALL } else { MARKER })
+    w.u8(if how.small { MARKER | SMALL } else { MARKER })
     w.u8(HEAD_POSE)
     w.varint(v120.S_ROTATIONS)
     w.f32(f32.nearest(x))
@@ -175,25 +211,28 @@ pub fn cloud(ctx: mut Ctx<Store>, id: i32, words: String) {
     ctx.to_client("entity_metadata", w)
 }
 
-/// Whether a stand burns, which is as bright as can be. What has no size has no flames.
-pub fn shines(ctx: mut Ctx<Store>, entity: i32, burns: bool) {
+/// How a stand nobody sees is seen all the same: one that burns is as bright as can be, and what has no size has no flames. One that glows has an outline around what it wears.
+fn unseen(burns: bool, glows: bool) -> u8 { return INVISIBLE | (if burns { BURNS } else { 0u8 }) | (if glows { GLOWING } else { 0u8 }) }
+
+/// Whether a stand burns and whether it glows.
+pub fn shines(ctx: mut Ctx<Store>, entity: i32, burns: bool, glows: bool = false) {
     var w = Writer.new()
     w.varint(entity)
     w.u8(FLAGS)
     w.varint(v120.S_BYTE)
-    w.u8(if burns { INVISIBLE | BURNS } else { INVISIBLE })
+    w.u8(unseen(burns, glows))
     w.u8(v120.END)
     ctx.to_client("entity_metadata", w)
 }
 
 /// A stand's name, and what makes it one to show things with if the client doesn't know yet (`fresh`).
-pub fn line(ctx: mut Ctx<Store>, entity: i32, words: String, fresh: bool, burns: bool = false) {
+pub fn line(ctx: mut Ctx<Store>, entity: i32, words: String, fresh: bool, burns: bool = false, glows: bool = false) {
     var w = Writer.new()
     w.varint(entity)
     if fresh {
         w.u8(FLAGS)
         w.varint(v120.S_BYTE)
-        w.u8(if burns { INVISIBLE | BURNS } else { INVISIBLE })
+        w.u8(unseen(burns, glows))
         w.u8(STAND_FLAGS)
         w.varint(v120.S_BYTE)
         w.u8(MARKER)

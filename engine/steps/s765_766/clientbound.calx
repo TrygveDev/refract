@@ -464,12 +464,16 @@ fn go_on(ctx: mut Ctx<Store>, last: bool) {
     if ctx.store.spawners.asks(now, last) { ctx.come_back() }
 }
 
-/// `custom_payload`: the host has come back (`Ctx.come_back`), which ends here.
+/// `custom_payload`: the host has come back (`Ctx.come_back`), which ends here unless step s761_762 may have something due too.
 pub struct Payload {}
 
 impl Handler<Store> for Payload {
     fn run(ctx: mut Ctx<Store>) ! Error {
         if (try ctx.r.string(MAX_STRING)) != WAKE {
+            ctx.pass()
+            return
+        }
+        if ctx.words.client < DISPLAYS {
             ctx.pass()
             return
         }

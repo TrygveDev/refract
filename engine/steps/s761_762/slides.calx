@@ -1,0 +1,142 @@
+/// A display on its way: 1.19.4 and newer let one slide, turn, grow and fade over some ticks, and carry it to a new place in as many as the server says.
+///
+/// `Display.tick` of the 26.4.1 jar: what it is to be next begins from how it looks right then. When it began and how long it takes are entries of their own, which hold until the
+/// server says others. One that just came begins as it is to be. 1.20.2 added how long a display takes to a new place. Until then it was there at once.
+///
+/// An older client has a stand, which goes to a new place and turns to a new side in three ticks by itself, evenly (`LivingEntity.lerpTo`, 1.9.4 to 1.19.3). So it is told every other tick
+/// where it is to be three ticks later: it is on the way all the time, also when the next word comes a tick late. Its head doesn't do that, and jumps to each turn it is told. So what turns about
+/// the vertical, as things on show mostly do, turns with the stand, and anything else a step in every tick.
+module steps.s761_762.slides
+
+import std.math
+
+pub type Vec3 = (f64, f64, f64)
+/// x, y, z and w.
+pub type Quat = (f64, f64, f64, f64)
+
+/// In how many ticks a stand gets to where it is told to go, and how often it is told.
+pub const AHEAD: i64 = 3
+pub const EVERY: i64 = 2
+
+/// How long a display takes to a new place, for clients up to 1.19.3: its entry in the data that step s763_764 sends on. 1.20.1 has none.
+pub const GLIDES: u8 = 64
+
+/// How a display looks by its data.
+pub struct Look {
+    pub translation: Vec3
+    pub scale: Vec3
+    pub left: Quat
+    pub right: Quat
+    pub opacity: u8
+}
+
+/// Where a display is and how it is turned.
+pub struct Spot {
+    pub at: Vec3
+    pub yaw: u8
+    pub pitch: u8
+}
+
+/// From one look to another.
+pub struct Slide {
+    pub from: Look
+    pub to: Look
+    pub starts: i64
+    pub takes: i32
+}
+
+/// From one place to another.
+pub struct Glide {
+    pub from: Spot
+    pub to: Spot
+    pub starts: i64
+    pub takes: i32
+}
+
+// How far it has got at tick `now`, from 0 to `most`.
+fn part(starts: i64, takes: i32, now: f64, most: f64) -> f64 { return ((now - f64.nearest(starts)) / f64(takes)).max(0.0).min(most) }
+
+// A stand gets slower on its last ticks. So it is told a goal beyond the end, and of the end at the end, and one turn goes on in the next one evenly.
+// What takes no longer than the stand itself does goes to where it is to be.
+fn beyond(takes: i32) -> f64 { return if i64(takes) > AHEAD { 1.0 + f64.nearest(AHEAD) / f64(takes) } else { 1.0 } }
+
+fn between(a: f64, b: f64, p: f64) -> f64 { return a + (b - a) * p }
+
+fn along(a: Vec3, b: Vec3, p: f64) -> Vec3 { return (between(a.0, b.0, p), between(a.1, b.1, p), between(a.2, b.2, p)) }
+
+// The shorter way from one turn to another, as `Quaternionf.slerp` goes.
+fn over(a: Quat, b: Quat, p: f64) -> Quat {
+    let dot = a.0 * b.0 + a.1 * b.1 + a.2 * b.2 + a.3 * b.3
+    let side = if dot < 0.0 { -1.0 } else { 1.0 }
+    let angle = math.acos((dot * side).min(1.0))
+    let sine = math.sin(angle)
+    let (of_a, of_b) = if sine < 0.000001 { (1.0 - p, side * p) } else { (math.sin((1.0 - p) * angle) / sine, side * math.sin(p * angle) / sine) }
+    return (a.0 * of_a + b.0 * of_b, a.1 * of_a + b.1 * of_b, a.2 * of_a + b.2 * of_b, a.3 * of_a + b.3 * of_b)
+}
+
+// The shorter way from one angle to another.
+fn round(a: u8, b: u8, p: f64) -> u8 {
+    let way = (i32(b) - i32(a) + 384) % 256 - 128
+    return u8.wrap(i32.wrap(i64.saturate((f64(i32(a)) + f64(way) * p + 0.5).floor())))
+}
+
+impl Slide {
+    pub fn at(self, now: f64) -> Look { return self.got(part(self.starts, self.takes, now, 1.0)) }
+
+    /// Where a stand is to go that is told at tick `now`.
+    pub fn goal(self, now: i64) -> Look {
+        let p = part(self.starts, self.takes, f64.nearest(now + AHEAD), beyond(self.takes))
+        var look = self.got(p)
+        if p > 1.0 {
+            look.scale = self.to.scale
+            look.opacity = self.to.opacity
+        }
+        return look
+    }
+
+    fn got(self, p: f64) -> Look {
+        let (a, b) = (self.from, self.to)
+        return Look {
+            translation: along(a.translation, b.translation, p), scale: along(a.scale, b.scale, p), left: over(a.left, b.left, p), right: over(a.right, b.right, p),
+            // `Display.IntInterpolator`, between the numbers as they are sent, of which -1 is opaque.
+            opacity: u8.wrap(i32.wrap(i64.saturate(between(f64(i32(i8.wrap(a.opacity))), f64(i32(i8.wrap(b.opacity))), p).floor()))),
+        }
+    }
+
+    pub fn ended(self, now: i64) -> bool { return now >= self.starts + i64(self.takes) }
+}
+
+impl Glide {
+    pub fn at(self, now: f64) -> Spot { return self.got(part(self.starts, self.takes, now, 1.0)) }
+
+    /// Where a stand is to go that is told at tick `now`.
+    pub fn goal(self, now: i64) -> Spot { return self.got(part(self.starts, self.takes, f64.nearest(now + AHEAD), beyond(self.takes))) }
+
+    fn got(self, p: f64) -> Spot {
+        return Spot { at: along(self.from.at, self.to.at, p), yaw: round(self.from.yaw, self.to.yaw, p), pitch: round(self.from.pitch, self.to.pitch, p) }
+    }
+
+    pub fn ended(self, now: i64) -> bool { return now >= self.starts + i64(self.takes) }
+}
+
+@test
+fn what_slides_is_where_it_has_got_to() {
+    let still = Look { translation: (0.0, 0.0, 0.0), scale: (1.0, 1.0, 1.0), left: (0.0, 0.0, 0.0, 1.0), right: (0.0, 0.0, 0.0, 1.0), opacity: 255 }
+    var other = still
+    other.translation = (0.0, 4.0, -2.0)
+    // Half around the vertical.
+    other.left = (0.0, 1.0, 0.0, 0.0)
+    other.opacity = 9
+    let s = Slide { from: still, to: other, starts: 100, takes: 20 }
+    assert(s.at(90.0).translation == (0.0, 0.0, 0.0) and s.at(110.0).translation == (0.0, 2.0, -1.0) and s.at(500.0).translation == (0.0, 4.0, -2.0))
+    let quarter = s.at(110.0).left
+    assert((quarter.1 - 0.7071).abs() < 0.001 and (quarter.3 - 0.7071).abs() < 0.001, "{quarter}")
+    assert(s.at(110.0).opacity == 4 and not s.ended(119) and s.ended(120))
+    // What a stand is told goes on past the end, but nothing gets larger or paler than it is to be.
+    assert((s.goal(119).translation.1 - 4.4).abs() < 0.001 and s.goal(119).opacity == 9 and s.goal(119).scale == (1.0, 1.0, 1.0))
+    let short = Slide { from: still, to: other, starts: 100, takes: 2 }
+    assert(short.goal(100).translation == (0.0, 4.0, -2.0))
+    // 350 degrees are ten back.
+    let g = Glide { from: Spot { at: (0.0, 0.0, 0.0), yaw: 4, pitch: 0 }, to: Spot { at: (8.0, 0.0, 0.0), yaw: 252, pitch: 64 }, starts: 0, takes: 8 }
+    assert(g.at(4.0).yaw == 0 and g.at(6.0).yaw == 254 and g.at(4.0).pitch == 32 and g.at(1.0).at == (1.0, 0.0, 0.0))
+}

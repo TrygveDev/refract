@@ -7,6 +7,7 @@ import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { slotFor, taskFrom } from '../lib/ports.js'
 import { runFetching } from '../lib/texture-fetch.js'
 import { runAsked } from '../lib/textures-asked.js'
+import { runDiscs } from '../lib/textures-discs.js'
 import { runEnded } from '../lib/textures-ended.js'
 import { runSounds, runSoundsWithOwn } from '../lib/textures-sounds.js'
 import { runEarly, runFirstStart, runFresh, runRestarts, runSlowAnswer, runStandstill, runTextures, runUpdate } from '../lib/textures.js'
@@ -33,7 +34,7 @@ keeps, and with 1.8 bots that are asked in the chat. One server runs at a time.
   --standstill <a,b>  also join with games that stand still for 10 and 25 seconds to load the pack they are offered,
                      as those up to 1.12.2 can on a slow computer, and with one that is never heard of again,
                      which the server must let go. All at once, a minute and a half after the packs are made (default "none")
-  --velocity         with --standstill, through a Velocity that forwards nothing, the only kind that lets these versions in.
+  --velocity         with --standstill and --discs, through a Velocity that forwards nothing, the only kind that lets these versions in.
                      It needs Java 25
   --empty <a,b>      also join a server that has just got Refract and stood empty until it paused
                      (default "none")
@@ -45,6 +46,9 @@ keeps, and with 1.8 bots that are asked in the chat. One server runs at a time.
   --sounds <a,b>     also join one that makes the packs with the newer sounds, before and after they are there, and with those up
                      to 1.20.2 one that has a resource pack of its own. It fetches the recordings from Mojang, up to 13 MB for
                      each version and server (default "none")
+  --discs <a,b>      also join one with games that fetch the largest music discs while their players go on, from 1.20.3 to 1.21.5,
+                     and come back with them (default "none")
+  --offline          with --discs, the server has no network when it is first started. On Linux, for a user who may use sudo
   --fetch <a,b>      only these fetches, or "none" (default all)
   --no-asked         leave out the message on 1.8
   --pack-plugin <path>  the --clients also join a server with this test plugin, which brings files of its own for the
@@ -71,6 +75,8 @@ run(async () => {
     tight: { type: 'string', default: 'none' },
     early: { type: 'string', default: 'none' },
     sounds: { type: 'string', default: 'none' },
+    discs: { type: 'string', default: 'none' },
+    offline: { type: 'boolean', default: false },
     fetch: { type: 'string' },
     'no-asked': { type: 'boolean' },
     'pack-plugin': { type: 'string' },
@@ -151,6 +157,11 @@ run(async () => {
       log(`the newer sounds beside a pack of the server's own: ${soundsWithOwn.ok ? 'PASS' : 'FAIL'} ${soundsWithOwn.dropped} calls dropped ${soundsWithOwn.problems.join(' | ')}`)
     }
   }
+  let discs = { ok: true, runs: [], problems: [] }
+  if (values.discs !== 'none') {
+    discs = await runDiscs({ protocols: values.discs.split(',').map(v => toProtocol(v.trim())), task: slot, plugin, calcite: values.calcite, offline: values.offline, velocity: values.velocity, logDir: path.join(logDir, 'discs'), log })
+    log(`the largest discs: ${discs.ok ? 'PASS' : 'FAIL'} ${discs.problems.join(' | ')}`)
+  }
   const fetching = values.fetch === 'none' ? { ok: true, cases: [] } : await runFetching({ task: slot, plugin, calcite: values.calcite, logDir: path.join(logDir, 'fetch'), log, only })
   const clients = []
   for (const client of values.clients.split(',').filter(c => c !== 'none')) {
@@ -166,7 +177,7 @@ run(async () => {
     log(`${c.protocol}: ${c.ok ? 'PASS' : 'FAIL'}${c.error ? ` ${c.error}` : ''}`)
     for (const r of c.runs) log(`  ${r.answer}: ${r.problems.length ? r.problems.slice(0, 6).join(' | ') : 'ok'} ${JSON.stringify(r.times)}`)
   }
-  const summary = { ok: fresh.ok && restarts.ok && updates.every(u => u.ok) && ended.every(e => e.ok) && slow.ok && still.ok && firstStarts.every(f => f.ok) && sounds.ok && soundsWithOwn.ok && fetching.ok && clients.every(c => c.ok), logDir, fresh, restarts, updates, ended, slow, still, firstStarts, sounds, soundsWithOwn, fetching, clients }
+  const summary = { ok: fresh.ok && restarts.ok && updates.every(u => u.ok) && ended.every(e => e.ok) && slow.ok && still.ok && firstStarts.every(f => f.ok) && sounds.ok && soundsWithOwn.ok && discs.ok && fetching.ok && clients.every(c => c.ok), logDir, fresh, restarts, updates, ended, slow, still, firstStarts, sounds, soundsWithOwn, discs, fetching, clients }
   writeJson(values.out, summary)
   return summary.ok ? 0 : 1
 })

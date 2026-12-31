@@ -175,14 +175,11 @@ jobs:
         run: calx doctor
 
       - name: Build native plugin with the pinned SDK
-        run: |
-          bash plugin/get-sdk.sh
-          cd plugin
-          calx build --plugin --plugin-interrupt --release --cpu x86-64-v2 refract_plugin.calx
+        run: bash plugin/library.sh library
 
       - name: It runs on every Linux that Calcite does
         if: runner.os == 'Linux'
-        run: bash .github/scripts/oldest-linux.sh plugin/*refract_plugin.so
+        run: bash .github/scripts/oldest-linux.sh library/linux-x64.so
 
       - name: Leave out what Calx hasn't used for longest
         if: github.event_name == 'push' && steps.calx.outputs.hit != 'true'

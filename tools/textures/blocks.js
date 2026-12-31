@@ -1,5 +1,5 @@
 // The blocks of one version's pack: which states they go on, and the files that give those their looks.
-import { carriers, idle } from './carriers.js'
+import { carriers, idle, takesItems } from './carriers.js'
 import { keptForClicks } from './clicks.js'
 import { stateOf } from './data.js'
 import { apartBy, colorOf, nearest } from './far.js'
@@ -11,6 +11,7 @@ import { SHADERS, UNSHADED } from './shaders.js'
 import { applies, drawer, drawings, halved, holed, locks, still, texture } from './states.js'
 import { COLORS, tintOf } from './tint.js'
 import { setAside } from './under.js'
+import { asUnseen } from './unseen.js'
 import { fromAfar, inOrder, wanted } from './wanted.js'
 
 /** The protocols that first read a form of model or blockstate that older games fail on. */
@@ -31,7 +32,7 @@ const SINCE = {
 export function chooseBlocks ({ newest, client, list, old, protocol, down, up, often, coats = false }) {
   const { spare, states } = old ? { spare: oldCarriers(client.jar, old, down), states: old } : carriers(client.jar, client.facts, list)
   // A state the mappings never give, or give as another, is no use.
-  const usable = old ? spare : spare.filter(s => down[up[s.id]] === s.id && down[up[s.to]] === s.to)
+  const usable = (old ? spare : spare.filter(s => down[up[s.id]] === s.id && down[up[s.to]] === s.to)).filter(s => !takesItems(s.facts, protocol))
   const now = look => states[down[look.states[0]]]
   const lacks = wanted(newest.jar, newest.facts, down, up, idle, protocol < SINCE.z ? halved : undefined).map(prepare)
   const unlike = block => {
@@ -46,7 +47,7 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
     if (old && !coats) settle(b)
     // Both halves of a door have to be of one kind.
     if (old && idle(b.facts.class)) b.alike = true
-    if (toldOf(b.name, protocol) || b.looks.every(l => right(b, l))) b.why = 'same'
+    if (toldOf(b.name, protocol) || asUnseen(b, now) || b.looks.every(l => right(b, l))) b.why = 'same'
     else if (!b.why && b.looks.some(l => !reads(newest.jar, l, protocol))) b.why = 'unread'
   }
   const { spare: rest, empty } = coats ? setAside(usable, states, id => up[id], protocol) : { spare: usable, empty: [] }
@@ -176,7 +177,9 @@ export function dressBlocks (files, shown) {
 // file repeats what the client says of the others, and the game goes by that first.
 export function stateFile (files, name, said) {
   const states = [...said].sort((a, b) => a[0].id - b[0].id)
-  if (states[0][0].line) return lineFile(files, name, states.map(([{ line, every }, [look]]) => ({ ...readLine(line), every, look: inBlocks(look) })))
+  // All of a block that joins what is beside it, whatever that is.
+  if (states[0][0].lines === null) return { multipart: [{ apply: inBlocks(states[0][1][0]) }] }
+  if (states[0][0].line) return lineFile(files, name, states.flatMap(([{ line, lines = [line], every }, [look]]) => lines.map(line => ({ ...readLine(line), every, look: inBlocks(look) }))))
   const variants = {}
   const multipart = []
   for (const [{ props }, parts] of states) {

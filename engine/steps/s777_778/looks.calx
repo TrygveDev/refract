@@ -46,6 +46,22 @@ pub enum Phase {
     On
 }
 
+/// How far the client is with the pack with the largest music discs.
+pub enum Songs {
+    /// Nobody has said anything of it.
+    Unsaid
+    /// It was offered along with the others, as the client should have it from a visit before.
+    Offered
+    /// The client didn't have it any more, so it gives up the others that came along, and is offered those again.
+    Gone
+    /// It has begun with those.
+    Lost
+    /// The host was told that the client would take it.
+    Wanted
+    /// It was offered by itself, and is taken back once the client has begun to fetch it.
+    Fetched
+}
+
 /// A pack the server, or another plugin, sent of its own.
 pub struct Other {
     pub id: Uuid
@@ -90,9 +106,12 @@ pub struct Look {
     pub late: bool = false
     /// Whether the pack the client was offered has the newer sounds in it (`textures.sounds`).
     pub sounds: bool = false
+    /// The pack with the largest music discs, and which one that is once it was offered.
+    pub songs: Songs = Songs.Unsaid
+    pub discs: Uuid? = none
     /// Which of Refract's packs the client couldn't fetch, each as often as that was. What failed twice isn't offered any more.
     pub failed: List<Uuid> = []
-    /// Those a client that holds several lacks because one of them couldn't be fetched, which it is offered once more, and how often that has been done.
+    /// Those a client that holds several lacks because one of them couldn't be fetched or is lost, which it is offered once more, and how often that has been done.
     pub given_up: List<Uuid> = []
     pub rounds: i32 = 0
     /// How often the host still comes back before that (`packs.PAUSE`). Up to 1.20.2 it is before the question about a pack the client couldn't

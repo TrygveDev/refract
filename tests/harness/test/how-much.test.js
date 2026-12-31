@@ -8,7 +8,7 @@ import { above } from '../../../tools/textures/mappings.js'
 import { alike, outside } from '../../../tools/blocks/boxes.mjs'
 import { known, mostMet } from '../../../tools/blocks/met.mjs'
 import { shapesOf } from '../../../tools/blocks/shapes.mjs'
-import { allItCan, formless, formsFor, goesAs, nearerOnes, outOfReach, sentAs } from '../lib/block-acts.js'
+import { allItCan, formless, formsFor, goesAs, goingAs, nearerOnes, outOfReach, sentAs } from '../lib/block-acts.js'
 import { blocksPage, everyBlock, withoutForm } from '../lib/block-acts-page.js'
 import { atMost, bots, familyRows, holds, inShort, page, sentencesFor, share, shortTable, whatDiffers, withTable, wordsFor } from '../lib/compatibility-page.js'
 import { asAnother } from '../lib/entity-looks.js'
@@ -31,7 +31,7 @@ test('every protocol is counted, and the two that nothing is translated to have 
   }
   // Of the older ones only these have all of something, with what the pack brings.
   const all = what => [...numbers].filter(([id, n]) => id < 778 && n[what].count === n[what].of).map(([id]) => id)
-  assert.deepEqual({ blocks: all('blocks'), mobs: all('mobs'), sounds: all('sounds') }, { blocks: [477, 480, 485, 490, 498, 573, 575, 578, 735, 736, 751, 753, 754, 755, 756, 757, 758, 759, 760, 761, 762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], mobs: [762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], sounds: [771, 772, 773, 774, 775, 776, 777] })
+  assert.deepEqual({ blocks: all('blocks'), mobs: all('mobs'), sounds: all('sounds') }, { blocks: [477, 480, 485, 490, 498, 573, 575, 578, 735, 736, 751, 753, 754, 755, 756, 757, 758, 759, 760, 761, 762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], mobs: [762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], sounds: [765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777] })
 })
 
 test('a mob a game has by its name counts once, though the pack shows it as it looks today', () => {
@@ -39,6 +39,16 @@ test('a mob a game has by its name counts once, though the pack shows it as it l
   const itself = Number(rowsOf(fs.readFileSync(path.join(repoRoot(), 'docs/ENTITIES.md'), 'utf8'), ['Client', 'Itself']).find(r => r.Client === '1.20.3 to 1.20.4').Itself)
   assert.ok(pack.mobs.includes('wind_charge'))
   assert.equal(numbers.get(765).mobs.count, itself + pack.mobs.length - 1 + asAnother(765).length)
+})
+
+test('a marker, which no server tells anybody of, counts once on every version', () => {
+  const { untold, packs } = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools/textures/made.json'), 'utf8'))
+  assert.deepEqual(untold, ['marker'])
+  const itself = Object.fromEntries(rowsOf(fs.readFileSync(path.join(repoRoot(), 'docs/ENTITIES.md'), 'utf8'), ['Client', 'Itself']).map(r => [r.Client, Number(r.Itself)]))
+  assert.equal(numbers.get(47).mobs.count, itself['1.8 to 1.8.9'] + 1)
+  // 1.17 is the first that has it by its name.
+  const brought = packs.find(p => p.protocols.includes(755)).mobs.length + asAnother(755).length
+  assert.ok(numbers.get(755).mobs.count <= itself[Object.keys(itself).find(row => row.startsWith('1.17'))] + brought)
 })
 
 test('1.8 is counted without the pack, and once more with it', () => {
@@ -188,13 +198,20 @@ test('how blocks act is told from the shapes of both games', () => {
   for (const gate of ['oak_fence_gate', 'poplar_fence_gate']) assert.deepEqual([47, 110, 210, 316, 340, 404].map(id => on(id, gate)), [['outline'], undefined, undefined, undefined, undefined, undefined]) // 1.9 lowers one between walls by itself
   assert.equal(on(754, 'infested_stone'), undefined) // sent as plain stone, engine/textures/alike.calx
   assert.deepEqual([47, 340, 578, 735].map(id => goesAs(id, 'iron_chain', false)), ['nether_brick_fence', 'iron_bars', 'iron_bars', 'iron_chain']) // from there too
-  assert.deepEqual([340, 578, 735].map(id => goesAs(id, 'iron_chain')), ['iron_bars', 'brown_stained_glass_pane', 'iron_chain']) // the pane is under the pack's (`ALONE` in tools/textures/under.js)
+  assert.deepEqual([340, 578, 735].map(id => goesAs(id, 'iron_chain')), ['brown_stained_glass_pane', 'brown_stained_glass_pane', 'iron_chain']) // the pane is under the pack's (`ALONE` and `lentOld` in tools/textures/under.js)
   for (const [id, found] of acts) for (const name of ['stone', 'oak_planks', 'air']) assert.ok(!found.has(name), `${name} on ${id}`)
   assert.equal(on(754, 'dragon_head'), undefined) // half a pixel off
   assert.ok(!on(754, 'light')?.includes('touch')) // it goes as air, which nobody can click
   const text = blocksPage(acts, none)
   assert.match(text, /\| 1\.8 to 1\.13\.2 \| .*`lantern`/)
   assert.doesNotMatch(text, /undefined|NaN/)
+})
+
+test('nothing goes as a cactus up to 1.17.1, whose game takes items that touch one out of sight', () => {
+  const old = [107, 340, 393, 404, 477, 498, 573, 578, 735, 754, 755, 756]
+  assert.deepEqual(old.flatMap(id => goingAs(id, 'cactus')), [])
+  assert.deepEqual([47, 340, 404, 498, 578, 754, 756].flatMap(id => goingAs(id, 'cactus', false)), [])
+  assert.ok(goingAs(757, 'cactus').includes('heavy_core')) // from 1.18 on the items stay
 })
 
 test('what can\'t act as in 26.4.1 is told from the forms the older game has', () => {
@@ -263,9 +280,11 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   left([759, 760], 41, 30, [...always, 'shelf_mushroom'])
   const crops = ['carrots', 'potatoes', 'nether_wart', 'mud']
   left([757, 758], 41, 34, [...always, 'shelf_mushroom', ...crops, 'pale_moss_block'])
-  left([755, 756], 41, 35, [...always, 'shelf_mushroom', ...crops, 'pale_moss_block'])
+  // Up to 1.17.1 no cactus is lent, so a heavy core lies over a skull, which has its very form.
+  const older = always.filter(name => name !== 'heavy_core')
+  left([755, 756], 41, 35, [...older, 'shelf_mushroom', ...crops, 'pale_moss_block'])
   // No older game has a block of the form of a shelf mushroom to spare, nor dripstone.
-  const nether = [...always.filter(name => name !== 'sulfur_spike'), ...crops, 'pale_moss_block', 'moss_carpet']
+  const nether = [...older.filter(name => name !== 'sulfur_spike'), ...crops, 'pale_moss_block', 'moss_carpet']
   left([751, 753, 754], 83, 45, nether)
   left([735, 736], 83, 54, [...nether, 'chorus_plant'])
   const vines = [...nether, 'chorus_plant', 'pale_oak_sapling', 'vine']
@@ -295,17 +314,18 @@ test('only items that no item of their game does the work of leave its count', (
   same([766, 767, 768], ['leaf_litter', 'resin_clump', 'wildflowers'], [], [])
   const flowers = ['leaf_litter', 'resin_clump', 'wildflowers']
   same([762, 763, 764, 765], flowers, ['ominous_bottle', 'straw_bed'], [])
-  // A sapling has a look to spare for all that is put down once, and a shield is held up like a brush.
-  const plants = ['cactus_flower', 'firefly_bush', 'pale_hanging_moss', 'short_dry_grass', 'tall_dry_grass']
-  const down = (ids, gone, part, missing) => same(ids, [...flowers, 'pink_petals', ...gone].sort(), ['ominous_bottle', 'straw_bed', ...part].sort(), [...plants, 'brush', ...missing].sort())
+  // A shield is held up like a brush.
+  const down = (ids, gone, part, missing) => same(ids, [...flowers, 'pink_petals', ...gone].sort(), ['ominous_bottle', 'straw_bed', ...part].sort(), ['brush', ...missing].sort())
   down([761], [], [], [])
   down([759, 760], [], [], ['shelf_mushroom'])
   down([755, 756, 757, 758], ['frogspawn', 'sculk_vein'], [], ['shelf_mushroom'])
   const seventeen = what => Object.keys(FACTS).filter(name => name === what || name.endsWith(`_${what}`))
-  const caves = ['shelf_mushroom', 'amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud', 'small_amethyst_bud', 'big_dripleaf', 'small_dripleaf', 'spore_blossom', 'hanging_roots', 'glow_berries', 'light',
-    'ice_crystal', 'icicle', 'pointed_dripstone', 'sulfur_spike', 'powder_snow_bucket', 'spyglass', ...seventeen('candle')]
+  const caves = ['shelf_mushroom', 'amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud', 'small_amethyst_bud', 'big_dripleaf', 'small_dripleaf', 'glow_berries', 'light',
+    'ice_crystal', ...seventeen('candle')]
   down([735, 736, 751, 753, 754], ['frogspawn', 'sculk_vein', 'glow_lichen'], [], caves)
-  const hot = [...caves, 'crimson_roots', 'nether_sprouts', 'twisting_vines', 'warped_fungus', 'warped_roots', 'weeping_vines', 'wolf_armor']
+  // Below 1.16 no vine is to spare for what is put down once, though other blocks are.
+  const plants = ['cactus_flower', 'firefly_bush', 'pale_hanging_moss', 'short_dry_grass', 'tall_dry_grass', 'spore_blossom', 'hanging_roots', 'icicle', 'pointed_dripstone', 'sulfur_spike']
+  const hot = [...caves, ...plants, 'crimson_roots', 'nether_sprouts', 'twisting_vines', 'warped_fungus', 'warped_roots', 'weeping_vines']
   down([573, 575, 578], ['frogspawn', 'sculk_vein', 'glow_lichen'], [], hot)
   down([477, 480, 485, 490, 498], ['frogspawn', 'sculk_vein', 'glow_lichen'], ['honey_bottle'], hot)
   for (const [id, { items: { left, gone } }] of except) {
@@ -388,6 +408,20 @@ test('the list says what left the count of each version, and why', () => {
   assert.doesNotMatch(text, /undefined|NaN/)
 })
 
+test('a display counts among the mobs once all is shown that its game can show, and the list says what isn\'t', () => {
+  const gone = [['Its size, in part', 'It has two.']]
+  const having = ids => new Map([...except].map(([id, all]) => [id, { ...all, displays: new Map(ids.includes(id) ? [['block_display', gone], ['item_display', gone]] : []) }]))
+  const [none, some] = [having([]), having([340, 498])]
+  assert.doesNotMatch(listOf(none).join('\n'), /isplay/)
+  const text = listOf(some).join('\n')
+  // It goes for versions too of which everything else still counts.
+  assert.deepEqual(rowsOf(text, ['Displays', 'Versions', 'Not counted', 'Why']).map(r => Object.values(r)), [['`block_display`, `item_display`', '1.12.2, 1.14.4', 'Its size, in part', 'It has two.']])
+  assert.match(text, /but for displays in "Mobs"/)
+  const [before, after] = [howMuch(acts, none), howMuch(acts, some)]
+  for (const id of [340, 498, 754]) assert.equal(after.get(id).mobs.count - before.get(id).mobs.count, id === 754 ? 0 : 2)
+  assert.equal(after.get(340).mobs.of, before.get(340).mobs.of)
+})
+
 test('a solid mob, which can be of any size from 1.20.5 on, would give no block its form', () => {
   // It stops a player but can't be dug, so the block under it would need the right outline and a body that is too small.
   const server = shapesOf(779)
@@ -425,7 +459,7 @@ test('dripstone, icicles and sulfur spikes go as the walls nearest to their colo
   for (const name of Object.keys(walls)) assert.deepEqual([404, 498, 754].map(id => goesAs(id, name, false)), ['cobblestone_wall', walls[name], walls[name]])
   // With the pack those near the player lie over a wall that is lent, dry dripstone and spikes over bamboo.
   const lent = { icicle: 'red_nether_brick_wall', pointed_dripstone: 'end_stone_brick_wall', sulfur_spike: 'red_sandstone_wall' }
-  for (const name of Object.keys(lent)) assert.deepEqual([404, 498, 754].map(id => goesAs(id, name)), ['cobblestone_wall', lent[name], lent[name]])
+  for (const name of Object.keys(lent)) assert.deepEqual([404, 498, 754].map(id => goesAs(id, name)), ['mossy_cobblestone_wall', lent[name], lent[name]])
   assert.equal(goesAs(755, 'pointed_dripstone'), 'pointed_dripstone')
   for (const [spike, wall] of sentAs(754).filter(([id]) => stateOf(id)[0] in walls)) {
     const [[name, { waterlogged }], [as, props]] = [stateOf(spike), stateOf(wall)]

@@ -7,6 +7,24 @@ module steps.s761_762.lines
 import std.json.{Json, parse}
 import types.letters.{WORD_WIDTH, advance_of}
 
+/// How the lines of a text stand together (`Display.TextDisplay.getAlign` and `TextDisplayRenderer.submitInner`, 26.4.1 jar): in the middle, all from the left or all up to the right, and whether there is a box behind them.
+pub enum Side {
+    Middle
+    Left
+    Right
+}
+
+pub struct Layout {
+    pub side: Side = Side.Middle
+    pub boxed: bool = true
+}
+
+/// How wide a space is, and a bold one.
+const SPACE: i32 = 4
+const BOLD: i32 = 5
+/// How much wider than its widest line a text may get. Any width from three spaces on can be made of these two.
+const MOST_WIDER: i32 = 24
+
 /// More lines than a display anyone reads has. The rest is left out.
 pub const MAX_LINES: usize = 64
 
@@ -34,7 +52,9 @@ struct Text {
 
 /// The lines of `text`, a component as JSON, `width` pixels wide at most, from the top. A line with
 /// nothing to see is empty. `joined`: all of it in one line instead.
-pub fn lines(text: String, width: i32, joined: bool) -> List<String> {
+///
+/// A game gives each name a box of its own and has it in the middle. So where there are more lines, they get spaces beside them until all are as wide as each other (`beside`).
+pub fn lines(text: String, width: i32, joined: bool, layout: Layout = Layout {}) -> List<String> {
     let tree = match parse(text.copy()) {
         ok(value) => value,
         err(_) => Json.Str(text.copy()),
@@ -51,17 +71,100 @@ pub fn lines(text: String, width: i32, joined: bool) -> List<String> {
         out.push(line(all, 0usize, all.letters.len()))
         return out
     }
+    var parts = List<(usize, usize)>()
     var start = 0usize
-    while out.len() < MAX_LINES {
+    while parts.len() < MAX_LINES {
         let end = line_end(all, start, width)
-        out.push(line(all, start, end))
+        parts.push((start, end))
         if end == all.letters.len() {
             break
         }
         let ch = all.letters[end].ch
         start = if ch == '\n' or ch == ' ' { end + 1usize } else { end }
     }
+    let pads = if parts.len() > 1usize and (layout.boxed or layout.side != Side.Middle) { beside(all, parts, layout) } else { none }
+    for i in 0usize..parts.len() {
+        let (from, to) = parts[i]
+        out.push(line(all, from, to, if let of = pads { of[i] } else { (0, 0) }, layout.boxed))
+    }
     return out
+}
+
+// Whether spaces can be so wide together.
+fn made_of_spaces(wide: i32) -> bool { return wide >= 12 or wide == 0 or wide == SPACE or wide == BOLD or (wide >= 2 * SPACE and wide <= 2 * BOLD) }
+
+// So many pixels as two parts of spaces that are as wide as each other, or nearly.
+fn halves(wide: i32) -> (i32, i32)? {
+    var less = wide / 2
+    while less >= 0 {
+        if made_of_spaces(less) and made_of_spaces(wide - less) { return some((less, wide - less)) }
+        less -= 1
+    }
+    return none
+}
+
+// How wide the spaces before and after each line are to be, or nothing if a line's width isn't known here. The text gets a little wider where that puts the lines nearer to their places.
+fn beside(all: Text, parts: List<(usize, usize)>, layout: Layout) -> List<(i32, i32)>? {
+    var wide = List<i32>()
+    var most = 0
+    for (start, end) in parts {
+        let its = width_of(all, start, end) else return none
+        wide.push(its)
+        most = most.max(its)
+    }
+    var best: List<(i32, i32)>? = none
+    var least = i32.MAX
+    for wider in 0..MOST_WIDER + 1 {
+        var pads = List<(i32, i32)>()
+        var off = 0
+        for its in wide {
+            let left = most + wider - its
+            // One without letters has no middle.
+            let pad = if layout.side == Side.Left { (0, left) } else if layout.side == Side.Right or its == 0 { (left, 0) } else { halves(left) ?? (1, 1) }
+            if not made_of_spaces(pad.0) or not made_of_spaces(pad.1) { break }
+            if layout.side == Side.Middle and its != 0 { off = off.max(pad.1 - pad.0) }
+            pads.push(pad)
+        }
+        if pads.len() == wide.len() and wider + 2 * off < least {
+            least = wider + 2 * off
+            best = some(pads)
+        }
+    }
+    return best
+}
+
+// How many pixels letters `start` to `end` take, if they are all known here: contents the client fills in aren't, and another font isn't.
+fn width_of(all: Text, start: usize, end: usize) -> i32? {
+    var codes = codes_before(all, start)
+    var used = 0
+    var i = start
+    while i < end {
+        let letter = all.letters[i]
+        if let _ = all.pieces[letter.piece].filled_in { return none }
+        if all.pieces[letter.piece].style.contains("font") { return none }
+        if i > start and all.letters[i - 1usize].piece != letter.piece { codes = String() }
+        if starts_code(all, i) {
+            codes = with_code(codes, all.letters[i + 1usize].ch)
+            i += 2usize
+            continue
+        }
+        used += advance(all, letter, codes)
+        i += 1usize
+    }
+    return some(used)
+}
+
+// Spaces that take `wide` pixels, as components after which `runs` goes on.
+fn spaces(wide: i32, runs: mut List<Json>) {
+    var bold = 0
+    while bold * BOLD <= wide and (wide - bold * BOLD) % SPACE != 0 { bold += 1 }
+    for (n, heavy) in [((wide - bold * BOLD) / SPACE, false), (bold, true)] {
+        if n <= 0 { continue }
+        var run = LinkedMap<String, Json>()
+        run.insert(String("text"), Json.Str(" ".repeat(usize.wrap(n))))
+        if heavy { run.insert(String("bold"), Json.Bool(true)) }
+        runs.push(Json.Object(run))
+    }
 }
 
 // `tree` and its children as pieces, each with the style it ends up with.
@@ -223,9 +326,10 @@ fn codes_before(all: Text, at: usize) -> String {
     return codes
 }
 
-// Letters `start` to `end` as a component, or nothing if there is nothing to see.
-fn line(all: Text, start: usize, end: usize) -> String {
+// Letters `start` to `end` as a component, with spaces before and after them that take so many pixels, or nothing if there is nothing to see. In a box a line without letters is seen too.
+fn line(all: Text, start: usize, end: usize, pad: (i32, i32) = (0, 0), boxed: bool = false) -> String {
     var runs = List<Json>()
+    spaces(pad.0, mut runs)
     var seen = false
     var i = start
     while i < end {
@@ -255,9 +359,10 @@ fn line(all: Text, start: usize, end: usize) -> String {
         }
         runs.push(Json.Object(run))
     }
-    if not seen {
+    if not seen and (not boxed or pad == (0, 0)) {
         return String()
     }
+    spaces(pad.1, mut runs)
     if runs.len() == 1usize {
         return "{runs[0]}"
     }
@@ -272,11 +377,67 @@ fn plain(words: str) -> String {
 }
 
 @test
+fn lines_are_as_wide_as_each_other() {
+    // "Shop" is 24 wide and "Open all day" 62, so there are 19 on each side.
+    let two = lines("\"Shop\\nOpen all day\"", 200, false)
+    assert(two[1] == plain("Open all day"), "{two}")
+    let of = |s: String| "\{\"text\":\"{s}\"\}"
+    let heavy = |s: String| "\{\"text\":\"{s}\",\"bold\":true\}"
+    let around = |parts: List<String>| "\{\"text\":\"\",\"extra\":[{parts.join(",")}]\}"
+    assert(two[0] == around([of(String(" ")), heavy(" ".repeat(3usize)), of(String("Shop")), of(String(" ")), heavy(" ".repeat(3usize))]), "{two[0]}")
+    // From the left, and up to the right.
+    let left = lines("\"Shop\\nOpen all day\"", 200, false, Layout { side: Side.Left })
+    assert(left == [around([of(String("Shop")), of(" ".repeat(7usize)), heavy(" ".repeat(2usize))]), plain("Open all day")], "{left}")
+    let right = lines("\"Shop\\nOpen all day\"", 200, false, Layout { side: Side.Right, boxed: false })
+    assert(right == [around([of(" ".repeat(7usize)), heavy(" ".repeat(2usize)), of(String("Shop"))]), plain("Open all day")], "{right}")
+    // The middle without a box needs nothing, and nor does what the client fills in, which is as wide as it likes.
+    assert(lines("\"Shop\\nOpen all day\"", 200, false, Layout { boxed: false }) == [plain("Shop"), plain("Open all day")])
+    assert(lines("[\"a\\n\",\{\"translate\":\"item.minecraft.apple\"\}]", 200, false)[0] == plain("a"))
+}
+
+// How wide a line is as it goes out.
+fn width_told(component: String) -> i32 {
+    var all = Text { pieces: [], letters: [] }
+    flatten(parse(component)!, LinkedMap<String, Json>(), mut all)
+    return width_of(all, 0usize, all.letters.len()) ?? -1
+}
+
+@test
+fn every_line_of_a_box_is_as_wide() {
+    // Each width beside a line of 61, with an empty line between them that is a part of the box.
+    for n in 0usize..60usize {
+        let all = lines("\"{"i".repeat(n + 1usize)}\\n\\n§l{"i".repeat(20usize)}|\"", 2000, false)
+        let widths = all.map(|one| width_told(one))
+        assert(widths.len() == 3usize and widths[0] == widths[1] and widths[1] == widths[2] and widths[0] <= 63.max(2 * i32.wrap(n) + 2) + MOST_WIDER, "{n}: {widths} {all}")
+    }
+}
+
+@test
+fn any_width_from_three_spaces_on_can_be_made() {
+    for wide in 0..200 {
+        var runs = List<Json>()
+        if not made_of_spaces(wide) { continue }
+        spaces(wide, mut runs)
+        var made = 0
+        for run in runs {
+            if let Json.Object(m) = run {
+                let n = if let Json.Str(s) = m["text"] { i32.wrap(s.len()) } else { 0 }
+                made += n * (if m.contains("bold") { BOLD } else { SPACE })
+            }
+        }
+        assert(made == wide, "{wide}: {made}")
+    }
+}
+
+// Without a box, for the tests that ask where a text breaks.
+fn bare() -> Layout { return Layout { boxed: false } }
+
+@test
 fn a_text_breaks_at_newlines() {
-    assert(lines("\"Shop\\nOpen all day\"", 200, false) == [plain("Shop"), plain("Open all day")])
-    assert(lines(plain("one"), 200, false) == [plain("one")])
+    assert(lines("\"Shop\\nOpen all day\"", 200, false, bare()) == [plain("Shop"), plain("Open all day")])
+    assert(lines(plain("one"), 200, false, bare()) == [plain("one")])
     // A line with nothing in it keeps its place, and so does one after the last newline.
-    assert(lines(plain("a\\n\\nb\\n"), 200, false) == [plain("a"), String(), plain("b"), String()])
+    assert(lines(plain("a\\n\\nb\\n"), 200, false, bare()) == [plain("a"), String(), plain("b"), String()])
     assert(lines("\"\"", 200, false) == [String()])
     // One line of it all.
     assert(lines(plain("Shop\\nOpen"), 200, true) == [plain("Shop Open")])
@@ -285,29 +446,29 @@ fn a_text_breaks_at_newlines() {
 @test
 fn a_text_breaks_where_it_gets_too_wide() {
     // Four letters of 6 and a space of 4: "aaaa aaaa" is 52 wide.
-    assert(lines("\"aaaa aaaa\"", 52, false).len() == 1usize)
-    assert(lines("\"aaaa aaaa\"", 51, false) == [plain("aaaa"), plain("aaaa")])
+    assert(lines("\"aaaa aaaa\"", 52, false, bare()).len() == 1usize)
+    assert(lines("\"aaaa aaaa\"", 51, false, bare()) == [plain("aaaa"), plain("aaaa")])
     // Bold is one more for each.
-    assert(lines("\{\"text\":\"aaaa aaaa\",\"bold\":true\}", 60, false).len() == 2usize)
-    assert(lines("\"§laaaa aaaa\"", 60, false) == [plain("§laaaa"), plain("§laaaa")])
+    assert(lines("\{\"text\":\"aaaa aaaa\",\"bold\":true\}", 60, false, bare()).len() == 2usize)
+    assert(lines("\"§laaaa aaaa\"", 60, false, bare()) == [plain("§laaaa"), plain("§laaaa")])
     // A word that is wider by itself, and an `i` of 2.
-    assert(lines("\"aaaaa\"", 12, false) == [plain("aa"), plain("aa"), plain("a")])
-    assert(lines("\"iiiiiia\"", 12, false) == [plain("iiiiii"), plain("a")])
+    assert(lines("\"aaaaa\"", 12, false, bare()) == [plain("aa"), plain("aa"), plain("a")])
+    assert(lines("\"iiiiiia\"", 12, false, bare()) == [plain("iiiiii"), plain("a")])
     // Even the narrowest display has a letter on each line.
-    assert(lines("\"ab\"", 0, false) == [plain("a"), plain("b")])
+    assert(lines("\"ab\"", 0, false, bare()) == [plain("a"), plain("b")])
     let many = "\\na".repeat(100usize)
-    assert(lines("\"a{many}\"", 200, false).len() == MAX_LINES)
+    assert(lines("\"a{many}\"", 200, false, bare()).len() == MAX_LINES)
 }
 
 @test
 fn a_line_keeps_its_colours() {
     let two = String("\{\"text\":\"Red \",\"color\":\"red\",\"extra\":[\{\"text\":\"bold\\nstill\",\"bold\":true\},\{\"translate\":\"item.minecraft.apple\",\"color\":\"green\"\}]\}")
-    assert(lines(two, 200, false) == [
+    assert(lines(two, 200, false, bare()) == [
         String("\{\"text\":\"\",\"extra\":[\{\"text\":\"Red \",\"color\":\"red\"\},\{\"text\":\"bold\",\"color\":\"red\",\"bold\":true\}]\}"),
         String("\{\"text\":\"\",\"extra\":[\{\"text\":\"still\",\"color\":\"red\",\"bold\":true\},\{\"color\":\"green\",\"translate\":\"item.minecraft.apple\"\}]\}"),
     ])
     // A list: the first is the others' parent.
-    assert(lines("[\{\"text\":\"a\",\"color\":\"red\"\},\"b\"]", 200, false) == [String("\{\"text\":\"\",\"extra\":[\{\"text\":\"a\",\"color\":\"red\"\},\{\"text\":\"b\",\"color\":\"red\"\}]\}")])
+    assert(lines("[\{\"text\":\"a\",\"color\":\"red\"\},\"b\"]", 200, false, bare()) == [String("\{\"text\":\"\",\"extra\":[\{\"text\":\"a\",\"color\":\"red\"\},\{\"text\":\"b\",\"color\":\"red\"\}]\}")])
     // Old style codes go on after a newline, and a new colour ends them.
-    assert(lines("\"§c§lA\\nB§aC\\nD\"", 200, false) == [plain("§c§lA"), plain("§c§lB§aC"), plain("§aD")])
+    assert(lines("\"§c§lA\\nB§aC\\nD\"", 200, false, bare()) == [plain("§c§lA"), plain("§c§lB§aC"), plain("§aD")])
 }

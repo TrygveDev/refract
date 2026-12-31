@@ -88,7 +88,8 @@ export function threadTimes (pid) {
 /** Reads a process every `every` seconds: `{ at, private, resident, cpu }`, in MiB and seconds of processor time, and on Linux `threads`. */
 export function watchProcess (pid, every, got) {
   if (process.platform === 'win32') {
-    const script = `while ($true) { $p = Get-Process -Id ${pid} -ErrorAction Stop; [Console]::Out.WriteLine("$($p.PrivateMemorySize64) $($p.WorkingSet64) $($p.TotalProcessorTime.TotalSeconds.ToString([Globalization.CultureInfo]::InvariantCulture))"); Start-Sleep -Seconds ${every} }`
+    // Calcite runs the server as a process of the one that was started here too, so with those.
+    const script = `while ($true) { $ids = @(${pid}); for ($i = 0; $i -lt $ids.Count; $i++) { $ids += @((Get-CimInstance Win32_Process -Filter "ParentProcessId=$($ids[$i])").ProcessId | Where-Object { $_ }) }; $a = 0; $b = 0; $c = 0; foreach ($p in (Get-Process -Id $ids -ErrorAction SilentlyContinue)) { $a += $p.PrivateMemorySize64; $b += $p.WorkingSet64; $c += $p.TotalProcessorTime.TotalSeconds }; if ($a -eq 0) { exit }; [Console]::Out.WriteLine("$a $b $($c.ToString([Globalization.CultureInfo]::InvariantCulture))"); Start-Sleep -Seconds ${every} }`
     const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true })
     let rest = ''
     child.stdout.on('data', d => {

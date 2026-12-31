@@ -20,18 +20,18 @@ import wire.{Uuid}
 
 /// The first client with potion clouds, 1.9, and the first with fangs, 1.11.
 pub const CLOUDS: i32 = 107
-const FANGS: i32 = 315
+pub const FANGS: i32 = 315
 /// The first with swimmers that lie, 1.13, and the first that has the names of stands as bright as their place, 1.15.
 const SWIMMERS: i32 = 393
 const LIT_BY_PLACE: i32 = 573
 
 /// 1.19.4's entity types (registry reports).
-const CLOUD: i32 = 1
-const EVOKER_FANGS: i32 = 32
+pub const CLOUD_TYPE: i32 = 1
+pub const FANGS_TYPE: i32 = 32
 
 /// How far each of them lifts, which is three quarters of its height (`Entity.getPassengersRidingOffset`), and how high a cloud is.
-const CLOUD_LIFTS: f64 = 0.375
-const FANGS_LIFT: f64 = 0.6
+pub const CLOUD_LIFTS: f64 = 0.375
+pub const FANGS_LIFT: f64 = 0.6
 const CLOUD_HIGH: f64 = 0.5
 
 /// How much higher a rider is now than it was up to 1.19.3, a sign for each of 1.19.4's entity types, from 0 on in twentieths of a block: 1.8 blocks on a player and not three quarters of that, for one. The numbers are from where
@@ -46,8 +46,8 @@ const LYING: f64 = 0.15
 const APART: f64 = 0.22
 /// More lines than this aren't shown, and none is on more clouds and fangs than these. Five fangs lift as much as eight clouds.
 const MOST: usize = 10
-const MOST_CLOUDS: i32 = 24
-const MOST_FANGS: i32 = 4
+pub const MOST_CLOUDS: i32 = 24
+pub const MOST_FANGS: i32 = 4
 
 // How high above the display's stand a name on `r` is, and how many things that takes besides the clouds below.
 fn up(r: Rung) -> f64 { return f64(r.clouds) * CLOUD_LIFTS + f64(r.fangs) * FANGS_LIFT + (if r.on_a_cloud { CLOUD_HIGH } else { 0.0 }) + NAME_OVER }
@@ -70,8 +70,8 @@ fn named(client: i32, burns: bool, lowest: f64) -> Named {
     return if lowest > LOW { Named.Clouds } else { Named.Stands }
 }
 
-// How much higher than an older client has it a rider of `mount` is now.
-fn rise(displays: Displays, client: i32, mount: i32?) -> f64 {
+/// How much higher than an older client has it a rider of `mount` is now.
+pub fn rise(displays: Displays, client: i32, mount: i32?) -> f64 {
     var kind = PLAYER
     if let id = mount {
         kind = displays.mounts.get(id) ?? PLAYER
@@ -184,7 +184,7 @@ pub fn captions(ctx: mut Ctx<Store>, shown: mut Shown, words: List<String>) ! Er
     var on: List<List<i32>> = [[]]
     for i in 0..high {
         let name = where.position(|p| p.clouds == i and p.on_a_cloud and p.fangs == 0)
-        let id = try comes(mut ctx, mut shown, CLOUD)
+        let id = try comes(mut ctx, mut shown, CLOUD_TYPE)
         cloud(mut ctx, id, if let which = name { its[which].copy() } else { String() })
         on[usize.wrap(i)].push(id)
         pile.push(id)
@@ -198,17 +198,17 @@ pub fn captions(ctx: mut Ctx<Store>, shown: mut Shown, words: List<String>) ! Er
         }
         var under: i32? = none
         for _ in 0..one.fangs {
-            let id = try comes(mut ctx, mut shown, EVOKER_FANGS)
+            let id = try comes(mut ctx, mut shown, FANGS_TYPE)
             if let below = under { ride(mut ctx, below, [id]) } else { on[level].push(id) }
             under = some(id)
         }
         var id = 0
         if one.on_a_cloud {
-            id = try comes(mut ctx, mut shown, CLOUD)
+            id = try comes(mut ctx, mut shown, CLOUD_TYPE)
             cloud(mut ctx, id, its[i])
         } else {
             id = ctx.store.displays.id()
-            try stand(mut ctx, id, uuid(shown), shown.at)
+            try stand(mut ctx, id, uuid(shown, shown.pile.len()), shown.at)
             shown.pile.push(id)
             line(mut ctx, id, its[i], true, shown.burns)
         }
@@ -226,19 +226,20 @@ pub fn uncaptioned(shown: mut Shown) -> List<i32> {
     shown.captions = []
     shown.perched = []
     shown.sought = ([], false)
+    shown.hat = none
     return gone
 }
 
 /// Has all lines on stands burn, or none of them.
 pub fn all_shine(ctx: mut Ctx<Store>, shown: Shown) { for one in shown.captions { if not one.rung.on_a_cloud { shines(mut ctx, one.id, shown.burns) } } }
 
-// The UUID of the next thing of the pile. The stands of a text that rides nothing have others (`displays.text`), as the client may still have those.
-fn uuid(shown: Shown) -> Uuid { return Uuid { most: shown.uuid.most ^ (-1 - i64.wrap(shown.pile.len())), least: ~shown.uuid.least } }
+/// The UUID of thing number `i` of the pile. The stands of a text that rides nothing have others (`displays.text`), as the client may still have those.
+pub fn uuid(shown: Shown, i: usize) -> Uuid { return Uuid { most: shown.uuid.most ^ (-1 - i64.wrap(i)), least: ~shown.uuid.least } }
 
-// A new thing of the pile, of 1.19.4's type `kind`.
-fn comes(ctx: mut Ctx<Store>, shown: mut Shown, kind: i32) -> i32 ! Error {
+/// A new thing of the pile, of 1.19.4's type `kind`.
+pub fn comes(ctx: mut Ctx<Store>, shown: mut Shown, kind: i32) -> i32 ! Error {
     let id = ctx.store.displays.id()
-    try put(mut ctx, id, uuid(shown), kind, shown.at)
+    try put(mut ctx, id, uuid(shown, shown.pile.len()), kind, shown.at)
     shown.pile.push(id)
     return id
 }
