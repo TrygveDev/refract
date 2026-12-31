@@ -181,6 +181,10 @@ pub struct Store {
     pub world: String
     /// The dimension each type of the last `login`'s codec is shown as, by the type's name.
     pub types: Map<String, i32>
+    /// The time of day of each type shown as the overworld that has one of its own, by the type's
+    /// name, and that of the world the client is in.
+    pub times: Map<String, i64>
+    pub time: i64?
     /// Entities whose metadata the step changes, by entity ID.
     pub kinds: Map<i32, Kind>
     pub wolves: Map<i32, Temper>
@@ -215,7 +219,7 @@ impl Store {
 }
 
 pub fn new_store() -> Store {
-    return Store { down: Ids.between(735, 578)!, up: Ids.between(578, 735)!, dimension: 0, world: String(""), types: Map<String, i32>(), kinds: Map<i32, Kind>(), wolves: Map<i32, Temper>(), enchanting: [], sneaking: false, fires: Fires.new(), mode: 0, player: 0, attributes: LinkedMap<String, List<u8>>() }
+    return Store { down: Ids.between(735, 578)!, up: Ids.between(578, 735)!, dimension: 0, world: String(""), types: Map<String, i32>(), times: Map<String, i64>(), time: none, kinds: Map<i32, Kind>(), wolves: Map<i32, Temper>(), enchanting: [], sneaking: false, fires: Fires.new(), mode: 0, player: 0, attributes: LinkedMap<String, List<u8>>() }
 }
 
 @test
