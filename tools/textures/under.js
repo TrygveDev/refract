@@ -415,11 +415,6 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   }
   return (block, look, coat, open = false, twin = null) => {
     const real = look.is
-    // A shulker box takes the click before the stone in the player's hand does.
-    if (protocol >= PARTS && protocol < 315 && block.name.endsWith('shulker_box')) {
-      const table = states.find(s => s?.block === 'crafting_table')
-      if (table && reach.has(table.id)) return { as: reach.get(table.id) }
-    }
     // The slab fits the crown. The sides of a full block catch even a click past the stem.
     if (protocol >= PARTS && protocol < 477 && (block.name === 'azalea' || block.name === 'flowering_azalea')) {
       const top = empty.find(({ carrier: c }) => c.block === 'petrified_oak_slab' && !c.wet && c.props.type === 'top')

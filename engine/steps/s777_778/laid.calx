@@ -378,6 +378,8 @@ pub struct Laid {
     pub unders: List<i32> = []
     /// The places of `LOOSE` and of `SAPLING` in there, from 1 on, or 0.
     loose: (i32, i32) = (0, 0)
+    /// What to put under a shulker box before the client has one of its own.
+    pub hopper: i32 = 0
     chunks: Map<i64, List<Coated>>
     shown: Map<i64, Shown>
     /// Where the player looks, and whether they sneak.
@@ -1268,6 +1270,7 @@ impl Laid {
             if not self.bare.is_empty() and self.bare.contains(key) { continue }
             let state = self.around.kinds[near.kind].state
             var under = self.around.kinds[near.kind].under.place
+            if self.hopper > 0 and state >= 17674 and state <= 17775 and under > 0 { under = self.hopper }
             if under > 0 and is_sign(state) and not self.swaps(near.at) {
                 signs += 1
                 if signs > SIGNS {
@@ -1428,6 +1431,7 @@ impl Laid {
         self.coats = Coats.none_at_all()
         self.around = Around {}
         self.unders.clear()
+        self.hopper = 0
         return out
     }
 }

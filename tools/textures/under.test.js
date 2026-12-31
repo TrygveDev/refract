@@ -224,15 +224,6 @@ test('real ones that go as the same state are all drawn as the first of them', (
   assert.deepEqual(block.looks.map(l => [l.states, l.parts.map(p => [p.model, p.y])]), [[[west, east], [['block/lever_floor_true', 270]]]])
 })
 
-test('a shulker box takes the click before the item in the hand on 1.9 to 1.10.2', () => {
-  const table = { ...carrier(1, 'CraftingTableBlock', {}, { solid: true }), block: 'crafting_table' }
-  const chosen = { states: [undefined, table], empty: [], spare: [], free: [] }
-  for (const protocol of [107, 108, 109, 110, 210]) {
-    const find = beneath({ client: {}, chosen, protocol, down: [0, 0, 1] })
-    for (const name of ['shulker_box', 'red_shulker_box']) assert.deepEqual(find({ name }, {}, null), { as: 2 })
-  }
-})
-
 test('the two azaleas share the dry top slab on 1.9 to 1.13.2', () => {
   const slab = (id, type, wet) => ({ ...carrier(id, 'SlabBlock', { type }), block: 'petrified_oak_slab', wet })
   const states = [slab(0, 'top', true), slab(1, 'bottom', false), slab(2, 'top', false)]
