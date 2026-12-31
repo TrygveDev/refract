@@ -3,10 +3,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { deflateSync } from 'node:zlib'
+import { paint } from './blocks.js'
 import { MIDDLE, WORN, betterUnder, closeUp, coated, dressCoats, feet, onHead, seen, torn } from './coats.js'
 import { itemId } from './data.js'
 import { Files } from './files.js'
 import { LID, TURNS, UPRIGHT, WAY_BITS, modelOf, packed, sideOf, wayOf } from './shown.js'
+import { PAINTED } from './tint.js'
 import { beneath } from './under.js'
 
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
@@ -225,6 +227,10 @@ test('what a stand shows of a block near by is as bright as that block farther o
   const usual = [['assets/minecraft/textures/block/dripleaf_stem.png', undefined]]
   assert.deepEqual([755, 761].map(id => made(id, true)), Array(2).fill([['assets/refract/textures/block/dripleaf_stem_near.png', 253]]))
   assert.deepEqual([made(754, true), made(762, true), made(761, false)], [usual, usual, usual])
+  // What checks a pack knows each such name for the picture it is made from.
+  const files = new Files(newest, jarOf({}), 755)
+  const names = [['leaves'], [undefined, true], [undefined, false, true], ['leaves', true, true]].map(how => paint(files, 'block/dripleaf_stem', ...how))
+  assert.deepEqual(names.map(name => name.replace(new RegExp(`^${PAINTED}$`), '$1')), Array(4).fill('block/dripleaf_stem'))
 })
 
 test('from 1.17 to 1.19.3 all a block draws without shade is as bright on a stand, whichever way it looks', () => {
