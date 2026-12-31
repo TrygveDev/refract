@@ -99,6 +99,10 @@ enforce-secure-profile=false
 - Games on 1.19.3 and newer still sign messages, but the server accepts unsigned messages from modified games too.
 - Newer games warn players when they join that chat messages cannot be verified.
 
+A Calcite newer than 1.0.2 will have a setting for older players only. **No released Calcite has it yet.**
+There you leave `server.properties` as it is and add `unsigned-chat-for-older-versions=true` to `calcite.properties`.
+Everyone on 1.19.3 and newer still has to sign then, and does not get that warning.
+
 ## Newer textures
 
 Your server offers an optional resource pack on the same address and port players use to join.

@@ -34,7 +34,8 @@ See [Building Refract](BUILDING.md) for the builds.
   From a boat it holds for 1.17 to 1.20.1 since [Calcite #1487](https://github.com/ellipog/calcite/pull/1487).
   - The rest of the click has to come in the same tick or the next. If the line loses that packet and sends it again, it comes later and is a click of its own: now and then from 90 ms
     late on, and nearly always from 120 ms (*measured* with bots on 1.8.9, 1.12.2 and 1.16.5, run 52982362068). [Calcite #2698](https://github.com/ellipog/calcite/pull/2698) makes it half a
-    second, if nothing came between, and isn't merged yet. Refract can't do that itself, as only the server knows whether the block took the click. Stage `late-click` checks it.
+    second, if nothing came between, and isn't merged yet. Refract can't do that itself, as only the server knows whether the block took the click.
+    It says when the game itself took one: such a game swings its arm at once, and the newest server gets no swing, so a `tick_end` goes there in its place (`steps/s767_768`). Stage `late-click` checks both.
 - **Calcite sends a client its chunks and items once more** when Refract calls `connection_resend` ([Calcite #1517](https://github.com/ellipog/calcite/pull/1517), plugin API 1.16), for one that got
   the newer textures while it was in the world ([LEGACY_TEXTURES](LEGACY_TEXTURES.md#how-it-works)). Two small things are left there: with a view distance over 32 the near chunks wait for all the
   far ones, and a torch placed in the tick its chunk goes again can come with the light from before.
@@ -89,9 +90,11 @@ See [Building Refract](BUILDING.md) for the builds.
   unsigned chat message and every command with a signed argument (`/msg`, `/me`, `/say` and the like). Games through 1.18.2 sign nothing, and what 1.19 to
   1.19.2 sign is made another way than 26.4.1 checks, so [step 760_761](../../engine/steps/s760_761/chat.calx) drops it. Those players get in
   and play, but nobody hears them. Nobody can sign for them, and Refract doesn't go around the owner's setting: the
-  log says once what to set (`plugin/unsigned.calx`). Chat of 1.19.3 through 1.21.11 keeps its signature through every step.
-  `check-online.mjs --secure-chat` tests both, and `--any-chat` the same with the setting off: Calcite still takes the chat sessions of newer players then
-  and passes their signatures on. Servers with `online-mode=false` aren't affected. One behind Velocity that kept `online-mode=true` is: Calcite
+  log says once what to set (`plugin/unsigned.calx`). With `unsigned-chat-for-older-versions=true` in `calcite.properties` Calcite takes theirs unsigned
+  and still wants everyone else's signed ([Calcite #2710](https://github.com/ellipog/calcite/pull/2710)). It then tells their connection that
+  chat isn't enforced, so the log says nothing and Refract has nothing to do for it. Chat of 1.19.3 through 1.21.11 keeps its signature through every step.
+  `check-online.mjs --secure-chat` tests both, and `--any-chat` the same with `enforce-secure-profile=false`: Calcite still takes the chat sessions of newer players then
+  and passes their signatures on. `--older-unsigned` tests the new setting. Servers with `online-mode=false` aren't affected. One behind Velocity that kept `online-mode=true` is: Calcite
   leaves the accounts to the proxy then, and still asks for signed chat.
 - [Calcite #1340](https://github.com/ellipog/calcite/pull/1340) adds an opt-in notification
   for translators that own login. Refract still uses host authentication. The callback

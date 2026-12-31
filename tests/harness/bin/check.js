@@ -98,6 +98,8 @@ const add = (list, name, what, on) => {
   list.push({ name, ...what, files, key: sumOf(root, [], [sum, name, what.args]), ...what.xlate && !what.others && { again: sumOf(root, [], [beside, name, what.args]) } })
 }
 
+// Every commit since main, as `ci` does: what is in one of them can be read by all once it is pushed.
+if (!values.all && !values.files) form.push({ name: 'not-ours.mjs', ...node('.github/scripts/not-ours.mjs', values.base ?? mergeBase(root), 'HEAD') })
 if (answer.fmt.length) form.push({ name: 'calx fmt', command: exe, args: ['fmt', '--check', ...(answer.all ? ['engine', 'tools', ...answer.fmt.filter(f => f.startsWith('plugin/'))] : answer.fmt)] })
 // `calx test` checks the whole program it builds, so what has tests is checked by that. The changed files go first, for a quick answer.
 const checked = new Set([...answer.calx.filter(f => !answer.tests.includes(f)), ...answer.all ? [] : answer.fmt])
