@@ -153,6 +153,7 @@ pub fn spawn(ctx: mut Ctx<Store>, entity: i32, uuid: Uuid, kind: Kind) ! Error {
     let at = try place(mut ctx.r)
     let pitch = try ctx.r.angle()
     let yaw = try ctx.r.angle()
+    _ = ctx.store.displays.mounts.remove(entity)
     var shown = Shown { kind: kind, uuid: uuid, at: at, yaw: yaw, pitch: pitch, client: ctx.words.client, came: ctx.now() }
     let foot = if kind == Kind.Area { shown.seat() } else { at }
     shown.stood = some(foot)

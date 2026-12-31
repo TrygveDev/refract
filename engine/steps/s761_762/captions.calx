@@ -8,7 +8,7 @@
 ///
 /// A name is half a block above the top of who has it. That is a marker, which has no height, or a cloud. So the lines of a text ride on a pile of clouds, some by way of fangs, each where it is as near as can be to where 1.19.4 draws it.
 /// That is within a sixth of a block, and for the lowest places within three tenths. Without the fangs there is room for a line in every three eighths of a block, and not in every quarter, so that many lines are farther apart.
-/// If one would be more than a tenth of a block off, or if they belong beside somebody, all are names of stands that ride nothing and go along with who carries them (`mounts`). So are all on 1.8.
+/// If one would be more than a tenth of a block off or a twentieth too far from the next, or if they belong beside somebody, all are names of stands that ride nothing and go along with who carries them (`mounts`). So are all on 1.8.
 ///
 /// No game lets a cloud burn, and up to 1.14.4 the name of a stand is as bright as can be wherever it is. So a text that shines is on stands alone, and one that doesn't is on clouds alone there, unless it is lower than any.
 module steps.s761_762.captions
@@ -155,7 +155,7 @@ fn rungs(wanted: List<f64>, apart: f64, fangs: bool, names: Named) -> List<Rung>
     return out
 }
 
-/// How far off its place a line may be on a pile, before all of the text goes along on stands of its own. Half of that is enough to stay so.
+/// How far off its place a line may be on a pile, before all of the text goes along on stands of its own. Two that belong next to each other may be half as much too far apart. Half of that is enough to stay so.
 const ASTRAY: f64 = 0.1
 /// Two places nearer to each other than this, squared, are one.
 const SAME: f64 = 0.0000001
@@ -171,6 +171,7 @@ pub fn along(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown) {
     shown.with = root
     let now = root else return
     if let all = mut ctx.store.displays.along.find(now) { all.push(entity) } else { ctx.store.displays.along.insert(now, [entity]) }
+    if let it = mut ctx.store.displays.mounts.find(now) { it.leads = true }
 }
 
 /// Display `entity` no longer goes along with `mount`.
@@ -180,7 +181,9 @@ pub fn parts(displays: mut Displays, entity: i32, mount: i32) {
         all.retain(|it| it != entity)
         empty = all.is_empty()
     }
-    if empty { _ = displays.along.remove(mount) }
+    if not empty { return }
+    _ = displays.along.remove(mount)
+    if let it = mut displays.mounts.find(mount) { it.leads = false }
 }
 
 /// The ID of a stand at `at` that goes along with who carries `shown`. One in the air has the light of its place, and one that is lower than its mount may be in the ground. There it burns up to 1.16.1, as any other marker does.
@@ -240,7 +243,12 @@ pub fn captions(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, words: List<
             shown.sought = (wanted.copy(), shown.burns, rungs(wanted, shown.spacing() * APART, ctx.words.client >= FANGS, named(ctx.words.client, shown.burns, lowest)))
         }
         where = shown.sought.2.copy()
-        for (i, one) in where.enumerate() { astray = astray.max((up(one) - wanted[i]).abs()) }
+        for (i, one) in where.enumerate() {
+            let off = up(one) - wanted[i]
+            astray = astray.max(off.abs())
+            // Between two lines one sees half of that.
+            if i > 0usize { astray = astray.max(2.0 * (up(where[i - 1usize]) - wanted[i - 1usize] - off).abs()) }
+        }
     }
     shown.loose = over != none and not its.is_empty() and (not piles or astray > most)
     along(mut ctx, entity, mut shown)
