@@ -759,7 +759,7 @@ run(async () => {
 
   const startServer = (o) => untouched ? freshServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), feet: FEET, budgetMs: values.budget }) : calciteServer({ ...o, soon: pack && !pack.alone && !['early', 'late'].includes(pack.comes), calcite: values.calcite, plugin: path.resolve(updates ? values.against : values.plugin), beside, dataPacks, settings: o.source ? `${settings}\nnewer_textures_source = "${o.source}"\n` : settings, operator, args: account?.server.args, properties: { ...world, ...account?.server.properties, ...(account ? { 'enforce-secure-profile': enforced } : {}), ...o.properties } })
   const startBoth = (o) => serversBehindVelocity({ ...o, account, calcite: values.calcite, plugin: path.resolve(values.plugin), settings })
-  // The server takes 20 seconds until it has its packs, and the game is downloaded meanwhile. Not when another server
+  // The server takes some seconds until it has its packs, and the game is downloaded meanwhile. Not when another server
   // comes first, or when it has to be told of a pack that isn't made yet. The session waits for it and says what went wrong.
   let ahead = null
   if (!control && !['own', 'early', 'late'].includes(pack?.answer)) {
