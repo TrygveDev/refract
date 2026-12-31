@@ -1,0 +1,371 @@
+/// Tridents, a llama's spit and ice balls as they really look: what a client gets for one, how it flies there, and that every step takes it (`thrown`).
+module thrown_test
+
+import drawn.{Drawn}
+import gen.packets.{packet_names}
+import likeness.{Likeness, Likenesses, likenesses}
+import likeness_test.{id_of, kind_of}
+import pipeline.{Mode, Output, Translator}
+import refract.{atlas}
+import state.{Bound, State}
+import std.math
+import textures.bones.{SMALL_JOINT, Vec}
+import textures.looks.{How, Layer, Mob}
+import thrown.{STEP, TILTS, points}
+import turning.{PI, after, around, turned, way}
+import types.lpvec
+import types.patch.{GLINT}
+import wire.{Reader, Writer, degrees_to_angle}
+
+const SERVER: i32 = 779
+const IT: i32 = 5
+const ME: i32 = 77
+/// The number of the first model of each, and the item that has them.
+const WORN: [i32; 3] = [900, 920, 940]
+const WEARS: i32 = 951
+const NAMES: [str; 3] = ["trident", "llama_spit", "ice_ball"]
+/// How much more each falls in a tick.
+const FALLS: [f64; 3] = [0.05, 0.06, 0.03]
+/// The games that lack each.
+const WITHOUT: [i32; 6] = [107, 110, 210, 316, 340, 404]
+
+fn lacks(protocol: i32, what: usize) -> bool { return protocol < [393, 315, 477][what] }
+
+/// A stand as such a game has it: where it is, where it goes in how many ticks, which model it wears and how its head is turned.
+struct Stand {
+    kind: i32
+    at: Vec
+    to: Vec
+    left: i64 = 0
+    flags: [u8; 2] = [0, 0]
+    model: i32 = -1
+    shines: bool = false
+    head: [f64; 3] = [0.0, 0.0, 0.0]
+}
+
+struct Client {
+    l: Likenesses
+    m: Likeness
+    now: i64 = 100
+    protocol: i32
+    it: Stand?
+    all: List<Drawn> = []
+    // How many packets each tick has brought.
+    heard: usize = 0
+}
+
+fn joined(protocol: i32, pack: bool = true) -> Client {
+    let l = likenesses(protocol, SERVER, packet_names(SERVER, State.Play, Bound.Clientbound), packet_names(SERVER, State.Play, Bound.Serverbound), packet_names(SERVER, State.Configuration, Bound.Clientbound), packet_names(protocol, State.Play, Bound.Serverbound))!
+    var c = Client { l: l, m: Likeness.new(), protocol: protocol, it: none }
+    var w = Writer.new()
+    w.i32(ME)
+    c.gets("login", w)
+    if pack { c.has_pack(looks(protocol)) }
+    return c
+}
+
+fn looks(protocol: i32) -> List<Mob> {
+    var out = List<Mob>()
+    for what in 0usize..3 { if lacks(protocol, what) { out.push(Mob { kind: kind_of(NAMES[what]), look: 0, shadow: 0.0, high: 0.0, layers: [Layer { shape: 0, shines: false, number: WORN[what], item: WEARS }] }) } }
+    return out
+}
+
+// The server's packet of number `what` that flies so fast, turned as whoever threw it looks.
+fn comes(what: usize, speed: Vec, yaw: f64 = 0.0, up: f64 = 0.0, owner: i32 = 9) -> Writer {
+    var w = Writer.new()
+    w.varint(IT)
+    w.i64(1)
+    w.i64(2)
+    w.varint(kind_of(NAMES[what]))
+    for at in [8.5, 80.0, -2.5] { w.f64(at) }
+    lpvec.write(mut w, speed.x, speed.y, speed.z)
+    w.u8(degrees_to_angle(f32.nearest(up)))
+    w.u8(degrees_to_angle(f32.nearest(yaw)))
+    w.u8(0)
+    w.varint(owner)
+    return w
+}
+
+fn data(entries: List<u8>) -> Writer {
+    var w = Writer.new()
+    w.varint(IT)
+    w.raw(entries)
+    w.u8(0xFF)
+    return w
+}
+
+fn plus(a: Vec, b: Vec, by: f64 = 1.0) -> Vec { return Vec { x: a.x + b.x * by, y: a.y + b.y * by, z: a.z + b.z * by } }
+fn far(a: Vec, b: Vec) -> f64 { return ((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z)).sqrt() }
+fn size(a: Vec) -> f64 { return far(a, Vec { x: 0.0, y: 0.0, z: 0.0 }) }
+
+impl Client {
+    fn has_pack(mut self, all: own List<Mob>) {
+        self.m.wear(all, How.Worn, 8)
+        self.m.hear([0])!
+        self.beats()
+    }
+
+    fn gets(mut self, name: str, body: own Writer) {
+        let bytes = body.into_bytes()
+        if not self.l.watches(self.m, id_of(name)) {
+            self.sees(Drawn { id: id_of(name), body: bytes })
+            return
+        }
+        self.m.starts(self.now)
+        let (instead, behind) = self.l.follow(mut self.m, id_of(name), bytes)
+        self.sees(Drawn { id: id_of(name), body: instead })
+        for one in behind { self.sees(one.copy()) }
+    }
+
+    fn stands(mut self, x: f64, y: f64, z: f64) {
+        var w = Writer.new()
+        for n in [x, y, z] { w.f64(n) }
+        var r = Reader.new(w.into_bytes())
+        self.m.stands(mut r)!
+    }
+
+    fn beats(mut self) { for one in self.l.beat(mut self.m, self.now) { self.sees(one.copy()) } }
+
+    fn sees(mut self, p: own Drawn) {
+        let name = packet_names(SERVER, State.Play, Bound.Clientbound)[usize.wrap(p.id)]
+        var r = Reader.new(p.body.copy())
+        self.all.push(p)
+        self.heard += 1
+        if name == "login" or name == "respawn" { return }
+        if name == "spawn_entity" {
+            assert(self.it == none and r.varint()! == IT)
+            _ = r.uuid()!
+            let kind = r.varint()!
+            let at = Vec { x: r.f64()!, y: r.f64()!, z: r.f64()! }
+            self.it = some(Stand { kind: kind, at: at, to: at })
+            return
+        }
+        if name == "entity_destroy" {
+            assert(self.it != none and r.varint()! == 1 and r.varint()! == IT)
+            self.it = none
+            return
+        }
+        let s = mut self.it else panic("{name} of what isn't there")
+        assert(r.varint()! == IT)
+        if name == "entity_metadata" {
+            loop {
+                let index = r.u8()!
+                if index == 0xFF { break }
+                let kind = r.varint()!
+                if kind == 0 { s.flags[if index == 0 { 0 } else { 1 }] = r.u8()! } else {
+                    assert(kind == 9 and index == 16)
+                    s.head = [f64(r.f32()!), f64(r.f32()!), f64(r.f32()!)]
+                }
+            }
+        } else if name == "entity_equipment" {
+            assert(r.u8()! == 5 and r.varint()! == 1 and r.varint()! == WEARS)
+            let more = r.varint()!
+            for _ in 0..2 { _ = r.varint()! }
+            s.model = r.varint()!
+            for _ in 0..3 { _ = r.varint()! }
+            _ = r.f32()!
+            for _ in 0..3 { assert(r.varint()! == 0) }
+            s.shines = more == 4
+            if s.shines { assert(r.varint()! == GLINT and r.bool()!) }
+        } else if name == "sync_entity_position" {
+            assert(r.varint()! == 0)
+            s.to = Vec { x: r.f64()!, y: r.f64()!, z: r.f64()! }
+            s.left = 3
+            // It looks to the south, and its head does the rest.
+            for _ in 0..13 { assert(r.u8()! == 0) }
+        } else if name == "entity_velocity" {
+            // One that is told no speed goes nowhere by itself.
+            assert(r.u8()! == 0)
+        } else if name == "rel_entity_move" or name == "entity_move_look" {
+            for _ in 0..4 { assert(r.u8()! == 0) }
+        } else {
+            panic(name)
+        }
+        assert(r.left() == 0usize or name == "rel_entity_move" or name == "entity_move_look", "{name}: {r.left()}")
+    }
+
+    // A tick of the server, and one of the game: a stand covers an even part of what is left of its way.
+    fn passes(mut self) {
+        self.now += 1
+        self.heard = 0
+        self.beats()
+        if let s = mut self.it {
+            if s.left > 0 {
+                s.at = plus(s.at, plus(s.to, s.at, -1.0), 1.0 / f64.nearest(s.left))
+                s.left -= 1
+            }
+        }
+    }
+
+    // Where the thing is that number `what` shows, and where that points: the model has its place at the feet of the stand and is tilted, and the head takes it around the neck.
+    fn drawn(self, what: usize) -> (Vec, Vec) {
+        let s = self.it else panic("it is gone")
+        let n = s.model - WORN[what]
+        assert(n >= 0 and n < TILTS and s.flags == [0x20, 0x51] and s.kind == kind_of("armor_stand"), "{n} {s.flags}")
+        let radians = PI / 180.0
+        // As `ModelPart` turns it: around z last. Up and to the left are the other way around there.
+        let head = after(around(2, -s.head[2] * radians), after(around(1, -s.head[1] * radians), around(0, s.head[0] * radians)))
+        let neck = Vec { x: 0.0, y: SMALL_JOINT, z: 0.0 }
+        let at = plus(plus(s.at, neck), turned(head, neck), -1.0)
+        let ahead = turned(after(head, around(0, -(f64(n) * STEP - 90.0) * radians)), Vec { x: 0.0, y: 0.0, z: 1.0 })
+        return (at, ahead)
+    }
+}
+
+// How far apart two ways are, in degrees.
+fn apart(a: Vec, b: Vec) -> f64 { return math.acos(((a.x * b.x + a.y * b.y + a.z * b.z) / size(a) / size(b)).max(-1.0).min(1.0)) * 180.0 / PI }
+
+@test
+fn each_flies_as_the_newest_game_has_it_and_points_where_it_goes() {
+    for protocol in WITHOUT {
+        for what in 0usize..3 {
+            if not lacks(protocol, what) { continue }
+            for speed in [Vec { x: 1.2, y: 0.9, z: -2.0 }, Vec { x: 0.0, y: 2.5, z: 0.1 }, Vec { x: -0.4, y: -0.2, z: 0.3 }] {
+                var c = joined(protocol)
+                c.stands(0.0, 64.0, 0.0)
+                c.gets("spawn_entity", comes(what, speed, points(speed).0, points(speed).1))
+                var at = Vec { x: 8.5, y: 80.0, z: -2.5 }
+                var goes = speed
+                var (yaw, up) = points(speed)
+                assert(far(c.drawn(what).0, at) < 0.01, "{protocol} {what}: {c.drawn(what).0}")
+                for tick in 1..40 {
+                    // An ice ball falls before it goes on, and the others behind that (`ThrowableProjectile.tick`, `AbstractArrow.tick`).
+                    if what == 2 { goes = Vec { x: goes.x * 0.99, y: (goes.y - FALLS[what]) * 0.99, z: goes.z * 0.99 } }
+                    let (to_yaw, to_up) = points(goes)
+                    yaw += way(to_yaw - yaw) * 0.2
+                    up += way(to_up - up) * 0.2
+                    at = plus(at, goes)
+                    if what != 2 { goes = Vec { x: goes.x * 0.99, y: goes.y * 0.99 - FALLS[what], z: goes.z * 0.99 } }
+                    c.passes()
+                    let (is_at, ahead) = c.drawn(what)
+                    assert(far(is_at, at) < 0.03, "{protocol} {what} {tick}: {is_at.x} {is_at.y} {is_at.z} and not {at.x} {at.y} {at.z}")
+                    // It follows the way a fifth of the rest in each tick, and a ball looks at who sees it.
+                    if what == 2 {
+                        let eye = Vec { x: 0.0, y: 65.62, z: 0.0 }
+                        assert(apart(ahead, plus(eye, at, -1.0)) < 1.5, "{protocol} {tick}: {apart(ahead, plus(eye, at, -1.0))}")
+                    } else {
+                        // The server tells its first turn in steps of 1.4 degrees.
+                        let wanted = turned(after(around(1, yaw * PI / 180.0), around(0, -up * PI / 180.0)), Vec { x: 0.0, y: 0.0, z: 1.0 })
+                        assert(apart(ahead, wanted) < 1.5, "{protocol} {what} {tick}: {apart(ahead, wanted)}")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@test
+fn a_trident_that_sticks_in_something_is_left_alone() {
+    var c = joined(340)
+    c.gets("spawn_entity", comes(0, Vec { x: 0.0, y: -0.5, z: 2.0 }, 0.0, -14.0))
+    for _ in 0..5 { c.passes() }
+    // It is in the ground now, and the server says where.
+    var w = Writer.new()
+    w.varint(IT)
+    w.varint(0)
+    for n in [8.5, 76.3, 7.2] { w.f64(n) }
+    for n in [0.0f32, -40.0, 0.0] { w.f32(n) }
+    w.bool(true)
+    c.gets("sync_entity_position", w)
+    c.gets("entity_metadata", data([10, 8, 1]))
+    for _ in 0..8 { c.passes() }
+    let (at, ahead) = c.drawn(0)
+    assert(far(at, Vec { x: 8.5, y: 76.3, z: 7.2 }) < 0.001, "{at.x} {at.y} {at.z}")
+    assert(apart(ahead, Vec { x: 0.0, y: -0.6428, z: 0.766 }) < 1.5, "{apart(ahead, Vec { x: 0.0, y: -0.6428, z: 0.766 })}")
+    // Nobody has to come back for it, and nothing is said of it.
+    assert(c.heard == 0usize and not c.m.due(c.now + 1))
+}
+
+@test
+fn one_with_loyalty_flies_back_to_who_threw_it() {
+    for (owner, back) in [(ME, Vec { x: 0.0, y: 65.62, z: 0.0 }), (9, Vec { x: 8.5, y: 80.0, z: -2.5 })] {
+        var c = joined(340)
+        c.stands(0.0, 64.0, 0.0)
+        // Loyalty of level 3, and it shines.
+        c.gets("spawn_entity", comes(0, Vec { x: 1.0, y: 0.2, z: 1.0 }, 45.0, 0.0, owner))
+        c.gets("entity_metadata", data([11, 0, 3, 12, 8, 1]))
+        assert(c.it!.shines)
+        for _ in 0..10 { c.passes() }
+        c.gets("entity_metadata", data([10, 8, 1]))
+        for _ in 0..5 { c.passes() }
+        assert(not c.m.due(c.now + 1))
+        c.gets("entity_metadata", data([8, 0, 2]))
+        let begins = far(c.drawn(0).0, back)
+        var nearest = begins
+        for tick in 1..60 {
+            let before = far(c.drawn(0).0, back)
+            c.passes()
+            nearest = nearest.min(far(c.drawn(0).0, back))
+            if tick > 4 and before > 3.0 and nearest > 3.0 { assert(far(c.drawn(0).0, back) < before, "{owner} {tick}") }
+        }
+        assert(begins > 8.0 and nearest < 1.5, "{owner}: from {begins} to {nearest}")
+    }
+}
+
+@test
+fn a_client_without_the_pack_has_the_stand_in() {
+    for protocol in WITHOUT {
+        var c = joined(protocol, false)
+        c.gets("spawn_entity", comes(2, Vec { x: 1.0, y: 0.0, z: 0.0 }))
+        assert(c.it!.kind == kind_of("ice_ball") and not c.m.due(c.now + 1))
+        c.gets("entity_destroy", gone())
+        // With one it is a stand, which has another model with another pack, and the stand-in once more without one. That is where the ball is by then.
+        c.has_pack(looks(protocol))
+        c.gets("spawn_entity", comes(2, Vec { x: 1.0, y: 0.0, z: 0.0 }))
+        assert(c.it!.kind == kind_of("armor_stand"))
+        c.passes()
+        c.m.wear([], How.Worn, 8)
+        c.passes()
+        assert(c.it!.kind == kind_of("ice_ball") and c.it!.at.x > 9.0 and not c.m.due(c.now + 1), "{protocol}")
+        c.gets("entity_destroy", gone())
+        // In another world there is nothing of it.
+        c.has_pack(looks(protocol))
+        c.gets("spawn_entity", comes(2, Vec { x: 1.0, y: 0.0, z: 0.0 }))
+        assert(c.m.due(c.now + 1))
+        c.gets("respawn", Writer.new())
+        assert(not c.m.due(c.now + 1))
+    }
+}
+
+fn gone() -> Writer {
+    var w = Writer.new()
+    for n in [1, IT] { w.varint(n) }
+    return w
+}
+
+@test
+fn the_games_that_have_them_get_nothing_new() {
+    for protocol in [393, 477, 754, 767] {
+        var c = joined(protocol, false)
+        c.m.wear(looks(protocol), How.Worn, 8)
+        c.gets("spawn_entity", comes(0, Vec { x: 1.0, y: 0.0, z: 0.0 }))
+        assert(c.it!.kind == kind_of("trident"), "{protocol}")
+    }
+}
+
+@test
+fn every_step_takes_it() ! Error {
+    var all = atlas()
+    for client in WITHOUT {
+        for what in 0usize..3 {
+            if not lacks(client, what) { continue }
+            var c = joined(client)
+            c.all.clear()
+            c.gets("spawn_entity", comes(what, Vec { x: 0.7, y: 0.9, z: -0.2 }))
+            c.gets("entity_metadata", data([0, 0, 0]))
+            for _ in 0..25 { c.passes() }
+            c.gets("entity_destroy", gone())
+            var t = try Translator.new(mut all, client, SERVER, Mode.Strict)
+            t.set_state(State.Play)
+            let last = c.all.len() - 1usize
+            for (i, p) in c.all.enumerate() {
+                var out = Output.new()
+                let name = packet_names(SERVER, State.Play, Bound.Clientbound)[usize.wrap(p.id)]
+                _ = t.clientbound(p.id, p.body.copy(), mut out)
+                for problem in out.problems { fail "{client} {name} {problem.step}: {problem.message}" }
+                assert(not out.to_client.is_empty() or name == "entity_metadata", "{client} gets no {name}")
+                assert(i != last or name == "entity_destroy")
+            }
+        }
+    }
+}

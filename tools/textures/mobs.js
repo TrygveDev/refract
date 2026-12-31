@@ -4,7 +4,7 @@
 import { NUMBERED } from './coats.js'
 import { itemId, items } from './data.js'
 import { DEFINED, NAMED } from './items.js'
-import { SINCE, copy, faint, isSquare, misread, mobPart, repaint, square, text } from './files.js'
+import { SINCE, copy, faint, isSquare, misread, mobPart, repaint, sheet, square, text } from './files.js'
 import { paced, running } from './packing.js'
 import { WORN } from './version.js'
 import { wornModel } from './worn.js'
@@ -1011,6 +1011,56 @@ function hangOver (pack, entries, protocol) {
   pack.mobs.push({ type: 'ominous_item_spawner', kind: 0, baby: false, shadow: 0, high: 0.25, layers: [{ shape: shapeNames.indexOf('wind_charge'), number: OMENS }], gear: [] })
 }
 
+/**
+ * What somebody has thrown or spat, for engine/thrown.calx, which has the same numbers: on the games up to `until`, tilted by each of `TILTS` degrees, from straight down to straight up, as the head of a small armor stand
+ * wears it. The place it is at is at the feet of that stand, whose neck is `NECK` sixteenths higher. `from` is how far that is from the middle of the model, up and to the back of a stand that looks up by the angle.
+ */
+export const TILTS = Array.from({ length: 19 }, (_, n) => n * 10 - 90)
+const NECK = 0.72575 * 16
+const FULL = 1 / ON_SMALL
+// The spit is seven cubes, each two sixteenths large and with these places in the model of 1.11 and newer (`LlamaSpitModel`, 26.4.1 jar).
+const SPAT = [[-4, 0, 0], [0, -4, 0], [0, 0, -4], [0, 0, 0], [2, 0, 0], [0, 2, 0], [0, 0, 2]]
+const spat = ([x, y, z]) => ({ from: [8 + z, 8 + y, 6 - x], to: [10 + z, 10 + y, 8 - x], faces: Object.fromEntries(['down', 'up', 'north', 'south', 'west', 'east'].map(side => [side, { uv: [0, 0, 2, 2], texture: '#0' }])) })
+export const FLUNG = [
+  // Its boxes are nine times as thick as they are (`TRIDENT` in shapes.js), with the place it is at in their row 20. The tips of a model that stands upright are up.
+  { type: 'trident', until: 340, turn: up => [up - 90, -90, 0], scale: [FULL / 9, FULL, FULL / 9], from: up => [-12 * Math.sin(up), 12 * Math.cos(up)], model: () => ({ parent: 'refract:item/trident_held' }) },
+  {
+    type: 'llama_spit', until: 210, turn: up => [up, 0, 0], scale: [FULL, FULL, FULL], from: () => [2.4, 0],
+    model: files => {
+      files.set('assets/refract/textures/item/spit.png', sheet(16, [['textures/entity/llama/llama_spit.png', [[0, 0, 8, 4, 0, 0]]]]))
+      return { textures: { 0: 'refract:item/spit', particle: 'refract:item/spit' }, elements: SPAT.map(spat) }
+    }
+  },
+  // It faces the player, half as large as it is and two sixteenths higher, as on the ground (`item/generated`).
+  {
+    type: 'ice_ball', until: 404, turn: up => [up, 180, 0], scale: [FULL / 2, FULL / 2, FULL / 2], from: up => [2 * Math.cos(up), 2 * Math.sin(up)],
+    model: files => {
+      if (!files.has('assets/refract/textures/item/ice_ball.png')) throw new Error('there is no ice ball in the pack')
+      return { parent: 'minecraft:item/generated', textures: { layer0: 'refract:item/ice_ball' } }
+    }
+  }
+]
+/** Where such a model is on the head that looks up by `degrees`. */
+export function flying ({ turn, scale, from }, degrees) {
+  const [up, back] = from(degrees * Math.PI / 180)
+  return { rotation: turn(degrees), translation: [0, (up - NECK) / ON_SMALL - RAISED, back / ON_SMALL].map(sixteenths), scale: scale.map(sixteenths) }
+}
+
+function fling (pack, wears, protocol) {
+  for (const thing of FLUNG) {
+    if (protocol > thing.until) continue
+    const is = thing.model(pack.files)
+    const models = TILTS.map((degrees, n) => {
+      const name = `item/${thing.type}/${n}`
+      // The first has what is the same in all.
+      const same = n ? { parent: `refract:item/${thing.type}/0` } : is
+      pack.files.set(`assets/refract/models/${name}.json`, text({ ...same, display: { head: flying(thing, degrees) } }))
+      return `refract:${name}`
+    })
+    pack.mobs.push({ type: thing.type, kind: 0, baby: false, shadow: 0, high: 0, layers: [{ shape: shapeNames.indexOf('wind_charge'), ...wears.add(models) }], gear: [] })
+  }
+}
+
 /** Where the models of a layer are that don't just follow each other: how many its family has, and which of them each of its bones has, four bits for one, the first in the lowest. */
 export const PLACES = []
 for (const layer of [...looks, ...gear].flatMap(look => look.layers)) {
@@ -1134,6 +1184,7 @@ export function dressMobs (pack, client, newest) {
     for (const m of wearers) m.gear.push(worn)
   }
   if (wears) {
+    fling(pack, wears, protocol)
     for (const { named, uses, models, worn } of pack.bases) pack.files.set(`assets/minecraft/models/item/${named}.json`, wornModel({ newest, client }, named, uses, models, worn))
     return
   }

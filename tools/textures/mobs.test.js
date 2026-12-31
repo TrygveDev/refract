@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { squares, wearing } from './mobs.js'
+import { FLUNG, TILTS, flying, squares, wearing } from './mobs.js'
 
 const base = (name, uses, looks) => ({ name, uses, looks, models: [] })
 
@@ -30,5 +30,40 @@ test('a square over an ominous spawner has its own color in each game, and its o
       assert.ok(Math.abs(high - wide) < 1e-4 && Math.abs(high - [0.02, 0.035, 0.05, 0.065, 0.08][i]) < 1e-4, `${high} ${wide}`)
       assert.ok(plane.from.every(n => n >= -16) && plane.to.every(n => n <= 32))
     }
+  }
+})
+
+// Where a dot of a model is in the world, in sixteenths from the feet of the small stand that wears it and looks to the south (`CustomHeadLayer` and `ItemTransform`, 1.9.4 to 1.13.2 jars): moved, then turned around x after y, and as large as said.
+const worn = ({ rotation, translation, scale }, dot) => {
+  let [x, y, z] = dot.map((n, i) => (n - 8) * scale[i])
+  const turned = (a, b, by) => [a * Math.cos(by) - b * Math.sin(by), a * Math.sin(by) + b * Math.cos(by)]
+  const [around, , over] = [rotation[1], 0, rotation[0]].map(n => n * Math.PI / 180)
+  ;[z, x] = turned(z, x, around)
+  ;[y, z] = turned(y, z, over)
+  const at = [x, y, z].map((n, i) => (n + translation[i]) * 0.4375)
+  return [-at[0], 0.72575 * 16 + 6.4 * 0.4375 + at[1], -at[2]]
+}
+
+test('what flies is at the feet of its stand and points where it goes, whatever it is tilted by', () => {
+  const near = (a, b, what) => assert.ok(a.every((n, i) => Math.abs(n - b[i]) < 0.002), `${what}: ${a} instead of ${b}`)
+  const [trident, spit, ball] = ['trident', 'llama_spit', 'ice_ball'].map(type => FLUNG.find(f => f.type === type))
+  assert.equal(TILTS.length, 19)
+  for (const degrees of TILTS) {
+    const [sin, cos] = [Math.sin, Math.cos].map(f => f(degrees * Math.PI / 180))
+    // The place of a trident is where its pole ends between the tips, and those are ahead (`ThrownTridentRenderer`, 26.4.1 jar).
+    const held = flying(trident, degrees)
+    near(worn(held, [8, 20, 8]), [0, 0, 0], `trident ${degrees}`)
+    near(worn(held, [8, 24, 8]), [0, 4 * sin, 4 * cos], `its tips ${degrees}`)
+    // Its boxes are nine times as thick.
+    near([Math.hypot(...worn(held, [8 + 4.5, 20, 8]))], [0.5], 'its pole')
+    // The spit is 0.15 blocks above its place, and the first of its cubes is behind (`LlamaSpitRenderer`).
+    const spat = flying(spit, degrees)
+    near(worn(spat, [8, 8, 8]), [0, 2.4, 0], `spit ${degrees}`)
+    near(worn(spat, [8, 8, 12]), [0, 2.4 - 4 * sin, -4 * cos], `behind it ${degrees}`)
+    // A ball looks to where it is turned, and is two sixteenths higher seen from there (`ThrownItemRenderer`).
+    const round = flying(ball, degrees)
+    near(worn(round, [8, 8, 8]), [0, 2 * cos, -2 * sin], `ball ${degrees}`)
+    near(worn(round, [8, 8, 9]), [0, 2 * cos + sin / 2, -2 * sin + cos / 2], `its front ${degrees}`)
+    for (const { translation, scale } of [held, spat, round]) assert.ok(translation.every(n => Math.abs(n) <= 80) && scale.every(n => n <= 4))
   }
 })
