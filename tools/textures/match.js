@@ -452,13 +452,14 @@ export function match (blocks, spare, now, protocol) {
     }
   }
 
-  // A block there is no room for: others move to carriers that do for them too.
+  // A block there is no room for: others move to carriers that do for them too. What one of them has left stays for the block, or two looks that want each other's would send others to and fro without an end.
   const squeezed = block => {
     const moved = []
+    const left = new Set()
     for (;;) {
       const found = pick(block, true)
       if (!found.why) return found
-      const back = found.lacks && moves(found.lacks)
+      const back = found.lacks && moves(found.lacks, left)
       if (!back) break
       moved.push(back)
     }
@@ -488,8 +489,8 @@ export function match (blocks, spare, now, protocol) {
     take(found.why ? before : found.looks)
   }
 
-  // Frees a carrier for the look of `option`, and gives what undoes that, or null if nobody can move.
-  const moves = ({ known: its }) => {
+  // Frees a carrier for the look of `option`, puts it in `left` and gives what undoes that, or null if nobody can move. Nobody goes to one of `left`.
+  const moves = ({ known: its }, left) => {
     let best = null
     const held = new Map()
     for (const { block, looks } of shown) {
@@ -499,7 +500,7 @@ export function match (blocks, spare, now, protocol) {
         held.get(l.carrier).push({ block, l })
       }
     }
-    const open = [...free].filter(([kind, list]) => list.length && !its.has(kind)).map(([, list]) => list[0])
+    const open = [...free].filter(([kind]) => !its.has(kind)).map(([, list]) => list.find(c => !left.has(c))).filter(Boolean)
     for (const [carrier, those] of held) {
       for (const to of open) {
         let more = -Infinity
@@ -525,6 +526,7 @@ export function match (blocks, spare, now, protocol) {
       free.get(kindOf(from)).push(from)
     }
     swap(carrier, to)
+    left.add(carrier)
     those.forEach(({ l }, i) => Object.assign(l, { carrier: to, cost: costs[i], how: way(l.look, to, protocol) }))
     return () => {
       swap(to, carrier)
@@ -648,15 +650,61 @@ export function match (blocks, spare, now, protocol) {
     }
   }
 
+  // A sapling belongs on another one, which sounds, digs and is aimed at as it does. True if one took the place of something else there that does about as well elsewhere.
+  const kin = () => {
+    const held = new Map()
+    for (const { block, looks } of shown) for (const l of looks) held.set(l.carrier, [...held.get(l.carrier) ?? [], { block, l }])
+    const own = ({ block }, c) => c.facts.class === block.facts.class
+    const on = (those, to) => those.reduce((sum, { block, l }) => sum + (offers(block, l.look, true).known.get(kindOf(to)) ?? Infinity) - l.cost, 0)
+    let best = null
+    for (const [a, those] of held) {
+      if (a.is.solid || those.some(one => own(one, a))) continue
+      for (const [b, others] of held) {
+        if (b.is.solid || !those.every(one => own(one, b)) || others.some(one => own(one, b))) continue
+        const more = on(those, b) + on(others, a)
+        if (more < (best?.more ?? 0.5)) best = { more, moves: [[those, a, b], [others, b, a]] }
+      }
+    }
+    if (best) change(best.moves)
+    return !!best
+  }
+
+  const lent = () => shown.some(({ looks }) => looks.some(l => l.carrier.goes))
+
+  // How everything stands now, as what brings it back.
+  const remembered = () => {
+    const [carriers, both, n] = [[...free].map(([kind, list]) => [kind, [...list]]), [...shared].map(([key, on]) => [key, new Set(on)]), left.length]
+    const before = shown.map(entry => [entry, { ...entry, looks: entry.looks.map(l => ({ ...l })) }])
+    return () => {
+      for (const [kind, list] of carriers) free.set(kind, list)
+      shared.clear()
+      for (const [key, on] of both) shared.set(key, on)
+      shown.length = before.length
+      left.length = n
+      for (const [entry, was] of before) Object.assign(entry, was)
+    }
+  }
+
   // What only a carrier can show that is far too slow to dig by itself waits until the others have had their turn, and on
   // the oldest games what BADLY says.
   for (const block of blocks) give(block, false)
-  for (const { block } of later) give(block, true)
+  // From 1.14 on a crop has its ages back before that, and what only gets in by keeping one of them stays out.
+  if (protocol >= KEEPS) while (kept());
+  for (const { block } of later) {
+    const back = protocol >= KEEPS && !lent() ? remembered() : null
+    give(block, true)
+    if (!back || !lent()) continue
+    while (kept());
+    if (!lent()) continue
+    back()
+    left.push({ block, why: 'room' })
+  }
   if (protocol < FLAT) while (traded());
   // Where there is room for all of those nothing moves.
   else if (shown.some(({ block, looks }) => !clicked(block) && worth(block.name) >= 1 && looks.some(l => l.carrier.clicks))) while (freed());
   for (const entry of shown.filter(s => s.fewer)) more(entry)
   if (protocol >= KEEPS) while (kept());
+  if (protocol >= FLAT) while (kin());
   return { shown, left, doubles: left.flatMap(({ block }) => doubled(block, shared, now, protocol)), free: [...free.values()].flat() }
 }
 
