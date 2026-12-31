@@ -140,9 +140,30 @@ A spectator looking through another entity's eyes sends no moves. Its `camera` p
 A shift sends the chunks again. It costs about as much traffic as a teleport. Refract keeps track of which chunks the game has.
 It can hold several MiB of land per player during a shift. It releases those chunks as they go out. That needn't give the memory back to the operating system.
 
-On 31 December we played the same evening with `main` (`d9b8ce9a4`) and this branch (`d2c113619`), twice each, in turn on the same GitHub machine for each row
+**The cost of the setting alone.** In [run 53008089745](https://github.com/TrygveDev/refract/actions/runs/53008089745) we changed only `whole_height` on `7dd26fb68`.
+Each group of 20 played four times on the same machine for six minutes each, with the setting off, on, on and off.
+The older games were 1.8.9, 1.12.2, 1.13.2, 1.14.4 and 1.16.5. They went down shafts, glided from y 300, built and walked.
+The usual evening included games up to 26.4.1. Nobody died, lost the connection or got a speed warning in any of the eight evenings.
+The server logged "moved wrongly" twice with the setting off and three times with it on, all in the usual evening.
+
+| Players | Setting | Whole tick, ms | Refract in a tick, ms | Peak memory, MiB | Ticks over 50 ms out of 6,000 |
+|---|---|---|---|---|---|
+| Mixed, usual evening | Off | 35.88, 32.75 | 6.39, 6.18 | 1,092, 1,090 | 644, 479 |
+| Mixed, usual evening | On | 37.00, 36.30 | 6.27, 6.30 | 1,066, 1,081 | 655, 654 |
+| Older, at every height | Off | 23.16, 23.06 | 10.10, 10.15 | 608, 609 | 154, 144 |
+| Older, at every height | On | 25.98, 25.83 | 12.14, 12.08 | 749, 743 | 292, 274 |
+
+These are the means of the ticks in the profile, as in the shorter runs below. In the usual evening Refract took 6.3 ms either way.
+The whole tick averaged 34.3 ms with the setting off and 36.7 ms with it on. With all 20 going to every height the tick took 2.8 ms more,
+of which 2.0 ms was in Refract. The share of ticks over 50 ms went from 2.5% to 4.7%. Peak memory rose by 138 MiB on average.
+The median memory in the last quarter went from 562 MiB in both runs to 655 and 658 MiB.
+
+The server also reports a rolling average for the last minute (`/mspt`). The median of those readings in the usual evening was 34.8 and 33.3 ms
+with the setting off, 36.9 and 36.0 ms with it on. With the older games at every height it was 22.5 and 22.9 ms off, 25.5 and 25.3 ms on.
+
+**Against `main`.** On 31 December we played the same evening with `main` (`d9b8ce9a4`) and this branch (`d2c113619`), twice each, in turn on the same GitHub machine for each row
 (`evening-pair.js`, run 52969879245). Three minutes of play each time. The older games were 1.8.9, 1.12.2, 1.13.2, 1.14.4 and 1.16.5.
-The mixed groups went up to 26.4.1. At every height they also went down shafts and glided from y 300. Memory is the whole server's average in the last quarter.
+The mixed groups went up to 26.4.1. At every height they also went down shafts and glided from y 300. Memory here is the median for the whole server in the last quarter of each evening, averaged when there were two.
 In every column the first number is `main`, the second this branch.
 
 | Players | Refract in a tick, ms | Whole tick, ms | Server memory, MiB |
