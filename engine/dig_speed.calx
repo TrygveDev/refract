@@ -783,6 +783,17 @@ impl DigSpeeds {
         return out
     }
 
+    /// The start of a dig at `at` for the server, by a client whose game knows nothing of it (`water_plants`), and that the block of state `state` there breaks, for the client.
+    pub fn picks(self, at: i64, state: i32) -> (Sent, Sent) {
+        var w = Writer.new()
+        w.varint(START)
+        w.i64(at)
+        // Its upper side, which the server doesn't look at. The client counts its own actions, and waits for no answer to this one.
+        w.varint(1)
+        w.varint(0)
+        return (Sent { id: self.dig, body: w.into_bytes() }, self.broken(at, state))
+    }
+
     // That the block at `at`, which was `state`, breaks.
     fn broken(self, at: i64, state: i32) -> Sent {
         var w = Writer.new()

@@ -18,7 +18,8 @@ import types.fires.{beside}
 import types.height.{MOVED}
 import types.lecterns.{HAS_ONE}
 import types.window.{NOWHERE}
-import wire.{MAX_STRING, Reader, Writer}
+import water_plants.{looks_through}
+import wire.{MAX_STRING, Position, Reader, Writer}
 
 /// Actions as 26.3 numbers them (`steps.player_action_test`): 1 is another side of the block and 2 a dig broken off.
 const START_DESTROY_BLOCK: i32 = 0
@@ -58,6 +59,8 @@ impl Handler<Store> for PlayerAction {
         let at = try ctx.r.position(ctx.from)
         if action == START_DESTROY_BLOCK {
             ctx.store.punch(at)
+            _ = ctx.store.reaching.acts(ctx.now())
+            pick(mut ctx, some(at))
             if ctx.store.digs { if let state = ctx.store.obstacles.soft(at) { ctx.breaks(at, state) } }
         } else if (action == DROP_ALL_ITEMS or action == DROP_ITEM) and ctx.store.hand.wanted {
             ctx.store.hand.toss(action == DROP_ALL_ITEMS)
@@ -72,6 +75,36 @@ impl Handler<Store> for PlayerAction {
         if action == START_DESTROY_BLOCK or action == STOP_DESTROY_BLOCK {
             ctx.store.look.touched(at, sequence)
         }
+    }
+}
+
+// A click at the block at `hit`, or at nothing, that was meant for a plant under water in front of it (`water_plants`).
+fn pick(ctx: mut Ctx<Store>, hit: Position?) {
+    if not looks_through(ctx.words.client) { return }
+    let shows = not ctx.store.keeps
+    if let (at, state) = ctx.store.coats.plant_ahead(hit) { ctx.picks(at, state, shows) }
+}
+
+/// `PRESS_SHIFT_KEY` in the flags of `player_input` (`Input`, 26.4.1 jar).
+const SHIFT: u8 = 0x20
+
+/// `punch` (vanilla `swing`), only watched: a click at nothing may have been meant for a plant under water.
+pub struct Swing {}
+
+impl Handler<Store> for Swing {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if ctx.store.reaching.acts(ctx.now()) { pick(mut ctx, none) }
+        ctx.pass()
+    }
+}
+
+/// `player_input`, only watched: whether the player sneaks, for how high their eyes are.
+pub struct Keys {}
+
+impl Handler<Store> for Keys {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.coats.sneaks = (try ctx.r.u8()) & SHIFT != 0
+        ctx.pass()
     }
 }
 
@@ -337,6 +370,7 @@ impl Handler<Store> for Touch {
         let id = try ctx.r.varint()
         if touches(mut ctx, id) { return }
         ctx.store.coats.clicked = true
+        _ = ctx.store.reaching.acts(ctx.now())
         ctx.pass()
     }
 }

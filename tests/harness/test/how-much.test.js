@@ -330,10 +330,10 @@ test('only items that no item of their game does the work of leave its count', (
   for (const id of [393, 401, 404]) {
     const { gone, part, missing } = on(id)
     const { left } = except.get(id).items
-    assert.deepEqual([gone.length, part.length, missing.length], [0, 84, id === 393 ? 214 : 209])
+    assert.deepEqual([gone.length, part.length, missing.length], [0, 84, id === 393 ? 189 : 184])
     assert.deepEqual(part, [...left].filter(([, what]) => what.join() === 'stack').map(([name]) => name).sort())
-    for (const name of ['copper_helmet', 'copper_leggings', 'copper_boots', 'netherite_leggings', 'netherite_boots', 'warped_fungus_on_a_stick']) assert.ok(!left.has(name), name)
-    for (const name of ['lantern', 'goat_horn', 'oak_hanging_sign', 'iron_spear', 'frogspawn', 'wildflowers']) assert.ok(missing.includes(name))
+    for (const name of ['copper_helmet', 'copper_leggings', 'copper_boots', 'netherite_leggings', 'netherite_boots', 'warped_fungus_on_a_stick', 'wooden_spear', 'golden_spear', 'iron_spear', 'goat_horn', 'bundle', 'red_bundle']) assert.ok(!left.has(name), name)
+    for (const name of ['lantern', 'oak_hanging_sign', 'frogspawn', 'wildflowers']) assert.ok(missing.includes(name))
   }
   for (const [id, { items: { left, gone } }] of except) {
     if (id < SINCE || id >= 778) { assert.equal(left.size, 0, `protocol ${id}`); continue }
@@ -410,6 +410,8 @@ test('fire is out of the count where nobody can aim at what burns, and what no g
   // What hangs on no side falls, and a wire with a single side gets a second one: that is 8 of the 81 ways it can lie, at each of 16 signals.
   assert.deepEqual(['vine', 'glow_lichen'].map(name => nearerOnes(578, name).of), [31, 127])
   assert.equal(nearerOnes(754, 'redstone_wire').of, 16 * (81 - 8))
+  // Two pieces of an icicle lie on plants of chorus. A real one keeps its body under a coat of its own.
+  assert.deepEqual([755, 767, 777].map(id => acts.get(id).has('chorus_plant')), [false, false, false])
 })
 
 test('the list says what left the count of each version, and why', () => {
@@ -478,8 +480,20 @@ test('how far a version can go is told for neighbours together', () => {
   for (const text of [shortTable(rows, none), page({}, numbers, whatDiffers(), none, except)]) assert.match(text, /1\.12\.2 and older .* at most \d+ % (on|from) [\d.]+/)
 })
 
+test('each wall hanging sign faces the same way in the middle from 1.9 to 1.13.2', () => {
+  const faces = { north: '8', south: '0', west: '4', east: '12' }
+  for (const protocol of [47, 107, 110, 210, 315, 340, 393, 401, 404, 477]) {
+    const all = sentAs(protocol).filter(([id]) => stateOf(id)[0].endsWith('_wall_hanging_sign'))
+    assert.equal(all.length, protocol >= 107 && protocol <= 404 ? 13 * 8 : 0)
+    for (const [id, as] of all) {
+      const [, { facing, waterlogged }] = stateOf(id)
+      assert.deepEqual(stateOf(as), ['oak_sign', { rotation: faces[facing], waterlogged }])
+    }
+  }
+})
+
 test('a chain goes as bars with their arms along it, as wet as it is', () => {
-  const pairs = sentAs(340)
+  const pairs = sentAs(340).filter(([id]) => stateOf(id)[0].endsWith('_chain'))
   assert.equal(pairs.length, 9 * 6)
   for (const [chain, bars] of pairs) {
     const [[name, { axis, waterlogged }], [as, arms]] = [stateOf(chain), stateOf(bars)]

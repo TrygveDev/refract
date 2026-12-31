@@ -88,14 +88,16 @@ function brushing (files, model) {
 }
 
 // What a goat horn, a bundle and a brush are in the player's own hands where the game has neither, as `further` has those of a spear: a shield, the one thing that such a game holds up as long as the button is down and that does nothing
-// else by itself (`ShieldItem.use`, 1.14.4 to 1.19.3 jars). Both games slow the player as much meanwhile. A horn that is blown has a model of its own, a bundle that is emptied keeps the one it has, and a brush at work moves (`BRUSH`).
+// else by itself (`ShieldItem.use`, 1.9 to 1.19.3 jars). Both games slow the player as much meanwhile. A horn that is blown has a model of its own, a bundle that is emptied keeps the one it has, and a brush at work moves (`BRUSH`, from 1.14 on).
 function heldUp (files, name, model) {
+  // Up to 1.10.2 the game dyes the first layer of a shield like a banner (ItemColors). Keep the way the horn is held, too.
+  const shield = look => files.protocol < 315 ? overDye(files, look.slice('item/'.length), look) : look
   if (name === 'goat_horn') {
     files.model(TOOTING)
-    return [[GUARD, [model, TOOTING]]]
+    return [[GUARD, [shield(model), shield(TOOTING)]]]
   }
-  if (name === 'brush' && files.protocol < BRUSHES) return [[GUARD, [model, brushing(files, model)]]]
-  return /(^|_)bundle$/.test(name) && files.protocol < BUNDLES ? [[GUARD, model]] : []
+  if (name === 'brush' && files.protocol >= 477 && files.protocol < BRUSHES) return [[GUARD, [model, brushing(files, model)]]]
+  return /(^|_)bundle$/.test(name) && files.protocol < BUNDLES ? [[GUARD, shield(model)]] : []
 }
 
 /**
@@ -108,13 +110,12 @@ export function leatherFor (name, protocol) {
   return is ? `leather_${part}` : undefined
 }
 
-// The model of a piece that goes as leather armor. The game puts the dye on the first layer of any model that one has, so the piece's own
-// picture is there twice, and the second covers the first.
-function overDye (files, name) {
+// The game dyes the first layer of leather armor and, through 1.10.2, a shield. The second covers the first.
+function overDye (files, name, parent = 'item/generated') {
   const { textures: { layer0, ...others }, elements } = resolve(files.newest, `item/${name}`)
   if (elements || Object.keys(others).length) throw new Error(`${name} is drawn another way now`)
   files.texture(layer0)
-  files.put(`assets/refract/models/item/${name}.json`, text({ parent: 'item/generated', textures: { layer0, layer1: layer0 } }))
+  files.put(`assets/refract/models/item/${name}.json`, text({ parent, textures: { layer0, layer1: layer0 } }))
   return `refract:item/${name}`
 }
 
@@ -372,12 +373,17 @@ export function dressWorn (files, missing, named, uses, items) {
   for (const item of all) {
     const { name, id, base } = item
     const { maxDurability = 0 } = items.get(name)
-    const as = leatherFor(name, files.protocol) ?? share(SHARES, resting, item) ?? share(STACKS, stacks, item) ?? (maxDurability && uses(base) ? base : CARRIER)
-    const own = { id, name, as, uses: maxDurability, carried: as !== base, rests: resting.includes(item) }
     const { model } = newest.json(`items/${name}.json`)
     const [long, pronged] = [spear(files, name, model), trident(files, name, model)]
-    // How worn it is only the player's own shows, in a slot.
-    const more = long || pronged ? (long ? further(files, name, long) : aimed(files, name, pronged)).map(([add, look]) => ({ ...own, id: id + add, uses: 0, look, ...add === GUARD && { as: 'shield', carried: true } })) : []
+    // A golden sword has only 32 uses. A diamond sword has room for the bars of all seven spears, up and down.
+    // Nothing else borrows the golden sword, so a horn's cooldown leaves the shield and the other looks alone.
+    const as = long ? 'diamond_sword' : name === 'goat_horn' ? 'golden_sword' : leatherFor(name, files.protocol) ?? share(SHARES, resting, item) ?? share(STACKS, stacks, item) ?? (maxDurability && uses(base) ? base : CARRIER)
+    const picture = leatherFor(name, files.protocol) ? overDye(files, name) : dyed(files, name, model) ?? long ?? pronged ?? shape(files, name, model) ?? painted(files, name, mainModel(model))
+    // Up to 1.12.2 `stone_stairs` is cobblestone, and `pumpkin` has a face.
+    const look = picture.startsWith('refract:') ? picture : bare(files.named(picture))
+    const own = { id, name, as, look, uses: maxDurability, carried: as !== base, rests: resting.includes(item) }
+    const other = long ? further(files, name, long) : pronged ? aimed(files, name, pronged) : heldUp(files, name, look)
+    const more = other.map(([add, look]) => ({ ...own, id: id + add, uses: long && add !== LYING ? maxDurability : 0, look, ...add === GUARD && { as: 'shield', carried: true } }))
     for (const one of [own, ...more]) {
       if (!groups.has(one.as)) groups.set(one.as, [])
       groups.get(one.as).push(one)
@@ -389,13 +395,7 @@ export function dressWorn (files, missing, named, uses, items) {
     // Those that wear out come first.
     group.sort((a, b) => (b.uses > 0) - (a.uses > 0) || a.id - b.id)
     const worn = group.filter(i => i.uses).length
-    const models = group.map(({ name, look }) => {
-      if (look) return look
-      const definition = newest.json(`items/${name}.json`)
-      const model = leatherFor(name, files.protocol) ? overDye(files, name) : dyed(files, name, definition.model) ?? spear(files, name, definition.model) ?? trident(files, name, definition.model) ?? shape(files, name, definition.model) ?? painted(files, name, mainModel(definition.model))
-      // Up to 1.12.2 `stone_stairs` is cobblestone, and `pumpkin` has a face.
-      return model.startsWith('refract:') ? model : bare(files.named(model))
-    })
+    const models = group.map(i => i.look)
     files.files.set(`assets/minecraft/models/item/${named(as)}.json`, wornModel(files, named(as), uses(as), models, worn))
     looks.push(...group.map((i, n) => ({ ...i, look: n + 1 })))
     bases.push({ id: items.get(as).id, name: as, uses: uses(as), looks: group.length, worn, models })

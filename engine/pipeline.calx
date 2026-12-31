@@ -87,7 +87,7 @@ import mappings.mobs.{MOBS}
 import moods.{Moods, moods}
 import mounts.{Mounts, Ride, mounts}
 import own_hands.{Doings, HANDED, OwnHands, own_hands, put_for}
-import taken.{HEARD, Taken, Taking, taken_clicks}
+import taken.{Taken, Taking, taken_clicks}
 import picks.{PICKED, Picker, Picks, Told, is_block, picks}
 import played.{Horns, Lately, PLAYED, Played, played}
 import portions.{Aside, Portions}
@@ -112,7 +112,6 @@ import textures.met.{Larger}
 import textures.sounds.{Newer, newer_for}
 import types.sound.{Names as SoundNames, sound_names}
 import whole.{Known, Packets, TRIP_WORK, Stack, Whole, arrived, leaving, mend, noted, number, stack_packets}
-import water_plants.{Click, Reaching, WaterPlants, water_plants}
 import wire.{LARGE, NO_LIMIT, Position, Reader, WireError, Writer, roomy}
 import unheard.{Ear, Unheard, unheard}
 import voices.{Heard as Voiced, Voices, voices}
@@ -302,8 +301,6 @@ struct Routes {
     pours: Pours?
     // What the client places two blocks high, or none if it takes that back.
     halves: Halves?
-    // The plants under water a client sees and can't aim at, or none.
-    water_plants: WaterPlants?
     // The geysers its game doesn't have, or none.
     geysers: Geysers?
     // The blocks 1.8 doesn't put down, as a stand of ours is there, or none.
@@ -555,10 +552,11 @@ struct Loaded {
 }
 
 // How much of a chain is built once a call of the login is over, in percent (`Atlas.prepare_login`): the one with the
-// compression, the one with the success, and that one where nothing came before it.
+// compression, the one with the success, and that one where nothing came before it. The call after them also sets up
+// all that the engine looks at beside the steps, and that grows, so it gets the least of them.
 const FIRST_SHARE: i32 = 36
-const SECOND_SHARE: i32 = 70
-const ONLY_SHARE: i32 = 60
+const SECOND_SHARE: i32 = 85
+const ONLY_SHARE: i32 = 72
 
 // What building the step from `protocol` on costs, next to the others: the newer games have far more in their registries,
 // and more packets. In loop turns it is 30,000 for a step before 1.18.2 and 110,000 for one after.
@@ -850,12 +848,6 @@ impl Atlas {
                 if let at = nodes[0].value.names[back].position(|n| n == watched) { fast[back][at] = -1 }
             }
         }
-        let sunk = water_plants(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
-        if sunk != none {
-            for watched in ["block_dig", "arm_animation", "use_entity"] {
-                if let at = nodes[0].value.names[back].position(|n| n == watched) { fast[back][at] = -1 }
-            }
-        }
         let thrown = geysers(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
         if thrown != none { if let at = nodes[top].value.names[play].position(|n| n == "custom_payload") { fast[play][at] = -1 } }
         let aimed = in_the_way(client, nodes[top].value.names[play], nodes[top].value.names[back])
@@ -875,9 +867,7 @@ impl Atlas {
         let kept = taken_clicks(client, server, nodes[top].value.names[play], nodes[top].value.names[back], nodes[0].value.names[back])
         if let k = kept {
             for id in k.watched() { if id >= 0 { fast[play][usize.wrap(id)] = -1 } }
-            for name in HEARD {
-                if let at = nodes[0].value.names[back].position(|n| n == name) { fast[back][at] = -1 }
-            }
+            for id in k.heard() { if id >= 0 { fast[back][usize.wrap(id)] = -1 } }
         }
         let looked = spyglass(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
         if let s = looked {
@@ -1021,7 +1011,6 @@ impl Atlas {
             picks: picked,
             pours: poured,
             halves: halved,
-            water_plants: sunk,
             geysers: thrown,
             in_the_way: aimed,
             second_hand: skipped,
@@ -1177,10 +1166,6 @@ pub struct Output {
     /// Where the upper half of a door or a tall plant can be that the server is through with (`halves`): send the client the blocks
     /// there, as for `asks`, but not one without air beside it, where the client can't have put anything.
     pub halves: List<Position>
-    /// Clicks that may have been meant for a plant under water (`water_plants`): send the client a `custom_payload` on `water_plants.CHANNEL`, as a packet of the
-    /// server's, with the place (as in `block_change`) of the first plant in the player's line of sight, if `water_plants.meets` one before the block they hit.
-    /// A host without a world leaves them.
-    pub plants: List<Click>
     /// The potent sulfur near the player, whose own game has no geysers (`geysers`). For each place that is one (`geysers.sulfur`) and under water (`geysers.spring`, of the
     /// `geysers.ABOVE` blocks over it): with `shows` send the client what `Spring.shows` gives, in each of the next 20 ticks, and with `loud` `geysers.sound` for those that erupt.
     /// And always send it `geysers.jets_message` of all that erupt, as a packet of the server's. A host without a world leaves it.
@@ -1240,7 +1225,7 @@ impl Output {
     pub fn new() -> Output {
         return Output {
             bytes: [], to_client: [], to_server: [], close: none, asks: [], recall: false, remember: none, around: [],
-            digs: [], picks: [], looks: [], halves: [], plants: [], springs: none, aims: [], tried: [], packs: [], awaits: false, discs: none, larger: none, sheets: false, skins: [], wakes: false, wakes_each: false, resend: false, chunks: [], lights: [], chat_refused: false, steers: none,
+            digs: [], picks: [], looks: [], halves: [], springs: none, aims: [], tried: [], packs: [], awaits: false, discs: none, larger: none, sheets: false, skins: [], wakes: false, wakes_each: false, resend: false, chunks: [], lights: [], chat_refused: false, steers: none,
             problems: [],
         }
     }
@@ -1259,7 +1244,6 @@ impl Output {
         self.picks.clear()
         self.looks.clear()
         self.halves.clear()
-        self.plants.clear()
         self.springs = none
         self.aims.clear()
         self.tried.clear()
@@ -1441,8 +1425,8 @@ pub struct Translator {
     first_hand: FirstHand = FirstHand {}
     // What the player has placed and dug, for `halves`.
     placing: Placing = Placing {}
-    // What they do with the left button, for `water_plants`.
-    reaching: Reaching = Reaching {}
+    // The plants under water that their click picks, and whether they get to hear and see it (`Ctx.picks`).
+    picked: List<(Position, i32, bool)> = []
     // The jets near them, for `geysers`.
     jets: Jets = Jets {}
     // What the player looks through, for `spyglass`.
@@ -1688,8 +1672,8 @@ impl Translator {
             self.enter(way, id, told, mut out)
             if way == Bound.Serverbound {
                 if skipped { self.click_first(mut out) }
-                self.follow_plants(mut out)
                 self.follow_digs(id, mut out)
+                self.pick_plants(mut out)
                 self.follow_picks(mut out)
                 self.follow_pours(out)
                 self.follow_halves(out)
@@ -1991,18 +1975,17 @@ impl Translator {
         }
     }
 
-    // Looks for clicks that may have been meant for a plant under water among the packets that go to the server (`water_plants`).
-    fn follow_plants(mut self, out: mut Output) {
+    // The server gets the start of a dig at the plants that the player's click was meant for (`water_plants`). `follow_digs` doesn't hear of it, as the client is at the block behind.
+    fn pick_plants(mut self, out: mut Output) {
+        if self.picked.is_empty() { return }
+        let picked = self.picked.copy()
+        self.picked.clear()
         let routes = self.routes.copy()
-        let watch = routes.value.water_plants else return
-        if out.to_server.is_empty() or self.server_state(Bound.Serverbound) != State.Play or self.server_state(Bound.Clientbound) != State.Play {
-            return
-        }
-        for packet in out.to_server {
-            var r = Reader.new(out.body(packet))
-            // One that can't be read is the server's to refuse.
-            let ok(told) = watch.follow(mut self.reaching, self.digger.dressed, packet.id, self.digger.now, mut r) else continue
-            if let click = told { out.plants.push(click) }
+        let digs = routes.value.dig_speeds else return
+        for (at, state, shows) in picked {
+            let (dig, broken) = digs.picks(at.pack_xzy(), state)
+            out.push(Bound.Serverbound, dig.id, dig.body)
+            if shows { self.tell_digger(digs, [broken], mut out) }
         }
     }
 
@@ -2130,12 +2113,18 @@ impl Translator {
         self.deliver(entry, Bound.Clientbound, id, said, 0, mut out)
     }
 
-    // Sends the client packets of the engine's own, written as the server would.
+    // Sends the client packets of the engine's own, written as the server would. A sound has the client's own name, as one of the server's has.
     fn send_all(mut self, packets: List<Sent>, out: mut Output) {
         let entry = self.entry(Bound.Clientbound)
+        let plays = self.session.state(entry, Bound.Clientbound) == State.Play
         for p in packets {
             self.hops_left = MAX_HOPS
-            self.deliver(entry, Bound.Clientbound, p.id, p.body.copy(), 0, mut out)
+            var body = p.body.copy()
+            if plays {
+                let named = self.name_sound(p.id, body) else continue
+                body = named
+            }
+            self.deliver(entry, Bound.Clientbound, p.id, body, 0, mut out)
         }
     }
 
@@ -2818,12 +2807,6 @@ impl Translator {
                 for p in told.server { out.push(Bound.Serverbound, p.id, p.body) }
                 self.send_all(told.client, mut out)
                 self.follow_clicks(mut out)
-                return
-            }
-        }
-        if let watch = routes.value.water_plants {
-            if let dig = watch.answered(id, body) {
-                out.push(Bound.Serverbound, dig.id, dig.body)
                 return
             }
         }
@@ -3757,6 +3740,7 @@ impl Translator {
                 Effect.AskBlock(place) => out.asks.push(place),
                 Effect.Breaks(at, what) => self.digger.soft = some((at.pack_xzy(), what)),
                 Effect.Unwaxes(at) => self.doings.unwaxed(at),
+                Effect.Picks(at, what, shows) => self.picked.push((at, what, shows)),
                 Effect.Recall => {
                     out.recall = true
                     if let h = mut self.held { h.wait(ANSWER_TICKS) }

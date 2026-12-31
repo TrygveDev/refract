@@ -623,7 +623,7 @@ Status requests use the announced protocol without constructing a chain; the ser
 adapted on its own. A refusal at login gets a chain for that one text. For logins,
 Calcite checks the profile. The plugin adapts the hello, compression, success and
 acknowledgement where needed. Every player has a chain of their own, built while they join, and each call has 20 ms.
-So it is shared out: a third with the compression, a third with the login's success and the rest with the first
+So it is shared out: a third with the compression, half with the login's success and the rest with the first
 configuration frame, which drops the temporary catalog (`Atlas.prepare_login`). Without compression there are two calls to
 share it. What a chain needs only for one block or one item, such as its digging speed, is looked up when the player comes to it
 and not here. `slowest.js` counts these calls on every version ([TESTING.md](TESTING.md#the-slowest-call)).

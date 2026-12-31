@@ -9,9 +9,16 @@ Check each claim against the release notes or [compatibility report](../COMPATIB
 Record later changes here when the pull request title alone would miss something important.
 Before the next release, move those details into its release files. Remove each line once you have covered it.
 
+- On 1.9 to 1.13.2 with the pack you can hold the button to blow a goat horn or empty a bundle. You can use a shield while the horn cools down.
+
+- On 1.9 to 1.12.2 with the pack you can see a vine that a plugin puts down without setting any sides. On 1.13 to 1.16.5 you can cut it.
+- On 1.9 to 1.13.2 with the pack you can see how worn your spear is while you charge, on foot and on a mount.
+- On 1.9 to 1.13.2 you can read and hit a wall hanging sign in the middle of its block, even from the side.
+
 - On 1.9 to 1.13.2 with the pack, a brush and a warped fungus on a stick show how many uses they have left to within one pixel on the bar.
+- On 1.17 to 1.21.8 with the pack, the middle of a tall icicle is as thick to aim at and bump into as it looks, and fewer clicks go past the thin piece next to its tip.
 - On 1.9 to 1.13.2 with the pack, the durability bar of copper and netherite armor is now within one pixel of the right length.
-- On 1.13 to 1.13.2 with the pack, you can now aim under the leaves of both kinds of azalea.
+- On 1.9 to 1.13.2 with the pack, you can now aim under the leaves of both kinds of azalea.
 - On 1.13 to 1.13.2 with the pack, you can aim at the ceiling of a vine on all four walls and reach under a straight chorus branch.
 - On 1.9 to 1.18.2 with the pack, you stand two pixels down in mud and can aim at its full height.
 - On 1.13 to 1.13.2 with the pack, you can see whether a lectern has a book on it.
@@ -31,7 +38,8 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.8 to 1.12.2, cod, salmon and tropical fish are silent while they swim, as they are today.** You used to hear a silverfish. On 1.8 a snow golem no longer sounds like steps in the snow while it stands still.
 - **Lava Chicken plays its own song on 1.8 to 1.20.2** with the pack. It used to play disc 13 there. Those players download 1.4 MB more, and each their whole pack once more, as the sounds are in it. On 1.8 to 1.9.2 the song goes on for up to a second after the disc is taken out.
 - **The largest music discs play their own songs on 1.8 to 1.20.2 too**, with the pack. The first one you hear is still an old disc. The next time you join you download a larger pack once, 22 to 42 MB, and hear all of them. Who never hears one notices nothing.
-- **You hear more of what is around you, with the pack.** Bubble columns fizz up to 1.12.2, campfires crackle from 1.9 to 1.13.2 and candles from 1.9 to 1.16.5. Bees hum up to 1.14.4, and sound angry when they are. Your bubbles of air pop up to 1.21.1, and you hear the wind on a happy ghast up to 1.21.5 and the water on a nautilus up to 1.21.10. An illusioner is heard when its mirror images scatter, up to 1.11.2. On 1.8 the pack is 2.2 MB larger for it.
+- **You hear more of what is around you, with the pack.** Bubble columns fizz up to 1.12.2, campfires crackle up to 1.13.2 and candles up to 1.16.5. On 1.8 a campfire smokes now too. Bees hum up to 1.14.4, and sound angry when they are. Your bubbles of air pop up to 1.21.1, and you hear the wind on a happy ghast up to 1.21.5 and the water on a nautilus up to 1.21.10. An illusioner is heard when its mirror images scatter, up to 1.11.2. On 1.8 the pack is 2.2 MB larger for it.
+- **Your own brush sounds like a brush on 1.9 to 1.19.3, with the pack.** You used to hear steps in sand. A newer block you put down also has its own sound every time. It could sound like stone when your machine or line stuttered in the middle of the click.
 - **A server's own pack can be 12 MB**, down from 13, for every version through 1.20.2 to hear newer sounds. The log says which don't.
 - **On 1.14 to 1.16.5, only one spyglass and one bucket of powder snow go in a slot, with the pack**, as it should be. They seemed to stack until the server took them apart again.
 - **On 1.14 to 1.15.2, wolf armor shows how worn it is, with the pack.** The bar hides while you ride.
@@ -48,6 +56,7 @@ Before the next release, move those details into its release files. Remove each 
   *For whoever makes the release:* only say this once Calcite is out with that setting ([Calcite #2710](https://github.com/ellipog/calcite/pull/2710)), and name the version.
   Then turn the two ways around in "Chat on a server in online mode" in `plugin/README.md` and in the log (`plugin/unsigned.calx`): `enforce-secure-profile=false` comes first there as long as no released Calcite has the setting.
 - **On 1.8 to 1.16.5, taking wax off copper with an axe sounds and looks like that.** It used to be the same as scraping, except on copper that had turned all green.
+- **On 1.9 to 1.12.2 with the pack, you hear and see kelp, seagrass and sea pickles break when you pick them.** Nothing was heard before. When somebody else picks them you hear grass or slime up to 1.12.2, and no longer stone.
 - **On 1.17 to 1.19.3, you can click and bump into a sulfur spike where it is, with the pack.** The outline was thinner than the spike.
 - **On 1.9 to 26.2, a block your game doesn't know is heard and moves your arm even when your machine or line stutters in the middle of the click.** That was seldom, and only with something in the other hand. The block was put down all the same.
 - **On 1.13 to 1.16.5, no piece of an icicle stays in the air when you dig what it hung on, with the pack.** It could stay there until you came back to the place, on 0.5.0 too.

@@ -194,6 +194,7 @@ pub fn pull(ctx: mut Ctx<Store>, at: Position, way: usize) {
 /// has another, a spectator gets the stand-ins alone.
 pub fn plays(ctx: mut Ctx<Store>, mode: i32) {
     ctx.store.digs = mode == SURVIVAL or mode == ADVENTURE
+    ctx.store.keeps = mode == ADVENTURE
     ctx.store.coats.spectate(mode == SPECTATOR and ctx.words.client < DISPLAYS)
     ctx.store.coats.creates(mode == CREATIVE)
     haunt(mut ctx)
