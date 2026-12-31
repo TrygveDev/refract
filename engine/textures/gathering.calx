@@ -64,7 +64,7 @@ const ALONE_FROM: i32 = 765
 /// The only file that one takes from the pack with the textures.
 const ABOUT: str = "pack.mcmeta"
 
-/// The numbers that go with what is asked for: this, 4 bits for the step the answer is for, 6 for the job and 14 for which one of several.
+/// The numbers that go with what is asked for: this, 4 bits for the step the answer is for, 6 for the round of `Now` and 14 for which one of several.
 pub const STEP: u32 = 0x5B000000
 const FINISHED: u32 = 1
 // As the server starts, as it is known which pack of its own the server has, and once a pack is made: what is in the folder by then.
@@ -230,6 +230,8 @@ struct Now {
     flying: List<(usize, u64)> = List<(usize, u64)>()
     /// The next one to ask for. Before them, the next batch of the files that are taken over, and behind them, how long the file of the sounds is.
     next: usize = 0
+    /// Another one for each pack that is begun, so that an answer that comes late isn't taken for one of the next. It goes round after 64.
+    round: u32 = 0
     /// The looks so far, and how many there were as it last moved.
     looks: u64 = 0
     moved: u64 = 0
@@ -265,7 +267,7 @@ impl Now {
             w.u8(match job.stage { Stage.Waiting => 0, Stage.Finished => 1, Stage.Making => 2, Stage.Served => 3, Stage.Failed => 4 })
             w.i64(job.failed)
         }
-        for n in [u64(self.waits), u64(self.size), u64(self.list), u64(self.next), self.looks, self.moved, self.tries, self.pauses] { w.u64(n) }
+        for n in [u64(self.waits), u64(self.size), u64(self.list), u64(self.next), u64(self.round), self.looks, self.moved, self.tries, self.pauses] { w.u64(n) }
         w.bool(self.held)
         w.string(self.why, MAX_STRING)
         w.varint(i32.wrap(self.placed.len()))
@@ -308,6 +310,7 @@ impl Now {
         now.size = usize.wrap(try r.u64())
         now.list = usize.wrap(try r.u64())
         now.next = usize.wrap(try r.u64())
+        now.round = u32.wrap(try r.u64()) & 0x3F
         now.looks = try r.u64()
         now.moved = try r.u64()
         now.tries = try r.u64()
@@ -349,8 +352,8 @@ fn taken_up<H: Host>(h: mut H) -> Now {
     return now
 }
 
-fn number_of(step: u32, job: usize, which: usize) -> u32 {
-    return STEP | (step << 20) | (u32.wrap(job) << 14) | u32.wrap(which)
+fn number_of(step: u32, round: u32, which: usize) -> u32 {
+    return STEP | (step << 20) | (round << 14) | u32.wrap(which)
 }
 
 // The file of the pack with the sounds for the clients of `pack`. Its name says what is in it.
@@ -710,6 +713,7 @@ fn begin<H: Host>(h: mut H, now: mut Now) {
 // Begins with the first job that waits: the packs players wait for, then the largest discs from 1.20.3 on, and the larger ones last.
 fn next<H: Host>(h: mut H, now: mut Now) {
     now.waits = 0
+    now.round = (now.round + 1) & 0x3F
     now.flying.clear()
     now.placed.clear()
     let old = now.jobs.position(|j| j.stage == Stage.Finished)
@@ -734,7 +738,7 @@ fn next<H: Host>(h: mut H, now: mut Now) {
 // Asks for what the next step needs.
 fn go<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize = 0) ! String {
     let job = now.jobs[at].copy()
-    let number = number_of(step, at, which)
+    let number = number_of(step, now.round, which)
     now.waits = number
     now.moved = now.looks
     now.held = h.free_turns() == 0
@@ -762,7 +766,7 @@ pub fn took<H: Host>(h: mut H, number: u32, answer: own Answer, tick: i64) -> bo
     if number & 0xFF000000 != STEP {
         return false
     }
-    let (step, at, which) = ((number >> 20) & 0xF, usize((number >> 14) & 0x3F), usize(number & 0x3FFF))
+    let (step, round, which) = ((number >> 20) & 0xF, (number >> 14) & 0x3F, usize(number & 0x3FFF))
     if step == GONE {
         return true
     }
@@ -770,11 +774,11 @@ pub fn took<H: Host>(h: mut H, number: u32, answer: own Answer, tick: i64) -> bo
     if step == NAMES {
         if not answer.ok { return true }
         let there = String.from_utf8(answer.data.copy()) ?? String()
-        if at == 0 and left(h, mut now, there) {
+        if round == 0 and left(h, mut now, there) {
             begin(mut h, mut now)
             h.remember(now.write())
         }
-        tidy(mut h, now, there, at == 1)
+        tidy(mut h, now, there, round == 1)
         return true
     }
     if step == FINISHED {
@@ -785,9 +789,8 @@ pub fn took<H: Host>(h: mut H, number: u32, answer: own Answer, tick: i64) -> bo
         h.remember(now.write())
         return true
     }
-    if now.at() != some(at) {
-        return true
-    }
+    let at = now.at() else return true
+    if round != now.round { return true }
     if step == WRITTEN {
         if answer.ok { return true }
         failed(mut h, mut now, at, "plugins/refract/files can't be written: {answer.error}", tick)
@@ -848,7 +851,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             let to = (from + PIECE).min(theirs.start)
             if not answer.ok or answer.data.len() != to - from { fail "{whose(job.url())} isn't in the folder any more" }
             now.size += answer.data.len()
-            try h.ask(if which == 0 { Ask.Write(job.path(), answer.data) } else { Ask.Append(job.path(), answer.data) }, number_of(WRITTEN, at, 0))
+            try h.ask(if which == 0 { Ask.Write(job.path(), answer.data) } else { Ask.Append(job.path(), answer.data) }, number_of(WRITTEN, now.round, 0))
             let first = now.next
             if to < theirs.start { try go(mut h, mut now, OWN, at, which + 1) } else { try go(mut h, mut now, BASE, at, first) }
         },
@@ -858,7 +861,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             if not answer.ok or answer.data.len() != to - from { fail "{whose(job.url())} isn't in the folder any more" }
             let lines = now.listing.kept(answer.data, from)
             now.size += lines.len()
-            try h.ask(Ask.Append(job.path(), lines), number_of(WRITTEN, at, 0))
+            try h.ask(Ask.Append(job.path(), lines), number_of(WRITTEN, now.round, 0))
             if to < theirs.len { try go(mut h, mut now, OWN_LIST, at, which + 1) } else { try go(mut h, mut now, LAST, at, recipe().next(job.base(), 0)) }
         },
         BASE => {
@@ -885,7 +888,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             let first = now.size == 0
             now.size += files.len()
             // None, if the server's own has all of them.
-            if first or not files.is_empty() { try h.ask(if first { Ask.Write(job.path(), files) } else { Ask.Append(job.path(), files) }, number_of(WRITTEN, at, 0)) }
+            if first or not files.is_empty() { try h.ask(if first { Ask.Write(job.path(), files) } else { Ask.Append(job.path(), files) }, number_of(WRITTEN, now.round, 0)) }
             now.pauses = 0
             if on < r.batches {
                 now.next = on
@@ -911,7 +914,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             let file = file_of(one, one.crc ?? crc32(answer.data))
             var bytes = if one.from == 0 { local(file) } else { List<u8>() }
             bytes.extend(answer.data)
-            try h.ask(Ask.Append(job.path(), bytes.copy()), number_of(WRITTEN, at, 0))
+            try h.ask(Ask.Append(job.path(), bytes.copy()), number_of(WRITTEN, now.round, 0))
             now.placed[which] = Placed { at: u32.wrap(now.size), crc: file.crc }
             now.size += bytes.len()
             now.flying.retain(|f| f.0 != which)
@@ -926,7 +929,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             let file = sounds_file(answer.data)
             var bytes = local(file)
             bytes.extend(answer.data)
-            try h.ask(Ask.Append(job.path(), bytes.copy()), number_of(WRITTEN, at, 0))
+            try h.ask(Ask.Append(job.path(), bytes.copy()), number_of(WRITTEN, now.round, 0))
             now.placed.push(Placed { at: u32.wrap(now.size), crc: file.crc })
             now.size += bytes.len()
             // How long it is, for its line in the list.
@@ -940,7 +943,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
         },
         LAST => {
             let (lines, on) = try list_from(job, mut now, which, h.clouds())
-            try h.ask(Ask.Append(job.path(), lines), number_of(WRITTEN, at, 0))
+            try h.ask(Ask.Append(job.path(), lines), number_of(WRITTEN, now.round, 0))
             if let part = on {
                 try go(mut h, mut now, LAST, at, part)
                 return
@@ -988,7 +991,7 @@ fn fetch<H: Host>(h: mut H, now: mut Now, at: usize) ! String {
         let one = recording(now.jobs[at], which)
         // Nothing may get between the parts of one.
         if one.crc != none and now.flying.any(|f| f.0 != which) { return }
-        try h.step(asked_for(one), number_of(FETCHED, at, which))
+        try h.step(asked_for(one), number_of(FETCHED, now.round, which))
         // 0 is one to ask for again.
         let since = now.looks.max(1)
         if let i = missed {
@@ -1030,7 +1033,7 @@ fn write_list<H: Host>(h: mut H, now: mut Now, at: usize, piece: usize) ! String
         try go(mut h, mut now, TEXT, at)
         return
     }
-    now.waits = number_of(LISTED, at, piece)
+    now.waits = number_of(LISTED, now.round, piece)
     now.moved = now.looks
     now.held = h.free_turns() == 0
     if now.held { return }
@@ -1136,7 +1139,7 @@ fn again<H: Host>(h: mut H, now: mut Now, at: usize) ! String {
     for i in 0usize..now.flying.len() {
         let (which, since) = now.flying[i]
         if since == 0 or now.looks - since < PATIENCE_OUTSIDE { continue }
-        h.missing(number_of(FETCHED, at, which))
+        h.missing(number_of(FETCHED, now.round, which))
         now.tries += 1
         if now.tries > TRIES { fail if now.why.is_empty() { String("the server was too busy to finish it") } else { now.why.copy() } }
         now.flying[i] = (which, 0)
@@ -1862,12 +1865,37 @@ fn no_other_pack_waits_for_a_larger_one() {
 }
 
 @test
+fn an_answer_for_a_pack_that_was_stopped_is_none_for_the_next() {
+    let theirs = Own { list: "00112233445566778899", size: 10000, start: 9000, len: 900, count: 9, parts: false }
+    var plugins = theirs.copy()
+    plugins.list = "99112233445566778899"
+    var h = with_larger(theirs, [], Stage.Served)
+    want_larger(mut h, 763, false, 0)
+    h.done()
+    let (_, number) = h.asked[h.asked.len() - 1].copy()
+    assert((number >> 20) & 0xF == KNOWN_LIST)
+    // One with a plugin's takes its place, and asks for the same of that.
+    var now = recalled(h)
+    let at = now.at()!
+    give_up(mut h, mut now, at)
+    assert(add(mut now, Job { protocol: 764, onto: some(Onto { url: "http://a/c.zip", theirs: plugins }), most: 1, file: "1.zip" }))
+    begin(mut h, mut now)
+    h.remember(now.write())
+    assert(now.at() == some(at) and (now.waits >> 20) & 0xF == KNOWN_LIST)
+    // What was asked for the first comes only now, and it is gone.
+    for step in [KNOWN_LIST, WRITTEN] {
+        assert(took(mut h, (number & 0xFF0FFFFF) | (step << 20), Answer { error: "it isn't there" }, 0))
+        assert(recalled(h).at() == some(at) and recalled(h).waits == now.waits and h.log.is_empty(), "{step}: {h.log}")
+    }
+}
+
+@test
 fn a_larger_pack_that_has_to_go_while_it_is_put_up_comes_down_again() {
     let theirs = Own { list: "00112233445566778899", size: 10000000, start: 9000000, len: 900000, count: 900, parts: false }
     var h = with_larger(theirs, [763], Stage.Making)
     var now = recalled(h)
     let at = now.at()!
-    let (name, number) = (now.jobs[at].name(), number_of(SERVED, at, 0))
+    let (name, number) = (now.jobs[at].name(), number_of(SERVED, now.round, 0))
     now.waits = number
     now.size = 5
     h.kept = now.write()
