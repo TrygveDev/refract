@@ -19,7 +19,7 @@
   {"up_to": "1.21.8", "from": "1.14", "what": "without the pack, what you use at the sides of a shelf works only after the server responds", "how": "read in code"},
   {"up_to": "1.21.8", "from": "1.14", "what": "with the pack, if you click the side of a shelf right as you turn to it, what you hold works only after the server responds. A block you put there then makes no sound", "how": "its own game"},
   {"up_to": "1.21.8", "from": "1.14", "what": "with the pack, the first hit at the side of a shelf sounds of metal and its bits are oak", "how": "its own game"},
-  {"up_to": "1.21.8", "from": "1.14", "what": "if a shelf stands on the ground and you click it from right in front of it, you crawl until the server responds", "how": "its own game"},
+  {"up_to": "1.21.8", "from": "1.14", "what": "if you stand right against a shelf and click it, you can crawl until the server responds", "how": "its own game"},
   {"up_to": "1.21.8", "from": "1.20.3", "what": "with the pack, a copper golem statue in water shows no cracks as you mine it", "how": "measured"},
   {"up_to": "1.21.8", "from": "1.17", "what": "with the pack, an icicle shows no cracks as you mine it", "how": "read in code"},
   {"up_to": "1.21.8", "what": "mannequins look like Alex if their skin comes from the server's resource pack or lacks Mojang's signature", "how": "read in code"},

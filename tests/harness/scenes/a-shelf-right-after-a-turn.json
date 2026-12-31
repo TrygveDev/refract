@@ -7,7 +7,8 @@
     "gamemode survival {player}",
     "kill @e[type=!player]",
     "clear {player}",
-    "setblock 0 -60 2 minecraft:pale_oak_shelf[facing=north]"
+    "setblock 0 -60 2 minecraft:pale_oak_shelf[facing=north]",
+    "setblock 3 -59 2 minecraft:pale_oak_shelf[facing=north]"
   ],
   "steps": [
     {"key": "1"},
@@ -93,9 +94,18 @@
     {"stand": [0.5, 0, 2.2], "look": [0.5, 0.5, 2.9]},
     {"wait": 1200},
     {"record": "close to the shelf"},
+    {"wait": 500},
     {"right": 60},
     {"wait": 1000},
     {"cut": true},
-    {"expect": "items entity {player} hotbar.0 minecraft:snowball[count=5]"}
+    {"expect": "items entity {player} hotbar.0 minecraft:snowball[count=5]"},
+    {"stand": [3.5, 0, 2.2], "look": [3.5, 1.5, 2.9]},
+    {"wait": 1200},
+    {"record": "close to one at the height of the head"},
+    {"wait": 500},
+    {"right": 60},
+    {"wait": 1000},
+    {"cut": true},
+    {"expect": "items block 3 -59 2 container.1 minecraft:snowball[count=5]"}
   ]
 }
