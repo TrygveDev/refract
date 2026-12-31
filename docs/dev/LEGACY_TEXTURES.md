@@ -1447,6 +1447,9 @@ a step went through the recipe to find its place, and the more the packs had, th
 as many packs as there is room for. They stay after the packs are made, because Calcite can only read a whole file: a pack of 4 MB took 4 ms to read alone. A pack with the server's own files, one with sounds and one that was lost are all made
 from the pieces, and no step of any of them opens a finished pack.
 
+**The order in a zip.** A player downloads a pack again if even the order of its files changes. Keep the files copied from the jar in the jar's order. Sort the ones the plugin changes by the path they come from,
+then by what it does to them. Where the same file goes by several names, sort by the path in the zip. Last come the files in the recipe itself, also by path. That way another game can start or stop using a file without changing this pack's hash (`recipe.test.js`).
+
 **The lots.** What the changed files are made from is needed only until they are made: the classes of the mobs, and pictures and models. It lies in lots of 64 KB (`textures/originals-…`), each with all that some changed files after
 each other need, so a step reads one lot and not everything. What several lots need is in each of them. A lot is deleted as soon as its files are made, and a start that finds one knows that the last one was stopped before it was done.
 

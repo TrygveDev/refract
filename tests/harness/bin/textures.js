@@ -10,7 +10,7 @@ import { runAsked } from '../lib/textures-asked.js'
 import { runDiscs } from '../lib/textures-discs.js'
 import { runEnded } from '../lib/textures-ended.js'
 import { runSounds, runSoundsWithOwn } from '../lib/textures-sounds.js'
-import { runEarly, runFirstStart, runFresh, runRestarts, runSlowAnswer, runStandstill, runTextures, runUpdate } from '../lib/textures.js'
+import { runEarly, runFirstStart, runFresh, runRestarts, runSlowAnswer, runStandstill, runTextures, runUpdate, wrongVersions } from '../lib/textures.js'
 import { SEVERAL_PACKS } from '../lib/real-client/packs.js'
 import { PROTOCOLS, toProtocol } from '../lib/versions.js'
 
@@ -22,7 +22,7 @@ its textures on a new server, and from servers that get it wrong. Last it joins 
 decline, lose or ignore the pack, and checks which blocks and items reach each and what the server
 keeps, and with 1.8 bots that are asked in the chat. One server runs at a time.
 
-  --clients <a,b>    default 1.8.9,1.14.4,1.16.5,1.20.1,1.21.1,1.21.4,1.21.11, or "none"
+  --clients <a,b>    up to 26.1.2, default 1.8.9,1.14.4,1.16.5,1.20.1,1.21.1,1.21.4,1.21.11, or "none"
   --fresh <a,b>      which join the server nobody has set up, default "all", or "none"
   --restarts <a,b>   also join a server that is restarted, hot where the system can, and then stopped
                      and started (default "none")
@@ -85,6 +85,8 @@ run(async () => {
     'log-dir': { type: 'string' },
     out: { type: 'string' }
   })
+  const wrong = wrongVersions(values)
+  if (wrong) throw new Error(wrong)
   const log = m => process.stderr.write(`[textures] ${m}\n`)
   const plugin = path.resolve(values.plugin || path.join(repoRoot(), 'build', 'plugin', 'refract.calcite'))
   if (!fs.existsSync(plugin)) throw new Error('Run bash plugin/build.sh first or supply --plugin')
