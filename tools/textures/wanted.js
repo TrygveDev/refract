@@ -142,4 +142,15 @@ export function fromAfar (list, often, unlike) {
   return [...list].sort((a, b) => { const [x, y] = [rank.get(a), rank.get(b)]; return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] })
 }
 
+// What players click on with something in their hands, a torch or a block most of all, from what they do that on all day to what hardly anybody has. Each is worth about twice as much as the next, so that hardly anything makes one of
+// them wait for those below. Suspicious sand and gravel are there for the brush.
+const WORTH = [
+  [16, /_planks$|^suspicious_/],
+  [8, /^(cobbled_|polished_)?deepslate(_bricks|_tiles)?$|^tuff(_bricks)?$|^mud_bricks$|^blackstone$|^polished_blackstone(_bricks)?$|^(waxed_)?(cut_copper|copper_block)$|_(log|stem)$(?<!^stripped_.*)/],
+  [4, /_ore$|^stripped_\w+_(log|stem|block)$|^bamboo_(block|mosaic)$|^polished_tuff$|^(waxed_)?(exposed|weathered|oxidized)_(cut_)?copper$|^(smooth_|polished_)?basalt$|_nylium$|^calcite$|^dripstone_block$|^packed_mud$|^quartz_bricks$/],
+  [2, /_(wood|hyphae)$|_bricks$|^raw_\w+_block$|^polished_|^amethyst_block$|^sulfur$|^cinnabar$|^soul_soil$|^rooted_dirt$|^resin_block$/],
+  [0.5, /^(infested|reinforced|budding|test)_|^creaking_heart$|_bulb$|^sculk_catalyst$/]
+]
+export const worth = name => WORTH.find(([, is]) => is.test(name))?.[0] ?? 1
+
 export const placeName = place => PLACES[place]?.[0] ?? 'nowhere'

@@ -10,7 +10,7 @@ import { fewer } from './fewer.js'
 import { FLAT } from './old.js'
 import { reach } from './states.js'
 import { tintOf } from './tint.js'
-import { LAST } from './wanted.js'
+import { LAST, worth } from './wanted.js'
 
 /** Why a block has no look, as the report counts them. */
 export const WHY = {
@@ -276,7 +276,7 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   if (facts.sound !== block.facts.sound) sum += mine.sound === its.sound ? 0.2 : 1
   // A player grows saplings and aims at them more than at any flower, so before 1.13 those of the game are for them first.
   if (protocol < FLAT && mine.type === 'SaplingBlock' && its.type !== 'SaplingBlock') sum += 0.5
-  if (carrier.clicks && !mine.clicked) sum += 1.5
+  if (carrier.clicks && !mine.clicked) sum += CLICK
   if (carrier.by === 'two slabs') sum += 0.25
   if (carrier.turns) sum += 0.1
   if (is.moved) sum += real.moved ? 0 : 3
@@ -314,6 +314,11 @@ const SOUNDS = [
   /gravel|sand|mud|soul_soil|dirt|snow|sculk|nylium/,
   /wool|bed|slime|honey|sponge|ghast/
 ]
+
+// What it costs that the game keeps a click for itself.
+const CLICK = 1.5
+const clicked = block => about(block.name, block.facts).clicked
+const sounds = (block, carrier) => about(block.name, block.facts).sound === about(carrier.block, carrier.facts).sound
 
 const abouts = new WeakMap()
 function about (name, facts) {
@@ -509,14 +514,54 @@ export function match (blocks, spare, now, protocol) {
         if (less > (best?.less ?? 0.05)) best = { less, moves: [[those, a, b], [others, b, a]] }
       }
     }
-    if (!best) return false
-    const moved = best.moves.map(([those, from, to]) => ({ those, from, to, key: sameness(those[0].l.look) }))
+    if (best) change(best.moves)
+    return !!best
+  }
+
+  const change = moves => {
+    const moved = moves.map(([those, from, to]) => ({ those, from, to, key: sameness(those[0].l.look) }))
     for (const { key, from } of moved) shared.get(key).delete(from)
     for (const { those, to, key } of moved) {
       shared.get(key).add(to)
       for (const { block, l } of those) Object.assign(l, { carrier: to, cost: offers(block, l.look, true).known.get(kindOf(to)), how: way(l.look, to, protocol) })
     }
-    return true
+  }
+
+  // Few whole blocks can be lent that leave a click alone, and they go to what players click on most with something in their hands (`worth` in wanted.js). So those change places with the others, as long as that
+  // makes it better for both together. What a block sounds like counts for more than the click: that one still works, a moment later, and every step and every hit is heard. True if any did.
+  const freed = () => {
+    const held = new Map()
+    for (const [i, { block, looks }] of shown.entries()) for (const l of looks) held.set(l.carrier, [...held.get(l.carrier) ?? [], { block, l, i }])
+    const all = [...held].filter(([c]) => c.is.solid).map(([c, those]) => {
+      const known = those.map(({ block, l, i }) => [block, offers(block, l.look, true).known, worth(block.name) * (1 - i / 2000)])
+      const costs = new Map()
+      const on = to => {
+        const kind = kindOf(to)
+        if (!costs.has(kind)) {
+          costs.set(kind, known.reduce((sum, [block, its, much]) => {
+            const takes = to.clicks && !clicked(block)
+            return sum + much * ((takes ? 1 : 0) + ((its.get(kind) ?? Infinity) - (takes ? CLICK : 0)) / 3 + (sounds(block, to) ? 0 : 1))
+          }, 0))
+        }
+        return costs.get(kind)
+      }
+      return { c, on, now: on(c), those }
+    })
+    const better = []
+    for (const [i, a] of all.entries()) {
+      for (const b of all.slice(i + 1)) {
+        if (kindOf(a.c) === kindOf(b.c)) continue
+        const less = a.now + b.now - a.on(b.c) - b.on(a.c)
+        if (less > 0.05) better.push({ less, a, b })
+      }
+    }
+    const moved = new Set()
+    for (const { a, b } of better.sort((x, y) => y.less - x.less)) {
+      if (moved.has(a) || moved.has(b)) continue
+      change([[a.those, a.c, b.c], [b.those, b.c, a.c]])
+      moved.add(a).add(b)
+    }
+    return moved.size > 0
   }
 
   // What only a carrier can show that is far too slow to dig by itself waits until the others have had their turn, and on
@@ -524,6 +569,8 @@ export function match (blocks, spare, now, protocol) {
   for (const block of blocks) give(block, false)
   for (const { block } of later) give(block, true)
   if (protocol < FLAT) while (traded());
+  // Where there is room for all of those nothing moves.
+  else if (shown.some(({ block, looks }) => !clicked(block) && worth(block.name) >= 1 && looks.some(l => l.carrier.clicks))) while (freed());
   for (const entry of shown.filter(s => s.fewer)) more(entry)
   return { shown, left, doubles: left.flatMap(({ block }) => doubled(block, shared, now, protocol)), free: [...free.values()].flat() }
 }

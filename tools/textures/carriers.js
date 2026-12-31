@@ -14,7 +14,7 @@ import { drawings } from './states.js'
  * By the name of the block's class: the properties that change nothing (`free`), and
  * `kept`: a state that isn't free with those either.
  * `clicks`: the client takes a click for its own (it opens, it is tuned), so it sends the click but
- *   does nothing more by itself: what the player holds in the other hand isn't used.
+ *   does nothing more by itself: neither hand's item is used in the air. The engine goes on with the click a moment later, when the server has answered (engine/taken.calx).
  * `turns`: up to 1.18.2 the client itself changes such a state when a block next to it changes, and
  *   keeps the change. The engine has the neighbors sent again (`turns` of engine/textures/looks.calx).
  * `grows`: the states look alike but are aimed at a pixel or two higher or lower.

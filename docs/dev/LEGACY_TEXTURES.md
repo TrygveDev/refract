@@ -211,6 +211,11 @@ speed for the block (`engine/dig_speed.calx`, which goes by the carrier once the
 and four times as long to dig as the real block is not refused, but it goes last, to blocks nothing else can show. On 1.21 and 1.21.1 that is the stripped wood of
 pale oak and poplar, and on 1.19.4 a stripped pale oak log. On the others nothing is left for it to do.
 
+**What players build with gets the states that leave a click alone** (`freed` in `match.js`, `worth` in `wanted.js`). An older game takes each click on a note block, a dispenser or a dropper for itself. The engine goes on with it when the server has answered ([`taken.calx`](../../engine/taken.calx)), so with a
+torch or a pearl in the hand a player waits that long. Few other whole blocks have a state to lend: two slabs on each other, and from 1.15 on a beehive and a bee nest. From 1.13 to 1.20.2 there are more newer blocks than those. So once each block has its state, two of them change places if that is better for both together.
+How much one counts goes by what players click on with something in their hands: planks and what needs a brush first, then logs, deepslate, tuff, blackstone, mud bricks and copper, then what is stripped, ores, copper that has turned and basalt, then the rest. Bulbs, a creaking heart and what no player has come last.
+What a block sounds like counts for more than the click, as every step and every hit is heard: nothing of stone goes on a beehive to be free of it.
+
 **What is as low as a bed lies on a daylight detector** (`lies` in `match.js`), from 1.13 on, though a carpet or a trapdoor may cost less. A click on one asks the server, as a click on a bed does, where a trapdoor would open in the player's
 own game first. A detector is six pixels high, and a straw bed four and five.
 
