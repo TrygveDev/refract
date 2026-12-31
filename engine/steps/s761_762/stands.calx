@@ -100,9 +100,14 @@ pub fn goes_on(ctx: mut Ctx<Store>, entity: i32, from: Vec3, at: Vec3, faces: u8
         teleported(mut ctx, entity, at, faces ?? NORTH)
         return
     }
+    goes(mut ctx, entity, (dx ?? 0, dy ?? 0, dz ?? 0), faces)
+}
+
+/// The same by how many steps it goes.
+pub fn goes(ctx: mut Ctx<Store>, entity: i32, by: (i16, i16, i16), faces: u8?) {
     var w = Writer.new()
     w.varint(entity)
-    for by in [dx, dy, dz] { w.i16(by ?? 0) }
+    for one in [by.0, by.1, by.2] { w.i16(one) }
     if let yaw = faces {
         w.angle(yaw)
         w.angle(0)

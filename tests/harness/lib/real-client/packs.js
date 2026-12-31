@@ -31,6 +31,9 @@ export const SOUNDS_MADE = /(?:get newer sounds when they join\. The pack includ
 export const SOUNDS_KEPT = /Newer sounds are ready for players on/
 /** What it logs when it has made the pack with the largest music discs, which a game fetches while its player goes on. */
 export const DISCS_MADE = /also download the largest music discs while their players play\. The pack includes (\d+) recordings/
+/** What it logs when it has made the larger pack with them, for who has met one of them on a game that holds one pack, and with the server's own in it too. */
+export const LARGER_MADE = /largest music discs get those discs when they join\. The pack includes (\d+) recordings/
+export const LARGER_WITH_OWN = /largest music discs get those discs when they join\. .* with the (?:server's own resource pack|resource pack of a plugin)/
 /** What a game from 1.20.3 on says as it begins to fetch that one, whose name is another than those of the textures and the sounds (`PACK` and `SOUNDS` in engine/steps/s777_778/packs.calx). Not where the server has a pack of its own too. */
 export const DISCS_FETCHED = /Existing file \S*\/downloads\/(?!5e7a0c1b-6f2d-4e83-a4d3-82e1b0c5946[78]\/)[0-9a-f-]{36}\/\S+ not found/
 /** The same, if the server's own pack is in it too. */
@@ -103,7 +106,7 @@ const soundsFor = (version) => soundPacks().find(p => p.protocols.includes(toPro
 /** The newer sounds the game `version` gets with its pack, by their names, or none. */
 export const newerSounds = (version) => soundsFor(version)?.sounds ?? []
 /** And those it fetches while its player goes on, and has from the next visit on. */
-export const largestDiscs = (version) => soundsFor(version)?.discs?.sounds ?? []
+export const largestDiscs = (version) => toProtocol(version) < SEVERAL_PACKS ? [] : soundsFor(version)?.discs?.sounds ?? []
 /** The files of the packs with these that the server in `dir` has for the game `version`. Their names say what is in them. */
 export function discsIn (dir, version) {
   const folder = path.join(packsIn(dir), 'sounds')
@@ -123,7 +126,8 @@ export function packFaults (bytes, want, textures, own) {
     else if (crypto.createHash('sha1').update(pack.readPath(name)).digest('hex') !== sha1) out.push(`${file} isn't what Mojang has`)
   }
   const list = JSON.parse(pack.readPath('assets/refract/sounds.json'))
-  if (JSON.stringify(Object.keys(list)) !== JSON.stringify(want.sounds)) out.push(`it lists ${Object.keys(list).length} sounds, not ${want.sounds.length}`)
+  const [has, lacks] = [new Set(Object.keys(list)), want.sounds.filter(sound => !list[sound])]
+  if (lacks.length || has.size !== want.sounds.length) out.push(`it lists ${has.size} sounds, not ${want.sounds.length}, and lacks ${lacks.join(' ') || 'none'}`)
   for (const [sound, { sounds }] of Object.entries(list)) {
     for (const { name } of sounds) if (name.startsWith('refract:') && !pack.files.has(`assets/refract/sounds/${name.slice(8)}.ogg`)) out.push(`${sound} plays ${name}, which isn't there`)
   }

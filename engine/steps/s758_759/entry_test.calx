@@ -854,6 +854,75 @@ fn a_dig_refused_without_a_word_asks_for_the_block() {
     assert(asked(mut t, "update_time", time()) == [])
 }
 
+// A second goes by: the chunks the host is to send once more, and the blocks it is asked for.
+fn a_second(t: mut Translator) -> (List<(i32, i32)>, List<Position>) {
+    var out = Output.new()
+    _ = t.clientbound(id_of(759, State.Play, Bound.Clientbound, "update_time"), time().into_bytes(), mut out)
+    assert(out.problems.is_empty())
+    return (out.chunks.copy(), out.asks.copy())
+}
+
+// The client says that its player stands at `y` over 8 8.
+fn stands(t: mut Translator, y: f64) {
+    var w = Writer.new()
+    for n in [8.5, y, 8.5] { w.f64(n) }
+    w.bool(true)
+    _ = up(mut t, "position", w)
+}
+
+@test
+fn a_dig_out_of_reach_brings_the_chunk_again() {
+    var t = logged_in()
+    let here = Position { x: 8, y: -60, z: 8 }
+    for (y, far) in [(-59.0, false), (-55.5, false), (-20.0, true)] {
+        _ = up(mut t, "block_dig", digs(0))
+        // The server has put the player elsewhere by then, and has nothing to say to the dig.
+        _ = up(mut t, "block_dig", digs(2))
+        assert(asked(mut t, "acknowledge_player_digging", number(100)) == [], "{y}")
+        stands(mut t, y)
+        assert(a_second(mut t) == ([], []), "{y}")
+        // The host can't look so far, and the server sends a chunk it has sent before.
+        let (chunks, blocks) = a_second(mut t)
+        assert(chunks == (if far { [(0, 0)] } else { [] }) and blocks == (if far { [] } else { [here] }), "{y}: {chunks} {blocks}")
+        if far { assert(a_second(mut t) == ([], []), "{y}") }
+        _ = down(mut t, "block_change", block(1))
+    }
+}
+
+// A 1.18.2 client's `block_place`: with the main hand, against the top of the block under 8 -60 8.
+fn puts() -> Writer {
+    var w = Writer.new()
+    w.varint(0)
+    w.i64(pack(8, -61, 8))
+    w.varint(1)
+    for _ in 0..3 { w.f32(0.5) }
+    w.bool(false)
+    return w
+}
+
+@test
+fn a_block_put_down_out_of_reach_goes_with_the_chunk() {
+    var t = logged_in()
+    // Within reach the server says what is at both places, before it says that it is through.
+    _ = up(mut t, "block_place", puts())
+    var under = Writer.new()
+    under.i64(pack(8, -61, 8))
+    under.varint(1)
+    _ = down(mut t, "block_change", under)
+    _ = down(mut t, "block_change", block(0))
+    _ = down(mut t, "acknowledge_player_digging", number(1))
+    stands(mut t, -20.0)
+    for _ in 0..3 { assert(a_second(mut t) == ([], [])) }
+    // Out of it, it says nothing.
+    _ = up(mut t, "block_place", puts())
+    _ = down(mut t, "acknowledge_player_digging", number(2))
+    stands(mut t, -20.0)
+    assert(a_second(mut t) == ([], []))
+    let (chunks, blocks) = a_second(mut t)
+    assert(chunks == [(0, 0)] and blocks == [], "{chunks} {blocks}")
+    assert(a_second(mut t) == ([], []))
+}
+
 @test
 fn a_block_that_comes_back_after_a_dig_is_asked_for_with_those_beside_it() {
     var t = logged_in()

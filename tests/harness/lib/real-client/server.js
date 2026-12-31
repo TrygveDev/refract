@@ -95,6 +95,7 @@ async function translating (backend, { port, dir, feet }) {
     crashes: () => crashReports(dir),
     /** How long Refract's calls took, once the server has stopped. */
     profile: () => backend.profile,
+    handlers: backend.handlers,
     stop: () => backend.stop()
   })
 }
