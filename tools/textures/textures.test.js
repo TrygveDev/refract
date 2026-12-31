@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { deflateSync } from 'node:zlib'
 import { embedded, stale } from './build.js'
 import { CLIENTS, meta } from './clients.js'
-import { GUARD, LYING, OWN, blocks, items, states } from './data.js'
+import { GUARD, LYING, OWN, blocks, items, states, statesOf } from './data.js'
 import { Files, PATTERNS, SINCE, bare, resolve } from './files.js'
 import { NUMBERS, dressItems, dressWorn, looksRight, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
@@ -749,6 +749,21 @@ test('the upper half of a small pitcher crop is nothing, up to 1.21.4', () => {
     const [down, { looks, under }] = [below(protocol), shownOn(protocol)]
     const on = new Map([...looks, ...under])
     for (const [id, { half, age }] of states(blocks.get('pitcher_crop'))) if (half === 'upper' && age < 3) assert.equal(down[on.get(id) ?? id], 0, `protocol ${protocol}`)
+  }
+})
+
+test('a bare vine has its own coat and four sides farther off, a ceiling vine stays on the ceiling', () => {
+  const vine = (side, up) => statesOf('vine', { north: side, east: side, south: side, west: side, up })[0][0]
+  const [bare, ceiling, sides] = [vine('false', 'false'), vine('false', 'true'), vine('true', 'false')]
+  for (const protocol of [107, 108, 109, 110, 210, 315, 316, 335, 338, 340]) {
+    const down = below(protocol)
+    const { real, under } = shownOn(protocol)
+    const far = new Map(real)
+    const near = new Map(under)
+    assert.equal(down[bare], down[ceiling])
+    assert.ok(!far.has(ceiling) && !near.has(ceiling))
+    assert.equal(near.get(bare), bare)
+    assert.equal(far.get(bare), sides)
   }
 })
 

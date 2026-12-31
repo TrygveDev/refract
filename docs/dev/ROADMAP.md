@@ -255,6 +255,7 @@ packets. What is left:
 - **What has no look of its own with the pack yet**: hanging signs up to 1.13.2.
 - **On 1.9 to 1.12.2 a mossy cobblestone wall loses its moss, and a pane of brown glass is gray,** farther off than 32 blocks, or past the nearest 512 blocks with a coat, with the pack. The wall is lent to spikes and the pane to chains, as those games
   have nothing else for them whose joints don't show ([more](LEGACY_TEXTURES.md#something-else-under-a-coat)). A wall of plain cobblestone beside a spike reaches out for it, and a pane or iron bars for a chain, since that game takes them for a wall and a pane.
+- **A vine with no sides set by a plugin** has four sides on 1.9 to 1.12.2 with the pack. The top shows only nearby. On 1.13 to 1.16.5 the game draws a single side of its own.
 - **An azalea has no stem to aim at** on 1.13 to 1.13.2 with the pack. A top slab stops a player at the leaves and leaves the space under them open. From farther off a click anywhere on the block still hits the bush.
 - **A hanging sign stays a standing sign with its words on 1.13 to 1.13.2**, with the pack too. That is our choice: it could look like itself, but then every ordinary sign would lose its board in the editor, beyond the nearest 512 blocks with a coat and more than 64 blocks away.
   One board is drawn for all signs there, and no other block can carry words ([more](LEGACY_TEXTURES.md#signs-that-hang)). The 26 kinds count as missing.
