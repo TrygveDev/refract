@@ -290,7 +290,7 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   const vines = [...nether, 'chorus_plant', 'pale_oak_sapling', 'vine']
   left([573, 575, 578], 84, 103, vines)
   left([477, 480, 485, 490, 498], 84, 104, vines)
-  const sea = ['mud', 'nether_wart', 'shelf_mushroom', 'bamboo', 'pale_oak_sapling', 'chorus_plant', 'potatoes', 'carrots', 'pitcher_crop', 'vine',
+  const sea = ['shelf_mushroom', 'bamboo', 'pale_oak_sapling', 'pitcher_crop',
     'ice_crystal', 'pale_moss_carpet', 'amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud', 'small_amethyst_bud', 'stonecutter',
     'golden_dandelion', ...[...blocks.keys()].filter(name => /^(.*_)?candle$|_wall_hanging_sign$|^(soul_)?lantern$|copper_lantern$/.test(name))]
   left([401, 404], 75, 108, sea)
@@ -336,8 +336,9 @@ test('only items that no item of their game does the work of leave its count', (
   for (const id of [393, 401, 404]) {
     const { gone, part, missing } = on(id)
     const { left } = except.get(id).items
-    assert.deepEqual([gone.length, part.length, missing.length], [0, 84, id === 393 ? 220 : 215])
+    assert.deepEqual([gone.length, part.length, missing.length], [0, 84, id === 393 ? 215 : 210])
     assert.deepEqual(part, [...left].filter(([, what]) => what.join() === 'stack').map(([name]) => name).sort())
+    for (const name of ['copper_helmet', 'copper_leggings', 'copper_boots', 'netherite_leggings', 'netherite_boots']) assert.ok(!left.has(name), name)
     for (const name of ['lantern', 'goat_horn', 'oak_hanging_sign', 'iron_spear', 'frogspawn', 'wildflowers']) assert.ok(missing.includes(name))
   }
   for (const [id, { items: { left, gone } }] of except) {
@@ -499,6 +500,12 @@ test('dripstone, icicles and sulfur spikes go as the walls nearest to their colo
   for (const [spike, wall] of sentAs(754).filter(([id]) => stateOf(id)[0] in walls)) {
     const [[name, { waterlogged }], [as, props]] = [stateOf(spike), stateOf(wall)]
     assert.deepEqual([as, { ...props }], [walls[name], { waterlogged, up: 'true', north: 'none', east: 'none', south: 'none', west: 'none' }])
+  }
+})
+
+test('carrots, potatoes and nether wart keep every height a player aims at on 1.9 to 1.13.2', () => {
+  for (const [id, found] of acts) if (id >= 107 && id < 477) {
+    for (const name of ['carrots', 'potatoes', 'nether_wart']) assert.ok(!found.has(name), `${name} on ${id}`)
   }
 })
 
