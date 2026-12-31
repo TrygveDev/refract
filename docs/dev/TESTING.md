@@ -117,7 +117,11 @@ It uses the compiler `ci` uses. When the machine's own `calx` is another release
 folder once an hour has passed. So copy what you want to keep out of a server's folder, or give the command a folder outside it. A program that writes more than 256 MB is ended and its log says so, and a trace stops there. On 23 December one that never ended wrote 54 GB in three minutes, by a script that had no limit.
 **A script of your own needs the same three things**: a time after which it ends what it started, a limit for what that writes to a file, and a `finally` that removes both.
 
-It runs as many at a time as there are processors and memory for, at low priority. On a machine with a queue for long jobs (`REFRACT_QUEUE`, or `cache/orchestrator/heavy.sh` in the reference folder) it takes its turn there by itself when there is much to do, so don't start
+It runs as many at a time as there are processors and memory for, at low priority, and leaves 10 GB of memory to whoever is at work on the machine. The pack build, the games that are asked for their
+blocks and the pages that are made for each client leave as much, and run four at a time (`tools/textures/room.js`). GitHub's machines have nobody to leave it to, so there it is 4 GB and as many as there are processors.
+Say `REFRACT_ALONE=1` on a machine of your own that has nothing else to do.
+
+On a machine with a queue for long jobs (`REFRACT_QUEUE`, or `cache/orchestrator/heavy.sh` in the reference folder) it takes its turn there by itself when there is much to do, so don't start
 it through the queue.
 
 **How long it takes** (22 December, on a machine with 16 threads that others used too): a fault in the step you work on is found after 1 to 3 seconds. Everything a change in `s107_108` reaches, 67 checks with all sweeps, takes 31 seconds after an edit that
@@ -216,7 +220,7 @@ Register new generators in `lib/made.js`. A test flags files marked "GENERATED b
 
 ### On GitHub
 
-Building packs uses all processors and 7 to 10 GB of memory. The measured reports can take minutes.
+Building every pack takes 4 GB of memory and 1.5 more for each version it works through at the same time. The machine you work at keeps 10 GB, so there it may be one or two at a time. The measured reports can take minutes.
 Use `--github` to run these jobs on GitHub while you work. Multiple branches can build at once.
 
 ```sh
@@ -1772,7 +1776,7 @@ On some versions it also watches the memory. A player's heap gives nothing back 
 bit leaves holes behind that nothing else fits in. The player gets 160 new chunks and a cow with each, and loses what lies 40 chunks behind, inside a heap like the one Calcite gives
 (`xlate --memory`), and the heap may not take more than 1 MiB from the 40th chunk to the 160th. `KEEPS GROWING` means that something large is
 made without the room it needs: use `Writer.room` for it.
-The same walk says what a chunk takes: at most 234,000 turns up to 1.15.2 and 49,000 from 1.16 on, with a limit a little above. With many
+The same walk says what a chunk takes: at most 127,000 turns up to 1.15.2 and 37,000 from 1.16 on, with a limit a little above. With many
 players on a server most of the time goes there ([how to write such a loop](STEPS.md#what-comes-many-times)).
 
 ## What a small packet costs

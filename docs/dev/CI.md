@@ -43,6 +43,23 @@ Before is 21 and 22 December, now is the night to 23 December. With the wait for
 
 What a pull request no longer looks at itself is told [below](#only-what-a-change-reaches). `main` and the night do.
 
+### Since 31 December
+
+Work on many branches at once filled all 40 machines that day. In the worst hour half of the jobs waited more than 3 min 20 s for one. "Before" is all of 29 December, and "after" the first half hour with the changes, which is
+eight runs of the packs and 18 of the harness. Two numbers are the middle and what nine of ten stay under.
+
+| | Before | After |
+|---|---|---|
+| Resource packs | 474 and 606 s | 353 and 490 s (#1039) |
+| Harness unit tests on Linux, and on Windows | 205 and 444 s, 185 and 363 s | 100 and 155 s, 165 and 187 s (#1039) |
+| Calx test on `main`, the parts on Linux, and on Windows | 276 and 118 s, 269, 154 and 160 s | 218 and 187 s, 191, 158 and 144 s in one run, 167 and 198 s, 247, 159 and 165 s in the next (#1051) |
+| Resource packs ready on a test server | 29 to 32 s | 6 to 7 s (#1050) |
+| All stages of the bots on five versions | 7 machines | 4 machines (#1051) |
+| Machine time of a pull request while it is a draft | all of it | 44 % of it ([a draft](#while-it-is-a-draft), #1041) |
+| A round of six versions of Mojang's game | four at a time, although machines were free | ten at a time, and four when others wait (#1051) |
+
+A run also ends sooner for whoever waits for it. `ci` on `main` no longer ends with the job that throws away old caches, which held up the next run, and `wait.js` doesn't wait for a table that says nothing new (#1052).
+
 ## The checks of a pull request
 
 The first job, "What the change reaches", takes a few seconds to [choose the checks](#only-what-a-change-reaches). The selected jobs start together.

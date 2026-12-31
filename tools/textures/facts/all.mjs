@@ -4,7 +4,6 @@
 // It says which folder. Each game is asked once, and again when a program that asks has changed. `build.js` does this
 // by itself. It takes a Java of 25 or newer.
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
@@ -13,6 +12,7 @@ import { promisify } from 'node:util'
 import { CLIENTS } from '../clients.js'
 import { VERSION } from '../jar.js'
 import { SHARED } from '../places.js'
+import { atOnce } from '../room.js'
 import { classes } from './java.mjs'
 import { clientOf } from './mojang.mjs'
 
@@ -34,8 +34,8 @@ function steps (version) {
   return [[own, CLIENT, FACTS, version]]
 }
 
-/** A game with its libraries takes up to 1.5 GB, and 4 GB stay free for others. */
-const lanes = () => Math.max(1, Math.min(os.availableParallelism(), 8, Math.floor((os.freemem() / 2 ** 30 - 4) / 1.5)))
+/** A game with its libraries takes up to 1.5 GB. */
+const lanes = () => atOnce(1.5, { most: 8 })
 
 // Runs `most` of what it is given at a time.
 function limit (most) {

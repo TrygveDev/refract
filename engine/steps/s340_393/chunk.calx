@@ -72,7 +72,7 @@ pub fn section(ids: Ids, r: mut Reader, w: mut Writer, base: i32, tiles: mut Map
     let flat = ids.from == 393
     if bits < 4 or bits > 14 { fail "invalid chunk width {bits}" }
     var palette = List<i32>()
-    var scan = direct
+    var scan = false
     if direct {
         if not flat and (try r.varint()) != 0 { fail "nonempty global palette" }
         w.u8(13)
@@ -85,40 +85,67 @@ pub fn section(ids: Ids, r: mut Reader, w: mut Writer, base: i32, tiles: mut Map
         for _ in 0usize..n {
             let id = try r.varint()
             palette.push(id)
-            if flat and (extra(id) or chest(id) or bubbles(id)) { scan = true }
+            if flat and is_noted(id) { scan = true }
             w.varint(try state(ids, id))
         }
     }
     let count = try r.count(896usize)
     if count != usize(bits) * 64usize { fail "invalid section size {count} at {bits} bits" }
-    if not scan {
+    if not direct {
         w.count(count)
+        let start = r.mark()
         try r.copy_to(mut w, count * 8usize)
+        if scan {
+            r.seek(start)
+            try find(palette, u64(bits), mut r, base, mut tiles)
+        }
         return
     }
     var words = List<i64>()
     for _ in 0usize..count { words.push(try r.i64()) }
-    let values = try unpack(words, bits)
     var mapped = List<i32>()
-    for (i, value) in values.enumerate() {
-        var id = value
-        if direct {
-            mapped.push(try state(ids, value))
-        } else {
-            if usize.wrap(value) >= palette.len() { fail "bad palette index {value}" }
-            id = palette[usize.wrap(value)]
-        }
-        if flat and extra(id) {
-            if tiles.len() >= 16384usize { fail "too many legacy block entities" }
-            tiles.insert(base + i32.wrap(i), id)
-        }
-        if flat and (chest(id) or bubbles(id)) and tiles.len() < MOST { tiles.insert(base + i32.wrap(i), id) }
+    for (i, id) in (try unpack(words, bits)).enumerate() {
+        mapped.push(try state(ids, id))
+        if flat { try note(id, base + i32.wrap(i), mut tiles) }
     }
-    if direct {
-        pack_spanning(mut w, mapped, 13)
-    } else {
-        w.count(count)
-        for word in words { w.i64(word) }
+    pack_spanning(mut w, mapped, 13)
+}
+
+/// Whether `section` tells where a state of 1.13 is.
+fn is_noted(id: i32) -> bool {
+    return extra(id) or chest(id) or bubbles(id)
+}
+
+fn note(id: i32, key: i32, tiles: mut Map<i32, i32>) ! Error {
+    if extra(id) {
+        if tiles.len() >= 16384usize { fail "too many legacy block entities" }
+        tiles.insert(key, id)
+    } else if is_noted(id) and tiles.len() < MOST {
+        tiles.insert(key, id)
+    }
+}
+
+// Notes the blocks of a section with this palette, whose indices of `bits` bits `r` is at.
+fn find(palette: List<i32>, bits: u64, r: mut Reader, base: i32, tiles: mut Map<i32, i32>) ! Error {
+    var noted = List<bool>()
+    for id in palette { noted.push(is_noted(id)) }
+    let mask = (1u64 << bits) - 1
+    var (word, left) = (0u64, 0u64)
+    for i in 0..4096 {
+        var value = word
+        if left < bits {
+            // The low bits of the next word complete the index.
+            word = try r.u64()
+            value = value | (word << left)
+            word = word >> (bits - left)
+            left += 64 - bits
+        } else {
+            word = word >> bits
+            left -= bits
+        }
+        let at = usize.wrap(value & mask)
+        if at >= noted.len() { fail "bad palette index {at}" }
+        if noted[at] { try note(palette[at], base + i, mut tiles) }
     }
 }
 
@@ -473,4 +500,37 @@ fn spanning_sections_remap_cross_word_values_and_collect_tile_offsets() ! Error 
     let result = try unpack(words, 13)
     assert(result[4] == 2816 and result[5] == 574 and result[4095] == 574)
     assert(tiles.get(4100) == some(7078) and tiles.len() == 1usize)
+}
+
+// A section of 1.13 with stone, a bed and a chest in its palette.
+fn furnished(values: List<i32>, width: u8) -> List<u8> {
+    var w = Writer.new()
+    w.u8(width)
+    w.count(3usize)
+    for id in [1, 748, 1729] { w.varint(id) }
+    pack_spanning(mut w, values, width)
+    return w.into_bytes()
+}
+
+@test
+fn a_section_with_a_palette_keeps_its_indices_and_tells_where_a_bed_and_a_chest_are() ! Error {
+    let s = new_store()
+    for width in 4u8..9u8 {
+        // At 5 to 7 bits some indices are split between two longs.
+        var values = List<i32>()
+        for i in 0..4096 { values.push(if i == 12 { 1 } else if i % 1000 == 25 { 2 } else { 0 }) }
+        let sent = furnished(values, width)
+        var r = Reader.new(sent.copy())
+        var w = Writer.new()
+        var tiles = Map<i32, i32>()
+        try section(s.down, mut r, mut w, 8192, mut tiles)
+        assert(tiles.len() == 6usize and tiles.get(8204) == some(748) and tiles.get(8217) == some(1729) and tiles.get(12217) == some(1729))
+        let (out, longs) = (w.into_bytes(), usize(width) * 512usize)
+        assert(r.left() == 0usize and out[out.len() - longs..] == sent[sent.len() - longs..])
+        // The last index is one the palette doesn't have.
+        values[4095] = 3
+        var bad = Reader.new(furnished(values, width))
+        var none_of_it = Writer.new()
+        if let ok = section(s.down, mut bad, mut none_of_it, 0, mut tiles) { panic("an index beyond the palette was taken") }
+    }
 }
