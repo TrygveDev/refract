@@ -53,7 +53,8 @@ test('the console\'s item data is read as Calcite prints it', () => {
 })
 
 test('console answers are taken up to their own mark and one at a time', async () => {
-  const lines = []
+  // A long evening has hundreds of thousands of older lines. Never walk back through them.
+  const lines = Object.defineProperty([], 0, { get () { throw new Error('read old log') } })
   const backend = {
     proc: { lines },
     command (c) {
@@ -318,6 +319,24 @@ test('the relay delays both ways and keeps the order', async () => {
   await done
   assert.ok(Date.now() - start >= 55, 'too fast')
   assert.deepEqual([...Buffer.concat(got)], Array.from({ length: 20 }, (_v, i) => i))
+  await relay.close()
+  await new Promise(resolve => echo.close(resolve))
+})
+
+test('a relay with jitter takes longer for some pieces and never turns them around', async () => {
+  const echo = net.createServer(s => s.pipe(s))
+  await new Promise(resolve => echo.listen(0, '127.0.0.1', resolve))
+  // The first piece takes the longest, and all that follows waits for it.
+  const more = [1, 1]
+  const relay = await slowRelay({ port: 0, target: echo.address().port, rtt: 20, jitter: 200, random: () => more.shift() ?? 0 })
+  const socket = net.connect({ host: '127.0.0.1', port: relay.port, noDelay: true })
+  const got = []
+  const start = Date.now()
+  const done = new Promise(resolve => socket.on('data', d => { got.push(d); if (Buffer.concat(got).length === 5) resolve() }))
+  for (let i = 0; i < 5; i++) { socket.write(Buffer.of(i)); await new Promise(resolve => setTimeout(resolve, 5)) }
+  await done
+  assert.ok(Date.now() - start >= 110, 'too fast')
+  assert.deepEqual([...Buffer.concat(got)], [0, 1, 2, 3, 4])
   await relay.close()
   await new Promise(resolve => echo.close(resolve))
 })

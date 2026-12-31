@@ -1056,6 +1056,7 @@ impl Handler<Store> for Told {
                 paused(mut ctx)
             }
             if ctx.store.coats.signs_left { try coats.lay(mut ctx) }
+            try coats.look_aside(mut ctx, false)
             // Step s773_774 has something due too, and takes it.
             if ctx.words.client < SPEARS_FROM { ctx.pass() }
         } else if channel == UNLIT {
@@ -1231,6 +1232,7 @@ fn finish(ctx: mut Ctx<Store>, loaded: bool) {
         ctx.store.look.phase = Phase.Off
         ctx.store.look.turns = false
         ctx.store.look.undress(mut ctx.store.down.maps.ids.maps.value.states)
+        ctx.store.heads.undress()
         foresee(mut ctx)
         ctx.store.down.looks = none
         ctx.store.down.redrawn = Redrawn {}
@@ -1289,6 +1291,7 @@ fn wear(ctx: mut Ctx<Store>) {
     let looks = hidden.from(looks_for(ctx.words.client))
     ctx.store.look.hidden = hidden
     ctx.store.look.dress(mut ctx.store.down.maps.ids.maps.value.states, looks.states)
+    ctx.store.heads.dress(looks.states)
     ctx.store.look.turns = looks.turns
     let ghosts = coats.ghosts(ctx)
     ctx.store.coats.dress(looks.coats, looks.how, usize.wrap(ctx.number("newer_textures_displays")), ghosts, ctx.store.look.plainly(ctx.store.down.maps.ids.maps.value.states, looks.coats.unders))

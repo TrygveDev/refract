@@ -8,13 +8,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { deflateSync } from 'node:zlib'
 import { embedded, stale } from './build.js'
 import { CLIENTS, meta } from './clients.js'
-import { GUARD, LYING, OWN, blocks, items, states, statesOf } from './data.js'
+import { GUARD, LYING, OWN, blocks, items, stateOf, states, statesOf } from './data.js'
 import { Files, PATTERNS, SINCE, bare, resolve } from './files.js'
 import { NUMBERS, dressItems, dressWorn, looksRight, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
-import { below } from './mappings.js'
+import { above, below } from './mappings.js'
 import { placed as places, shape, SPEAR, TRIDENT } from './shapes.js'
-import { shownOn } from './shown.js'
+import { shownOn, stateText } from './shown.js'
 import { clouds, faults } from './verify.js'
 import { lackedWorn, runs } from './version.js'
 import { wornModel } from './worn.js'
@@ -795,6 +795,22 @@ test('the upper half of a small pitcher crop is nothing, up to 1.21.4', () => {
     const [down, { looks, under }] = [below(protocol), shownOn(protocol)]
     const on = new Map([...looks, ...under])
     for (const [id, { half, age }] of states(blocks.get('pitcher_crop'))) if (half === 'upper' && age < 3) assert.equal(down[on.get(id) ?? id], 0, `protocol ${protocol}`)
+  }
+})
+
+// Else a click would shut the trapdoor of its own wood that the player's game has there. The one of iron has the form of the other.
+test('each state of every shelf has a trapdoor for its front and one for its other sides, from 1.14 to 1.21.8, and the first is lent from 1.19 on', () => {
+  const shelves = [...blocks.values()].filter(b => b.name.endsWith('_shelf')).flatMap(b => [...states(b)].map(([id]) => id))
+  // An open trapdoor has one form, whichever half it hangs in.
+  const formOf = id => { const [name, { facing, open, waterlogged }] = stateOf(id); assert.match(name, /_trapdoor$/); assert.equal(open, 'true'); return `${facing} ${waterlogged}` }
+  for (const protocol of CLIENTS.flatMap(c => c.protocols).filter(p => p >= 477 && p < 773)) {
+    const { under, asides } = shownOn(protocol)
+    const [down, up] = [below(protocol), above(protocol)]
+    const [at, aside] = [under, asides].map(pairs => new Map(pairs))
+    for (const id of shelves) {
+      assert.ok(aside.has(id) && at.has(id) === protocol >= 759, `${stateText(id)}, protocol ${protocol}`)
+      assert.equal(...[at.get(id) ?? id, aside.get(id)].map(as => formOf(up[down[as]])), `${stateText(id)}, protocol ${protocol}`)
+    }
   }
 })
 
