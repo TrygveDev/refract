@@ -68,8 +68,8 @@ export const CARRIERS = Object.entries(HATS).flatMap(([hat, names]) => names.spl
 // beside it on a head. `behind` has the sides that look the other way, each as [how deep in the model, left, right]: on a head they are as near as the picture. `near` is how deep the north side itself is.
 // `flat` are those whose model lies in 1.8, and so stands here (`upright`). `inset`, `copies` and `thick` are `INSET`, `COPIES` and `THICK` for that shape alone, and `turn` is when it is its turn for a picture (`alike`).
 // Most blocks go on what is as deep as a block or half of one, so those are cheaper to draw. They can be thicker on a head than a carpet before one sees the item itself, and then need fewer smaller pictures.
-const WHOLE = { copies: 8, thick: 1.8e-5, turn: 0 }
-const HALF = { copies: 8, thick: 8e-6, turn: 1 }
+const WHOLE = { copies: 8, thick: 1.6e-5, turn: 0 }
+const HALF = { copies: 8, thick: 1.2e-5, turn: 1 }
 const SHAPES = {
   cube: { ...WHOLE, over: [0, 0, 16, 16], near: 0, behind: [[16, 0, 16]] },
   enchanting_table: { over: [0, 0, 16, 12], near: 0, behind: [[16, 0, 16]] },
@@ -77,9 +77,9 @@ const SHAPES = {
   stairs: { ...HALF, flat: true, over: [0, 0, 16, 16], near: 0, behind: [[8, 0, 16], [16, 8, 16]] },
   slab: { ...HALF, flat: true, over: [0, 0, 16, 16], near: 0, behind: [[8, 0, 16]] },
   daylight_detector: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[6, 0, 16]] },
-  pressure_plate: { flat: true, over: [1, 1, 15, 15], near: 6, behind: [[10, 1, 15]], inset: 0.005 },
-  snow: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[2, 0, 16]], inset: 0.005 },
-  carpet: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[1, 0, 16]], inset: 0.005 }
+  pressure_plate: { flat: true, over: [1, 1, 15, 15], near: 6, behind: [[10, 1, 15]], inset: 0.0025 },
+  snow: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[2, 0, 16]], inset: 0.0025 },
+  carpet: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[1, 0, 16]], inset: 0.0025 }
 }
 export const shapeOf = name => SHAPES[name] ? name : /_(stairs|slab|pressure_plate|carpet)$/.exec(name)?.[1] ?? 'cube'
 
@@ -145,7 +145,7 @@ const SHRINKS = [[1, 0.3, 0.6, 0.1], [0.1, 1, 0.3, 0.6], [0.6, 0.1, 1, 0.3], [0.
 // picture for the back, or needs more smaller ones. A side has the very numbers of its picture as long as the two are less apart than a number of 32 bits can tell, some 0.0000002 blocks: farther apart or thicker, more of the item's own front is
 // seen, and all the more the thinner the item is by itself. How much of a floor and of a wall showed the item itself, 1 to 11 blocks away on a graphics card: 0.01 and 0.01 % for a cube, 0.03 and 0.03 % for a slab, 0.12 and
 // 0.29 % for a carpet, and 0.03 to 0.05 % of a floor its back. With 0.00003 it was 0.13 and 0.26 % for a cube, and 1.2 and 1.5 % for a carpet.
-const INSET = 0.015
+const INSET = 0.004
 const DEEPER = 4
 const THICK = 6e-6
 // How much larger the picture is than the side of its block, on each edge, in blocks, so that two meet at an edge of it: each is in front of its side (`MIDDLE`), and 1.8 has a stand only at every 32nd of a block.
