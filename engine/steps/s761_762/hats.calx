@@ -13,7 +13,7 @@ import steps.s761_762.captions.{CLOUD_LIFTS, CLOUD_TYPE, FANGS, FANGS_LIFT, FANG
 import steps.s761_762.display.{Form, Hat, Kind, NORTH, Rung, Shown, Stance, add}
 import steps.s761_762.outlines.{colored}
 import steps.s761_762.slides.{EVERY, Vec3}
-import steps.s761_762.stands.{cloud, contents, destroy, goes_on, line, posture, ride, shines, stand, turned, wear}
+import steps.s761_762.stands.{cloud, contents, destroy, goes_on, line, poses, posture, ride, shines, stand, turned, wear}
 import steps.s761_762.store.{Store}
 import wire.{Uuid}
 
@@ -106,7 +106,7 @@ pub fn hat(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool, pi
         var where = had.at
         // A stand becomes a small one where it is.
         if had.rung == rung and (had.form == form or (had.form.is_worn() and form.is_worn())) {
-            if had.stance.small != stance.small or had.stance.head != stance.head { posture(mut ctx, had.id, stance) }
+            poses(mut ctx, had.id, had.stance, stance)
             // One on its way is told every other tick.
             let goes = rung.loose and elsewhere(had.at, at) and not (shown.is_moving() and ctx.now() - shown.went < EVERY)
             if goes {
