@@ -13,15 +13,10 @@ module steps.s777_778.shelved
 
 import gen.shelved.{NAMES, SINCE}
 import std.nbt.{Tag}
+import steps.s777_778.aside.{facing_of}
 import steps.s777_778.brews.{NAMES as POTIONS}
 import steps.s777_778.laid.{is_solid}
 import wire.{MAX_STRING, Position, Reader, Writer}
-
-/// The states of the 13 shelves of 26.4, and how many each way it faces has (minecraft-data): north, south, west and east, in this order.
-const FIRST_STATE: i32 = 4092
-const LAST_STATE: i32 = 4923
-const STATES: i32 = 64
-const STATES_A_WAY: i32 = 16
 
 /// The first client with shelves, and the first that knows every item.
 const SHELVED: i32 = 773
@@ -144,12 +139,6 @@ pub struct Shelves {
 }
 
 fn chunk_key(x: i32, z: i32) -> i64 { return (i64(x) << 32) | (i64(z) & 0xFFFFFFFF) }
-
-/// The way a shelf in state `state` faces, none if it isn't one.
-fn facing_of(state: i32) -> i32? {
-    if state < FIRST_STATE or state > LAST_STATE { return none }
-    return some((state - FIRST_STATE) % STATES / STATES_A_WAY)
-}
 
 impl Shelf {
     fn new(at: Position, facing: i32) -> Shelf {
