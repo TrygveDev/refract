@@ -37,7 +37,7 @@ import textures.joining
 import textures.joined.{Own, PIECE as LINES_PIECE, games, mark_of, most_for, own_of, whose}
 import textures.joining.{Answer, Ask, Host, PIECE, is_outside, listing_file, own_list, own_piece}
 import textures.listing.{Listing}
-import textures.looks.{Pack, mark_for, pack_for, packs, place_of}
+import textures.looks.{Pack, pack_for, packs, place_of, served_mark}
 import textures.making.{piece_file as ours_file}
 import textures.recipe.{ROOM, all_pretended, is_pretended, pretended, recipe}
 import textures.sounds.{LIST as SOUNDS_FILE, PART, Recording, count_for, files_for, has_discs, list_for, newer_for, recordings_for, whole_list}
@@ -173,9 +173,9 @@ impl Job {
 }
 
 /// The name under which the server serves the pack with the sounds for clients of `protocol`, the first of those that share it, with a mark of what this Refract puts
-/// in (`looks.mark_for`). One that has a pack of the server's own in it has a dot and the mark of that one behind it. Up to 0.4.0 it was `sounds.` (`swap`).
+/// in (`looks.served_mark`). One that has a pack of the server's own in it has a dot and the mark of that one behind it. Up to 0.4.0 it was `sounds.` (`swap`).
 pub fn name_for(protocol: i32) -> String {
-    let ours = if holds_one(protocol) { mark_for(protocol) } else { String() }
+    let ours = if holds_one(protocol) { served_mark(protocol) } else { String() }
     return "recordings.{protocol}.{sounds_mark(ours)}"
 }
 

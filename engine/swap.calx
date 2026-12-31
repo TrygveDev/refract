@@ -6,7 +6,7 @@
 /// left is thrown away, its packs too, and everything begins as after a stop.
 ///
 /// Calcite takes those packs back only once the older process has let go, which is some seconds after the players are over. Till then each has its name and its address still. So a
-/// pack's name says what is in it as well (`textures.looks.mark_for`), and who stays through an update isn't offered an older one in the place of the new.
+/// pack's name says what is in it as well (`textures.looks.served_mark`), and who stays through an update isn't offered an older one in the place of the new.
 ///
 /// Builds are told apart by what they carry (`build_mark`). Two of one version can differ, as those that are tried before a release do.
 ///

@@ -34,7 +34,7 @@ import std.zip.{Writer as Zipping}
 import steps.s777_778.packs.{SEVERAL_PACKS}
 import textures.joined.{Own, PIECE as LINES_PIECE, games, mark_of, most_for, own_of, whose}
 import textures.listing.{Listing, whole_of}
-import textures.looks.{mark_for, pack_for, packs, place_of}
+import textures.looks.{pack_for, packs, place_of, served_mark}
 import textures.making.{piece_file as ours_file}
 import textures.recipe.{ROOM, all_pretended, is_pretended, pretended, recipe}
 import textures.turns.{TURNS, Turns, most_in_a_minute}
@@ -327,9 +327,9 @@ fn recalled<H: Host>(h: H) -> Now {
 }
 
 /// The name of a pack made for clients of `protocol`, the first of those that share it, as far as the mark of the server's own in it. The one of Refract's that is in it
-/// comes before that (`looks.mark_for`), and a copy has nothing of Refract's. Up to 0.4.0 it had no word before the number (`swap`).
+/// comes before that (`looks.served_mark`), and a copy has nothing of Refract's. Up to 0.4.0 it had no word before the number (`swap`).
 pub fn name_before(protocol: i32) -> String {
-    return if protocol >= SEVERAL_PACKS { "both.{protocol}." } else { "both.{protocol}.{mark_for(protocol)}." }
+    return if protocol >= SEVERAL_PACKS { "both.{protocol}." } else { "both.{protocol}.{served_mark(protocol)}." }
 }
 
 fn number_of(step: u32, job: usize, piece: usize) -> u32 {

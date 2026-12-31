@@ -493,7 +493,7 @@ pub fn pack_at(protocol: i32, url: String) -> Pack? {
 
 /// What stands in the name a pack for clients of `protocol` is served under, so that a Refract finds only packs of its own: for some seconds after a restart in place
 /// Calcite serves those of the one before still, whatever it was told (`swap`). It is the same with `clouds` and without.
-pub fn mark_for(protocol: i32) -> String {
+pub fn served_mark(protocol: i32) -> String {
     return if let pack = pack_for(protocol) { pack.sha1[..8].copy() } else { String() }
 }
 

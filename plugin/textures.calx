@@ -15,7 +15,7 @@ import kept.{keep_as, kept_as}
 import calcite.kit.{FileOp, PackSource, Request, TaskOn, cancel_task, compound, file, from_bytes, http, input, publish_pack, recall, remember, result, schedule, to_bytes, u64_le}
 import refract.settings.{Settings}
 import refract.steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, ready_message, setting_for}
-import refract.textures.looks.{Pack, mark_for, pack_for, packs}
+import refract.textures.looks.{Pack, pack_for, packs, served_mark}
 import refract.textures.making
 import refract.textures.making.{Answer, Ask, FOLDER, Host, path_of}
 import refract.textures.recipe.{Changed, Part, Taken, recipe}
@@ -348,7 +348,7 @@ pub fn give_up(g: GlobalCtx, why: String) {
 // The name Calcite knows a pack by: the first protocol it is for, and which one it is. Up to 0.4.0 it was the protocol alone (`refract.swap`).
 fn name_of(pack: Pack) -> String {
     let protocol = pack.protocols[0]
-    return "textures.{protocol}.{mark_for(protocol)}"
+    return "textures.{protocol}.{served_mark(protocol)}"
 }
 
 /// Has Calcite send the client what it has once more.
