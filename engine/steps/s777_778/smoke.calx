@@ -1,5 +1,5 @@
 /// What burns, for the games that lack it and are shown it (`steps.s777_778.laid`): the smoke and the crackle of a campfire from 1.9 to 1.13.2, the flames and the soft crackle of candles from 1.9 to 1.16.5, and the smoke and the crackle of
-/// soul fire up to 1.12.2, with the pack. 1.8 has nothing over the blocks they go as, and is told all the same (`ALIGHT`): there a campfire smokes and crackles the same way, a candle crackles, and one on a cake has its flame.
+/// soul fire up to 1.12.2, with the pack. 1.8 has nothing over the blocks they go as, and is told all the same (`ALIGHT`): there a campfire smokes and crackles the same way, a candle crackles, and one on a cake, which isn't seen there, has its flame right on the cake.
 ///
 /// The server says nothing of either. Each game makes it by itself for the campfires it has (`CampfireBlockEntity.particleTick`, 26.4.1 jar): in a tick in nine two or
 /// three puffs, which go up by 0.07 blocks a tick for some five seconds, and over a bale of hay for fifteen (`CampfireSmokeParticle`). So there are some thirty of them
@@ -64,6 +64,8 @@ const SOUL_FIRE: i32 = 5443
 const NO_WICKS: usize = 5
 /// And what a cake has.
 const ON_CAKE: usize = 4
+/// How high the flame on a cake is in 1.8, in sixteenths. That game shows no candle on it, so the flame is as far over the cake as one is over a torch (`BlockTorch.randomDisplayTick`, 1.8.9 jar).
+const RIGHT_ON_CAKE: f64 = 9.0
 /// How many puffs a fire makes each time the game comes by.
 const THREE: i32 = 3
 
@@ -278,7 +280,7 @@ impl Smoke {
                 if not self.flames and one.wicks != ON_CAKE { continue }
                 for i in 0..usize.wrap(one.count) {
                     let wick = WICKS[one.wicks][i]
-                    let at = (f64(one.at.x) + wick.0 / 16.0, f64(one.at.y) + wick.1 / 16.0, f64(one.at.z) + wick.2 / 16.0)
+                    let at = (f64(one.at.x) + wick.0 / 16.0, f64(one.at.y) + (if self.flames { wick.1 } else { RIGHT_ON_CAKE }) / 16.0, f64(one.at.z) + wick.2 / 16.0)
                     out.push(Puff { particle: SMALL_FLAME, at: at, count: flames })
                     if self.chance.roll() < SMOKES * f32.nearest(flames) { out.push(Puff { particle: SMOKE, at: at, count: 1 }) }
                 }
@@ -360,6 +362,7 @@ fn a_candle_burns_at_each_wick_while_the_player_is_near() {
             assert(flames.all(|p| p.count == FULL and p.aside == 0.0 and not p.always and p.at.0 > 3.3 and p.at.0 < 3.7 and p.at.1 > -59.7 and p.at.1 <= -59.0), "{client} {state}")
             assert(ALIGHT.any(|a| state >= a.0 and state < a.0 + a.1 and (state - a.0) & a.2 == 0) == (wicks > 0), "{state}")
             // Once a second.
+            if client == 47 { assert(flames.all(|p| p.at.1 == -59.4375), "it is right on the cake") }
             assert(smoke.puffs(119, eye).is_empty() and smoke.puffs(120, eye).is_empty() == flames.is_empty())
         }
     }
