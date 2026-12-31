@@ -9,6 +9,8 @@ import { largeClient } from './large-client.js'
 import { largeServer } from './large-server.js'
 import { packetTable, parsePacket, serializePacket } from './protocol.js'
 import { rng, synthAll } from './synth.js'
+import { tag } from './text-cases.js'
+import { SENT, everyText } from './text-places.js'
 import { town } from './town.js'
 import { loadVersion } from './versions.js'
 
@@ -55,6 +57,14 @@ export function everyPacket (protocol, each, seed) {
   return packets
 }
 
+/** Every text in the chat and in every other place, and each once more as a part of others: in a list, in a text, as what a sentence is about, and deep in several. */
+function texts () {
+  const newest = loadVersion(NEWEST)
+  const inside = text => [['a', text, 'b'], { text: '', extra: ['a', text], bold: true }, { translate: 'chat.type.text', with: ['a', text] }, Array.from({ length: 6 }).reduce(of => ({ extra: [of, { text: 'c' }], text: '' }), text)]
+  const parts = SENT.flatMap(([, text]) => inside(text)).map(content => serializePacket(newest, 'play', 'toClient', 'system_chat', { content: tag(content), isActionBar: false }))
+  return [...everyText(newest).map(p => p.payload), ...parts].map(payload => [CLIENT, payload])
+}
+
 let big
 /** What is sent through both for a player on `protocol`: `[{ name, input, args }]`, each a whole conversation for `xlate --bound both`. */
 export function conversations (xlate, protocol, { each = 12, seed = 1, record, sweeps = true } = {}) {
@@ -62,6 +72,7 @@ export function conversations (xlate, protocol, { each = 12, seed = 1, record, s
   const all = [
     { name: 'a large server and a walk', input: conversation(protocol, [...down(big.cases.flatMap(c => c.frames)), ...down(big.stay(12)), ...down(big.crowd)]), args: [] },
     { name: 'large stacks handed back', input: largeClient(xlate, protocol).input, args: [] },
+    { name: 'every text', input: conversation(protocol, texts()), args: [] },
     { name: 'every packet there is', input: conversation(protocol, everyPacket(protocol, each, seed)), args: ['--clock', '20'] }
   ]
   const there = town(protocol, { ticks: 60, radius: 2 })

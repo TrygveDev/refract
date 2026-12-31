@@ -42,8 +42,8 @@ const EACH: f64 = 0.05
 const SLEEPING: f64 = 0.05
 const LYING: f64 = 0.15
 
-/// How near a line may come to the one below it. The dark behind a name is a quarter of a block high.
-const APART: f64 = 0.22
+/// How near a line may come to the one below it, as a part of how far apart they should be. That is a quarter of a block for letters of the usual size, as high as the dark behind a name.
+const APART: f64 = 0.88
 /// More lines than this aren't shown, and none is on more clouds and fangs than these. Five fangs lift as much as eight clouds.
 const MOST: usize = 10
 pub const MOST_CLOUDS: i32 = 24
@@ -109,8 +109,8 @@ fn places(fangs: bool, names: Named) -> List<Rung> {
     return out
 }
 
-// Where each line goes that is to be `wanted` high, from the highest to the lowest: all of them as near as can be, and none in another.
-fn rungs(wanted: List<f64>, fangs: bool, names: Named) -> List<Rung> {
+// Where each line goes that is to be `wanted` high, from the highest to the lowest: all of them as near as can be, and none nearer than `apart` to another.
+fn rungs(wanted: List<f64>, apart: f64, fangs: bool, names: Named) -> List<Rung> {
     let all = places(fangs, names)
     let n = wanted.len()
     var out = List<Rung>()
@@ -132,7 +132,7 @@ fn rungs(wanted: List<f64>, fangs: bool, names: Named) -> List<Rung> {
             let off = up(all[k]) - to
             if off > REACH and row.any(|t| t.bad < f64.INFINITY) { break }
             if i > 0usize {
-                while next < tried[i - 1usize].len() and up(all[firsts[i - 1usize] + next]) + APART <= up(all[k]) {
+                while next < tried[i - 1usize].len() and up(all[firsts[i - 1usize] + next]) + apart <= up(all[k]) {
                     if tried[i - 1usize][next].bad < best.bad { best = Try { bad: tried[i - 1usize][next].bad, under: next } }
                     next += 1usize
                 }
@@ -164,7 +164,7 @@ pub fn captions(ctx: mut Ctx<Store>, shown: mut Shown, words: List<String>) ! Er
     }
     let had = shown.captions.map(|c| c.rung)
     let same = shown.sought.0 == wanted and shown.sought.1 == shown.burns
-    let where = if same { had.copy() } else { rungs(wanted, ctx.words.client >= FANGS, named(ctx.words.client, shown.burns, if wanted.is_empty() { 0.0 } else { wanted[wanted.len() - 1usize] })) }
+    let where = if same { had.copy() } else { rungs(wanted, shown.spacing() * APART, ctx.words.client >= FANGS, named(ctx.words.client, shown.burns, if wanted.is_empty() { 0.0 } else { wanted[wanted.len() - 1usize] })) }
     if where == had {
         shown.sought = (wanted, shown.burns)
         for i in 0usize..its.len() {
@@ -254,7 +254,7 @@ fn every_line_is_near_where_it_belongs_and_none_in_another() {
                 for step in 0..31 {
                     var wanted = List<f64>()
                     for i in 0usize..n { wanted.push(first + f64(step) * 0.05 + f64.nearest(n - 1usize - i) * 0.25) }
-                    let all = rungs(wanted, fangs, names)
+                    let all = rungs(wanted, 0.22, fangs, names)
                     // With clouds alone there is a place in every 0.375 of a block. Then the lines are farther apart the more there are.
                     // With fangs only the lowest places are farther apart than a seventh of a block.
                     let near = if not fangs { 0.24 + f64.nearest(n - 1usize) * 0.125 } else if wanted[n - 1usize] < first + 0.6 { 0.3 } else { 0.16 }
@@ -266,6 +266,19 @@ fn every_line_is_near_where_it_belongs_and_none_in_another() {
                     }
                 }
             }
+        }
+    }
+}
+
+@test
+fn small_lines_are_nearer_to_each_other_and_large_ones_farther_apart() {
+    // Three lines at half the usual size and at twice it, over a player.
+    for (step, near) in [(0.125, 0.16), (0.5, 0.16)] {
+        let wanted: List<f64> = [2.5 + 2.0 * step, 2.5 + step, 2.5]
+        let all = rungs(wanted, step * APART, true, Named.Either)
+        for (i, one) in all.enumerate() {
+            assert((up(one) - wanted[i]).abs() < near, "{step}, {i}: {up(one)}")
+            if i > 0usize { assert(up(all[i - 1usize]) - up(one) >= step * APART - 0.0001, "{step}, {i}") }
         }
     }
 }
