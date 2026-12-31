@@ -216,7 +216,7 @@ export function page (results, numbers, facts, none, except) {
     `${TWICE}. Refract does not offer it automatically on 1.8. Minecraft 1.8.7 to 1.8.9 crashes if you accept a server pack without the right folder.`,
     '[Create the folder before you turn on the pack](../plugin/README.md#newer-textures-on-18).', '',
     `We round percentages down. ${colours}.`, '',
-    'This page covers the latest code. The notes flag differences players may notice in the last release, 0.5.0.', '',
+    'This page covers the latest code. The notes flag differences players may notice in the last release, 0.5.1.', '',
     line(['Version', 'Protocol', 'Bots', 'Mojang\'s own game', 'Blocks', 'Items', 'Mobs', 'Sounds', 'Use: blocks', 'Use: items', 'Use: windows', 'What works differently, from here down']),
     '|---|---:|:---:|---|---:|---:|---:|---:|---:|---:|---:|---|',
     ...rows.map(line), '',

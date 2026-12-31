@@ -2477,4 +2477,4 @@ that goes for it. `pack` is for 1.8, which has two rows: `off` for who has no pa
 A sentence about blocks can name one and what it does, such as `"while": "touch candle"` (the words are in
 `tests/harness/lib/block-acts.js`). The script then stops when the tables no longer say so for just those versions.
 Who mends something changes or takes out its line in the same pull request. While the last release still has the fault, the line says so:
-"with Refract 0.5.0 ...". It goes when the next one is out.
+"with Refract 0.5.1 ...". It goes when the next one is out.

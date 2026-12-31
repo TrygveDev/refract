@@ -10,7 +10,7 @@ They use your usual address and install nothing. Your login and whitelist still 
 1. Check that you have **Calcite 1.0.0 or newer** for Minecraft 26.4.1. The same plugin file works on Linux x64, Linux ARM64 and Windows x64.
    You can use the Legacy build of Calcite on processors without AVX2.
 2. Stop the server. Download [**refract.calcite**](https://github.com/TrygveDev/refract/releases/latest/download/refract.calcite) and put it in `plugins/`. Keep only one copy.
-3. Start the server. Look for `Loaded plugin refract 0.5.0` in the log. If it is missing, [check your Calcite version](#is-calcite-too-old).
+3. Start the server. Look for `Loaded plugin refract 0.5.1` in the log. If it is missing, [check your Calcite version](#is-calcite-too-old).
 
 You need no proxy, extra port or new folder. If you already use [Velocity](#a-velocity-proxy), [a resource pack](#a-resource-pack-of-your-own)
 or [strict trust](#servers-with-strict-trust), check the instructions for your setup.
