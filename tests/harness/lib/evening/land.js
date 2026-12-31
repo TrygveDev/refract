@@ -48,6 +48,11 @@ export async function fly (client, yaw, ms, clock = CLOCK, dive = 25, longer = (
       if (client.unanswered) { await clock.sleep(TICK); continue }
       // It opens the elytra when it is falling. On the ground the server refuses, and throws out whoever then glides at one height for four seconds.
       if (!opened) {
+        if (client.glideTrace) {
+          const loaded = !!client.block(at)
+          if (!loaded && client.glideTrace.wait) { waited++; await clock.sleep(TICK); continue }
+          client.glideTrace.open = { ...at, loaded, lift: client.lift, placed: client.placed }
+        }
         opened = true
         at = { ...at, y: at.y - 0.1 }
         client.soar({ ...at, yaw, pitch: 35 })
