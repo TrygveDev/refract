@@ -140,6 +140,7 @@
   {"up_to": "1.15.2", "from": "1.9", "what": "without the pack, you cannot climb cave vines", "how": "measured"},
   {"up_to": "1.15.2", "what": "netherite armor looks like dark leather when worn", "how": "measured"},
   {"up_to": "1.14.4", "what": "at biome borders, grass, leaves and water change color in steps of four blocks instead of along an uneven edge", "how": "read in code"},
+  {"up_to": "1.13.2", "from": "1.9", "what": "a wall hanging sign stands on a post in the middle of the block. You can click the post. The bar above the board is missing", "how": "its own game"},
   {"up_to": "1.13.2", "what": "tridents and spyglasses hover and spin in front of shelves like dropped items. With the pack, spears do too", "how": "its own game"},
   {"up_to": "1.13.2", "what": "you cannot see the animation for blowing a goat horn", "how": "read in code"},
   {"up_to": "1.13.2", "from": "1.9", "what": "wolf armor shows how worn it is only with the pack", "how": "its own game"},
