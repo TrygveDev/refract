@@ -222,8 +222,8 @@ little and is there as far as one sees. On 1.9 to 1.19.3 those blocks stay on th
 Two of them have a stand as well, for who is within 8 blocks: a golden dandelion over a real dandelion from 1.14 on, and a heavy core over a skull on 1.18 to 1.19.3 (`FEW` in `version.js`). They are only where players put them, so there are never many. They get a stand after all others (`Kind.last` in `laid.calx`),
 as they have a look without it too.
 
-**A crop that lends an age** is aimed at like a younger one from then on. From 1.19 on that counts too (`KEEPS` in `match.js`), so carrots, potatoes and nether wart keep their ages from 1.19.4 on, and what lay on them lies on a tripwire, kelp or a sapling.
-1.19 to 1.19.3 have too few of those, so two ages of carrots are lent there. Older games have so little to lend that something else would only take them.
+**A crop that lends an age** is aimed at like a younger one from then on. From 1.14 on that counts too (`KEEPS` in `match.js`), so carrots, potatoes and nether wart keep their ages, and what lay on them lies on a tripwire, kelp or a sapling.
+At the end others move one after the other to make room for that (`kept`): what is flat, as leaf litter or frogspawn, goes on a weighted plate, which nothing else fits, and what is higher on the wire it had. Only 1.16 to 1.16.5 lack five thin states even so, and lend five ages. Older games have so little to lend that something else would only take them.
 
 **What takes a moment to dig** goes on what breaks at a touch only if there is nothing else, from 1.19 on. Such a block is gone at the first click, and stays gone if the server is through with it within half a second. So a block of pale moss is leaves
 there and no longer TNT. A block of resin, which breaks at a touch itself, is a mushroom block there, as TNT is gone at a flint and steel (`strays`, below).
