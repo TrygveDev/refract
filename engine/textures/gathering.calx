@@ -40,7 +40,7 @@ import textures.joining
 import textures.joined.{Own, PIECE as LINES_PIECE, games, mark_of, most_for, own_of, whose}
 import textures.joining.{Answer, Ask, Host, PIECE, is_outside, listing_file, own_list, own_piece}
 import textures.listing.{Listing}
-import textures.looks.{Pack, pack_for, packs, place_of}
+import textures.looks.{Pack, pack_for, packs, place_of, served_mark}
 import textures.making.{piece_file as ours_file}
 import textures.recipe.{ROOM, all_pretended, is_pretended, pretended, recipe}
 import textures.sounds.{LIST as SOUNDS_FILE, PART, Recording, count_for, files_for, has_discs, has_larger, list_for, mark_for, newer_for, recordings_for, size_for, whole_list}
@@ -180,20 +180,28 @@ impl Job {
     }
 }
 
-/// The name under which the server serves the pack with the sounds for clients of `protocol`, the first of those that share it. One that has a pack of
-/// the server's own in it has a dot and the mark of that one behind it. Up to 0.4.0 it was `sounds.` (`swap`).
+/// The name under which the server serves the pack with the sounds for clients of `protocol`, the first of those that share it, with a mark of what this Refract puts
+/// in (`looks.served_mark`). One that has a pack of the server's own in it has a dot and the mark of that one behind it. Up to 0.4.0 it was `sounds.` (`swap`).
 pub fn name_for(protocol: i32) -> String {
-    return "recordings.{protocol}"
+    let ours = if holds_one(protocol) { served_mark(protocol) } else { String() }
+    return "recordings.{protocol}.{sounds_mark(protocol, ours)}"
+}
+
+// A mark of which sound plays what for clients of `protocol`, and of `ours`.
+fn sounds_mark(protocol: i32, ours: String) -> String {
+    return hex(sha1("{ours} {mark_for(protocol)}".to_bytes()))[..8].copy()
 }
 
 /// The same for the one with the largest music discs.
 pub fn discs_name_for(protocol: i32) -> String {
-    return "discs.{protocol}"
+    var discs = String()
+    for one in recordings_for(protocol, discs: true) { discs.push_str(one.sha1) }
+    return "discs.{protocol}.{sounds_mark(protocol, discs)}"
 }
 
 /// And for the larger one of a game that holds one pack, which has the mark behind it too if a pack of the server's own is in it.
 pub fn larger_name_for(protocol: i32) -> String {
-    return "larger.{protocol}"
+    return "larger.{protocol}.{sounds_mark(protocol, "{served_mark(protocol)} {LARGER_MARK}")}"
 }
 
 /// Whether a game of `protocol` holds only one of a server's packs, so that the sounds have to share it.
@@ -1123,26 +1131,39 @@ fn again<H: Host>(h: mut H, now: mut Now, at: usize) ! String {
 // The packs of last time that are still of use.
 fn finished<H: Host>(h: H, now: mut Now, known: String) {
     let (its, discs) = (all_names(h), discs_files(h))
+    // Who stayed through an update has come before this is read. A pack that was begun for them, and has nothing in it yet, may be there.
+    if let at = now.at() {
+        if now.size == 0 {
+            now.jobs[at].stage = Stage.Waiting
+            now.waits = 0
+        }
+    }
     for line in known.split("\n") {
         let parts = line.split(" ")
         if parts.len() != 2usize { continue }
         if is_with(parts[0], its) { now.before.push((parts[0].copy(), parts[1].copy())) }
         for (first, larger, file) in its {
-            if file != parts[0] or now.jobs.any(|j| j.file == file) { continue }
+            if file != parts[0] { continue }
             let made = if larger { larger_job(now, pack_for(first, h.clouds())!, none) } else { some(Job { protocol: first, file: file.copy() }) }
-            var job = made else continue
-            job.sha1 = parts[1].copy()
-            job.stage = Stage.Finished
-            now.jobs.push(job)
+            let job = made else continue
+            has_it(mut now, job, parts[1])
         }
         for (first, file) in discs {
-            if file != parts[0] or now.jobs.any(|j| j.protocol == first and j.discs) { continue }
-            var job = discs_job(now, first) else continue
-            job.sha1 = parts[1].copy()
-            job.stage = Stage.Finished
-            now.jobs.push(job)
+            if file != parts[0] { continue }
+            let job = discs_job(now, first) else continue
+            has_it(mut now, job, parts[1])
         }
     }
+}
+
+// The folder has the pack of `job` from last time, with this SHA-1, so it is put up and not made.
+fn has_it(now: mut Now, job: own Job, sum: String) {
+    let its = now.jobs.position(|j| j.protocol == job.protocol and j.onto == none and j.discs == job.discs)
+    let at = its ?? now.jobs.len()
+    if its == none { now.jobs.push(job) }
+    if now.jobs[at].stage != Stage.Waiting { return }
+    now.jobs[at].sha1 = sum.copy()
+    now.jobs[at].stage = Stage.Finished
 }
 
 // Has the packs made that somebody has come for before and that aren't finished: those of an older Refract, and one the server was stopped over. False if there are none.
@@ -1993,6 +2014,40 @@ fn an_update_makes_the_packs_players_had() {
 }
 
 @test
+fn who_stays_through_an_update_has_nothing_made_that_is_there() {
+    var h = pretend()
+    h.starts()
+    h.runs()
+    h.comes(765)
+    h.runs()
+    let fetches = h.fetches
+    assert(h.has(765) and h.has(765, discs: true) and h.log.len() == 2usize)
+    // They are there again before the server has read what it has.
+    h.starts_anew()
+    h.comes(765)
+    h.runs()
+    assert(h.has(765) and h.has(765, discs: true) and h.fetches == fetches and h.log.len() == 3usize and h.log[2] == "Newer sounds are ready for players on 1.20.4", "{h.log}")
+}
+
+@test
+fn who_stays_through_an_update_has_no_larger_pack_made_that_is_there() {
+    var h = pretend()
+    h.starts()
+    h.runs()
+    h.comes(763)
+    h.runs()
+    h.meets(763)
+    h.runs()
+    let fetches = h.fetches
+    assert(h.has(763) and h.has(763, discs: true))
+    h.starts_anew()
+    h.comes(763)
+    h.meets(763)
+    h.runs()
+    assert(h.has(763) and h.has(763, discs: true) and h.fetches == fetches, "{h.fetches - fetches}: {h.log}")
+}
+
+@test
 fn an_update_leaves_what_nobody_would_get() {
     let (fresh, there) = with_own()
     var h = fresh.copy()
@@ -2118,4 +2173,19 @@ fn a_pack_waits_for_the_textures() {
     h.comes(764)
     h.runs()
     assert(h.serves.is_empty() and h.log.len() == 2usize and h.log[1].contains("isn't there"), "{h.log}")
+}
+
+@test
+fn a_name_says_what_is_in_the_pack() {
+    var all = Set<String>()
+    for pack in packs() {
+        let first = pack.protocols[0]
+        // Calcite takes no longer ones.
+        for name in [name_for(first), "{name_for(first)}.{mark_of("https://example.com/pack.zip")}", discs_name_for(first), larger_name_for(first), "{larger_name_for(first)}.{mark_of("https://example.com/pack.zip")}"] { assert(name.len() <= 64usize, name) }
+        // The textures are in it up to 1.20.2, so with others it has another name. From 1.20.3 on it is the same pack.
+        assert(name_for(first) == "recordings.{first}.{sounds_mark(first, if first < ALONE_FROM { pack.sha1[..8].copy() } else { String() })}")
+        assert(not all.contains(name_for(first)))
+        all.insert(name_for(first))
+    }
+    assert(sounds_mark(340, String("0a1b2c3d")) != sounds_mark(340, String("0a1b2c3e")))
 }

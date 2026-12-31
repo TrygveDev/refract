@@ -67,6 +67,13 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
     const found = hung(match(missing, lend, now, protocol), lend, now, protocol)
     for (const [b, looks] of whole) b.looks = looks
     pairUp(found.shown, lend, newest.jar, client.jar)
+    // Give mud the full pile itself. A swamp would otherwise take a stand for every block.
+    // Do this after matching so the other blocks keep the same pictures.
+    const snow = empty.find(one => one.carrier.by === 'snow')
+    if (snow) {
+      const mud = found.shown.find(one => one.block.name === 'mud')
+      if (mud) mud.looks[0].carrier = snow.carrier
+    }
     return { ...found, spare: usable, empty, clicks, states, missing, pairs: pairs(found, down, up), without }
   }
   const without = names => {
