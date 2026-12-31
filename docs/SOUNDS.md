@@ -13,27 +13,28 @@ See [how to run the check](dev/TESTING.md#every-sound) and [how Refract picks a 
 - **From the pack** counts recordings you hear from your second visit if you accept [the resource pack](../plugin/README.md#newer-sounds).
   The server gets the recordings from Mojang. The last column shows how much you download once.
   On 1.20.3 to 1.21.5, the largest music discs have their own pack. Your game downloads it while you play, and you hear them from your next visit.
+  On 1.20.2 and older, the first of them you hear is still an old disc. The next time you join you get a larger pack with all of them.
 - **Stand-in** means you hear the closest suitable sound at about the same volume. We measured the volume in Mojang's recordings.
 - **Nothing** means there is no suitable sound. Without the pack, you also hear a stand-in or silence for the sounds in **From the pack**.
 
 | Client | The same recordings | From the pack | Stand-in | Nothing | The pack's sounds |
 |---|---|---|---|---|---|
-| 1.8 to 1.8.9 | 459 | 1500 | 31 | 59 | 14.6 MB |
-| 1.9 to 1.9.4 | 541 | 1485 | 17 | 6 | 16.8 MB |
-| 1.10 to 1.10.2 | 558 | 1468 | 17 | 6 | 16.7 MB |
-| 1.11 to 1.11.2 | 590 | 1436 | 17 | 6 | 16.4 MB |
-| 1.12 to 1.12.2 | 619 | 1407 | 17 | 6 | 16.0 MB |
-| 1.13 to 1.13.2 | 734 | 1294 | 16 | 5 | 14.6 MB |
-| 1.14 to 1.14.4 | 869 | 1159 | 16 | 5 | 13.7 MB |
-| 1.15 to 1.15.2 | 889 | 1139 | 16 | 5 | 13.5 MB |
-| 1.16 to 1.16.5 | 1058 | 976 | 15 | 0 | 12.4 MB |
-| 1.17 to 1.17.1 | 1257 | 777 | 15 | 0 | 11.5 MB |
-| 1.18 to 1.18.2 | 1268 | 770 | 11 | 0 | 10.8 MB |
-| 1.19 to 1.19.2 | 1367 | 674 | 8 | 0 | 9.4 MB |
-| 1.19.3 | 1487 | 555 | 7 | 0 | 9.2 MB |
-| 1.19.4 | 1499 | 544 | 6 | 0 | 9.1 MB |
-| 1.20 to 1.20.1 | 1500 | 544 | 5 | 0 | 9.1 MB |
-| 1.20.2 | 1515 | 529 | 5 | 0 | 9.0 MB |
+| 1.8 to 1.8.9 | 459 | 1510 | 21 | 59 | 14.6 MB, or 31.9 MB once you have met a disc |
+| 1.9 to 1.9.4 | 541 | 1495 | 7 | 6 | 16.8 MB, or 34.1 MB once you have met a disc |
+| 1.10 to 1.10.2 | 558 | 1478 | 7 | 6 | 16.7 MB, or 34.0 MB once you have met a disc |
+| 1.11 to 1.11.2 | 590 | 1446 | 7 | 6 | 16.4 MB, or 33.7 MB once you have met a disc |
+| 1.12 to 1.12.2 | 619 | 1417 | 7 | 6 | 16.0 MB, or 33.2 MB once you have met a disc |
+| 1.13 to 1.13.2 | 734 | 1304 | 6 | 5 | 14.6 MB, or 31.9 MB once you have met a disc |
+| 1.14 to 1.14.4 | 869 | 1169 | 6 | 5 | 13.7 MB, or 30.9 MB once you have met a disc |
+| 1.15 to 1.15.2 | 889 | 1149 | 6 | 5 | 13.5 MB, or 30.7 MB once you have met a disc |
+| 1.16 to 1.16.5 | 1058 | 985 | 6 | 0 | 12.4 MB, or 28.2 MB once you have met a disc |
+| 1.17 to 1.17.1 | 1257 | 786 | 6 | 0 | 11.5 MB, or 27.3 MB once you have met a disc |
+| 1.18 to 1.18.2 | 1268 | 778 | 3 | 0 | 10.8 MB, or 24.8 MB once you have met a disc |
+| 1.19 to 1.19.2 | 1367 | 681 | 1 | 0 | 9.4 MB, or 21.8 MB once you have met a disc |
+| 1.19.3 | 1487 | 561 | 1 | 0 | 9.2 MB, or 20.9 MB once you have met a disc |
+| 1.19.4 | 1499 | 550 | 0 | 0 | 9.1 MB, or 20.8 MB once you have met a disc |
+| 1.20 to 1.20.1 | 1500 | 549 | 0 | 0 | 9.1 MB, or 18.9 MB once you have met a disc |
+| 1.20.2 | 1515 | 534 | 0 | 0 | 9.0 MB, or 18.8 MB once you have met a disc |
 | 1.20.3 to 1.20.4 | 1590 | 459 | 0 | 0 | 6.8 MB, and 11.2 MB while you play |
 | 1.20.5 to 1.20.6 | 1623 | 426 | 0 | 0 | 7.7 MB, and 9.8 MB while you play |
 | 1.21 to 1.21.1 | 1633 | 416 | 0 | 0 | 7.0 MB, and 5.2 MB while you play |
