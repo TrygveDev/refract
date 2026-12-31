@@ -1,5 +1,6 @@
 // The largest music discs up to 1.20.2 end to end (docs/dev/LEGACY_TEXTURES.md, "The largest discs"): bots whose games hold one pack, who meet such a disc and have a larger pack with
 // all of them from the next visit on. What a game plays then says only its own log (tests/harness/scenes/larger-pack.json).
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -14,6 +15,9 @@ import { READY_WITHIN, until } from './textures.js'
 import { AGED, DECLINED, DROPPED, FAILED, LOADED, MADE_WITHIN, ON_1_8, UP, ageSounds, visit } from './textures-sounds.js'
 import { PROTOCOLS, gameVersionOf } from './versions.js'
 
+/** What a player takes in the server's files, and the most one of those has (engine/textures/met.calx). */
+const EACH = 25
+const LARGEST = 1000
 /** How long somebody stays who isn't to have one made. */
 const NOTHING_MADE = 8000
 
@@ -26,9 +30,9 @@ export function largerOf (table) {
 }
 
 /**
- * A new server, and players of each of `protocols`: one who never meets such a disc, one who does and comes back, one who says no to the larger pack, one whose game can't fetch it, and one who
- * leaves before it is there. All but the second go on with the pack they had. Then the server is stopped and started, restarts under them, and gets another Refract. With `own` it has a resource
- * pack of its own. Last the owner denies `data_folder`, and nobody gets a larger one.
+ * A new server, and players of each of `protocols`: one who never meets such a disc, one who does and comes back, one who says no to the larger pack, one whose game can't fetch it, and one whose
+ * game had it and can't fetch it again. The last three have the usual pack from then on, and fetch nothing for nothing. Then the files that say who has met one are broken. The server restarts under
+ * them, is stopped and started, and gets another Refract. With `own` it has a resource pack of its own. Last the owner denies `data_folder`, and nobody gets a larger one.
  */
 export async function runLarger ({ protocols, own = false, task, plugin, calcite, logDir, log }) {
   const { backend: port, spare: [web] } = portsFor(task)
@@ -95,7 +99,7 @@ export async function runLarger ({ protocols, own = false, task, plugin, calcite
     if (inTurn) for (const protocol of protocols) await one(protocol)
     else await Promise.all(protocols.map(one))
   }
-  const written = () => fs.existsSync(met) ? fs.readdirSync(met).reduce((sum, name) => sum + fs.statSync(path.join(met, name)).size, 0) / 57 : 0
+  const written = () => fs.existsSync(met) ? fs.readdirSync(met).map(name => fs.statSync(path.join(met, name)).size).filter(size => size <= LARGEST).reduce((sum, size) => sum + size, 0) / EACH : 0
   const expect = (is, wanted, of) => { if (is !== wanted) report.problems.push(`${is} ${of}, not ${wanted}`) }
   try {
     await start('first', { plugin })
@@ -122,12 +126,19 @@ export async function runLarger ({ protocols, own = false, task, plugin, calcite
     await each('who never met one', 'Never', { want: 'usual', plays: false })
     await each('the next visit', 'Disc', { want: 'larger', learns: larger })
     await each('again', 'Disc', { want: 'larger' })
-    for (const [who, says] of [['No', DECLINED], ['Lost', FAILED]]) {
+    for (const [who, says] of [['No', DECLINED], ['Lost', FAILED], ['Gone', FAILED]]) {
       await each(`${who} meets a disc`, who, { want: 'usual' })
+      // Their game has it, and has lost the file by the next visit.
+      if (who === 'Gone') await each('Gone has the larger one', who, { want: 'larger' })
       const no = who === 'No'
       await each(no ? 'a no' : 'the download fails', who, { want: no ? 'larger' : 'larger larger usual', has: no ? '' : 'usual', says: which => which === 'larger' ? says : LOADED })
       await each(`${who} comes back`, who, { want: 'usual' })
     }
+    // Files that aren't Refract's own any more are begun again, and nobody waits for them to be read.
+    for (const name of fs.readdirSync(met)) fs.writeFileSync(path.join(met, name), crypto.randomBytes(1e6))
+    await each('what was written down is lost', 'Disc', { want: 'usual' })
+    expect(written(), protocols.length, 'players were written down again')
+    await each('and is there again', 'Disc', { want: 'larger' })
     expect(count(largerMade), protocols.length, 'larger packs were made')
     if (process.platform !== 'win32') {
       let restarted = null
@@ -179,6 +190,6 @@ export async function runLarger ({ protocols, own = false, task, plugin, calcite
     await served?.stop()
     await removeDir(dir)
   }
-  report.ok = report.problems.length === 0 && report.runs.length >= 13 * protocols.length && report.runs.every(r => r.problems.length === 0)
+  report.ok = report.problems.length === 0 && report.runs.length >= 20 * protocols.length && report.runs.every(r => r.problems.length === 0)
   return report
 }

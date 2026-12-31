@@ -1685,7 +1685,7 @@ The music of cherry groves goes the same way on 1.19 to 1.19.4 (`ALONG` in `tool
 an offer more). Few are asked at all. A game keeps the yes to the usual pack with the server in its list, and asks only who joins by an address they type in. The question is the same as for the usual pack.
 
 **Who has met one** (`engine/textures/met.calx`, `plugin/larger.calx`) stands in `plugins/refract/discs/met`, in 256 files by the last byte of the player's UUID. A player takes 25 bytes: the UUID, whether the larger pack was offered or their game has it, and which discs that was about.
-Each file has room for 40, so there are some 10,000 in all and 256 KB at most, and one more takes the place of who was written down first. A connection reads one file as it begins. One of more than 1,000 bytes, or one that isn't what Refract writes, counts as empty and isn't read. Only the plugin's global part writes.
+Each file has room for 40, so there are some 10,000 in all and 256 KB at most, and one more takes the place of who was written down first. A connection reads one file as it begins. One of more than 1,000 bytes isn't Refract's any more: it isn't read, and begins again. Only the plugin's global part writes.
 The pack is written down as offered before it is known how that ends, and as taken only once the game says so. So a game that goes down over it isn't given it again, and one that has lost its files and can't fetch them doesn't try at every visit. All versions share the mark, so who
 comes with another game is offered the larger pack of that one only if the last offer went well. It is offered again to everybody once these discs are others.
 
