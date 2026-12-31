@@ -2039,7 +2039,7 @@ fn larger_packs_make_room_before_a_servers_own_is_joined_with_the_textures() {
         for protocol in every { want_with(mut h, protocol, String(joining.URL), theirs) }
         h.settle(Stage.Served)
         for protocol in every { want_larger(mut h, protocol, true, 0) }
-        assert(larger_of(h) <= after, "{size}: {larger_of(h)} after {after}")
+        assert(not is_over(recalled(h), left_over(recalled(h), none)) and (some_stay or larger_of(h) == 0usize), "{size}: {larger_of(h)} after {after}")
     }
 }
 

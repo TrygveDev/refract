@@ -230,7 +230,7 @@ After an update that changes the sounds, the server rebuilds these files at star
   it keeps an empty file per player, named by UUID, in `plugins/refract/discs`. If you delete that folder, those games download the discs again.
 - **Music discs on 1.20.2 and older.** Lava Chicken plays its own song. The first time you hear one of the other five to ten, it plays an older track.
   The next time you join, your game downloads a larger pack once, 22 to 42 MB, and all of them play their own songs from then on. If you never hear one, nothing changes for you.
-  If the download fails, you get the usual pack instead, right away. If you say no, you play without a pack until the next time you join, as after any no, and get the usual one then. If your server has a pack of its own that is larger than about 10 MB, these discs keep playing older tracks.
+  If the download fails, you get the usual pack instead, right away. If you say no, you play without a pack until the next time you join, as after any no, and get the usual one then. If your server has a pack of its own that is larger than about 9 MB, these discs keep playing older tracks.
   To remember who has heard one, the server keeps the last 10,000 players or so, by UUID, in `plugins/refract/discs/met`.
   On 1.8 to 1.9.2, Lava Chicken plays on for up to a second after you take it out, and other music near you stops with it.
 - **[Minecraft 1.8](#newer-textures-on-18).** The pack you enable in chat includes sounds. The file you install yourself does not.

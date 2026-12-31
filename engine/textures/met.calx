@@ -3,6 +3,7 @@
 /// Whoever hears the stand-in for such a disc, or for another sound that only the larger pack has, is written down, and is offered that pack from the next visit on. As it is offered, that is written
 /// down too, and it counts as taken only once the game says that it has it. So who says no, whose download fails, whose game ends or who leaves before it is there has the usual pack from the
 /// next visit on, also if they had the larger one before. Nobody is asked again before a Refract with other discs.
+/// If that can't be written, there are no larger packs until the server starts again (`textures.gathering`).
 ///
 /// That goes for all larger packs together, whichever game a player comes with and whatever the server's own pack is. Otherwise one with two games would be asked again and again: each no
 /// would make room for the other.
