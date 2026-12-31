@@ -52,7 +52,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.9 to 26.2, a block your game doesn't know is heard and moves your arm even when your machine or line stutters in the middle of the click.** That was seldom, and only with something in the other hand. The block was put down all the same.
 - **On 1.13 to 1.16.5, no piece of an icicle stays in the air when you dig what it hung on, with the pack.** It could stay there until you came back to the place, on 0.5.0 too.
 - **On 1.17 to 1.19.3, the outline of a golden dandelion is that of a flower, with the pack.** So is that of a heavy core on 1.18 to 1.19.3, and you stand on it at the right height.
-- **On 1.14 to 1.15.2 and on 1.17 to 1.18.2, you can aim at carrots, potatoes and nether wart of every age where they are, with the pack.** The outline of some was a few pixels too low.
+- **On 1.14 to 1.18.2, you can aim at carrots, potatoes and nether wart of every age where they are, with the pack.** The outline of some was a few pixels too low. Through 1.15.2 the same goes for a vine on every side of its place, and through 1.16.1 for a straight branch of a chorus plant.
 - **On 1.14 to 1.19.3, you stand on a carpet of pale moss and can aim at it, with the pack.** The same goes for a carpet of moss through 1.16.5.
 - **On 1.14 to 1.19.2, a shelf mushroom is there as soon as you place it, with the pack.** From 1.17 on you can also aim at it and stand on it.
 - **On 1.13 to 1.18.2, what you hold works at once in front of more newer blocks, with the pack**, such as planks, logs, deepslate and copper. In front of some others it still waits for the server.
