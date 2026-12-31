@@ -133,8 +133,8 @@ const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 // In the order the engine has them.
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
 
-// Hundreds of looks have the same form and other pictures: all stairs of a kind. A form is worked out once, with the names its file has for the pictures
-// in their place, so that its thousands of dots are kept once too. How an element is turned is a number, 0 if it isn't.
+// Hundreds of looks have the same form and other pictures: all stairs of a kind. A form is worked out once for all games, with a number for each picture
+// in its place, so that its thousands of dots are kept once too. How an element is turned is a number, 0 if it isn't.
 const leans = new Map([['0', 0]])
 // How an element is turned, by the number `leans` has for that. One that is stretched as well has none.
 const turns = []
@@ -156,7 +156,15 @@ function maskOf (picture) {
 
 const PAINT = new RegExp(`^${PAINTED}$`)
 
-const known = new WeakMap()
+// The elements of a model as a number. Most models are the same in many games, and so are their forms, whose dots are most of what a build has to keep.
+const models = new Map()
+const modelKnown = new WeakMap()
+function numberOf (elements) {
+  if (!modelKnown.has(elements)) modelKnown.set(elements, numbered(models, JSON.stringify(elements)))
+  return modelKnown.get(elements)
+}
+
+const known = new Map()
 /**
  * What a player sees of `parts`, with the models of `jar` and the pictures of `drawn`, as { form, pictures }, or null for what a game draws by itself. `form` has
  * the middle of each dot that shows, as { at, side, lean, of, dot }, and the boxes nothing is seen through, as [from, to]. `side` is where it faces, `lean` how its
@@ -166,16 +174,15 @@ const known = new WeakMap()
 export function seen (jar, parts, drawn = jar, how = 0) {
   const list = parts.map(first).map(({ model, x = 0, y = 0, uvlock }) => {
     const { elements = [], textures } = resolve(jar, model)
-    const names = [...new Set(elements.flatMap(e => Object.values(e.faces).map(f => lastOf(textures, f.texture.slice(1)))))]
+    const faces = elements.flatMap(e => Object.values(e.faces).map(f => lastOf(textures, f.texture.slice(1))))
+    const names = [...new Set(faces)]
     const pictures = names.map(name => texture(textures, `#${name}`)?.replace(PAINT, '$1'))
-    return { elements, textures, turn: { x, y }, uvlock: !!uvlock, names, pictures, files: pictures.map(name => alphaOf(drawn, name)), file: elements.length ? shaped(jar, model) : null }
+    return { elements, textures, turn: { x, y }, uvlock: !!uvlock, names, pictures, files: pictures.map(name => alphaOf(drawn, name)), of: faces.map(name => names.indexOf(name)) }
   })
   if (list.some(p => p.files.includes(null))) return null
-  if (!known.has(jar)) known.set(jar, new Map())
-  const all = known.get(jar)
-  const key = JSON.stringify([how, ...list.map(p => [p.file, p.turn, p.uvlock, p.names, p.files.map(maskOf)])])
-  if (!all.has(key)) all.set(key, formOf(list, how))
-  return { form: all.get(key), pictures: list.flatMap(p => p.pictures) }
+  const key = JSON.stringify([how, ...list.map(p => [numberOf(p.elements), p.turn, p.uvlock, p.of, p.files.map(maskOf)])])
+  if (!known.has(key)) known.set(key, formOf(list, how))
+  return { form: known.get(key), pictures: list.flatMap(p => p.pictures) }
 }
 
 // How an element is turned in a model that is turned `by`, with its model and by itself, as `turn_of` in engine/textures/turned.calx has it: more than 45 degrees are
