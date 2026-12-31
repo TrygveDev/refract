@@ -26,7 +26,7 @@
     {"stand": [1.5, 0, 2.6], "look": [1.5, 0.3, 4.5]}, {"wait": 1200}, {"shot": "a real dandelion aimed at"},
     {"stand": [0.5, 0, 2.6], "look": [0.95, 0.75, 4.5]}, {"wait": 1200}, {"shot": "beside a golden dandelion"},
     {"left": 60}, {"wait": 700}, {"expect": "block 0 -60 4 golden_dandelion"},
-    {"look": [0.5, 0.3, 4.5]}, {"wait": 400}, {"record": "a golden dandelion is picked"}, {"left": 60}, {"wait": 900}, {"cut": 1}, {"expect": "block 0 -60 4 air"},
+    {"stand": [0.5, 0, 2.6], "look": [0.5, 0.3, 4.5]}, {"wait": 400}, {"record": "a golden dandelion is picked"}, {"left": 60}, {"wait": 900}, {"cut": 1}, {"expect": "block 0 -60 4 air"},
     {"stand": [2.5, 0, -7.5], "look": [2.5, 0.8, 4.5]}, {"wait": 1500}, {"record": "walking up to the flowers"}, {"hold": "w", "ms": 2000}, {"wait": 300}, {"cut": 1},
     {"stand": [9.5, 0, 1.6], "look": [9.5, 0.2, 4.5]}, {"wait": 1500}, {"shot": "a heavy core"},
     {"stand": [9.5, 0.5, 4.5], "look": [9.5, 1.6, 9.5]}, {"wait": 1500}, {"expect": "entity @a[x=9.5,y=-59.5,z=4.5,distance=..0.1]"},
