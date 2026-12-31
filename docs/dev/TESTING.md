@@ -1988,6 +1988,45 @@ Runs 52240275665 (the village), 52240279768 (the usual evening, and the village 
 It holds, but not at full speed: every tick was over 50 ms, as this machine is too small for the server and 100 players together. What each player costs in Refract, 0.7 to 0.8 ms of a tick, is as in the evenings of four minutes.
 Refract translates nothing for a player on 26.4.1, so that wasn't its doing. That the slow server took a player who glided for one who floats is *suspected*, not shown.
 
+### Where the time goes, by version and by part
+
+*Measured* on 31 December 2026 on GitHub's machines with 4 processors, one to four minutes each, players of seven versions with the pack. No call was over its time, nobody was thrown out and the memory didn't grow.
+Don't lay the rows beside each other: the machines weren't alike.
+
+| Who plays | A tick, and the slowest of a hundred | Refract in it, and in the slowest of a hundred | The server's memory at most | Run |
+|---|---|---|---|---|
+| 20, the usual evening | 33 and 89 ms | 7.3 and 30 ms | 1,127 MiB | 52981466186 |
+| 50, the usual evening | 217 and 433 ms | 68 and 148 ms | 1,373 MiB | 52967588701 |
+| 50 in a village (`--only build,chest,fight,stroll`) | 51 and 103 ms | 25 and 51 ms | 559 MiB | the same |
+| 20 in a town of displays and armor stands (`--town`), without the pack | 26 and 87 ms | 11 and 45 ms | 518 MiB | the same |
+| 50 who come in the same second | 24 and 55 ms | 11 and 22 ms | 552 MiB | the same |
+
+What one player costs in the usual evening of 20, by version (`--weigh --crowd 18`, run 52981466186, with #1054). The last column is what goes over the line in the four minutes. A player on 26.4.1 is sent 9.3 MiB.
+
+| | A packet, and the slowest of a hundred | The slowest packet | In each tick | Chunks in that | A chunk | The heap holds | Sent |
+|---|---|---|---|---|---|---|---|
+| 1.8.9 | 5.8 and 141 µs | 2.4 ms | 188 µs | 45 % | 150 µs | 2.9 MiB | 7.1 MiB |
+| 1.12.2 | 4.4 and 91 µs | 2.4 ms | 149 µs | 37 % | 97 µs | 2.8 MiB | 7.1 MiB |
+| 1.16.5 | 3.3 and 54 µs | 1.6 ms | 114 µs | 30 % | 61 µs | 2.3 MiB | 7.5 MiB |
+| 1.20.1 | 2.1 and 22 µs | 1.8 ms | 78 µs | 20 % | 27 µs | 1.9 MiB | 7.7 MiB |
+| 1.21.1 | 1.6 and 19 µs | 1.3 ms | 62 µs | 21 % | 23 µs | 1.5 MiB | 7.6 MiB |
+| 1.21.8 | 1.3 and 16 µs | 0.8 ms | 49 µs | 25 % | 21 µs | 0.9 MiB | 7.9 MiB |
+
+What Refract's own time goes to, by the profiles of the same runs (`--perf`):
+
+| | 20, the usual evening | 50, the usual evening | 50 in a village | 20 in a town |
+|---|---|---|---|---|
+| Finding the steps that want a packet, and taking it there (`pipeline`, `step`, `wire`) | 37 % | 51 % | 63 % | 36 % |
+| The steps from 26.4 down to 1.21.9, which are where the newer blocks and displays are | 31 % | 17 % | 5 % | 28 % |
+| The older steps together | 3 % | 6 % | 4 % | 12 % |
+| What reads items, texts and chunks for all steps (`types`, `mappings`) | 4 % | 6 % | 6 % | 4 % |
+| What follows mobs and players (`likeness`, `boats` and the like) | 5 % | 3 % | 4 % | 5 % |
+| The plugin around it | 9 % | 9 % | 10 % | 6 % |
+| Giving out memory, copies and the rest | 11 % | 8 % | 9 % | 8 % |
+
+No single step stands out, so there is no one place left that would make much of a difference. What Calcite does around each call takes another 11 to 12 % of the server's thread with 50 in a village
+(runs 52965339807 and 52967588701). [Calcite #2694](https://github.com/ellipog/calcite/pull/2694) makes that cheaper: a tick takes 5 and 8 % less for each packet in two pairs (run 52970326228).
+
 ### What a profile gives
 
 The plugin is compiled after an evening of play ([BUILDING](BUILDING.md#the-profile)). *Measured* on 28 December 2026 with the files of two release builds of one commit, `main` at `c2c22126f` (run 52241986923). Each cell is a machine of its own that
