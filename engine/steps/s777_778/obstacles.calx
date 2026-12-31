@@ -977,6 +977,26 @@ fn a_block_is_found_among_many() {
 }
 
 @test
+fn copper_with_wax_is_known_where_it_is_and_is_in_nobodys_way() {
+    // Exposed copper with wax on it and without, and the last state of a trapdoor with wax.
+    let (waxed, bare, trapdoor) = (33221, 33217, 34442 + 8 * 64 - 1)
+    let at = Position { x: -3, y: 70, z: 4095 }
+    for client in [47, 340, 754, 755] {
+        var o = Obstacles.new()
+        o.serve(client)
+        for state in [waxed, trapdoor] {
+            _ = o.set(at, state)
+            assert(o.waxed(at) == (client < 755), "{client} {state}")
+            assert(o.soft(at) == none and o.fading((-2.5, 70.0, 4095.5), 5).is_empty() and o.glaring((-2.5, 70.0, 4095.5)).is_empty(), "{client} {state}")
+            assert(o.lead((-2.5, 70.0, 4095.5)) == (-2.5, 70.0, 4095.5), "{client} {state}")
+            for beside in [Position { x: -2, y: 70, z: 4095 }, Position { x: -3, y: 86, z: 4095 }, Position { x: 13, y: 70, z: 4095 }] { assert(not o.waxed(beside), "{client}") }
+            _ = o.set(at, bare)
+            assert(not o.waxed(at), "{client} {state}")
+        }
+    }
+}
+
+@test
 fn a_block_that_is_only_here_for_its_light_is_in_nobodys_way() {
     // Cave vines with berries, which games without have as something as thin, and a campfire, which has a shape besides.
     let (berries, fire) = (35723, 25066)

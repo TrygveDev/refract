@@ -594,6 +594,41 @@ export async function runUpdate ({ protocols, before, plugin, grant, task, calci
   return report
 }
 
+/**
+ * The same while the server runs: the new file takes the place of the older one and is loaded there, as Calcite's own `/plugin update` does it. That works while nobody on an
+ * older version is on, unless the new version asks for a permission the older one didn't. Then a player on 1.16.5 joins.
+ */
+export async function runLiveUpdate ({ before, plugin, task, calcite, logDir, log }) {
+  fs.mkdirSync(logDir, { recursive: true })
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-update-'))
+  const report = { ok: false, problems: [] }
+  try {
+    const backend = await startCalcite({ port: portsFor(task).backend, calcite, dir, keep: true, plugin: before, pluginConfig: 'newer_textures = false\nnewer_sounds = false\n', copyLogTo: path.join(logDir, 'live.log') })
+    try {
+      const file = path.join(dir, 'plugins', 'refract.calcite')
+      fs.rmSync(file)
+      fs.copyFileSync(plugin, file)
+      const from = backend.proc.lines.length
+      await new ServerView(backend, 'Nobody').ask('plugin reload refract')
+      const answer = () => backend.proc.lines.slice(from).find(l => /Reloaded plugin refract|Plugin refract wasn't reloaded/.test(l))
+      await until(answer, 15000)
+      report.answer = answer()?.replace(/^.*?\]: /, '')
+      if (!/^Reloaded/.test(report.answer)) report.problems.push(`the server says "${report.answer}" to the new file while it runs`)
+      const bot = new MineflayerDriver({ port: backend.port, protocol: toProtocol('1.16.5'), username: 'Live754', trace: path.join(logDir, 'live-754.txt'), report: { parseErrors: [], handlerErrors: [] }, log })
+      await bot.connect(45000)
+      await bot.quit()
+    } finally {
+      await backend.stop()
+    }
+  } catch (e) {
+    report.problems.push(e.message)
+  } finally {
+    await removeDir(dir)
+  }
+  report.ok = report.problems.length === 0
+  return report
+}
+
 /** Joins as a game whose player says yes to the pack, and so without waiting out the time Refract gives an answer. */
 async function joinWithPack (bot) {
   const listen = takePacks(bot, taken => taken.catch(() => {}))
