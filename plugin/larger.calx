@@ -1,0 +1,91 @@
+/// Gives players up to 1.20.2 the largest music discs from the visit after the one in which they first met one (`refract.textures.met`). Their games hold one pack and fetch it before the player is
+/// in, so the discs are in a larger one, which only they are offered (`refract.textures.gathering`).
+///
+/// Who has met one stands in `plugins/refract/discs/met`, in one of 256 files that never grow beyond about 2 KB. A connection reads one of them as it begins, and only the global part writes them.
+///
+/// It needs the `data_folder` capability, as `discs` does. Without it no larger pack is made, and players hear the closest old disc.
+module larger
+
+import calcite.{AbiError, Connection, GlobalCtx, MESSAGE_TARGET_GLOBAL, NetCtx, RegionCtx}
+import calcite.kit.{packs}
+import discs
+import refract.settings.{Settings}
+import refract.textures.gathering.{larger_name_for}
+import refract.textures.joined.{Joined}
+import refract.textures.looks.{pack_for}
+import refract.textures.met.{Larger, after, file_of, found}
+import refract.textures.sounds.{Served, has_larger}
+import refract.wire.{MAX_STRING, Reader, Uuid, Writer}
+
+/// The message of a connection, and what it says.
+pub const LARGER: u64 = 21
+const MET: u8 = 0
+const OFFERED: u8 = 1
+const LOADED: u8 = 2
+
+const FOLDER: str = "discs/met"
+
+fn path_of(player: Uuid) -> String { return "{FOLDER}/{file_of(player)}" }
+
+/// Puts in `settings` where the client of `connection`, on `protocol`, gets the larger packs, if its player has met one of the discs. `settings` has the others by then. If there is no larger one
+/// for one of those yet, the global part hears it.
+pub fn find(net: NetCtx, connection: Connection, protocol: i32, settings: mut Settings) {
+    if not has_larger(protocol) { return }
+    let me = settings.me else return
+    let folder = RegionCtx { token: net.token }
+    // Nobody who hasn't met one has more than this done for them.
+    let ok(file) = folder.data_folder_read(path_of(me)) else return
+    let its = found(file, me) else return
+    let pack = pack_for(protocol) else return
+    let ok(all) = packs(folder) else return
+    let first = larger_name_for(pack.protocols[0])
+    let alone = settings.sounds != none
+    var missing = if alone { 1usize } else { settings.joined.filter(|j| j.sounds).len() }
+    for p in all {
+        let with_theirs = p.name.starts_with("{first}.")
+        if (if alone { p.name != first } else { not with_theirs }) { continue }
+        missing -= if missing > 0 { 1usize } else { 0usize }
+        if not its.takes(p.sha1) { continue }
+        let ok(url) = net.resource_pack_url(connection, p.name) else continue
+        if alone {
+            settings.larger = some(Served { url: url, sha1: p.sha1.copy() })
+        } else {
+            settings.joined.push(Joined { mark: p.name[first.len() + 1..].copy(), url: url, sha1: p.sha1.copy(), sounds: true, larger: true })
+        }
+    }
+    if missing > 0 { tell(net, me, protocol, Larger.Met) }
+}
+
+/// Tells the global part what the client of `player` met, or what came of the larger pack. Without it the player has what they had before.
+pub fn tell(net: NetCtx, player: Uuid, protocol: i32, news: Larger) {
+    var w = Writer.new()
+    w.uuid(player)
+    w.varint(protocol)
+    let (what, sha1) = match news {
+        Met => (MET, String()),
+        Offered(sum) => (OFFERED, sum.copy()),
+        Loaded(sum) => (LOADED, sum.copy()),
+    }
+    w.u8(what)
+    w.string(sha1, MAX_STRING)
+    if let err(_) = net.message_send(MESSAGE_TARGET_GLOBAL, 0, u32.wrap(LARGER), w.into_bytes(), 0) { return }
+}
+
+/// A connection's word. Gives back the protocol of a client that would play more with a larger pack.
+pub fn heard(g: GlobalCtx) -> i32? ! AbiError {
+    if not discs.able(g) { return none }
+    var r = Reader.new(try g.invocation_input())
+    let ok(player) = r.uuid() else return none
+    let ok(protocol) = r.varint() else return none
+    let ok(what) = r.u8() else return none
+    let ok(sha1) = r.string(MAX_STRING) else return none
+    let news = if what == MET { Larger.Met } else if what == OFFERED { Larger.Offered(sha1) } else { Larger.Loaded(sha1) }
+    let path = path_of(player)
+    // One that isn't there is empty.
+    let before = match g.data_folder_read(path) { ok(bytes) => bytes, err(_) => [] }
+    if let now = after(before, player, news) {
+        _ = try g.data_folder_make(String(FOLDER))
+        try g.data_folder_write(path, now)
+    }
+    return if what == MET { some(protocol) } else { none }
+}
