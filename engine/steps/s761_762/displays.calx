@@ -277,6 +277,8 @@ fn sets_out(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown) {
 
 // The server has it at `to` from now on, and it is on its way there or is there.
 fn goes_to(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, to: Spot) {
+    // Calcite says of every new one that it has moved by nothing.
+    if shown.glide == none and to == shown.spot() { return }
     let now = ctx.now()
     let from = if let g = shown.glide { g.at(f64.nearest(now)) } else { shown.spot() }
     shown.glide = none
@@ -298,17 +300,18 @@ fn away(a: Vec3, b: Vec3) -> f64 {
 pub fn go_on(ctx: mut Ctx<Store>, last: bool) ! Error {
     if ctx.store.displays.moving.is_empty() { return }
     let now = ctx.now()
-    ranks(mut ctx, now)
+    let anew = ranks(mut ctx, now)
     var still = List<i32>()
     for id in ctx.store.displays.moving.copy() {
-        let due = if let it = ctx.store.displays.known.find(id) { it.is_due(now) } else { continue }
-        if not due {
+        // The far ones only stop when that was just found out: many that go away from the player together would all be farther off a moment later.
+        let (due, out) = if let it = ctx.store.displays.known.find(id) { (it.is_due(now), anew and away(ctx.store.displays.eye, it.at) > ctx.store.displays.reach) } else { continue }
+        if not due and not out {
             still.push(id)
             continue
         }
         var shown = ctx.store.displays.known.remove(id) else continue
         let (carries, spun) = (shown.glide != none, shown.spins)
-        if away(ctx.store.displays.eye, shown.at) > ctx.store.displays.reach { ends(mut shown) }
+        if out { ends(mut shown) }
         shown.goes_ahead(now)
         if shown.is_over(now) {
             if let s = shown.slide {
@@ -344,20 +347,21 @@ fn ends(shown: mut Shown) {
     shown.sets_out(0)
 }
 
-// Finds out how far off the farthest is that may go in steps, now and then.
-fn ranks(ctx: mut Ctx<Store>, now: i64) {
+// Finds out how far off the farthest is that may go in steps, now and then. Whether it did now.
+fn ranks(ctx: mut Ctx<Store>, now: i64) -> bool {
     let most = usize.wrap(i32.wrap(ctx.number(SETTING)))
     if ctx.store.displays.moving.len() <= most {
         ctx.store.displays.reach = f64.INFINITY
-        return
+        return false
     }
-    if ctx.store.displays.reach != f64.INFINITY and now - ctx.store.displays.ranked < RANKED_EVERY { return }
+    if ctx.store.displays.reach != f64.INFINITY and now - ctx.store.displays.ranked < RANKED_EVERY { return false }
     var all = List<f64>()
     for id in ctx.store.displays.moving { if let it = ctx.store.displays.known.find(id) { all.push(away(ctx.store.displays.eye, it.at)) } }
     all.sort_by(|a, b| a.total_cmp(b))
     // Those the server has just removed are still in the list, so there may be fewer than so many, or none.
     ctx.store.displays.reach = if all.len() <= most { f64.INFINITY } else if most == 0usize { -1.0 } else { all[most - 1usize] }
     ctx.store.displays.ranked = now
+    return true
 }
 
 fn item(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
