@@ -1,7 +1,7 @@
 import { at, spot } from '../context.js'
 import { clientStack } from '../items.js'
 import { listen as hear, swing } from '../entities.js'
-import { listen, watcher } from '../player.js'
+import { listen, standStill, watcher } from '../player.js'
 import { load } from '../../../../../tools/registries/lists.mjs'
 import { itemName, places, use } from '../../item-kinds.js'
 import { played } from './sounds.js'
@@ -18,6 +18,8 @@ const WAVES = 573
 const SERVER_SWINGS = 777
 /** A game starts no swing in the first three ticks of another (`LivingEntity.swing`), so one it is told of sooner is never seen. */
 const NEXT_SWING_MS = 150
+/** How long a player's machine stands still between the two halves of a click that is `parted`. The server is through with the first by then, and it was once seen in 3,193 stages by itself. */
+const PARTED_MS = 85
 /** The west side of a block. */
 const WEST = 4
 
@@ -40,6 +42,7 @@ const works = (name, on, protocol) =>
  * afterwards, whether something is poured out or a boat put down, and whether the other hand gets its turn, as 26.4.1 has it.
  * With `side` that side is clicked, and `above` is what is there. The games from the first to the last of `doubts` know the item as a block and think that it can't go there: they tell the server of the
  * click and do nothing more, with either hand (`InteractionResult.FAIL`). Older ones don't even tell it. With `as` they doubt only what they are shown as that.
+ * The rest of one that is `parted` comes a tick or two behind its first packet.
  */
 const CLICKS = [
   { item: 'raw_copper', on: 'grass_block', other: true },
@@ -55,6 +58,7 @@ const CLICKS = [
   // With the pack these are older blocks from 1.16 to 1.21.4, and go down at the click where those may stand. A cactus takes only sand, and what is a twisting vine up to 1.19.3 any floor.
   { item: 'cactus_flower', on: 'sand', above: 'cactus_flower' },
   { item: 'tall_dry_grass', on: 'sand', above: 'tall_dry_grass' },
+  { item: 'tall_dry_grass', on: 'sand', above: 'tall_dry_grass', parted: true },
   { item: 'short_dry_grass', on: 'dirt', above: 'short_dry_grass', doubts: [762, 769], as: 'cactus' },
   { item: 'firefly_bush', on: 'grass_block', above: 'firefly_bush' },
   { item: 'sulfur_spike', on: 'stone', above: 'sulfur_spike' },
@@ -99,7 +103,7 @@ export default {
 
     // The click as the player's game plays it: each hand on the block and then in the air, until one did
     // something as far as that game knows.
-    const click = (on, pos, side, doubts) => {
+    const click = async (on, pos, side, doubts, parted) => {
       const sent = []
       for (const [hand, slot] of [MAIN, OFF].entries()) {
         const shown = clientStack(protocol, client.slots()[slot])
@@ -107,6 +111,7 @@ export default {
         if (pos) {
           client.press(hand, pos, side)
           sent.push(`${name} on the block`)
+          if (parted && !hand) await standStill(client, PARTED_MS)
           if (doubts) break
           if (name && (puts(name) || works(name, on, protocol))) {
             if (puts(name)) client.takeOne(slot)
@@ -126,7 +131,7 @@ export default {
       return sent
     }
 
-    for (const { item, on, becomes = on, above: put = 'air', side, pours, boat = false, other = false, doubts: [from, to] = [Infinity, 0], as } of CLICKS) {
+    for (const { item, on, becomes = on, above: put = 'air', side, pours, boat = false, other = false, parted = false, doubts: [from, to] = [Infinity, 0], as } of CLICKS) {
       if (protocol < from && protocol <= to) continue
       const second = on ? 'torch' : 'snowball'
       const above = side ? at(1, -1, 0) : at(2, 0, 0)
@@ -146,11 +151,11 @@ export default {
       const start = Date.now()
       const shown = itemName(clientStack(protocol, client.slots()[MAIN])?.name ?? 'air', protocol)
       const doubts = protocol >= from && protocol <= to && (!as || shown === as)
-      const sent = click(on ?? '', on && clicked, side, doubts)
+      const sent = await click(on ?? '', on && clicked, side, doubts, parted)
       client.letGo()
       await ctx.idle(700)
 
-      const what = `${item} ${on ? `on ${on}` : 'in the air'}`
+      const what = `${item} ${on ? `on ${on}` : 'in the air'}${parted ? ', in two halves' : ''}`
       const left = other ? HAD - 1 : HAD
       const has = await server.count(second)
       const shows = clientStack(protocol, client.slots()[OFF])?.count ?? 0
