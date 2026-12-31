@@ -416,7 +416,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   return (block, look, coat, open = false, twin = null) => {
     const real = look.is
     // The slab fits the crown. The sides of a full block catch even a click past the stem.
-    if (protocol >= FLAT && protocol < 477 && (block.name === 'azalea' || block.name === 'flowering_azalea')) {
+    if (protocol >= PARTS && protocol < 477 && (block.name === 'azalea' || block.name === 'flowering_azalea')) {
       const top = empty.find(({ carrier: c }) => c.block === 'petrified_oak_slab' && !c.wet && c.props.type === 'top')
       if (top) return { ...top, as: reach.get(top.carrier.id), meant: true }
     }
