@@ -488,6 +488,8 @@ fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, told: 
         try emit(net, protocol, out, mut asking, direction, true)
     }
     if out.chat_refused { unsigned.tell(net) }
+    // A Calcite without this waits for 30 seconds, whatever is said to it.
+    if out.loads_pack { if let err(_) = net.connection_loads_pack(CURRENT) {} }
     if let gone = out.discs { if let me = t.settings().value.me { discs.want(net, CURRENT, me, protocol, gone) } }
     if out.awaits and not textures.await_pack(net, CURRENT, protocol) {
         _ = t.clientbound(i32.wrap(memory.custom_payload()), ready_message(String()), mut out)

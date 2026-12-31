@@ -1316,6 +1316,7 @@ silence each bot met is measured.
 `--standstill 1.8.9,1.9.4,1.11,1.12.2` is about [games that read nothing while they load a pack](LEGACY_TEXTURES.md#2-other-packs-refusals-and-failures). Four bots of each version neither read nor send from 3 seconds before the server's next question on. Three wake up, two after 25 seconds
 and one after 10, answer what they were asked, and must still be there 35 seconds later. The fourth never does, and the server must let it go within 33 seconds. One of the three stands still from its yes on, as a game that has the pack already, and the others
 once they have said that it is fetched. Without `standstill.calx` those who stood still for 25 seconds from there on, and those never heard of again, were gone after 18 seconds, and with it only the latter are let go, after 30 (28 December, Calcite 1.0.2, on Windows). The nightly plays it on 1.9.4 and 1.12.2.
+With `--waits 75`, on a Calcite that has `resource-pack-load-seconds`, that is set to 75. Those who stand still for long then do so for 65 seconds, and the one who never comes back must be let go after 75, not before.
 
 With `--velocity` they come through a [Velocity](#behind-velocity) that forwards nothing, and the answer also says what the proxy and the server wrote about who was let go, and when. That is no setup anybody is told to have: one that signs what it forwards refuses these versions.
 *Verified end to end* with 1.9.4 and 1.12.2 on 28 December 2026, Velocity 4.4.1, on Windows. The other two rows are from a `velocity.toml` changed by hand:

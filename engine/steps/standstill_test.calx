@@ -7,7 +7,7 @@ import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import state.{Bound, State}
 import steps.all.{step_between}
 import steps.s340_393.standstill.{ANSWERED}
-import wire.{Writer}
+import wire.{Uuid, Writer}
 
 const SERVER: i32 = 779
 
@@ -37,6 +37,19 @@ impl Player {
         var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
         t.set_state(State.Play)
         return Player { t: t, client: client, out: Output.new() }
+    }
+
+    // The server offers a pack in tick `now`.
+    fn offered(mut self, now: i64) {
+        var w = Writer.new()
+        w.uuid(Uuid { most: 1, least: 2 })
+        w.string("http://localhost/pack.zip", 32767)
+        w.string("0123456789012345678901234567890123456789", 40)
+        w.bool(false)
+        w.bool(false)
+        if self.t.times() { self.t.clock(now) }
+        _ = self.t.clientbound(id_of(SERVER, Bound.Clientbound, "add_resource_pack"), w.into_bytes(), mut self.out)
+        assert(self.out.problems.is_empty(), "{self.client}: {self.out.problems.map(|p| p.message.copy()).join(" ")}")
     }
 
     // What the client says about a pack in tick `now`.
@@ -112,6 +125,30 @@ fn the_server_has_its_answer_while_the_client_loads_a_pack() ! Error {
         assert(not p.answers(third, 3000) and not p.answers(fourth, 4000) and p.answers(fifth, 5000), "{client}: late answers")
         let (last, again) = p.asked(9000, 6000)
         assert(not again and p.answers(last, 6000), "{client}: from here on as ever")
+    }
+}
+
+// The host has the server wait for longer (`Output.loads_pack`), once for each word about a pack the client was offered.
+@test
+fn the_host_hears_when_a_client_begins_to_load() ! Error {
+    for clients in 0..2 {
+        let waits = clients == 0
+        for i in 0usize..(if waits { STANDS_STILL.len() } else { GOES_ON.len() }) {
+            let client = if waits { STANDS_STILL[i] } else { GOES_ON[i] }
+            var p = try Player.join(client)
+            p.says(80, ACCEPTED)
+            assert(not p.out.loads_pack, "{client}: nobody offered it a pack")
+            p.offered(90)
+            for (word, first) in [(ACCEPTED, true), (ACCEPTED, false), (LOADED, true), (LOADED, false)] {
+                p.says(100, word)
+                assert(p.out.loads_pack == (first and waits), "{client}: {word}, the first time: {first}")
+            }
+            for word in [DECLINED, FAILED] {
+                p.offered(200)
+                p.says(210, word)
+                assert(not p.out.loads_pack, "{client}: {word}")
+            }
+        }
     }
 }
 

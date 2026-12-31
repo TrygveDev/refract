@@ -1212,6 +1212,8 @@ pub struct Output {
     pub lights: List<(i32, i32, i32, i32)>
     /// Whether the server takes only signed chat, which this client can't write (`Ctx.chat_refused`).
     pub chat_refused: bool
+    /// Whether the client may read and answer nothing from now on until it has loaded a pack (`Packs.answered`). The server is to wait for it.
+    pub loads_pack: bool
     /// If set, whether the server has to move what the player rides from now on, because the client
     /// can't (`mounts.calx`). It doesn't until the first time.
     pub steers: bool?
@@ -1222,7 +1224,7 @@ impl Output {
     pub fn new() -> Output {
         return Output {
             bytes: [], to_client: [], to_server: [], close: none, asks: [], recall: false, remember: none, around: [],
-            digs: [], picks: [], looks: [], halves: [], plants: [], springs: none, aims: [], tried: [], packs: [], awaits: false, discs: none, sheets: false, skins: [], wakes: false, wakes_each: false, resend: false, chunks: [], lights: [], chat_refused: false, steers: none,
+            digs: [], picks: [], looks: [], halves: [], plants: [], springs: none, aims: [], tried: [], packs: [], awaits: false, discs: none, sheets: false, skins: [], wakes: false, wakes_each: false, resend: false, chunks: [], lights: [], chat_refused: false, loads_pack: false, steers: none,
             problems: [],
         }
     }
@@ -1256,6 +1258,7 @@ impl Output {
         self.chunks.clear()
         self.lights.clear()
         self.chat_refused = false
+        self.loads_pack = false
         self.steers = none
         self.problems.clear()
     }
@@ -1660,7 +1663,7 @@ impl Translator {
         } else if let Heard.Ours = heard {
             self.recycle(body)
         } else {
-            self.hear_packs(way, id, body)
+            self.hear_packs(way, id, body, mut out)
             let told = if way == Bound.Serverbound { self.read_checksums(id, body) } else { body }
             self.enter(way, id, told, mut out)
             if way == Bound.Serverbound {
@@ -1754,11 +1757,11 @@ impl Translator {
         self.configure(settings)
     }
 
-    fn hear_packs(mut self, way: Bound, id: i32, body: List<u8>) {
+    fn hear_packs(mut self, way: Bound, id: i32, body: List<u8>, out: mut Output) {
         let routes = self.routes.copy()
         let packets = routes.value.packs else return
         self.packs.comes(packets, way == Bound.Clientbound, self.server_state(Bound.Clientbound) == State.Play, id, body)
-        if way == Bound.Serverbound and packets.answers(self.client_state(way) == State.Play, id) { self.packs.answered(packets, body) }
+        if way == Bound.Serverbound and packets.answers(self.client_state(way) == State.Play, id) { out.loads_pack = self.packs.answered(packets, body) }
     }
 
     // Takes the resource packs the client has from before a restart out of what goes to it, from the packet at `from` on,

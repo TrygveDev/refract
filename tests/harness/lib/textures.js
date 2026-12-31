@@ -967,10 +967,11 @@ export async function runSlowAnswer ({ protocols, task, plugin, calcite, logDir,
  * that it has fetched it, and for so many milliseconds or for good. 25 seconds are longer than the server waits for an answer, and not as
  * long as it waits for a sign of life. It begins `AFTER_QUESTION` after a question of the server's, so the next one comes 3 seconds later.
  */
+const LONG = 25000
 const GAMES = [
-  { name: 'Slow', from: 'loaded', stands: 25000 },
+  { name: 'Slow', from: 'loaded', stands: LONG },
   { name: 'Quick', from: 'loaded', stands: 10000 },
-  { name: 'Had', from: 'yes', stands: 25000 },
+  { name: 'Had', from: 'yes', stands: LONG },
   { name: 'Gone', from: 'loaded', stands: null }
 ]
 const AFTER_QUESTION = 12000
@@ -985,16 +986,21 @@ const LETS_GO = 33000
  * that word, comes in the middle of it. A player of each of `protocols` and `GAMES` at once: whose game wakes up must stay, and who is
  * never heard of again the server must let go in time.
  *
+ * With `waits`, the seconds a Calcite with `resource-pack-load-seconds` is told to wait, those who stand still for long do so until 10 seconds before
+ * that is over, and it lets the last one go then.
+ *
  * With `velocity` they come through a Velocity that forwards nothing, the only kind that lets these versions in. It has a clock of its own
  * for who sends nothing (`read-timeout`), and `letGo` in the report has what it and the server said about each, with the time since the
  * game stood still.
  */
-export async function runStandstill ({ protocols, velocity = false, task, plugin, calcite, logDir, log }) {
+export async function runStandstill ({ protocols, waits, velocity = false, task, plugin, calcite, logDir, log }) {
   const { backend, proxy } = portsFor(task)
   const port = velocity ? proxy : backend
   fs.mkdirSync(logDir, { recursive: true })
   const report = { ok: false, runs: [] }
-  const server = await startCalcite({ port: backend, plugin, calcite, copyLogTo: path.join(logDir, 'server.log'), pluginConfig: 'newer_textures_1_8 = true\n', properties: { 'max-players': protocols.length * GAMES.length } })
+  const games = waits ? GAMES.map(game => game.stands === LONG ? { ...game, stands: (waits - 10) * 1000 } : game) : GAMES
+  const letsGo = waits ? waits * 1000 + 3000 : LETS_GO
+  const server = await startCalcite({ port: backend, plugin, calcite, copyLogTo: path.join(logDir, 'server.log'), pluginConfig: 'newer_textures_1_8 = true\n', properties: { 'max-players': protocols.length * GAMES.length }, calciteProperties: waits ? { 'resource-pack-load-seconds': waits } : {} })
   const front = velocity && await startVelocity({ port, backendPort: backend, secret: 'none', forwarding: 'none', copyLogTo: path.join(logDir, 'velocity.log') }).catch(async e => { await server.stop(); throw e })
   const visit = async (protocol, { name, from, stands }) => {
     const run = { protocol, answer: `${gameVersionOf(protocol)}, ${stands ? `stands still for ${stands / 1000} s` : 'is never heard of again'}${from === 'yes' ? ' from its yes on' : ''}`, letGo: [], problems: [], parseErrors: [], handlerErrors: [] }
@@ -1026,10 +1032,11 @@ export async function runStandstill ({ protocols, velocity = false, task, plugin
       wire.socket.pause()
       stood = Date.now()
       const before = questions
-      const gone = await until(lost, stands ?? LETS_GO)
+      const gone = await until(lost, stands ?? letsGo)
       run.stoodFor = Date.now() - stood
       if (!stands) {
         if (!gone) run.problems.push(`still there after ${run.stoodFor} ms`)
+        else if (waits && run.stoodFor < waits * 1000 - 3000) run.problems.push(`gone after ${run.stoodFor} ms already: ${gone}`)
         // The proxy and the server each write their line, one after the other.
         await sleep(1000)
       } else {
@@ -1052,7 +1059,7 @@ export async function runStandstill ({ protocols, velocity = false, task, plugin
   }
   try {
     if (!await until(() => server.proc.lines.some(l => /Newer textures are ready/.test(l)), READY_WITHIN)) throw new Error('the plugin made no packs')
-    report.runs = await Promise.all(protocols.flatMap(protocol => GAMES.map(game => visit(protocol, game))))
+    report.runs = await Promise.all(protocols.flatMap(protocol => games.map(game => visit(protocol, game))))
   } finally {
     if (front) await front.stop()
     await server.stop()
