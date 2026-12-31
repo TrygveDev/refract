@@ -5,12 +5,21 @@ import path from 'node:path'
 
 const KEYS = ['collision', 'outline', 'light', 'dims', 'solid', 'hard', 'moved', 'replaced', 'hides']
 
+// The games share nearly all of their shapes, and what is worked out for one of them below is kept by the shape itself. So the same one is the same list for every game.
+const shared = new Map()
+function same (shape) {
+  const key = JSON.stringify(shape)
+  if (!shared.has(key)) shared.set(key, shape)
+  return shared.get(key)
+}
+
 /**
  * The blocks of `version` by name, each with `at(n)`: what its `n`th state is. `server` is the same of the server's version
  * where its tags tell the client which tools dig a block, from 1.17 on.
  */
 export function factsOf (folder, version, jar, server) {
-  const { blocks, shapes } = JSON.parse(fs.readFileSync(path.join(folder, `${version}.json`), 'utf8'))
+  const { blocks, shapes: its } = JSON.parse(fs.readFileSync(path.join(folder, `${version}.json`), 'utf8'))
+  const shapes = its.map(same)
   const tools = toolsOf(jar)
   return new Map(Object.entries(blocks).map(([name, b]) => {
     const kinds = b.states.map(([, values]) => {
