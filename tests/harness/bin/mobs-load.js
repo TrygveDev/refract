@@ -22,11 +22,11 @@ Players stand around a pen in which mobs walk about. Prints how long Refract wor
   --clients <a,b>   which versions, each measured by itself. Default 1.19.4,1.20.1,1.21.1,1.21.4,1.21.8
   --players <n>     how many of a version stand there, default 10
   --walk            they walk up and down along the pen meanwhile, for what depends on where they are
-  --carries <nbt>   what a text display says that each of them has over their head, such as text:"One\nTwo",billboard:"center"
   --mob <type>      which, default copper_golem
   --wears <item>    what each has on its body, such as red_harness
   --data <nbt>      what else is said of each, such as item:{id:arrow},spawn_item_after_ticks:99999L for an ominous_item_spawner
-  --moves <how>     the mob is a display, and all are told in one tick to spin, tip or slide until they are told again, as data packs do, or to count: a text that says another number each time
+  --moves <how>     the mob is a display, and all are told in one tick to spin, tip or slide until they are told again, as data packs do, or to count: a text that says another number each time. With walk it can be any mob, and
+                    goes on in a circle as fast as a player walks, with --every 1. A mannequin like that takes the place of a player, whom no command lets carry anything
   --every <ticks>   how often that is, default 20
   --mobs <n>        how many of them walk there, default 32
   --later           they come once the players have the pack, for what is shown as itself only then, such as wind_charge
@@ -89,13 +89,16 @@ function display (how, n, every) {
   return `{start_interpolation:0,interpolation_duration:${every},transformation:{translation:${list([0, how === 'slide' ? n % 2 * 3 : 0, 0])},left_rotation:${list(turn)},scale:${list([1, 1, 1])},right_rotation:${list([0, 0, 0, 1])}}}`
 }
 
+/** What a mob is told to do all the time. */
+const WALKS = 'at @s run tp @s ^ ^ ^0.215 ~4 0'
+
 /** Has all of them go on in the same tick, once in `every` ticks, until what it gives back is called. */
 function keepMoving (server, mob, how, every) {
   let going = true
   const done = (async () => {
     for (let n = 1; going; n++) {
       const next = Date.now() + every * 50
-      await server.order(`execute as @e[type=${mob}] run data merge entity @s ${display(how, n, every)}`)
+      await server.order(`execute as @e[type=${mob}] ${how === 'walk' ? WALKS : `run data merge entity @s ${display(how, n, every)}`}`)
       await sleep(Math.max(0, next - Date.now()))
     }
   })()
@@ -105,7 +108,7 @@ function keepMoving (server, mob, how, every) {
 run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, clients: { type: 'string', default: '1.19.4,1.20.1,1.21.1,1.21.4,1.21.8' }, players: { type: 'string', default: '10' },
-    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, data: { type: 'string' }, moves: { type: 'string' }, config: { type: 'string', default: '' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, walk: { type: 'boolean' }, carries: { type: 'string' }, later: { type: 'boolean' }, water: { type: 'boolean' }, chests: { type: 'boolean', default: false }, before: { type: 'string' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' }, every: { type: 'string', default: '20' }, perf: { type: 'string' },
+    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, data: { type: 'string' }, moves: { type: 'string' }, config: { type: 'string', default: '' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, walk: { type: 'boolean' }, later: { type: 'boolean' }, water: { type: 'boolean' }, chests: { type: 'boolean', default: false }, before: { type: 'string' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' }, every: { type: 'string', default: '20' }, perf: { type: 'string' },
     plugin: { type: 'string' }, calcite: { type: 'string' }, out: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const [players, mobs, seconds] = [values.players, values.rows ? values.players : values.mobs, values.seconds].map(Number)
@@ -157,12 +160,6 @@ run(async () => {
           if (values.later) {
             await server.order('kill @e[type=!player]')
             await summon()
-          }
-          // Those of the version before lie where it left.
-          if (values.carries) await server.order('kill @e[tag=carried]')
-          for (let n = 0; values.carries && n < players; n++) {
-            await server.order(`summon minecraft:text_display 0 -60 ${WIDE + 4} {Tags:["carried","over${n}"],${values.carries}}`)
-            await server.order(`ride @e[tag=over${n},limit=1] mount Sees${n}`)
           }
           if (values.rows) {
             await server.order('kill @e[type=!player]')
