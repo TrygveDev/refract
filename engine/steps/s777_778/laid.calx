@@ -57,6 +57,9 @@ const HORIZON: i32 = 256
 /// what all others leave over, or the walls of the house behind the meadow would be stand-ins.
 const CLOSE: i32 = 16
 
+/// What has a look of its own without a coat, and one on an armor stand only so that it is aimed at and bumped into as it should be (`Kind.last`), has that up to here, a little farther than a player reaches. It comes after all others, however near it is.
+const REACHED: i32 = 8
+
 /// How far the player goes until the nearest are looked for anew.
 const AGAIN: f64 = 1.0
 
@@ -475,7 +478,8 @@ impl Around {
         if let at = self.known.get(state) { return at }
         let kind = self.kinds.len()
         let (item, models) = coats.of(state) ?? (0usize, List<Model>())
-        self.kinds.push(Kind { state: state, sides: coats.sides(state), item: item, mark: models.any(|m| m.mark > 0), models: models, under: coats.under(state), raised: coats.raised(state) })
+        let under = coats.under(state)
+        self.kinds.push(Kind { state: state, sides: coats.sides(state), item: item, mark: models.any(|m| m.mark > 0), models: models, under: under, raised: coats.raised(state), last: lies_last(under) })
         self.known.insert(state, kind)
         return kind
     }
@@ -577,7 +581,7 @@ impl Around {
                     let at = Position { x: x + i32.wrap(bx), y: y + i32.wrap(by), z: z + i32.wrap(bz) }
                     let on = plates and shown.contains(key_of(at))
                     self.blocks.push(Near { away: away, at: at, kind: kind, shut: shut, on: on })
-                    if enough or (not first and all <= most) or away > far * far or (away > CLOSE * CLOSE and not on and self.kinds[kind].under.close) or (away > WITHIN * WITHIN and self.kinds[kind].mark) or (plates and not on and away > NEW * NEW) { continue }
+                    if enough or (not first and all <= most) or away > far * far or (away > CLOSE * CLOSE and not on and self.kinds[kind].under.close) or (far <= FARTHER and self.kinds[kind].last) or (away > WITHIN * WITHIN and self.kinds[kind].mark) or (plates and not on and away > NEW * NEW) { continue }
                     let count = takes(self.kinds[kind].sides, (side_x[bx] | side_y[by] | side_z[bz]) & ~shut)
                     counts[usize.wrap(place_in(if on { held(away) } else { away }))] += count
                     total += count
@@ -604,6 +608,8 @@ impl Around {
             if near.away > far * far { continue }
             let after = near.away > CLOSE * CLOSE and self.kinds[near.kind].under.close
             if (after and near.away > FAR * FAR) or (near.away > WITHIN * WITHIN and self.kinds[near.kind].mark) { continue }
+            let last = far <= FARTHER and self.kinds[near.kind].last
+            if last and near.away > REACHED * REACHED { continue }
             // As `seen` has it.
             let low = (if eye.1 < y + BEFORE { 1 } else { 0 }) | (if eye.2 < z + BEFORE { 4 } else { 0 }) | (if eye.0 < x + BEFORE { 16 } else { 0 })
             let high = (if eye.1 > y + 1.0 - BEFORE { 2 } else { 0 }) | (if eye.2 > z + 1.0 - BEFORE { 8 } else { 0 }) | (if eye.0 > x + 1.0 - BEFORE { 32 } else { 0 })
@@ -619,7 +625,7 @@ impl Around {
                 if near.on { as = held(as) } else if as > NEW * NEW { continue }
             }
             // Those of `CLOSE` that are farther off come after all others.
-            near.counts = if after and not (plates and near.on) { last_place + 1 + near.away } else if as <= EXACT { as } else { place_in(as) }
+            near.counts = if last or (after and not (plates and near.on)) { last_place + 1 + near.away } else if as <= EXACT { as } else { place_in(as) }
             counts[usize.wrap(near.counts)] += near.count
             all += near.count
         }
@@ -715,7 +721,12 @@ struct Kind {
     raised: i32
     /// It is drawn as nothing, and has a mark (`marks`).
     mark: bool
+    /// It lies over a block of the game's own, and has a look without that too.
+    last: bool
 }
+
+// Whether what lies over it has a look of its own without that too, and has one so that it is aimed at as it should be (`Kind.last`).
+fn lies_last(under: Under) -> bool { return under.close and under.place != 0 and not under.unseen }
 
 impl Kind {
     // Whether what lies over it stays in the middle of its block, however far off the player is.
@@ -1863,7 +1874,7 @@ fn a_meadow_far_off_gets_what_a_house_leaves_over() {
         let looks = looks_for(client)
         // Something small, such as petals, and stairs.
         var small = -1
-        for (first, count) in looks.coats.runs() { for state in first..first + count { if small == -1 and looks.coats.under(state).close and looks.coats.count(state) == 1 { small = state } } }
+        for (first, count) in looks.coats.runs() { for state in first..first + count { if small == -1 and looks.coats.under(state).close and not lies_last(looks.coats.under(state)) and looks.coats.count(state) == 1 { small = state } } }
         if small == -1 { continue }
         var laid = Laid.new()
         laid.serve(client)
@@ -1882,6 +1893,34 @@ fn a_meadow_far_off_gets_what_a_house_leaves_over() {
         _ = laid.look()
         assert(laid.shown.len() == 2usize, "{client}: {laid.shown.len()}")
     }
+}
+
+@test
+fn what_has_a_look_without_a_stand_gets_one_last_and_within_reach() {
+    var tried = 0usize
+    for client in [498, 578, 754, 756, 758, 761] {
+        let looks = looks_for(client)
+        // A golden dandelion, over one of the game's own.
+        var flower = -1
+        for (first, count) in looks.coats.runs() { for state in first..first + count { if flower == -1 and lies_last(looks.coats.under(state)) and looks.coats.count(state) == 1 { flower = state } } }
+        if flower == -1 { continue }
+        tried += 1
+        var laid = Laid.new()
+        laid.serve(client)
+        laid.dress(looks.coats, looks.how, MOST)
+        let (stair, _) = stairs(laid)
+        laid.went((0.5, 64.0, 0.5))
+        for z in [4, 6, 11] { laid.set(Position { x: 0, y: 64, z: z }, flower) }
+        assert(told(laid.look()).0 == 2usize, "{client}")
+        // A wall behind all three takes every stand there is.
+        for x in -16..16 { for y in 60..78 { laid.set(Position { x: x, y: y, z: 14 }, stair) } }
+        _ = laid.look()
+        for (z, has) in [(4, false), (6, false), (11, false), (14, true)] { assert(laid.shown.contains(key_of(Position { x: 0, y: 64, z: z })) == has, "{client}: {z}") }
+        for x in -16..16 { for y in 60..78 { laid.set(Position { x: x, y: y, z: 14 }, 1) } }
+        _ = laid.look()
+        assert(laid.shown.len() == 2usize, "{client}: {laid.shown.len()}")
+    }
+    assert(tried == 6usize, "{tried}")
 }
 
 @test

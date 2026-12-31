@@ -1,0 +1,43 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule advance_time false",
+    "gamerule spawn_mobs false",
+    "kill @e[type=!player]",
+    "gamemode survival {player}",
+    "clear {player}",
+    "fill -6 -61 -8 22 -58 12 air",
+    "fill -6 -61 -8 22 -61 12 grass_block",
+    "setblock 0 -60 4 golden_dandelion",
+    "setblock 1 -60 4 dandelion",
+    "setblock 2 -60 4 golden_dandelion",
+    "setblock 3 -60 4 torchflower",
+    "setblock 4 -60 4 golden_dandelion",
+    "setblock 9 -60 4 heavy_core",
+    "setblock 9 -61 4 smooth_stone",
+    "setblock 11 -60 4 wither_skeleton_skull[rotation=0]",
+    "fill 14 -60 2 20 -60 10 golden_dandelion",
+    "item replace entity {player} hotbar.0 with iron_pickaxe"
+  ],
+  "steps": [
+    {"wait": 2500}, {"key": "1"},
+    {"stand": [2.5, 0, 0.5], "look": [2.5, 0.3, 4.5]}, {"wait": 1500}, {"shot": "flowers from four blocks"},
+    {"stand": [0.5, 0, 2.6], "look": [0.5, 0.3, 4.5]}, {"wait": 1200}, {"shot": "a golden dandelion aimed at"},
+    {"stand": [1.5, 0, 2.6], "look": [1.5, 0.3, 4.5]}, {"wait": 1200}, {"shot": "a real dandelion aimed at"},
+    {"stand": [0.5, 0, 2.6], "look": [0.95, 0.75, 4.5]}, {"wait": 1200}, {"shot": "beside a golden dandelion"},
+    {"left": 60}, {"wait": 700}, {"expect": "block 0 -60 4 golden_dandelion"},
+    {"look": [0.5, 0.3, 4.5]}, {"wait": 400}, {"record": "a golden dandelion is picked"}, {"left": 60}, {"wait": 900}, {"cut": 1}, {"expect": "block 0 -60 4 air"},
+    {"stand": [2.5, 0, -7.5], "look": [2.5, 0.8, 4.5]}, {"wait": 1500}, {"record": "walking up to the flowers"}, {"hold": "w", "ms": 2000}, {"wait": 300}, {"cut": 1},
+    {"stand": [9.5, 0, 1.6], "look": [9.5, 0.2, 4.5]}, {"wait": 1500}, {"shot": "a heavy core"},
+    {"stand": [9.5, 0.5, 4.5], "look": [9.5, 1.6, 9.5]}, {"wait": 1500}, {"expect": "entity @a[x=9.5,y=-59.5,z=4.5,distance=..0.1]"},
+    {"stand": [9.5, 0, 1.6], "look": [9.5, 0.2, 4.5]}, {"wait": 900},
+    {"command": "summon item 9.5 -59.2 4.5 {Item:{id:\"minecraft:diamond\",count:1},PickupDelay:32767}"},
+    {"command": "summon item 9.3 -59.8 4.1 {Item:{id:\"minecraft:emerald\",count:1},PickupDelay:32767}"},
+    {"wait": 3500}, {"shot": "items on and beside a heavy core"},
+    {"record": "a heavy core is dug"}, {"press": "left"}, {"wait": 3000}, {"shot": "a heavy core that is dug"}, {"release": "left"}, {"wait": 300}, {"cut": 1},
+    {"stand": [9.5, 0, -7.5], "look": [9.5, 0.2, 4.5]}, {"wait": 1500}, {"shot": "a heavy core from twelve blocks"},
+    {"stand": [11.5, 0, 1.6], "look": [11.5, 0.2, 4.5]}, {"wait": 1200}, {"shot": "a real skull"},
+    {"stand": [17.5, 0, -2.5], "look": [17.5, 0.3, 6.5]}, {"wait": 1500}, {"shot": "a field of golden dandelions"},
+    {"record": "walking into the field"}, {"hold": "w", "ms": 2500}, {"wait": 300}, {"cut": 1}, {"shot": "in the field"}
+  ]
+}
