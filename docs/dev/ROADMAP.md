@@ -107,7 +107,11 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
 packets. What is left:
 
 - **A spear's charge on foot does nothing on 1.8**, because the game walks slowly while it blocks with the sword it is shown. On
-  a mount it should work, which was not played. Up to 1.21.10 a shield in the off hand goes up with every use of a spear, and slows the player too. *Read in the jars.*
+  a mount it should work, which was not played. *Read in the jars.*
+- **Nobody can charge on foot with a shield in the other hand** from 1.9 to 1.21.4. That game finds nothing to do with what it is shown for a spear, goes on to the other hand, raises the shield and walks at a fifth of its speed. *Seen* in Mojang's 1.21.1: 3 blocks in 0.7 seconds and not 8, and the golem was never hit.
+  From 1.21.5 to 1.21.10 a stack says itself whether it blocks. So there the shield does nothing as long as the spear is in the hand (`IDLE` in `engine/steps/s777_778/items.calx`), and it blocks again with the next slot. *Seen* in Mojang's 1.21.8, `spear-beside-a-shield.json`. The hand draws a stack that says something else anew, so the shield dips for a moment then (`ItemInHandRenderer`, *read in the 1.21.8 jar*).
+  Up to 1.21.4 a shield blocks because it is one, so it has to go as another item. Next: 1.21.4, where any item can have the model of the shield with its banner. Before that only the pack can draw it, without the patterns.
+  Food, a bow and whatever else can be used is still used from the other hand beside a spear up to 1.21.10. *Read in the jars*, not played.
 - **The arm of who charges with a spear on foot hangs down** in their own game up to 1.21.10 ([how it looks](LEGACY_TEXTURES.md)), and letting go is noticed some 0.3 seconds late. That game isn't told that they use it, since it slows who walks and uses something to a fifth of their speed.
   A server that makes them five times as fast doesn't help: their game is back to normal when the button is up and hears of its speed later, so they shoot 6 to 9 blocks ahead at 100 ms (*tried in Mojang's own games*, `slowed-by-what-is-held-up.json`, run 52429815566).
   On a mount the spear goes up as in the newest game. Only the charge on foot leaves the count ([what isn't counted](../COMPATIBILITY.md#what-isnt-counted)).
