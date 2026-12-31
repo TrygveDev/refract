@@ -398,7 +398,7 @@ out. All *read in the client's files* unless it says otherwise.
 - **What the pack's sounds don't reach**: what a player digs and steps on, and from 1.9 on what they place, which a game plays by itself.
   *Read in code*, with [the ways around it that don't work](LEGACY_TEXTURES.md#the-newer-sounds). What could help is a stand-in that sounds alike for more blocks. Start: `tools/textures/match.js`.
 - **Wax that comes off copper sounds like scraping** up to 1.16.5, unless the copper is oxidized: the server doesn't say which it was, only what the block is afterwards. Calcite's event `player_interact_block` comes before the
-  change and could tell, but it would call the plugin for every click of every player. *Read in code.* Start: `rubs` in `engine/own_hands.calx`.
+  change and could tell, but it would call the plugin for every click of every player. Since plugin API 1.43 a plugin can say which entities an event is for (`event_subscribe_filtered`), but not for this one, and not which item or block. *Read in code.* Start: `rubs` in `engine/own_hands.calx`.
 - **A few mobs are still silent where today's game makes the sound itself**: a bee's hum up to 1.14.4, the wind on the back of a happy ghast, an illusioner's mirror images. *Read in code.* Start: `engine/voices.calx`.
 - **What a player reads and sees, played but not mended.** *Seen in Mojang's own games* on 24 December 2026, with the `read-*` and `see-*` scenes in `tests/harness/scenes`:
   - Honey looks like a bottle of water on 1.9 to 1.10.2, in the player's own hand, and everywhere without the pack. *Seen* on 1.9.4 and 1.10.2 (runs 52259143587 and 52259147057). A stack there only has a color by an effect, and with one it shines purple, which turns honey pink (run 52255794195).
@@ -407,6 +407,9 @@ out. All *read in the client's files* unless it says otherwise.
   - Up to 1.20.4 a stack without a tooltip leaves a small empty box. *Those games always draw the name.*
 
 ### Joining and tags
+
+- **Older players stay behind when a Calcite network sends its players on**, and are out when the server crashes, where those on 26.4.1 are kept ([why](CALCITE_LIMITS.md#what-the-host-controls)). Networks come with Calcite 1.2. Both take work in Calcite: the process that holds the connections has to be told what to
+  write to each version, or leave that to the server. From 1.20.2 on a game can go back to configuration in play. An older one would have to be shown a new world, as it is now when it changes dimension. *Read in code and docs.* Start: `Translated` in Calcite's `src/server/proxy.calx`.
 
 - **Real accounts.** Mojang's own client has joined and stayed on all 52 versions, but offline. In online mode only four releases
   were tried by hand ([real-client checks](TESTING.md#real-client-checks)), the rest are bots. 1.21.2 was never started: it shares its
