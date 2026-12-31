@@ -21,6 +21,7 @@ To choose a public Calcite yourself: `gh workflow run nightly.yml -f calcite=nig
 **Started by hand it takes about twelve machines at a time**, so that others get some too, and the jobs of `ci` when the rest is done. It checks the same as at night, in about 40 minutes by the times of its jobs.
 
 - Mojang's own game on all 52 versions, including [five on one server](REAL_CLIENTS.md#several-at-once).
+- [An update](REAL_CLIENTS.md#through-an-update) from the newest release to `main` with a player there who stays, in five of the games, and in two with a pack of the server's own.
 - [Every server value](TESTING.md#what-the-games-themselves-read) through the code of 51 older games and [online login](TESTING.md#online-login).
 - A [full bot session](TESTING.md#direct-plugin-sessions) on each version, plus one version of each kind on the latest stable Calcite (`stable`).
 - Two [evenings with many players](TESTING.md#an-evening-with-many-players) that fail if server memory keeps growing.
