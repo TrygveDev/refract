@@ -90,7 +90,7 @@ See [Building Refract](BUILDING.md) for the builds.
   1.19.2 sign is made another way than 26.4.1 checks, so [step 760_761](../../engine/steps/s760_761/chat.calx) drops it. Those players get in
   and play, but nobody hears them. Nobody can sign for them, and Refract doesn't go around the owner's setting: the
   log says once what to set (`plugin/unsigned.calx`). With `unsigned-chat-for-older-versions=true` in `calcite.properties` Calcite takes theirs unsigned
-  and still wants everyone else's signed ([Calcite #NNNN](https://github.com/ellipog/calcite/pull/NNNN)). It then tells their connection that
+  and still wants everyone else's signed ([Calcite #2710](https://github.com/ellipog/calcite/pull/2710)). It then tells their connection that
   chat isn't enforced, so the log says nothing and Refract has nothing to do for it. Chat of 1.19.3 through 1.21.11 keeps its signature through every step.
   `check-online.mjs --secure-chat` tests both, and `--any-chat` the same with `enforce-secure-profile=false`: Calcite still takes the chat sessions of newer players then
   and passes their signatures on. `--older-unsigned` tests the new setting. Servers with `online-mode=false` aren't affected. One behind Velocity that kept `online-mode=true` is: Calcite
