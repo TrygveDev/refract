@@ -172,10 +172,13 @@ async function machines (ctx) {
     'taken far away': async () => { await server.order(`tp ${ctx.username} 8.5 -60 -14.5 0 0`); await ctx.until(() => !client.screen, 2000); await back() },
     'a second window': () => {},
     'to the nether and back': async () => {
+      // There is nothing to stand on up there.
+      await server.order(`effect give ${ctx.username} minecraft:slow_falling 20 0 true`)
       await server.order(`execute in minecraft:the_nether run tp ${ctx.username} 8.5 200 8.5`)
       await ctx.idle(1500)
       await server.order(`execute in minecraft:overworld run tp ${ctx.username} 8.5 -60 8.5 0 0`)
       await ctx.idle(1500)
+      await server.order(`effect clear ${ctx.username} minecraft:slow_falling`)
     },
     death: async () => {
       await server.order(`kill ${ctx.username}`)
