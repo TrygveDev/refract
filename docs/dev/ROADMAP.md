@@ -267,6 +267,11 @@ packets. What is left:
 - A hole dug from more than 5.5 blocks away stays open on the client up to 1.18.2, because the plugin tells of no block that far away: it
   could be one Calcite hides from the player. *Read in code.*
 
+- **One click can use two things when the line loses half of it**, on every version older than the block that took the click. A snowball goes in a decorated pot up to 1.19.4, and another is thrown. An older game sends both halves in the same tick,
+  and Calcite takes the second for a click of its own when it comes more than a tick later: now and then from 90 ms late on, nearly always from 120 ms. *Measured* with bots on 1.8.9, 1.12.2 and 1.16.5 (run 52982362068).
+  [Calcite #2698](https://github.com/ellipog/calcite/pull/2698) mends it for up to half a second. It isn't merged yet, so every Calcite there is has it for now, 1.0 and the branch for 1.1 too. Nothing to do in Refract, but for the stage `late-click`, which
+  can be played each time from then on.
+
 ### Movement
 
 - **Small blocks an older game has less of, in another pose.** Players who crouch, swim or glide are taken to stand
@@ -437,6 +442,9 @@ out. All *read in the client's files* unless it says otherwise.
   No single step does it: it takes 77,000 loop turns on 1.21.8 and more with every step down, up to 409,000 on 1.12.2 (*counted*). Start: `slowest.js --all 1.8.9`.
 - **A step's storage is moved for every packet one of its handlers gets**, and back after it. *Measured*: where it stays, a call takes 2 to 4 % less (run 51664751135, 20 and 50 players, branch `try/stores-stay`). It takes `unsafe` in our
   code, or a way in Calx to swap a field with a value, which [Calx #366](https://github.com/ellipog/calx/pull/366) adds. Once a Calx we build with has it: `Live.run` in `engine/step.calx`.
+- **A fault in a translation costs that player the connection**, and it stays that way: they can join again within seconds, and we know of no such fault in ordinary play. Dropping only the packet (`std.panic.isolate` in Calx) would cost each call 0.5 to 2 % (*an estimate*) and is only right
+  for code that changes nothing outside itself, as a copy of the memory before each packet costs far more. Sending them through a loading screen instead costs nothing per packet, but Calcite would have to start that one connection again as at a hot restart, at most once a minute, and we would have to keep their login for it.
+  With [Calcite #2700](https://github.com/ellipog/calcite/pull/2700) five such faults in a minute no longer turn Refract off for everybody, unless the calls ran out of time. Once it is merged, say in [the plugin's README](../../plugin/README.md#keep-refract-running) from which Calcite on.
 - **Windows gains less from the profile** the plugin is compiled after, 8 to 18 % of a call against 14 to 28 on Linux ([numbers](TESTING.md#what-a-profile-gives)). It isn't for want of one of its own: with that it gained 1 to 2 % more, within the noise.
   What else it is wasn't looked at.
 - **A chunk is translated once for each player**, also for two of the same version who stand beside each other, and it stays that way. *Measured* on 28 December 2026 with 20, 50 and 100 players of seven versions
