@@ -194,7 +194,7 @@
   {"up_to": "1.8.9", "what": "you cannot climb cave vines", "how": "measured"},
   {"up_to": "1.8.9", "what": "nearby campfires, glow berries and glow lichen go dark about once a minute for up to five seconds", "how": "measured"},
   {"up_to": "1.8.9", "what": "with the pack, nearby lanterns look like iron lanterns with a chain and a torch flame on top. Farther away they look like torches", "how": "measured"},
-  {"up_to": "1.8.9", "what": "with the pack, campfire flames stay still and produce no smoke, and campfires and candles do not crackle", "how": "measured"},
+  {"up_to": "1.8.9", "what": "with the pack, campfire flames stay still", "how": "measured"},
   {"up_to": "1.8.9", "what": "with the pack, wearing one of 141 older blocks on your head makes a flat image appear beside you in third person", "how": "measured"},
   {"up_to": "1.8.9", "what": "there is no off hand", "how": "its own game"},
   {"up_to": "1.8.9", "what": "you cannot see players aim tridents", "how": "read in code"},
