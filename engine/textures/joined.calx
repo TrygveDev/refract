@@ -38,6 +38,8 @@ pub struct Joined {
     pub of: String = ""
     /// Whether it has the newer sounds too (`textures.sounds`).
     pub sounds: bool = false
+    /// Whether it is the larger one, with the largest music discs as well.
+    pub larger: bool = false
 }
 
 /// Short for the pack at an address, in letters and digits: its FNV-1a in 64 bits. A pack on a port of the game's has as many

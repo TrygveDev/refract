@@ -1634,7 +1634,7 @@ they lack, which recordings those need, and under which SHA-1 Mojang hands each 
 
 **Which ones.** First the 5 MB that are worth most. What a recording is worth is how often its sound is heard (`tools/textures/sounds.txt`: steps, digging and a mob's own
 noise first), and a second recording of the same sound is worth less than the first. Then one recording for every other sound that a server or Refract can play, unless it is larger than 100 KB, as only discs are. Every other sound comes along too that takes no more than 256 KB, or no more than that for each of those that share it. Those are what a newer game plays by itself, such as the hum of a trial
-spawner, so on an older one a player hears them from a plugin or a command only. And if there are less than 8 MB by then, one for each sound that is left, the smallest first, discs and what a game plays by itself too, until there are 8 MB. So a game from 1.21.6 on has them all, and an older one from 1.19.3 on lacks two to seven discs, which 1.20.3 to 1.21.5 get [in a pack of their own](#the-largest-discs). Up to 1.20.2 one disc comes along whatever else does, [Lava Chicken](#one-disc-for-every-version), 1.4 MB. What a game has itself is named in the list and not brought. Nothing else of
+spawner, so on an older one a player hears them from a plugin or a command only. And if there are less than 8 MB by then, one for each sound that is left, the smallest first, discs and what a game plays by itself too, until there are 8 MB. So a game from 1.21.6 on has them all, and an older one from 1.19.3 on lacks two to ten discs. 1.20.3 to 1.21.5 get those [in a pack of their own](#the-largest-discs), and an older one [in a larger pack once its player has met one](#up-to-1202-a-larger-pack-from-the-next-visit-on). Up to 1.20.2 one disc comes along whatever else does, [Lava Chicken](#one-disc-for-every-version), 1.4 MB. What a game has itself is named in the list and not brought. Nothing else of
 `sounds.json` is changed: the pack has a namespace of its own, `refract`, so it stands in the way of no game's sound and no other pack's.
 
 How much that should be was weighed on 24 December 2026, without the 8 MB, which came on the 28th, and without the small sounds a game plays by itself, which came on the 29th and are 0.2 MB on 1.19 to 1.19.2, 0.9 to 1.6 on 1.16 to 1.18.2, 2.1 on 1.13 to 1.15.2 and 2.5 to 2.7 on 1.9 to 1.12.2, and on the 31st 2.2 on 1.8. They change nothing up to 1.18.2, where there is more already. The time is that of the sounds alone on a line of 10 Mbit/s, which a player waits for once:
@@ -1661,7 +1661,7 @@ file, then the list of sounds, then the zip's own list. Calcite gives all calls 
 says which answers are still to come, and one that stays away is asked for again. A recording over 256 KB, as every disc is, comes in parts of so many bytes, one after the other and after all the others, because one answer
 of a megabyte would take the time of a whole tick. The table has the SHA-1 of each part and the CRC-32 of the whole, which the zip wants in front of it. On GitHub's machines a pack is there 4 (26.1.2) to 30 seconds (1.9.4) after the player (run 51581309596). With 8 at a time it was three, but then a slow server could lose more than three calls in a minute. It stays in `textures/sounds`, and the next start only checks and serves it.
 
-**After an update** of Refract with other sounds or textures, the server makes the packs anew as it starts, one after the other, for each version that had one. So players hear newer sounds at their first visit
+**After an update** of Refract with other sounds or textures, the server makes the packs of the versions they are for anew as it starts, one after the other, for each that had one. The first update from 0.5.0 makes all of them, as their files have other names since. So players hear newer sounds at their first visit
 after it too. The old file's name says which version it was for, and it stays until the new one is served, so a server that is stopped in between goes on with it at the next start. A version somebody joins with in the meantime goes first.
 
 **Only the very first players of a version go without them**, for that one visit. A pack could be sent to them as soon as it is there, but a game loads all its resources again for that, behind its loading screen: three seconds and more
@@ -1728,8 +1728,69 @@ has lost its files gets them again the same way (`largest-discs-lost.json`, all 
 1.20.4 and 1.21.4 on a server with a pack of its own (run 52377032001), and on 1.20.4 and 1.21.5 for a player who says no (run 52374075514). Bots have done
 the same on all six, on a server without a network at its first start too (run 52377009990).
 
-**Up to 1.20.2 there is no good way.** Such a game holds one pack, and the next one takes its place. It loads each as soon as it is there, and shows a screen over the whole game while it fetches. So the discs would have to be in the one pack, and everybody would wait for them on the way in:
-9.8 MB more on 1.20 to 1.20.2 and 11.8 MB on 1.19.4, which is 8 to 9 seconds with 10 Mbit/s, for five or six discs. They stay as they were.
+#### Up to 1.20.2: a larger pack from the next visit on
+
+Such a game holds one pack, and the next one takes its place. It loads each as soon as it is there, and shows a screen over the whole game while it fetches. So the discs have to be in the one pack, and if everybody had that, everybody would wait for 10 to 17 MB more on the way in, for five
+to ten discs that most players never hear. So only those get it who have met one of them.
+The music of cherry groves goes the same way on 1.19 to 1.19.4 (`ALONG` in `tools/textures/sounds.js`). It is all those games lack besides, and 2.1 MB. Nobody meets it by walking into a grove: an older game plays its own music there and doesn't ask the server, so only a plugin or a command plays it. What older games lack besides is 10 to 22 MB, so it stays out.
+
+| | What happens |
+|---|---|
+| Nobody has met one | The pack everybody gets is the same as before, and no larger one is made |
+| A player hears one of these discs for the first time, out of a jukebox, from a plugin or from a command | It is the closest old disc. The server writes down who it was and makes the larger pack for that version, with all that is in the usual one and all of these discs, unless it is there |
+| Their next visit | They are offered the larger pack in place of the usual one. Their game fetches it once, on the way in, and keeps it |
+| The download fails twice | They have the usual pack in that same visit, and from then on. Nothing is fetched again at the visits after that |
+| They say no, or their game ends before the pack is there | The usual pack is offered at the next visit, and from then on |
+
+**Who says no** has no pack in that visit, as after a no to the usual one. A game that was told no answers every other offer of that visit by itself, with no question: *seen* in Mojang's own 1.12.2 and 1.20.1, which said no to the usual pack in the same second and loaded nothing (`larger-pack-refused.json` with
+an offer more). Few are asked at all. A game keeps the yes to the usual pack with the server in its list, and asks only who joins by an address they type in. The question is the same as for the usual pack.
+
+**Who has met one** (`engine/textures/met.calx`, `plugin/larger.calx`) stands in `plugins/refract/discs/met`, in 256 files by the last byte of the player's UUID. A player takes 25 bytes: the UUID, whether the larger pack was offered or their game has it, and which discs that was about.
+Each file has room for 40, so there are some 10,000 in all and 256 KB at most, and one more takes the place of who was written down first. A connection reads one file as it begins. One of more than 1,000 bytes isn't Refract's any more: it isn't read, and begins again. Only the plugin's global part writes.
+The pack is written down as offered before it is known how that ends, and as taken only once the game says so. So a game that goes down over it isn't given it again, and one that has lost its files and can't fetch them doesn't try at every visit. All versions share the mark, so who
+comes with another game is offered the larger pack of that one only if the last offer went well. It is offered again to everybody once these discs are others.
+If that can't be written, as on a full disk, a no would be forgotten and they would be asked at every visit. So then nobody is offered a larger pack until the server starts again (`without_larger` in `engine/textures/gathering.calx`), the log says so once, and what is written down already stays.
+
+**When the download breaks off** the game has the usual pack still, and takes it from its own files. From 1.17 on it has asked over the whole screen by then whether to go on without the pack (*Proceed* or *Disconnect*), which only another download takes away. Nobody asked the player about the larger
+one, so that question goes as soon as the usual pack is there, and once more a second later (`asks_no_more` in `engine/steps/s777_778/packs.calx`). Without that a player on 1.20.1 stood behind it, *seen* in Mojang's own game (run 52971657865).
+
+**It never takes anything from another pack** (`left_over` and `begin` in `engine/textures/gathering.calx`). When another one is asked for while it is made, it stops at once and begins again behind that one, and after a start those from last time go up behind all others. Calcite hands out 1 GB for one plugin, and Refract makes 64 packs at most. What every other pack may still need is kept free, whether it is there yet or not: the usual one of each version, the discs from 1.20.3 on, and each version's
+with the packs of the server and of plugins in them, each address and file for itself. A larger one is made only with what is left then, and goes again when a pack comes that wants the place, or before one is joined with the textures. So a server without a pack of its own has room for the larger ones of about 13 of the 18 groups of versions. With an own pack of 5 MB it is five, and with one of more than
+about 9 MB none. Up to 1.14.4 the game takes 50 MB, which comes to the same. Who finds no room keeps the usual pack, *seen* on 1.12.2 and 1.20.1 beside a server's pack of 12 MB (`larger-pack-no-room.json`). A server's own pack is in the larger one too, as in [the usual one](#one-pack-out-of-the-servers-and-ours).
+
+**Never in the middle of play.** The larger pack is offered on the way in only, as a game up to 1.13.2 would [take the one it has off](#one-pack-out-of-the-servers-and-ours) while its player walks. That goes for a plugin that sends its own pack in play too: that player gets the usual one with it. After a restart in place a player keeps what
+their game has. When the server's own pack changes, or an update changes a version's sounds, the first visit after that can be with a stand-in once more, until the larger pack is made anew.
+
+**What the server's owner pays.** Nothing until somebody has met one of these discs. Then, once for each version whose players have, the server fetches 19 to 34 MB of recordings from Mojang and makes a pack of 22 to 42 MB, one at a time and in steps between those of the others. It takes about a minute. The pack is on the disk, and once more while
+the server runs, as Calcite serves a copy of its own. It takes no memory.
+
+**What it costs**, *measured* in Mojang's own games on GitHub's machines, in turns with `main` (90c579bb4 and 7357f400b) on the same one, with 20 ms each way. On 1.8.9 both packs have grown by 2.2 MB since, with the small sounds. The player comes, meets a disc and joins again three times. The time is from the yes until all is loaded: at the first of those three with
+`main` / now, and at the two after it.
+
+| | The pack, usual / larger | Back the first time, 20 Mbit/s | 100 Mbit/s | After that, 20 Mbit/s | 100 Mbit/s |
+|---|---:|---:|---:|---:|---:|
+| 1.8.9 | 15.6 / 32.8 MB | 2.5 / 14.6 s | 2.6 / 7.9 s | 2.5 / 2.6 s | 2.6 / 2.7 s |
+| 1.12.2 | 23.5 / 40.7 MB | 3.1 / 18.5 s | 3.3 / 10.4 s | 3.1 / 3.2 s | 3.3 / 3.4 s |
+| 1.14.4 | 18.6 / 35.9 MB | 8.8 / 22.3 s | 8.3 / 14.2 s | 9.0 / 9.2 s | 8.4 / 8.5 s |
+| 1.16.5 | 17.1 / 32.9 MB | 5.9 / 17.8 s | 9.2 / 14.8 s | 5.8 / 6.0 s | 9.4 / 9.9 s |
+| 1.19.2 | 12.7 / 26.6 MB | 13.8 / 23.2 s | 9.1 / 13.4 s | 13.9 / 13.7 s | 9.0 / 8.9 s |
+| 1.19.4 | 12.7 / 26.6 MB | 4.0 / 13.8 s | not measured | 3.8 / 3.8 s | not measured |
+| 1.20.1 | 12.3 / 22.2 MB | 3.4 / 11.3 s | 4.0 / 7.6 s | 3.4 / 3.4 s | 4.0 / 4.0 s |
+
+The first visit takes as long as before, within a second, and so does the way into the world. A game doesn't load a recording before it plays it, so the larger pack takes no longer to load once it is there. After the three visits the game holds 4 to 40 MB more on 1.8.9 and 1.12.2,
+of 1.2 and 1.6 GB, and on the newer ones less or more by turns. The server holds 21 MB with both. No more than about 6 MB a second came through at 100 Mbit/s, with `main` too, so a faster line saves nothing more (runs 52993580151, 53007374653 and 53007371169).
+
+**The longest call of Refract** on the way in was one for the game's own messages (`net`) every time: up to 4.9 ms on 1.16.5, 4.6 ms on 1.20.1, 4.2 ms on 1.19.2 and 3.5 ms on the others. With `main` it was 5.0, 4.4 and 4.5 ms, and 4.3 on the others. While the larger pack is made, during play, a step of that work (`async`) took up to 1.9 ms,
+and a line of chat came from 28 ms earlier to 18 ms later than with `main`, 2 ms later in the middle. Beside each time stands the name of the handler, as Calcite's own profile has it.
+
+**With a slow line** nobody is thrown out: at 10 Mbit/s the larger pack takes 27.5 s on 1.8.9 and 35.5 s on 1.12.2, and both stay on the server (run 52983816832). The [30 seconds](#2-other-packs-refusals-and-failures) such a game may say nothing for are those in which it loads the pack, three or four here, and not the download.
+
+**Seen** in Mojang's own games:
+
+- The old disc at the first visit and the real ones from the next on (`larger-pack.json`), on 1.8.9, 1.12.2, 1.14.4, 1.16.5, 1.19.3, 1.19.4 and 1.20.1, and beside a server's own pack on 1.12.2 and 1.20.1.
+- A download that breaks off twice (`larger-pack-lost.json`) leaves the player with the usual pack and a clear screen in the same visit, on 1.8.9, 1.12.2, 1.14.4, 1.16.5, 1.17.1, 1.19.3, 1.20.1 and 1.20.2.
+- After a no (`larger-pack-refused.json`) the usual pack is there from the next visit on, on 1.8.9, 1.12.2 and 1.20.1. The larger one isn't offered again after either.
+- Who had the larger pack, lost its files and can't fetch it again has the usual one in that same visit (`larger-pack-gone.json`), and beside a server's pack that leaves no room everybody keeps the usual one (`larger-pack-no-room.json`), both on 1.12.2 and 1.20.1.
 
 ### One disc for every version
 

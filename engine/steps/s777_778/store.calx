@@ -122,6 +122,12 @@ impl Store {
         return if (if disc { self.discs } else { self.sounding }) { ours } else { song }
     }
 
+    /// Whether the client would play the server's song `song` as it is with a larger pack than it has.
+    pub fn lacks_song(self, song: i32) -> bool {
+        let (_, disc) = self.recorded.get(song) else return false
+        return disc and self.sounding and not self.discs
+    }
+
     /// The client is in a world of dimension type `dimension`, with no chunks yet.
     pub fn enter(mut self, dimension: i32) {
         self.dimension = dimension
