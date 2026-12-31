@@ -6,7 +6,6 @@ import net from 'node:net'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { inflateRawSync } from 'node:zlib'
-import { keepOut } from '../keep-out.mjs'
 import { SHARED, writeWhole } from './places.js'
 
 /** The newest version Refract translates from. */
@@ -44,7 +43,6 @@ export async function get (url, wanted) {
 
 /** The path of `file`, which is fetched from `url` unless it is there already. */
 export async function fetched (file, url, wanted) {
-  keepOut(path.dirname(file))
   if (!fs.existsSync(file) || sha1(fs.readFileSync(file)) !== wanted) writeWhole(file, await get(url, wanted))
   return file
 }
@@ -53,7 +51,6 @@ let versions
 /** What Mojang says of `version`: where its files are, and their SHA-1s. */
 export async function about (version) {
   const kept = path.join(SHARED, 'versions', `${version}.json`)
-  keepOut(path.dirname(kept))
   if (fs.existsSync(kept)) return JSON.parse(fs.readFileSync(kept, 'utf8'))
   versions ??= get(MANIFEST).then(m => JSON.parse(m).versions)
   const entry = (await versions).find(v => v.id === version)
