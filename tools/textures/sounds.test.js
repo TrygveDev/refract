@@ -73,8 +73,8 @@ test('no client has more to download than was said, and nobody takes the recordi
     assert.ok(bytes < 17e6 && sounds.length > 20, `${protocols}: ${bytes}`)
     // A game that holds one pack has this song in it, whatever the others are.
     if (protocols[0] < 765) assert.ok(sounds.includes('music_disc.lava_chicken'), `${protocols}`)
-    // What a game fetches while its player goes on playing, and nothing but discs.
-    if (discs) assert.ok(protocols[0] >= 765 && discs.bytes < 12e6 && discs.sounds.every(s => s.startsWith('music_disc.') && !sounds.includes(s)), `${protocols}: ${discs.bytes}`)
+    // What a game fetches while its player goes on playing, or up to 1.20.2 in a larger pack before its player is in, and nothing but discs.
+    if (discs) assert.ok(discs.bytes < (protocols[0] < 765 ? 18e6 : 12e6) && discs.sounds.every(s => s.startsWith('music_disc.') && !sounds.includes(s)), `${protocols}: ${discs.bytes}`)
   }
   assert.equal(fs.readFileSync(new URL('../../engine/gen/sounds.bin', import.meta.url)).indexOf('OggS'), -1)
 })
