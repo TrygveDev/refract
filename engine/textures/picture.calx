@@ -337,7 +337,8 @@ fn listed_sheet(width: usize, height: usize, parts: List<(List<u8>, List<Piece>)
             dots.push(0)
             for x in 0usize..p.width { dots.push(try colors.number(pixel(p, x, y))) }
         }
-        if colors.clear.len() > 16 or width % 2 == 1 { fail "a picture of {width} by {height} is too large" }
+        if colors.clear.len() > 16 { return try colorful_sheet(width, height, parts) }
+        if width % 2 == 1 { fail "a picture of {width} by {height} is too large" }
         let line = p.width / 2 + 1
         let two = halved(dots, p.width + 1)
         for piece in pieces {
@@ -356,6 +357,25 @@ fn listed_sheet(width: usize, height: usize, parts: List<(List<u8>, List<Piece>)
     var all = List<u8>()
     for row in rows { all.extend(row) }
     return try colors.picture(width, height, 4, all, [255, 255, 255, 0])
+}
+
+// The same with up to 256 colors. A dot is a byte here, so it has to be half as large.
+fn colorful_sheet(width: usize, height: usize, parts: List<(List<u8>, List<Piece>)>) -> List<u8> ! String {
+    if (width + 1) * height > BLOCK { fail "a picture of {width} by {height} is too large" }
+    var colors = Colors {}
+    var rows = List<u8>()
+    for _ in 0usize..(width + 1) * height { rows.push(0) }
+    for (png, pieces) in parts {
+        let p = try decode(png, MOST_PIXELS)
+        for piece in pieces {
+            try piece.fits(p, width, height)
+            for y in 0usize..piece.height {
+                let to = (piece.top + y) * (width + 1) + 1 + piece.left
+                for x in 0usize..piece.width { rows[to + x] = try colors.number(pixel(p, piece.x + x, piece.y + y)) }
+            }
+        }
+    }
+    return try colors.picture(width, height, 8, rows, [255, 255, 255, 0])
 }
 
 /// `png` with every dot `times` as wide and high, `mark` in its corner, and pieces of others on it as they are, whatever is there. It gets a list of its colors.
@@ -561,13 +581,16 @@ fn a_picture_that_moves_fits() ! String {
     // Two dots are a byte.
     if let ok(_) = sheet(64, 512, [(one.copy(), [Piece { x: 1, y: 0, width: 2, height: 16, left: 0, top: 0 }])]) { panic("a piece can't begin in a byte") }
     if let ok(_) = sheet(64, 512, [(one.copy(), [Piece { x: 0, y: 0, width: 16, height: 16, left: 50, top: 0 }])]) { panic("it is over the edge") }
-    // One of many colors doesn't.
+    // One of many colors has a byte for each.
     var rows = List<u8>()
     for _ in 0usize..16 {
         rows.push(0)
         for x in 0usize..16 { rows.extend([u8.wrap(x * 10), 0, 0, 255]) }
     }
-    if let ok(_) = sheet(64, 512, [(try encode(16, 16, rows), moving(32))]) { panic("so many colors have no room") }
+    let many = try encode(16, 16, rows)
+    let its = try decode(try sheet(64, 512, [(many.copy(), moving(32))]))
+    assert(pixel(its, 0, 0) == (0, 0, 0, 255) and pixel(its, 9, 5) == (90, 0, 0, 255) and pixel(its, 7, 32 + 4) == (90, 0, 0, 255) and pixel(its, 16, 0).3 == 0)
+    if let ok(_) = sheet(128, 1024, [(many, moving(32))]) { panic("a byte for each dot has no room") }
 }
 
 @test

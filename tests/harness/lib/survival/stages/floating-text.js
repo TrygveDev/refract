@@ -128,6 +128,26 @@ export default {
       }
       if (!await ctx.until(right, 1500)) ctx.problem(`${what}: the client shows ${JSON.stringify(piled())} over the cow, and should show ${JSON.stringify(lines)}`, ctx.packets(/entity|passengers/))
     }
+    /** One that doesn't turn with the player is what a mark on a map says, in a frame nobody sees (engine/steps/s761_762/frames.calx). */
+    const hangs = async () => {
+      const start = Date.now()
+      const frames = () => Object.values(client.bot.entities).filter(e => /item_?frame$/i.test(e.name) && e.metadata?.[0] & 0x20)
+      const said = () => (heard.since(start, /^map$/).at(-1)?.data.icons ?? []).map(icon => printed(JSON.stringify(icon.displayName ?? '')).text.trim())
+      const sees = async (what, lines) => {
+        const right = () => frames().length === (lines.length ? 1 : 0) && (!lines.length || JSON.stringify(said()) === JSON.stringify(lines)) && !shown().some(l => l.text)
+        if (!await ctx.until(right, 1500)) ctx.problem(`${what}: the client has ${frames().length} frames nobody sees and a map that says ${JSON.stringify(said())}, and should have ${JSON.stringify(lines)}`, ctx.packets(/entity|map/))
+      }
+      await server.order(`summon text_display ${x} -57 ${Math.floor(z) + 0.98} {text:"Hangs\\nstill",Rotation:[180f,0f]}`)
+      await sees('a text that hangs still', ['Hangs', 'still'])
+      await server.order(`data merge entity ${mine} {text:"Closed"}`)
+      await sees('another text that hangs still', ['Closed'])
+      await server.order(`data merge entity ${mine} {billboard:"center"}`)
+      if (!await ctx.until(() => !frames().length && shown().filter(l => l.text).length === 1, 1500)) ctx.problem(`turned to the player: the client has ${frames().length} frames nobody sees and shows ${JSON.stringify(shown())}`, ctx.packets(/entity|map/))
+      await server.order(`data merge entity ${mine} {billboard:"fixed"}`)
+      await sees('hanging still again', ['Closed'])
+      await server.order(`kill ${mine}`)
+      await sees('removed from the wall', [])
+    }
     try {
       const start = Date.now()
       await server.order(`summon text_display ${x} ${y} ${z} {text:{text:"Shop\\n",color:"gold",extra:[{text:"Open all day",color:"white"}]},billboard:"center"}`)
@@ -190,6 +210,7 @@ export default {
       await expect('removed', [], null)
       const left = () => Object.values(client.bot.entities).filter(e => piles(client, heard, protocol).under(e.id) in LIFTS)
       if (!await ctx.until(() => left().length === 0, 1500)) ctx.problem(`removed: the client still has ${left().map(e => e.name).join(', ')}`, ctx.packets(/entity|passengers/))
+      if (fonts) await hangs()
     } finally {
       heard.stop()
       await server.ask('kill @e[type=!minecraft:player]')
