@@ -162,7 +162,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       starting = false
       await client.joinByMenu(() => within(30000, () => !covered())).catch(e => log(`it could not join by its menu: ${e.message}`))
     }
-    gate = await startGate({ port: port + 1, to, latencyMs, mbit, open, losePacks: pack?.answer === 'broken', breaks: pack?.breaks && breaker(pack.breaks, packFor(version).sha1) })
+    gate = await startGate({ hold: pack?.changes?.hold?.[version] ?? 0, port: port + 1, to, latencyMs, mbit, open, losePacks: pack?.answer === 'broken', breaks: pack?.breaks && breaker(pack.breaks, packFor(version).sha1) })
     // 1.8.7 to 1.8.9 crash on their first server pack if this folder is missing (docs/dev/LEGACY_TEXTURES.md).
     const game = path.join(work, `client-${kind}`, 'game')
     if (others !== null) crowd = new Crowd({ count: others, port: port + 4, to, protocol: toProtocol(version), line: { latencyMs, mbit, road: gate.road }, log })
@@ -181,7 +181,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const byHand = pack?.answer === 'by-hand' ? await putInByHand({ version, port, game }) : pack?.playersOwn ? putPlayersIn({ version, game }) : {}
     const start = (more) => {
       report.starts = (report.starts ?? 0) + 1
-      client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name, server: { host: '127.0.0.1', port: gate.port }, account: account?.client, keys: keys?.origin, options: { ...options, ...byHand }, sounds: Boolean(ears), ...(pack?.changes?.pictures && { memory: '5G', cores: pack.changes.cores }), ...more })
+      client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name, server: { host: '127.0.0.1', port: gate.port }, account: account?.client, keys: keys?.origin, options: { ...options, ...byHand }, sounds: Boolean(ears), ...(pack?.changes?.pictures && { memory: '5G', cores: pack.changes.cores, busy: pack.changes.busy?.[version] ?? 0 }), ...more })
     }
     // A game up to 1.19.4 that is told its server at start forgets the yes to a pack, and asks again when another comes in the world.
     // One that joins by its menu keeps it, as a player's does.

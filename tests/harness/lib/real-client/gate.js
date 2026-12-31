@@ -77,7 +77,7 @@ export function lineOf (text) {
   return { latencyMs: Number(m[1]), mbit: Number(m[2] ?? 0) }
 }
 
-export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = async () => {}, losePacks = false, breaks = null, packs = [], road = { free: 0 } }) {
+export async function startGate ({ hold = 0, port, to, latencyMs = 0, mbit = 0, open = async () => {}, losePacks = false, breaks = null, packs = [], road = { free: 0 } }) {
   const sockets = new Set()
   // Every game that knocked, and every pack it fetched, in order.
   const lines = []
@@ -123,6 +123,16 @@ export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = asy
     const clock = () => new Date().toISOString().slice(11, 23)
     client.on("data", () => { const now = Date.now(); if (now - last > 8000) console.log(`${clock()} quiet: the game said nothing for ${((now - last) / 1000).toFixed(1)} s`); last = now })
     server.on("close", () => console.log(`${clock()} quiet: the server hung up ${((Date.now() - last) / 1000).toFixed(1)} s after the game last said something`))
+    // After the game's word about a pack nothing goes to it for so long, and then all that waits at once.
+    let held
+    client.on("data", (b) => {
+      const text = b.toString("latin1")
+      if (!hold || text.startsWith("GET ") || !/[0-9a-f]{40}/.test(text)) return
+      console.log(`${clock()} quiet: the gate holds what comes for the game for ${hold} ms`)
+      server.pause()
+      clearTimeout(held)
+      held = setTimeout(() => server.resume(), hold)
+    })
     carry(client, server, latencyMs)
     const left = broken ? breakOff(server, client) : mbit ? trickle(server, client, latencyMs, mbit, road) : carry(server, client, latencyMs)
     // A game that reads slowly hasn't had everything yet when the server hangs up.

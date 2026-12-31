@@ -3,6 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { startProcess } from '../proc.js'
+import { spawn } from 'node:child_process'
 import { logSounds } from './heard.js'
 import { offlineUuid, startLine } from './mojang.js'
 
@@ -72,7 +73,7 @@ export function serverList (name, address) {
  * Returns a handle with its log lines and the player's hands. With `sounds` its log says what it plays (heard.js).
  * With `byMenu` it isn't told of the server, and joins once it has loaded and `joinByMenu` is called.
  */
-export function startClient (installed, { display, dir, logFile, name, server, account, keys, options = {}, memory = '2G', cores, sounds = false, byMenu = false }) {
+export function startClient (installed, { display, dir, logFile, name, server, account, keys, options = {}, memory = '2G', cores, busy = 0, sounds = false, byMenu = false }) {
   // 1.17, told to join at start, draws the connect screen before it has the shaders for it and
   // crashes, on Mojang's server too. It joins through its menu, as a player does.
   byMenu ||= installed.values.version_name === '1.17'
@@ -130,6 +131,19 @@ export function startClient (installed, { display, dir, logFile, name, server, a
       SDL_VIDEO_FORCE_EGL: '1'
     }
   })
+
+  // Others that want the same processors while the game loads the pack, as on a slow computer.
+  if (busy) {
+    const others = []
+    const end = () => { clearInterval(watch); for (const o of others) o.kill('SIGKILL') }
+    const watch = setInterval(() => {
+      if (others.length || !proc.lines.some(l => /Reloading ResourceManager: Default, /.test(l))) return
+      for (let i = 0; i < busy; i++) others.push(spawn('taskset', ['-c', `0-${cores - 1}`, 'sh', '-c', 'while :; do :; done'], { stdio: 'ignore' }))
+      console.log(`${new Date().toISOString().slice(11, 23)} quiet: ${busy} others on the game's processor`)
+    }, 50)
+    proc.child.once('exit', end)
+    process.once('exit', end)
+  }
 
   /** `last` is called with the button still down. */
   const press = async (button, ms, last) => {
