@@ -62,7 +62,7 @@
 /// `MAX_HOPS` hops, and a packet from the client that holds more than `CLIENT_WORK` is dropped.
 module pipeline
 
-import alike.{Alike, HEAD, form_of, marked}
+import alike.{Alike, HEAD, form_of, is_told_of, marked, stand_comes, stand_goes}
 import brushing.{Brush, Brushing, brushing}
 import captions.{Captions, LOOKS, Sight, captions}
 import checksums.{Checksums, Sent as Summed, checksums}
@@ -2192,11 +2192,23 @@ impl Translator {
         // It goes all the way at once.
         self.late_work = none
         var seen = Output.new()
+        let told = is_told_of(late.body)
+        if told { self.shows(late.node, "spawn_entity", stand_comes()) }
+        self.hops_left = MAX_HOPS
         self.deliver(late.node, Bound.Clientbound, late.id, marked(late.body), 0, mut seen)
+        if told { self.shows(late.node, "entity_destroy", stand_goes()) }
         self.late_work = left
         _ = self.rests(late.body.len() * (late.node + 1))
         let made = if seen.to_server.is_empty() and seen.problems.is_empty() { some(seen.to_client.map(|p| (p.id, seen.body(p)))) } else { none }
         self.alike.learn(kind, late.body, made)
+    }
+
+    // Has the steps below `node` see a packet that nobody gets.
+    fn shows(mut self, node: usize, name: str, body: own List<u8>) {
+        var nobody = Output.new()
+        let id = id_of(self.routes.value, node, table_index(State.Play, Bound.Clientbound), name)
+        self.hops_left = MAX_HOPS
+        self.deliver(node, Bound.Clientbound, id, body, 0, mut nobody)
     }
 
     // Whether the packet at `node` waits there for the next call: it can wait, and this call has done

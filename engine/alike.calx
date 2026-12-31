@@ -8,7 +8,7 @@ module alike
 
 import wire.{Reader, Writer}
 
-/// A place whose bytes are the packet's own. At most 255 bytes come before it, and none of these changes how long the packet is, but for `ids`.
+/// A place whose bytes are the packet's own. At most 255 bytes come before it, and none of these changes how long the packet is, but for `ids` and `any_stand`.
 pub type Place = (u8, u8)
 
 /// The five bytes of a VarInt with a negative number.
@@ -41,6 +41,11 @@ pub fn leaver(at: usize) -> Place { return (9, u8.wrap(at)) }
 
 /// The same as `number`, for an armor stand. The steps remember of an entity whether it is a display, so to them the two can't be one.
 pub fn stand(at: usize) -> Place { return (10, u8.wrap(at)) }
+
+/// The same for one with a number of the server's own, which may be shorter. It is the first place of its packet, and may be there once.
+pub fn any_stand(at: usize) -> Place { return (ANY_STAND, u8.wrap(at)) }
+
+const ANY_STAND: u8 = 12
 
 /// The same as `number`, for what is thrown and shows an item, which has that at another place of its data than those have theirs.
 pub fn thrown(at: usize) -> Place { return (11, u8.wrap(at)) }
@@ -77,6 +82,8 @@ pub const NUMBER: i32 = -540123457
 const LEAVER: i32 = -540123313
 const STAND: i32 = -540123169
 const THROWN: i32 = -540123025
+/// The type of an armor stand from 1.19 to 1.19.3 (registry reports).
+const ITS_TYPE: i32 = 2
 
 const WHERE: [f64; 3] = [20418.31726, 97.52819, -31207.64093]
 
@@ -86,7 +93,7 @@ fn mark(kind: u8) -> List<u8> {
     match kind {
         1 => w.varint(NUMBER),
         9 => w.varint(LEAVER),
-        10 => w.varint(STAND),
+        10 | 12 => w.varint(STAND),
         11 => w.varint(THROWN),
         2 => w.i64(0x6A91D3C75B2E48F7),
         3 => { for v in WHERE { w.f64(v) } },
@@ -110,6 +117,12 @@ fn length(kind: u8, at: usize, bytes: List<u8>) -> usize? {
             if at + 5 > bytes.len() or bytes[at + 4] & 0x80 != 0 { return none }
             for i in at..at + 4 { if bytes[i] & 0x80 == 0 { return none } }
             at + 5
+        },
+        12 => {
+            var end = at
+            while end < bytes.len() and bytes[end] & 0x80 != 0 { end += 1 }
+            if end >= at + 5 { return none }
+            end + 1
         },
         2 => at + 8,
         3 => at + 24,
@@ -197,19 +210,49 @@ impl Alike {
     }
 }
 
+/// Whether the steps have to be shown the armor stand that `entry` tells of before they are shown that (`stand_comes` and `stand_goes`). What the server has a number for they know from the packet that brought it, and the mark for such a number never came.
+pub fn is_told_of(entry: List<u8>) -> bool { return entry[0] == ANY_STAND }
+
+/// That stand as a `spawn_entity` of 1.19 to 1.19.3 brings it, which are the games below the step that has such packets (`steps.s761_762`), and `entity_destroy` takes it.
+pub fn stand_comes() -> List<u8> {
+    var w = Writer.new()
+    w.varint(STAND)
+    w.raw([0; 16])
+    w.varint(ITS_TYPE)
+    for _ in 0..3 { w.f64(0.0) }
+    // Its angles, no data and no speed.
+    w.raw([0; 10])
+    return w.into_bytes()
+}
+
+pub fn stand_goes() -> List<u8> {
+    var w = Writer.new()
+    w.varint(1)
+    w.varint(STAND)
+    return w.into_bytes()
+}
+
 /// The body of `entry` with marks in its places, for `Alike.learn`.
 pub fn marked(entry: List<u8>) -> List<u8> {
     var body = entry[HEAD..]
+    // How much farther back the places are than they were, behind a number that was shorter than the mark.
+    var by = 0usize
     for i in 0..MOST {
         let (what, at) = (entry[2 * i], usize(entry[2 * i + 1]))
         if what == 0 { continue }
         let long = length(what, HEAD + at, entry) else continue
         let sign = mark(what)
         if what == 5 {
+            body = body[..at + by]
+            body.extend(sign)
+        } else if what == 12 {
+            let rest = body[at + long..]
             body = body[..at]
             body.extend(sign)
+            body.extend(rest)
+            by = sign.len() - long
         } else {
-            for j in 0..long { body[at + j] = sign[j] }
+            for j in 0..long { body[at + by + j] = sign[j] }
         }
     }
     return body
@@ -411,4 +454,28 @@ fn a_list_of_ids_may_be_as_long_as_it_likes() {
     var a = Alike.new()
     a.learn(2, one, some([(70, asked)]))
     assert(filled(a, 2, one) == [(70, one[HEAD..])])
+}
+
+@test
+fn a_number_of_the_servers_own_may_be_shorter() {
+    let packet = |num: i32, x: f32| {
+        var w = Writer.new()
+        w.varint(num)
+        let at = w.len()
+        w.raw([16, 9])
+        for v in [x, 0.0f32, -x] { w.f32(v) }
+        w.u8(255)
+        var out = List<u8>()
+        put(w, [any_stand(0usize), floats(at + 2), NONE], mut out)
+        out
+    }
+    for first in [8, 300, -1] {
+        let one = packet(first, 12.5f32)
+        var a = Alike.new()
+        a.learn(2, one, some([(33, marked(one))]))
+        for (num, x) in [(8, 1.0f32), (300, 2.0f32), (2097152, 3.0f32), (-805306360, 4.0f32), (2147483647, 5.0f32)] {
+            let next = packet(num, x)
+            assert(filled(a, 2, next) == [(33, next[HEAD..])], "{first} {num}")
+        }
+    }
 }

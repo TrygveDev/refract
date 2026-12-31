@@ -25,10 +25,13 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
 
 ### Textures
 
-- **With the pack, 1.8 shows 210 of the 948 newer blocks with their own look.** *Measured.* The [block report](../BLOCK_LOOKS.md) lists the rest and explains why.
-  - 63 use spare states. [No useful spare states remain](LEGACY_TEXTURES.md#18-to-1122).
-  - 46 already look right. Some, such as banners and heads, use extra block data.
-  - 101 full blocks use [armor stands with one picture per side](LEGACY_TEXTURES.md#whole-blocks-on-18) up close. The stands can show full blocks and one lantern. They cannot show stairs, slabs, plants or doors.
+- **With the pack, 1.8 shows 253 of the 948 newer blocks with their own look.** *Measured.* The [block report](../BLOCK_LOOKS.md) lists the rest and explains why.
+  - 63 use spare states. 39 more states are spare and wait for a block: 16 of the comparator, 10 of each trapdoor, two of a tripwire and one of vines.
+  - 49 already look right. Some, such as banners and heads, use extra block data.
+  - 141 full blocks use [armor stands with one picture per side](LEGACY_TEXTURES.md#whole-blocks-on-18) up close. The stands can show full blocks and one lantern.
+    Another 77 full blocks still wait, and 213 slabs, stairs and walls. A picture hides inside its item, so nothing one can see through can carry one: no leaves, glass, trapdoors or flat pictures.
+    Only two solid items are left that can cover a whole side: the dragon egg and the old wooden slab. That game draws an item in a pack at most four times as large, so a fence, a wall or a button only covers a quarter of one. Anvils and gates have no even side.
+    A slab or a stair is made of quarters, so those pictures would do for them. Nobody has tried.
   - A falling block could show any state without an item, but no state is free. Hiding it below or behind a block would also intercept clicks.
     When you aim, 1.8.9 expands each entity's box by 0.1 (`Entity.getCollisionBorderSize`, *read in the 1.8.9 jar*).
     That leaves 0.09 sticking out on the sides and 0.08 on top.
@@ -74,8 +77,6 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
   Lichen, veins and vines take longer than one touch, and vines are climbed. `how-much.test.js` goes through them by name, and turns red when a version of the game or a change of ours makes one possible. *Measured* in the tables.
 - **A copper golem statue shows no cracks in water** on 1.20.3 to 1.21.8, and as a star that faces east or west also on land from 1.19.4 to 1.21.4. It needs twelve states that a player can walk around and the pack can empty. A cactus has them, but three of those are plants from 1.19.4 to 1.21.4
   ([why](LEGACY_TEXTURES.md#how-it-works)), which leaves eleven. In water there are only three or four grates of copper. Leaves would do there, as they do up to 1.20.2, but they sound like grass, stairs would let one see through the world beside them, and doors and gates open by themselves at a click. *Measured* in the tables.
-- **Two changes within a twentieth of a second can leave a string slack on the player's screen**, up to 1.18.2. What the plugin reads of the blocks around a placed one (`Ctx.ask_around`) goes out a tick later, behind
-  what the server has said since. *Seen* once with a bot on 1.13.2 that put down three pieces within 0.1 s. A held button takes 0.2 s for each. Start: `answer` in `plugin/blocks.calx`, the channel `AROUND`.
 - **In survival a middle click on a newer block takes nothing in hand** on 1.21.3 and older, even if the player has that block. The game looks through the inventory for the stand-in's own
   item, without the name and the look Refract gives a newer one, and tells the server only when it finds that (`Minecraft.pickBlock` and `Inventory.findSlotMatchingItem`, 1.16.5, 1.19.4, 1.20.4 and 1.21.3 jars). *Read in code.* So nobody hears of the click, and there is nothing to put right. In creative it says what it took, and there `engine/picks.calx` puts it
   right. Still a stand-in there: a block picked with the control key held, which comes with what is in it, and one picked while swimming or gliding, when
@@ -86,9 +87,8 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
   are laid out close now. What is left is how many models and pictures there are, 12,000 and 1,800 on 1.12.2, and that is nearly all of it on 1.13.2. About 3,000 of the models are parts of mobs, and 1,342 of them are there once more in red for a mob that is hurt, with 330 pictures. 7,000 are coats for displays. Nothing can be left out just like that: 43 of them are there twice and 14 are named by nobody.
   Without the red ones a hurt mob would need a film of red over it, as one of newer blocks has a coat, and that has to be looked at beside the real one. A model for two parts that are never apart would save some too. A game has to open a file for each, so on 1.13.2 only fewer files help.
   Start: `redder` and `drawn` in `tools/textures/mobs.js`, `onHead` in `tools/textures/coats.js`.
-- **Many displays that are told to move at once still make a long tick with players on 1.9 to 1.12.2.** 200 of them with 20 players take 54 ms on 1.9.4 in the slowest of a hundred ticks, 32 ms on 1.12.2 and 17 ms on 1.19.3. *Measured* (runs 52479986641 and 52480830886). From 1.20.1 on it is 6.5 ms,
-  as nothing is left there but two numbers to change. What is left on the older ones is the work of the armor stands that show the displays: each gets a new pose of its head, and every step from 1.19.3 down reads and writes that anew. No single step stands out. `Ctx.to_client_alike` would take such a packet down in one go,
-  but it needs a place for an entity's ID of any length first. Start: `posture` in `engine/steps/s761_762/stands.calx`, `engine/alike.calx`.
+- **Many displays that are told to move at once take more on 1.9 to 1.19.3 than on newer versions.** 200 of them that turn twice a second take 24 ms for 20 players on 1.9.4 and 1.12.2 in the slowest of a hundred ticks, and 19 ms on 1.19.3. *Measured* (run 53014188187). From 1.20.1 on it is 6.5 ms,
+  as nothing is left there but two numbers to change. They took up to 56 ms before the turn of a stand's head went past the steps between (`nods` in `engine/steps/s761_762/stands.calx`). What is left is where each stand is, which still goes through every step. It could go past them too, but step s754_755 has to know every place once the client's part of the world moves up or down.
 - **The data of ordinary mobs goes through every step**, although most of them only change the number of a type there: flags, pose, health and air. `engine/shortcut.calx` changes such numbers in the packet as it came, for displays. For mobs that would be about 2 µs a packet and not 5 to 10 on 1.20.1 to 1.21.4. That is a guess
   from what it gave displays. It can't take names, items and particles in the data, nor the mobs the pack draws. Count first how many such packets come on a busy evening: under some hundred a second for each player it isn't worth the code.
 - **A pack of the server's own over 25 MB**, or over what the owner has set, 50 at most, goes to players on 1.20.2 and older without the newer textures. Why, and how smaller ones are joined, is in
@@ -274,8 +274,6 @@ packets. What is left:
   two fifths. Nothing was changed for 1.8. *Seen* in Mojang's own games. Start: `engine/steps/s777_778/hands.calx`.
 - **The back of a sign flat on a wall** is blank up to 1.19.4, whose signs have one side, and can't be written on there. It is seen through what the sign hangs on, such as a fence or glass. One that stands or hangs is turned round for a player
   behind it, but the board of this one would then be at the other side of its block. And who rides in a minecart, or behind somebody else, sees each sign as it was when they got in: their game doesn't say where they are, and only what the server tells of the vehicle does. *Read in code.* Start: `engine/steps/s762_763/signs.calx`.
-- A hole dug from more than 5.5 blocks away stays open on the client up to 1.18.2, because the plugin tells of no block that far away: it
-  could be one Calcite hides from the player. *Read in code.*
 
 - **One click can use two things when the line loses half of it**, on every version older than the block that took the click. A snowball goes in a decorated pot up to 1.19.4, and another is thrown. An older game sends both halves in the same tick,
   and Calcite takes the second for a click of its own when it comes more than a tick later: now and then from 90 ms late on, nearly always from 120 ms. *Measured* with bots on 1.8.9, 1.12.2 and 1.16.5 (run 52982362068).
@@ -364,7 +362,7 @@ out. All *read in the client's files* unless it says otherwise.
   - *A block in a sulfur cube* is smaller than the real one: a head wears it at 0.625 of its size, and the server's own item can't have another. And up to 1.13.2, a cube that jumps with one over the border between two parts of the world,
     16 blocks each way, may hide it until it comes down again, as its outside gets there first (*read in code*, not tried).
   - *What isn't a mob and has no look of its own there*, what is met most first: a glow item frame is a plain one up to 1.16.5, and an evoker's fangs and a llama's spit are something else up to 1.10.2. A stand could wear all three.
-  - *Displays*, the text, blocks and items that commands and plugins put up, are names and items on armor stands ([what of them is lost](../ENTITIES.md)). `left` in `tests/harness/lib/display-acts.js` has all that those games could still show of them. [How the rest can be done](DISPLAYS_LEFT.md), with what is measured and decided.
+  - *Displays*, the text, blocks and items that commands and plugins put up, are names and items on armor stands ([what of them is lost](../ENTITIES.md)). `left` in `tests/harness/lib/display-acts.js` has all that those games could still show of them. [How the rest can be done](DISPLAYS_LEFT.md), with what is measured and decided. With the pack a text has its own size from 1.16 on, and a block from 1.14 on.
     Text that hangs still instead of facing the player isn't built, and that is a choice: a name always faces the player, so each letter would need a stand and a model of the pack. A menu of 300 letters would be 300 stands to draw,
     which is worse for the player than text that turns. So text displays stay missing in the count of 1.9 to 1.19.3.
     Where a server's own pack changes the game's letters, only text of the usual size without a shadow has those on 1.16 to 1.19.3. Other sizes and shadows have the letters of the game itself. If the server's letters are wider or narrower than those, the box of a text ends too soon or too late,

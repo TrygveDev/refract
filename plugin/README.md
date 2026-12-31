@@ -119,6 +119,9 @@ If it fails, the log says why. The server tries again on its next start.
 - The game normally asks once. The server waits up to 30 seconds for an answer before it continues sending data.
 - Players can decline or keep playing after a failed download. On 1.17 to 1.20.2, choose *Proceed* if the game asks.
   The game remembers a refusal for later packs from the same server. To change your answer, edit the server in your multiplayer list.
+- Up to 16 players at one IP address can download packs at the same time. More than that join with older textures.
+  If a tunnel or proxy gives all your players the same address, raise `plugin-resource-pack-downloads-per-address` in `calcite.properties`,
+  or set it to `0` for no limit.
 - On 1.13.2 and older, the game pauses for a few seconds while it loads the pack. A slow computer can take 20 seconds or more.
   **On 1.12.2 and older, players lose the connection if loading takes more than 30 seconds.**
 
@@ -255,8 +258,8 @@ Once you answer, the message stops. Type `/refract textures` to bring it back.
 If you turn the pack on, blocks and items change right away and the server offers it each time you join.
 If the game closes before it gets the pack, you get the message again on your next visit instead.
 
-The pack adds textures for [161 newer blocks](../docs/BLOCK_LOOKS.md#18-to-189), including leaf litter, moss, deepslate and copper ore.
-Six also have item textures. Of the 161 blocks, 101 use [armor stands](#newer-textures) and change only up close.
+The pack adds textures for [204 newer blocks](../docs/BLOCK_LOOKS.md#18-to-189), including leaf litter, moss, deepslate and copper ore.
+Six also have item textures. Of the 204 blocks, 141 use [armor stands](#newer-textures) and change only up close.
 Examples include cherry planks, concrete and blackstone bricks.
 
 If you wear an item used by those stands on your head, such as spruce planks, it looks like a flat plate in third person (F5).
@@ -436,7 +439,7 @@ If you misspell a key or use the wrong type of value, Refract warns you at start
 | `newer_sounds` | `true` | Adds [newer sounds](#newer-sounds) to the pack. Each player downloads up to 17 MB extra once, and up to 11 MB of music discs while they play on 1.20.3 to 1.21.5. Requires `newer_textures`. |
 | `newer_textures_displays` | `1024` | Limits block displays per player on 1.19.4 to 26.3. Choose 0 to 1024. Games on 1.9 to 1.19.3 use half as many armor stands, and 1.8 uses a quarter. At 0 these blocks look like older ones. This can [save up to 0.1 ms per tick per player](#newer-textures) on 1.9 to 1.12.2. |
 | `newer_mobs` | `32` | Limits [new mob models](#newer-mobs) per player on 1.19.4 to 26.3. Choose 0 to 256. Games on 1.9 to 1.19.3 get half as many. Beyond the limit, or for all of them at 0, players see similar older mobs. |
-| `smooth_displays` | `64` | Limits how many nearby displays may slide, turn or grow smoothly at once per player on 1.9 to 1.19.3. Displays are the blocks, items and text that plugins and commands put up. Choose 0 to 128. Beyond the limit they jump to where they end up. At 0 all of them do, as in earlier releases. For a player who sees 64 on the move, a tick takes 0.05 to 0.55 ms longer. It costs nothing while they stand still. |
+| `smooth_displays` | `64` | Limits how many nearby displays may slide, turn or grow smoothly at once per player on 1.9 to 1.19.3. Displays are the blocks, items and text that plugins and commands put up. Choose 0 to 128. Beyond the limit they jump to where they end up. At 0 all of them do, as in earlier releases. It also limits how many displays can stay beside, behind or low on a mob or a player. The rest are over the middle of them. For a player who sees 64 on the move, a tick takes 0.05 to 0.55 ms longer. It costs nothing while they stand still. |
 | `newer_textures_1_8` | `false` | Offers the pack to everyone on 1.8 at login. **[Check the folder first](#newer-textures-on-18).** Accepting the pack without it crashes Minecraft 1.8.7 to 1.8.9. |
 | `newer_textures_1_8_message` | `true` | When `newer_textures_1_8` is `false`, sends players on 1.8 a chat message so they can [turn on the pack](#newer-textures-on-18). |
 | `newer_textures_joined_mb` | `25` | Maximum size in MB of [your pack](#a-resource-pack-of-your-own) for combining with Refract's on 1.20.2 and older. Choose 0 to 50. Set 0 to disable combining. |
