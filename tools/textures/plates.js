@@ -85,6 +85,12 @@ const stood = ([x, y, z]) => [x, 16 - z, y]
 const STOOD = { down: 'north', up: 'south', north: 'up', south: 'down', west: 'west', east: 'east' }
 const same = (a, b) => a.every((n, i) => Math.abs(n - b[i]) < 1e-6)
 
+/** `elements` without the lower side of a box that lies whole on another: nobody ever sees it, but on a head it is as near as all the rest. The newest game's stairs go without it too. */
+export function outside (elements) {
+  const on = (e, o) => e.from[1] === o.to[1] && [0, 2].every(i => e.from[i] >= o.from[i] && e.to[i] <= o.to[i])
+  return elements.map(e => elements.some(o => on(e, o)) ? { ...e, faces: Object.fromEntries(Object.entries(e.faces).filter(([side]) => side !== 'down')) } : e)
+}
+
 /** What `elements` of a model that lies are when it stands: the same boxes with the same pictures the same way round on them. */
 export function standing (elements) {
   return elements.map(({ from, to, faces, ...more }) => {
@@ -425,12 +431,12 @@ export function dressPlates (files, left) {
     const own = resolve(client, `item/${file}`)
     const [real] = picture.split(' over')
     const plate = `plate/${shape}`
-    if (flat) files.put(`assets/refract/models/${plate}.json`, text({ elements: [...standing(own.elements), ...quadsOf(shape)] }))
+    if (flat) files.put(`assets/refract/models/${plate}.json`, text({ elements: [...standing(outside(own.elements)), ...quadsOf(shape)] }))
     else files.carried(`block/${shape}`, plate, quadsOf(shape))
     files.texture(real)
     files.put(`assets/minecraft/models/item/${file}.json`, text({
       parent: `refract:${plate}`,
-      textures: { ...flat ? own.textures : named(name, own, resolve(newest, `block/${shape}`)), new: real },
+      textures: { ...flat ? Object.fromEntries(Object.keys(own.textures).map(key => [key, own.textures[lastOf(own.textures, key)]])) : named(name, own, resolve(newest, `block/${shape}`)), new: real },
       display: { ...flat ? upright(own.display) : own.display, head: headOf(shape, picture !== real) }
     }))
     numbers.set(picture, i)
@@ -498,7 +504,7 @@ export function loose (files, client, newest, { all, items, patterns, blocks, ca
     const bare = shapes[i].filter(e => !Object.values(e.faces).some(f => f.texture === '#new'))
     if (SHAPES[shapeOf(name)].flat) {
       const its = { elements: bare, textures: models[i].textures, display: held }
-      for (const where of SEEN) if (spots(its, where).join() !== spots(own, where).join()) out.push(`${name} looks another way in ${where}`)
+      for (const where of SEEN) if (spots(its, where).join() !== spots({ ...own, elements: outside(own.elements) }, where).join()) out.push(`${name} looks another way in ${where}`)
     } else {
       try { named(name, own, { elements: bare }) } catch (error) { out.push(error.message) }
       if (Object.keys(own.display).length !== Object.keys(held).length || Object.entries(own.display).some(([key, value]) => JSON.stringify(held[key]) !== JSON.stringify(value))) out.push(`${name} is held another way`)

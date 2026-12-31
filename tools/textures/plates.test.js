@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { deflateSync } from 'node:zlib'
 import { alpha, mean } from './states.js'
-import { CARRIERS, LAMP_STAND, amiss, cheapest, choose, fileOf, headOf, held, lampHand, quadsOf, shapeOf, spots, standFor, standing, uncovered, upright, worn } from './plates.js'
+import { CARRIERS, LAMP_STAND, amiss, cheapest, choose, fileOf, headOf, held, lampHand, outside, quadsOf, shapeOf, spots, standFor, standing, uncovered, upright, worn } from './plates.js'
 
 const SHAPES = [...new Set(CARRIERS.map(c => shapeOf(c.name)))]
 const turns = side => side < 2 ? [0, 1, 2, 3] : [0, 1]
@@ -33,10 +33,13 @@ test('all of an item is covered on a head, its back as well', () => {
   const items = {
     cube: [box([0, 0, 0], [16, 16, 16], all)], enchanting_table: [box([0, 0, 0], [16, 12, 16], all)], end_portal_frame: [box([0, 0, 0], [16, 13, 16], all)],
     slab: lies(8), daylight_detector: lies(6), snow: lies(2), carpet: lies(1), pressure_plate: standing([box([1, 6, 1], [15, 10, 15], all)]),
-    stairs: standing([box([0, 0, 0], [16, 8, 16], all), box([8, 8, 0], [16, 16, 16], 'up north south west east')])
+    stairs: standing(outside([box([0, 0, 0], [16, 8, 16], all), box([8, 8, 0], [16, 16, 16], all)]))
   }
   assert.deepEqual(Object.keys(items).sort(), SHAPES.toSorted())
   for (const [shape, own] of Object.entries(items)) assert.deepEqual(uncovered([...own, ...quadsOf(shape)]), [], shape)
+  // What lies on another box only in part has a side one can see.
+  const [low, over] = [box([0, 0, 0], [16, 8, 16], all), box([8, 8, 0], [16, 16, 17], all)]
+  assert.deepEqual(outside([low, over]), [low, over])
   // A lower item under a picture as wide as it is high would reach out on both sides, and nothing hides a back without a picture of its own.
   assert.deepEqual(uncovered([box([-1, 0, 0], [16, 16, 16], all), ...quadsOf('cube')]), ['north', 'south', 'x'])
   assert.deepEqual(uncovered([...items.cube, ...quadsOf('cube').slice(1)]), ['south'])
