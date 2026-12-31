@@ -124,7 +124,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     let comes
     const came = new Promise(resolve => { comes = resolve })
     if (early) mojang = await slowMojang(port + 3, () => came.then(() => sleep(late ? 8000 : 2000)), { atOnce: 16, most: 8800 })
-    server = await startServer({ port, dir, logFile: serverLog, properties: own?.properties, source: mojang?.source })
+    server = await startServer({ port, dir, logFile: serverLog, properties: own?.properties, source: mojang?.source, ...(pack?.changes?.load_seconds !== undefined && { calciteProperties: { 'resource-pack-load-seconds': pack.changes.load_seconds } }) })
     if (early) server.waitFor(joined, 600000).then(comes, () => {})
     else if (pack && !pack.alone) await server.waitFor(READY, 60000)
     const heard = pack?.sounds && newerSounds(version).length
@@ -181,7 +181,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const byHand = pack?.answer === 'by-hand' ? await putInByHand({ version, port, game }) : pack?.playersOwn ? putPlayersIn({ version, game }) : {}
     const start = (more) => {
       report.starts = (report.starts ?? 0) + 1
-      client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name, server: { host: '127.0.0.1', port: gate.port }, account: account?.client, keys: keys?.origin, options: { ...options, ...byHand }, sounds: Boolean(ears), ...more })
+      client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name, server: { host: '127.0.0.1', port: gate.port }, account: account?.client, keys: keys?.origin, options: { ...options, ...byHand }, sounds: Boolean(ears), ...(pack?.changes?.pictures && { memory: '5G' }), ...more })
     }
     // A game up to 1.19.4 that is told its server at start forgets the yes to a pack, and asks again when another comes in the world.
     // One that joins by its menu keeps it, as a player's does.
@@ -195,7 +195,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     // Where in the client's log the last pack was loaded.
     let loadedAt = 0
     const loads = async (from, why) => {
-      await client.waitFor(LOADED, crowd ? 300000 : 60000, from).catch(() => { throw new Error(why) })
+      await client.waitFor(LOADED, crowd || pack?.changes?.pictures ? 300000 : 60000, from).catch(() => { throw new Error(why) })
       loadedAt = client.lines.findIndex((l, i) => i >= from && LOADED.test(l)) + 1
     }
     // A game that holds one pack puts the old one away before it fetches the next, and says then too that it has loaded.

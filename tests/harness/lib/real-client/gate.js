@@ -119,6 +119,10 @@ export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = asy
       const asked = PACK.exec(first.toString('latin1'))
       if (asked) packs.push(asked[1])
     })
+    let last = Date.now()
+    const clock = () => new Date().toISOString().slice(11, 23)
+    client.on("data", () => { const now = Date.now(); if (now - last > 8000) console.log(`${clock()} quiet: the game said nothing for ${((now - last) / 1000).toFixed(1)} s`); last = now })
+    server.on("close", () => console.log(`${clock()} quiet: the server hung up ${((Date.now() - last) / 1000).toFixed(1)} s after the game last said something`))
     carry(client, server, latencyMs)
     const left = broken ? breakOff(server, client) : mbit ? trickle(server, client, latencyMs, mbit, road) : carry(server, client, latencyMs)
     // A game that reads slowly hasn't had everything yet when the server hangs up.

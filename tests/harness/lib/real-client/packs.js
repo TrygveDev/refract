@@ -396,6 +396,18 @@ export function ownFiles (version, changes = {}) {
     ...Array.from({ length: changes.files ?? 0 }, (_, i) => i % 2
       ? [`assets/minecraft/models/item/custom/weapon_${i}.json`, json({ parent: flat, textures: { layer0: `own:item/weapon_${i}` } })]
       : [`assets/own/textures/item/weapon_${i}.png`, pink]),
+    // Large pictures the game loads, `pictures` of them with `side` dots each way, on the model of one item: what a pack with pictures of
+    // that size costs it.
+    ...(changes.pictures ? [
+      [`assets/minecraft/models/item/nether_star.json`, json({
+        textures: Object.fromEntries(Array.from({ length: changes.pictures }, (_, i) => [`t${i}`, `own:${items}/large_${i}`])),
+        elements: Array.from({ length: Math.ceil(changes.pictures / 6) }, (_, i) => ({
+          from: [0, 0, 0], to: [16, 16, 16],
+          faces: Object.fromEntries(['down', 'up', 'north', 'south', 'west', 'east'].map((side, k) => [side, { uv: [0, 0, 16, 16], texture: `#t${Math.min(i * 6 + k, changes.pictures - 1)}` }]))
+        }))
+      })],
+      ...Array.from({ length: changes.pictures }, (_, i) => [`assets/own/textures/${items}/large_${i}.png`, plain([i % 256, 255 - i % 256, i * 7 % 256], changes.side)])
+    ] : []),
     // Files nothing uses, 64 KB each, to make the pack as large as an owner's, a little under so many megabytes.
     ...Array.from({ length: Math.floor((changes.megabytes ?? 0) * 1e6 / 66000) }, (_, i) => [`assets/own/textures/${i}.png`, crypto.randomBytes(65536)])
   ]
