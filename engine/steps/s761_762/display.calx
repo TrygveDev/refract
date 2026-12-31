@@ -15,7 +15,7 @@ import std.math
 import steps.s761_762.area.{Offset, Sort}
 import steps.s761_762.heads.{Heads, LIGHTS_ALL}
 import steps.s761_762.lines.{Layout}
-import steps.s761_762.mounts.{GLIDES, Mount, SITS, SNEAKS}
+import steps.s761_762.mounts.{GLIDES, Mount, SITS, SNEAKS, Trail, trail}
 import steps.s761_762.printed.{USUAL, scaled}
 import steps.s761_762.slides.{EVERY, Glide, Look, Quat, Slide, Spot, Vec3}
 import wire.{Uuid, angle_to_degrees}
@@ -215,6 +215,9 @@ pub struct Shown {
     pub crowded: bool = false
     pub loose: bool = false
     pub with: i32? = none
+    /// Which of several riders it is, or -1 if it is alone there, and how the stands go along with something slower than they are.
+    pub nth: i32 = -1
+    pub trail: Trail? = none
     /// Who rides it and isn't a display.
     pub riders: List<i32> = []
     /// When it came, and what the server last said of the way to its next look and place (`slides`): when that begins, and how many ticks each takes.
@@ -286,6 +289,8 @@ pub struct Displays {
     pub mounts: Map<i32, Mount> = Map<i32, Mount>()
     pub lying: Map<i32, u8> = Map<i32, u8>()
     pub along: Map<i32, List<i32>> = Map<i32, List<i32>>()
+    /// The carts and boats among those that are on their way (`mounts.Way`).
+    pub rolling: List<i32> = []
     /// The blocks the client's pack has at full size (`types.full`).
     pub full: List<i32> = []
     /// Those on their way, when the host was asked to come back for them, and where the player is.
@@ -299,6 +304,8 @@ pub struct Displays {
     pub dressed: bool = false
     pub player: i32 = -1
     pub seat: i32? = none
+    /// Whether that is a boat, and the player steers it.
+    pub steers: bool = false
     pub asked: Vec3 = (0.0, 0.0, 0.0)
     /// How far off, squared, one may be to go there in steps while there are too many (`displays.go_on`), and when that was found.
     pub reach: f64 = f64.INFINITY
@@ -324,8 +331,10 @@ impl Displays {
         self.along = Map<i32, List<i32>>()
         self.camera = none
         self.moving = []
+        self.rolling = []
         self.sees = false
         self.seat = none
+        self.steers = false
     }
 
     pub fn has(self, entity: i32) -> bool {
@@ -352,6 +361,8 @@ impl Displays {
         return some(entity)
     }
 
+    pub fn is_boat(self, id: i32) -> bool { return if let it = self.mounts.find(id) { it.is_boat() } else { false } }
+
     /// Notes that entity `id` has the pose `how`. Whether that is another one than before, and it carries displays.
     pub fn poses(mut self, id: i32, how: i32) -> bool {
         let before = self.lying.get(id)
@@ -368,13 +379,8 @@ impl Displays {
     /// Entity `id` goes `x`, `y` and `z` steps on.
     pub fn goes(mut self, id: i32, x: i16, y: i16, z: i16) { if let it = mut self.mounts.find(id) { it.goes(x, y, z) } }
 
-    /// Entity `id` is at `at` now, wherever it was.
-    pub fn puts(mut self, id: i32, at: Vec3) {
-        if let it = mut self.mounts.find(id) {
-            it.at = at
-            it.placed = true
-        }
-    }
+    /// Entity `id` is at `at` now, wherever it was, and turned to `yaw`.
+    pub fn puts(mut self, id: i32, at: Vec3, yaw: u8) { if let it = mut self.mounts.find(id) { it.is_put(at, yaw) } }
 
     /// Entity `id` rides something from now on. Whether it carries displays that have to know.
     pub fn rides(mut self, id: i32) -> bool {
@@ -391,11 +397,14 @@ impl Displays {
         return it.is_sized(value) and self.carried.contains(id)
     }
 
-    /// Where in the world `shown` is that rides a mob or a player, if what shows it can go along with them. `most` of them do at the same time. The player's own game moves the player and what they sit on.
+    /// Where in the world `shown` is that rides a mob or a player, if what shows it can go along with them. `most` of them do at the same time. The player's own game moves the player and what they sit on, but not a cart, or a boat somebody else steers. 1.8 has
+    /// other ones.
     pub fn over(self, shown: Shown, most: usize) -> Vec3? {
         let root = self.root(shown) else return none
-        if root == self.player or self.seat == some(root) { return none }
+        if root == self.player { return none }
         let it = self.mounts.find(root) else return none
+        if self.seat == some(root) and (not it.slow or self.steers) { return none }
+        if it.slow and shown.client < HAS_UPRIGHT { return none }
         var at = it.top(i32(self.lying.get(root) ?? 0u8)) else return none
         if shown.with != some(root) {
             var all = 0usize
@@ -403,13 +412,15 @@ impl Displays {
             if all >= most { return none }
         }
         var under = shown.vehicle
+        var nth = shown.nth
         for _ in 0..MOST_DEEP {
             let id = under else break
             let its = self.known.find(id) else break
             if its.kind == Kind.Area { at = add(at, (0.0, its.size.1, 0.0)) }
             under = its.vehicle
+            nth = its.nth
         }
-        return some(at)
+        return some(add(at, it.seat(nth)))
     }
 
     /// What `shown` rides in the end, by way of other displays.
@@ -459,6 +470,38 @@ impl Shown {
 
     /// What the stand wears that shows it as `form` says.
     pub fn worn_as(self, form: Form) -> List<u8> { return if let Form.Worn(_, true) = form { self.larger.copy() } else { self.stack.copy() } }
+
+    /// Who carries it brings it to `at` in tick `now`, and it stays there if that `ends`. Which stands have to be told: from where to where, and how they are turned.
+    pub fn goes_along(mut self, at: Vec3, now: i64, ends: bool) -> List<(i32, Vec3, Vec3, u8?)> {
+        var way = if let had = self.trail { had } else { trail(self.at, now) }
+        let (was, before) = (way.goal, way.ahead())
+        let tells = way.leads(at, now, ends)
+        let (by, ahead) = ((at.0 - was.0, at.1 - was.1, at.2 - was.2), way.ahead())
+        self.at = at
+        var out = List<(i32, Vec3, Vec3, u8?)>()
+        if let had = mut self.hat {
+            let from = add(had.at, before)
+            had.at = add(had.at, by)
+            if tells { out.push((self.pile[0], from, add(had.at, ahead), if had.form.is_worn() { some(had.stance.faces) } else { none })) }
+        }
+        for one in mut self.captions {
+            let from = add(one.at, before)
+            one.at = add(one.at, by)
+            if tells { out.push((one.id, from, add(one.at, ahead), none)) }
+        }
+        self.trail = if ends and way.rests() { none } else { some(way) }
+        return out
+    }
+
+    /// Its stands are told where to go in tick `now` for some other reason. How far ahead of their places they were told to go before, and how far they are now, while who carries it is on the way.
+    pub fn is_told(mut self, now: i64) -> (Vec3, Vec3) {
+        var way = if let had = self.trail { had } else { return ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)) }
+        let before = way.ahead()
+        _ = way.leads(self.at, now, false, true)
+        let ahead = way.ahead()
+        self.trail = some(way)
+        return (before, ahead)
+    }
 
     /// The ID of the stand of line `i`.
     pub fn id(self, entity: i32, i: usize) -> i32 {
