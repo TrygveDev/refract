@@ -63,6 +63,7 @@ export default {
       if (!await ctx.until(() => server.hasBlock(above, 'stone'), 1500)) ctx.problem('stone used at the top of the shelf is not on it')
       await stays('with a stone on it', iron)
       await server.setBlock(above, 'air')
+      await ctx.until(() => client.block(above)?.air)
 
       // A dig has the one of wood until it is given up.
       const began = Date.now()
@@ -70,7 +71,7 @@ export default {
       client.wave()
       await becomes('digging it from the top', wood)
       await stays('digging on', wood)
-      if (changes(began) !== 1) ctx.problem(`the client was told of ${changes(began)} blocks during a dig, not of 1`)
+      if (changes(began) !== 1) ctx.problem(`the client was told of ${changes(began)} blocks during a dig, not of 1`, ctx.packets(/block_change|block_dig|acknowledge/, began))
       client.giveUp(pos, TOP)
       await becomes('after the dig', iron)
 
