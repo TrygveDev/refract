@@ -20,12 +20,21 @@ const NEAR = 0.05
 /** How far a thing over somebody may be off. */
 const OFF = 0.11
 
-/** What `packets` put on the head of each entity, by its ID, as the client reads it. */
-export function heads (packets, protocol) {
+/** The first client whose items have models by a number, by which the pack gives a display its own size (engine/steps/s761_762/forms.calx). */
+const NUMBERED = 477
+/** Which part of a stand has a thing of each size with the pack: the slot it is in, whether the stand is a small one, and how far above its feet and beside them that has the middle of the thing. */
+const SIZES = { 4: [1, false, 1.376, 0.3125], 2: [1, true, 0.6885, 0.15625], 1: [5, false, WORN, 0], 0.7: [5, true, WORN_SMALL, 0], 0.5: [0, false, 1.376, 0.3125], 0.25: [0, true, 0.6885, 0.15625] }
+/** How far below that a client before 1.16.2 has it, as the light of a stand is that at its feet there: on the head and in a hand of a large stand. The left hand has it so in every game. */
+const LOWER = { head: 1.6885, hand: 1.375 }
+/** Where the numbers of the pack's models at full size begin (`OWN_FULL` in engine/textures/looks.calx). */
+const FULL = 14600000
+
+/** What `packets` put on the head of each entity, or in another `slot` than that, by its ID, as the client reads it. */
+export function heads (packets, protocol, where = protocol === 47 ? 4 : 5) {
   const on = new Map()
   for (const { name, data } of packets) {
     if (name !== 'entity_equipment') continue
-    for (const { slot, item } of data.equipments ?? [data]) if (slot === (protocol === 47 ? 4 : 5)) on.set(data.entityId, item)
+    for (const { slot, item } of data.equipments ?? [data]) if (slot === where) on.set(data.entityId, item)
   }
   return on
 }
@@ -79,14 +88,34 @@ export default {
       await server.order('kill @e[type=block_display]')
       await expect('both removed', [])
 
+      const packed = Boolean(ctx.options.packs) && protocol >= NUMBERED
+      if (packed) {
+        await server.order(`summon item_display ${x} ${y} ${z} {Tags:["show"],item:{id:"minecraft:diamond_block",count:1}}`)
+        for (const [size, [slot, small, up, side]] of Object.entries(SIZES)) {
+          const lower = protocol < 751 || slot === 1 ? slot === 5 ? LOWER.head * (small ? 0.7 : 1) : LOWER.hand * (small ? 0.5 : 1) : 0
+          /** The stands that have it: in which slot, whether they are small, and how far it is above its place and beside it. */
+          const has = () => [5, 0, 1].flatMap(where => {
+            const on = heads(all(), protocol, where)
+            return stands().filter(e => numberOf(on.get(e.id)) >= FULL).map(e => [where, Boolean(e.metadata?.[flags(protocol)] & 1), e.position.y - client.lift + up - lower - y, Math.hypot(e.position.x - x, e.position.z - z) - side])
+          })
+          const right = () => { const now = has(); return now.length === 1 && now[0][0] === slot && now[0][1] === small && Math.abs(now[0][2]) < NEAR && Math.abs(now[0][3]) < NEAR }
+          await server.order(`data merge entity ${show} {transformation:{translation:[0f,0f,0f],scale:[${size}f,${size}f,${size}f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}`)
+          if (!await ctx.until(right, 1500)) ctx.problem(`${size} times as large: the client has it as [slot, small, up, aside] ${JSON.stringify(has())}, and should have it in slot ${slot} of a ${small ? 'small' : 'large'} stand and where it belongs`, lines())
+        }
+        await server.order(`kill ${show}`)
+        if (!await ctx.until(() => !stands().length, 1500)) ctx.problem('the block in six sizes is gone, and the client still has a stand of it')
+      }
+
       const then = Date.now()
+      // The pack has the diamond as large as the display, and its middle is where a block's is.
+      const [under, before] = packed ? [WORN - (protocol < 751 ? LOWER.head : 0), 0] : WORN_FLAT
       /** How the client shows the diamond now: `worn`, or as the `dropped` or `thrown` one that rides the stand. */
       const how = () => {
         const seated = seats(all())
         const on = heads(all(), protocol)
         for (const e of stands()) {
           const below = y - (e.position.y - client.lift)
-          if (/diamond/.test(ctx.shownRaw(on.get(e.id) ?? null) ?? '')) return Math.abs(below - WORN_FLAT[0]) < NEAR && Math.abs(Math.hypot(e.position.x - x, e.position.z - z) - WORN_FLAT[1]) < NEAR ? 'worn' : `worn ${below} below`
+          if (/diamond/.test(ctx.shownRaw(on.get(e.id) ?? null) ?? '')) return Math.abs(below - under) < NEAR && Math.abs(Math.hypot(e.position.x - x, e.position.z - z) - before) < NEAR ? 'worn' : `worn ${below} below`
           const rider = [...seated].find(([, mount]) => mount === e.id)?.[0]
           const name = client.bot.entities[rider]?.name ?? ''
           if (Math.abs(below - BELOW) < NEAR) { if (/^item(_stack)?$/i.test(name)) return 'dropped'; if (/^snowball$/i.test(name)) return 'thrown' }
@@ -99,9 +128,9 @@ export default {
         if (!await ctx.until(() => how() === wanted && (protocol < 751 || burns() === bright), 1500)) ctx.problem(`${what}: the client has the diamond ${how()} on a stand that burns: ${burns()}, and should have it ${wanted}`, lines())
       }
       await server.order(`summon item_display ${x} ${y} ${z} {Tags:["show"],item:{id:"minecraft:diamond",count:1}}`)
-      await shows('a diamond', protocol >= 751 ? 'worn' : protocol >= 477 ? 'thrown' : 'dropped', false)
+      await shows('a diamond', packed || protocol >= 751 ? 'worn' : protocol >= 477 ? 'thrown' : 'dropped', false)
       const diamond = () => heard.since(then, /^entity_metadata$/).some(p => /diamond/.test(p.data.metadata.map(m => m.value && typeof m.value === 'object' ? ctx.shownRaw(m.value) : '').join()))
-      if (protocol < 751 && !await ctx.until(diamond, 1500)) ctx.problem('what rides the stand is no diamond', lines())
+      if (!packed && protocol < 751 && !await ctx.until(diamond, 1500)) ctx.problem('what rides the stand is no diamond', lines())
       await server.order(`data merge entity ${show} {brightness:{sky:15,block:15}}`)
       if (protocol >= 107) await shows('one that shines', 'worn', true)
       await server.order(`data merge entity ${show} {billboard:"center"}`)
@@ -208,6 +237,9 @@ export default {
     }
   }
 }
+
+// The number of the model that `item` has, as the client reads it.
+function numberOf (item) { return item?.nbtData?.value?.CustomModelData?.value ?? 0 }
 
 // Where an armor stand's own flags are: 1.9 put them at 10, 1.10 at 11, 1.14 at 13, 1.15 at 14 and 1.17 at 15.
 function flags (protocol) {
