@@ -40,7 +40,7 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   // In 1.13 a change next door can remove a cane growing away from water. Send its block again as for saplings.
   if (keepAges && !old) for (const s of usable) if (s.block === 'sugar_cane') s.turns = true
   const now = look => states[down[look.states[0]]]
-  const met = coats ? setAside(usable, states, id => up[id], protocol).empty.filter(e => e.near) : []
+  const met = (coats ? setAside(usable, states, id => up[id], protocol).empty : lentMet(states, id => up[id], protocol)).filter(e => e.near)
   const lacks = wanted(newest.jar, newest.facts, down, up, idle, protocol < SINCE.z ? halved : undefined).map(prepare)
   const unlike = block => {
     const look = block.looks.find(l => l.usual) ?? block.looks[0]
@@ -50,7 +50,10 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   }
   const missing = old ? coats ? fromAfar(lacks.map(upright), often, unlike) : inOrder(lacks.map(upright), often, true) : inOrder(lacks, often, false, protocol >= OWN ? needs : undefined)
   // What is lent for who is within reach is a block players meet. Farther off it takes a spare state as any newer block does, and before those.
-  const reals = [...new Set(met.map(({ carrier }) => carrier.block))].map(name => prepare(looked(newest.jar, blocks.get(name), newest.facts, idle)))
+  const reals = [...new Set(met.map(({ carrier }) => carrier.block))].map(name => {
+    const block = looked(newest.jar, blocks.get(name), newest.facts, idle)
+    return prepare({ ...block, looks: block.looks.filter(l => met.some(({ carrier }) => l.states.includes(carrier.as))) })
+  })
   missing.unshift(...reals)
   const right = alreadyRight(newest.jar, client.jar, now, up)
   for (const b of missing) {

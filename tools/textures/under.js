@@ -120,6 +120,8 @@ function lentAlone (states, newest, protocol) {
  * Where there is no room for more coats, and farther off than they go, it is `like`, the same way, which has to look much like it from there. `like` is another block of the client's own, and stays what it is. With `close` it takes its turn after
  * all others from 16 blocks on, and has none beyond 32 (`CLOSE` in laid.calx): for what there are hundreds of.
  *
+ * With `only` it is the states of `block` with these, and with `where` those of `of`.
+ *
  * With `near` that goes only for what is within the player's reach (`NEAR` in laid.calx). Farther off nobody can touch it, so there each of `of` has the state it is drawn on anyway, and the real one has one of those too in place of `like`
  * (`met` in blocks.js).
  *
@@ -128,15 +130,18 @@ function lentAlone (states, newest, protocol) {
 const MET = [
   // The crystal is a cluster of amethyst in all but its picture and a step of light. A large bud is two pixels lower, and lacks the pink tips.
   { of: /^ice_crystal$/, block: 'amethyst_cluster', like: 'large_amethyst_bud', bits: 'block/amethyst_cluster', from: 755, until: 777 },
-  { of: /^(golden_dandelion|torchflower|cornflower|wither_rose|lily_of_the_valley|(open|closed)_eyeblossom)$/, block: 'blue_orchid', bits: 'block/blue_orchid', from: 401, until: 404, near: true }
+  { of: /^(golden_dandelion|torchflower|cornflower|wither_rose|lily_of_the_valley|(open|closed)_eyeblossom)$/, block: 'blue_orchid', bits: 'block/blue_orchid', from: 401, until: 404, near: true },
+  // Half of the plants in a forest of chorus stand between two others and have no arms, and those have the body of the middle of an icicle to the pixel.
+  { of: /^icicle$/, where: { thickness: 'middle' }, block: 'chorus_plant', only: { up: 'true', down: 'true', north: 'false', east: 'false', south: 'false', west: 'false' }, bits: ICE, from: 773, until: 777, near: true }
 ]
+const has = (props, wanted) => Object.entries(wanted).every(([key, v]) => props[key] === v)
 const agree = (props, others) => Object.entries(props).every(([key, v]) => others[key] === undefined || others[key] === v)
 export function lentMet (states, newest, protocol) {
-  return MET.filter(({ from, until }) => protocol >= from && protocol <= until).flatMap(({ of, block, like, bits, close, near }) => {
+  return MET.filter(({ from, until }) => protocol >= from && protocol <= until).flatMap(({ of, where = {}, block, only = {}, like, bits, close, near }) => {
     const twins = states.filter(s => s?.block === like)
-    return states.filter(s => s?.block === block).flatMap(own => {
+    return states.filter(s => s?.block === block && has(s.props, only)).flatMap(own => {
       const twin = near ? own : twins.find(s => agree(s.props, own.props))
-      return twin ? [{ carrier: { ...own, to: twin.id, as: newest(own.id), by: 'met' }, bits, of, each: true, ...close && { close }, ...near && { near } }] : []
+      return twin ? [{ carrier: { ...own, to: twin.id, as: newest(own.id), by: 'met' }, bits, of, where, each: true, ...close && { close }, ...near && { near } }] : []
     })
   })
 }
@@ -245,10 +250,12 @@ export function reached ({ shown, empty }) {
   return shown.flatMap(({ block }) => {
     const unders = new Map(block.looks.flatMap(look => {
       const real = ones.find(({ carrier }) => look.states.includes(carrier.as))
-      const one = real ?? ones.find(({ of, carrier }) => of.test(block.name) && agree(carrier.props, look.props) && !!carrier.wet === !!look.wet)
+      const one = real ?? ones.find(({ of, where, carrier }) => of.test(block.name) && has(look.props, where) && agree(carrier.props, look.props) && !!carrier.wet === !!look.wet)
       return one ? [[look, { as: one.carrier.as, carrier: one.carrier, bits: one.bits, own: one === real, meant: true }]] : []
     }))
-    return unders.size === block.looks.length ? [{ block, bare: [], unders, leaning: new Map(block.looks.map(look => [look, leans(look.is)])), near: true }] : []
+    // Of a block that is lent something for some of its looks the others are as they are.
+    const looks = block.looks.filter(look => unders.has(look))
+    return looks.length ? [{ block: { ...block, looks }, bare: [], unders, leaning: new Map(looks.map(look => [look, leans(look.is)])), near: true }] : []
   })
 }
 
