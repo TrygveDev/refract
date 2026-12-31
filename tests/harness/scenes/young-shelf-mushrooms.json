@@ -62,7 +62,7 @@
       "stand": [
         2.5,
         0,
-        0.9
+        0.5
       ],
       "look": [
         2.5,
@@ -170,7 +170,7 @@
       "left": 300
     },
     {
-      "hears": "block.shelf_mushroom.break",
+      "hears": "block.stone.break",
       "times": 1
     },
     {
