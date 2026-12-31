@@ -45,7 +45,7 @@ From 1.9 that also includes leaves and flowers.
 | 1.21.11 | 42 of 145 |
 | 26.3 | 17 of 25 |
 
-**Up close**, 1.8 can show 141 more blocks, including planks, concrete, bricks and logs, using [pictures on armor stands](#whole-blocks-on-18).
+**Up close**, 1.8 can show 185 more blocks, including planks, concrete, bricks, logs, and 44 slabs and stairs, using [pictures on armor stands](#whole-blocks-on-18).
 
 From 1.9, Refract can [draw more blocks over their stand-ins](#displays-over-a-stand-in). These include stairs, slabs, walls, fences and, through 1.19.3, whole blocks.
 That brings the totals up close to 874 of 933 on 1.9.4, 805 of 863 on 1.12.2 and 673 of 713 on 1.13.2.
@@ -589,16 +589,17 @@ from 1.11 to 1.12.2 the **shulker box without a color**, whose tooltip says what
 ### Whole blocks on 1.8
 
 1.8 has no display, and can't pick a model by an item's number or wear. But it draws whatever block an armor stand wears on its head as that block's item model, and a pack can say what that is. So the
-pack takes 141 items of 1.8's own blocks and gives each one picture to carry *for the head only*. Over each side of a stand-in that a player can come to see stands an armor stand nobody sees or
+pack takes 159 items of 1.8's own blocks and gives each one picture to carry *for the head only*. Over each side of a stand-in that a player can come to see stands an armor stand nobody sees or
 can touch, whose head holds up one such picture as a thin plate (`tools/textures/plates.js` makes them, `engine/steps/s777_778/plates.calx` says where a stand is). That shows whole blocks with a
-picture for each side: planks, concrete, deepslate and its bricks, blackstone, tuff, copper, logs. [BLOCK_LOOKS](../BLOCK_LOOKS.md) lists those that have their own look on 1.8, and those that don't, with the reason.
+picture for each side: planks, concrete, deepslate and its bricks, blackstone, tuff, copper, logs. And it shows [some slabs and stairs](#slabs-and-stairs-on-18). [BLOCK_LOOKS](../BLOCK_LOOKS.md) lists those that have their own look on 1.8, and those that don't, with the reason.
 
 **Which blocks.** A picture takes an item, and there are only so many items a head draws as a block. All whole blocks that lack a look would need some 310. So the blocks go by how much of them a player meets for each picture they
 need (`plates.js`, `WORTH`): first what whole walls and floors are built of, then what the world is made of. That is judged, not counted: Mojang's own structures and worlds name only what is found, not what
 players build. Glazed terracotta, concrete powder and workbenches with four different sides wait.
 
 **Which items.** Every item 1.8 draws as a block on a head and whose one side a picture can cover: whole blocks, stairs, slabs, carpets, pressure plates, a layer of snow and the daylight detector. The rest of a player's
-blocks are left out for what others wear in their place (`HATS`): what teams, snow golems, shops and minigames put on heads most keeps its own look.
+blocks are left out for what others wear in their place (`HATS`): what teams, snow golems, shops and minigames put on heads most keeps its own look. Fences, walls, buttons and the dragon egg are too small for a whole side.
+They carry a quarter of one, and so do the infested stones and the old wooden slab.
 
 | | What Refract does about it |
 |---|---|
@@ -621,6 +622,22 @@ blocks are left out for what others wear in their place (`HATS`): what teams, sn
 | **1.8 puts no solid block where a stand has its feet**, not even one without a size, and that is the free place beside each side | One whose feet are on the very edge of a place isn't in it. So those for the top and for a side that stands upright have their feet exactly on the ground there (`FEET` in `plates.calx`), and a block goes down on, beside and along such a block at once |
 | **The stands that are in the way all the same**: those for the underside, those whose picture lies on its side, as that of a log, and any for a fence or a wall put in the place below, which reaches up to them. An item has one way to lie on a head, and only one edge of a picture can be at the feet. The game then says only that the item was used in the air | Refract makes that click itself (`engine/in_the_way.calx`). If nothing was clicked in that tick and the player looks through such a place, the host looks for the first block in their line of sight, with the boxes that 1.8 has for it (`tools/blocks/aims.mjs`), and the server gets a click on that side, as from a 26.4.1 client. It decides as ever, so nobody builds into a mob or into themselves. The block is there after a round trip, with its sound and the swing of the arm |
 | **1.8.0 can click on such a stand.** Markers came in 1.8.1, and all of 1.8 speaks one protocol | The first click on one tells. Then that player gets the stand-ins alone, as before, and the server never hears of the click (`Laid.unwanted`) |
+
+### Slabs and stairs on 1.8
+
+A slab or a stair goes as one that 1.8 has, and armor stands put the pictures of the real one over it, as over a [whole block](#whole-blocks-on-18). All that is said there holds here too.
+
+| | What Refract does about it |
+|---|---|
+| **A side is no whole square.** A picture can't be cut, and one for each shape of a side would take more items than there are | A side that is whole gets the block's own whole picture. Every other one is put together from quarters: one item for each material carries a quarter of its picture, and does the slab and the stairs of it, and for copper the waxed ones (`tiles` in `plates.js`). A slab takes at most 10 plates and stairs 15 |
+| **Every quarter shows the same part of the picture**, the lower left one. Four different ones would take four items | On bricks, tiles and planks the pattern still meets at each edge. Side by side with 26.4.1 one sees that a brick is as long as another where it shouldn't be |
+| **Which materials.** 18 items are left that can carry a quarter | Those that Mojang's structures have most slabs and stairs of (`PARTS`, counted), and the newer woods, which are in none of them (*judged*). Only where the whole block has its picture already. The other 134 slabs and stairs wait for items |
+| **A side in the middle of the block**: a slab's upper one, a step's upper side and its front | The stand is half a block further in. A step's front is lit by the place beside the block, and hides when that is solid: what a player sees there then is the front of the stand-in |
+| **What another block covers.** A floor of slabs would take ten plates for each | Each block says which eighths of it are full (`fills` in `plates.calx`), and a plate that lies against full ones isn't sent. A slab in a floor takes one plate, and stairs in a row some six |
+| **A quarter on the half of a floor that is nearer to its stand's feet** would have them a sixteenth of a block in the place behind, and be as dark as that where a wall is | It is turned by half (`lit` in `plates.js`), and its feet are in its own place |
+| **A quarter is half as wide**, so with the same lean its far edge would come out half as far | It leans twice as far |
+| **The item shines through.** Fences and buttons are thin | Drawn on a graphics card the way 1.8 does, 1 to 11 blocks away, the item itself was at most 0.35 % of a floor or a wall of quarters, for the buttons, and 0.06 % for the slab |
+| **A fence and a button are too small for a quarter**, as 1.8 draws an item in a pack at most four times as large | Their models are a sixth larger in the pack, and everything that shows them makes them that much smaller again (`larger` and `smaller` in `plates.js`). 1.8 and 1.8.1 have no word for the ground and a frame, so they are a sixth larger there |
 
 ### In the hand
 

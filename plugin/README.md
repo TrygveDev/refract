@@ -255,8 +255,8 @@ Once you answer, the message stops. Type `/refract textures` to bring it back.
 If you turn the pack on, blocks and items change right away and the server offers it each time you join.
 If the game closes before it gets the pack, you get the message again on your next visit instead.
 
-The pack adds textures for [204 newer blocks](../docs/BLOCK_LOOKS.md#18-to-189), including leaf litter, moss, deepslate and copper ore.
-Six also have item textures. Of the 204 blocks, 141 use [armor stands](#newer-textures) and change only up close.
+The pack adds textures for [248 newer blocks](../docs/BLOCK_LOOKS.md#18-to-189), including leaf litter, moss, deepslate and copper ore.
+Six also have item textures. Of the 248 blocks, 185 use [armor stands](#newer-textures) and change only up close.
 Examples include cherry planks, concrete and blackstone bricks.
 
 If you wear an item used by those stands on your head, such as spruce planks, it looks like a flat plate in third person (F5).

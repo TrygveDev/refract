@@ -5901,7 +5901,10 @@ fn on_1_8_nobody_wears_a_picture_that_is_for_a_block() ! Error {
         var w = Writer.new()
         w.u8(1)
         _ = rig.does("flying", w)
-        assert((try heads(rig)) == [(7, carries)], "{carries}: {try heads(rig)}")
+        // One that goes as its twin is that then.
+        let twin = items[usize.wrap(goes)]
+        let again = if instead == twin { List<(i32, i32)>() } else { [(7, twin)] }
+        assert((try heads(rig)) == again, "{carries}: {try heads(rig)}")
         assert((try puts_on(mut rig, 8, coats.items[i])) == [(8, carries)], "{carries}")
     }
 }

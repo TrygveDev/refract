@@ -25,13 +25,13 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
 
 ### Textures
 
-- **With the pack, 1.8 shows 253 of the 948 newer blocks with their own look.** *Measured.* The [block report](../BLOCK_LOOKS.md) lists the rest and explains why.
+- **With the pack, 1.8 shows 297 of the 948 newer blocks with their own look.** *Measured.* The [block report](../BLOCK_LOOKS.md) lists the rest and explains why.
   - 63 use spare states. 39 more states are spare and wait for a block: 16 of the comparator, 10 of each trapdoor, two of a tripwire and one of vines.
   - 49 already look right. Some, such as banners and heads, use extra block data.
-  - 141 full blocks use [armor stands with one picture per side](LEGACY_TEXTURES.md#whole-blocks-on-18) up close. The stands can show full blocks and one lantern.
-    Another 77 full blocks still wait, and 213 slabs, stairs and walls. A picture hides inside its item, so nothing one can see through can carry one: no leaves, glass, trapdoors or flat pictures.
-    Only two solid items are left that can cover a whole side: the dragon egg and the old wooden slab. That game draws an item in a pack at most four times as large, so a fence, a wall or a button only covers a quarter of one. Anvils and gates have no even side.
-    A slab or a stair is made of quarters, so those pictures would do for them. Nobody has tried.
+  - 141 full blocks use [armor stands with one picture per side](LEGACY_TEXTURES.md#whole-blocks-on-18) up close, and [44 slabs and stairs](LEGACY_TEXTURES.md#slabs-and-stairs-on-18) use several. The stands can show nothing else but one lantern.
+    Another 77 full blocks still wait, and 169 slabs, stairs and walls. A picture hides inside its item, so nothing one can see through can carry one: no leaves, glass, trapdoors or flat pictures.
+    Every solid item that can cover a side or a quarter of one carries a picture now, but for those that others wear in place of these. Anvils and gates have no even side.
+    An item could carry a second picture for a stand's hand. It works on a graphics card, and has not been built: other players would see it in the hand of who holds that item.
   - A falling block could show any state without an item, but no state is free. Hiding it below or behind a block would also intercept clicks.
     When you aim, 1.8.9 expands each entity's box by 0.1 (`Entity.getCollisionBorderSize`, *read in the 1.8.9 jar*).
     That leaves 0.09 sticking out on the sides and 0.08 on top.
