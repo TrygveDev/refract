@@ -136,6 +136,10 @@ impl<S> Ctx<S> {
         self.effects.push(Effect.ToClient { name: "window_items", start: 0, end: self.bytes.len() })
     }
 
+    /// Has the client take what this handler sends it as one, with the packet itself if that is a rewrite: nothing is drawn in between. For clients that know bundles (1.19.4). It ends
+    /// a bundle the server has begun, so not within one.
+    pub fn as_one(mut self) { self.effects.push(Effect.AsOne) }
+
     /// Sends a packet toward the client that is large and can wait: the steps between take turns with
     /// the packets that come after it (`later.calx`). Everything sent this way arrives in the order it
     /// was sent in. With `replaces`, it takes the place of the last such packet of the same name if
