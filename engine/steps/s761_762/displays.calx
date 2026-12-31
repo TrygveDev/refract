@@ -43,7 +43,7 @@ import steps.s761_762.lines.{Layout, Side, laid}
 import steps.s761_762.slides.{EVERY, GLIDES, Glide, Slide, Spot, Vec3}
 import steps.s761_762.outlines.{colored, nearest, uncolored}
 import steps.s761_762.printed.{NAMED, Print, USUAL_BOX as BOX, nearest as nearest_size}
-import steps.s761_762.stands.{FLAGS, GLOWING, TEXT_DISPLAY, contents, destroy, goes_on, line, looks, posture, put, ride, shines, stand, teleported, wear}
+import steps.s761_762.stands.{FLAGS, GLOWING, TEXT_DISPLAY, contents, destroy, goes_on, line, looks, poses, posture, put, ride, shines, stand, teleported, wear}
 import steps.s761_762.store.{Store}
 import types.json_text.{MAX_JSON, parsing_work}
 import types.v120
@@ -640,7 +640,7 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
         let had = shown.stance
         var stance = shown.to_stand(had, small, ctx.now())
         if not go(mut ctx, entity, mut shown, at, stance.faces) { stance.faces = had.faces }
-        if not shown.wears or small != had.small or stance.head != had.head { posture(mut ctx, entity, stance) }
+        if not shown.wears { posture(mut ctx, entity, stance) } else { poses(mut ctx, entity, had, stance) }
         shown.stance = stance
         if changed or not shown.wears or full != shown.whole { wear(mut ctx, entity, shown.worn_as(form)) }
         shown.wears = true
