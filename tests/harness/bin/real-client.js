@@ -181,7 +181,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const byHand = pack?.answer === 'by-hand' ? await putInByHand({ version, port, game }) : pack?.playersOwn ? putPlayersIn({ version, game }) : {}
     const start = (more) => {
       report.starts = (report.starts ?? 0) + 1
-      client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name, server: { host: '127.0.0.1', port: gate.port }, account: account?.client, keys: keys?.origin, options: { ...options, ...byHand }, sounds: Boolean(ears), ...(pack?.changes?.pictures && { memory: '5G' }), ...more })
+      client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name, server: { host: '127.0.0.1', port: gate.port }, account: account?.client, keys: keys?.origin, options: { ...options, ...byHand }, sounds: Boolean(ears), ...(pack?.changes?.pictures && { memory: '5G', cores: pack.changes.cores }), ...more })
     }
     // A game up to 1.19.4 that is told its server at start forgets the yes to a pack, and asks again when another comes in the world.
     // One that joins by its menu keeps it, as a player's does.
@@ -782,7 +782,7 @@ run(async () => {
   // The server's own pack without one of Refract's.
   if (pack?.answer === 'own') pack.alone = /^newer_textures = false\s*$/m.test(settings)
 
-  const startServer = (o) => untouched ? freshServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), feet: FEET, budgetMs: values.budget }) : calciteServer({ ...o, soon: pack && !pack.alone && !['early', 'late'].includes(pack.comes), calcite: values.calcite, plugin: path.resolve(updates ? values.against : values.plugin), beside, dataPacks, settings: o.source ? `${settings}\nnewer_textures_source = "${o.source}"\n` : settings, operator, args: account?.server.args, properties: { ...world, ...account?.server.properties, ...(chat ? { 'enforce-secure-profile': chat.enforced } : {}), ...o.properties }, calciteProperties: chat?.older ? { 'unsigned-chat-for-older-versions': true } : {} })
+  const startServer = (o) => untouched ? freshServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), feet: FEET, budgetMs: values.budget }) : calciteServer({ ...o, soon: pack && !pack.alone && !['early', 'late'].includes(pack.comes), calcite: values.calcite, plugin: path.resolve(updates ? values.against : values.plugin), beside, dataPacks, settings: o.source ? `${settings}\nnewer_textures_source = "${o.source}"\n` : settings, operator, args: account?.server.args, properties: { ...world, ...account?.server.properties, ...(chat ? { 'enforce-secure-profile': chat.enforced } : {}), ...o.properties }, calciteProperties: { ...o.calciteProperties, ...(chat?.older ? { 'unsigned-chat-for-older-versions': true } : {}) } })
   const startBoth = (o) => serversBehindVelocity({ ...o, account, calcite: values.calcite, plugin: path.resolve(values.plugin), settings })
   // The server takes some seconds until it has its packs, and the game is downloaded meanwhile. Not when another server
   // comes first, or when it has to be told of a pack that isn't made yet. The session waits for it and says what went wrong.

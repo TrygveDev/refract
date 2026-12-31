@@ -72,7 +72,7 @@ export function serverList (name, address) {
  * Returns a handle with its log lines and the player's hands. With `sounds` its log says what it plays (heard.js).
  * With `byMenu` it isn't told of the server, and joins once it has loaded and `joinByMenu` is called.
  */
-export function startClient (installed, { display, dir, logFile, name, server, account, keys, options = {}, memory = '2G', sounds = false, byMenu = false }) {
+export function startClient (installed, { display, dir, logFile, name, server, account, keys, options = {}, memory = '2G', cores, sounds = false, byMenu = false }) {
   // 1.17, told to join at start, draws the connect screen before it has the shaders for it and
   // crashes, on Mojang's server too. It joins through its menu, as a player does.
   byMenu ||= installed.values.version_name === '1.17'
@@ -115,7 +115,7 @@ export function startClient (installed, { display, dir, logFile, name, server, a
       game_directory: game
     }
   })
-  const proc = startProcess(installed.java.java, [...line, ...extra], {
+  const proc = startProcess(cores ? 'taskset' : installed.java.java, [...(cores ? ['-c', `0-${cores - 1}`, installed.java.java] : []), ...line, ...extra], {
     cwd: game,
     logFile,
     label: 'client',

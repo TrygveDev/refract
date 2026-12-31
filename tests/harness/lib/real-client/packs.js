@@ -359,7 +359,8 @@ export function zip (files) {
 export const ownPack = (version, changes) => zip(ownFiles(version, changes))
 
 /** The files in it, `[path, bytes]` each. */
-export function ownFiles (version, changes = {}) {
+export function ownFiles (version, asked = {}) {
+  const changes = { ...asked, pictures: asked.pictures?.[version] ?? asked.pictures }
   // The game the server itself speaks isn't in the list, as it needs nothing of Refract's. The newest one's files do for it.
   const last = CLIENTS.at(-1)
   const newer = toProtocol(version) > Math.max(...last.protocols)
