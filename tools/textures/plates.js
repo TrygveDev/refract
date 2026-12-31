@@ -82,10 +82,10 @@ const large = n => Math.round((8 + (n - 8) * LARGE) * 1e4) / 1e4
 // The shape of each item in 1.8, by the model it has in the pack: what of its north side the picture covers, as [left, lower, right, upper], which has to be all of the item, or else one sees the rest
 // beside it on a head. `behind` has the sides that look the other way, each as [how deep in the model, left, right, and if it isn't as high as the picture, lower, upper]: on a head they are as near as the picture.
 // The first is the nearest behind the north side. `fronts` are what else looks north, the same way. `near` is how deep the north side itself is.
-// `flat` are those whose model lies in 1.8, and so stands here (`upright`). `inset`, `copies` and `thick` are `INSET`, `COPIES` and `THICK` for that shape alone. `own` has the boxes of the game's own item, and `large` has them larger (`LARGE`).
+// `flat` are those whose model lies in 1.8, and so stands here (`upright`). `inset`, `copies` and `thick` are `INSET`, `COPIES` and `THICK` for that shape alone, and `turn` is when it is its turn for a picture (`alike`). `own` has the boxes of the game's own item, and `large` has them larger (`LARGE`).
 // Most blocks go on what is as deep as a block or half of one, so those are cheaper to draw. They can be thicker on a head than a carpet before one sees the item itself, and then need fewer smaller pictures.
-const WHOLE = { copies: 8, thick: 1.8e-5 }
-const HALF = { copies: 8, thick: 1.1e-5, inset: 0.005 }
+const WHOLE = { copies: 8, thick: 1.8e-5, turn: 0 }
+const HALF = { copies: 8, thick: 8e-6, turn: 1 }
 const SHAPES = {
   cube: { ...WHOLE, over: [0, 0, 16, 16], near: 0, behind: [[16, 0, 16]] },
   enchanting_table: { over: [0, 0, 16, 12], near: 0, behind: [[16, 0, 16]] },
@@ -177,7 +177,8 @@ export function upright (display) {
 // block on each side in turn: one of so many is nearly always nearest. How often something else than the picture was seen, worked out for floors and walls 2 to 16 blocks away: 1 to 2 % of it with
 // the smaller ones alone, as it was in Mojang's 1.8.9 too, and hardly any like this, drawn by a graphics card the way 1.8 does (`THICK`, and docs/dev/LEGACY_TEXTURES.md).
 // Each picture costs the player time to paint, so there are only as many as it takes. Seen from standing height and from a block above the floor in 60 views, each beside one of the picture alone, a plate of
-// `WHOLE` differed on 0.011 % of the dots with 8 smaller pictures and on 0.029 % with 16 at `THICK`, and one of `HALF` on 0.058 and 0.087 %. With 8 at `THICK` it was 0.071 and 0.14 %, with patches six blocks off.
+// `WHOLE` differed on 0.011 % of the dots with 8 smaller pictures and on 0.029 % with 16 at `THICK`. One of `HALF` did on 0.11 and 0.09 % in 120. With an `INSET` of 0.005 it was 0.06 %, but then dots of
+// the picture showed on a slab in a hand 7 blocks away, which are clean at 10 like this (run 53049546622).
 const COPIES = 16
 const LESS = 0.05
 const SHRINKS = [[1, 0.3, 0.6, 0.1], [0.1, 1, 0.3, 0.6], [0.6, 0.1, 1, 0.3], [0.3, 0.6, 0.1, 1]]
@@ -553,15 +554,15 @@ export function cheapest (costs) {
   return out
 }
 
-/** `costs` as `cheapest` takes them, so that no line gets a column that is `slow` while there is one that isn't for each line up to it. */
-export function slowLast (costs, slow) {
-  const quick = slow.filter(is => !is).length
+/** `costs` as `cheapest` takes them, so that the columns are given out by their `turns`: the first lines get those of turn 0, the next ones those of turn 1, and so on. */
+export function inTurn (costs, turns) {
+  const upTo = turn => turns.filter(t => t <= turn).length
   // More than all the colors together can be apart.
-  return costs.map((line, i) => i < quick ? line.map((cost, to) => slow[to] ? cost + 1e9 : cost) : line)
+  return costs.map((line, i) => line.map((cost, to) => cost + (turns[to] > 0 && i < upTo(turns[to] - 1) ? 1e9 : 0)))
 }
 
 // Which item carries which of `pictures`, as [{ name, hat, picture }]: each is on the one that looks most like it, so that what is seen of the item for once (`COPIES`) is hardly seen as such.
-// What still takes `COPIES` to paint is for the last of them, as `choose` has first what a player meets most.
+// `choose` has first what a player meets most. Those go on whole blocks, which are cheap to paint and show the item least, then on stairs and slabs, and the last on what still takes `COPIES` (`turn` in `SHAPES`).
 function alike ({ newest, client }, pictures, carriers, part = 1) {
   const ofItem = ({ name }) => {
     const { elements, textures } = resolve(client, `item/${fileOf(name)}`)
@@ -571,7 +572,7 @@ function alike ({ newest, client }, pictures, carriers, part = 1) {
   const far = (a, b) => a.reduce((sum, n, i) => sum + (n - b[i]) ** 2, 0)
   const colors = carriers.map(ofItem)
   const costs = pictures.map(picture => { const wants = meanOf(newest, picture.split(' over')[0]); return colors.map(own => Math.max(...own.map(color => far(color, wants)))) })
-  return cheapest(slowLast(costs, carriers.map(({ name }) => paintOf(shapeOf(name), part).copies === COPIES))).map((to, i) => ({ ...carriers[to], picture: pictures[i] }))
+  return cheapest(inTurn(costs, carriers.map(({ name }) => part < 1 ? 0 : SHAPES[shapeOf(name)].turn ?? 2))).map((to, i) => ({ ...carriers[to], picture: pictures[i] }))
 }
 
 // The names of an item's pictures as the newest game's model of its shape has them. The two have the same faces, but that the newer one leaves out some that lie against others.

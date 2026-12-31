@@ -117,6 +117,9 @@ const ITSELF: i32 = 16
 const UNSEEN: i32 = 2
 const CLOSE: i32 = 1
 
+// In `Coats.unders`, what the client can't have any longer.
+const NO_UNDER: i32 = -1
+
 /// What the client has under the models of a block.
 pub struct Under {
     /// Its place in `Coats.unders` from 1 on, or 0 for the usual stand-in.
@@ -261,14 +264,21 @@ impl Coats {
         out.blocks.retain(|b| not lost.any(|r| b.first >= r.first and b.first < r.first + r.count))
         for (i, under) in self.unders.enumerate() {
             if runs.any(|r| under >= r.first and under < r.first + r.count) { continue }
+            var shows = false
             for (p, codes) in self.codes.enumerate() {
                 for (at, code) in codes.enumerate() {
-                    if code >> PLACE != i32.wrap(i) + 1 or code & UNSEEN == 0 { continue }
+                    if code >> PLACE != i32.wrap(i) + 1 { continue }
+                    if code & UNSEEN == 0 {
+                        shows = true
+                        continue
+                    }
                     out.codes[p][at] = 0
                     // A chest is as before, and its lid stays shut.
                     if not self.has_lid(p, at) { out.patterns[p][at].clear() }
                 }
             }
+            // Nothing lies over it, and nothing may from now on: the engine puts some there by itself (`steps.s777_778.aside`).
+            if not shows { out.unders[i] = NO_UNDER }
         }
         return out
     }
