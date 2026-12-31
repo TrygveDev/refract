@@ -241,7 +241,7 @@ export function countInstructions ({ xlate, record, clients, packets = 20000, to
         .map(l => /^\s*([\d,]+) \([\s\d.]+%\)\s+(?:\S*:)?(.+?)(?: \[.*\])?$/.exec(l)).filter(Boolean).map(([, n, name]) => [Number(n.replaceAll(',', '')), name]).filter(([, name]) => name !== 'PROGRAM TOTALS')
       const own = table('no').slice(0, 200)
       all[protocol] = { total, own, with: table('yes').slice(0, 200), callers: callersOf(annotate('--tree=caller'), new Set(own.slice(0, 16).map(([, name]) => name))) }
-      log(`${gameVersionOf(protocol)}: ${(total / 1e6).toFixed(0)} million instructions for ${Math.min(packets, frames.length)} packets`)
+      log(`${gameVersionOf(protocol)}${pack ? ' with the pack' : ''}: ${(total / 1e6).toFixed(0)} million instructions for ${Math.min(packets, frames.length)} packets`)
       for (const [n, name] of all[protocol].own.slice(0, top)) log(`    ${(100 * n / total).toFixed(1).padStart(5)} %  ${name}`)
     }
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
@@ -273,7 +273,7 @@ export async function against ({ before, after, record, clients, counts, pack = 
   for (const protocol of counted) {
     const [was, is] = [earlier[protocol].total, counts[protocol].total]
     all[protocol] = { ...all[protocol], before: was, after: is }
-    log(`${gameVersionOf(protocol)}: ${(was / 1e6).toFixed(1)} million instructions before and ${(is / 1e6).toFixed(1)} now, ${(100 * is / was).toFixed(1)} of a hundred`)
+    log(`${gameVersionOf(protocol)}${pack ? ' with the pack' : ''}: ${(was / 1e6).toFixed(1)} million instructions before and ${(is / 1e6).toFixed(1)} now, ${(100 * is / was).toFixed(1)} of a hundred`)
     const own = new Map(earlier[protocol].own.map(([n, name]) => [name, n]))
     const moved = new Map(counts[protocol].own.map(([n, name]) => [name, n - (own.get(name) ?? 0)]))
     for (const [name, n] of own) if (!moved.has(name)) moved.set(name, -n)

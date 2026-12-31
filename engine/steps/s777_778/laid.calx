@@ -168,13 +168,20 @@ pub fn beside(index: i32, side: i32) -> i32 {
     return if inside { index + by } else { -1 }
 }
 
-// Which of the blocks around the one at `index` in its section are marked in `marks`, a bit for each, as `Coated.shut` has them.
+// Which of the blocks around the one at `index` in its section are marked in `marks`, a bit for each, as `Coated.shut` has them. As `beside` says it for each side, but a chunk asks this for thousands of
+// blocks, so it is all in one. A layer is four numbers of 64 bits, with 16 for each row.
 fn marked(marks: [u64; 64], index: i32) -> i32 {
+    let (x, z, y) = (index & 15, (index >> 4) & 15, index >> 8)
+    let (n, bit) = (usize.wrap(index >> 6), u64.wrap(index & 63))
+    let one = |word: u64, by: u64, side: i32| i32.wrap((word >> by) & 1) << side
     var all = 0
-    for side in 0..SIDES {
-        let other = beside(index, side)
-        if other >= 0 and (marks[usize.wrap(other >> 6)] >> u64.wrap(other & 63)) & 1 == 1 { all = all | (1 << side) }
-    }
+    if y > 0 { all = all | one(marks[n - 4], bit, 0) }
+    if y < 15 { all = all | one(marks[n + 4], bit, 1) }
+    if z > 0 { all = all | (if bit >= 16 { one(marks[n], bit - 16, 2) } else { one(marks[n - 1], bit + 48, 2) }) }
+    if z < 15 { all = all | (if bit < 48 { one(marks[n], bit + 16, 3) } else { one(marks[n + 1], bit - 48, 3) }) }
+    if x > 0 { all = all | one(marks[n], bit - 1, 4) }
+    if x < 15 { all = all | one(marks[n], bit + 1, 5) }
+    if y > 1 { all = all | one(marks[n - 8], bit, 6) }
     return all
 }
 
@@ -243,19 +250,20 @@ impl Coated {
         return self.shut[at] != was
     }
 
-    // The same for all of a section that has just come, as `Filled` has them. Only slabs and stairs have more models than `PARTS` says, and two whole blocks that meet are solid.
+    // The same for all of a section that has just come, as `Filled` has them. Only slabs and stairs have more models than `PARTS` says, and two whole blocks that meet are solid. The blocks go up by their
+    // places, so the one on a side is always farther on than it was for the block before.
     fn fits(mut self, filled: mut Filled, coats: Coats) {
-        for n in 0usize..self.blocks.len() {
-            if self.blocks[n] & 7 < PARTS { continue }
-            let mine = filled.of(coats, state_of(self.blocks[n]))
-            for side in 0..6 {
-                let index = beside(self.blocks[n] >> 19, side)
-                if index < 0 { continue }
-                let (at, there) = self.find(index)
-                if not there { continue }
-                let other = filled.of(coats, state_of(self.blocks[at]))
-                if is_covered(mine, side, other) { self.shut[n] = self.shut[n] | (COVERED << side) }
-                if is_covered(other, side ^ 1, mine) { self.shut[at] = self.shut[at] | (COVERED << (side ^ 1)) }
+        if not self.fitted { return }
+        for (side, by, last) in [(1, 256, 0xF00), (3, 16, 0xF0), (5, 1, 0xF)] {
+            var other = 0usize
+            for n in 0usize..self.blocks.len() {
+                let there = (self.blocks[n] >> 19) + by
+                while other < self.blocks.len() and self.blocks[other] >> 19 < there { other += 1 }
+                if other == self.blocks.len() { break }
+                if self.blocks[other] >> 19 != there or (there - by) & last == last or (self.blocks[n] & 7 < PARTS and self.blocks[other] & 7 < PARTS) { continue }
+                let (mine, its) = (filled.of(coats, state_of(self.blocks[n])), filled.of(coats, state_of(self.blocks[other])))
+                if is_covered(mine, side, its) { self.shut[n] = self.shut[n] | (COVERED << side) }
+                if is_covered(its, side ^ 1, mine) { self.shut[other] = self.shut[other] | (COVERED << (side ^ 1)) }
             }
         }
     }
@@ -306,6 +314,9 @@ impl Filled {
         return all
     }
 }
+
+// Whether a block that fills `other` hides all of what one that fills `mine` has on side `side`, where they meet. Of two whole ones it says no, as those are told apart by being solid.
+fn covers(other: i32, side: i32, mine: i32) -> bool { return mine & other != 0xFF and is_covered(mine, side, other) }
 
 /// So many models, as `Coated.blocks` counts them, have only slabs and stairs on 1.8: a whole block has one for each side.
 const PARTS: i32 = 7
@@ -551,9 +562,9 @@ impl Around {
         self.ready = true
         self.eye = eye
         self.blocks.clear()
-        let both = if plates { BOTH } else { 1 }
-        // Most blocks near each other are of a few states.
+        // Most blocks near each other are of a few states. What `Kind` says of the last is kept here, as this goes for many thousands of blocks.
         var (last, kind) = (-1, 0usize)
+        var (outer, inner, mark, close) = (0, 0, false, false)
         // How many displays there are, how many nearer than `nearer`, and whether that is enough.
         var (total, nearer, sure, enough) = (0usize, 0usize, 0usize, false)
         // Up to where all are gathered, and where that ends.
@@ -635,16 +646,21 @@ impl Around {
                     if state != last {
                         last = state
                         kind = self.kind_of(coats, state)
+                        outer = self.kinds[kind].sides
+                        inner = self.kinds[kind].inner
+                        mark = self.kinds[kind].mark
+                        close = self.kinds[kind].under.close
                     }
-                    if self.kinds[kind].mark and not marks { continue }
+                    if mark and not marks { continue }
                     let shut = if plates { hidden(found[i].shut[n]) } else { found[i].shut[n] }
                     // One in the ground has none wherever the player goes.
-                    if shut != 0 and self.kinds[kind].takes(63 * both & ~shut) == 0 { continue }
+                    if shut != 0 and takes(outer, 63 & ~shut) == 0 and (inner == 0 or takes(inner, 63 & ~(shut >> 6)) == 0) { continue }
                     let at = Position { x: x + i32.wrap(bx), y: y + i32.wrap(by), z: z + i32.wrap(bz) }
                     let on = plates and shown.contains(key_of(at))
                     self.blocks.push(Near { away: away, at: at, kind: kind, shut: shut, on: on })
-                    if enough or (not first and all <= most) or away > far * far or (away > CLOSE * CLOSE and not on and self.kinds[kind].under.close) or (away > WITHIN * WITHIN and self.kinds[kind].mark) or (plates and not on and away > NEW * NEW) { continue }
-                    let count = self.kinds[kind].takes((side_x[bx] | side_y[by] | side_z[bz]) * both & ~shut)
+                    if enough or (not first and all <= most) or away > far * far or (away > CLOSE * CLOSE and not on and close) or (away > WITHIN * WITHIN and mark) or (plates and not on and away > NEW * NEW) { continue }
+                    let sides = side_x[bx] | side_y[by] | side_z[bz]
+                    let count = takes(outer, sides & ~shut) + (if inner == 0 { 0usize } else { takes(inner, sides & ~(shut >> 6)) })
                     counts[usize.wrap(place_in(if on { held(away) } else { away }))] += count
                     total += count
                 }
@@ -677,7 +693,8 @@ impl Around {
             let sides = (low | high) * both & ~near.shut
             if sides != near.sides or near.count == 0 {
                 near.sides = sides
-                near.count = self.kinds[near.kind].takes(sides)
+                let inner = self.kinds[near.kind].inner
+                near.count = takes(self.kinds[near.kind].sides, sides & 63) + (if inner == 0 { 0usize } else { takes(inner, sides >> 6) })
             }
             // One in the ground, or that shows nothing from here.
             if near.count == 0 { continue }
@@ -795,11 +812,6 @@ struct Kind {
 }
 
 impl Kind {
-    // How many displays it takes where the player can come to see the sides `open`, and on 1.8 with `BOTH`.
-    fn takes(self, open: i32) -> usize {
-        return if self.inner == 0 { takes(self.sides, open & 63) } else { takes(self.sides, open & 63) + takes(self.inner, open >> 6) }
-    }
-
     // Whether what lies over it stays in the middle of its block, however far off the player is.
     fn stays(self) -> bool { return self.under.unseen or self.mark }
 }
@@ -1118,6 +1130,12 @@ impl Laid {
         return if there { state_of(found[i].blocks[n]) } else { -1 }
     }
 
+    // Whether the section that `at` is in has slabs or stairs, or what lies against one.
+    fn fitted(self, at: Position) -> bool {
+        let found = self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return false
+        return found.any(|s| s.section == at.y >> 4 and s.fitted)
+    }
+
     // Whether `near`, of block state `state`, is a vine right below a ceiling.
     fn below_a_ceiling(self, near: Near, state: i32) -> bool {
         if state >= GROW.0 and state <= GROW.1 { return near.shut & ROOF != 0 }
@@ -1171,8 +1189,8 @@ impl Laid {
             let there = Position { x: at.x + by_x, y: at.y + by_y, z: at.z + by_z }
             let (mine, other) = (self.filled.of(self.coats, state), self.filled.of(self.coats, self.state_at(there)))
             // As `set` has it. What was there before may have covered it.
-            if self.hides(at, side, other != 0 and is_covered(mine, side, other)) { changed = true }
-            if other != 0 and self.hides(there, side ^ 1, is_covered(other, side ^ 1, mine)) { changed = true }
+            if self.hides(at, side, other != 0 and covers(other, side, mine)) { changed = true }
+            if other != 0 and self.hides(there, side ^ 1, covers(mine, side ^ 1, other)) { changed = true }
         }
         return changed
     }
@@ -1285,13 +1303,18 @@ impl Laid {
             let (_, new) = self.meets(Position { x: at.x, y: at.y + 2, z: at.z }, 6, state)
             changed = changed or new
             if is_solid(self.state_at(Position { x: at.x, y: at.y - 2, z: at.z })) { shut = shut | TWO_BELOW }
-            let mine = self.filled.of(self.coats, state)
+            // Nearly every change is where no slabs or stairs are, so that is seen to first.
+            let fits = count >= PARTS or self.fitted(at)
+            let inside = (at.x + 1) & 15 > 1 and (at.y + 1) & 15 > 1 and (at.z + 1) & 15 > 1
+            let mine = if count == 0 or (inside and not fits) { 0 } else { self.filled.of(self.coats, state) }
             for (i, (x, y, z)) in AROUND.enumerate() {
+                if inside and not fits { break }
                 let (there, side) = (Position { x: at.x + x, y: at.y + y, z: at.z + z }, i32.wrap(i))
+                if not fits and (beside(index_of(at), side) >= 0 or not self.fitted(there)) { continue }
                 let other = self.filled.of(self.coats, self.state_at(there))
                 if other == 0 { continue }
-                if is_covered(mine, side, other) { shut = shut | (COVERED << side) }
-                if self.hides(there, side ^ 1, is_covered(other, side ^ 1, mine)) { changed = true }
+                if covers(other, side, mine) { shut = shut | (COVERED << side) }
+                if self.hides(there, side ^ 1, covers(mine, side ^ 1, other)) { changed = true }
             }
         }
         if count > 0 or self.chunks.contains(key) {
@@ -1475,8 +1498,9 @@ impl Laid {
             var way = if self.plates { (0, 0, 0, ring_of(near.away)) } else if self.around.kinds[near.kind].stays() { (0, 0, 0, 0) } else { moved(near.at, near.away, eye) }
             var (first, ids, was, moved_before, had) = (0, IN_ORDER, 0, way, 0)
             var (there, lid, shuts) = (0, 0, 0i64)
+            let parts = self.around.kinds[near.kind].inner != 0
             for (i, m) in self.around.kinds[near.kind].models.enumerate() {
-                let inner = if self.plates and is_deep(m.number) { 6 } else { 0 }
+                let inner = if parts and is_deep(m.number) { 6 } else { 0 }
                 if m.side == 0 or (near.sides >> (m.side - 1 + inner)) & 1 == 1 { there = there | (1 << i32.wrap(i)) }
             }
             // What its displays showed until now, if it was another block or state, and as which item.
@@ -1691,6 +1715,20 @@ fn told(said: List<Said>) -> (usize, usize, usize) {
         }
     }
     return (shows, moves, goes)
+}
+
+@test
+fn what_is_marked_around_a_block_is_what_lies_beside_it() {
+    var marks: [u64; 64] = [0; 64]
+    for i in 0usize..64 { marks[i] = u64(i + 1usize).wrapping_mul(0x9E3779B97F4A7C15) }
+    for index in 0..4096 {
+        var all = 0
+        for side in 0..SIDES {
+            let other = beside(index, side)
+            if other >= 0 and (marks[usize.wrap(other >> 6)] >> u64.wrap(other & 63)) & 1 == 1 { all = all | (1 << side) }
+        }
+        assert(marked(marks, index) == all, "{index}: {marked(marks, index)} and not {all}")
+    }
 }
 
 @test
@@ -2825,14 +2863,8 @@ fn on_1_8_what_fills_a_side_counts_the_same_however_it_came() {
         }
         var other = made.copy()
         other.load(0, 0, [section])
-        for (n, (i, state)) in blocks.enumerate() {
-            // Where two whole ones meet a section says that they are solid, and isn't asked whether they fill as much.
-            var solid = 0
-            for (side, (x, y, z)) in AROUND.enumerate() {
-                let near = Position { x: (i & 15) + x, y: 64 + (i >> 8) + y, z: ((i >> 4) & 15) + z }
-                if [whole, both].contains(state) and [whole, both].contains(one.state_at(near)) { solid = solid | (COVERED << side) }
-            }
-            assert(one.chunks[0][0].shut[n] & ~(COVERED - 1) == other.chunks[0][0].shut[n] | solid, "{n}")
+        for n in 0usize..blocks.len() {
+            assert(one.chunks[0][0].shut[n] & ~(COVERED - 1) == other.chunks[0][0].shut[n], "{n}")
         }
     }
 }
