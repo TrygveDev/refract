@@ -31,6 +31,7 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
   - 141 full blocks use [armor stands with one picture per side](LEGACY_TEXTURES.md#whole-blocks-on-18) up close, and [42 slabs and stairs](LEGACY_TEXTURES.md#slabs-and-stairs-on-18) use several. The stands can show nothing else but one lantern.
     Another 77 full blocks still wait, and 171 slabs, stairs and walls. A picture hides inside its item, so nothing one can see through can carry one: no leaves, glass, trapdoors or flat pictures.
     Every solid item that can cover a side or a quarter of one carries a picture now, but for those that others wear in place of these. Anvils and gates have no even side.
+    Where many of these slabs and stairs are around a player, their game shows less than half as many pictures a second as before, measured without a graphics card. That is as slow as a floor of newer whole blocks, and it gets no slower.
     An item could carry a second picture for a stand's hand. It works on a graphics card, and has not been built: other players would see it in the hand of who holds that item.
   - A falling block could show any state without an item, but no state is free. Hiding it below or behind a block would also intercept clicks.
     When you aim, 1.8.9 expands each entity's box by 0.1 (`Entity.getCollisionBorderSize`, *read in the 1.8.9 jar*).
