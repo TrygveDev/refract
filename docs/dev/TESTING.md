@@ -1989,6 +1989,18 @@ Runs 52240275665 (the village), 52240279768 (the usual evening, and the village 
 It holds, but not at full speed: every tick was over 50 ms, as this machine is too small for the server and 100 players together. What each player costs in Refract, 0.7 to 0.8 ms of a tick, is as in the evenings of four minutes.
 Refract translates nothing for a player on 26.4.1, so that wasn't its doing. That the slow server took a player who glided for one who floats is *suspected*, not shown.
 
+**An hour with 21 and one with 50**, on 31 December 2026 with `main` of that day and #1054 (run 52985495807), each on a machine of its own, players of 21 versions who build, fight, fly, go to the Nether, die, leave and come back:
+
+| | 21, with the pack, among 20 newer mobs | 50 |
+|---|---|---|
+| A tick, and at the 99th of 100 | 59 and 148 ms | 152 and 305 ms |
+| Refract in it | 14.7 ms | 48.7 ms |
+| Calls, and the longest by the clock on the wall | 68 million, 43 ms | 108 million, 34.9 ms |
+| Calls over their time, faults, errors in the log | none | none |
+| The server's memory over the four quarters | 1,090, 1,113, 1,126, 1,143 MiB | 1,359, 1,373, 1,393, 1,402 MiB |
+| After everybody left | 356 MiB | 385 MiB |
+| Joined, and thrown out | 253 times, nobody | 606 times, nobody |
+
 ### Where the time goes, by version and by part
 
 *Measured* on 31 December 2026 on GitHub's machines with 4 processors, one to four minutes each, players of seven versions with the pack. No call was over its time, nobody was thrown out and the memory didn't grow.
