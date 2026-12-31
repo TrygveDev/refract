@@ -29,8 +29,11 @@ export default {
     // What the client was told of its shields' rest: how long, and since when. Its game begins anew in each world.
     let rest = { ticks: 0, at: 0 }
     let worlds = 0
+    // When an axe's own rest began, which the client hears of only for a moment if the button is up by then.
+    let struck = 0
     const deaf = listen(client, (name, p) => {
       if (name === 'set_cooldown') rest = { ticks: p.cooldownTicks, at: Date.now() }
+      if (name === 'set_cooldown' && p.cooldownTicks === AXE) struck = Date.now()
       if (name === 'respawn') { rest = { ticks: 0, at: 0 }; worlds++ }
     })
     /** Whether the player's game raises the shield it has in a hand. */
@@ -63,7 +66,8 @@ export default {
           await where()
           await ctx.idle(150 + latency)
           const took = before - await health()
-          if (took !== 0) ctx.problem(`${what}: the raised shield let ${took} damage through`)
+          // The player may heal by themselves meanwhile.
+          if (took > 0) ctx.problem(`${what}: the raised shield let ${took} damage through`)
         }
       })
       await ctx.idle(250)
@@ -105,15 +109,13 @@ export default {
         await server.order(`tp RefractEye ${x} ${HOME.y} ${z + 2.5} 180 0`)
         await server.order('item replace entity RefractEye weapon.mainhand with minecraft:iron_axe')
         await ctx.idle(1300)
-        let struck = 0
         await hold(ctx, 700 + latency, {
           press: other,
           during: async () => {
             await client.select(0)
             await ctx.idle(200 + latency)
-            const since = Date.now()
             hit(eye.client, id)
-            if (await ctx.until(() => rest.at >= since && rest.ticks === AXE, 1500)) struck = rest.at
+            await ctx.until(() => struck, 1500)
           }
         })
         if (!struck) ctx.problem('an axe hits the raised shield beside a spear, and the client isn\'t told of its rest', ctx.packets(/cooldown|entity_metadata/))

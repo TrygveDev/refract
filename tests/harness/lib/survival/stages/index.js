@@ -151,7 +151,7 @@ export const STAGES = [
   ownWorlds,
   fight,
   blows,
-  shield, besideASpear,
+  besideASpear, shield,
   missiles,
   swing,
   mobNames,
