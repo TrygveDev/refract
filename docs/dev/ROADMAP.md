@@ -207,7 +207,7 @@ packets. What is left:
 - **What a game can't have leaves its count**, so that 100 % is everything that game can do. We have checked 1.13 and newer ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)).
   Next are 1.12.2 to 1.9, and 1.8 last. All 26 hanging signs still count as missing in Blocks through 1.13.2. An item that cannot stack still counts as missing if using it differs too.
   Still missing from 1.19.3 down, newest first, and what each would take:
-  - Golden dandelions, heavy cores, sulfur spikes and pale moss have a real block of their form there, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an item frame or an armor stand for each one near by. The same goes for mud and some ages
+  - Golden dandelions, heavy cores and pale moss have a real block of their form there, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an item frame or an armor stand for each one near by. The same goes for mud and some ages
     of carrots, potatoes and nether wart on 1.14 to 1.18.2, and from 1.16.5 down a moss carpet.
   - On 1.9 to 1.13.2 the pack leaves carrots, potatoes and nether wart all their heights. A few more plants need a stand nearby.
     With the pack, mud has the height of eight layers of snow. The game can take the layers away when their support changes, so the engine sends them again. Footsteps still sound like snow.
