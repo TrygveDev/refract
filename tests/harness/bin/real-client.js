@@ -19,7 +19,7 @@ import { asDrawn, compareLooks, looksOf, recordedLooks } from '../lib/real-clien
 import { allTurnedUp, asksWhatIsHeard, earsFor, recordingsOf, soundLines } from '../lib/real-client/heard.js'
 import { connects, errors, inScene, inWords, newTroubles, rawKeys, troubles, withoutBroken, withoutLateItems, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
-import { ANSWERS, BY_CHAT, COPIED, DISCS_FETCHED, DISCS_MADE, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAID_OF_A_PACK, SAYS_IT_FAILED, SEVERAL_PACKS, SOUNDS_KEPT, SOUNDS_MADE, SOUNDS_WITH_OWN, TAKES_ONE, THINKS_MS, answerPack, breaker, expected, isAnswer, itemsOf, kindOf, largestDiscs, newerSounds, ownFiles, ownPack, packFor, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
+import { ANSWERS, BY_CHAT, COPIED, DISCS_FETCHED, DISCS_MADE, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAID_OF_A_PACK, SAYS_IT_FAILED, SEVERAL_PACKS, SOUNDS_KEPT, SOUNDS_MADE, SOUNDS_WITH_OWN, TAKES_ONE, THINKS_MS, answerPack, breaker, discsIn, expected, isAnswer, itemsOf, kindOf, largestDiscs, newerSounds, ownFiles, ownPack, packFor, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
 import { another } from '../lib/real-client/other.js'
 import { Crowd, besideEachOther, waits } from '../lib/real-client/waits.js'
 import { onlineChat, startAccount, startKeys, takesAccount, takesChatKey } from '../lib/real-client/account.js'
@@ -493,6 +493,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     player.throughUpdate = async () => {
       const [from, had, seen] = [server.lines.length, gate.packs.length, client.lines.length]
       const same = pack && fs.existsSync(path.join(packsIn(dir), `${packFor(version)?.sha1}.zip`))
+      const discs = heard && largestDiscs(version).length ? discsIn(dir, version) : null
       const fetched = () => gate.packs.length > had
       // What the older one did wrong until now is no fault of this build's. The report has it beside.
       report.older = { crashes: server.crashes().map(file => path.basename(file)), lines: from }
@@ -500,10 +501,9 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       const took = await player.throughRestart()
       const made = async () => {
         await server.waitFor(READY, 120000, from)
-        const kept = () => server.lines.slice(from).some(l => SOUNDS_KEPT.test(l))
         if (heard) await server.waitFor(new RegExp(`${SOUNDS_KEPT.source}|${(want.own === 0 ? SOUNDS_WITH_OWN : SOUNDS_MADE).source}`), 120000, from)
-        // It says nothing of discs it still has.
-        if (heard && largestDiscs(version).length && !(kept() && server.lines.slice(0, from).some(l => DISCS_MADE.test(l)))) await server.waitFor(DISCS_MADE, 120000, from)
+        // It says nothing of discs it still has. Those it makes otherwise now it has deleted by then.
+        if (discs && !discsIn(dir, version).some(file => discs.includes(file))) await server.waitFor(DISCS_MADE, 120000, from)
       }
       if (pack && toProtocol(version) <= TAKES_ONE) {
         await keepsPack(had, made)

@@ -12,6 +12,7 @@ import { items } from '../../../../tools/textures/data.js'
 import { Jar } from '../../../../tools/textures/jar.js'
 import { above, below } from '../../../../tools/textures/mappings.js'
 import { read as soundPacks } from '../../../../tools/textures/sounds.js'
+import { packsIn } from '../texture-fetch.js'
 import { toProtocol } from '../versions.js'
 import { GUI_SCALE, sleep } from './client.js'
 
@@ -103,6 +104,11 @@ const soundsFor = (version) => soundPacks().find(p => p.protocols.includes(toPro
 export const newerSounds = (version) => soundsFor(version)?.sounds ?? []
 /** And those it fetches while its player goes on, and has from the next visit on. */
 export const largestDiscs = (version) => soundsFor(version)?.discs?.sounds ?? []
+/** The files of the packs with these that the server in `dir` has for the game `version`. Their names say what is in them. */
+export function discsIn (dir, version) {
+  const folder = path.join(packsIn(dir), 'sounds')
+  return fs.existsSync(folder) ? fs.readdirSync(folder).filter(file => file.startsWith(`discs${packFor(version).protocols[0]}-`)) : []
+}
 
 /**
  * What is wrong with the pack a client got, which has the recordings of `want` and, if it is the only one, all of the textures' pack too, and all

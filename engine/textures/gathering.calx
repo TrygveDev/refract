@@ -37,7 +37,7 @@ import textures.joining
 import textures.joined.{Own, PIECE as LINES_PIECE, games, mark_of, most_for, own_of, whose}
 import textures.joining.{Answer, Ask, Host, PIECE, is_outside, listing_file, own_list, own_piece}
 import textures.listing.{Listing}
-import textures.looks.{Pack, pack_for, packs, place_of}
+import textures.looks.{Pack, mark_for, pack_for, packs, place_of}
 import textures.making.{piece_file as ours_file}
 import textures.recipe.{ROOM, all_pretended, is_pretended, pretended, recipe}
 import textures.sounds.{LIST as SOUNDS_FILE, PART, Recording, count_for, files_for, has_discs, list_for, newer_for, recordings_for, whole_list}
@@ -172,15 +172,21 @@ impl Job {
     }
 }
 
-/// The name under which the server serves the pack with the sounds for clients of `protocol`, the first of those that share it. One that has a pack of
-/// the server's own in it has a dot and the mark of that one behind it. Up to 0.4.0 it was `sounds.` (`swap`).
+/// The name under which the server serves the pack with the sounds for clients of `protocol`, the first of those that share it, with a mark of what this Refract puts
+/// in (`looks.mark_for`). One that has a pack of the server's own in it has a dot and the mark of that one behind it. Up to 0.4.0 it was `sounds.` (`swap`).
 pub fn name_for(protocol: i32) -> String {
-    return "recordings.{protocol}"
+    let ours = if holds_one(protocol) { mark_for(protocol) } else { String() }
+    return "recordings.{protocol}.{sounds_mark(ours)}"
+}
+
+// A mark of which sound plays what, and of `ours`.
+fn sounds_mark(ours: String) -> String {
+    return hex(sha1("{ours} {MARK}".to_bytes()))[..8].copy()
 }
 
 /// The same for the one with the largest music discs.
 pub fn discs_name_for(protocol: i32) -> String {
-    return "discs.{protocol}"
+    return "discs.{protocol}.{sounds_mark(String())}"
 }
 
 /// Whether a game of `protocol` holds only one of a server's packs, so that the sounds have to share it.
@@ -1651,4 +1657,19 @@ fn a_pack_waits_for_the_textures() {
     h.comes(764)
     h.runs()
     assert(h.serves.is_empty() and h.log.len() == 2usize and h.log[1].contains("isn't there"), "{h.log}")
+}
+
+@test
+fn a_name_says_what_is_in_the_pack() {
+    var all = Set<String>()
+    for pack in packs() {
+        let first = pack.protocols[0]
+        // Calcite takes no longer ones.
+        for name in [name_for(first), "{name_for(first)}.{mark_of("https://example.com/pack.zip")}", discs_name_for(first)] { assert(name.len() <= 64usize, name) }
+        // The textures are in it up to 1.20.2, so with others it has another name. From 1.20.3 on it is the same pack.
+        assert(name_for(first) == "recordings.{first}.{sounds_mark(if first < ALONE_FROM { pack.sha1[..8].copy() } else { String() })}")
+        assert(not all.contains(name_for(first)))
+        all.insert(name_for(first))
+    }
+    assert(sounds_mark(String("0a1b2c3d")) != sounds_mark(String("0a1b2c3e")))
 }
