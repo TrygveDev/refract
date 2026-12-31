@@ -158,6 +158,8 @@ struct Hole {
 pub struct Alike {
     /// Nothing for a kind that has to go through the steps.
     known: Map<i64, List<Shape>>
+    /// Whether every packet goes through the steps, as if there were no kinds. A test looks whether the client gets the same then.
+    pub off: bool = false
 }
 
 impl Alike {
