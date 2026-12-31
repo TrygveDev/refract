@@ -6,6 +6,7 @@ All branches and workflows share 40 jobs at a time. Additional jobs queue. Run `
 | Workflow | When | What |
 |---|---|---|
 | `ci.yml` | Every pull request, every push to `main`, from `nightly.yml` and by hand | Checks, formatting and unit tests on Linux and Windows, plus [sweeps across versions](TESTING.md) |
+| `stores.yml` | Every push to `main`, and by hand for a newer Calcite | [Builds what the others read from the cache](#caches) |
 | `real-client.yml` | By hand | [Mojang's own game](REAL_CLIENTS.md) |
 | `nightly.yml` | Daily at 01:23 UTC, at 03:47 UTC if GitHub missed the first run, and by hand | Checks `main` across all 52 versions. See [`nightly-due.mjs` for the fallback schedule](../../.github/scripts/nightly-due.mjs) |
 | `reads.yml` | From `nightly.yml` and `release-file.yml`, or by hand for a branch | [Each game reads every value the server can send](TESTING.md#what-the-games-themselves-read). The server reads every value a player can send |
@@ -117,6 +118,19 @@ Which of `ci` runs for a change in one file, for example:
 
 A tie that `reach.js` doesn't know would leave out a check that matters. So every run notes which files the sweeps and Node tests open, and is red when one of them isn't known.
 
+### While it is a draft
+
+A draft leaves Windows and the resource packs until you mark it as ready. All that Linux checks runs on each push, as always.
+
+Of 153 runs on 29 and 31 December those two took 56% of the machines' time. What a draft still runs was done 3 min 53 s after the push in the middle of 110 finished runs, and all of it after 7 min 54 s.
+A pull request that begins as a draft has had three or four such runs, and one when it is ready is enough.
+
+- **Marked as ready, it runs the rest.** Was the draft green on that commit, only Windows and the packs run. If it was red or still running, everything does.
+- **Nothing merges on a draft's checks.** The last job is called "ci for a draft" there, and [the rule for `main`](#the-rule-for-main) asks for `ci`.
+- **Mark it as ready with your last push** and don't wait for the draft to be green first. Then all of it runs side by side: `gh pr ready <number> && gh pr merge <number> --auto --squash`.
+
+To see Windows or the packs on a draft: `gh workflow run ci.yml --ref <branch>` runs everything, and `gh workflow run packs.yml --ref <branch>` the packs.
+
 ### The rule for `main`
 
 Nothing gets into `main` before `ci` is green for it, since 22 December. The repository has one rule for that, the ruleset "main needs ci": one branch, one required check, and nobody is exempt.
@@ -226,13 +240,17 @@ its own branch or `main` has stored**, never another branch's. So `main` stores,
 
 | Cache | Size | Stored by |
 |---|---|---|
-| `calcite-<system>-<arch>-<commit>-<calx>`: the server built at the commit in `plugin/get-sdk.sh` | 35 MB | The job `calcite` of `ci` on `main`, once for each commit. A branch that moves the commit builds its own until it is merged. `<arch>` is `x64` or `arm64`, and `<calx>` is the compiler that server is built with, which `.github/scripts/get-calcite.sh` names: Calcite moves to a newer one more often than Refract does |
+| `calcite-<system>-<arch>-<commit>-<calx>`: the server built at the commit in `plugin/get-sdk.sh` | 35 MB | `stores.yml` on `main`, once for each commit. A branch that moves the commit builds its own until it is merged, unless [it was stored before](#caches). `<arch>` is `x64` or `arm64`, and `<calx>` is the compiler that server is built with, which `.github/scripts/get-calcite.sh` names: Calcite moves to a newer one more often than Refract does |
 | `calcite-<system>-<arch>-<release>-<sum>`: a public release | 45 MB | The first run that asks for it. The sum is that of the release's `SHA256SUMS`, so a release made again under its old name is fetched again |
-| `display-<machine>-<version>-<script>`: Ubuntu's packages for the hidden display Mojang's client runs on | 60 MB | The same job, or the first run on a new version of GitHub's machine. Without it each client fetches them, which mostly takes 10 seconds and has taken 12 minutes |
+| `display-<machine>-<version>-<script>`: Ubuntu's packages for the hidden display Mojang's client runs on | 60 MB | The same workflow, or the first run on a new version of GitHub's machine. Without it each client fetches them, which mostly takes 10 seconds and has taken 12 minutes |
 | `calx-<system>-<arch>-<calx>`: the compiler | 90 to 140 MB | The first run after `CALX_RELEASE` in `ci.yml` has changed |
 | `calx-build-<system>-<arch>-<plugin, xlate or a part of the tests>-<calx>-<sources>`: what Calx compiled | up to 500 MB | `ci` on `main`, for each push that changes Calx code. Pull requests and `release-file.yml` start from the newest one |
-| `built-plugin-<machine>-<sum>`: a finished `refract.calcite`, for Linux | 4 MB | The job `calcite` of `ci` on `main`, and `real-client.yml` for a branch with other sources |
+| `built-plugin-<machine>-<sum>`: a finished `refract.calcite`, for Linux | 4 MB | `stores.yml` on `main`, and `real-client.yml` for a branch with other sources |
 | `built-xlate-<machine>-<sum>`: the finished translator, `tools/xlate` | 5 MB | The first job that needs it, on every branch |
+
+**Before you move to a newer Calcite**, have `main` store it: `gh workflow run stores.yml -f commit=<commit>`, and `-f calx=<release>` if it needs a newer Calx than `get-calcite.sh` names. That takes eight minutes. Then neither your branch
+nor anybody else's compiles it, before the merge or after. Without it `main` stores it as soon as you merge, and who starts a visit in those eight minutes compiles it too. Until 31 December this was a job of `ci` on `main`, which waits
+for the run before it: that day three branches compiled the same Calcite, seven minutes each.
 
 **Nothing is built twice from the same sources.** The sum in the last two is made from what is in the sources, the compiler and, for the plugin, the Calcite that packs it (`built-key.sh`), and
 not from the commit. So a branch that changes a test or a page takes the files of `main`, and a second run on a branch those of the first. A release is always built.
