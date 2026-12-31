@@ -29,7 +29,8 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
   - 63 use spare states. 39 more states are spare and wait for a block: 16 of the comparator, 10 of each trapdoor, two of a tripwire and one of vines.
   - 49 already look right. Some, such as banners and heads, use extra block data.
   - 141 full blocks use [armor stands with one picture per side](LEGACY_TEXTURES.md#whole-blocks-on-18) up close. The stands can show full blocks and one lantern.
-    Another 77 full blocks still wait. Leaves, stained glass, trapdoors and what is drawn as a flat picture can carry more pictures, and nobody has tried stairs and slabs with half a picture yet.
+    Another 77 full blocks still wait, and 213 slabs, stairs and walls. A picture hides inside its item, so nothing one can see through can carry one: no leaves, glass, trapdoors or flat pictures.
+    21 solid items still can: fences, gates, the two walls, two buttons, anvils, the dragon egg and the old wooden slab. Slabs and stairs need half pictures, which nobody has tried.
   - A falling block could show any state without an item, but no state is free. Hiding it below or behind a block would also intercept clicks.
     When you aim, 1.8.9 expands each entity's box by 0.1 (`Entity.getCollisionBorderSize`, *read in the 1.8.9 jar*).
     That leaves 0.09 sticking out on the sides and 0.08 on top.
