@@ -5,12 +5,21 @@ import path from 'node:path'
 
 const KEYS = ['collision', 'outline', 'light', 'dims', 'solid', 'hard', 'moved', 'replaced', 'hides']
 
+// The games share nearly all of their shapes, and what is worked out for one of them below is kept by the shape itself. So the same one is the same list for every game.
+const shared = new Map()
+function same (shape) {
+  const key = JSON.stringify(shape)
+  if (!shared.has(key)) shared.set(key, shape)
+  return shared.get(key)
+}
+
 /**
  * The blocks of `version` by name, each with `at(n)`: what its `n`th state is. `server` is the same of the server's version
  * where its tags tell the client which tools dig a block, from 1.17 on.
  */
 export function factsOf (folder, version, jar, server) {
-  const { blocks, shapes } = JSON.parse(fs.readFileSync(path.join(folder, `${version}.json`), 'utf8'))
+  const { blocks, shapes: its } = JSON.parse(fs.readFileSync(path.join(folder, `${version}.json`), 'utf8'))
+  const shapes = its.map(same)
   const tools = toolsOf(jar)
   return new Map(Object.entries(blocks).map(([name, b]) => {
     const kinds = b.states.map(([, values]) => {
@@ -87,18 +96,21 @@ function enters (box, eye, way) {
 
 // Whether that line hits one of `boxes`. It is asked for every line, box and state there is, so it makes no lists.
 function hits (boxes, eye, way) {
-  for (const box of boxes) {
+  for (let n = 0; n < boxes.length; n++) {
+    const box = boxes[n]
     let first = -Infinity
     let last = Infinity
     for (let i = 0; i < 3 && first <= last; i++) {
-      if (Math.abs(way[i]) < 1e-9) {
+      if (way[i] < 1e-9 && way[i] > -1e-9) {
         if (eye[i] < box[i] || eye[i] > box[i + 3]) last = -Infinity
         continue
       }
-      const one = (box[i] - eye[i]) / way[i]
-      const other = (box[i + 3] - eye[i]) / way[i]
-      first = Math.max(first, Math.min(one, other))
-      last = Math.min(last, Math.max(one, other))
+      // It comes in by the side it looks away from.
+      const ahead = way[i] > 0
+      const near = (box[ahead ? i : i + 3] - eye[i]) / way[i]
+      const far = (box[ahead ? i + 3 : i] - eye[i]) / way[i]
+      if (near > first) first = near
+      if (far < last) last = far
     }
     if (first <= last && last > 0) return true
   }
@@ -172,11 +184,15 @@ const seen = new Map()
 /** How often a player who aims at `real` misses `shown`, 0 to 1, and so hits what is behind it. Both are outlines. */
 export function missed (real, shown) {
   if (real === shown || !real.length) return 0
-  if (!seen.has(real)) seen.set(real, { lines: sights(real), past: new Map() })
-  const { lines, past } = seen.get(real)
+  if (!seen.has(real)) {
+    const lines = sights(real)
+    seen.set(real, { lines, all: lines.reduce((n, l) => n + l[2], 0), past: new Map() })
+  }
+  const { lines, all, past } = seen.get(real)
   if (!past.has(shown)) {
-    const all = lines.reduce((n, l) => n + l[2], 0)
-    past.set(shown, all && lines.filter(([eye, way]) => !hits(shown, eye, way)).reduce((n, l) => n + l[2], 0) / all)
+    let missing = 0
+    for (const [eye, way, often] of lines) if (!hits(shown, eye, way)) missing += often
+    past.set(shown, all && missing / all)
   }
   return past.get(shown)
 }
