@@ -263,7 +263,9 @@ impl Handler<Store> for UpdateTime {
 }
 
 fn go_on(ctx: mut Ctx<Store>) {
-    let rate = ctx.store.pace.rate()
+    // 1.13 rebuilds its heightmaps on the game thread. Calcite sends four times the rate by default.
+    let slows = ctx.shifted() and ctx.words.client >= 393 and ctx.words.client <= 404
+    let rate = if slows { ctx.store.pace.rate().min(3.0f32) } else { ctx.store.pace.rate() }
     for _ in 0..ctx.store.pace.due() {
         var answer = Writer.new()
         answer.f32(rate)
