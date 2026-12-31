@@ -188,6 +188,22 @@ export default {
         told.push({ block: name(pair[0]), kind, before, back: !!back })
         if (!before || !back) ctx.problem(`${stateText(pair[0])} beside a placed block shows as ${readable(client, HERE)} on the client`)
         for (const pos of [beside, HERE]) await server.setBlock(pos, 'air')
+
+        // So it does beside what a piston moves, also out of reach. Nothing is told of one that a wall hides from the player.
+        for (const hidden of [false, true]) {
+          const wall = [at(-2, 0, 12), at(8, 5, 12)].map(spot).join(' ')
+          const [lent, piston, power] = [at(2, 0, 14), at(3, 0, 14), at(4, 0, 14)]
+          if (hidden) await server.order(`fill ${wall} minecraft:stone`)
+          await server.order(`setblock ${spot(piston)} minecraft:piston[facing=up]`)
+          await server.order(`setblock ${spot(lent)} minecraft:${stateText(pair[0])} strict`)
+          const there = await ctx.until(() => shows(lent, pair[1]))
+          client.bot._updateBlockState(client.toClient(lent), 1)
+          await server.setBlock(power, 'redstone_block')
+          const again = await ctx.until(() => shows(lent, pair[1]), 1500)
+          if (!there || !!again === hidden) ctx.problem(`${stateText(pair[0])} beside a piston out of reach${hidden ? ', behind a wall,' : ''} shows as ${readable(client, lent)} on the client`)
+          for (const pos of [power, piston, { ...piston, y: piston.y + 1 }, lent]) await server.setBlock(pos, 'air')
+          if (hidden) await server.order(`fill ${wall} minecraft:air`)
+        }
       }
     }
     const notPlaced = rows.filter(r => !r.placed).map(r => r.block)

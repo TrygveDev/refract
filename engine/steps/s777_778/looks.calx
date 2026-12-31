@@ -133,8 +133,9 @@ pub struct Look {
     pub turns: bool = false
     // Where it dug or built, with the numbers of those actions, until the server has done them.
     waiting: List<(Position, i32)> = []
-    // Where the client changes more by itself than the block beside: how far from there, and until which tick the server tells of it.
+    // Where the client puts blocks by itself, and so changes those beside them: how far from there, and until which tick the server tells of it. Then until when that can be anywhere near.
     stirred: List<(Position, i32, i64)> = []
+    anywhere: i64 = 0
     // The block states as they were before `dress`, to go back to.
     plain: List<(i32, i32)> = []
     // And as they were before `keep`.
@@ -151,7 +152,7 @@ const SHEARS_SNIP: i32 = 999
 // How many places wait for the server at most. It answers every tick.
 const WAITING: usize = 64
 
-/// How far off the other half of a door, a bed or a tall plant is, and how many ticks the server takes at most to say what became of it.
+/// How far off the other half of a door, a bed or a tall plant is, and how many ticks the server takes at most to say what became of what the client did.
 const HALF: i32 = 1
 const ANSWERED: i64 = 2
 /// How far a piston reaches with the twelve blocks it can move, and how many ticks they take, with one to spare.
@@ -159,6 +160,11 @@ const PUSHED: i32 = 13
 const PUSHES: i64 = 4
 /// How many of those places are remembered at most.
 const STIRRED: usize = 32
+/// The block states (26.4) a client gives a block by itself at any time: a bed that somebody gets up from (`LivingEntity.stopSleeping`), and redstone ore under the player's feet (`RedStoneOreBlock.stepOn`).
+const OWN: [(i32, i32); 2] = [(2030, 2301), (8551, 8554)]
+
+/// Whether `state` (26.4) is one of those.
+pub fn changes_itself(state: i32) -> bool { return OWN.any(|o| state >= o.0 and state <= o.1) }
 
 impl Look {
     /// The client did something to the block at `place` at tick `now`, as its action number `sequence`.
@@ -174,13 +180,26 @@ impl Look {
     /// The piston at `place` moves at tick `now`. The client moves what it pushes by itself, and changes the blocks beside that.
     pub fn moved(mut self, place: Position, now: i64) { if self.turns { self.stirs(place, PUSHED, now + PUSHES) } }
 
+    /// The block at `place` begins to fall at tick `now`. Up to 1.16.5 the client takes it away by itself if it still has it there.
+    pub fn falls(mut self, place: Position, now: i64) { if self.turns { self.stirs(place, 0, now + ANSWERED) } }
+
+    /// The player uses what they hold at tick `now`, but at no block: the client pours out a bucket, fills one or puts a lily pad down by itself, and says no place.
+    pub fn used(mut self, now: i64) { if self.turns { self.anywhere = now + ANSWERED } }
+
     fn stirs(mut self, place: Position, far: i32, until: i64) {
+        // A machine moves the same pistons again and again.
+        if let i = self.stirred.position(|s| s.0 == place and s.1 == far) { _ = self.stirred.remove(i) }
         if self.stirred.len() == STIRRED { _ = self.stirred.remove(0) }
         self.stirred.push((place, far, until))
     }
 
-    /// Whether the client may have changed the blocks beside `place` by itself, where the server tells of another block at tick `now`.
-    pub fn stirs_at(mut self, place: Position, now: i64) -> bool {
+    /// Whether the client may have changed the blocks beside `place` by itself, where the server tells at tick `now` that `state` (26.4) is there from now on.
+    ///
+    /// What another player builds, water that spreads, a tree that grows and what an explosion takes only the server puts there. The client leaves the blocks
+    /// beside those as they are (`ClientLevel.setKnownState`, `ClientPacketListener.handleBlockUpdate`, 1.14.4 to 1.18.2 jars).
+    pub fn stirs_at(mut self, place: Position, state: i32, now: i64) -> bool {
+        if not self.turns { return false }
+        if self.anywhere >= now or changes_itself(state) { return true }
         if self.stirred.is_empty() { return false }
         self.stirred.retain(|s| s.2 >= now)
         return self.stirred.any(|s| (s.0.x - place.x).abs() <= s.1 and (s.0.y - place.y).abs() <= s.1 and (s.0.z - place.z).abs() <= s.1)

@@ -563,6 +563,27 @@ fn turns_of(protocol: i32, state: i32) -> bool ! WireError {
     return false
 }
 
+/// All the block states `turns` names, as the first of a run and the one after its last, in their order.
+pub fn all_turns(protocol: i32) -> List<(i32, i32)> {
+    match all_turns_of(protocol) {
+        ok(runs) => return runs,
+        err(e) => panic("gen/looks.bin: {e.message}. Run node tools/textures/build.js"),
+    }
+}
+
+fn all_turns_of(protocol: i32) -> List<(i32, i32)> ! WireError {
+    var out = List<(i32, i32)>()
+    let part = try part_of(protocol) else return out
+    var r = part.reader()
+    var end = 0
+    for _ in 0usize..(try r.count(MOST)) {
+        let first = end + (try r.varint())
+        end = first + (try r.varint())
+        out.push((first, end))
+    }
+    return out
+}
+
 /// The state that a client of `protocol` with its pack gets for `state`, which is one the client has. `state` itself where the pack changes nothing. This
 /// is `Looks.states` for one block, and with `coats` first `Coats.lies`, without the rest of `looks_for`.
 pub fn in_pack(protocol: i32, state: i32, coats: bool = false) -> i32 {
@@ -953,6 +974,8 @@ fn a_client_up_to_1_18_2_turns_what_goes_as_a_note_block() {
     let looks = looks_for(754)
     let shown = looks.states[looks.states.position(|r| r.target >= note_block and r.target < note_block + 800)!].first
     assert(looks.turns and turns(754, note_block) and turns(754, shown) and not turns(754, stone))
+    let all = all_turns(754)
+    for state in 0..40000 { assert(all.any(|r| state >= r.0 and state < r.1) == turns(754, state), "{state}") }
     // 1.21.1 asks the server about each dig, and 26.4 has no pack.
-    assert(not looks_for(767).turns and not turns(767, note_block) and not turns(778, note_block))
+    assert(not looks_for(767).turns and not turns(767, note_block) and not turns(778, note_block) and all_turns(767).is_empty())
 }

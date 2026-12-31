@@ -307,14 +307,22 @@ fn one(item: i32) -> Parts { return Parts { count: 1, item: item, added: [], rem
 /// player's (`Entity.calculateViewVector`).
 pub fn along(x: f64, y: f64, z: f64, yaw: f64, pitch: f64) -> List<Position> {
     let (turn, tilt) = (yaw * PI / 180.0, pitch * PI / 180.0)
-    let from = [x, y, z]
-    let to = [0.0 - sin(turn) * cos(tilt), 0.0 - sin(tilt), cos(turn) * cos(tilt)]
-    var at = [i32.saturate(x.floor()), i32.saturate(y.floor()), i32.saturate(z.floor())]
+    return through([x, y, z], [0.0 - sin(turn) * cos(tilt), 0.0 - sin(tilt), cos(turn) * cos(tilt)], REACH, MAX_BLOCKS)
+}
+
+/// The places the line between two points goes through, those they are in too, the nearest to `from` first and no more than `most`.
+pub fn between(from: [f64; 3], to: [f64; 3], most: usize) -> List<Position> {
+    return through(from, [to[0] - from[0], to[1] - from[1], to[2] - from[2]], 1.0, most)
+}
+
+// The places a line from `from` goes through until it has gone `to` so often as `reach` says.
+fn through(from: [f64; 3], to: [f64; 3], reach: f64, most: usize) -> List<Position> {
+    var at = [i32.saturate(from[0].floor()), i32.saturate(from[1].floor()), i32.saturate(from[2].floor())]
     var out: List<Position> = [Position { x: at[0], y: at[1], z: at[2] }]
-    while out.len() < MAX_BLOCKS {
+    while out.len() < most {
         // How far it is to the next side on each axis.
         var axis = 3usize
-        var near = REACH
+        var near = reach
         for i in 0usize..3usize {
             if to[i] == 0.0 { continue }
             let side = if to[i] > 0.0 { at[i] + 1 } else { at[i] }
@@ -344,4 +352,18 @@ fn a_line_goes_through_every_place_on_its_way() {
         assert((a.x - b.x).abs() + (a.y - b.y).abs() + (a.z - b.z).abs() == 1)
     }
     assert(slanted[slanted.len() - 1usize].x == 4 and slanted[slanted.len() - 1usize].y == 69)
+}
+
+@test
+fn a_line_between_two_points_ends_where_the_second_is() {
+    let from = [0.5, 65.62, 0.5]
+    let north = between(from, [0.5, 65.62, -30.501], 64)
+    assert(north.len() == 32usize)
+    for (i, p) in north.enumerate() { assert(p == Position { x: 0, y: 65, z: 0 - i32.wrap(i) }) }
+    for to in [[12.501, 60.5, -20.5], [-7.5, 80.501, 3.5], [0.6, 65.7, 0.4]] {
+        let all = between(from, to, 64)
+        let last = all[all.len() - 1usize]
+        assert(all[0].y == 65 and f64(last.x) == to[0].floor() and f64(last.y) == to[1].floor() and f64(last.z) == to[2].floor(), "{last.x} {last.y} {last.z}")
+    }
+    assert(between(from, [0.5, 65.62, -30.5], 5).len() == 5usize)
 }

@@ -347,6 +347,11 @@ impl<S> Ctx<S> {
         self.effects.push(Effect.AskAround(at))
     }
 
+    /// The same for a place where the server itself has just told of another block. The player need not be able to reach it, and what they did themselves is asked first.
+    pub fn ask_beside(mut self, at: Position) {
+        self.effects.push(Effect.AskBeside(at))
+    }
+
     /// Asks the host what the player aimed at with a click their own game made nothing of, as a stand of ours was in the way (`in_the_way`). The server gets that click then.
     pub fn ask_aim(mut self, aim: Aim) {
         self.effects.push(Effect.AskAim(aim.copy()))

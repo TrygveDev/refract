@@ -158,6 +158,7 @@ impl Handler<Store> for UseItem {
         ctx.pass()
         let hand = try ctx.r.varint()
         if ctx.store.hand.wanted { ctx.store.hand.begin(hand == 1) }
+        ctx.store.look.used(ctx.now())
         if not ctx.store.coats.plates { return }
         // The number of the use.
         _ = try ctx.r.varint()

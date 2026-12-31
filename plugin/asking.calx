@@ -8,7 +8,7 @@
 /// since the question went is left out: the client has it right by then.
 module asking
 
-import blocks.{answers, ask, ask_aims, ask_tried, heard, packet_id}
+import blocks.{answers, ask, ask_aims, ask_beside, ask_tried, heard, packet_id}
 import calcite.{Connection, NetCtx}
 import memory.{custom_payload}
 import refract.geysers.{Near}
@@ -25,6 +25,10 @@ const PORTION: usize = 8
 /// How many of a kind wait. Who does more than that before the server has a moment has long gone on from the first.
 const KEPT: usize = 64
 
+/// How many places beside which the client may have changed blocks by itself (`Output.beside`) wait. Forty pistons on one clock tell of 160 in a tick. They go in a message of
+/// their own, all at once, as the region looks at those next to the player first and at no more than it has time for (`blocks.LOOKED`).
+const BESIDE: usize = 256
+
 /// How many ticks later a portion of which nothing is heard is taken for lost.
 const PATIENCE: i64 = 200
 
@@ -35,6 +39,7 @@ const TOLD: usize = 4096
 struct Questions {
     asks: List<Position> = []
     around: List<Position> = []
+    beside: List<Position> = []
     digs: List<Position> = []
     picks: List<i32> = []
     looks: List<Look> = []
@@ -47,8 +52,8 @@ struct Questions {
 
 impl Questions {
     // How many there are of each kind.
-    fn sizes(self) -> [usize; 9] {
-        return [self.asks.len(), self.around.len(), self.digs.len(), self.picks.len(), self.looks.len(), self.halves.len(), self.tried.len(), self.aims.len(), if self.springs != none { 1 } else { 0 }]
+    fn sizes(self) -> [usize; 10] {
+        return [self.asks.len(), self.around.len(), self.digs.len(), self.picks.len(), self.looks.len(), self.halves.len(), self.tried.len(), self.aims.len(), self.beside.len(), if self.springs != none { 1 } else { 0 }]
     }
 
     fn is_empty(self) -> bool { return not self.sizes()[..].any(|n| n > 0) }
@@ -75,6 +80,9 @@ impl Asking {
     pub fn hear(mut self, out: Output) {
         add(mut self.waiting.asks, out.asks)
         add(mut self.waiting.around, out.around)
+        // There can be many, so the region sees which of them are there twice.
+        self.waiting.beside.extend(out.beside)
+        self.waiting.beside.truncate(BESIDE)
         add(mut self.waiting.digs, out.digs)
         add(mut self.waiting.picks, out.picks)
         add(mut self.waiting.looks, out.looks)
@@ -117,7 +125,7 @@ impl Asking {
         self.one_in = packet_id("block_change") ?? self.said_in
         self.more_in = packet_id("multi_block_change") ?? self.said_in
         // The server may not know the player yet, and then there is nobody to wait for.
-        self.flying = ask(net, current, protocol, p.asks, p.around, p.digs, p.picks, p.looks, p.halves) + ask_tried(net, current, p.tried) + ask_aims(net, current, protocol, p.aims) + ask_springs(net, current, p.springs)
+        self.flying = ask(net, current, protocol, p.asks, p.around, p.digs, p.picks, p.looks, p.halves) + ask_tried(net, current, p.tried) + ask_aims(net, current, protocol, p.aims) + ask_springs(net, current, p.springs) + ask_beside(net, current, protocol, p.beside)
     }
 
     fn next(mut self, now: i64) -> Questions? {
@@ -128,8 +136,10 @@ impl Asking {
         let p = Questions {
             digs: digs, aims: first(mut self.waiting.aims, mut room), picks: first(mut self.waiting.picks, mut room), looks: first(mut self.waiting.looks, mut room),
             asks: first(mut self.waiting.asks, mut room), around: first(mut self.waiting.around, mut room), halves: first(mut self.waiting.halves, mut room),
-            tried: first(mut self.waiting.tried, mut room), springs: self.waiting.springs.take()
+            tried: first(mut self.waiting.tried, mut room), springs: self.waiting.springs.take(),
+            beside: self.waiting.beside.copy()
         }
+        self.waiting.beside.clear()
         // Each kind is a message.
         self.flying = p.sizes()[..].filter(|n| n > 0).len()
         self.since = now
@@ -210,6 +220,22 @@ fn a_players_questions_go_in_portions() {
     // Forty places twice, and none of them a second time.
     assert(around.len() == 40 and tried == 40 and portions == 10, "{around.len()} {tried} {portions}")
     assert(not a.waits())
+}
+
+@test
+fn what_a_machine_changes_is_asked_beside_the_players_own_questions() {
+    var a = Asking {}
+    var out = Output.new()
+    // Forty pistons in a tick, more of them than wait, and a click.
+    for i in 0..1000 { out.beside.push(Position { x: i, y: 64, z: 0 }) }
+    out.around.push(Position { x: 1, y: 2, z: 3 })
+    a.hear(out)
+    let p = a.next(5)!
+    assert(p.beside.len() == BESIDE and p.around.len() == 1 and a.flying == 2 and not a.waits())
+    // The next go when the region is through with those.
+    a.hear(out)
+    assert(a.takes(0, heard()) and a.next(6) == none)
+    assert(a.takes(0, heard()) and a.next(6)!.beside.len() == BESIDE)
 }
 
 @test

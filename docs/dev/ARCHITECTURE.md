@@ -316,8 +316,9 @@ ways, as the two ends are once the logins are over.
   the player's region and reads the block there (`plugin/blocks.calx`). `around` is the same for the
   six blocks beside a place (`ctx.ask_around(at)`), which a client with a texture pack may have changed by
   itself. There the plugin tells only those the pack uses that way and that have air beside them, so nothing a server
-  hides from its players is given away. What a region sends goes out as the next tick starts, after what the server
-  itself changed in this one. So `plugin/asking.calx` leaves out an answer about a block the server has told of since
+  hides from its players is given away. `beside` (`ctx.ask_beside(at)`) is for places the server told of itself. They may be
+  out of reach, so the plugin also tells only what a line from the player's eyes gets to, and looks at 256 blocks for them in a tick at
+  most. What a region sends goes out as the next tick starts, after what the server itself changed in this one. So `plugin/asking.calx` leaves out an answer about a block the server has told of since
   the question went, or a plant whose root was dug would come back after it fell.
 
   Its `digs` are blocks the player has started to dig, asked for in the same way. For these the
