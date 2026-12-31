@@ -29,7 +29,7 @@ import picks.{along}
 import steps.s777_778.hanging.{FIRST, hangs as is_sign}
 import steps.s777_778.plates.{STANDS_IN, Waiting}
 import std.random.{Random}
-import steps.s777_778.smoke.{Crackle, Puff, Smoke}
+import steps.s777_778.smoke.{ALIGHT, Crackle, Puff, Smoke}
 import steps.s777_778.marks.{Marks, WITHIN}
 import textures.looks.{COAT_IDS, Coats, How, Model, Under, looks_for}
 import wire.{Position}
@@ -799,6 +799,7 @@ impl Laid {
         self.plates = how == How.Swap
         self.most = if self.plates { most / 4 } else if self.stands { most / 2 } else { most }
         self.coats = coats.copy()
+        if self.plates { self.coats.bare = ALIGHT.to_list() }
         self.how = how
         self.unders = unders
         self.loose = (place_among(coats.unders, LOOSE), place_among(coats.unders, SAPLING))
@@ -865,7 +866,7 @@ impl Laid {
     }
 
     /// Whether the client is shown a coat over the block at `at`. Ask after `look`.
-    pub fn covers(self, at: Position) -> bool { return self.shown.contains(key_of(at)) }
+    pub fn covers(self, at: Position) -> bool { return if let old = self.shown.find(key_of(at)) { not self.plates or self.coats.of(old.state) != none } else { false } }
 
     /// Whether the client has something else than the usual stand-in at `at`.
     pub fn swaps(self, at: Position) -> bool { return if let old = self.shown.find(key_of(at)) { old.under > 0 } else { false } }
@@ -1227,7 +1228,7 @@ impl Laid {
         var differs = anew
         for n in 0usize..self.around.blocks.len() {
             let near = self.around.blocks[n]
-            if near.counts < 0 or near.counts > limit or self.around.kinds[near.kind].models.is_empty() {
+            if near.counts < 0 or near.counts > limit or self.around.kinds[near.kind].sides == 0 {
                 if near.on {
                     if not anew { left.push(key_of(near.at)) }
                     self.around.blocks[n].on = false
@@ -1485,7 +1486,7 @@ fn a_block_gets_its_coat_and_loses_it_when_it_goes() {
 fn a_campfire_that_is_drawn_smokes() {
     // What burns, and that it is out. Only a game without campfires is told.
     let (lit, out) = (25066, 25070)
-    for (client, smokes) in [(107, true), (340, true), (404, true), (498, false)] {
+    for (client, smokes) in [(47, true), (107, true), (340, true), (404, true), (498, false)] {
         let looks = looks_for(client)
         var laid = Laid.new()
         laid.serve(client)
@@ -1493,7 +1494,9 @@ fn a_campfire_that_is_drawn_smokes() {
         laid.went((0.5, 64.0, 0.5))
         let at = Position { x: 3, y: 64, z: 0 }
         laid.set(at, lit)
-        _ = laid.look()
+        // 1.8 has nothing over it.
+        let drawn = client > 47 and smokes
+        assert(laid.look().is_empty() != drawn and laid.covers(at) == drawn, "{client}")
         assert(laid.puffs(100).is_empty() != smokes, "{client}")
         laid.set(at, out)
         _ = laid.look()

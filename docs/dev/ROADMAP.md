@@ -39,7 +39,7 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
   Only one item can carry a picture for a shape other than a full block. Of the 360 lanterns in the game's structures, 308 hang.
   The torch underneath still shows a flame on top, as it does through 1.13.2.
   *Seen* in Mojang's own 1.8.9 and 1.8.3 beside 26.4.1 (runs 52236907234 and 52236883773).
-- **On 1.8 a campfire's flames stand still** with the pack, and it doesn't smoke: that game moves a picture only if all of it has the same holes. It doesn't crackle either, and nor does a lit candle, though the pack has both recordings. Refract does that for the blocks it lays over others (`engine/steps/s777_778/laid.calx`), and on 1.8 these two are blocks of the game itself. *Seen* in Mojang's own 1.8.9.
+- **On 1.8 a campfire's flames stand still** with the pack: that game moves a picture only if all of it has the same holes. *Seen* in Mojang's own 1.8.9.
 - **On 1.8 a solid block comes a round trip late right under a block with such a stand, and beside a log that lies.** The game puts nothing there by itself and doesn't say what was clicked, so [Refract works it out](LEGACY_TEXTURES.md#whole-blocks-on-18).
   On top of all of them and beside all others it is there at once. Against a brewing stand nothing goes down there, as that game gives it one of two boxes by what was asked for last. Start: `engine/in_the_way.calx`.
 - **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 903 of 933 newer blocks as
