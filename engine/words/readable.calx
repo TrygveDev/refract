@@ -60,60 +60,49 @@ const OBJECT_KEYS: str = "type object atlas sprite player hat fallback"
 const STYLE_KEYS: str = "extra color font bold italic underlined strikethrough obfuscated shadow_color insertion click_event hover_event"
 const NBT_KEYS: str = "type nbt source interpret plain separator block entity storage"
 
-/// The component `m` with what `client` can't read taken out or replaced. None if it can read it all. What
-/// is inside its parts isn't looked at, only what is its own.
-pub fn readable(m: LinkedMap<String, Tag>, client: i32) -> LinkedMap<String, Tag>? {
+/// Takes out of the component `m` what `client` can't read, or puts something else in its place. What is inside its parts isn't looked at,
+/// only what is its own.
+pub fn make_readable(m: mut LinkedMap<String, Tag>, client: i32) {
     var own_events = false
     for (k, _) in m {
         own_events = own_events or k == "click_event" or k == "hover_event" or k == "object" or k == "sprite" or k == "player" or k == "keybind" or k == "nbt" or k == "body"
     }
-    if not own_events {
-        return none
-    }
-    var changed = false
-    var out = LinkedMap<String, Tag>()
-    for (k, v) in m {
-        if k == "click_event" and client < DIALOGS_FROM and has_new_click(v) {
-            changed = true
-        } else if k == "hover_event" {
-            match hover(v, client) {
-                Part.Same => out.insert(k.copy(), v.copy()),
-                Part.Gone => changed = true,
-                Part.Instead(tag) => {
-                    changed = true
-                    out.insert(k.copy(), tag)
-                },
-            }
-        } else if k == "body" {
-            match dialog_body(v, client) {
-                Part.Instead(tag) => {
-                    changed = true
-                    out.insert(k.copy(), tag)
-                },
-                _ => out.insert(k.copy(), v.copy()),
-            }
-        } else {
-            out.insert(k.copy(), v.copy())
-        }
-    }
+    if not own_events { return }
+    let new_click = if let event = m.find("click_event") { client < DIALOGS_FROM and has_new_click(event) } else { false }
+    if new_click { _ = m.remove("click_event") }
+    let hovered = if let event = m.find("hover_event") { hover(event, client) } else { Part.Same }
+    put(mut m, "hover_event", hovered)
+    let body = if let elements = m.find("body") { dialog_body(elements, client) } else { Part.Same }
+    put(mut m, "body", body)
     if is_picture(m) {
         if client < OBJECTS_FROM {
-            return some(without(out, OBJECT_KEYS))
+            let rest = without(m, OBJECT_KEYS)
+            m = rest
+            return
         }
         if client < ITEMS_ATLAS_FROM and name_at(m, "atlas") == some("items") {
-            out.insert(String("atlas"), string("minecraft:blocks"))
-            changed = true
+            m.insert(String("atlas"), string("minecraft:blocks"))
         }
     }
     if text_at(m, "nbt") != none and (client < NBT_FROM or (client < STORAGE_FROM and text_at(m, "storage") != none)) {
-        return some(without(out, NBT_KEYS))
+        let rest = without(m, NBT_KEYS)
+        m = rest
+        return
     }
     if let key = text_at(m, "keybind") {
         if client < KEYBINDS_FROM or not (has(key, client) or is_foreign(key)) {
-            return some(in_words(out, key))
+            let named = in_words(m, key)
+            m = named
         }
     }
-    return if changed { some(out) } else { none }
+}
+
+fn put(m: mut LinkedMap<String, Tag>, key: str, part: own Part) {
+    match part {
+        Part.Same => {},
+        Part.Gone => _ = m.remove(key),
+        Part.Instead(tag) => m.insert(String(key), tag),
+    }
 }
 
 // Whether `m` has `object` contents: a sprite of an atlas, or a player's head. Other data may have a player, too.
@@ -567,8 +556,10 @@ fn compound_at(m: LinkedMap<String, Tag>, key: str) -> LinkedMap<String, Tag> {
 fn shown(snbt: str, client: i32) -> String { return read_by(String(snbt), client) }
 
 fn read_by(snbt: String, client: i32) -> String {
-    let Tag.Compound(m) = parse_text(snbt) else panic("not a component")
-    return Tag.Compound(readable(m, client) ?? m.copy()).to_snbt()
+    let Tag.Compound(text) = parse_text(snbt) else panic("not a component")
+    var m = text
+    make_readable(mut m, client)
+    return Tag.Compound(m).to_snbt()
 }
 
 fn parse(snbt: str) -> Tag { return parse_text(String(snbt)) }
