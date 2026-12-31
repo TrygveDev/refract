@@ -62,6 +62,34 @@ test('main leaves out what was green and is the same, and looks at every version
   assert.match(unread.stderr, /^::warning::/)
 })
 
+test('a draft and what is left when it is ready are the whole together', async () => {
+  const windows = list => list.filter(m => (m.os ?? m) === 'windows-latest')
+  for (const file of ['.github/workflows/ci.yml', 'engine/steps/s107_108/entry.calx', 'tools/textures/match.js', 'docs/ITEMS.md', 'README.md']) {
+    const text = JSON.stringify(reach([file], sources))
+    const [whole, draft, rest] = await Promise.all([printed(text), printed(text, '--draft'), printed(text, '--rest')])
+    for (const job of jobs) assert.deepEqual([...draft[job], ...rest[job]], whole[job], `${job} for ${file}`)
+    assert.deepEqual([draft.packs, rest.packs], [false, whole.packs], file)
+    for (const job of ['check', 'test', 'plugin', 'harness']) assert.deepEqual([windows(draft[job]), windows(rest[job])], [[], rest[job]], `${job} for ${file}`)
+    // Which files each of them takes doesn't change with it.
+    for (const files of ['calx', 'fmt', 'tests', 'together', 'node', 'docs']) assert.deepEqual([draft[files], rest[files]], [whole[files], whole[files]], `${files} for ${file}`)
+    assert.match(draft.stderr, /A draft: Windows and the resource packs wait/)
+    assert.match(rest.stderr, /Runs what the draft left out/)
+  }
+  // What can't be read still leaves nothing out of the two.
+  const [draft, rest] = await Promise.all([printed('reach.js failed', '--draft'), printed('reach.js failed', '--rest')])
+  assert.deepEqual([draft.test.length + rest.test.length, draft.packs, rest.packs], [5, false, true])
+})
+
+test('nothing merges on what a draft has run', () => {
+  const workflow = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8')
+  // The rule for main asks for the check `ci`, and only a pull request that is ready has one.
+  assert.ok(workflow.includes("\n    name: ${{ github.event.pull_request.draft && 'ci for a draft' || 'ci' }}\n"))
+  assert.match(workflow, /\n  pull_request:\n    types: \[.*\bready_for_review\b.*\]\n/)
+  assert.match(workflow, /if \[ "\$DRAFT" = true \]; then part=\(--draft\)\n/)
+  assert.equal(workflow.match(/--rest/g).length, 1)
+  assert.match(workflow, /elif \[ "\$ACTION" = ready_for_review \] && \[\[ .*head_sha=\$COMMIT&.*status=success.*\]\]; then part=\(--rest\); fi ;;/)
+})
+
 test('a change that reaches nothing starts no job', () => {
   const none = plan(understood(nothing))
   assert.deepEqual(jobs.map(job => none[job]), jobs.map(() => []))
