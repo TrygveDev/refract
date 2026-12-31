@@ -82,9 +82,13 @@ pub enum Effect {
     AskBlock(Position)
     /// The player hears a sound, as the newest server's packet for one at a place, whose body is `bytes[start..end]` (`Ctx.hears`).
     Hears { start: usize, end: usize }
+    /// The client takes the packet itself and those of its handler as one (`Ctx.as_one`).
+    AsOne
     /// The dig that begins at a position breaks the block there, of this state (`Ctx.breaks`).
     Breaks(Position, i32)
     Unwaxes(Position)
+    /// The player's click picks the plant of this state (26.4) at a position (`Ctx.picks`), and whether they hear and see it.
+    Picks(Position, i32, bool)
     /// Have the host say what it remembers about the player (`Ctx.recall`).
     Recall
     /// Have the host remember this about the player (`Ctx.remember`).

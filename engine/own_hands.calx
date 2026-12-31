@@ -14,11 +14,13 @@
 /// A game can also know the block and think that it can't go there, such as a torch on what is a trapdoor to that game and a shelf to the server. Then it does nothing at all with the click, plays nothing and
 /// leaves the arm still (`BlockItem.place`, `InteractionResult.FAIL`). The swing leaves right behind a use that did something, so one that hasn't come `BEHIND` ticks after the server put the block down never
 /// will, and the client hears the block and moves its arm then (`Unsaid`). A swing of the other arm says that the game went on to that hand. All of a click leaves at once, but the server can be
-/// through with the first use before the rest comes.
+/// through with the first use before the rest comes. A block that the game only has a picture of is heard at once then, and its arm waits the same way.
 ///
 /// The server never says who did what, but it answers each use of an item on a block: with the block and the one beside it as they are now
 /// (`ServerGamePacketListenerImpl.handleUseItemOn`), and at the end of the tick once more with what has changed, before it says that it is
 /// through with the use (`block_changed_ack`). So what comes twice has changed, and what it is now says what the hand did.
+///
+/// Where its game took the click for a block it was only lent, it played nothing of what the item did and has moved the arm (`taken`). So the client hears that too, and what a bucket pours out behind such a click.
 ///
 /// A bucket with a creature in it isn't used on the block but in the air behind it. A game that knows it as one pours it out there and is through
 /// with the click. One that only shows a picture of it does nothing, and goes on to the other hand.
@@ -61,9 +63,11 @@ const PLAYS_FROM: i32 = 107
 /// A game uses an item every four ticks at most, and the server answers every tick.
 const MOST: usize = 16
 
-/// What pours out of a bucket with a creature in it: the item, the number of the sound plus one, and its name (`MobBucketItem.playEmptySound`).
-/// Up to 1.13.2 such a bucket is only a picture to the game, which pours nothing by itself.
-const POURED: [(i32, i32, str); 6] = [
+/// What pours out of a bucket: the item, the number of the sound plus one, and its name (`BucketItem.playEmptySound`, and `MobBucketItem`'s for one with a creature in it).
+/// Up to 1.13.2 one with a creature is only a picture to the game, which pours nothing by itself.
+const POURED: [(i32, i32, str); 8] = [
+    (WATER_BUCKET, 165, "item.bucket.empty"),
+    (LAVA_BUCKET, 168, "item.bucket.empty_lava"),
     (1159, 167, "item.bucket.empty_fish"),
     (1160, 167, "item.bucket.empty_fish"),
     (1161, 167, "item.bucket.empty_fish"),
@@ -76,8 +80,11 @@ const CUBES_FROM: i32 = 776
 const CUBE_BUCKET: i32 = 1164
 const CUBE_SOUND: i32 = 170
 const CUBE: i32 = 135
-/// A block of water, and the category of a creature let out of a bucket.
+/// A block of water and one of lava, the buckets with nothing else in them, and the category of a creature let out of a bucket.
 const WATER: i32 = 89
+const LAVA: i32 = 105
+const WATER_BUCKET: i32 = 1152
+const LAVA_BUCKET: i32 = 1153
 const NEUTRAL: i32 = 6
 
 /// How an arm swings (`SwingAnimationType.WHACK`, and its ticks).
@@ -163,6 +170,8 @@ struct Use {
     told_beside: bool = false
     item: i32
     other: i32 = -1
+    /// Whether there is something in the other hand, so that a game that does nothing with this one goes on to that.
+    both: bool = false
     idle: bool = false
     idle_other: bool = false
     passed: bool = false
@@ -171,6 +180,8 @@ struct Use {
     arm: i32 = -1
     /// Whether the player held the sneak key.
     sneaking: bool = false
+    /// The game took the click for a block it was only lent.
+    taken: bool = false
     /// Whether the block had wax on it until the server's first answer.
     waxed: bool = false
     sequence: i32
@@ -206,9 +217,22 @@ pub struct Doings {
     sneaking: bool = false
     /// The next use on a block is one the client's own game made nothing of (`second_hand`).
     pub skipped: bool = false
+    // The block of the last click that the server got the rest of, and the one beside it.
+    lent: (Position, Position)? = none
 }
 
 impl Doings {
+    /// The client's game took the click on the block at `at` for its own.
+    pub fn took(mut self, at: Position) {
+        for i in 0usize..self.uses.len() {
+            if self.uses[i].at != at or self.uses[i].sneaking { continue }
+            self.uses[i].taken = true
+        }
+    }
+
+    /// The rest of a click that the client's game took goes to the server: `on` is its block, and the one beside it.
+    pub fn goes_on_from(mut self, on: (Position, Position)) { self.lent = some(on) }
+
     /// The block at `at` had wax on it until now.
     pub fn unwaxed(mut self, at: Position) {
         for i in 0usize..self.uses.len() { if self.uses[i].at == at { self.uses[i].waxed = true } }
@@ -241,6 +265,13 @@ impl Doings {
         self.unsaid = none
         if one.swings { self.swings(now) }
         return one.told
+    }
+
+    // The client is `told` of what the `hand` did if its game says nothing of it. Returns what it is told right away: of a click just before, which still waited.
+    fn says_later(mut self, told: own List<Sent>, hand: i32, now: i64) -> List<Sent> {
+        let first = self.says_now(now + BEHIND + 1)
+        self.unsaid = some(Unsaid { told, hand, until: now + BEHIND })
+        return first
     }
 
     /// The host has come back at tick `now` for the last time it was asked to, maybe by another. Whether the swing still waits, and the host is to be asked again.
@@ -305,7 +336,7 @@ fn used(d: mut Doings, hands: Hands, r: mut Reader) ! Error {
         }
     }
     if d.uses.len() >= MOST { _ = d.uses.remove(0usize) }
-    d.uses.push(Use { at, beside, item, sneaking: d.sneaking, sequence })
+    d.uses.push(Use { at, beside, item, both: not off and hands.stack(OFF_HAND) != none, sneaking: d.sneaking, sequence })
 }
 
 /// The server gets `click`, a use on a block that the client's own game made nothing of (`in_the_way`).
@@ -316,6 +347,26 @@ pub fn put_for(d: mut Doings, hands: Hands, click: Sent) {
 }
 
 impl OwnHands {
+    /// The server gets packet `id`, which `r` is at the start of, as the rest of a click that the client's game took (`taken`). Its game did nothing with what is in that hand.
+    pub fn goes_on(self, d: mut Doings, hands: Hands, id: i32, r: mut Reader) ! Error {
+        if id != self.use and id != self.air { return }
+        let hand = try r.varint()
+        let item = hands.stack(if hand == 1 { OFF_HAND } else { hands.hand() })?.item ?? -1
+        if d.uses.len() >= MOST { _ = d.uses.remove(0usize) }
+        if id == self.air {
+            // Of what pours out the server tells once, as nobody clicked on a block for it.
+            let (at, beside) = d.lent else return
+            if poured(item) == none { return }
+            d.uses.push(Use { at, beside, told: true, told_beside: true, item, idle: true, passed: true, taken: true, moved: true, arm: hand, sequence: try r.varint() })
+            return
+        }
+        let at = try r.position(NEWEST)
+        let beside = at.beside(try r.varint()) else return
+        // Where on that side, whether the player's head is in the block, and whether it is the world's border.
+        try r.skip(14usize)
+        d.uses.push(Use { at, beside, item: -1, other: item, idle: true, idle_other: true, taken: true, moved: true, arm: 0, sequence: try r.varint() })
+    }
+
     /// Looks at packet `id` on its way to the server, which `r` is at the start of.
     pub fn follow(self, d: mut Doings, hands: Hands, id: i32, r: mut Reader) ! Error {
         if id == self.keys {
@@ -456,7 +507,10 @@ impl OwnHands {
             if u.beside != at { continue }
             let hand = if u.item == CUBE_BUCKET { 0 } else if u.other == CUBE_BUCKET { 1 } else { continue }
             out.push(self.heard(CUBE_SOUND, NEUTRAL, at, 1.0, 1.0, mut chance))
-            if not u.moved and d.player >= 0 and self.client >= PLAYS_FROM { d.unsaid = some(Unsaid { told: [self.swing_of(d.player, hand)], hand, until: now + BEHIND }) }
+            if not u.moved and d.player >= 0 and self.client >= PLAYS_FROM {
+                let moves = self.swing_of(d.player, hand)
+                out.extend(d.says_later([moves], hand, now))
+            }
             _ = d.uses.remove(i)
             return
         }
@@ -477,25 +531,34 @@ impl OwnHands {
             let again = if clicked { d.uses[i].told } else { d.uses[i].told_beside }
             if clicked { d.uses[i].told = true } else { d.uses[i].told_beside = true }
             if not again { continue }
-            if state == WATER and d.uses[i].passed {
+            // Water and lava the game pours by itself, if it had its turn.
+            let plain = [WATER_BUCKET, LAVA_BUCKET].contains(d.uses[i].item)
+            if d.uses[i].passed and state == (if d.uses[i].item == LAVA_BUCKET { LAVA } else { WATER }) and (d.uses[i].taken or not plain) {
                 if let number = poured(d.uses[i].item) {
-                    out.push(self.heard(number, NEUTRAL, at, 1.0, 1.0, mut chance))
+                    out.push(self.heard(number, if plain { BLOCKS } else { NEUTRAL }, at, 1.0, 1.0, mut chance))
                     _ = d.uses.remove(i)
                     return
                 }
             }
-            let (tool, rubbed) = if clicked and self.client < COPPER_FROM { rubs(d.uses[i], state) } else { (-1, 0) }
+            let took = d.uses[i].taken
+            let (tool, rubbed) = if clicked and (self.client < COPPER_FROM or took) { rubs(d.uses[i], state) } else { (-1, 0) }
             let hand = if tool >= 0 { tool } else { holds(d.uses[i], state) }
-            let idle = if hand == 1 { d.uses[i].idle_other } else { hand == 0 and d.uses[i].idle }
+            let idle = if hand == 1 { d.uses[i].idle_other } else { hand == 0 and (d.uses[i].idle or took) }
             // Its arm would have moved, had the game put the block down.
             let still = tool < 0 and hand >= 0 and not idle and not d.uses[i].moved and self.client >= PLAYS_FROM
-            let made = if tool >= 0 { some((rubbed + 1, 1.0f32, 1.0f32)) } else { self.sound_of(hand >= 0, idle or still, state, clicked) }
+            let made = if tool >= 0 { some((rubbed + 1, 1.0f32, 1.0f32)) } else { self.sound_of(hand >= 0, idle or still, state, clicked, took) }
             let (number, volume, pitch) = made else continue
             var told: List<Sent> = [self.heard(number, BLOCKS, at, volume, pitch, mut chance)]
             // Powder snow comes out of what is a boat to the game, which moves the arm for that in the air.
-            if (idle or still) and d.uses[i].arm != hand and d.player >= 0 { told.push(self.swing_of(d.player, hand)) }
+            let swings = (idle or still) and d.uses[i].arm != hand and d.player >= 0
+            // The rest of the click hasn't come yet. If the other arm moves for it, this one waits until that is through.
+            let early = swings and not still and hand == 0 and d.uses[i].both and d.uses[i].other < 0 and not d.uses[i].moved and self.client >= PLAYS_FROM
+            if early {
+                let moves = self.swing_of(d.player, hand)
+                out.extend(d.says_later([moves], hand, now))
+            } else if swings { told.push(self.swing_of(d.player, hand)) }
             if still {
-                d.unsaid = some(Unsaid { told, hand, until: now + BEHIND })
+                out.extend(d.says_later(told, hand, now))
                 _ = d.uses.remove(i)
                 return
             }
@@ -518,8 +581,8 @@ impl OwnHands {
     }
 
     // What it sounds like when a block turns into `state` under a hand: the sound's number plus one, how loud and how high. Whether it is
-    // the block that was in the hand (`placed`), and the game did nothing with that (`idle`).
-    fn sound_of(self, placed: bool, idle: bool, state: i32, clicked: bool) -> (i32, f32, f32)? {
+    // the block that was in the hand (`placed`), and the game did nothing with that (`idle`) or with the whole click (`took`).
+    fn sound_of(self, placed: bool, idle: bool, state: i32, clicked: bool, took: bool) -> (i32, f32, f32)? {
         if placed {
             if self.client >= PLAYS_FROM and not idle { return none }
             let (_, number, volume, pitch) = PLACES[run_of(state)]
@@ -527,7 +590,7 @@ impl OwnHands {
         }
         if not clicked { return none }
         for (first, last, every, number, _, volume, pitch, since) in TURNED {
-            if state < first or state > last or (state - first) % every != 0 or self.client >= since { continue }
+            if state < first or state > last or (state - first) % every != 0 or (self.client >= since and not took) { continue }
             let subtracts = number == COMPARATOR and (state - first) % 4 >= 2
             return some((number + 1, volume, if subtracts { SUBTRACTS } else { pitch }))
         }
@@ -540,7 +603,7 @@ fn arm(r: mut Reader) -> i32 {
     return if let ok(hand) = r.varint() { hand } else { 0 }
 }
 
-// The number of the sound of `item` poured out, plus one, if it is a bucket with a creature in it.
+// The number of the sound of `item` poured out, plus one, if it is a full bucket.
 fn poured(item: i32) -> i32? {
     for (bucket, number, _) in POURED {
         if bucket == item { return some(number) }
@@ -750,6 +813,36 @@ fn a_block_is_heard_when_the_rest_of_the_click_comes_later() ! Error {
             assert(old.stops(mut d, 0, [0], at + 5) and not old.stops(mut d, 0, [0], at + 6))
         }
     }
+    // A block the game only has a picture of. It is heard at once, and its arm waits for the other.
+    for client in [47, 107, 768, 776] {
+        for both in [false, true] {
+            let old = own_hands(client, NEWEST, ["block_change", "sound_effect", "login", "respawn", "swing_animation"], ["block_place", "use_item"], ["arm_animation"])!
+            var chance = Chance {}
+            var d = Doings { player: 9 }
+            d.uses.push(Use { at: Position { x: 20, y: -61, z: -5 }, beside: on, item: given(PLANKS), both, idle: true, sequence: 1 })
+            d.fresh = true
+            assert(old.hears(mut d, 0, block.copy(), mut chance, now: 40).is_empty())
+            let heard = old.hears(mut d, 0, block.copy(), mut chance, now: 40)
+            let waits = both and client > 47
+            assert(heard.len() == (if waits { 1 } else { 2 }) and heard[0].id == 1 and d.holds() == waits, "{client} {both}")
+            if not waits { continue }
+            var quiet = Doings { player: 9, unsaid: d.unsaid.copy() }
+            assert(not old.stops(mut d, 0, [1], 41) and d.says_now(42).is_empty() and old.swings_now(mut d, 44) == none)
+            assert(old.swings_now(mut d, 45)!.body == [9, 0, 1, 6] and not d.holds())
+            // The game did nothing with the other hand either.
+            assert(quiet.says_now(42).is_empty() and quiet.says_now(43).len() == 1 and quiet.echoes == 1 and not quiet.holds())
+        }
+    }
+    // The next block is down before the game has said anything of the first. Both are heard.
+    let fast = own_hands(776, NEWEST, ["block_change", "sound_effect", "login", "respawn", "swing_animation"], ["block_place", "use_item"], ["arm_animation"])!
+    var quick = Doings { player: 9 }
+    var chance = Chance {}
+    for sequence in [1, 2] {
+        quick.uses.push(Use { at: Position { x: 20, y: -61, z: -5 }, beside: on, item: given(PLANKS), sequence })
+        _ = fast.hears(mut quick, 0, block.copy(), mut chance, now: 40)
+        assert(fast.hears(mut quick, 0, block.copy(), mut chance, now: 40).len() == (if sequence == 1 { 0 } else { 2 }) and quick.holds())
+    }
+    assert(quick.says_now(43).len() == 2 and quick.echoes == 2)
     // The other arm answers for what it was told of, which says nothing of the block.
     let old = own_hands(776, NEWEST, ["block_change", "sound_effect", "login", "respawn", "swing_animation"], ["block_place", "use_item"], ["arm_animation"])!
     var d = Doings { player: 9, unsaid: some(Unsaid { told: [Sent { id: 1, body: [] }, Sent { id: 4, body: [9, 0, 1, 6] }], hand: 0, until: 42 }) }

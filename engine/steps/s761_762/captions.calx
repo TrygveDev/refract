@@ -207,9 +207,13 @@ fn beside(ctx: mut Ctx<Store>, shown: mut Shown, its: List<String>, at: List<Vec
         }
         return
     }
+    // While their mount is on the way too, all of them are told if one is (`mounts.Trail`).
+    var all = false
+    if shown.trail != none { for (i, one) in shown.captions.enumerate() { all = all or elsewhere(one.at, at[i]) } }
+    let (before, ahead) = if all { shown.is_told(ctx.now()) } else { ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)) }
     for i in 0usize..its.len() {
-        if elsewhere(shown.captions[i].at, at[i]) {
-            goes_on(mut ctx, shown.captions[i].id, shown.captions[i].at, at[i], none)
+        if all or elsewhere(shown.captions[i].at, at[i]) {
+            goes_on(mut ctx, shown.captions[i].id, add(shown.captions[i].at, before), add(at[i], ahead), none)
             shown.captions[i].at = at[i]
         }
         if shown.captions[i].words != its[i] {
@@ -317,6 +321,7 @@ pub fn uncaptioned(shown: mut Shown) -> List<i32> {
     shown.perched = []
     shown.sought = ([], false, [])
     shown.hat = none
+    shown.trail = none
     return gone
 }
 

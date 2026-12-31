@@ -5,9 +5,9 @@ module steps.s777_778.serverbound
 
 import step.{Ctx, Handler}
 import steps.s777_778.clientbound.{settle, show}
-import steps.s777_778.coats.{hand_out, lay, shut, smoke, touches, writes_again}
-import steps.s777_778.hand.{SHIELD, as_sent, item_of}
-import steps.s777_778.items.{Turns, turns}
+import steps.s777_778.coats.{dig, hand_out, lay, look_aside, shut, smoke, touches, writes_again}
+import steps.s777_778.hand.{as_sent, item_of}
+import steps.s777_778.items.{SHIELD, Turns, turns}
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.obstacles.{Place}
 import steps.s777_778.stonecutter.{INPUT}
@@ -17,10 +17,12 @@ import types.fires.{beside}
 import types.height.{MOVED}
 import types.lecterns.{HAS_ONE}
 import types.window.{NOWHERE}
-import wire.{MAX_STRING, Reader, Writer}
+import water_plants.{looks_through}
+import wire.{MAX_STRING, Position, Reader, Writer}
 
 /// Actions as 26.3 numbers them (`steps.player_action_test`): 1 is another side of the block and 2 a dig broken off.
 const START_DESTROY_BLOCK: i32 = 0
+const ABORT_DESTROY_BLOCK: i32 = 2
 const STOP_DESTROY_BLOCK: i32 = 3
 const DROP_ALL_ITEMS: i32 = 4
 const DROP_ITEM: i32 = 5
@@ -57,9 +59,17 @@ impl Handler<Store> for PlayerAction {
         let at = try ctx.r.position(ctx.from)
         if action == START_DESTROY_BLOCK {
             ctx.store.punch(at)
-            if ctx.store.digs { if let state = ctx.store.obstacles.soft(at) { ctx.breaks(at, state) } }
+            _ = ctx.store.reaching.acts(ctx.now())
+            pick(mut ctx, some(at))
+            if ctx.store.digs {
+                if let state = ctx.store.obstacles.soft(at) { ctx.breaks(at, state) }
+                try dig(mut ctx, at)
+            }
+        } else if action == ABORT_DESTROY_BLOCK or action == STOP_DESTROY_BLOCK {
+            ctx.store.coats.aside.dug()
         } else if (action == DROP_ALL_ITEMS or action == DROP_ITEM) and ctx.store.hand.wanted {
             ctx.store.hand.toss(action == DROP_ALL_ITEMS)
+            try settle(mut ctx)
         } else if (action == RELEASE_USE_ITEM or action == SWAP_HANDS) and ctx.store.hand.wanted {
             ctx.store.hand.let_go()
             try settle(mut ctx)
@@ -70,7 +80,38 @@ impl Handler<Store> for PlayerAction {
         ctx.w.varint(sequence)
         if action == START_DESTROY_BLOCK or action == STOP_DESTROY_BLOCK {
             ctx.store.look.touched(at, sequence)
+            if ctx.store.heads.on and ctx.store.obstacles.grown(at) { ctx.store.heads.digs(at, sequence) }
         }
+    }
+}
+
+// A click at the block at `hit`, or at nothing, that was meant for a plant under water in front of it (`water_plants`).
+fn pick(ctx: mut Ctx<Store>, hit: Position?) {
+    if not looks_through(ctx.words.client) { return }
+    let shows = not ctx.store.keeps
+    if let (at, state) = ctx.store.coats.plant_ahead(hit) { ctx.picks(at, state, shows) }
+}
+
+/// `PRESS_SHIFT_KEY` in the flags of `player_input` (`Input`, 26.4.1 jar).
+const SHIFT: u8 = 0x20
+
+/// `punch` (vanilla `swing`), only watched: a click at nothing may have been meant for a plant under water.
+pub struct Swing {}
+
+impl Handler<Store> for Swing {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if ctx.store.reaching.acts(ctx.now()) { pick(mut ctx, none) }
+        ctx.pass()
+    }
+}
+
+/// `player_input`, only watched: whether the player sneaks, for how high their eyes are.
+pub struct Keys {}
+
+impl Handler<Store> for Keys {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.coats.sneaking((try ctx.r.u8()) & SHIFT != 0)
+        ctx.pass()
     }
 }
 
@@ -128,7 +169,7 @@ impl Handler<Store> for UseItem {
 
 // The client says where it looks, if there is more to read than a byte of flags.
 fn turned(ctx: mut Ctx<Store>) ! Error {
-    if not ctx.store.coats.plates or ctx.r.left() <= 1usize { return }
+    if (not ctx.store.coats.follows() and not looks_through(ctx.words.client)) or ctx.r.left() <= 1usize { return }
     let start = ctx.r.mark()
     ctx.store.coats.turned(try ctx.r.f32(), try ctx.r.f32())
     ctx.r.seek(start)
@@ -158,6 +199,7 @@ impl Handler<Store> for ContainerClose {
         if ctx.store.hand.wanted {
             let slots = ctx.store.hand.close()
             try show(mut ctx, slots, moved: true)
+            try settle(mut ctx)
         }
         // The answer to the last click comes too late, so a click that does nothing asks for the player's own window.
         if ctx.store.jukebox.clicked {
@@ -271,13 +313,14 @@ impl Handler<Store> for Arrived {
 }
 
 /// `tick_end` (vanilla `client_tick_end`), only watched: chests that shut are the client's own again, campfires smoke and candles burn (`steps.s777_778.smoke`), stands that came some ticks ago get what they hold up now
-/// (`steps.s777_778.plates`), and a click that a stand may have been in the way of is asked about (`in_the_way`). A client before 1.21.2 sends none, and step s767_768 one behind each of its moves.
+/// (`steps.s777_778.plates`), a click that a stand may have been in the way of is asked about (`in_the_way`), and a shelf is made ready for a click at its side (`steps.s777_778.aside`). A client before 1.21.2 sends none, and step s767_768 one behind each of its moves.
 pub struct TickEnd {}
 
 impl Handler<Store> for TickEnd {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.pass()
         try shut(mut ctx)
+        try look_aside(mut ctx, true)
         if ctx.store.coats.smoke.is_wanted() { smoke(mut ctx) }
         if not ctx.store.coats.plates { return }
         try hand_out(mut ctx)
@@ -310,6 +353,7 @@ impl Handler<Store> for Touch {
         let id = try ctx.r.varint()
         if touches(mut ctx, id) { return }
         ctx.store.coats.clicked = true
+        _ = ctx.store.reaching.acts(ctx.now())
         ctx.pass()
     }
 }
@@ -322,7 +366,7 @@ impl Handler<Store> for SetCreativeModeSlot {
         let slot = try ctx.r.i16()
         ctx.w.i16(slot)
         // A hotbar that was saved in a visit with the pack has the pack's looks in this one too, also if the client has no pack now.
-        if ctx.store.up.looks == none { ctx.store.up.looks = some(ItemLooks.of(looks_for(ctx.words.client))) }
+        if ctx.store.up.looks == none { ctx.store.up.looks = some(ItemLooks.of(looks_for(ctx.words.client, items_only: true))) }
         if not ctx.store.hand.wanted {
             try ctx.store.up.untrusted_slot(mut ctx.r, mut ctx.w)
             return
@@ -335,7 +379,8 @@ impl Handler<Store> for SetCreativeModeSlot {
         let given = out.into_bytes()
         ctx.w.raw(given)
         let stack = try as_sent(given)
-        var other = false
+        // A shield that was in the other hand may do nothing.
+        var other = item_of(stack) == some(SHIELD) and ctx.store.down.points(SHIELD, GUARD)
         if let looks = ctx.store.down.looks {
             if let item = item_of(stack) {
                 if let (look, _, _) = looks.goes_as(item) {

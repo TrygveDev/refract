@@ -20,13 +20,19 @@ export const WORLDS = {
   'my:farm': { feet: -60 },
   'my:tower': { feet: -252 },
   'my:cellar': { feet: 4 },
-  'my:island': { feet: 4 }
+  'my:island': { feet: 4 },
+  'my:noon': { feet: 4 }
 }
 
 const MINE = {
   'dimension_type/tower': world({ min_y: -256, height: 1024, logical_height: 1024, attributes: { 'minecraft:visual/sky_color': '#ff8800', 'minecraft:visual/cloud_height': 400 } }),
   'dimension_type/cellar': world({ min_y: 0, height: 128, logical_height: 64, has_skylight: false, has_ceiling: true, has_fixed_time: true, ambient_light: 0.3, coordinate_scale: 4, cardinal_light: 'nether', skybox: 'none', infiniburn: '#minecraft:infiniburn_nether', attributes: { 'minecraft:visual/fog_color': '#200000', 'minecraft:visual/fog_end_distance': 40 } }),
   'dimension_type/island': world({ min_y: 0, height: 256, logical_height: 256, has_fixed_time: true, skybox: 'end' }),
+  // Time stands still in both. How light it is, is up to the factor, and all of the sky's light is there without one.
+  'dimension_type/noon': world({ min_y: 0, height: 256, logical_height: 256, has_fixed_time: true, attributes: { 'minecraft:visual/sky_color': '#78a7ff', 'minecraft:visual/fog_color': '#c0d8ff' } }),
+  'dimension_type/midnight': world({ min_y: 0, height: 256, logical_height: 256, has_fixed_time: true, attributes: { 'minecraft:visual/sky_light_factor': 0.24, 'minecraft:visual/sun_angle': 180, 'minecraft:visual/moon_angle': 0, 'minecraft:visual/star_angle': 0, 'minecraft:visual/star_brightness': 0.5 } }),
+  'dimension/noon': { type: 'my:noon', generator: flat('minecraft:plains') },
+  'dimension/midnight': { type: 'my:midnight', generator: flat('minecraft:plains') },
   'dimension/farm': { type: 'minecraft:overworld', generator: flat('my:meadow') },
   'dimension/tower': { type: 'my:tower', generator: flat('my:heights') },
   'dimension/cellar': { type: 'my:cellar', generator: flat('my:embers') },

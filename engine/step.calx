@@ -135,6 +135,10 @@ impl<S> Ctx<S> {
         self.effects.push(Effect.ToClient { name: "window_items", start: 0, end: self.bytes.len() })
     }
 
+    /// Has the client take what this handler sends it as one, with the packet itself if that is a rewrite: nothing is drawn in between. For clients that know bundles (1.19.4). It ends
+    /// a bundle the server has begun, so not within one.
+    pub fn as_one(mut self) { self.effects.push(Effect.AsOne) }
+
     /// Sends a packet toward the client that is large and can wait: the steps between take turns with
     /// the packets that come after it (`later.calx`). Everything sent this way arrives in the order it
     /// was sent in. With `replaces`, it takes the place of the last such packet of the same name if
@@ -314,6 +318,10 @@ impl<S> Ctx<S> {
 
     /// Tells the engine that the copper at `at` had wax on it until this packet, for what the player hears if their axe took it off (`own_hands`).
     pub fn unwaxes(mut self, at: Position) { self.effects.push(Effect.Unwaxes(at)) }
+
+    /// Tells the engine that the click in this packet was meant for the plant of block state `state` (26.4) at `at`, which the client's own game looks through (`water_plants`): the server gets the
+    /// start of a dig there too. With `shows` the player gets the plant's end, as the server leaves that to the digger's own game.
+    pub fn picks(mut self, at: Position, state: i32, shows: bool) { self.effects.push(Effect.Picks(at, state, shows)) }
 
     /// Has the player hear the newest server's sound `name` at a place, from one of `SoundSource`. For what the newest game plays by itself. A client that has no recordings of it hears nothing.
     pub fn hears(mut self, name: str, source: i32, at: (f64, f64, f64), volume: f32, pitch: f32) {
