@@ -2413,7 +2413,11 @@ tell the player why it doesn't. With `--any-chat` the server doesn't ask for it,
 to come through then, and the server's log has to mark it `[Not Secure]` through 1.19.2 and no later. `--older-unsigned` is the same on a server that asks for it and has `unsigned-chat-for-older-versions=true`, which
 Calcite 1.0.2 and older don't know.
 
-`--every-way` does all four, one after the other, in three minutes and a half on GitHub. That is what runs every night and in the round before a release. For a branch: `node tests/harness/bin/bots.js online.js --every-way --github --machines 1`. The last line says how long Refract's slowest
+`--together` is about who reads whom. A player on 1.12.2, 1.16.5, 1.19.2 and 26.4.1 are on one server that asks for signed chat. Each says something, does `/me` and whispers to the next one,
+first on a server as it comes and then with `unsigned-chat-for-older-versions=true`. The one on 26.4.1 (`lib/online-client.js`) signs what they say and takes a player's message without a signature for a fault, as
+the game does there. It also prints what the server's log says to the owner.
+
+`--every-way` does all of these, one after the other, in about four minutes on GitHub. It leaves the setting out for a Calcite that doesn't know it. That is what runs every night and in the round before a release. For a branch: `node tests/harness/bin/bots.js online.js --every-way --github --machines 1`. The last line says how long Refract's slowest
 call took. All versions join the same server, one after the other. With four servers side by side, each still making its packs, the first login on one took 20.8 ms where Calcite allows 20, and the
 player was thrown out (run 51072922504).
 
