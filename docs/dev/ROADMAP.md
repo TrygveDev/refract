@@ -198,7 +198,7 @@ packets. What is left:
   another shape, and it would look like that other block.
 - **Most newer blocks that act otherwise have a shape no older game has.** On 1.13.2 241 blocks act otherwise with the pack, and for only 35 of them that game has a state of the very same shape for each of theirs. None of those can be lent (*measured* by `tools/blocks/shapes.bin`):
   - Flowers, mushrooms, grass, crops and vines would have to be real ones, as there is no state of them to spare, and a real one is seen.
-  - Mud is as high as soul sand, which slows down, and as eight layers of snow, which sound like snow. A decorated pot is a dragon egg, which sparkles at each click. A heavy core is a skull, which the game draws by code.
+  - Mud is as high as soul sand, which slows down, and as eight layers of snow, which sound like snow. A decorated pot is a chorus flower, which is a whole block. A dragon egg has its form, but sparkles at each click, and a cactus is a pixel lower, but up to 1.17.1 takes items that touch it out of sight. A heavy core is a skull, which the game draws by code.
     From 1.19.4 to 1.20.4 a display lies over that skull with the pack. Older games have armor stands for that. Up to 1.17.1 one stands over the skull too, and on 1.18 to 1.19.3 it is a cactus with the core's look. A stonecutter is a bed, which one bounces on.
     Powder snow is a cobweb or a vine: one holds the player, the other is climbed. A chain that lies is an end rod, which shines and sparkles.
 - **Some blocks vanish without a sound for who breaks them**, where the server is through at the first hit and the older game isn't: hanging pale moss on 1.21.2 and 1.21.3, vines of the Nether and of caves up to 1.15.2, and nether sprouts, leaf litter, frogspawn, pitcher crops and fans of coral up to 1.12.2.
@@ -208,7 +208,9 @@ packets. What is left:
   Still missing from 1.19.3 down, newest first, and what each would take:
   - Golden dandelions, heavy cores, sulfur spikes and pale moss have a real block of their form there, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an item frame or an armor stand for each one near by. From 1.18.2 down so do mud and some ages
     of carrots, potatoes and nether wart, and from 1.16.5 down a moss carpet.
-  - A decorated pot could be a cactus from 1.18 on (up to 1.17.1 items that touch one go out of sight), up to 1.19.2 a shelf mushroom a lightning rod, and a pale oak sapling up to 1.15.2 another sapling. All of these have states to spare.
+  - A shelf mushroom up to 1.19.2 has nothing left to go on. Newer trapdoors have every state of a trapdoor there. A lightning rod has four dry states to spare that lie, and a mushroom eight looks. It also reaches through its
+    whole place, where most of a mushroom's is empty (*counted*, 1.17 to 1.19.2).
+  - A pale oak sapling up to 1.15.2 would need a state of another sapling. Six are to spare, for seven newer plants (*counted*).
   - A brush could be a shield with another look, as goat horns and bundles are since. But a shield goes up wherever you click, and slows the player down, where a brush does nothing in the air. *Not tried.*
   - Glow berries, dripleaves, amethyst, ice crystals and candles are there when the server has answered up to 1.16.5. The vines that plants go down as have states to spare, but no berries to eat and no side to turn to. Of 17 candles each needs a look for the second as well, and
     of what takes another of its own in the same place only one kind of slab has states to spare, six of them. On 1.14 and 1.15 the same goes for all plants, as there are no such vines.
@@ -357,6 +359,8 @@ out. All *read in the client's files* unless it says otherwise.
   - *Displays*, the text, blocks and items that commands and plugins put up, are names and items on armor stands ([what of them is lost](../ENTITIES.md)). `left` in `tests/harness/lib/display-acts.js` has all that those games could still show of them. [How the rest can be done](DISPLAYS_LEFT.md), with what is measured and decided.
     Text that hangs still instead of facing the player isn't built, and that is a choice: a name always faces the player, so each letter would need a stand and a model of the pack. A menu of 300 letters would be 300 stands to draw,
     which is worse for the player than text that turns. So text displays stay missing in the count of 1.9 to 1.19.3.
+    Where a server's own pack changes the game's letters, only text of the usual size without a shadow has those on 1.16 to 1.19.3. Other sizes and shadows have the letters of the game itself. If the server's letters are wider or narrower than those, the box of a text ends too soon or too late,
+    the shadow drifts away from its letters, and the gray box of a name can be there again (*read in code*).
     A flat picture from the server's own pack that hangs still is up to half a block too high from 1.16.2 on, and may show its back, as it is taken for a 3D model. Only the model in that pack tells the two apart. So if Refract ever has that file at hand,
     it can read there which number has a `head` setting. Today it only knows which of its own files the server's pack covers (`textures.theirs`). Start: `by_number` in `engine/steps/s761_762/heads.calx`.
   Start: `engine/puppets.calx`.
