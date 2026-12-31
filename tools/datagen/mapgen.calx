@@ -280,13 +280,10 @@ pub fn verify(table: List<i32>, src: Space, dst: Space, reg: usize, step: String
         fail "{step} {REGISTRIES[reg]} {way}: {table.len()} entries for {src.names.len()} source IDs"
     }
     var overridden = SortedSet<String>()
-    // A number and its damage (`44:2`) is one entry of many with that name.
-    var by_number = SortedSet<i32>()
     for o in rules.overrides {
         if o.step == step and o.reg == reg and o.down == down {
             let (n, _) = o.src.split_once("[") ?? (o.src.copy(), String())
             overridden.insert(n)
-            if src.numeric { for s in find_key(src, o.src) { by_number.insert(s) } }
         }
     }
     for (id, t) in table.enumerate() {
@@ -299,7 +296,7 @@ pub fn verify(table: List<i32>, src: Space, dst: Space, reg: usize, step: String
         // block after it: 1.12's `grass` is 1.13's `grass_block`, its `pumpkin` 1.13's
         // `carved_pumpkin`.
         let flattening = reg == BLOCK and src.numeric != dst.numeric
-        if n.is_empty() or not src.real[id] or reg == OBJECT_TYPE or flattening or overridden.contains(n) or by_number.contains(i32.wrap(id)) {
+        if n.is_empty() or not src.real[id] or reg == OBJECT_TYPE or flattening or overridden.contains(n) {
             continue
         }
         if dst.index.contains(n) and dst.names[usize.wrap(t)] != n {
@@ -615,27 +612,6 @@ fn overrides_win() {
         ok => panic("an override of a missing name was accepted"),
         err(_) => {},
     }
-}
-
-@test
-fn an_override_can_name_a_number_and_its_damage() {
-    // Block 1 with a damage of 0 to 2 is a slab.
-    var names: List<str> = []
-    for id in 0usize..32 { names.push(if id >= 16 and id < 19 { "slab" } else { "" }) }
-    var lo = space_of(names)
-    lo.numeric = true
-    let hi = space_of(["air", "slab", "old_slab"])
-    let table: List<i32> = [0; 32]
-    var wrong = table.copy()
-    for id in 16usize..19 { wrong[id] = 1 }
-    wrong[18] = 2
-    var rules = Rules.new()
-    assert(fails(wrong, lo, hi, rules))
-    parse_rules(mut rules, "t", "override s001_002 item up 1:2 -> old_slab -- test\n")!
-    assert(not fails(wrong, lo, hi, rules))
-    // Only that one: the others are the slab there too.
-    wrong[17] = 2
-    assert(fails(wrong, lo, hi, rules))
 }
 
 @test
