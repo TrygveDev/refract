@@ -51,7 +51,8 @@ impl Handler<Store> for SetSlot {
         let at = try ctx.r.i16()
         w.i16(at)
         note(mut ctx)
-        try slot(ctx.store.down, mut ctx.r, mut w)
+        var lines: Lines<Writer>? = none
+        try in_window(ctx.store.down, mut ctx.r, mut w, mut lines)
         ctx.to_client("set_slot", w)
         if ctx.store.hands.uses(window, i32(at)) { go_on(mut ctx) }
     }

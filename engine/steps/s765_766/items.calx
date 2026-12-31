@@ -144,7 +144,8 @@ fn parts() -> Parts {
 
 /// Reads a 1.20.6 `Slot` and writes it as a 1.20.4 slot.
 pub fn slot_down(s: Store, r: mut Reader, w: mut Writer, naming: bool = true) ! Error {
-    let stack = try read_stack(s, mut r, 0, naming, written: true)
+    var lines: Lines<String>? = none
+    let stack = try in_window(s, mut r, mut lines, 0, naming, written: true)
     write_slot(mut w, stack)
 }
 

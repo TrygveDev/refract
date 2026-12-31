@@ -7,16 +7,23 @@ import wire.{Reader, Writer}
 
 const LINES: usize = 24
 const SIZE: usize = 512
+// A menu can have hundreds of different lines. If none of the first eight came
+// again, stop looking for the rest of that packet.
+const TRY: usize = 8
 
 pub struct Lines<T> {
     known: List<(u32, List<u8>, T)> = []
+    repeated: bool = false
 }
 
 impl<T> Lines<T> {
-    fn already(self, r: mut Reader) -> usize? {
+    fn already(mut self, r: mut Reader) -> usize? {
         let first = r.next_four()
         for (i, entry) in self.known.enumerate() {
-            if entry.0 == first and r.pass_same(entry.1) { return some(i) }
+            if entry.0 == first and r.pass_same(entry.1) {
+                self.repeated = true
+                return some(i)
+            }
         }
         return none
     }
@@ -38,6 +45,10 @@ impl<T> Lines<T> {
 
 /// A line written straight to the packet, in NBT or as letters.
 pub fn copy_line<S>(lines: mut Lines<Writer>, s: S, r: mut Reader, w: mut Writer, write: fn(S, mut Reader, mut Writer) ! Error) ! Error {
+    if not lines.repeated and lines.known.len() >= TRY {
+        try write(s, mut r, mut w)
+        return
+    }
     if let i = lines.already(mut r) {
         w.append(lines.known[i].2)
         return
@@ -51,6 +62,7 @@ pub fn copy_line<S>(lines: mut Lines<Writer>, s: S, r: mut Reader, w: mut Writer
 
 /// A line kept as JSON in a stack's tag.
 pub fn read_line(lines: mut Lines<String>, r: mut Reader, read: fn(mut Reader) -> String ! Error) -> String ! Error {
+    if not lines.repeated and lines.known.len() >= TRY { return try read(mut r) }
     if let i = lines.already(mut r) { return lines.known[i].2.copy() }
     let start = r.mark()
     let made = try read(mut r)
@@ -75,8 +87,20 @@ fn lines_with_the_same_start_and_a_different_end() ! Error {
 fn the_lines_after_the_first_few_are_still_read() ! Error {
     var seen = Lines<String> {}
     var input = Writer.new()
+    input.java_string("Line 0")
     for i in 0usize..LINES + 2usize { input.java_string("Line {i}") }
     var r = Reader.new(input.into_bytes())
+    assert((try read_line(mut seen, mut r, read_string)) == "Line 0")
     for i in 0usize..LINES + 2usize { assert((try read_line(mut seen, mut r, read_string)) == "Line {i}") }
     assert(r.left() == 0 and seen.known.len() == LINES)
+}
+
+@test
+fn a_window_of_different_lines_needs_no_more_lookups() ! Error {
+    var seen = Lines<String> {}
+    var input = Writer.new()
+    for i in 0usize..LINES { input.java_string("Line {i}") }
+    var r = Reader.new(input.into_bytes())
+    for i in 0usize..LINES { assert((try read_line(mut seen, mut r, read_string)) == "Line {i}") }
+    assert(r.left() == 0 and seen.known.len() == TRY)
 }
