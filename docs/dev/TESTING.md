@@ -1807,7 +1807,7 @@ node tests/harness/bin/same-bytes.js --record visit.bin                # and an 
 ```
 
 It took 74 seconds on 24 December, on a machine others used too, for 7.3 million packets and 1.4 GiB of answers. When something differs it names the version, the packet before and now, the packet it came of, and the bytes where
-they part, and ends with 1. A painting that was one number off on purpose was found on all 39 versions it reaches, and on no other.
+they part, and ends with 1. The same when yours stops somewhere, also if the one before stops there too, as a player loses the connection there. A painting that was one number off on purpose was found on all 39 versions it reaches, and on no other.
 
 Each version has several conversations, each in the order the packets would come, so that what a step remembers counts too (`lib/same-bytes.js`):
 
