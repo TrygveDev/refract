@@ -234,7 +234,7 @@ gh workflow run real-client.yml -f versions=1.20.4,1.21.4,1.12.2 -f control=fals
 ```
 
 The server begins with the older Refract, and the player sees newer blocks, boats and mobs. Then the owner puts this build in its place and restarts it with the player still there. They have to get the newer textures without an
-error, look at the same things again, and join once more. Up to 1.13.2 they have to keep the pack they have until they join again, and the run fails if the game loads anything before that. What the older one did wrong before that is in the report under `older` and doesn't count. With `pack=own` the server has a pack of its own too.
+error, look at the same things again, and join once more. Up to 1.13.2 they have to keep the pack they have until they join again, and the run fails if the game loads anything before that. When this build has the same textures as the older one, as 0.5.1 has with 0.5.0, that holds for every version: the game must fetch and load nothing again. What the older one did wrong before that is in the report under `older` and doesn't count. With `pack=own` the server has a pack of its own too.
 `update-from-older-discs.json` does the same with a jukebox on 1.20.4 and 1.21.4, where the largest discs come after the player has joined again.
 To see an owner go back, build with `ref=v0.4.0` and give the newer run as `against`. Up to 1.13.2 that is red, as 0.4.0 does offer its pack in the world. A restart in place hands on all that a plugin keeps in memory and the packs it serves, so a
 stop and a start don't show what this does ([what a restart in place hands on](ARCHITECTURE.md#what-a-restart-in-place-hands-on)).

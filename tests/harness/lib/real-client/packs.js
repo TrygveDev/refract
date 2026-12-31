@@ -26,6 +26,8 @@ export const DROPPED = /Invalid pack metadata in .*ignoring all/
 
 /** What it logs when it has made a pack with the newer sounds, for the first player who could use one, and as 0.3.0 and 0.4.0 said it. */
 export const SOUNDS_MADE = /(?:get newer sounds when they join\. The pack includes|who join from now on hear newer sounds as they are:) (\d+) recordings/
+/** What it logs after a start when it still has the ones from before, so also after an update that changes none of them. */
+export const SOUNDS_KEPT = /Newer sounds are ready for players on/
 /** What it logs when it has made the pack with the largest music discs, which a game fetches while its player goes on. */
 export const DISCS_MADE = /also download the largest music discs while their players play\. The pack includes (\d+) recordings/
 /** What a game from 1.20.3 on says as it begins to fetch that one, whose name is another than those of the textures and the sounds (`PACK` and `SOUNDS` in engine/steps/s777_778/packs.calx). Not where the server has a pack of its own too. */
