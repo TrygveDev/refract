@@ -112,6 +112,7 @@ packets. What is left:
   A server that makes them five times as fast doesn't help: their game is back to normal when the button is up and hears of its speed later, so they shoot 6 to 9 blocks ahead at 100 ms (*tried in Mojang's own games*, `slowed-by-what-is-held-up.json`, run 52429815566).
   On a mount the spear goes up as in the newest game. Only the charge on foot leaves the count ([what isn't counted](../COMPATIBILITY.md#what-isnt-counted)).
 - **A spear on a mount without the pack** goes up as a sword from 1.21.2 to 1.21.10, and up to 1.21.1 it stays down, since that game has nothing to hold up that looks like a weapon.
+- **A brush and a warped fungus on a stick can be one pixel off on the durability bar** on 1.9 to 1.13.2 with the pack. They share the 25 uses of a carrot on a stick. Each picture comes round again after seven uses, the cost of a boost on a pig. The game still has no brushing action.
 - **The durability bar of copper and netherite armor can be one pixel off** on 1.9 to 1.13.2 with the pack. The game picks the picture by the wear of leather armor. The server alone wears it, so one use per picture is enough.
 - **A rider's spear has no durability bar while it is held up** up to 1.13.2, as its look is in the wear there. It has one again when the button is up.
 - **Wolf armor doesn't show how worn it is while the player rides** from 1.14 to 1.20.4, and never up to 1.13.2. What shows it is a warped fungus on a stick, which steers a strider, and on 1.14 and 1.15 a carrot on one, which steers a pig.
@@ -254,6 +255,7 @@ packets. What is left:
 - **What has no look of its own with the pack yet**: hanging signs up to 1.13.2.
 - **On 1.9 to 1.12.2 a mossy cobblestone wall loses its moss, and a pane of brown glass is gray,** farther off than 32 blocks, or past the nearest 512 blocks with a coat, with the pack. The wall is lent to spikes and the pane to chains, as those games
   have nothing else for them whose joints don't show ([more](LEGACY_TEXTURES.md#something-else-under-a-coat)). A wall of plain cobblestone beside a spike reaches out for it, and a pane or iron bars for a chain, since that game takes them for a wall and a pane.
+- **An azalea has no stem to aim at** on 1.13 to 1.13.2 with the pack. A top slab stops a player at the leaves and leaves the space under them open. From farther off a click anywhere on the block still hits the bush.
 - **A hanging sign stays a standing sign with its words on 1.13 to 1.13.2**, with the pack too. That is our choice: it could look like itself, but then every ordinary sign would lose its board in the editor, beyond the nearest 512 blocks with a coat and more than 64 blocks away.
   One board is drawn for all signs there, and no other block can carry words ([more](LEGACY_TEXTURES.md#signs-that-hang)). The 26 kinds count as missing.
 - **A chain is iron bars** from 1.9 to 1.15.2, without the pack or farther off than the pack's stands reach (`sent_as` in `engine/textures/alike.calx`). One that hangs is as thin as it should be, and a player stops at it, jumps onto it and digs it as in 26.4.1. But bars are lighter,
