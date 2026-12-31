@@ -228,6 +228,26 @@ fn a_large_piece_comes_first_behind_the_clients_word() {
     }
 }
 
+// What came while it loaded leaves at once, however much that is, and doesn't wait for more from the server. A player who died meanwhile saw it two seconds late.
+@test
+fn eight_seconds_of_a_fight_leave_in_a_few_calls() {
+    for client in STANDS_STILL {
+        if client > LAST { continue }
+        var p = Player.enters(client, true)
+        p.says(100, LOADED)
+        for i in 0i64..500 {
+            p.server_says(101 + i / 4, "update_health", health(f32.nearest(i % 20 + 1)))
+            assert(names_of(p).is_empty(), "{client}")
+        }
+        p.is_done(240)
+        let first = p.out.to_client.len()
+        p.server_says(241, "update_health", health(0.0))
+        let second = names_of(p).len()
+        assert(first >= 256usize and first + second == 501usize and not p.t.holding(), "{client}: {first}, then {second}")
+        assert(p.out.body(p.out.to_client[second - 1usize]) == health(0.0), "{client}")
+    }
+}
+
 // Who had the pack answers at once, and one that never answers gets the world too.
 @test
 fn nobody_waits_for_longer_than_they_have_to() {

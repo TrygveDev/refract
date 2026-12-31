@@ -191,6 +191,13 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const picture = (name) => { display.shot(path.join(out, 'shots', name)); report.shots.push(name) }
     let questions = 0
     const loadedMs = []
+    // And until the player hears the server, whose words come behind the first chunks. For `--scenario waits`.
+    const heardMs = []
+    const hearsFrom = async (from, asked) => {
+      const says = setInterval(() => server.command('say there'), 50)
+      await client.waitFor(/\[CHAT\].*there/, 120000, from).then(() => heardMs.push(Date.now() - asked), () => {})
+      clearInterval(says)
+    }
     const faults = []
     // Where in the client's log the last pack was loaded.
     let loadedAt = 0
@@ -227,6 +234,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       const [from, asked, fetched] = [client.lines.length, Date.now(), gate.packs.length]
       crowd?.go()
       await answerPack({ client, display, version, answer: pack.answer })
+      const heard = crowd && hearsFrom(from, asked)
       // On a busy machine the question can come after the answer, which then goes nowhere. One that arrived shows: the
       // client fetches the pack, or loads the one it has. The server's own pack doesn't come through the gate.
       const taken = () => gate.packs.length > fetched || client.lines.slice(from).some(l => LOADED.test(l))
@@ -253,6 +261,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       })
       if (pack.breaks && pack.answer !== 'own') await afterAll()
       loadedMs.push(Date.now() - asked)
+      await heard
       await sleep(500)
     }
     if (want?.early) {
@@ -379,6 +388,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     player.discs = () => client.lines.filter(l => DISCS_FETCHED.test(l)).length
     player.loads = (from) => client.lines.slice(from).filter(l => /Reloading ResourceManager/.test(l)).length
     player.loadedMs = loadedMs
+    player.heardMs = heardMs
     player.largerMade = async (ms) => {
       const asked = Date.now()
       await server.waitFor(own ? LARGER_WITH_OWN : LARGER_MADE, ms).catch(() => { throw new Error('no larger pack was made') })

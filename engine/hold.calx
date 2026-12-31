@@ -12,8 +12,13 @@ module hold
 const MAX_PACKETS: usize = 16
 const MAX_BYTES: usize = 32768
 
+/// How often one call does that, while the steps have done no more than a call's share (`later.WORK`). A few chunks are more. Eight
+/// seconds of a fight are some hundred small packets, and few come meanwhile that give the engine a turn. With one go for each a player who had died saw it two seconds
+/// after their game was back. With 16 it is a round trip, and no call took longer than 1.2 ms (`long-load.js`, 1 January 2027, on Windows).
+pub const MOST_TAKEN: i32 = 16
+
 /// More than this and the queue opens by itself. A vanilla server waits for an answer after its
-/// first batch of chunks, so it sends far less.
+/// first batch of chunks, so it sends far less. Of twenty players on 1.8.9 whose games loaded a pack for 20 seconds in a natural world one had 0.6 MB here.
 const MAX_KEPT: usize = 4194304
 
 /// How many server ticks the engine waits before it lets go by itself: 30 seconds.
@@ -146,6 +151,9 @@ impl Held {
     pub fn open(mut self) {
         self.opened = true
     }
+
+    /// Whether no step has it wait, though it can be halted.
+    pub fn is_let_go(self) -> bool { return self.opened }
 
     pub fn is_open(self) -> bool {
         return self.opened and not self.halted

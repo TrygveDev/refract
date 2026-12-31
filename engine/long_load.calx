@@ -15,6 +15,9 @@
 /// | What the client gets | A `transaction`, which only the game can answer, and behind it more than a read holds |
 /// | When it goes on | With the answer to that. The game says its word when it has the loading on its list, so the answer comes after it. One that had the pack is done by its word, and answers at once |
 ///
+/// A pack that comes in the world is a reason to send the client all its chunks once more (`Ctx.resend`). In a natural world those are more than is kept for one
+/// player, and they are nothing to a game that stands still. So the server is asked for them when the game goes on.
+///
 /// Before `login` a game has no player, and can't answer. Then the server's `login` goes to it first, and the question right behind.
 ///
 /// If all that comes before the game begins to load, the thread never stops: it answers each `keep_alive` meanwhile. If it comes later the server hears

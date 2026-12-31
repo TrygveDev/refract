@@ -76,7 +76,7 @@ import gen.packets.{packet_names}
 import geysers.{Geysers, Jets, Near, geysers}
 import halves.{Halves, Placing, Tried, halves}
 import refused.{Clicked, Refusals, refusals}
-import hold.{ANSWER_TICKS, Held, Kept, Moves, Placed, moves_of}
+import hold.{ANSWER_TICKS, Held, Kept, MOST_TAKEN, Moves, Placed, moves_of}
 import jump_strength.{Jumper, Jumps, jumps}
 import kept_packs.{ANSWER, OFFERS, PackPackets, Packs, pack_packets}
 import in_the_way.{Aim, InTheWay, in_the_way}
@@ -1472,6 +1472,8 @@ pub struct Translator {
     // Whether the client may be loading one, and whether it is in the world, for `long_loads`.
     loading: Loading? = none
     entered: bool = false
+    // Whether it gets what it has once more when it is done with that (`Output.resend`). All its chunks are more than the engine keeps for one player.
+    owed_all: bool = false
 }
 
 impl Translator {
@@ -1690,7 +1692,13 @@ impl Translator {
             let told = if way == Bound.Serverbound { self.read_checksums(id, body) } else { body }
             self.enter(way, id, told, mut out)
             if way == Bound.Serverbound {
-                if loads { self.halt(mut out) }
+                if loads {
+                    self.halt(mut out)
+                    if self.entered and out.resend {
+                        self.owed_all = true
+                        out.resend = false
+                    }
+                }
                 if skipped { self.click_first(mut out) }
                 self.follow_digs(id, mut out)
                 self.pick_plants(mut out)
@@ -1715,6 +1723,10 @@ impl Translator {
         let looked = self.spare_packs(0usize, mut out)
         // Behind the `login` that has just gone to it.
         if self.entered and self.loading?.enters == some(true) { self.ask_loading(mut out) }
+        if self.owed_all and self.loading == none {
+            self.owed_all = false
+            out.resend = true
+        }
         self.let_go(mut out)
         self.let_in(mut out)
         self.tell_of_light(mut out)
@@ -3226,24 +3238,23 @@ impl Translator {
         if let h = mut self.held { h.resume() }
     }
 
-    // Once the queue is open: translates the next few of the packets kept back.
+    // Once the queue is open: translates the next few of the packets kept back, and more of them as long as they are small.
     fn let_go(mut self, out: mut Output) {
-        var next: List<Kept> = []
-        if let h = mut self.held {
-            if not h.is_open() {
-                return
+        for _ in 0..MOST_TAKEN {
+            var next: List<Kept> = []
+            if let h = mut self.held {
+                if not h.is_open() { return }
+                next = h.take()
+            } else { return }
+            next.reverse()
+            while let kept = next.pop() {
+                self.hops_left = MAX_HOPS
+                self.routes.value.moves.let_go(kept.id, mut self.placed)
+                self.enter(Bound.Clientbound, kept.id, kept.body, mut out)
             }
-            next = h.take()
-        }
-        next.reverse()
-        while let kept = next.pop() {
-            self.hops_left = MAX_HOPS
-            self.routes.value.moves.let_go(kept.id, mut self.placed)
-            self.enter(Bound.Clientbound, kept.id, kept.body, mut out)
-        }
-        let empty = if let h = self.held { h.done() } else { false }
-        if empty {
-            self.held = none
+            let empty = if let h = self.held { h.done() } else { false }
+            if empty { self.held = none }
+            if self.busy > WORK { return }
         }
     }
 
@@ -3849,9 +3860,9 @@ impl Translator {
                     out.wakes_each = true
                 },
                 Effect.Resend => {
-                    // What is kept back is translated as it is let go.
-                    let kept = if let h = self.held { not h.is_open() } else { false }
-                    if not kept { out.resend = true }
+                    // What a step has kept back from the start is translated as it is let go.
+                    let kept = if let h = self.held { not h.is_let_go() } else { false }
+                    if not kept { if self.loading != none and self.entered { self.owed_all = true } else { out.resend = true } }
                 },
                 Effect.ResendChunk(x, z) => if not out.chunks.contains((x, z)) { out.chunks.push((x, z)) },
                 Effect.ResendLight { x, z, low, high } => out.lights.push((x, z, low, high)),

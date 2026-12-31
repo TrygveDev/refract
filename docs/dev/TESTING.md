@@ -1324,6 +1324,17 @@ silence each bot met is measured.
 and one after 10, answer what they were asked, and must still be there 35 seconds later. The fourth never does, and the server must let it go within 33 seconds. One of the three stands still from its yes on, as a game that has the pack already, and the others
 once they have said that it is fetched. Without `standstill.calx` those who stood still for 25 seconds from there on, and those never heard of again, were gone after 18 seconds, and with it only the latter are let go, after 30 (28 December, Calcite 1.0.2, on Windows). The nightly plays it on 1.9.4 and 1.12.2.
 
+`long-load.js` is about what such a player sees once their game goes on, up to 1.11.2, where Refract [keeps back](LEGACY_TEXTURES.md#2-other-packs-refusals-and-failures) what the server sends meanwhile. The pack comes in the world, each bot has a line of its own with 100 ms each way, and reads and sends nothing from its word that it has the pack on.
+In the fight that lasts 8 seconds, with a zombie beside them. One walks, one is moved by a `/tp` and one dies in the middle of it. The server says a number and changes a block every 250 ms: all must come in that order and within a round trip and half a second, and in the end the server and the game must have the player in the same place. 1.12.2 shows how it is without anything kept back.
+`--crowd 20` has so many players on 1.8.9 stand still for 20 seconds in a natural world. One of them is where 32,768 blocks change ten times a second. That one must reach the 4 MiB that are kept at most, get what comes after that at once and stay. The others must get nothing but the question. `--against <refract.calcite>` plays another build after this one. The nightly plays all of it on 1.8.9 and 1.11.2.
+
+| 1 January 2027, on Windows | `main` before it | With it |
+|---|---|---|
+| Everything from before is there, 1.8.9 and 1.11.2 | after 182 to 183 ms | after 262 to 367 |
+| The player sees that they died | after 71 to 117 ms | after 259 to 365 |
+| Kept for one of twenty in 20 seconds | nothing | 0.6 MB |
+| Kept for the one with too much | nothing | 4.0 MiB, then they got it at once and stayed |
+
 With `--velocity` they come through a [Velocity](#behind-velocity) that forwards nothing, and the answer also says what the proxy and the server wrote about who was let go, and when. That is no setup anybody is told to have: one that signs what it forwards refuses these versions.
 *Verified end to end* with 1.9.4 and 1.12.2 on 28 December 2026, Velocity 4.4.1, on Windows. The other two rows are from a `velocity.toml` changed by hand:
 
