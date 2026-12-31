@@ -153,6 +153,19 @@ const PLAYERS = {
     p.check('told again', p.said(WARNING) === 0 && p.said(ON) === 0)
     await p.wears(true)
   },
+  // Has the folder, and turns the pack on with one click.
+  async Before (first, p) {
+    if (first) {
+      p.check('the message is not there once', p.said(WARNING) === 1)
+      await p.click('[Turn it on]')
+      await until(() => p.said(ON), 5000)
+      p.check('the pack is not on after the click', p.report.offers === 1 && p.said(ON) === 1)
+      return await p.wears(true)
+    }
+    p.check(`${p.report.offers} offers`, p.report.offers === 1)
+    p.check('told again', p.said(WARNING) === 0 && p.said(ON) === 0)
+    await p.wears(true)
+  },
   // Puts the pack in by hand.
   async Hand (first, p, pack) {
     if (first) {

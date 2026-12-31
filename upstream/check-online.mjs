@@ -10,6 +10,7 @@
 //   its log has to say once what the owner can do.
 //   --any-chat in its place is the same with enforce-secure-profile=false, as the README tells that owner to set it: what
 //   the older games say has to come through as not secure, and what the newer ones sign still as signed.
+//   --older-unsigned is the same with chat enforced and unsigned-chat-for-older-versions=true, for a Calcite that has it.
 //
 // Calcite's 778 and 779 session bots report the expected hasJoined value to the
 // test in memory. Check the lookup and the returned identity on both ends, then
@@ -48,7 +49,9 @@ const ports = portsFor(option('--task', 'upstream-online'))
 const compression = flag('--no-compression') ? -1 : 256
 const secureChat = flag('--secure-chat')
 const anyChat = flag('--any-chat')
-const chatKeys = secureChat || anyChat ? chatKeyService() : null
+// Like --secure-chat, but the owner lets the older games chat unsigned.
+const olderUnsigned = flag('--older-unsigned')
+const chatKeys = secureChat || anyChat || olderUnsigned ? chatKeyService() : null
 const results = []
 
 function check (what, ok, detail = '') {
@@ -96,7 +99,7 @@ async function withServer ({ plugin, discovery }, run) {
     'server-ip': '127.0.0.1',
     'server-port': ports.backend,
     'online-mode': true,
-    'enforce-secure-profile': secureChat,
+    'enforce-secure-profile': secureChat || olderUnsigned,
     'level-name': 'world',
     'level-seed': 'refract',
     'level-type': 'minecraft:flat',
@@ -117,6 +120,7 @@ async function withServer ({ plugin, discovery }, run) {
     'auto-update': 'off',
     'auto-upgrade': false,
     language: 'en',
+    ...(olderUnsigned ? { 'unsigned-chat-for-older-versions': true } : {}),
     ...(plugin && flag('--trusted') ? { 'trusted-plugins': 'refract' } : {})
   })
   if (plugin) installPlugin(dir, bundle)
@@ -191,8 +195,8 @@ if (flag('--legacy-clients') && (!flag('--legacy-online') || legacyProtocols.som
     new Set(legacyProtocols).size !== legacyProtocols.length)) {
   throw new Error('Use --legacy-online with a list of distinct release protocols below 778')
 }
-if (chatKeys && (!flag('--legacy-online') || flag('--record') || legacyProtocols.some(id => id >= 776) || (secureChat && anyChat))) {
-  throw new Error('--secure-chat or --any-chat goes with --legacy-online, for protocols below 776, and records nothing')
+if (chatKeys && (!flag('--legacy-online') || flag('--record') || legacyProtocols.some(id => id >= 776) || [secureChat, anyChat, olderUnsigned].filter(Boolean).length > 1)) {
+  throw new Error('--secure-chat, --any-chat or --older-unsigned goes with --legacy-online, for protocols below 776, and records nothing')
 }
 const authenticated = {}
 if (flag('--record') && (compression < 0 || flag('--trusted') || process.env.REFRACT_EXPLICIT_GRANT === '1')) {

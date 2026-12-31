@@ -402,6 +402,28 @@ fn steering_becomes_player_input() {
 }
 
 @test
+fn a_swing_behind_a_click_ends_the_tick() {
+    var t = translator(State.Play)
+    let on = "000000000000000000010000000000000000000000000007"
+    let end = "{sb("tick_end")}:"
+    let swing = "{sb("arm_animation")}:00"
+    // The game took the click on a block, or on an entity: used, or used at a place on it.
+    for (name, body) in [("block_place", on), ("use_entity", "05000000"), ("use_entity", "05020000000000000000000000000000")] {
+        _ = up(mut t, State.Play, name, String(body))
+        assert(up(mut t, State.Play, "arm_animation", String("00")) == [swing.copy(), end.copy()], "{name}")
+        // One that digs swings on.
+        assert(up(mut t, State.Play, "arm_animation", String("00")) == [swing.copy()])
+    }
+    // It took nothing and went on with the item, which swings the arm from 1.15 on. The click isn't over before the server says so.
+    _ = up(mut t, State.Play, "block_place", String(on))
+    _ = up(mut t, State.Play, "use_item", String("00000000000000000000"))
+    assert(up(mut t, State.Play, "arm_animation", String("00")) == [swing.copy()])
+    // Nor is a hit a click of that button.
+    _ = up(mut t, State.Play, "use_entity", String("050100"))
+    assert(up(mut t, State.Play, "arm_animation", String("00")) == [swing.copy()])
+}
+
+@test
 fn sneaking_on_foot_holds_the_shift_key() {
     var t = translator(State.Play)
     let pressed = up(mut t, State.Play, "entity_action", String("000000"))
