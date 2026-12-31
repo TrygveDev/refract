@@ -1654,6 +1654,25 @@ so a server's own pack can have 10 MB there on 1.9 to 1.12.2, 14 on 1.13, 16 on 
 **Never in the middle of play.** The larger pack is offered on the way in only, as a game up to 1.13.2 would [take the one it has off](#one-pack-out-of-the-servers-and-ours) while its player walks. After a restart in place a player keeps what their game has. When the server's own pack changes, or Refract is updated, the first
 visit after that can be with a stand-in once more, until the larger pack is made anew.
 
+**What it costs**, *measured* in Mojang's own games on GitHub's machines, in turns with `main` (d3c02c491) on the same one, with 20 ms each way. The player comes, meets a disc and joins again three times. The time is from the yes until all is loaded: at the first of those three with
+`main` / now, and at the two after it.
+
+| | The pack, usual / larger | Back the first time, 20 Mbit/s | 100 Mbit/s | After that, 20 Mbit/s | 100 Mbit/s |
+|---|---:|---:|---:|---:|---:|
+| 1.8.9 | 15.6 / 32.8 MB | 2.8 / 14.8 s | 2.8 / 8.1 s | 2.7 / 2.9 s | 2.8 / 2.9 s |
+| 1.12.2 | 23.5 / 40.7 MB | 4.0 / 19.6 s | 4.2 / 11.2 s | 4.0 / 4.1 s | 4.1 / 4.2 s |
+| 1.14.4 | 18.6 / 35.9 MB | 7.5 / 20.8 s | 8.3 / 14.3 s | 7.8 / 7.8 s | 8.6 / 8.4 s |
+| 1.16.5 | 17.1 / 32.9 MB | 6.4 / 18.4 s | 9.5 / 15.0 s | 6.3 / 6.2 s | 10.0 / 10.0 s |
+| 1.19.3 | 12.7 / 26.6 MB | 4.1 / 14.0 s | 5.8 / 11.0 s | 4.1 / 4.2 s | 6.0 / 6.1 s |
+| 1.20.1 | 12.3 / 22.2 MB | 4.0 / 12.0 s | 3.7 / 7.2 s | 3.8 / 3.9 s | 3.7 / 3.8 s |
+
+The first visit takes as long as before, within a second, and so does the way into the world. A game doesn't load a recording before it plays it, so the larger pack takes no longer to load once it is there. After the three visits the game holds 15 to 27 MB more on 1.8.9 and 1.12.2,
+of 1.2 and 1.6 GB, and on the newer ones less or more by turns. The server holds 21 MB with both. The slowest call was 5.6 ms at 20 Mbit/s and 8.0 ms at 100, and with `main` 16.7 and 5.4 (runs 52973581556, 52980316523 and 52980312451). No more than about 6 MB a second came through at 100 Mbit/s, with
+`main` too, so a faster line saves nothing more.
+
+**Seen** in Mojang's own games (`larger-pack.json`): the old disc at the first visit and the real ones from the next on, on 1.8.9, 1.12.2, 1.14.4 and 1.20.1. A download that breaks off twice (`larger-pack-lost.json`) leaves the player with the usual pack and a clear screen on 1.8.9, 1.12.2, 1.14.4, 1.16.5, 1.17.1,
+1.19.3, 1.20.1 and 1.20.2, and so does a no (`larger-pack-refused.json`) on 1.8.9, 1.12.2 and 1.20.1. Neither is asked again.
+
 ### One disc for every version
 
 Lava Chicken is the newer disc most players know, and its song is short: 1.4 MB, about a second with 10 Mbit/s. So it is in the pack of every game that holds one (`ALWAYS` in `tools/textures/sounds.js`). It takes that much from a server's own pack: beside
