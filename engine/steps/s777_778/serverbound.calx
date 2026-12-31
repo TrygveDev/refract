@@ -80,6 +80,7 @@ impl Handler<Store> for PlayerAction {
         ctx.w.varint(sequence)
         if action == START_DESTROY_BLOCK or action == STOP_DESTROY_BLOCK {
             ctx.store.look.touched(at, sequence)
+            if ctx.store.heads.on and ctx.store.obstacles.grown(at) { ctx.store.heads.digs(at, sequence) }
         }
     }
 }
