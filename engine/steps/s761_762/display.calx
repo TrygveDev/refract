@@ -389,6 +389,12 @@ impl Displays {
         return self.lying.get(id) != before and self.carried.contains(id)
     }
 
+    /// `mount` may carry displays from now on, as entity `id`.
+    pub fn arrives(mut self, id: i32, mount: own Mount) {
+        mount.leads = self.along.contains(id)
+        self.mounts.insert(id, mount)
+    }
+
     /// Entity `id` goes `x`, `y` and `z` steps on.
     pub fn goes(mut self, id: i32, x: i16, y: i16, z: i16) { if let it = mut self.mounts.find(id) { it.goes(x, y, z) } }
 
@@ -414,9 +420,6 @@ impl Displays {
         let it = mut self.mounts.find(id) else return false
         return it.is_sized(value) and self.carried.contains(id)
     }
-
-    /// Whether displays go along with entity `id`.
-    pub fn leads(self, id: i32) -> bool { return not self.along.is_empty() and self.along.contains(id) }
 
     /// Where in the world `shown` is that rides a mob or a player, if what shows it can go along with them. `most` of them do at the same time. The player's own game moves the player and what they sit on.
     pub fn over(self, shown: Shown, most: usize) -> Vec3? {

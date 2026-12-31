@@ -58,6 +58,7 @@ const MOST_BATCHES = 2047
 
 // What isn't JSON is a text as it is, and what is neither is given in base 64.
 const textOf = ({ json, base64 }) => base64 ?? (typeof json === 'string' ? json : JSON.stringify(json) + '\n')
+const order = (a, b) => a < b ? -1 : a > b ? 1 : 0
 /** What is the same for two files that one change makes: all models of a mob's parts come out of one, a line each, and all colors of a picture that is laid out closer. */
 export const keyOf = f => JSON.stringify(f.kind === 7 || f.kind === 13 ? { ...f, part: undefined } : f)
 
@@ -98,11 +99,15 @@ export function plan (jar, where, packs, sheets = [], layouts = []) {
       entries.set(id, { path, f })
     }
   }
-  // Last, so that they are in one piece or two.
-  for (const { file } of sheets) made.set(keyOf(file), file)
+  // The plugin reads one piece at a time. Keep the jar's order for the files it copies, and put
+  // those it changes in order by source path and change. Which pack first needed one mustn't
+  // decide where it goes in another pack's zip. The sheets the plugin reads itself stay last.
+  const changed = [...made].map(([key, file]) => ({ key, file, path: filesOf(file)[0] ?? '' }))
+    .sort((a, b) => order(a.path, b.path) || order(a.key, b.key)).map(({ file }) => file)
+  for (const { file } of sheets) changed.push(file)
   // Where the plugin keeps each file: `at` among those that go into a pack as they are, and `from` among those it changes.
   const asIs = new Set([...entries.values()].filter(e => e.f.kind === 1).map(e => e.f.file))
-  const lots = lotsOf([...made.values()].map(filesOf), new Map(where.files.map(f => [f.name, f.packed])))
+  const lots = lotsOf(changed.map(filesOf), new Map(where.files.map(f => [f.name, f.packed])))
   const raw = new Map()
   const pieces = []
   let at = 0
@@ -122,7 +127,7 @@ export function plan (jar, where, packs, sheets = [], layouts = []) {
     if (last && at - last.from <= PIECE) Object.assign(last, { to: at, parts: last.parts + 1 })
     else pieces.push({ from: last?.to ?? 0, to: at, parts: 1, changed: 0 })
   }
-  return { jar, where, raw, pieces, lots, texts, made: [...made.values()], entries, packs, sheets, layouts }
+  return { jar, where, raw, pieces, lots, texts, made: changed, entries, packs, sheets, layouts }
 }
 
 // The files some changed files after each other need: `to` is the number behind the last of those, and `at` will say where in the lot each file is.
@@ -324,8 +329,8 @@ function zipped (p, { path, f }, texts) {
   return { path, in: FETCHED, method: STORED, at, packed: bytes.length, size: bytes.length, crc: crc32(bytes), bytes }
 }
 
-// The order in every pack: as the bytes lie in the pieces, and then what is in the recipe itself. One place can have several names.
-const byPlace = (a, b) => a.in !== b.in ? b.in - a.in : a.at - b.at || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
+// One place can have several names. Files in the recipe itself can all be read at once, in path order.
+const byPlace = (a, b) => b.in - a.in || (a.in === FETCHED && a.at - b.at) || order(a.path, b.path)
 
 /** A path's place in the table of names: the last bits of its FNV-1a in 64 bits, as `short` of theirs.calx has it. */
 export function short (path) {

@@ -13,7 +13,7 @@
 ///   makes an unsigned message "not secure" instead of broken.
 /// - The 1.19.3 server gets every message unsigned (no signature, no acknowledgements) and never
 ///   a `chat_session_update`. A server that enforces secure chat refuses every unsigned message:
-///   Calcite does in online mode, unless `enforce-secure-profile=false`. Nobody can sign for the
+///   Calcite does in online mode, unless its owner lets these players chat unsigned. Nobody can sign for the
 ///   player, so the host hears of it (`Ctx.chat_refused`), and the player what the server says.
 module steps.s760_761.chat
 

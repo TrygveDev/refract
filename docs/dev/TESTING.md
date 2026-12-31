@@ -1048,7 +1048,7 @@ with the thirteen stages from `storage` on.
 | `stonecutter` | Fifteen blocks are cut into everything their list offers, and each row makes what it shows. Those the client lacks offer as many as the server has recipes for them, and so does the block they look like, before them and after. The result can be taken. Before 1.14 the rows are stacks in a chest. |
 | `storage` | Eleven blocks that store, from a chest to an ender chest, a hopper, a dropper and a copper chest, open in the right window with their items. In each a stack is taken, halved, shared out one by one, shift-clicked both ways, swapped with a number key, dragged and collected with a double click. After every click both sides have the same in every slot, and nothing is lost or doubled as it closes. |
 | `crafting` | Eleven recipes in the 2x2 grid and a crafting table, by click and by shift click: the result shows and is what the server makes, also for one a client up to 1.11.2 doesn't know or knows from its own time only. Forty logs become 160 planks in one shift click. A grid that is full when the window closes comes back. |
-| `recipe-book` | On 1.12 to 1.21.1: the player learns a recipe and forgets it again, with the note where vanilla shows one. A click on it, and one with shift, fills the 2x2 grid, a crafting table, a furnace, a blast furnace or a smoker with the right items, and the result can be taken. The same recipe again adds one to each slot, and another one puts the first back. The 1.12.0 bot works out the moves itself, as that client does. With too little the client shows what is missing. What the player has all of is among what can be made, also if it takes newer items, and nothing else is. The server keeps that the book is open and that it shows only what can be made. All recipes at once are there within 6 s, though the player stands still. |
+| `recipe-book` | On 1.12 to 1.21.1: the player learns a recipe and forgets it again, with the note where vanilla shows one. A click on it, and one with shift, fills the 2x2 grid, a crafting table, a furnace, a blast furnace or a smoker with the right items, and the result can be taken. The same recipe again adds one to each slot, and another one puts the first back. The 1.12.0 bot works out the moves itself, as that client does. With too little the client shows what is missing. What the player has all of is among what can be made, also if it takes newer items, and nothing else is. The server keeps that the book is open and that it shows only what can be made. All recipes at once are there within 6 s, though the player stands still. On 1.13 to 1.13.2, where a blast furnace and a smoker open as a furnace, each has its own recipes, and the furnace has all of its own after the smoker: closed, broken, left by a teleport, by way of the nether or by dying, and with the furnace opened straight on top. The marks on new recipes stay, no note comes, and what the player learns and forgets meanwhile is right. |
 | `furnaces` | A furnace, a blast furnace and a smoker take food and fuel by shift click, show fire and progress as the server has them, and give the result. |
 | `brewing` | A stand takes blaze powder and wart, shows its fuel and time, and turns water into awkward potions. 1.8 has no fuel slot. |
 | `anvil` | A sword is renamed and a pickaxe mended for the levels the window asks. An axe with a colored name that just lies in it is not offered as renamed. An item the client is shown as another one costs nothing as it is, takes a new name and loses it again, and stays the item it is. What lies in it comes back as it closes. |
@@ -1086,6 +1086,7 @@ with the thirteen stages from `storage` on.
 | `writing-signs` | The player puts down an oak and a cherry sign, writes four lines, clicks it and writes four others, dyes it and waxes it. The editor opens each time but after the wax, and what was written is on the server and comes back, in red once it is dyed. The player also writes on the back of an oak sign from behind it. Up to 1.19.4 they get each side as they walk round it, and the back after they were far away and have come back. An orange line that a command writes has the color the game knows for it. |
 | `there-and-back` | The player is teleported 400 blocks away and back, for 50 ms to 1.5 s each time, with six cows at both places. The cows are there again each time, and so is another player who goes away and comes back. Up to 1.13.2 no mob comes before the chunk it is in (`engine/early.calx`), and no chunk with a mob in it comes twice. The report has how many the server sent early on newer versions. |
 | `mounts` | Horse, camel, pig, strider, boat, raft, minecart, happy ghast and nautilus: got on with a right click, ridden ahead by that version's own rules, and got off with the sneak key. The distance is the one the game's formulas give, and server and client have the mount in the same place. Up to 1.21.5 who gets off a happy ghast has its back under them, as high as the server has it, until they are on the ground (`tests/harness/scenes/on-a-happy-ghast.json` in Mojang's own games). On 1.8 a horse and a camel also go where the player looks, the horse jumps as high as its jump strength says, and the camel dashes. Where the server moves the mount, the row says how long after the key the client sees it move. |
+| `late-click` | Only when asked for (`--stages late-click`), until the oldest Calcite the bots play on has ellipog/calcite#2698. Up to 1.19.4 a snowball goes in a decorated pot, and the line holds back the second half of that click for 100 to 400 ms. It is still one click. A snowball thrown after a click the game took itself counts, and so do two clicks 100 ms apart. The scene `through-an-open-door.json` has that in Mojang's own game: a door is opened and a snowball thrown through it, with nothing in between. |
 | `long-ride` | Only when asked for (`--stages long-ride`), as it takes over a minute. A player rides on with one key held for longer than the server's idle limit, on a mount the server moves: a horse on 1.8, a strider on newer games. They are still there after it. |
 
 A stage fails with the exact difference, and every fault the plugin logged during it is a failure too.
@@ -1306,7 +1307,7 @@ From 0.2.0 to `main` of 22 December, where #348 had changed every pack, 30 were 
 one is then ended three times: while it fetches, while it changes files, and when a third of the packs is written. On the other two the older one is ended itself, while it fetches and while it writes the packs, and the
 new file comes in its place. The start after that must make all that is missing and fetch no more than once. Every pack must have the SHA-1 it is named after, bots on 1.8.9, 1.16.5 and 1.21.4 must get theirs, and one
 more start must find everything there. The moments are told by the files the server has written since it started (`lib/textures-ended.js`). An older version with the same packs leaves none to
-write on the first server, only the pieces to fetch, and the report says so. The release workflow plays it with the version before.
+write on the first server, only the pieces to fetch, and with the same pieces too (0.5.0 to 0.5.1) it is done before it can be ended at all. The report says so. The release workflow plays it with the version before.
 
 `--slow-answer 1.8.9,1.12.2,1.16.5,1.20.1` gives the server a resource pack of its own, and the bots take 35 seconds to say yes to
 it. The server waits for that before it lets them in, and a game leaves that hears nothing for 30 seconds, so the longest
@@ -1857,7 +1858,7 @@ The players run on the same machine as the server, which has 4 processors, so th
 the server's threads ran and how long it waited for a processor, for each tick. Don't take the numbers for those of a server of your own.
 
 **GitHub's machines are not alike**: the same code took a third more on one than on another. So whether a change helps is only seen on one
-machine. `evening-pair.js` plays with two builds in turn, before, after, after, before. A build is a file, or the number of a run whose build it fetches:
+machine. `evening-pair.js` plays with two builds in turn, before, after, after, before. A build is a file, a release such as `v0.5.0`, or the number of a run. It fetches the last two:
 
 ```sh
 gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="evening-pair.js --before <run> --after <run>"
@@ -1941,6 +1942,24 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
   ([what is known](ROADMAP.md#remaining-work)), and in none of the 37 million calls of the evenings with 50 and 100.
 
+### A crowd
+
+How many older players does one server hold? `node tests/harness/bin/crowd.js --slot <n> --players 500` has that many bots join, on five versions in turn, and stand there. It says how many got in, what the server's memory
+is, and on Linux the memory of each heap. Everybody has to get in. `--room 256` says that only so many can, and the run fails with more or fewer. With `--beside <plugin>` a worldgen plugin has to make new land while they are
+all there, to see that the players leave it memory to work with. Run it on GitHub, with `-f versions=none -f bots="crowd.js --players 500"`.
+
+*Measured* on 31 December 2026 on GitHub's machines with 4 processors, on `7be89bf56`, with a view distance of 4 and without the pack (runs 53011835694 and 53011839315):
+
+| Who came | Calcite | Got in | The server's memory, before and with them | A heap, middle and largest |
+|---|---|---|---|---|
+| 300 | b4b0c85c | 256 | 48 and 1,072 MiB | 3.4 and 4.2 MiB |
+| 256 | with [#2714](https://github.com/ellipog/calcite/pull/2714) | 256 | 48 and 1,071 MiB | 3.4 and 4.2 MiB |
+| 500 | with #2714 | 500 | 48 and 2,046 MiB | 3.5 and 4.4 MiB |
+| 1,000 | with #2714 | 768 | 48 and 3,176 MiB | 3.6 and 4.5 MiB |
+
+So each costs 4 MiB as long as they stand still. A player who explores with a larger view distance takes up to 6. New land was made with every heap taken, in about a second for 256 chunks.
+All of it is given back when they leave, but for some 300 MiB that the server keeps for itself. The bots were on the same machine, so the times say little.
+
 ### Many older players, near each other and far apart
 
 *Measured* on 28 December 2026 on `936aaa0b4`, four minutes for each row and each on a machine of its own with 4 processors, the players on the same machine. In a village they build, fight, stroll and open chests around
@@ -1988,6 +2007,18 @@ Runs 52240275665 (the village), 52240279768 (the usual evening, and the village 
 It holds, but not at full speed: every tick was over 50 ms, as this machine is too small for the server and 100 players together. What each player costs in Refract, 0.7 to 0.8 ms of a tick, is as in the evenings of four minutes.
 Refract translates nothing for a player on 26.4.1, so that wasn't its doing. That the slow server took a player who glided for one who floats is *suspected*, not shown.
 
+**An hour with 21 and one with 50**, on 31 December 2026 with `main` of that day and #1054 (run 52985495807), each on a machine of its own, players of 21 versions who build, fight, fly, go to the Nether, die, leave and come back:
+
+| | 21, with the pack, among 20 newer mobs | 50 |
+|---|---|---|
+| A tick, and at the 99th of 100 | 59 and 148 ms | 152 and 305 ms |
+| Refract in it | 14.7 ms | 48.7 ms |
+| Calls, and the longest by the clock on the wall | 68 million, 43 ms | 108 million, 34.9 ms |
+| Calls over their time, faults, errors in the log | none | none |
+| The server's memory over the four quarters | 1,090, 1,113, 1,126, 1,143 MiB | 1,359, 1,373, 1,393, 1,402 MiB |
+| After everybody left | 356 MiB | 385 MiB |
+| Joined, and thrown out | 253 times, nobody | 606 times, nobody |
+
 ### Where the time goes, by version and by part
 
 *Measured* on 31 December 2026 on GitHub's machines with 4 processors, one to four minutes each, players of seven versions with the pack. No call was over its time, nobody was thrown out and the memory didn't grow.
@@ -2025,7 +2056,22 @@ What Refract's own time goes to, by the profiles of the same runs (`--perf`):
 | Giving out memory, copies and the rest | 11 % | 8 % | 9 % | 8 % |
 
 No single step stands out, so there is no one place left that would make much of a difference. What Calcite does around each call takes another 11 to 12 % of the server's thread with 50 in a village
-(runs 52965339807 and 52967588701). [Calcite #2694](https://github.com/ellipog/calcite/pull/2694) makes that cheaper: a tick takes 5 and 8 % less for each packet in two pairs (run 52970326228).
+(runs 52965339807 and 52967588701). [Calcite #2694](https://github.com/ellipog/calcite/pull/2694) makes that cheaper: a tick takes 5 and 8 % less for each packet in two pairs (run 52970326228). [Calcite #2712](https://github.com/ellipog/calcite/pull/2712)
+gives a player's packets of a tick to the plugin in one call, and a tick with 50 in a village takes 15 to 26 % less (run 52995582593). We don't build with it yet.
+
+### Beside 0.5.0
+
+*Measured* on 31 December 2026: evenings with 0.5.0 and with `main` of that day in turn, on one machine for each pair, `main` with a profile made of itself. Refract's milliseconds of a tick, and what a call takes of what it takes in 0.5.0:
+
+| | `main` (run 52993667096) | `main`, built with a Calx that has [Calx #371](https://github.com/ellipog/calx/pull/371) (run 53007608453) |
+|---|---|---|
+| 20, the usual evening, with the pack | 8.7 to 9.1, 107 % | 10.5 to 10.6, 99 % |
+| 50, the usual evening | 27.5 to 30.4, 112 % | 43.3 to 42.6, 104 % |
+| 50 in a village | 26.8 to 31.3, 107 % | 18.2 to 17.8, 100 % |
+| 20 in a town, without the pack | 7.0 to 7.2, 102 % | 9.3 to 9.2, 99 % |
+
+So `main` costs a little more than 0.5.0, and nearly all of it is the compiler: the Calx we build with since #1027 looks its thread variables up more than three times as often ([ROADMAP](ROADMAP.md)). Everything that came in since 0.5.0 costs next to nothing by itself.
+Nobody was thrown out and no call was over its time.
 
 ### What a profile gives
 
@@ -2344,8 +2390,9 @@ session service gave, load ground, chat and leave. The other has to be turned aw
 speak the server's own login: `upstream/check-online.mjs` alone tests those two as well, but it needs Calcite's sources (`--calcite-src`).
 
 With `--secure-chat` the server asks for signed chat, as it does by default. Each version below 26.2 joins once and says something: from 1.19.3 on it has to come through, and through 1.19.2 the server has to
-tell the player why it doesn't. With `--any-chat` the server doesn't ask for it, as the README tells an owner to set it. What each version says has to come through then, and the
-server's log has to mark it `[Not Secure]` through 1.19.2 and no later.
+tell the player why it doesn't. With `--any-chat` the server doesn't ask for it, as the README tells an owner whose Calcite can't tell the versions apart. What each version says has
+to come through then, and the server's log has to mark it `[Not Secure]` through 1.19.2 and no later. `--older-unsigned` is the same on a server that asks for it and has `unsigned-chat-for-older-versions=true`. It needs
+a Calcite with that setting, so `--every-way` leaves it out.
 
 `--every-way` does all three, one after the other, in two minutes and a half on GitHub. That is what runs every night and in the round before a release. For a branch: `node tests/harness/bin/bots.js online.js --every-way --github --machines 1`. The last line says how long Refract's slowest
 call took. All versions join the same server, one after the other. With four servers side by side, each still making its packs, the first login on one took 20.8 ms where Calcite allows 20, and the

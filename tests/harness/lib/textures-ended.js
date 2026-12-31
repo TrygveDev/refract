@@ -110,7 +110,10 @@ export async function runEnded ({ older, ends = [], protocols, before, plugin, t
     fs.rmSync(path.join(dir, 'plugins', 'refract.calcite'))
     const there = packFiles(dir)
 
+    // An older version that was done and has the same packs leaves none to make, and with the same pieces nothing to fetch and change either.
     const same = packs.every(p => there.has(p.sha1))
+    const none = { packing: same, fetching: same && isWhole(sizesIn(folder), pieces) }
+    none.changing = none.fetching
     let [first, written] = [true, !!older]
     for (const [i, moment] of ends.entries()) {
       backend = await start(`${i + 1}-${moment}`, first ? { plugin } : {})
@@ -119,8 +122,7 @@ export async function runEnded ({ older, ends = [], protocols, before, plugin, t
       await backend.stop()
       if (ended) { written ||= moment === 'packing'; continue }
       report.ended.push(`the new version was done before it could be ended ${moment}`)
-      // An older version that was done and has the same packs leaves none to make.
-      if (older || !same || moment !== 'packing') report.problems.push(report.ended.at(-1))
+      if (older || !none[moment]) report.problems.push(report.ended.at(-1))
     }
 
     backend = await start('made', first ? { plugin } : {})

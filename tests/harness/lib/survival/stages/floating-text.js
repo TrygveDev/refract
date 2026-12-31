@@ -1,7 +1,7 @@
 // Text that floats in the world. From 1.19.4 on the client has text displays. An older one sees an armor
 // stand for each line, invisible and without a size, whose name is the line. Over who carries the text the
-// lines are on potion clouds and an evoker's fangs, which nobody sees (engine/steps/s761_762/captions.calx),
-// and on 1.8, which has neither, on stands that go along.
+// lines are on potion clouds and an evoker's fangs, which nobody sees (engine/steps/s761_762/captions.calx).
+// Where those can't have them at the right height, and on 1.8, which has neither, they are on stands that go along.
 import { HOME } from '../context.js'
 import { listen, typeOf } from '../entities.js'
 import { nameOf } from './mob-names.js'
@@ -21,8 +21,8 @@ const SEEN = 0.625
 export const HIGHER = 0.32
 /** How high above its place a cow has its riders in the newest game. */
 export const COW = 1.3687
-/** How far a line over somebody may be off. 1.9 and 1.10 have no fangs, and room for a line in every three eighths of a block, so the third line from below is .28 too high. */
-const offBy = protocol => protocol < 315 ? 0.29 : 0.14
+/** How far a line over somebody may be off. */
+const OFF = 0.11
 /** The first client whose names can have a font, by which the pack gives a text its own size, box and shadow (engine/steps/s761_762/printed.calx). All sizes stand on one line, so the middle of a larger one is higher: by this for each time the usual size. */
 const FONTS = 735
 const HIGHER_BY_SIZE = 0.075
@@ -109,7 +109,7 @@ export default {
           ctx.packets(/entity|passengers/))
       }
     }
-    /** The lines over who carries the text, from the top, with how high the middle of each is above where an older client has a rider. */
+    /** The lines on a pile on who carries the text, from the top, with how high the middle of each is above where an older client has a rider. */
     const piled = () => {
       const { on, under, lift } = piles(client, heard, protocol)
       return Object.values(client.bot.entities).flatMap(e => {
@@ -120,13 +120,16 @@ export default {
         return [{ text, size, at: lift(e.id) + (cloud ? CLOUD_NAME : NAME) + HIGHER_BY_SIZE * (size - 1), seen: !cloud || Object.values(e.metadata).includes(SEEN) }]
       }).sort((a, b) => b.at - a.at)
     }
-    const over = async (what, lines, size = 1, off = offBy(protocol)) => {
+    /** The same for the stands that go along with the cow. */
+    const loose = () => shown().filter(l => l.text && l.always && l.hidden).map(({ text, size, at }) => ({ text, size, at: at + 60 - COW + HIGHER, seen: true }))
+    const carried = () => { const now = piled(); return now.length ? now : loose() }
+    const over = async (what, lines, size = 1) => {
       const right = () => {
-        const now = piled()
+        const now = carried()
         return now.length === lines.length && now.every((l, i) => amid(l.text, lines[i]) && l.seen && l.size === size &&
-          Math.abs(l.at - (0.3 + HIGHER + (LETTERS + (lines.length - 1 - i) * SPACING) * size)) < off)
+          Math.abs(l.at - (0.3 + HIGHER + (LETTERS + (lines.length - 1 - i) * SPACING) * size)) < OFF)
       }
-      if (!await ctx.until(right, 1500)) ctx.problem(`${what}: the client shows ${JSON.stringify(piled())} over the cow, and should show ${JSON.stringify(lines)}`, ctx.packets(/entity|passengers/))
+      if (!await ctx.until(right, 1500)) ctx.problem(`${what}: the client shows ${JSON.stringify(carried())} over the cow, and should show ${JSON.stringify(lines)}`, ctx.packets(/entity|passengers/))
     }
     /** One that doesn't turn with the player is what a mark on a map says, in a frame nobody sees (engine/steps/s761_762/frames.calx). */
     const hangs = async () => {
@@ -194,15 +197,17 @@ export default {
         await server.order(`data merge entity ${mine} {text:"up\\nor\\nhere"}`)
         await over('another line while it rides', ['up', 'or', 'here'])
         await server.order(`ride ${mine} dismount`)
-        if (!await ctx.until(() => piled().length === 0 && shown().filter(l => l.text).length === 3, 1500)) {
-          ctx.problem(`off the cow: the client shows ${JSON.stringify(shown().map(l => l.text))} on stands and ${JSON.stringify(piled())} over the cow`, ctx.packets(/entity|passengers/))
+        // It stays where it was, and the cow goes.
+        await server.order(`tp @e[tag=seat,limit=1] ${x + 0.5} -60 ${z + 0.5}`)
+        const stays = () => Object.values(client.bot.entities).filter(e => /^armor_?stand$/i.test(e.name) && words(nameOf(client, e.id).name) && Math.hypot(e.position.x - x - 1, e.position.z - z) < NEAR).length
+        if (!await ctx.until(() => piled().length === 0 && shown().filter(l => l.text).length === 3 && stays() === 3, 1500)) {
+          ctx.problem(`off the cow: the client shows ${JSON.stringify(shown().map(l => l.text))} on stands, ${stays()} of them where the cow was, and ${JSON.stringify(piled())} over the cow`, ctx.packets(/entity|passengers/))
         }
         await server.order(`ride ${mine} mount @e[tag=seat,limit=1]`)
         await over('on the cow again', ['up', 'or', 'here'])
         if (fonts) {
           await server.order(`data merge entity ${mine} {transformation:{translation:[0f,0.3f,0f],scale:[0.5f,0.5f,0.5f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}`)
-          // So low there is a place for a name only every tenth to quarter of a block, and small lines are nearer to each other than that. The best there is has the uppermost .18 too high.
-          await over('half as large on the cow', ['up', 'or', 'here'], 0.5, 0.19)
+          await over('half as large on the cow', ['up', 'or', 'here'], 0.5)
         }
       }
       await server.order(`kill ${mine}`)

@@ -88,7 +88,7 @@ pub fn step() -> Step {
     t.rewrite_as<OpenBook>(down, play, cb, "open_book", "custom_payload")
     t.custom<Open>(down, play, cb, "open_window")
     t.custom<Property>(down, play, cb, "craft_progress_bar")
-    t.rewrite<Unlock>(down, play, cb, "unlock_recipes")
+    t.custom<Unlock>(down, play, cb, "unlock_recipes")
     t.rewrite<BookData>(down, play, sb, "crafting_book_data")
     t.rewrite<WindowClick>(down, play, sb, "window_click")
     t.rewrite<CreativeSlot>(down, play, sb, "set_creative_slot")

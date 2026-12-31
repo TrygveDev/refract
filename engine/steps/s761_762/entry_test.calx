@@ -833,6 +833,22 @@ fn what_is_over_the_middle_of_somebody_rides_them_as_before() {
 }
 
 @test
+fn a_text_over_somebody_keeps_its_lines_on_1_8() ! Error {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    var t = try Translator.new(mut atlas, 47, 762, Mode.Strict)
+    t.set_state(State.Play)
+    // Who carries it is a cow (18 of 1.19.4). It gets on later, and changes there.
+    _ = down(mut t, "spawn_entity", spawned(7, "11".repeat(16usize), "12", 64.0))
+    _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "64", 70.0))
+    _ = down(mut t, "entity_metadata", data_of(8, text_entry("\"One\\nTwo\"")))
+    let says = |all: List<String>, its: str| all.any(|p| p.contains(hex_text(its)[2usize..]) and not p.contains(hex_text("One or")[2usize..]))
+    let on = down(mut t, "set_passengers", String("070108"))
+    assert(says(on, "One") and says(on, "Two"), "{on}")
+    let three = down(mut t, "entity_metadata", data_of(8, text_entry("\"One\\nor\\nTwo\"")))
+    assert(says(three, "One") and says(three, "or") and says(three, "Two"), "{three}")
+}
+
+@test
 fn a_mob_made_of_many_things_keeps_them_all() {
     var t = translator()
     _ = down(mut t, "spawn_entity", spawned(7, "11".repeat(16usize), "12", 64.0))

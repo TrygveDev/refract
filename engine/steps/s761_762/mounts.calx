@@ -62,6 +62,8 @@ pub struct Mount {
     /// Where the server has it, and whether that is so. Nobody says where somebody is who rides something.
     pub at: Vec3
     pub placed: bool = true
+    /// Whether displays go along with it.
+    pub leads: bool = false
     /// How large a slime is, 1 for a small armor stand and 2 for one that is a marker. And whether it is a young one.
     pub size: i32 = 0
     pub young: bool = false

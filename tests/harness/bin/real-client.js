@@ -19,7 +19,7 @@ import { asDrawn, compareLooks, looksOf, recordedLooks } from '../lib/real-clien
 import { allTurnedUp, asksWhatIsHeard, earsFor, recordingsOf, soundLines } from '../lib/real-client/heard.js'
 import { connects, errors, inScene, inWords, newTroubles, rawKeys, troubles, withoutBroken, withoutLateItems, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
-import { ANSWERS, BY_CHAT, COPIED, DISCS_FETCHED, DISCS_MADE, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAID_OF_A_PACK, SAYS_IT_FAILED, SEVERAL_PACKS, SOUNDS_MADE, SOUNDS_WITH_OWN, TAKES_ONE, THINKS_MS, answerPack, breaker, expected, isAnswer, itemsOf, kindOf, largestDiscs, newerSounds, ownFiles, ownPack, packFor, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
+import { ANSWERS, BY_CHAT, COPIED, DISCS_FETCHED, DISCS_MADE, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAID_OF_A_PACK, SAYS_IT_FAILED, SEVERAL_PACKS, SOUNDS_KEPT, SOUNDS_MADE, SOUNDS_WITH_OWN, TAKES_ONE, THINKS_MS, answerPack, breaker, discsIn, expected, isAnswer, itemsOf, kindOf, largestDiscs, newerSounds, ownFiles, ownPack, packFor, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
 import { another } from '../lib/real-client/other.js'
 import { Crowd, besideEachOther, waits } from '../lib/real-client/waits.js'
 import { onlineChat, startAccount, startKeys, takesAccount, takesChatKey } from '../lib/real-client/account.js'
@@ -32,7 +32,7 @@ import { pairs } from '../lib/real-client/pairs.js'
 import { FEET } from '../lib/real-client/tour.js'
 import { serversBehindVelocity, velocityPort, visitBoth } from '../lib/real-client/velocity.js'
 import { stopwatch, timesInWords } from '../lib/real-client/times.js'
-import { slowMojang } from '../lib/texture-fetch.js'
+import { packsIn, slowMojang } from '../lib/texture-fetch.js'
 
 const USAGE = `usage: node bin/real-client.js --version <game version> --out <dir> [options]
 
@@ -42,7 +42,8 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
   --scenario <a,b,...>  join, survival, or the path of a scene file (default join). Or tour, alone: a visit to a
                         server with nothing set up but refract.calcite in plugins/, with the pack accepted.
                         Or online-chat, alone: a server in online mode with a login service of ours, and
-                        online-chat-any the same with enforce-secure-profile=false. From 1.16.5 to
+                        online-chat-any the same with enforce-secure-profile=false, and
+                        online-chat-older with unsigned-chat-for-older-versions=true. From 1.16.5 to
                         1.21.11, but for 1.19.3 and 1.19.4.
                         Or velocity, alone: two servers behind a Velocity, with the pack accepted. The player goes
                         from one to the other and back. From 1.13.2
@@ -489,9 +490,11 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       return took
     }
     // The owner puts this build in the place of the older one the server began with, and restarts. Its packs are made then, and the player who is still there gets
-    // the textures at once, and the sounds when they join again. Up to 1.13.2 both come when they join again.
+    // the textures at once, and the sounds when they join again. Up to 1.13.2 both come when they join again. When the older one had the same textures, nobody gets any again.
     player.throughUpdate = async () => {
-      const [from, had] = [server.lines.length, gate.packs.length]
+      const [from, had, seen] = [server.lines.length, gate.packs.length, client.lines.length]
+      const same = pack && fs.existsSync(path.join(packsIn(dir), `${packFor(version)?.sha1}.zip`))
+      const discs = heard && largestDiscs(version).length ? discsIn(dir, version) : null
       const fetched = () => gate.packs.length > had
       // What the older one did wrong until now is no fault of this build's. The report has it beside.
       report.older = { crashes: server.crashes().map(file => path.basename(file)), lines: from }
@@ -499,14 +502,22 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       const took = await player.throughRestart()
       const made = async () => {
         await server.waitFor(READY, 120000, from)
-        if (heard) await server.waitFor(want.own === 0 ? SOUNDS_WITH_OWN : SOUNDS_MADE, 120000, from)
-        if (heard && largestDiscs(version).length) await server.waitFor(DISCS_MADE, 120000, from)
+        if (heard) await server.waitFor(new RegExp(`${SOUNDS_KEPT.source}|${(want.own === 0 ? SOUNDS_WITH_OWN : SOUNDS_MADE).source}`), 120000, from)
+        // It says nothing of discs it still has. Those it makes otherwise now it has deleted by then.
+        if (discs && !discsIn(dir, version).some(file => discs.includes(file))) await server.waitFor(DISCS_MADE, 120000, from)
       }
       if (pack && toProtocol(version) <= TAKES_ONE) {
         await keepsPack(had, made)
         return took
       }
       await made()
+      if (same) {
+        await sleep(10000)
+        const again = gate.packs.slice(had).find(name => gate.packs.indexOf(name) < had)
+        const loaded = client.lines.slice(seen).find(l => /Reloading ResourceManager/.test(l))
+        if (again || loaded) throw new Error(`the packs are the same as before, and the game got them again: ${loaded ?? again}`)
+        return took
+      }
       // Up to 1.16.5 the game asks once more, in the world. Later ones know the answer.
       if (pack && !await within(10000, fetched)) await reply()
       if (pack && !fetched()) throw new Error('the player who stayed has fetched none of the newer packs')
@@ -710,11 +721,11 @@ run(async () => {
   let updates = false
   // Parts of the errors its game is to log.
   const belongs = []
-  const enforced = { 'online-chat': true, 'online-chat-any': false }[values.scenario.trim()]
-  if (enforced !== undefined && !(takesAccount(version) && takesChatKey(version))) throw new Error('only the games from 1.16.5 to 1.21.11 can be told of a login service of ours, and 1.19.3 and 1.19.4 take no chat key from it')
+  const chat = { 'online-chat': { enforced: true }, 'online-chat-any': { enforced: false }, 'online-chat-older': { enforced: true, older: true } }[values.scenario.trim()]
+  if (chat && !(takesAccount(version) && takesChatKey(version))) throw new Error('only the games from 1.16.5 to 1.21.11 can be told of a login service of ours, and 1.19.3 and 1.19.4 take no chat key from it')
   // Behind Velocity the player logs in online where the game can be told of our login service.
-  const account = enforced === undefined && !(behindVelocity && takesAccount(version)) ? null : await startAccount(portsFor(values.slot).spare[1], NAME, { chatKey: takesChatKey(version, { behindVelocity }) })
-  const scenarios = behindVelocity ? [visitBoth] : account ? [onlineChat(version, enforced)] : values.scenario.split(',').map(s => s.trim()).filter(Boolean).map(s => {
+  const account = !chat && !(behindVelocity && takesAccount(version)) ? null : await startAccount(portsFor(values.slot).spare[1], NAME, { chatKey: takesChatKey(version, { behindVelocity }) })
+  const scenarios = behindVelocity ? [visitBoth] : account ? [onlineChat(version, chat, account)] : values.scenario.split(',').map(s => s.trim()).filter(Boolean).map(s => {
     if (s === 'join') return (t) => SCENARIOS.join(t, { stayMs: Number(values.stay) })
     if (Object.hasOwn(SCENARIOS, s)) return SCENARIOS[s]
     const scene = JSON.parse(fs.readFileSync(s, 'utf8'))
@@ -758,7 +769,7 @@ run(async () => {
   // The server's own pack without one of Refract's.
   if (pack?.answer === 'own') pack.alone = /^newer_textures = false\s*$/m.test(settings)
 
-  const startServer = (o) => untouched ? freshServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), feet: FEET, budgetMs: values.budget }) : calciteServer({ ...o, soon: pack && !pack.alone && !['early', 'late'].includes(pack.comes), calcite: values.calcite, plugin: path.resolve(updates ? values.against : values.plugin), beside, dataPacks, settings: o.source ? `${settings}\nnewer_textures_source = "${o.source}"\n` : settings, operator, args: account?.server.args, properties: { ...world, ...account?.server.properties, ...(account ? { 'enforce-secure-profile': enforced } : {}), ...o.properties } })
+  const startServer = (o) => untouched ? freshServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), feet: FEET, budgetMs: values.budget }) : calciteServer({ ...o, soon: pack && !pack.alone && !['early', 'late'].includes(pack.comes), calcite: values.calcite, plugin: path.resolve(updates ? values.against : values.plugin), beside, dataPacks, settings: o.source ? `${settings}\nnewer_textures_source = "${o.source}"\n` : settings, operator, args: account?.server.args, properties: { ...world, ...account?.server.properties, ...(chat ? { 'enforce-secure-profile': chat.enforced } : {}), ...o.properties }, calciteProperties: chat?.older ? { 'unsigned-chat-for-older-versions': true } : {} })
   const startBoth = (o) => serversBehindVelocity({ ...o, account, calcite: values.calcite, plugin: path.resolve(values.plugin), settings })
   // The server takes some seconds until it has its packs, and the game is downloaded meanwhile. Not when another server
   // comes first, or when it has to be told of a pack that isn't made yet. The session waits for it and says what went wrong.

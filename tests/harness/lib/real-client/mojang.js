@@ -2,13 +2,14 @@
 // the client, its libraries, its natives, its assets and the Java it asks for from Mojang's own
 // servers, check every file's SHA-1, and put the start line together.
 //
-// Nothing downloaded here may be committed, cached or uploaded. The caller gives a folder outside
-// the repository and throws it away.
+// Nothing downloaded here may be committed, cached or uploaded. The caller gives a folder that git leaves
+// alone, and throws it away.
 
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { keepOut } from '../../../../tools/keep-out.mjs'
 
 const MANIFEST = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json'
 const RUNTIMES = 'https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json'
@@ -185,6 +186,7 @@ export async function soundFiles (id) {
  * 26.1, `<id>.txt` with its mappings, and the libraries side by side. What is there already stays.
  */
 export async function fetchGame (id, jars, libraries) {
+  for (const folder of [jars, libraries]) keepOut(folder)
   const [jar, about, mappings] = ['jar', 'json', 'txt'].map(end => path.join(jars, `${id}.${end}`))
   fs.mkdirSync(jars, { recursive: true })
   const version = fs.existsSync(about) ? JSON.parse(fs.readFileSync(about, 'utf8')) : await describe(id)
@@ -234,6 +236,7 @@ async function installAssets (root, index) {
  * dedicated server.
  */
 export async function install (id, root, { server = false, log = () => {} } = {}) {
+  keepOut(root)
   const version = await describe(id)
   const at = (name) => path.join(root, name)
   const { classpath, natives } = librariesOf(version)

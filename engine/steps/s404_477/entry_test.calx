@@ -6,7 +6,7 @@ import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import state.{Bound, State}
 import step.{Step}
 import steps.s404_477.entry.{step}
-import wire.{Reader, from_hex, to_hex}
+import wire.{Reader, Writer, from_hex, to_hex}
 
 fn only_this_step(lo: i32, hi: i32) -> Step? {
     if lo == 404 and hi == 477 {
@@ -150,7 +150,90 @@ fn slots_travel_both_ways_and_recipes_follow_the_book() {
     assert(translated(mut t, Bound.Serverbound, "set_creative_slot", from_hex("000001e1030100")) == some(from_hex("00000191040100")))
     assert(translated(mut t, Bound.Serverbound, "crafting_book_data", from_hex("0101000100")) == some(from_hex("010100010000000000")))
     check(mut t, "declare_recipes", "02 126d696e6563726166743a736d656c74696e67 0161 0000000000000001 166d696e6563726166743a73746f6e6563757474696e67 0162 000000", "01 0161 08736d656c74696e67 0000000000000001")
-    check(mut t, "unlock_recipes", "0000000000 0201610162 010162", "0000000000 010161 00")
+    assert(told_of_recipes(mut t, "unlock_recipes", unlocked(0, ["a", "b"], ["b"])) == ["0 a, new ", "0 , new "])
+}
+
+// What the client is told of its recipes when the server sends `name`: what it learns with a note (1), knows (0) or forgets (2), then what of it is
+// marked as new, and after a window opens that too.
+fn told_of_recipes(t: mut Translator, name: str, body: own Writer) -> List<String> {
+    var out = Output.new()
+    _ = t.clientbound(id_of(477, Bound.Clientbound, name), body.into_bytes(), mut out)
+    for problem in out.problems { panic("{name}: {problem.message}") }
+    var said = List<String>()
+    for p in out.to_client {
+        if p.id == id_of(404, Bound.Clientbound, "open_window") { said.push("a window") }
+        if p.id != id_of(404, Bound.Clientbound, "unlock_recipes") { continue }
+        var r = Reader.new(out.body(p))
+        let action = r.varint()!
+        assert(to_hex(r.bytes(4usize)!) == "01000100")
+        var each = List<String>()
+        for _ in 0..(if action == 0 { 2 } else { 1 }) {
+            var names = List<String>()
+            for _ in 0usize..r.count(99usize)! { names.push(r.string(99)!) }
+            each.push(names.join(" "))
+        }
+        assert(r.left() == 0usize)
+        said.push("{action} {each.join(", new ")}")
+    }
+    return said
+}
+
+fn unlocked(action: i32, names: List<str>, new: List<str>) -> Writer {
+    var w = Writer.new()
+    w.varint(action)
+    w.raw([1, 0, 1, 0])
+    w.count(names.len())
+    for name in names { w.string(String(name), 99) }
+    if action == 0 {
+        w.count(new.len())
+        for name in new { w.string(String(name), 99) }
+    }
+    return w
+}
+
+fn window(kind: i32) -> Writer {
+    var w = Writer.new()
+    w.varint(1)
+    w.varint(kind)
+    w.string(String("A window"), 99)
+    return w
+}
+
+@test
+fn a_blast_furnace_and_a_smoker_have_the_book_of_what_they_make() {
+    var t = translator()
+    // Nobody makes anything yet.
+    assert(told_of_recipes(mut t, "open_window", window(20)) == ["a window"])
+    let all = [("smelting", "iron"), ("smelting", "beef"), ("blasting", "iron-b"), ("smoking", "beef-s"), ("campfire_cooking", "beef-c"), ("smelting", "glass"), ("blasting", "gold-b")]
+    var w = Writer.new()
+    w.count(all.len())
+    for (kind, name) in all {
+        w.string("minecraft:{kind}", 99)
+        w.string(String(name), 99)
+        w.raw([0; 8])
+    }
+    var out = Output.new()
+    _ = t.clientbound(id_of(477, Bound.Clientbound, "declare_recipes"), w.into_bytes(), mut out)
+    // The client can make all of it in a furnace, but for what a campfire does.
+    let declared = out.body(out.to_client[0])
+    assert(declared[0] == 6u8 and to_hex(declared).split("08{to_hex("smelting".to_bytes())}").len() == 7usize)
+    // A smoker is open.
+    assert(told_of_recipes(mut t, "unlock_recipes", unlocked(0, ["planks", "iron", "beef", "iron-b", "beef-s", "beef-c"], ["beef", "iron-b"])) == ["0 planks beef-s, new ", "0 , new "])
+    assert(told_of_recipes(mut t, "open_window", window(20)) == ["a window"])
+    // What the player had is gone and what is new still is, and one more packet has the tabs right.
+    assert(told_of_recipes(mut t, "open_window", window(9)) == ["a window", "2 beef-s", "0 iron-b, new iron-b", "0 , new "])
+    // No other window has them.
+    assert(told_of_recipes(mut t, "open_window", window(11)) == ["a window"])
+    assert(told_of_recipes(mut t, "open_window", window(9)) == ["a window"])
+    // The note is that of the furnace, which doesn't keep what it was for.
+    assert(told_of_recipes(mut t, "unlock_recipes", unlocked(1, ["glass", "gold-b", "stick"], [])) == ["1 glass stick", "2 glass", "0 gold-b, new gold-b", "0 , new "])
+    // The player has seen one of them. Another is taken away, and the smoker's too.
+    assert(translated(mut t, Bound.Serverbound, "crafting_book_data", from_hex("00 06 69726f6e2d62")) == some(from_hex("00 06 69726f6e2d62")))
+    assert(told_of_recipes(mut t, "unlock_recipes", unlocked(2, ["gold-b", "iron", "beef-s", "planks"], [])) == ["2 gold-b planks", "0 , new "])
+    assert(told_of_recipes(mut t, "unlock_recipes", unlocked(2, ["stick"], [])) == ["2 stick"])
+    assert(told_of_recipes(mut t, "open_window", window(20)) == ["a window", "2 iron-b", "0 , new "])
+    assert(told_of_recipes(mut t, "open_window", window(13)) == ["a window", "0 beef glass, new beef glass", "0 , new "])
+    assert(told_of_recipes(mut t, "open_window", window(9)) == ["a window", "2 beef glass", "0 iron-b, new ", "0 , new "])
 }
 
 @test
