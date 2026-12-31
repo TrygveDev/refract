@@ -38,7 +38,9 @@ const DOWNLOADED: i32 = 4
 const DISCARDED: i32 = 7
 
 /// The first byte of what goes over a restart. Another one is from a Refract with another format.
-const FORMAT: u8 = 81
+const FORMAT: u8 = 82
+/// That of 0.5.0, which didn't say whether a pack of both is the larger one with the largest music discs.
+const WITHOUT_DISCS: u8 = 81
 /// That of 0.3.0, which didn't say whether the newer sounds are in a pack of both.
 const WITHOUT_SOUNDS: u8 = 80
 /// More packs than any game was sent.
@@ -137,8 +139,9 @@ struct Own {
     sha1: String
     // The SHA-1 of Refract's that went into the one with both.
     ours: String
-    // Whether the newer sounds went into it too.
+    // Whether the newer sounds went into it too, and the largest music discs with them.
     sounds: bool = false
+    larger: bool = false
 }
 
 /// What one connection's client has.
@@ -182,7 +185,7 @@ impl Packs {
         let ours = pack_for(packets.client, self.clouds) else return out
         for p in self.has {
             let from = p.of else continue
-            if p.before and from.ours == ours.sha1 { out.push(Joined { mark: from.mark.copy(), url: p.url.copy(), sha1: p.sha1.copy(), of: from.sha1.copy(), sounds: from.sounds }) }
+            if p.before and from.ours == ours.sha1 { out.push(Joined { mark: from.mark.copy(), url: p.url.copy(), sha1: p.sha1.copy(), of: from.sha1.copy(), sounds: from.sounds, larger: from.larger }) }
         }
         return out
     }
@@ -210,6 +213,7 @@ impl Packs {
             if not made.is_empty() {
                 var from = own_pack.copy()
                 from.sounds = made.any(|j| j.sounds)
+                from.larger = made.any(|j| j.larger)
                 pack.of = some(from)
             }
         }
@@ -270,6 +274,7 @@ impl Packs {
             if let from = p.of {
                 for part in [from.mark.copy(), from.sha1.copy(), from.ours.copy()] { w.string(part, MAX_STRING) }
                 w.bool(from.sounds)
+                w.bool(from.larger)
             }
         }
         return some(w.into_bytes())
@@ -278,7 +283,7 @@ impl Packs {
     /// Goes on from what `news` gave before the restart. Bytes of another format say only that there is a pack.
     pub fn go_on(mut self, kept: List<u8>) {
         let nameless = Joined { mark: String(), url: String(), sha1: String() }
-        if not kept.is_empty() and kept[0] != FORMAT and kept[0] != WITHOUT_SOUNDS { self.old = [nameless.copy()] }
+        if not kept.is_empty() and kept[0] != FORMAT and kept[0] != WITHOUT_DISCS and kept[0] != WITHOUT_SOUNDS { self.old = [nameless.copy()] }
         let ok(has) = read_kept(kept) else return
         for p in has {
             var one = Joined { mark: String(), url: p.url.copy(), sha1: p.sha1.copy() }
@@ -286,6 +291,7 @@ impl Packs {
                 one.mark = from.mark.copy()
                 one.of = from.sha1.copy()
                 one.sounds = from.sounds
+                one.larger = from.larger
             }
             self.old.push(one)
         }
@@ -320,10 +326,10 @@ fn read_kept(kept: List<u8>) -> List<Pack> ! WireError {
     if kept.is_empty() { return out }
     var r = Reader.new(kept.copy())
     let format = try r.u8()
-    if format != FORMAT and format != WITHOUT_SOUNDS { return out }
+    if format != FORMAT and format != WITHOUT_DISCS and format != WITHOUT_SOUNDS { return out }
     for _ in 0usize..(try r.count(MOST)) {
         var pack = Pack { id: try r.uuid(), sha1: try r.string(MAX_STRING), url: try r.string(MAX_STRING), before: true }
-        if try r.present() { pack.of = some(Own { mark: try r.string(MAX_STRING), sha1: try r.string(MAX_STRING), ours: try r.string(MAX_STRING), sounds: format == FORMAT and try r.bool() }) }
+        if try r.present() { pack.of = some(Own { mark: try r.string(MAX_STRING), sha1: try r.string(MAX_STRING), ours: try r.string(MAX_STRING), sounds: format != WITHOUT_SOUNDS and try r.bool(), larger: format == FORMAT and try r.bool() }) }
         out.push(pack)
     }
     return out

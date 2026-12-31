@@ -979,7 +979,7 @@ with the thirteen stages from `storage` on.
 | `dig` | Every block breaks after the time the client itself needs, is gone on the server within 1.2 s and stays gone on the client for a second. Birch and oak logs and planks by hand and every other wood with an iron axe; leaves of every kind, soil, glass, wool and plants by hand; stone and ores with an iron pickaxe. |
 | `new-blocks` | Nineteen blocks the client may be shown another for, such as a lantern and an amethyst cluster, are dug with the button held. Each is gone on both sides within four seconds. So are three in a row. A lantern the player clicks in passing stays, on both sides. |
 | `one-click` | The player clicks once on eight small blocks, such as a lantern by hand and with a pickaxe, amethyst, a rod and bamboo, and digs the dirt beside it at once. The dirt goes, and the block is in sight again and stays, on both sides. Then the button is held: the block is gone when the server's own time for it is up, no more than 0.6 s later, and the client breaks it by itself once at most. Afterwards dirt takes the client as long as before. A candle, which the server needs three ticks for, goes with the click. Then three lanterns without letting go, and three candles a quarter of a second apart, of which none is in sight again. Last the button is held at a copper chest, with a golden axe and so much haste that a chest breaks at one click: the client may break it three times at most, and digs at its own speed afterwards. Mojang's own client plays `tests/harness/scenes/one-click.json`, and `button-held.json` for that chest. |
-| `water-plants` | From 1.9 to 1.12.2 with `--packs`: kelp, seagrass and one and four sea pickles go at a click on the sand behind them and at a swing that hits nothing, the sand stays, and what falls from them lies there. Not at a click beside them, and on 1.8 and without the pack, where the player doesn't see them, never. A dig at the sand goes on as before. From 1.13 on it is skipped, as the game aims at them itself. Mojang's own client plays `tests/harness/scenes/water-plants.json` |
+| `water-plants` | From 1.9 to 1.12.2 with `--packs`: kelp, seagrass and one and four sea pickles go at a click on the sand behind them and at a swing that hits nothing, the sand stays, what falls from them lies there, and the player is told once that grass or slime breaks. Not at a click beside them, and on 1.8 and without the pack, where the player doesn't see them, never. A dig at the sand goes on as before. From 1.13 on it is skipped, as the game aims at them itself. Mojang's own client plays `tests/harness/scenes/water-plants.json` |
 | `block-looks` | Only with `--packs`, and on versions whose pack has blocks. Every state that has its own look, and every real one that lends its own, reaches the client in a chunk as the pack expects. One with displays over it is what the client has under those, for who is near. One block for each kind of borrowed state is placed by the player, shows its look, and is gone on both sides within four seconds of the dig the client thinks it takes. Up to 1.18.2 a block the client changed by itself, beside one it placed, is put right. |
 | `block-displays` | Only with `--packs`, on 1.9 and newer. One block of each kind that is shown by displays: as many displays as can be seen from the front, from above and from behind, none once it is dug, and all again after a way off and back and after a visit to the Nether. From 100 blocks away those in a chunk the client still has keep their displays, and armor stands are gone. From 160 there are none. What the game puts off the middle of its place, as it does with a flower, has them there too. The crossed planes of a crystal or a flower come almost flat, so it looks at how far their display stretches them. A spectator keeps them up to 1.16.5, where the pack hides the stands, and has none from 1.17 to 1.19.3. A floor of 2,304 such blocks gets at most 1,024 displays or 512 armor stands, and at least nine tenths of them. |
 | `light-marks` | Five light blocks, one of them in water. With `--packs` on 1.9 to 1.16.5 each has [a mark](LEGACY_TEXTURES.md#the-mark-of-a-light-block) with its own brightness while the player has a light block in the hand in creative: after choosing the slot, after the server put one there and after the player's own game moved one. There is none with another item in the hand, in survival or 40 blocks away, none is left over a block that is gone, and all are back after a visit to the Nether. The one in water rides something far away. On 1.9 to 1.13.2 a stand shows it, and looks at the player from where they stand. On any other version, and without the pack, there is never one |
@@ -992,7 +992,7 @@ with the thirteen stages from `storage` on.
 | `soft-ground` | What a block does to who stands on it can depend on the player, and then no table of shapes says what comes of it. The player walks onto powder snow, falls seven blocks into it and jumps in it, without and with leather boots. They climb scaffolding where it is a ladder and stand on it, stand on a dripleaf until it tips, on 1.8 walk against a shulker, fall and jump on it and stand there as it goes, walk over honey, slime, soul sand, blue ice, mud and copper trapdoors and fall four blocks on them, go through a copper door, and stand in bubbles. The server never puts them back and has them where the client does afterwards. Up to 1.12.2 the bot takes the upper half of every open door for closed, an oak door's too, so it tries none there. It knows neither the scaffolding nor the hanging vines of 1.14 and newer. The one for 26.1 and newer doesn't fall and skips all of it. |
 | `newer-lights` | Newer blocks are put down: a candle and four of them, and vines with berries that are then picked. Up to 1.13.2 it is a campfire in place of the candles, with the pack one and two candles too, and there the chunk has to bring the block just as it stays, or the game would work its light out again. From 1.17 to 1.20.2 it is an oxidized copper bulb alone. The client gets the server's light at the block and one and two blocks beside it, within four seconds, and within eight up to 1.13.2. The bot works out no light by itself, so what a game makes of it only the [scenes](#the-light-of-newer-blocks) show. From 1.20.3 on it is skipped. |
 | `steer-through` | The same on what the player steers, from 1.9 on: a horse, a camel and a pig go over a lantern, candles and amethyst and around what hangs or stands higher, and a boat goes around a lantern over the water. The server doesn't put them back, but for once where there is no room on top of the block, and has them where the client does afterwards. A game that has the block itself is left out, because the bot rides through everything. |
-| `refused` | A dig outside the world border leaves the block where it was on both sides. |
+| `refused` | A dig outside the world border leaves the block where it was on both sides. So does a dig that reaches the server when it has just teleported the player out of reach, and up to 1.18.2 a stone put down like that is gone again. |
 | `pickup` | The drop reaches the client as the item the server dropped. The bot walks to it, the pickup animation names the bot, and the stack lands in the server's slot with the right count. A second log joins the first. |
 | `drop` | One item and the whole stack with the drop key, the cursor's stack and one of it with a click outside the window, and a stack from outside the hotbar. The server loses exactly that many and the client sees them on the ground. |
 | `names` | Fifteen items that shared an ID before 1.13 are the right variant. Custom names, lore and damage arrive in the form that version reads, in the server's colors and styles. A stand-in's name has the color of the real item's rarity. The same item given twice is one stack. |
@@ -1087,6 +1087,7 @@ with the thirteen stages from `storage` on.
 | `there-and-back` | The player is teleported 400 blocks away and back, for 50 ms to 1.5 s each time, with six cows at both places. The cows are there again each time, and so is another player who goes away and comes back. Up to 1.13.2 no mob comes before the chunk it is in (`engine/early.calx`), and no chunk with a mob in it comes twice. The report has how many the server sent early on newer versions. |
 | `mounts` | Horse, camel, pig, strider, boat, raft, minecart, happy ghast and nautilus: got on with a right click, ridden ahead by that version's own rules, and got off with the sneak key. The distance is the one the game's formulas give, and server and client have the mount in the same place. Up to 1.21.5 who gets off a happy ghast has its back under them, as high as the server has it, until they are on the ground (`tests/harness/scenes/on-a-happy-ghast.json` in Mojang's own games). On 1.8 a horse and a camel also go where the player looks, the horse jumps as high as its jump strength says, and the camel dashes. Where the server moves the mount, the row says how long after the key the client sees it move. |
 | `late-click` | Only when asked for (`--stages late-click`), until the oldest Calcite the bots play on has ellipog/calcite#2698. Up to 1.19.4 a snowball goes in a decorated pot, and the line holds back the second half of that click for 100 to 400 ms. It is still one click. A snowball thrown after a click the game took itself counts, and so do two clicks 100 ms apart. The scene `through-an-open-door.json` has that in Mojang's own game: a door is opened and a snowball thrown through it, with nothing in between. |
+| `lent-clicks` | With the packs, 1.13 to 1.20.6. For each of a note block, a dispenser and a dropper that a newer block goes as, the player clicks on that block as their game does: on the block, a swing, and nothing more. Food, a bow, a shield, a pearl on the move, two snowballs, a bucket, a torch in the other hand behind an empty one, a tool and a plain item, a block, and a pearl while sneaking: each works, once, and the other hand stays out where it should. A real note block, dispenser and dropper take the click and nothing else happens. |
 | `long-ride` | Only when asked for (`--stages long-ride`), as it takes over a minute. A player rides on with one key held for longer than the server's idle limit, on a mount the server moves: a horse on 1.8, a strider on newer games. They are still there after it. |
 
 A stage fails with the exact difference, and every fault the plugin logged during it is a failure too.
@@ -1298,10 +1299,15 @@ fetch it the one without the sounds, and then the server's own. After the restar
 must be told to fetch them while they play, and to put them away before they are there. At the next visit they must be offered them with the others, and fetch nothing. Then they say no, lose the files their game had, stay through a `restart`, and come back after the server was stopped and started. Last the owner denies `data_folder`.
 With `--offline` that server has no network when it is first started, and one from its second start on. It takes Linux and a user who may use `sudo`, as on GitHub: Mojang's names lead nowhere, for that one process only. With `--velocity` all of them come through one.
 
-`--update-from <refract.calcite>` starts a server with an older Refract, waits until that one has made its packs, stops it, puts the new file in its place and starts it again. The bots must get
-their packs, and the report says how many files were kept, made and deleted. A pack that is still right must be kept as it is, none may be missing, and none that nothing uses may be left. It does so a second time with
+`--larger 1.8.9,1.12.2,1.16.5,1.20.1 --fresh none --clients none --fetch none --no-asked` is about [the largest music discs up to 1.20.2](LEGACY_TEXTURES.md#up-to-1202-a-larger-pack-from-the-next-visit-on), on a server without a pack of its own and then on one with it. One player of each version never meets such a disc and
+must have the same pack from the first day to the last, and no larger one may be made for them. One hears a disc, and must be offered the larger pack at the next visit, with every recording in it as Mojang has it, and be told the discs by its names. One says no to it, the game of one can't fetch it, and the game of one has had it and can't fetch it again: all three must have the usual pack from the next visit on and
+not be asked again. Then the files that say who has met one are broken, and must be begun again. The server restarts under them, is stopped and started, and gets another Refract. In between nothing can be written there any more: one says no, and nobody may be offered a larger pack after that. Last the owner denies `data_folder`. Through `bots.js textures.js --github` it runs on Linux, where a server restarts in place.
+
+`--update-from <refract.calcite>`, or a release such as `v0.5.0`, starts a server with an older Refract, waits until that one has made its packs, stops it, puts the new file in its place and starts it again. The bots must get
+their packs, and the report says how many files were kept, made and deleted. The log may warn of nothing that it didn't with the older one, so the owner has nothing to do. A pack that is still right must be kept as it is, none may be missing, and none that nothing uses may be left. It does so a second time with
 what the owner allowed the older version written down in `capabilities.toml`, and that time it doesn't wait for the older version's packs.
 From 0.2.0 to `main` of 22 December, where #348 had changed every pack, 30 were made and the 30 old ones deleted. From a file to the same one all 30 were kept (both run 51075412340, on Linux).
+First of all it loads the new file while the server runs, as `/plugin update` does. Calcite takes it while nobody on an older version is on, but not if the new version asks for a permission more: then it says to use `/restart` (1.0.0 to 31 December 2026, runs 53015126039, 53015129810 and 53015133478).
 
 `--ended-from <refract.calcite>` ends servers by force, the way a host does that has waited long enough, while they make their packs. Each of its three servers begins with the older file. On the first the older one is done, and the new
 one is then ended three times: while it fetches, while it changes files, and when a third of the packs is written. On the other two the older one is ended itself, while it fetches and while it writes the packs, and the
@@ -1369,6 +1375,18 @@ decline, lose or ignore the pack, try the message on 1.8 (`lib/textures-asked.js
 does, the server is started again, and they come back, and join a server that has a pack of its own: there Refract's must come beneath it from
 1.20.3 on and not at all up to 1.20.2. The server's changes a stand-in and a block there, and only what
 stands on those may lose its look. The same again with a pack that can't be read, which must leave every stand-in. [LEGACY_TEXTURES.md](LEGACY_TEXTURES.md) says what they showed.
+
+## What anti-xray hides
+
+Up to 1.18.2 Refract has Calcite send a chunk once more when a player digs or puts a block down just as the server teleports them out of reach ([#1098](https://github.com/TrygveDev/refract/pull/1098)). `hidden-ores.js` looks whether that gives
+away what a server with [anti-xray](https://github.com/ellipog/calcite/blob/main/docs/guide/configuration.md#anti-xray) hides. A player stands on a block of deepslate with ores, a chest and a spawner deep inside and in a cave without an opening, digs, and is teleported at that moment. The chunk that comes
+then, and what their game shows a moment later, may have no ore, chest or spawner that wasn't there before, and no data of a hidden chest. Among fake ores none may change, as that one would stand out:
+
+```sh
+gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="hidden-ores.js"
+```
+
+It plays 1.12.2 and 1.18.2 with each way Calcite has: `hide-ores` alone, with `veins` and with `full` fake ores, with `hide-ores-raycast`, and with that and `full`. Without any of them all the ores have to show, or the program couldn't find them. It takes a minute and a half.
 
 ## Players who come right beside mobs
 
@@ -1701,6 +1719,8 @@ one nothing (`tests/harness/lib/unheard.js`). The stage `own-sounds` does the sa
 It also leaves a player's own hands to their game, which 1.8 leaves to the server: a block put down, a button, a comparator, a hoe, a shovel. `engine/own_hands.calx` sees in the server's answer to a use what the
 hand did. That takes a server that answers, so the check only looks whether every state of those blocks is in the engine's table, and the stage `own-sounds` does the rest. `tests/harness/scenes/own-hands.json`
 is for Mojang's own 1.8.9; of its steps only the axe on a log is for 1.12.2, whose game plays the others by itself.
+`copper.json` with `pack=sounds` is for games up to 1.16.5: an axe and honeycomb on copper, and wax that comes off. The server never says that there was wax. The newest step remembers where it is, as it does
+with what breaks at the first hit (`Obstacles.waxed` in `engine/steps/s777_778/obstacles.calx`). `engine/wax_test.calx` has the same for a change by itself and among many.
 
 A block that a game only knows as an item, such as a lantern up to 1.13.2 or a candle up to 1.16.5, was put down without a sound and with the arm still on 1.9 to 26.2, and on 1.8 with the arm still. The same
 module makes up for both. The stage `other-hand` clicks as each game does, listens for the sound, and has a second player count the swings: `tests/harness/scenes/placed-as-items.json` is for Mojang's own game up to 1.13.2, and `looks-in-the-hand.json`
@@ -1710,7 +1730,7 @@ and honeycomb on copper, each with a torch in the other hand and without. The to
 
 A game can also know a block and think that it can't go where it is clicked. Then it tells the server of the click, plays nothing and leaves the arm still (`BlockItem.place` and `Minecraft.startUseItem`, 1.14.4 to 1.21.4 jars), and up to 1.12.2 it doesn't even
 tell. Pale moss is wool to 1.13 to 1.21.1, where no flower grows, so a flower on it came without a sound and without a swing. The game sends its swing right behind a click that did something, so the module waits two ticks for that and
-then has the client hear the block and move the arm. The stage `other-hand` has a flower on pale moss, and `a-flower-the-game-doubts.json` is for Mojang's own game. The plants that go down at the click with the pack are in the stage too, and Mojang's own game has
+then has the client hear the block and move the arm. On a machine that stands still for a moment the rest of a click comes a tick or two behind its first packet, and an arm that moves then is only the game's word for the block if it is the arm of that hand. The stage has one click in two such halves. It also has a flower on pale moss, and `a-flower-the-game-doubts.json` is for Mojang's own game. The plants that go down at the click with the pack are in the stage too, and Mojang's own game has
 `plants-by-hand.json` from 1.19.4 on and `spikes-and-plants-by-hand.json` from 1.16 to 1.19.3, both also for where it puts down what the server doesn't allow, and `plants-a-server-refuses.json` for a place where nobody may build.
 
 Up to 1.19.2 a sound that goes with a mob is put where the mob is, and what a mob is heard doing by a number of the server's needs the recordings (`engine/voices.calx`). The check gives every client each of the 2,049 sounds with a copper golem
@@ -1942,6 +1962,24 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
   ([what is known](ROADMAP.md#remaining-work)), and in none of the 37 million calls of the evenings with 50 and 100.
 
+### A crowd
+
+How many older players does one server hold? `node tests/harness/bin/crowd.js --slot <n> --players 500` has that many bots join, on five versions in turn, and stand there. It says how many got in, what the server's memory
+is, and on Linux the memory of each heap. Everybody has to get in. `--room 256` says that only so many can, and the run fails with more or fewer. With `--beside <plugin>` a worldgen plugin has to make new land while they are
+all there, to see that the players leave it memory to work with. Run it on GitHub, with `-f versions=none -f bots="crowd.js --players 500"`.
+
+*Measured* on 31 December 2026 on GitHub's machines with 4 processors, on `7be89bf56`, with a view distance of 4 and without the pack (runs 53011835694 and 53011839315):
+
+| Who came | Calcite | Got in | The server's memory, before and with them | A heap, middle and largest |
+|---|---|---|---|---|
+| 300 | b4b0c85c | 256 | 48 and 1,072 MiB | 3.4 and 4.2 MiB |
+| 256 | with [#2714](https://github.com/ellipog/calcite/pull/2714) | 256 | 48 and 1,071 MiB | 3.4 and 4.2 MiB |
+| 500 | with #2714 | 500 | 48 and 2,046 MiB | 3.5 and 4.4 MiB |
+| 1,000 | with #2714 | 768 | 48 and 3,176 MiB | 3.6 and 4.5 MiB |
+
+So each costs 4 MiB as long as they stand still. A player who explores with a larger view distance takes up to 6. New land was made with every heap taken, in about a second for 256 chunks.
+All of it is given back when they leave, but for some 300 MiB that the server keeps for itself. The bots were on the same machine, so the times say little.
+
 ### Many older players, near each other and far apart
 
 *Measured* on 28 December 2026 on `936aaa0b4`, four minutes for each row and each on a machine of its own with 4 processors, the players on the same machine. In a village they build, fight, stroll and open chests around
@@ -1989,6 +2027,18 @@ Runs 52240275665 (the village), 52240279768 (the usual evening, and the village 
 It holds, but not at full speed: every tick was over 50 ms, as this machine is too small for the server and 100 players together. What each player costs in Refract, 0.7 to 0.8 ms of a tick, is as in the evenings of four minutes.
 Refract translates nothing for a player on 26.4.1, so that wasn't its doing. That the slow server took a player who glided for one who floats is *suspected*, not shown.
 
+**An hour with 21 and one with 50**, on 31 December 2026 with `main` of that day and #1054 (run 52985495807), each on a machine of its own, players of 21 versions who build, fight, fly, go to the Nether, die, leave and come back:
+
+| | 21, with the pack, among 20 newer mobs | 50 |
+|---|---|---|
+| A tick, and at the 99th of 100 | 59 and 148 ms | 152 and 305 ms |
+| Refract in it | 14.7 ms | 48.7 ms |
+| Calls, and the longest by the clock on the wall | 68 million, 43 ms | 108 million, 34.9 ms |
+| Calls over their time, faults, errors in the log | none | none |
+| The server's memory over the four quarters | 1,090, 1,113, 1,126, 1,143 MiB | 1,359, 1,373, 1,393, 1,402 MiB |
+| After everybody left | 356 MiB | 385 MiB |
+| Joined, and thrown out | 253 times, nobody | 606 times, nobody |
+
 ### Where the time goes, by version and by part
 
 *Measured* on 31 December 2026 on GitHub's machines with 4 processors, one to four minutes each, players of seven versions with the pack. No call was over its time, nobody was thrown out and the memory didn't grow.
@@ -2026,7 +2076,22 @@ What Refract's own time goes to, by the profiles of the same runs (`--perf`):
 | Giving out memory, copies and the rest | 11 % | 8 % | 9 % | 8 % |
 
 No single step stands out, so there is no one place left that would make much of a difference. What Calcite does around each call takes another 11 to 12 % of the server's thread with 50 in a village
-(runs 52965339807 and 52967588701). [Calcite #2694](https://github.com/ellipog/calcite/pull/2694) makes that cheaper: a tick takes 5 and 8 % less for each packet in two pairs (run 52970326228).
+(runs 52965339807 and 52967588701). [Calcite #2694](https://github.com/ellipog/calcite/pull/2694) makes that cheaper: a tick takes 5 and 8 % less for each packet in two pairs (run 52970326228). [Calcite #2712](https://github.com/ellipog/calcite/pull/2712)
+gives a player's packets of a tick to the plugin in one call, and a tick with 50 in a village takes 15 to 26 % less (run 52995582593). We don't build with it yet.
+
+### Beside 0.5.0
+
+*Measured* on 31 December 2026: evenings with 0.5.0 and with `main` of that day in turn, on one machine for each pair, `main` with a profile made of itself. Refract's milliseconds of a tick, and what a call takes of what it takes in 0.5.0:
+
+| | `main` (run 52993667096) | `main`, built with a Calx that has [Calx #371](https://github.com/ellipog/calx/pull/371) (run 53007608453) |
+|---|---|---|
+| 20, the usual evening, with the pack | 8.7 to 9.1, 107 % | 10.5 to 10.6, 99 % |
+| 50, the usual evening | 27.5 to 30.4, 112 % | 43.3 to 42.6, 104 % |
+| 50 in a village | 26.8 to 31.3, 107 % | 18.2 to 17.8, 100 % |
+| 20 in a town, without the pack | 7.0 to 7.2, 102 % | 9.3 to 9.2, 99 % |
+
+So `main` costs a little more than 0.5.0, and nearly all of it is the compiler: the Calx we build with since #1027 looks its thread variables up more than three times as often ([ROADMAP](ROADMAP.md)). Everything that came in since 0.5.0 costs next to nothing by itself.
+Nobody was thrown out and no call was over its time.
 
 ### What a profile gives
 
@@ -2535,7 +2600,7 @@ stack, as the next click can come before the server has answered the last. `node
 For [displays](../ENTITIES.md) `display-acts.js` is that program, down to 1.9. It has every value of those games' entities that text, an item, a block or a turn can go into, and what a player would see of each. A value nobody has looked at stops its test. Of each part of a display it says how much
 such a game can show, and what of that isn't done. Take out what you have done there. Once nothing is left, the display counts among the mobs by itself, and the page names what it goes without.
 
-A block that is solid where it shouldn't be, or not solid where it should, or can't be aimed at is missing too, whatever its form. Only fire isn't up to 1.15.2: every block that burns there is out of reach. What hangs on no side at all isn't counted, as the game takes it away. The test `only what a game can't have leaves its count` holds the names for each version. No version older than `SINCE` has been gone
+A block that is solid where it shouldn't be, or not solid where it should, or can't be aimed at is missing too, whatever its form. Only fire isn't up to 1.15.2: every block that burns there is out of reach. What hangs on no side at all isn't counted, as the game takes it away. A plugin that sets a vine or glow lichen as it comes leaves one like that, and it stands until something beside it changes (*seen*, scene `plain-chorus.json`). The test `only what a game can't have leaves its count` holds the names for each version. No version older than `SINCE` has been gone
 through, and everything counts there.
 
 The same script writes the short table between its two marks in [README.md](../../README.md#compatibility). The [server guide](../../plugin/README.md#what-your-players-see) links to it.

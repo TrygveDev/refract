@@ -30,6 +30,7 @@ pub fn invitation() -> List<Tag> {
     return [
         line([gold("Use a small resource pack to see newer textures on blocks and items.")]),
         warning(),
+        at_once(),
         choices(),
     ]
 }
@@ -101,6 +102,14 @@ fn warning() -> Tag {
         white("Minecraft 1.8.7 to 1.8.9 crashes if you accept a server pack without a folder named "),
         colored(FOLDER_NAME, "yellow"),
         white(". Or download the pack yourself."),
+    ])
+}
+
+// Any pack of a server that the game has downloaded has made the folder. The server can't tell, but the player may know.
+fn at_once() -> Tag {
+    return line([
+        white("You can skip that if you have used a server's pack in this game before. If not, the game may crash. "),
+        button("Turn it on", command(ON), "green", "Your game asks you before it loads the pack."),
     ])
 }
 

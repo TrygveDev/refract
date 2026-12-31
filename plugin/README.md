@@ -119,6 +119,9 @@ If it fails, the log says why. The server tries again on its next start.
 - The game normally asks once. The server waits up to 30 seconds for an answer before it continues sending data.
 - Players can decline or keep playing after a failed download. On 1.17 to 1.20.2, choose *Proceed* if the game asks.
   The game remembers a refusal for later packs from the same server. To change your answer, edit the server in your multiplayer list.
+- Up to 16 players at one IP address can download packs at the same time. More than that join with older textures.
+  If a tunnel or proxy gives all your players the same address, raise `plugin-resource-pack-downloads-per-address` in `calcite.properties`,
+  or set it to `0` for no limit.
 - On 1.13.2 and older, the game pauses for a few seconds while it loads the pack. A slow computer can take 20 seconds or more.
   **On 1.12.2 and older, players lose the connection if loading takes more than 30 seconds.**
 
@@ -208,8 +211,7 @@ The game saves the download. The textures take up to 8 MB. The sounds add the fo
 
 | Version | Sounds |
 |---|---:|
-| 1.8 | 15 MB |
-| 1.9 to 1.12.2 | 16 to 17 MB |
+| 1.8 to 1.12.2 | 16 to 17 MB |
 | 1.13 to 1.16.5 | 12 to 15 MB |
 | 1.17 to 1.18.2 | 11 to 12 MB |
 | 1.19 to 1.20.2 | 9 MB |
@@ -220,7 +222,7 @@ The game saves the download. The textures take up to 8 MB. The sounds add the fo
 At 10 Mbit/s, 13 MB takes ten seconds and 17 MB takes 14. To save bandwidth, set `newer_sounds = false` in [settings](#settings). Players keep the textures.
 
 Your server downloads that much once per version and serves the packs itself. It keeps a file of 2 to 25 MB per version in
-`plugins/refract/files/textures/sounds`, about 400 MB for all versions. Calcite keeps an extra copy of each while running.
+`plugins/refract/files/textures/sounds`, about 400 MB for all versions, and one of 22 to 42 MB more for each version through 1.20.2 where somebody has heard one of the largest discs. Calcite keeps an extra copy of each while running.
 After an update that changes the sounds, the server rebuilds these files at startup without waiting for players.
 
 - **Your own footsteps and blocks.** Your game still plays the older sounds when you walk, dig, break or place blocks.
@@ -229,8 +231,10 @@ After an update that changes the sounds, the server rebuilds these files at star
   Half a minute after you join, your game downloads them while you play, 4 to 11 MB, once. You see a small message in the corner.
   The server sends them to one player at a time, and not while someone else is joining. To remember who has them,
   it keeps an empty file per player, named by UUID, in `plugins/refract/discs`. If you delete that folder, those games download the discs again.
-- **Music discs on 1.20.2 and older.** Lava Chicken plays its own song. Some other newer discs play older tracks. On 1.18.2 and older, all of them do.
-  Including those tracks would add up to 18 MB, and these games cannot download them while you play.
+- **Music discs on 1.20.2 and older.** Lava Chicken plays its own song. The first time you hear one of the other five to ten, it plays an older track.
+  The next time you join, your game downloads a larger pack once, 22 to 42 MB, and all of them play their own songs from then on. If you never hear one, nothing changes for you.
+  If the download fails, you get the usual pack instead, right away. If you say no, you play without a pack until the next time you join, as after any no, and get the usual one then. If your server has a pack of its own that is larger than about 9 MB, these discs keep playing older tracks.
+  To remember who has heard one, the server keeps the last 10,000 players or so, by UUID, in `plugins/refract/discs/met`.
   On 1.8 to 1.9.2, Lava Chicken plays on for up to a second after you take it out, and other music near you stops with it.
 - **[Minecraft 1.8](#newer-textures-on-18).** The pack you enable in chat includes sounds. The file you install yourself does not.
 - **[Your own pack](#a-resource-pack-of-your-own) or another plugin's pack.** On 1.20.2 and older the server combines it with Refract's pack.
@@ -245,8 +249,9 @@ After an update that changes the sounds, the server rebuilds these files at star
 Before you accept, open your game folder (`.minecraft`). If it has no folder called `server-resource-packs`, create an empty one with that exact name.
 You only need to do this once. Mojang fixed the bug in 1.9.
 
-The server cannot check your folders. On 1.8 it sends two lines in chat explaining the pack and the risk. Choose one of three options.
+The server cannot check your folders. On 1.8 it explains the pack and the risk in chat. Choose one of four options.
 
+- **Turn it on** works right away if you have used a server's resource pack in this game before, because the folder is there then. If not, the game may crash.
 - **Make the folder** shows you where to create it. Once you have, click the last line to turn the pack on.
 - **Download it myself** gives you the file and shows where to put it. You can skip the `server-resource-packs` folder.
 - **No thanks** keeps the old textures.
@@ -255,8 +260,8 @@ Once you answer, the message stops. Type `/refract textures` to bring it back.
 If you turn the pack on, blocks and items change right away and the server offers it each time you join.
 If the game closes before it gets the pack, you get the message again on your next visit instead.
 
-The pack adds textures for [161 newer blocks](../docs/BLOCK_LOOKS.md#18-to-189), including leaf litter, moss, deepslate and copper ore.
-Six also have item textures. Of the 161 blocks, 101 use [armor stands](#newer-textures) and change only up close.
+The pack adds textures for [204 newer blocks](../docs/BLOCK_LOOKS.md#18-to-189), including leaf litter, moss, deepslate and copper ore.
+Six also have item textures. Of the 204 blocks, 141 use [armor stands](#newer-textures) and change only up close.
 Examples include cherry planks, concrete and blackstone bricks.
 
 If you wear an item used by those stands on your head, such as spruce planks, it looks like a flat plate in third person (F5).
@@ -433,10 +438,10 @@ If you misspell a key or use the wrong type of value, Refract warns you at start
 | Key | Default | What it does |
 |---|---|---|
 | `newer_textures` | `true` | Offers older games the [resource pack](#newer-textures) for newer blocks and items. |
-| `newer_sounds` | `true` | Adds [newer sounds](#newer-sounds) to the pack. Each player downloads up to 17 MB extra once, and up to 11 MB of music discs while they play on 1.20.3 to 1.21.5. Requires `newer_textures`. |
+| `newer_sounds` | `true` | Adds [newer sounds](#newer-sounds) to the pack. Each player downloads up to 17 MB extra once, and up to 11 MB of music discs while they play on 1.20.3 to 1.21.5. On 1.20.2 and older, players who hear one of those discs download a pack of up to 42 MB the next time they join. Requires `newer_textures`. |
 | `newer_textures_displays` | `1024` | Limits block displays per player on 1.19.4 to 26.3. Choose 0 to 1024. Games on 1.9 to 1.19.3 use half as many armor stands, and 1.8 uses a quarter. At 0 these blocks look like older ones. This can [save up to 0.1 ms per tick per player](#newer-textures) on 1.9 to 1.12.2. |
 | `newer_mobs` | `32` | Limits [new mob models](#newer-mobs) per player on 1.19.4 to 26.3. Choose 0 to 256. Games on 1.9 to 1.19.3 get half as many. Beyond the limit, or for all of them at 0, players see similar older mobs. |
-| `smooth_displays` | `64` | Limits how many nearby displays may slide, turn or grow smoothly at once per player on 1.9 to 1.19.3. Displays are the blocks, items and text that plugins and commands put up. Choose 0 to 128. Beyond the limit they jump to where they end up. At 0 all of them do, as in earlier releases. For a player who sees 64 on the move, a tick takes 0.05 to 0.55 ms longer. It costs nothing while they stand still. |
+| `smooth_displays` | `64` | Limits how many nearby displays may slide, turn or grow smoothly at once per player on 1.9 to 1.19.3. Displays are the blocks, items and text that plugins and commands put up. Choose 0 to 128. Beyond the limit they jump to where they end up. At 0 all of them do, as in earlier releases. It also limits how many displays can stay beside, behind or low on a mob or a player. The rest are over the middle of them. For a player who sees 64 on the move, a tick takes 0.05 to 0.55 ms longer. It costs nothing while they stand still. |
 | `newer_textures_1_8` | `false` | Offers the pack to everyone on 1.8 at login. **[Check the folder first](#newer-textures-on-18).** Accepting the pack without it crashes Minecraft 1.8.7 to 1.8.9. |
 | `newer_textures_1_8_message` | `true` | When `newer_textures_1_8` is `false`, sends players on 1.8 a chat message so they can [turn on the pack](#newer-textures-on-18). |
 | `newer_textures_joined_mb` | `25` | Maximum size in MB of [your pack](#a-resource-pack-of-your-own) for combining with Refract's on 1.20.2 and older. Choose 0 to 50. Set 0 to disable combining. |
@@ -540,7 +545,7 @@ to `trusted-plugins` in `calcite.properties`. Granting permissions in `plugins/c
 |---|---|
 | `raw_packets` | Translates traffic, including login. Refract cannot translate anything without it. |
 | `net_http` and `files` | Fetch [textures](#newer-textures) from Mojang once, read your pack and store the files in `plugins/refract/files`. Without these permissions, players see older blocks and items. |
-| `data_folder` | Remembers in `plugins/refract/discs` whose game has the [largest music discs](#newer-sounds). Without permission those discs play older tracks. |
+| `data_folder` | Remembers in `plugins/refract/discs` whose game has the [largest music discs](#newer-sounds), or is to get them. Without permission those discs play older tracks. |
 | `net_http` alone | Looks up mannequin skins for players on versions before 1.21.9. Newer games do this themselves. If you supply only a player name or UUID, the server sends only that value to Mojang, at most once every ten minutes for that lookup. Without permission the mannequin looks like Alex to those players. |
 | `persistence` | Keeps skins and tracks stalled downloads so Refract can retry them. Both last until the server stops. Refract also saves one word with the world for each 1.8 player's [pack choice](#newer-textures-on-18). |
 

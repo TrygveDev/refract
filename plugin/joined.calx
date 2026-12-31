@@ -32,7 +32,7 @@ struct Server {
     made: List<Made> = []
 }
 
-/// A pack made of the one at `url` and Refract's that is served now, for the clients whose first protocol is `protocol`.
+/// A pack made of the one at `url` and Refract's, for the clients whose first protocol is `protocol`: one that is served now, or in `theirs` one that will be.
 pub struct Made {
     pub url: String
     pub protocol: i32
@@ -152,10 +152,10 @@ fn most(g: GlobalCtx) -> usize {
     return usize.wrap(settings_of(g).number("newer_textures_joined_mb").max(0)) * 1000000
 }
 
-/// Has a pack made for clients of `protocol` out of the one at `url`.
-pub fn want(g: GlobalCtx, url: String, protocol: i32, theirs: Own) {
+/// Has a pack made for clients of `protocol` out of the one at `url`. True if one is under way that wasn't before.
+pub fn want(g: GlobalCtx, url: String, protocol: i32, theirs: Own) -> bool {
     var s = Server { g: g }
-    joining.want(mut s, url, protocol, theirs, last_time(g), most(g))
+    return joining.want(mut s, url, protocol, theirs, last_time(g), most(g))
 }
 
 /// The players with these connections wait for the pack made for clients of `protocol` out of the one at `url`.

@@ -1,0 +1,42 @@
+/// Which block states are copper, for the games that have none and are shown another block for it.
+module types.copper
+
+/// The first protocol (1.17) that knows copper.
+pub const COPPER_FROM: i32 = 755
+/// Copper in 26.4.1: the first state of each kind of block and how many states one block of it has. Eight blocks follow each other: fresh, exposed,
+/// weathered and oxidized, and the same with wax.
+pub const COPPER: [(i32, i32); 13] = [
+    (10137, 32), (10399, 6), (25031, 4), (33216, 1), (33226, 1), (33234, 1), (33242, 80), (33882, 6), (34954, 2), (34970, 4), (35002, 24), (35194, 32), (35450, 24),
+]
+/// Doors and trapdoors open under most clicks, and from here that looks the same. Only with the sneak key does an axe or honeycomb get to them.
+pub const COPPER_DOORS: [(i32, i32); 2] = [(33930, 64), (34442, 64)]
+pub const OXIDIZED: i32 = 3
+
+/// The first and the last of all these states, as most blocks lie outside.
+const FIRST: i32 = 10137
+const LAST: i32 = 35641
+
+/// Whether block state `state` (26.4.1) is copper with wax on it.
+pub fn has_wax(state: i32) -> bool {
+    if state < FIRST or state > LAST { return false }
+    for (first, size) in COPPER { if waxes(first, size, state) { return true } }
+    for (first, size) in COPPER_DOORS { if waxes(first, size, state) { return true } }
+    return false
+}
+
+fn waxes(first: i32, size: i32, state: i32) -> bool {
+    return state >= first + (OXIDIZED + 1) * size and state < first + 2 * (OXIDIZED + 1) * size
+}
+
+@test
+fn the_later_half_of_every_kind_has_wax() {
+    var all = COPPER.to_list()
+    all.extend(COPPER_DOORS.to_list())
+    var last = 0
+    for (first, size) in all {
+        assert(first >= FIRST)
+        last = last.max(first + 8 * size - 1)
+        for block in 0..8 { for state in [first + block * size, first + (block + 1) * size - 1] { assert(has_wax(state) == (block > OXIDIZED), "{state}") } }
+    }
+    assert(last == LAST and not has_wax(FIRST - 1) and not has_wax(LAST + 1))
+}

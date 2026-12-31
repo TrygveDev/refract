@@ -29,6 +29,8 @@ export default {
       return server.count('snowball')
     }
     const seen = {}
+    // A snowball that is thrown breaks the pot, and now and then the player picks up the one that was in it.
+    await server.order('gamerule minecraft:projectiles_can_break_blocks false')
     try {
       for (const late of LATE) {
         const n = await left(() => goesOn(client, () => client.use(pos, 2), () => client.useItem(), late))
@@ -43,6 +45,7 @@ export default {
       if (two !== 3) ctx.problem(`two clicks 100 ms apart leave ${two} snowballs of 5, not 3`)
       return { ...seen, own, two }
     } finally {
+      await server.ask('gamerule minecraft:projectiles_can_break_blocks true')
       await server.order(`setblock ${spot(pos)} air`)
       await server.order(`clear ${ctx.username}`)
     }

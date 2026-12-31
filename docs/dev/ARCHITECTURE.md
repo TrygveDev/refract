@@ -113,6 +113,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   unheard.calx          The thunder, the gear that breaks and, on 1.8, what is picked up, which today's server leaves to the game and an older game to the server.
   played.calx           What an item in use sounds like where today's server tells everybody and an older game has played it already, or the other way round: flint and steel, armor, a saddle, a burp, a goat horn.
   own_hands.calx        What 1.8 doesn't hear of the player's own hands: blocks put down (gen/places.calx), buttons, a hoe; up to 1.12.2 an axe on a log, and up to 1.16.5 an axe or honeycomb on copper. Up to 26.2 a block the game only knows as an item, or thinks can't go there, and the arm that puts it down.
+  taken.calx            Goes on with a click that an older game keeps for a note block, a dispenser or a dropper, where the real block is a newer one that leaves it alone.
   mob_clicks.calx       What an older game does by itself to a stand-in and a mob it is used on, put right.
   early.calx            Keeps a mob back until a client up to 1.21.1 has the chunk it is in.
   moods.calx            Hearts and smoke over a mob whose stand-in can't have them.
@@ -315,7 +316,9 @@ ways, as the two ends are once the logins are over.
   the player's region and reads the block there (`plugin/blocks.calx`). `around` is the same for the
   six blocks beside a place (`ctx.ask_around(at)`), which a client with a texture pack may have changed by
   itself. There the plugin tells only those the pack uses that way and that have air beside them, so nothing a server
-  hides from its players is given away.
+  hides from its players is given away. What a region sends goes out as the next tick starts, after what the server
+  itself changed in this one. So `plugin/asking.calx` leaves out an answer about a block the server has told of since
+  the question went, or a plant whose root was dug would come back after it fell.
 
   Its `digs` are blocks the player has started to dig, asked for in the same way. For these the
   answer is a `custom_payload` on `dig_speed.CHANNEL` with the block and the tool, which goes no
@@ -448,6 +451,11 @@ Whatever a player places, their game has taken one off the stack before the serv
 that. The newest game shows one too few as well then. So when the number comes and the server still has the very same stack in that hand, `engine/refused.calx` gives it to the client
 again. Only clicks the game did something with count, by the swing of the arm it tells of right behind them, which ends with 26.2. From 1.9 to 1.15.2 the hand goes down and up for
 every slot that is told, so there a click on a block that does something by itself, such as a door, is left alone (`REACTING` in `engine/gen/picks.calx`).
+
+With the pack, many newer blocks go as a state of a note block, a dispenser or a dropper. The player's own game takes a click on one for itself: it swings the arm, tells the server of the main hand on the block, and is through. The real block leaves the click alone, and today's game would use the item in the air
+and then try the other hand. So `engine/taken.calx` goes on with it. The server tells how the clicked block is after each click, and in the tick's end that it is through. If the block is another one than the client has, does nothing by itself (`TAKING` and `REACTING` in `engine/gen/picks.calx`) and nothing came of the click,
+the rest goes to the server as the client's own packets. They go through every step, one tick behind the answer. It waits for the swing right behind the click, which only a game that took it sends there, and drops what waits as soon as the player does something else. 1.9 to 1.20.6: on 1.8 no game is told that it uses an item,
+and from 1.21 on only an operator's test blocks go as one of these.
 
 Up to 1.16.5 a spyglass is a compass that does nothing, though the server knows when the player looks through it. Those games widen and narrow the view by how fast the
 player is: the attribute `movement_speed` over the walking speed in `player_abilities`, which they use for nothing else. So when the server says that the

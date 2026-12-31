@@ -22,12 +22,14 @@
 ///
 /// It also remembers the blocks that the server breaks at the first hit and the client doesn't (`SOFT`), such as a shelf mushroom on an open trapdoor of iron. The server tells everybody but the digger that one breaks, as
 /// a 26.4.1 player's game shows that by itself. By the time the host can say what stood there it is gone, so what it was has to be known here (`soft`).
+/// So it is with copper that has wax on it, for a game that has no copper: once an axe has been there, nothing says whether wax came off or it was scraped (`waxed`).
 module steps.s777_778.obstacles
 
 import gen.obstacles.{BOXES, MARKED, OBSTACLES, SHAPES, SOFT}
 import mappings.lookup.{Registry, load}
 import mappings.mobs.{MOBS, NEWEST}
 import steps.s777_778.lights.{glares_from, glows_from}
+import types.copper.{COPPER_FROM, has_wax}
 import wire.{Position}
 
 /// Where the middle of a player's feet is: x, y and z.
@@ -93,8 +95,10 @@ const NO_SHAPE: i32 = 255
 const GLARES: i32 = 1 << 12
 /// Over those, in 3 bits, which of `SOFT` it is, from 1 on.
 const SOFT_AT: i32 = 13
+/// Over that, whether it is copper with wax on it and the client knows none.
+const WAXED: i32 = 1 << 16
 /// Where the place of a block begins, over all of that.
-const PLACE: i32 = 16
+const PLACE: i32 = 17
 
 /// How far around the player, along each axis, such lamps are looked for, and how far their light comes at most.
 const LIT: i32 = 32
@@ -104,7 +108,7 @@ const BRIGHT: i32 = 14
 pub struct Found {
     /// The section's number: its lowest block's y over 16.
     pub section: i32
-    /// Each block's place in the order chunk data has them, `(y * 16 + z) * 16 + x`, over 16 bits of what `kept_of` says of it.
+    /// Each block's place in the order chunk data has them, `(y * 16 + z) * 16 + x`, over 17 bits of what `kept_of` says of it.
     /// They are in that order here too.
     blocks: List<i32>
 }
@@ -148,6 +152,18 @@ pub fn set_in(found: mut List<Found>, section: i32, within: i32, kept: i32) -> i
     let reach = found[i].set(((within & 15) << 8) | (within & 0xF0) | (within >> 8), kept)
     if found[i].is_empty() { _ = found.remove(i) }
     return reach
+}
+
+/// Whether the block at `within` of section `section`, packed as in `set_in`, is copper with wax on it and the client knows none.
+pub fn waxed_in(found: List<Found>, section: i32, within: i32) -> bool {
+    return kept_in(found, section, ((within & 15) << 8) | (within & 0xF0) | (within >> 8)) & WAXED != 0
+}
+
+// What `kept_of` said of the block at `index` of section `section`, or 0 if there is nothing of it.
+fn kept_in(found: List<Found>, section: i32, index: i32) -> i32 {
+    let s = found.position(|s| s.section == section) else return 0
+    let i = found[s].from(index)
+    return if i < found[s].blocks.len() and found[s].blocks[i] >> PLACE == index { found[s].blocks[i] & ((1 << PLACE) - 1) } else { 0 }
 }
 
 /// How far the light comes of one of `Found.blocks`.
@@ -212,11 +228,12 @@ pub fn shape_of(client: i32, state: i32) -> i32 {
 }
 
 /// What is remembered of block state `state` (26.4) for a client of protocol `client`: how far its light comes if that is needed (`lights.glows_from`), over 8 bits of the number of
-/// its shape, with `GLARES` and with which of `SOFT` it is. -1 if there is nothing to remember.
+/// its shape, with `GLARES`, with which of `SOFT` it is and with `WAXED`. -1 if there is nothing to remember.
 pub fn kept_of(client: i32, state: i32) -> i32 {
     let (shape, glare) = (shape_of(client, state), glares_from(client, state))
     let (reach, soft) = (glows_from(client, state), soft_of(client, state))
-    return if reach == 0 and glare == 0 and soft == 0 { shape } else { (soft << SOFT_AT) | (if glare > 0 { GLARES } else { 0 }) | (reach << 8) | (if shape < 0 { NO_SHAPE } else { shape }) }
+    let wax = if client < COPPER_FROM and has_wax(state) { WAXED } else { 0 }
+    return if reach == 0 and glare == 0 and soft == 0 and wax == 0 { shape } else { wax | (soft << SOFT_AT) | (if glare > 0 { GLARES } else { 0 }) | (reach << 8) | (if shape < 0 { NO_SHAPE } else { shape }) }
 }
 
 // Which of `SOFT` block state `state` (26.4) is, from 1 on, or 0 if a client of protocol `client` breaks it as soon as the server.
@@ -473,14 +490,17 @@ impl Obstacles {
     /// If the server breaks the block at `at` at the first hit and the client needs longer, the last state (26.4) of that block. The first of a decorated pot is a cracked one, which breaks with another sound.
     pub fn soft(self, at: Position) -> i32? {
         let found = self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return none
-        let s = found.position(|s| s.section == at.y >> 4) else return none
-        let index = ((at.y & 15) << 8) | ((at.z & 15) << 4) | (at.x & 15)
-        let i = found[s].from(index)
-        if i == found[s].blocks.len() or found[s].blocks[i] >> PLACE != index { return none }
-        let which = (found[s].blocks[i] >> SOFT_AT) & 7
+        let which = (kept_in(found, at.y >> 4, ((at.y & 15) << 8) | ((at.z & 15) << 4) | (at.x & 15)) >> SOFT_AT) & 7
         if which == 0 { return none }
         let (first, count, _) = SOFT[usize.wrap(which - 1)]
         return some(first + count - 1)
+    }
+
+    /// Whether the block at `at` is copper with wax on it and the client knows none.
+    pub fn waxed(self, at: Position) -> bool {
+        if self.client >= COPPER_FROM { return false }
+        let found = self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return false
+        return waxed_in(found, at.y >> 4, ((at.x & 15) << 8) | ((at.z & 15) << 4) | (at.y & 15))
     }
 
     /// Takes a chunk's out, for `load` to put back with many changes in them.
@@ -580,8 +600,9 @@ impl Obstacles {
                     if s.section < (y - far) >> 4 or s.section > (y + far) >> 4 { continue }
                     for b in s.blocks {
                         let reach = if b & GLARES != 0 { BRIGHT } else { reach_of(b) }
+                        if reach == 0 { continue }
                         let there = place_of(cx, s.section, cz, b)
-                        if reach > 0 and (there.x - x).abs() <= far and (there.y - y).abs() <= far and (there.z - z).abs() <= far { out.push((there, reach)) }
+                        if (there.x - x).abs() <= far and (there.y - y).abs() <= far and (there.z - z).abs() <= far { out.push((there, reach)) }
                     }
                 }
             }
@@ -953,6 +974,26 @@ fn a_block_is_found_among_many() {
     for i in 1usize..512usize { assert(many[0].blocks[i - 1usize] >> PLACE < many[0].blocks[i] >> PLACE) }
     for n in 0..512 { _ = set_in(mut many, 4, ((n & 7) << 9) | (((n >> 3) & 7) << 5) | (n >> 6), -1) }
     assert(many.is_empty())
+}
+
+@test
+fn copper_with_wax_is_known_where_it_is_and_is_in_nobodys_way() {
+    // Exposed copper with wax on it and without, and the last state of a trapdoor with wax.
+    let (waxed, bare, trapdoor) = (33221, 33217, 34442 + 8 * 64 - 1)
+    let at = Position { x: -3, y: 70, z: 4095 }
+    for client in [47, 340, 754, 755] {
+        var o = Obstacles.new()
+        o.serve(client)
+        for state in [waxed, trapdoor] {
+            _ = o.set(at, state)
+            assert(o.waxed(at) == (client < 755), "{client} {state}")
+            assert(o.soft(at) == none and o.fading((-2.5, 70.0, 4095.5), 5).is_empty() and o.glaring((-2.5, 70.0, 4095.5)).is_empty(), "{client} {state}")
+            assert(o.lead((-2.5, 70.0, 4095.5)) == (-2.5, 70.0, 4095.5), "{client} {state}")
+            for beside in [Position { x: -2, y: 70, z: 4095 }, Position { x: -3, y: 86, z: 4095 }, Position { x: 13, y: 70, z: 4095 }] { assert(not o.waxed(beside), "{client}") }
+            _ = o.set(at, bare)
+            assert(not o.waxed(at), "{client} {state}")
+        }
+    }
 }
 
 @test

@@ -94,7 +94,7 @@ export function table (packs, sizes) {
   }
   const out = new Bytes()
   out.varint(packs.length)
-  for (const [i, { protocols, items: list, bases, states, turns = [], coats, mobs = [] }] of packs.entries()) {
+  for (const [i, { protocols, items: list, bases, states, turns = [], coats, mobs = [], full = [] }] of packs.entries()) {
     const one = new Bytes().varint(protocols.length)
     for (const p of protocols) one.varint(p)
     one.raw(Buffer.from(sizes[i].sha1 + sizes[i].cloudy, 'hex')).varint(sizes[i].size)
@@ -143,9 +143,12 @@ export function table (packs, sizes) {
         drawn(layers)
       }
     }
+    one.varint(full.length)
+    last = 0
+    for (const [first, count] of full) { one.varint(first - last).varint(count); last = first + count }
     out.varint(one.length).raw(one.done())
   }
-  const head = new Bytes().raw('RFLK').raw([15])
+  const head = new Bytes().raw('RFLK').raw([16])
   return head.u32(head.length + 4 + out.length).raw(out.done()).raw(names.done()).done()
 }
 

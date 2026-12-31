@@ -98,16 +98,24 @@ fn put_down(item: i32, shown: i32?) -> List<Writer> {
     var out = List<Writer>()
     for (one, as_item, said) in AT_THE_CLICK {
         if one != item or (shown ?? as_item) != as_item { continue }
-        let parts = said.split(",")
-        var w = Writer.new()
-        w.varint(i32.wrap(parts.len()))
-        for part in parts {
-            for word in part.split("=") { w.string(word, MAX_STRING) }
-        }
-        out.push(w)
+        out.push(says(said))
     }
     return out
 }
+
+// The component `block_state` that says `said`.
+fn says(said: str) -> Writer {
+    let parts = said.split(",")
+    var w = Writer.new()
+    w.varint(i32.wrap(parts.len()))
+    for part in parts {
+        for word in part.split("=") { w.string(word, MAX_STRING) }
+    }
+    return w
+}
+
+// Whether `item` is a plant whose block gets an age by chance from a game of protocol `client` (`BY_CHANCE`).
+fn ages(item: i32, client: i32) -> bool { return BY_CHANCE.any(|b| b.0 == item and client >= b.1 and client <= b.2) }
 
 /// How deeply stacks may nest inside stacks. Vanilla sets no limit of its own; this one keeps a
 /// hostile packet from exhausting the stack.
@@ -154,6 +162,10 @@ const AT_THE_CLICK: [(i32, i32, str); 16] = [
     (1599, 338, "age=21"), (1600, 338, "age=20"), (1598, 338, "age=19"),
     (328, 337, "age=24"), (349, 337, "age=23"),
 ]
+/// Kelp, twisting vines and weeping vines, for the clients in between. A game gives such a plant one of 25 ages by chance when a player puts it down (`KelpBlock` and `GrowingPlantHeadBlock.getStateForPlacement`, 1.14.4, 1.16.5
+/// to 1.18.2 and 1.21.3 jars), and all look the same to it. The pack draws other blocks on most of those, so until the server had answered kelp was a dripleaf, or resin on 1.21.2. The item says which age it is then: the one that is always itself.
+const BY_CHANCE: [(i32, i32, i32); 4] = [(340, 477, 758), (340, 768, 768), (338, 735, 761), (337, 735, 754)]
+const YOUNG: str = "age=0"
 // What a stack is called by: custom_name, item_name, potion_contents, written_book_content, lodestone_tracker,
 // profile and base_color.
 const NAMING: [i32; 7] = [6, 9, 54, WRITTEN_BOOK, 70, PROFILE, 76]
@@ -475,6 +487,7 @@ impl Items {
                 try patch.stand_for(self.maps.ids, item, name, rarity, named, kinds)
                 return try self.maps.item(shown)
             }
+            if depth == 0 and self.looks != none and ages(item, self.client) { _ = patch.give(BLOCK_STATE_778, (try self.maps.component(BLOCK_STATE_778)) ?? BLOCK_STATE_778, says(YOUNG)) }
             return try patch.settle(self.maps.ids, item, mapped, named, kinds)
         }
         try self.off_copper(mut patch)
@@ -500,6 +513,7 @@ impl Items {
         }
         if is_spear(back) { patch.take_back(CONSUMABLE_778, held_up()) }
         for state in put_down(back, none) { patch.take_back(BLOCK_STATE_778, state) }
+        if ages(back, self.client) { patch.take_back(BLOCK_STATE_778, says(YOUNG)) }
         if let looks = self.looks {
             // One that a creative player took out of a frame by a click has the look it had there, and one from their hand may have that of a charge or a ride.
             for look in [back, looks.there(back, LYING), looks.there(back, OWN), looks.there(back, GUARD)] {

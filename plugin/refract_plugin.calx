@@ -3,11 +3,12 @@
 import calcite.{ABI_MAJOR, AbiError, CALL_KIND_ASYNC, CALL_KIND_FRAME, CALL_KIND_MESSAGE, CALL_KIND_PACKET, CALL_KIND_TASK, Connection, DIRECTION_CLIENTBOUND, DIRECTION_SERVERBOUND, FRAME_DIRECTION_CLOSED, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, NetCtx, PRIORITY_EARLY, PROTOCOL_STATE_HANDSHAKE, PROTOCOL_STATE_LOGIN, PROTOCOL_STATE_PLAY, PROTOCOL_STATE_STATUS, RegionCtx, STATUS_BAD_ARGUMENT, STATUS_OK, STATUS_UNSUPPORTED, TRANSLATE_FLAG_CONNECTION_HEAP, TRANSLATE_FLAG_LEGACY_LOGIN, TRANSLATE_FLAG_RESUME}
 import calcite.abi.{ConnectionFrames, connection_frames}
 import asking.{Asking}
-import blocks.{AIMS, AROUND, BLOCKS, DIGS, HALVES, LOOKS, PLANTS, SIGHT, TRIED, answer}
+import blocks.{AIMS, AROUND, BLOCKS, DIGS, HALVES, LOOKS, SIGHT, TRIED, answer}
 import calcite.kit.{to_bytes}
 import clouds
 import memory
 import discs
+import larger
 import debug.{Debug, Sent, client_fields, quiet_summary, server_fields, summary, trace_line}
 import refract.diag.{loss_name}
 import refract.pipeline.{Atlas, Mode, Output, Translator}
@@ -85,7 +86,11 @@ fn call(ctx: u64, kind: u32, target: u64, len: u32) -> i32 {
         // A fault here costs the textures and never a connection.
         let g = GlobalCtx { token: ctx }
         turns.give_back(g)
-        if let ok(true) = theirs.done(g, target) { return STATUS_OK }
+        var joins = List<joined.Made>()
+        if let ok(true) = theirs.done(g, target, mut joins) {
+            if let err(_) = sounds.before(g, joins) { return STATUS_OK }
+            return STATUS_OK
+        }
         var made = List<joined.Made>()
         if let ok(true) = joined.done(g, target, mut made) {
             if let err(_) = sounds.behind(g, made) { return STATUS_OK }
@@ -119,7 +124,10 @@ fn call(ctx: u64, kind: u32, target: u64, len: u32) -> i32 {
         return STATUS_OK
     }
     if kind == CALL_KIND_TASK and target == u64(theirs.WATCH) {
-        theirs.watch(GlobalCtx { token: ctx })
+        let g = GlobalCtx { token: ctx }
+        var joins = List<joined.Made>()
+        theirs.watch(g, mut joins)
+        if let err(_) = sounds.before(g, joins) { return STATUS_OK }
         return STATUS_OK
     }
     if kind == CALL_KIND_TASK and target == u64(skins.WATCH) {
@@ -140,7 +148,10 @@ fn call(ctx: u64, kind: u32, target: u64, len: u32) -> i32 {
     if kind == CALL_KIND_MESSAGE {
         if target == theirs.ASKED {
             // A fault here leaves the stand-ins, and is no reason to count one against the plugin.
-            if let err(_) = theirs.asked(GlobalCtx { token: ctx }) { return STATUS_OK }
+            let g = GlobalCtx { token: ctx }
+            var joins = List<joined.Made>()
+            if let err(_) = theirs.asked(g, mut joins) { return STATUS_OK }
+            if let err(_) = sounds.before(g, joins) { return STATUS_OK }
         } else if target == textures.WAITS {
             if let err(_) = textures.asked(GlobalCtx { token: ctx }) { return STATUS_OK }
         } else if target == sheets.ASKED {
@@ -149,6 +160,8 @@ fn call(ctx: u64, kind: u32, target: u64, len: u32) -> i32 {
             if let err(_) = skins.asked(GlobalCtx { token: ctx }) { return STATUS_OK }
         } else if target == sounds.WANTED {
             if let err(_) = sounds.asked(GlobalCtx { token: ctx }) { return STATUS_OK }
+        } else if target == larger.LARGER {
+            if let err(_) = sounds.met(GlobalCtx { token: ctx }) { return STATUS_OK }
         } else if target == discs.DISCS {
             if let err(_) = discs.heard(GlobalCtx { token: ctx }) { return STATUS_OK }
         } else if target == unsigned.REFUSED {
@@ -445,7 +458,7 @@ fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, told: 
     let way = if direction == DIRECTION_CLIENTBOUND { Bound.Clientbound } else { Bound.Serverbound }
     let id = i32.wrap(packet)
     if t.times() { t.clock(tick(net)) }
-    if way == Bound.Clientbound and asking.listens(packet) and asking.takes(try net.packet_read()) {
+    if way == Bound.Clientbound and asking.listens(packet) and asking.takes(packet, try net.packet_read()) {
         if asking.waits() { asking.send(net, CURRENT, protocol, tick(net)) }
         try net.packet_cancel()
         return 0
@@ -489,6 +502,7 @@ fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, told: 
     }
     if out.chat_refused { unsigned.tell(net) }
     if let gone = out.discs { if let me = t.settings().value.me { discs.want(net, CURRENT, me, protocol, gone) } }
+    if let news = out.larger { if let me = t.settings().value.me { larger.tell(net, me, protocol, t.settings().value.sounds != none, news) } }
     if out.awaits and not textures.await_pack(net, CURRENT, protocol) {
         _ = t.clientbound(i32.wrap(memory.custom_payload()), ready_message(String()), mut out)
         try emit(net, protocol, out, mut asking, direction, true)
@@ -689,7 +703,7 @@ fn emit(net: NetCtx, protocol: i32, out: Output, asking: mut Asking, direction: 
 
 @test
 fn every_kind_of_message_has_a_channel_of_its_own() {
-    let channels = [BLOCKS, AROUND, DIGS, SIGHT, LOOKS, HALVES, TRIED, PLANTS, AIMS, springs.SPRINGS, memory.REMEMBERS, sounds.WANTED, discs.DISCS, theirs.ASKED, textures.WAITS, unsigned.REFUSED, lost.LOST, sheets.ASKED, skins.ASKED, wakes.WAKES]
+    let channels = [BLOCKS, AROUND, DIGS, SIGHT, LOOKS, HALVES, TRIED, AIMS, springs.SPRINGS, memory.REMEMBERS, sounds.WANTED, discs.DISCS, larger.LARGER, theirs.ASKED, textures.WAITS, unsigned.REFUSED, lost.LOST, sheets.ASKED, skins.ASKED, wakes.WAKES]
     for i in 0usize..channels.len() {
         for j in 0usize..i { assert(channels[i] != channels[j], "{channels[i]} is taken twice") }
     }
