@@ -85,8 +85,7 @@
   {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, copper chest lids stay shut while someone looks inside", "how": "read in code"},
   {"up_to": "1.19.3", "from": "1.9", "what": "items and blocks that a plugin or a map puts up as displays come in two sizes, blocks in four with the pack from 1.14 on, and jump from one to the next where they should grow. Their outlines have the nearest of 16 colors", "how": "its own game"},
   {"up_to": "1.19.3", "from": "1.16.2", "what": "flat pictures from your server's own pack that a plugin puts up as items hang up to half a block too high, and some show their back. 3D models such as furniture are in their place, unless they are made to be worn on a head", "how": "its own game"},
-  {"up_to": "1.19.3", "from": "1.9", "what": "an item, a block or a text that a plugin puts over a player or a mob is up to a third of a block too high or too low", "how": "its own game"},
-  {"up_to": "1.19.3", "what": "what a plugin puts beside you, or beside a boat or a minecart, is over the middle of it instead", "how": "read in code"},
+  {"up_to": "1.19.3", "what": "what a plugin puts over or beside you, a boat or a minecart is over the middle of it, and up to a third of a block too high or too low", "how": "read in code"},
   {"up_to": "1.19.3", "what": "text displays always face you, and you see them through walls. Without the pack they have the size and the box of a name tag, and no shadow", "how": "its own game"},
   {"up_to": "1.19.3", "from": "1.16", "what": "with the pack, text displays have the nearest of 16 sizes, and grow in steps. Those with Chinese, Japanese or Korean letters keep the size of a name tag and have no shadow", "how": "its own game"},
   {"up_to": "1.19.3", "from": "1.13", "what": "with the pack, an item on top of a copper golem statue sinks into it, and from 1.15 on into a dried ghast too", "how": "measured"},
@@ -195,7 +194,7 @@
   {"up_to": "1.8.9", "what": "a nautilus cannot dash, its hearts are missing and you sit a third of a block too low when riding it", "how": "read in code"},
   {"up_to": "1.8.9", "what": "the line below a mannequin's name is missing", "how": "its own game"},
   {"up_to": "1.8.9", "what": "an invisible click area from a plugin cannot be clicked while it rides a mob or a player", "how": "measured"},
-  {"up_to": "1.8.9", "what": "text that a plugin puts over a player or a mob is one line inside their head", "how": "measured"},
+  {"up_to": "1.8.9", "what": "text that a plugin puts over you, a boat or a minecart is one line, and too low", "how": "measured"},
   {"up_to": "1.8.9", "what": "a wind charge looks like a snowball and you cannot hit it away", "how": "measured"},
   {"up_to": "1.8.9", "what": "light blocks stay invisible while you hold one", "how": "read in code"},
   {"up_to": "1.8.9", "what": "press jump twice in the air to open your elytra. Turns lag a little and hitting a wall hurts more on a slow connection", "how": "measured"}

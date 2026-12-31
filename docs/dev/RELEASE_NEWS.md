@@ -12,6 +12,7 @@ Before the next release, move those details into its release files. Remove each 
 - On 1.13 to 1.13.2 with the pack, you can see whether a lectern has a book on it.
 - **On 1.16 to 1.19.3, floating text from plugins has its own size with the pack, with its own box and its shadow.** It used to look like a name tag, however large the plugin made it. On 1.19.3 and older, floating text also stands a pixel lower, as on 26.4.
 - **On 1.14 to 1.19.3, blocks that a plugin or a map puts up as displays are as large as they should be, with the pack.** They used to be five eighths of that. Newer blocks look like themselves there now too, such as resin bricks. Those players download 0.3 to 0.4 MB more.
+- **On 1.19.3 and older, blocks, items and texts that a plugin puts beside, behind or low on a mob or a player are where they belong, and go along with them.** They used to be over the middle, up to a third of a block too high or too low, and more than eight on one mob were small and spun. On 1.8 a text over somebody was one line inside their head.
 - **On 1.9 to 1.19.3, players are no longer thrown out when a plugin takes away more than 64 moving blocks, items or texts at once.** That could happen on 0.5.0 too.
 - **On 1.9 to 1.19.3, floating text over a mob goes with it again when you walk away and come back.** It could stay behind in the air.
 - **On 1.9 to 1.19.3, many blocks, items or texts that set out at the same time move smoothly.** They could jump to where they were going, on 0.5.0 too.
