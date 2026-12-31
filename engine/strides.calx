@@ -45,7 +45,7 @@ pub struct Strides {
     last: (f64, f64, f64)? = none
     steered: bool = false
     until_ms: i64? = none
-    // When a row began to wait, its length then, and whether to let the whole row go.
+    // When we last counted the waiting packets, how many there were and whether to let them all go.
     sample: (i64, i64, usize)? = none
     release: bool = false
     pub keep_alive: i32 = -1
@@ -90,10 +90,7 @@ impl Strides {
             self.until_ms = some(ms + LASTS_MS)
         }
         let count = self.waiting.len()
-        if count == 0 {
-            self.sample = none
-            return
-        }
+        // Count even when nothing waits. On a slow server stop before the first burst of moves at gliding speed.
         if let (tick, at, before) = self.sample {
             if now - tick < 4 { return }
             // Give a burst two pairs to clear. A falling boat can take longer on a healthy server.
@@ -147,7 +144,6 @@ impl Strides {
     pub fn asks(mut self) -> bool {
         self.open = false
         if self.waiting.is_empty() {
-            self.sample = none
             self.asked = none
             return false
         }
@@ -271,11 +267,12 @@ fn a_burst_does_not_renew_the_ten_seconds() {
     c.begin([1, 2], 3, 4, 0)
     c.clock(1, 1000)
     for _ in 0..10 { c.add(Said { id: 1, body: [] }) }
-    c.clock(66, 10999)
+    // At 50 ms a tick only the deadline applies.
+    c.clock(201, 10999)
     c.turn()
     while let _ = c.next() {}
     assert(c.asks() and not c.over())
-    c.clock(67, 11000)
+    c.clock(202, 11000)
     while let _ = c.next() {}
     assert(c.over() and not c.asks())
 }
@@ -291,6 +288,21 @@ fn a_full_queue_goes_in_order_even_without_a_turn() {
     assert(c.next()!.body == [7])
     for _ in 2usize..FULL { assert(c.next()!.body.is_empty()) }
     assert(c.next()!.body == [8] and c.over())
+}
+
+@test
+fn a_slow_server_stops_delaying_moves_before_a_glide_picks_up_speed() {
+    for ms in [50i64, 150i64] {
+        var c = Strides {}
+        c.begin([1], 3, 4, 0)
+        for tick in 1i64..=5 {
+            c.clock(tick, tick * ms)
+            c.turn()
+            c.add(Said { id: 1, body: [] })
+            assert(c.next()!.id == 1 and not c.asks())
+        }
+        assert(c.over() == (ms == 150))
+    }
 }
 
 @test
