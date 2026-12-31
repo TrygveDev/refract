@@ -22,22 +22,43 @@ const OFF = 0.11
 
 /** The first client whose items have models by a number, by which the pack gives a display its own size (engine/steps/s761_762/forms.calx). */
 const NUMBERED = 477
-/** Which part of a stand has a thing of each size with the pack: the slot it is in, whether the stand is a small one, and how far above its feet and beside them that has the middle of the thing. */
-const SIZES = { 4: [1, false, 1.376, 0.3125], 2: [1, true, 0.6885, 0.15625], 1: [5, false, WORN, 0], 0.7: [5, true, WORN_SMALL, 0], 0.5: [0, false, 1.376, 0.3125], 0.25: [0, true, 0.6885, 0.15625] }
+/** Which part of a stand has a thing of each size with the pack: the slot it is in, and whether the stand is a small one. */
+const SIZES = [[4, 1, false], [2, 1, true], [1, 5, false], [0.7, 5, true], [0.5, 0, false], [0.25, 0, true]]
+/** How far above the feet of a stand and beside them the middle of a thing is that it holds, and one that a small stand holds. */
+const HELD = [1.376, 0.3125]
+const HELD_SMALL = [0.6885, 0.15625]
 /** How far below that a client before 1.16.2 has it, as the light of a stand is that at its feet there: on the head and in a hand of a large stand. The left hand has it so in every game. */
 const LOWER = { head: 1.6885, hand: 1.375 }
-/** Where the numbers of the pack's models at full size begin (`OWN_FULL` in engine/textures/looks.calx). */
-const FULL = 14600000
+/** Where the numbers of the pack's models at full size begin (`FULLER` in engine/textures/looks.calx). */
+const FULL = 14500000
 
 /** What `packets` put on the head of each entity, or in another `slot` than that, by its ID, as the client reads it. */
 export function heads (packets, protocol, where = protocol === 47 ? 4 : 5) {
   const on = new Map()
   for (const { name, data } of packets) {
+    if (name === 'entity_destroy') for (const id of data.entityIds ?? [data.entityId]) on.delete(id)
     if (name !== 'entity_equipment') continue
     for (const { slot, item } of data.equipments ?? [data]) if (slot === where) on.set(data.entityId, item)
   }
   return on
 }
+
+/** What `packets` have the armor stands `stands` hold and wear: the entity, the slot, whether it is a small one, the item, how high the middle of that is above the stand's feet, and how far beside them. */
+export function had (packets, protocol, stands) {
+  return (protocol === 47 ? [4] : [5, 0, 1]).flatMap(slot => {
+    const on = heads(packets, protocol, slot)
+    return stands.filter(e => on.has(e.id)).map(entity => {
+      const [item, small] = [on.get(entity.id), Boolean(entity.metadata?.[protocol === 47 ? 10 : flags(protocol)] & 1)]
+      const head = slot > 1
+      const [up, aside] = head ? [small ? WORN_SMALL : WORN, 0] : small ? HELD_SMALL : HELD
+      const low = numberOf(item) >= FULL && (protocol < 751 || slot === 1) ? head ? LOWER.head * (small ? 0.7 : 1) : LOWER.hand * (small ? 0.5 : 1) : 0
+      return { entity, slot, small, item, up: up - low, aside }
+    })
+  })
+}
+
+/** Whether something is at `at` that is `aside` from `there`, whichever way its stand looks. */
+const isAt = (at, there, aside) => Math.abs(at[1] - there[1]) < NEAR && Math.abs(Math.hypot(at[0] - there[0], at[2] - there[2]) - aside) < NEAR
 
 export default {
   name: 'displays',
@@ -51,16 +72,13 @@ export default {
     const lines = () => ctx.packets(/spawn_entity|equipment|passengers|attach_entity|teleport|entity_metadata/)
     const stands = () => Object.values(client.bot.entities)
       .filter(e => /^armor_?stand$/i.test(e.name) && Math.hypot(e.position.x - x, e.position.z - z) < 4)
-    /** The things the client shows on heads, as `[what, x, y, z]` with the middle of each. */
-    const worn = () => {
-      const on = heads(all(), protocol)
-      return stands().map(e => [ctx.shownRaw(on.get(e.id) ?? null), e.position.x, e.position.y - client.lift + (e.metadata?.[protocol === 47 ? 10 : flags(protocol)] & 1 ? WORN_SMALL : WORN), e.position.z])
-        .filter(([what]) => /\w+_block|stone/.test(what))
-    }
+    /** The things the client shows on stands, as `[what, x, y, z, aside]` with how high the middle of each is, and how far beside that place. */
+    const worn = () => had(all(), protocol, stands()).map(({ entity: { position }, item, up, aside }) => [ctx.shownRaw(item ?? null), position.x, position.y - client.lift + up, position.z, aside])
+      .filter(([what]) => /\w+_block|stone/.test(what))
     const expect = async (what, wanted) => {
       const right = () => {
         const now = worn()
-        return now.length === wanted.length && wanted.every(([item, ...at]) => now.some(([shown, ...there]) => shown.includes(item) && at.every((n, i) => Math.abs(n - there[i]) < NEAR)))
+        return now.length === wanted.length && wanted.every(([item, ...at]) => now.some(([shown, x, y, z, aside]) => shown.includes(item) && isAt(at, [x, y, z], aside)))
       }
       if (!await ctx.until(right, 1500)) ctx.problem(`${what}: the client shows ${JSON.stringify(worn())}, and should show ${JSON.stringify(wanted)}`, lines())
     }
@@ -91,13 +109,10 @@ export default {
       const packed = Boolean(ctx.options.packs) && protocol >= NUMBERED
       if (packed) {
         await server.order(`summon item_display ${x} ${y} ${z} {Tags:["show"],item:{id:"minecraft:diamond_block",count:1}}`)
-        for (const [size, [slot, small, up, side]] of Object.entries(SIZES)) {
-          const lower = protocol < 751 || slot === 1 ? slot === 5 ? LOWER.head * (small ? 0.7 : 1) : LOWER.hand * (small ? 0.5 : 1) : 0
+        for (const [size, slot, small] of SIZES) {
           /** The stands that have it: in which slot, whether they are small, and how far it is above its place and beside it. */
-          const has = () => [5, 0, 1].flatMap(where => {
-            const on = heads(all(), protocol, where)
-            return stands().filter(e => numberOf(on.get(e.id)) >= FULL).map(e => [where, Boolean(e.metadata?.[flags(protocol)] & 1), e.position.y - client.lift + up - lower - y, Math.hypot(e.position.x - x, e.position.z - z) - side])
-          })
+          const has = () => had(all(), protocol, stands()).filter(({ item }) => numberOf(item) >= FULL)
+            .map(({ entity: { position }, slot, small, up, aside }) => [slot, small, position.y - client.lift + up - y, Math.hypot(position.x - x, position.z - z) - aside])
           const right = () => { const now = has(); return now.length === 1 && now[0][0] === slot && now[0][1] === small && Math.abs(now[0][2]) < NEAR && Math.abs(now[0][3]) < NEAR }
           await server.order(`data merge entity ${show} {transformation:{translation:[0f,0f,0f],scale:[${size}f,${size}f,${size}f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}`)
           if (!await ctx.until(right, 1500)) ctx.problem(`${size} times as large: the client has it as [slot, small, up, aside] ${JSON.stringify(has())}, and should have it in slot ${slot} of a ${small ? 'small' : 'large'} stand and where it belongs`, lines())
@@ -143,13 +158,13 @@ export default {
       const cow = () => mount(/^cow$/i)
       /** Where the middle of each gold block is that a stand beside `it`, the cow, wears, from its place. */
       const besides = (it = cow()) => {
-        const [on, seated] = [heads(all(), protocol), seats(all())]
+        const seated = seats(all())
         if (!it) return []
-        return Object.values(client.bot.entities).filter(e => /^armor_?stand$/i.test(e.name) && !seated.has(e.id) && /gold_block/.test(ctx.shownRaw(on.get(e.id) ?? null) ?? ''))
-          .map(e => [e.position.x - it.position.x, e.position.y - it.position.y + (e.metadata?.[protocol === 47 ? 10 : flags(protocol)] & 1 ? WORN_SMALL : WORN), e.position.z - it.position.z])
+        return had(all(), protocol, Object.values(client.bot.entities).filter(e => /^armor_?stand$/i.test(e.name) && !seated.has(e.id))).filter(({ item }) => /gold_block/.test(ctx.shownRaw(item ?? null) ?? ''))
+          .map(({ entity: { position }, up, aside }) => [position.x - it.position.x, position.y - it.position.y + up, position.z - it.position.z, aside])
       }
       const along = async (what, wanted, of = cow) => {
-        const right = () => { const now = besides(of()); return now.length === wanted.length && wanted.every(one => now.some(at => at.every((n, i) => Math.abs(n - one[i]) < NEAR))) }
+        const right = () => { const now = besides(of()); return now.length === wanted.length && wanted.every(one => now.some(([x, y, z, aside]) => isAt(one, [x, y, z], aside))) }
         if (!await ctx.until(right, 1500)) ctx.problem(`${what}: the client has the blocks at ${JSON.stringify(besides(of()))} from their mount, and should have them at ${JSON.stringify(wanted)}`, lines())
       }
       const part = (dx, dy, dz) => `{id:"block_display",Tags:["show"],block_state:"minecraft:gold_block",transformation:{translation:[${dx}f,${dy}f,${dz}f],scale:[0.6f,0.6f,0.6f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}`
@@ -205,12 +220,11 @@ export default {
 
       /** The gold block over the cow: how far above where an older client has a rider, and whether it burns. */
       const over = () => {
-        const on = heads(all(), protocol)
         const pile = piles(client, heard, protocol)
         const it = cow()
         // On a stand that goes along it is right above the cow.
-        return stands().filter(e => /gold_block/.test(ctx.shownRaw(on.get(e.id) ?? null) ?? '') && (pile.on.has(e.id) || (it && Math.hypot(e.position.x - it.position.x, e.position.z - it.position.z) < NEAR)))
-          .map(e => [(pile.on.has(e.id) ? pile.lift(e.id) : e.position.y - it.position.y - COW + HIGHER) + (e.metadata?.[flags(protocol)] & 1 ? WORN_SMALL : WORN), Boolean(e.metadata?.[0] & 1)])
+        return had(all(), protocol, stands()).filter(({ entity: { id, position: at }, item, aside }) => /gold_block/.test(ctx.shownRaw(item ?? null) ?? '') && (pile.on.has(id) || (it && Math.abs(Math.hypot(at.x - it.position.x, at.z - it.position.z) - aside) < NEAR)))
+          .map(({ entity: { id, position, metadata }, up }) => [(pile.on.has(id) ? pile.lift(id) : position.y - it.position.y - COW + HIGHER) + up, Boolean(metadata?.[0] & 1)])
       }
       const hat = async (what, up, bright) => {
         const right = () => { const now = over(); return now.length === 1 && Math.abs(now[0][0] - up - HIGHER) < OFF && now[0][1] === bright }
