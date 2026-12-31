@@ -1374,6 +1374,18 @@ does, the server is started again, and they come back, and join a server that ha
 1.20.3 on and not at all up to 1.20.2. The server's changes a stand-in and a block there, and only what
 stands on those may lose its look. The same again with a pack that can't be read, which must leave every stand-in. [LEGACY_TEXTURES.md](LEGACY_TEXTURES.md) says what they showed.
 
+## What anti-xray hides
+
+Up to 1.18.2 Refract has Calcite send a chunk once more when a player digs or puts a block down just as the server teleports them out of reach ([#1098](https://github.com/TrygveDev/refract/pull/1098)). `hidden-ores.js` looks whether that gives
+away what a server with [anti-xray](https://github.com/ellipog/calcite/blob/main/docs/guide/configuration.md#anti-xray) hides. A player stands on a block of deepslate with ores, a chest and a spawner deep inside and in a cave without an opening, digs, and is teleported at that moment. The chunk that comes
+then, and what their game shows a moment later, may have no ore, chest or spawner that wasn't there before, and no data of a hidden chest. Among fake ores none may change, as that one would stand out:
+
+```sh
+gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="hidden-ores.js"
+```
+
+It plays 1.12.2 and 1.18.2 with each way Calcite has: `hide-ores` alone, with `veins` and with `full` fake ores, with `hide-ores-raycast`, and with that and `full`. Without any of them all the ores have to show, or the program couldn't find them. It takes a minute and a half.
+
 ## Players who come right beside mobs
 
 A bot that joins an empty place never meets what Refract learns only once somebody is there. Up to 28 December the first player of a server that had just started was thrown out if they had the pack and a copper golem or a fox beside them held
