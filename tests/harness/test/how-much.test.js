@@ -364,13 +364,13 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   left([573, 575, 578], 31, 59, [...vines, 'moss_carpet'])
   left([477], 31, 59, [...vines, 'moss_carpet', 'honey_block'])
   left([480, 485, 490, 498], 31, 60, [...vines, 'moss_carpet', 'honey_block'])
-  const sea = [...matching(/_wall_hanging_sign$/), ...vines.filter(name => !['carrots', 'potatoes', 'nether_wart', 'vine', 'chorus_plant', 'mud'].includes(name)), 'honey_block', 'bamboo', 'sweet_berry_bush', 'lily_of_the_valley', 'cornflower', 'wither_rose', 'short_dry_grass',
+  const sea = [...matching(/_wall_hanging_sign$/), ...vines.filter(name => !['carrots', 'potatoes', 'nether_wart', 'vine', 'chorus_plant', 'mud', 'azalea', 'flowering_azalea'].includes(name)), 'honey_block', 'bamboo', 'sweet_berry_bush', 'lily_of_the_valley', 'cornflower', 'wither_rose', 'short_dry_grass',
     'hanging_roots', 'bell', 'grindstone', 'lectern', 'stonecutter', 'bamboo_sapling', ...matching(/^(soul_)?lantern$|copper_lantern$/)]
-  left([401, 404], 41, 57, sea)
+  left([401, 404], 43, 57, sea)
   const coral = [...sea, ...matching(/^dead_.*_coral$/)]
-  left([393], 41, 57, coral)
+  left([393], 43, 57, coral)
   const absent = ['warped_roots', 'pale_oak_sapling', 'big_dripleaf_stem', 'small_dripleaf', 'cactus_flower', 'hanging_roots', 'piglin_head']
-  const old = [...coral.filter(name => !/(_chain|vine|_vines|_vines_plant)$/.test(name) && !absent.includes(name)),
+  const old = ['azalea', 'flowering_azalea', ...coral.filter(name => !/(_chain|vine|_vines|_vines_plant)$/.test(name) && !absent.includes(name)),
     'seagrass', 'melon_stem', 'pumpkin_stem', 'attached_pumpkin_stem', 'attached_melon_stem', 'tall_seagrass', 'sea_pickle', 'kelp', 'soul_fire',
     'kelp_plant', 'pale_hanging_moss', 'hopper', 'heavy_core', 'turtle_egg', 'brain_coral', 'bubble_coral', 'fire_coral', 'horn_coral',
     ...matching(/_button$|_coral_fan$/).filter(name => !['stone_button', 'oak_button'].includes(name))]
@@ -418,14 +418,14 @@ test('only items that no item of their game does the work of leave its count', (
   down([573, 575, 578], ['frogspawn', 'sculk_vein', 'glow_lichen'], [], hot)
   down([477, 480, 485, 490, 498], ['frogspawn', 'sculk_vein', 'glow_lichen'], ['honey_bottle'], hot)
   for (const [ids, parts, lacks] of [
-    [[401, 404], 84, 210], [[393], 84, 215], [[335, 338, 340], 88, 255], [[316], 88, 257],
-    [[315], 89, 257], [[210], 90, 287], [[107, 108, 109, 110], 90, 289]
+    [[401, 404], 84, 209], [[393], 84, 214], [[335, 338, 340], 88, 254], [[316], 88, 256],
+    [[315], 89, 256], [[210], 90, 286], [[107, 108, 109, 110], 90, 288]
   ]) for (const id of ids) {
     const { gone, part, missing } = on(id)
     const { left } = except.get(id).items
     assert.deepEqual([gone.length, part.length, missing.length], [0, parts, lacks], `protocol ${id}`)
     assert.deepEqual(part, [...left].filter(([, what]) => what.join() === 'stack').map(([name]) => name).sort())
-    for (const name of ['copper_helmet', 'copper_leggings', 'copper_boots', 'netherite_leggings', 'netherite_boots']) assert.ok(!left.has(name), name)
+    for (const name of ['copper_helmet', 'copper_leggings', 'copper_boots', 'netherite_leggings', 'netherite_boots', 'warped_fungus_on_a_stick']) assert.ok(!left.has(name), name)
     for (const name of ['lantern', 'goat_horn', 'oak_hanging_sign', 'iron_spear', 'frogspawn', 'wildflowers']) assert.ok(missing.includes(name))
   }
   for (const [id, { items: { left, gone } }] of except) {
@@ -488,10 +488,10 @@ test('what lies under a block is judged by the states it is nearer for', () => {
   assert.deepEqual([...new Set(under(769, 'wildflowers', 'pink_petals').map(props => props.flower_amount))], ['2', '3', '4'])
   assert.deepEqual(['body', 'outline', 'of'].map(k => nearerOnes(769, 'wildflowers')[k]), [0, 12, 16])
   assert.equal(allItCan(762, ['pitcher_crop']).size, 0)
-  // A top slab gets both shapes closer without matching either stem. The player can aim at the top as before.
-  for (const name of ['azalea', 'flowering_azalea']) {
-    assert.equal(nearerOnes(404, name).nearer.get('petrified_oak_slab'), true)
-    assert.ok(!except.get(404).blocks.has(name))
+  // The upper slab fills the crown. Neither shape has a stem, and no other block comes closer.
+  for (const id of [393, 401, 404]) for (const name of ['azalea', 'flowering_azalea']) {
+    assert.equal(goesAs(id, name), 'petrified_oak_slab')
+    assert.ok(except.get(id).gone.includes(name))
   }
   // Wheat doesn't slow the player down. Neither does the cane these plants go as.
   for (const name of ['powder_snow', 'sweet_berry_bush']) {
