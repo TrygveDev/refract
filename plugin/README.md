@@ -244,8 +244,9 @@ After an update that changes the sounds, the server rebuilds these files at star
 Before you accept, open your game folder (`.minecraft`). If it has no folder called `server-resource-packs`, create an empty one with that exact name.
 You only need to do this once. Mojang fixed the bug in 1.9.
 
-The server cannot check your folders. On 1.8 it sends two lines in chat explaining the pack and the risk. Choose one of three options.
+The server cannot check your folders. On 1.8 it explains the pack and the risk in chat. Choose one of four options.
 
+- **Turn it on** works right away if you have used a server's resource pack in this game before, because the folder is there then. If not, the game may crash.
 - **Make the folder** shows you where to create it. Once you have, click the last line to turn the pack on.
 - **Download it myself** gives you the file and shows where to put it. You can skip the `server-resource-packs` folder.
 - **No thanks** keeps the old textures.
@@ -541,7 +542,6 @@ to `trusted-plugins` in `calcite.properties`. Granting permissions in `plugins/c
 | `net_http` and `files` | Fetch [textures](#newer-textures) from Mojang once, read your pack and store the files in `plugins/refract/files`. Without these permissions, players see older blocks and items. |
 | `data_folder` | Remembers in `plugins/refract/discs` whose game has the [largest music discs](#newer-sounds). Without permission those discs play older tracks. |
 | `net_http` alone | Looks up mannequin skins for players on versions before 1.21.9. Newer games do this themselves. If you supply only a player name or UUID, the server sends only that value to Mojang, at most once every ten minutes for that lookup. Without permission the mannequin looks like Alex to those players. |
-| `events` | Checks whether copper had wax on it before an axe took it off, for the right sound on 1.16.5 and older. Without permission it sounds like scraping. |
 | `persistence` | Keeps skins and tracks stalled downloads so Refract can retry them. Both last until the server stops. Refract also saves one word with the world for each 1.8 player's [pack choice](#newer-textures-on-18). |
 
 ## For developers

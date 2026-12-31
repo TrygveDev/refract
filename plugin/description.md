@@ -45,6 +45,5 @@ Calcite grants these by default. If you use [strict trust](https://github.com/Tr
 - `net_http` and `files` let it fetch and store textures and sounds. It also uses `net_http` to look up skins for mannequins identified by a player name or UUID.
 - `persistence` lets it detect stalled downloads, cache skins and remember each 1.8 player's choice about the pack.
 - `data_folder` lets it remember which players have downloaded the largest music discs.
-- `events` lets it see whether copper had wax on it, so the axe sounds right on 1.16.5 and older.
 
 Refract is an independent Calx plugin. Its source code is available under the MIT license.

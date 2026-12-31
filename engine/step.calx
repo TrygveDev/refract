@@ -306,6 +306,9 @@ impl<S> Ctx<S> {
     /// (`dig_speed.DigSpeeds.follow`), as the server leaves that to the digger's own game.
     pub fn breaks(mut self, at: Position, state: i32) { self.effects.push(Effect.Breaks(at, state)) }
 
+    /// Tells the engine that the copper at `at` had wax on it until this packet, for what the player hears if their axe took it off (`own_hands`).
+    pub fn unwaxes(mut self, at: Position) { self.effects.push(Effect.Unwaxes(at)) }
+
     /// Has the player hear the newest server's sound `name` at a place, from one of `SoundSource`. For what the newest game plays by itself. A client that has no recordings of it hears nothing.
     pub fn hears(mut self, name: str, source: i32, at: (f64, f64, f64), volume: f32, pitch: f32) {
         let start = self.bytes.len()

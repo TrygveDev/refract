@@ -28,7 +28,7 @@
 ///
 /// Up to 1.16.5 no game knows that an axe scrapes copper or takes its wax off, or that honeycomb puts wax on. Today's server leaves both the sound
 /// and the arm to the player's own game (`BlockTransformer.transformBlock`), and what flies off the copper, so the client is told of all three.
-/// What the copper is after an axe doesn't say which of the two it was, so the host says so where there was wax (`answered`).
+/// What the copper is after an axe doesn't say which of the two it was. The newest step knows where wax was, and says so when it goes (`Ctx.unwaxes`).
 ///
 /// For many uses the server moves the player's arm: bone meal on a plant, an animal that is fed, an item that is dropped
 /// (`InteractionResult.SUCCESS_SERVER`). Many games have moved it already, for bone meal all but 26.1. A game starts no swing before the last one is half over
@@ -47,7 +47,8 @@ import gen.places.{PLACES}
 import mappings.mobs.{NEWEST}
 import mob_clicks.{Hands}
 import picks.{given}
-import wire.{MAX_STRING, Position, Reader, Writer}
+import types.copper.{COPPER, COPPER_DOORS, COPPER_FROM, OXIDIZED}
+import wire.{Position, Reader, Writer}
 import world_events.{BLOCKS, Chance, SCRAPED, UNWAXED, WAXED, on_each_side, place, sound_body}
 
 /// The first protocol (26.3) that knows every block as one, the first (1.13) that takes the bark off a log by itself, and the first (1.9) that does
@@ -123,25 +124,12 @@ const TURNED: [(i32, i32, i32, i32, str, f32, f32, i32); 13] = [
 const COMPARATOR: i32 = 273
 const SUBTRACTS: f32 = 0.55
 
-/// The first protocol (1.17) that knows copper.
-const COPPER_FROM: i32 = 755
-/// Copper in 26.4.1: the first state of each kind of block and how many states one block of it has. Eight blocks follow each other: fresh, exposed,
-/// weathered and oxidized, and the same with wax.
-const COPPER: [(i32, i32); 13] = [
-    (10137, 32), (10399, 6), (25031, 4), (33216, 1), (33226, 1), (33234, 1), (33242, 80), (33882, 6), (34954, 2), (34970, 4), (35002, 24), (35194, 32), (35450, 24),
-]
-/// Doors and trapdoors open under most clicks, and from here that looks the same. Only with the sneak key does an axe or honeycomb get to them.
-const COPPER_DOORS: [(i32, i32); 2] = [(33930, 64), (34442, 64)]
-const OXIDIZED: i32 = 3
 const HONEYCOMB: i32 = 1556
 const AXES: [i32; 7] = [1051, 1056, 1061, 1066, 1071, 1076, 1081]
 /// The sounds, by their numbers there.
 const SCRAPE: i32 = 69
 const WAX_OFF: i32 = 70
 const WAX_ON: i32 = 587
-
-/// The channel on which the host says that the copper at a place had wax on it as an axe was used on it.
-pub const CHANNEL: str = "refract:wax"
 
 /// What a (client, server) pair needs.
 pub struct OwnHands {
@@ -162,7 +150,6 @@ pub struct OwnHands {
     spawn: i32
     sound: i32
     particles: i32
-    payload: i32
 }
 
 /// A use of an item on a block that the server isn't through with: the block and the one beside it, whether the server has said how they are,
@@ -183,7 +170,7 @@ struct Use {
     arm: i32 = -1
     /// Whether the player held the sneak key.
     sneaking: bool = false
-    /// Whether the block had wax on it, as the host said.
+    /// Whether the block had wax on it until the server's first answer.
     waxed: bool = false
     sequence: i32
 }
@@ -218,6 +205,11 @@ pub struct Doings {
 }
 
 impl Doings {
+    /// The block at `at` had wax on it until now.
+    pub fn unwaxed(mut self, at: Position) {
+        for i in 0usize..self.uses.len() { if self.uses[i].at == at { self.uses[i].waxed = true } }
+    }
+
     /// Whether the server still has something to say of a use.
     pub fn waits(self) -> bool { return not self.uses.is_empty() }
 
@@ -283,7 +275,7 @@ pub fn own_hands(client: i32, server: i32, clientbound: List<str>, serverbound: 
         client, use: place(serverbound, "block_place"), air: place(serverbound, "use_item"), swung: place(sent, "arm_animation"), keys: place(serverbound, "player_input"),
         login: place(clientbound, "login"), respawn: place(clientbound, "respawn"), swing: place(clientbound, "swing_animation"), block: place(clientbound, "block_change"), blocks: place(clientbound, "multi_block_change"),
         done: place(clientbound, "acknowledge_player_digging"), spawn: if client < CUBES_FROM { place(clientbound, "spawn_entity") } else { -1 }, sound: place(clientbound, "sound_effect"),
-        particles: place(clientbound, "world_particles"), payload: place(clientbound, "custom_payload"),
+        particles: place(clientbound, "world_particles"),
     })
 }
 
@@ -319,30 +311,7 @@ pub fn put_for(d: mut Doings, hands: Hands, click: Sent) {
     if d.uses.len() > 0 { d.uses[d.uses.len() - 1].idle = true }
 }
 
-/// Whether a client of protocol `client` has to be told how copper sounds.
-pub fn knows_no_copper(client: i32) -> bool { return client < COPPER_FROM }
-
-/// Whether the block state `state` (26.4) is copper with wax on it.
-pub fn has_wax(state: i32) -> bool {
-    for (first, size) in COPPER { if state >= first + (OXIDIZED + 1) * size and state < first + 2 * (OXIDIZED + 1) * size { return true } }
-    for (first, size) in COPPER_DOORS { if state >= first + (OXIDIZED + 1) * size and state < first + 2 * (OXIDIZED + 1) * size { return true } }
-    return false
-}
-
 impl OwnHands {
-    /// Whether the server's packet `id` is the host's word of wax, which no client sees. The last use on that block is the one it means.
-    pub fn answered(self, d: mut Doings, id: i32, body: List<u8>) -> bool {
-        if id != self.payload { return false }
-        var r = Reader.new(body.copy())
-        // Another's channel, or one that can't be read, isn't for here.
-        let ok(channel) = r.string(MAX_STRING) else return false
-        if channel != CHANNEL { return false }
-        let ok(packed) = r.i64() else return true
-        let at = Position.unpack_xzy(packed)
-        for i in 0usize..d.uses.len() { if d.uses[i].at == at { d.uses[i].waxed = true } }
-        return true
-    }
-
     /// Looks at packet `id` on its way to the server, which `r` is at the start of.
     pub fn follow(self, d: mut Doings, hands: Hands, id: i32, r: mut Reader) ! Error {
         if id == self.keys {
@@ -517,6 +486,8 @@ impl OwnHands {
             // Others are told of that by the server.
             if tool >= 0 { out.extend(on_each_side(self.particles, if rubbed == SCRAPE { SCRAPED } else if rubbed == WAX_OFF { UNWAXED } else { WAXED }, at)) }
             _ = d.uses.remove(i)
+            // The next click there was already on its way, and finds what this one left.
+            if tool >= 0 { for j in 0usize..d.uses.len() { if d.uses[j].at == at { d.uses[j].waxed = false } } }
             return
         }
     }
@@ -561,8 +532,7 @@ fn poured(item: i32) -> i32? {
 }
 
 // The hand that has scraped or waxed copper which is `state` now, 0 for the main one and 1 for the other, or -1 for none, and the number of the sound.
-// Copper without wax may have had some or been a stage older. Nothing but wax comes off the oldest, and for the others the host has to say so. Where the
-// owner doesn't let it look, they are said to be scraped.
+// Copper without wax may have had some (`Use.waxed`) or been a stage older. Nothing but wax comes off the oldest.
 fn rubs(u: Use, state: i32) -> (i32, i32) {
     var copper = COPPER.to_list()
     if u.sneaking { copper.extend(COPPER_DOORS.to_list()) }
@@ -849,31 +819,28 @@ fn copper_is_heard_under_an_axe_and_honeycomb() ! Error {
 }
 
 @test
-fn copper_with_wax_under_an_axe_is_not_scraped() ! Error {
-    // The last with and the first without wax of whole blocks, of stairs, and of doors.
-    for (state, wax) in [(33219, false), (33220, true), (33223, true), (33224, false), (35450, false), (35450 + 4 * 24, true), (33930, false), (33930 + 4 * 64, true), (33930 + 8 * 64 - 1, true), (1, false)] {
-        assert(has_wax(state) == wax, "{state}")
-    }
-    let names: List<str> = ["block_change", "sound_effect", "login", "respawn", "swing_animation", "world_particles", "custom_payload"]
+fn copper_that_had_wax_until_the_first_answer_is_not_scraped() ! Error {
+    let names: List<str> = ["block_change", "sound_effect", "login", "respawn", "swing_animation", "world_particles"]
     let old = own_hands(754, NEWEST, names, ["block_place", "use_item"], ["arm_animation"])!
     let at = Position { x: 20, y: -60, z: -5 }
-    let next = Position { x: 21, y: -60, z: -5 }
-    for (word, there, sound) in [(CHANNEL, at, WAX_OFF), (CHANNEL, next, SCRAPE), ("refract:dig", at, SCRAPE)] {
-        var chance = Chance {}
-        var d = Doings { player: 9 }
-        d.uses.push(Use { at, beside: Position { x: 20, y: -59, z: -5 }, item: AXES[1], idle: true, sequence: 1 })
-        var said = Writer.new()
-        said.string(String(word), MAX_STRING)
-        said.i64(there.pack_xzy())
-        assert(old.answered(mut d, 6, said.into_bytes()) == (word == CHANNEL), "{word}")
+    var chance = Chance {}
+    var d = Doings { player: 9 }
+    // Two clicks before the server has answered the first: the wax goes, and then the copper is scraped.
+    for sequence in [1, 2] { d.uses.push(Use { at, beside: Position { x: 20, y: -59, z: -5 }, item: AXES[1], idle: true, sequence }) }
+    d.unwaxed(Position { x: 21, y: -60, z: -5 })
+    for (state, sound) in [(33217, WAX_OFF), (33216, SCRAPE)] {
         var w = Writer.new()
         w.position(at, NEWEST)
-        w.varint(33217)
+        w.varint(state)
         let body = w.into_bytes()
-        assert(old.hears(mut d, 0, body.copy(), mut chance).is_empty())
+        if sound == WAX_OFF {
+            assert(old.hears(mut d, 0, body.copy(), mut chance).is_empty())
+            d.unwaxed(at)
+        }
         let got = old.hears(mut d, 0, body, mut chance)
+        assert(got.len() == 8, "{state}: {got.len()}")
         var r = Reader.new(got[0].body.copy())
-        assert((try r.varint()) == sound + 1, "{word} {there.x}")
+        assert((try r.varint()) == sound + 1, "{state}")
     }
 }
 
