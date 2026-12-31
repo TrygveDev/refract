@@ -642,7 +642,8 @@ none of this matters. For a chunk, an entity's movement or anything else that co
 - Read and write a chunk's sections where they are (`narrow`, `measure`), not in a reader and a writer of their own: that copied 30 KB twice more at each of
   twenty steps.
 - Copy bytes with `r.copy_to` and `w.raw`, never one by one. `List.push`, `extend` and an index are built in and cost no turn.
-- Do several in one turn where the format allows it, as 1.8's blocks do, four a turn (`steps/s047_107/chunks.calx`).
+- Do several in one turn where the format allows it, as 1.8's blocks do, four a turn (`steps/s047_107/chunks.calx`). What only moves can move a long at a time: 1.15.2 packs the blocks of a section
+  closer than 1.16, and `Spanning` in `types/v1161.calx` never looks at one of them.
 - Keep what a step stores small to move. Its `Store` is moved for each packet a handler sees, so a large table goes in a list or a
   `Box`, as the maps of `Ids` do (`ids.maps`), and not as a dozen fields of the `Store` itself. A `Store` of a few hundred bytes is fine.
 - Look first whether there is anything to do. A palette of 20 blocks says whether the 4,096 have to be gone through.
