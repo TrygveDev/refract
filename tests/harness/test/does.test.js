@@ -25,7 +25,7 @@ const KNOWN = [
   { what: ['use TrapDoorBlock'], when: always, as: 'iron_trapdoor', why: 'no hand opens one of iron' },
   { what: ['entityInside LiquidBlock'], block: 'light', why: 'a light block in water is water' },
   // What a player can notice. `match.js` counts it as a cost, or there is nothing better.
-  { what: ['use NoteBlock', 'use DispenserBlock', 'use DaylightDetectorBlock'], why: 'what the player holds goes down when the server has answered, and not at the click' },
+  { what: ['use NoteBlock', 'use DispenserBlock', 'use DaylightDetectorBlock'], why: 'the game keeps the click for itself. The engine goes on with it when the server has answered (engine/taken.calx)' },
   { what: ['animateTick LeavesBlock'], why: 'a drop falls from it now and then in the rain, if there is air under it' },
   { what: ['animateTick LightningRodBlock'], how: 'under', why: 'sparks fly off it in a thunderstorm, if it is the highest block there' },
   { what: ['onProjectileHit ChorusFlowerBlock'], how: 'under', to: 754, why: 'gone under the picture once it is shot at, until the chunk comes again. Nothing else in those games is empty and stops the player' },

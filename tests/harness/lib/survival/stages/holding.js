@@ -24,14 +24,14 @@ const heldBefore = (protocol, raw) => clientStack(protocol, raw)?.name === 'shie
  * until the server says that the player is using something: from 1.9 on the game believes that of whatever
  * it holds, stops repeating, and tells the server when the button is let go (`LocalPlayer.onSyncedDataUpdated`,
  * read in 1.12.2 to 1.20.1). 1.8 is never told. `press` is what the button does, a use of the item alone unless
- * given. `during` runs just before the button is let go. `clock` goes by the clock, for a player who rides: mineflayer has no ticks then.
+ * given. With `taken` that is a click on a block the game stops at, so it never begins with the item by itself. `during` runs just before the button is let go. `clock` goes by the clock, for a player who rides: mineflayer has no ticks then.
  *
  * Up to 1.13.2 the game only goes on with the very stack it began with (`EntityLivingBase.updateActiveHand`, 1.8.9 to 1.13.2). Any
  * stack the server puts in that slot is another one to it, so it stops without a word, and clicks anew while the button is down.
  * A later one goes on as long as it is the same item (`LivingEntity.updatingUsingItem`).
  * What it shows as a bow takes an arrow when it is let go, three ticks after the click or later (`ItemBow.onPlayerStoppedUsing`).
  */
-export async function hold (ctx, ms, { press = () => ctx.client.useItem(), during, clock = false } = {}) {
+export async function hold (ctx, ms, { press = () => ctx.client.useItem(), taken = false, during, clock = false } = {}) {
   const { client, protocol } = ctx
   const named = raw => itemName(clientStack(protocol, raw)?.name ?? 'air', protocol)
   const item = named(client.slots()[36])
@@ -54,7 +54,7 @@ export async function hold (ctx, ms, { press = () => ctx.client.useItem(), durin
   let failed = null
   const click = async () => {
     ticks = 0
-    if (byItself()) using = true
+    if (!taken && byItself()) using = true
     await press()
   }
   const again = () => {

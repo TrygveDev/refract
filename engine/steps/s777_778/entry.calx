@@ -21,7 +21,7 @@ import steps.s777_778.commands.{Commands}
 import steps.s777_778.login.{LoginFinished, ProxyLogin}
 import steps.s777_778.packs.{Answer, Click, Offer, OtherPack, PackGone, Told}
 import steps.s777_778.registries.{RegistryData, UpdateTags}
-import steps.s777_778.serverbound.{Arrived, ContainerClick, ContainerClose, Move, Payload, PlayerAction, SeenRecipe, SetCarriedItem, SetCreativeModeSlot, Settings, Stay, Steer, TickEnd, Touch, UseItem, UseItemOn, Written}
+import steps.s777_778.serverbound.{Arrived, ContainerClick, ContainerClose, Keys, Move, Payload, PlayerAction, SeenRecipe, SetCarriedItem, SetCreativeModeSlot, Settings, Stay, Steer, Swing, TickEnd, Touch, UseItem, UseItemOn, Written}
 import steps.s777_778.store.{Store, new_store, serve}
 import types.text.{NEW_FORM_FROM}
 import types.text_packets.{OneText, ShowDialog, texts}
@@ -155,6 +155,8 @@ pub fn step() -> Step {
     t.custom<Settings>(down, play, sb, "settings")
     t.custom<Touch>(down, play, sb, "use_entity")
     t.custom<Touch>(down, play, sb, "attack")
+    t.custom<Swing>(down, play, sb, "punch")
+    t.custom<Keys>(down, play, sb, "player_input")
     t.custom<Payload>(down, play, sb, "custom_payload")
     t.custom<Written>(down, play, sb, "update_sign")
     return t.build_serving(new_store, serve)
