@@ -157,7 +157,7 @@ pub fn heard(g: GlobalCtx) ! AbiError {
 /// About a second has passed.
 pub fn watch(g: GlobalCtx) ! AbiError {
     let now = try g.server_tick()
-    let there = (try packs(g)).filter(|p| p.name.starts_with(FOLDER))
+    let there = (try packs(g)).filter(|p| protocol_of(p.name) != 0)
     var q = queue(g)
     let protocols = there.map(|p| protocol_of(p.name))
     while let one = q.next(protocols, now) {
@@ -170,8 +170,12 @@ pub fn watch(g: GlobalCtx) ! AbiError {
     if q.is_empty() { watches(g, false) }
 }
 
+// The first protocol the pack `name` is for, or 0 if it has no discs in it or is another Refract's (`refract.swap`).
 fn protocol_of(name: String) -> i32 {
-    return i32.parse(name[FOLDER.len() + 1..]) ?? 0
+    let parts = name.split(".")
+    if parts.len() != 3usize { return 0 }
+    let protocol = i32.parse(parts[1]) ?? 0
+    return if name == discs_name_for(protocol) { protocol } else { 0 }
 }
 
 // Has the client of `one` fetch `pack`. False if its player has left, or it can't be remembered.
