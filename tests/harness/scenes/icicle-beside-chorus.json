@@ -217,14 +217,14 @@
     },
     {
       "stand": [
-        2.5,
+        3.5,
         0,
-        3.6
+        6.5
       ],
       "look": [
-        2.05,
-        1.4,
-        6.4
+        1.8,
+        1.5,
+        6.5
       ]
     },
     {
@@ -234,7 +234,7 @@
       "record": "dirt beside the chorus"
     },
     {
-      "wait": 900
+      "wait": 500
     },
     {
       "right": 80
@@ -246,34 +246,64 @@
       "cut": 1
     },
     {
+      "expect": "block 2 -59 6 minecraft:dirt"
+    },
+    {
+      "stand": [
+        2.5,
+        0,
+        2.5
+      ],
+      "look": [
+        1.8,
+        2.0,
+        6.5
+      ]
+    },
+    {
+      "wait": 600
+    },
+    {
       "shot": "dirt beside the chorus"
+    },
+    {
+      "command": "setblock 2 -59 6 air"
     },
     {
       "key": "2"
     },
     {
-      "command": "setblock 2 -58 6 air"
+      "command": "fill -1 -58 2 6 -58 4 glass"
+    },
+    {
+      "command": "setblock 1 -56 6 air"
+    },
+    {
+      "command": "setblock 1 -57 6 air"
     },
     {
       "stand": [
-        3.5,
-        0,
-        3.0
+        1.5,
+        3,
+        4.5
       ],
       "look": [
-        4.0,
-        2.4,
-        6.4
+        1.5,
+        3.0,
+        6.5
       ]
     },
     {
       "wait": 900
     },
     {
-      "record": "chorus put down beside an icicle"
+      "shot": "aims at the chorus beside one that hangs"
     },
     {
-      "wait": 900
+      "record": "chorus put down beside one that hangs"
+    },
+    {
+      "wait": 500
     },
     {
       "right": 80
@@ -285,7 +315,88 @@
       "cut": 1
     },
     {
-      "shot": "chorus put down beside an icicle"
+      "stand": [
+        1.5,
+        3,
+        4.0
+      ],
+      "look": [
+        1.5,
+        3.4,
+        6.5
+      ]
+    },
+    {
+      "wait": 600
+    },
+    {
+      "shot": "chorus put down beside one that hangs"
+    },
+    {
+      "expect": "block 1 -57 6 minecraft:chorus_plant"
+    },
+    {
+      "command": "setblock 5 -56 6 air"
+    },
+    {
+      "command": "setblock 5 -57 6 air"
+    },
+    {
+      "stand": [
+        5.5,
+        3,
+        4.5
+      ],
+      "look": [
+        5.5,
+        3.0,
+        6.5
+      ]
+    },
+    {
+      "wait": 900
+    },
+    {
+      "shot": "aims at the chorus beside one that stands"
+    },
+    {
+      "record": "chorus put down beside one that stands"
+    },
+    {
+      "wait": 500
+    },
+    {
+      "right": 80
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "cut": 1
+    },
+    {
+      "stand": [
+        5.5,
+        3,
+        4.0
+      ],
+      "look": [
+        5.5,
+        3.4,
+        6.5
+      ]
+    },
+    {
+      "wait": 600
+    },
+    {
+      "shot": "chorus put down beside one that stands"
+    },
+    {
+      "expect": "block 5 -57 6 minecraft:chorus_plant"
+    },
+    {
+      "command": "fill -1 -58 2 6 -58 4 air"
     },
     {
       "key": "3"
