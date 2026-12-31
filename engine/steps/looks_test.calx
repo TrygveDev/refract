@@ -3890,10 +3890,10 @@ fn wolf_armor_shows_how_worn_it_is_but_on_no_mount() ! Error {
     }
 }
 
-// An empty bucket takes up water, sixteen go in a slot, and a click with it moves no arm. A boat has none of that.
+// A boat leaves water alone. From 1.21.2 its stack can say it looks like a bucket even without the pack.
 @test
-fn a_bucket_of_a_sulfur_cube_or_powder_snow_is_a_boat_with_the_pack() ! Error {
-    for client in [477, 735, 762, 765, 766, 769, 773, 775] {
+fn a_bucket_of_a_sulfur_cube_or_powder_snow_goes_as_a_boat_when_it_can() ! Error {
+    for client in [477, 735, 762, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776] {
         let plain = below(client, Registry.Item)
         for answer in [LOADED, DECLINED] {
             var rig = Rig.new(client, ON)
@@ -3901,7 +3901,17 @@ fn a_bucket_of_a_sulfur_cube_or_powder_snow_is_a_boat_with_the_pack() ! Error {
             _ = rig.server("chunk_batch_start", Writer.new())
             assert(rig.answer(answer).is_empty())
             let (stack, back) = try there_and_back(mut rig, CUBE_BUCKET)
-            assert((try item_in(stack, client)) == plain[usize.wrap(if answer == LOADED { OAK_BOAT } else { BUCKET })], "{client}, {answer}: {to_hex(stack)}")
+            let boat = answer == LOADED or client >= 768
+            let shown = if client >= 776 { CUBE_BUCKET } else if boat { OAK_BOAT } else { BUCKET }
+            assert((try item_in(stack, client)) == plain[usize.wrap(shown)], "{client}, {answer}: {to_hex(stack)}")
+            let empty = client >= 768 and client < 776 and answer == DECLINED
+            assert(to_hex(stack).contains(hex_text("minecraft:bucket")) == empty, "{client}, {answer}: {to_hex(stack)}")
+            if empty {
+                // A server can ask for the same model itself. Only one we added comes off again.
+                let model = "106d696e6563726166743a6275636b6574"
+                let (_, kept) = try there_and_back(mut rig, CUBE_BUCKET, "01000a{model}")
+                assert(kept == untouched(CUBE_BUCKET, "01000a11{model}"), "{client}, {answer}: {kept}")
+            }
             assert(back == untouched(CUBE_BUCKET), "{client}, {answer}: {back}")
             // So is one with powder snow, and a spyglass is something else that goes one to a slot.
             if client >= 755 { continue }
