@@ -230,7 +230,8 @@ export function setAside (spare, states = [], newest = () => undefined, protocol
   }))
   // Eight layers of snow stop the feet two pixels below the top and take a click at the top, just like mud.
   // A real pile keeps its eighth layer under a coat of its own. A neighbor change can take unsupported snow away.
-  if (protocol >= PARTS && protocol < 477) {
+  // 1.19 has mud itself.
+  if (protocol >= PARTS && protocol < 759) {
     const full = states.find(s => s?.block === 'snow' && s.props.layers === '8')
     const pile = states.find(s => s?.block === 'snow_block')
     if (full && pile) {

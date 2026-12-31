@@ -21,8 +21,8 @@ test('only the eighth layer of snow is lent to mud, and the real pile keeps its 
   const snow = [1, 7, 8].map(id => ({ ...carrier(id, 'SnowLayerBlock', { layers: String(id) }), block: 'snow' }))
   snow.push({ ...carrier(9, 'Block'), block: 'snow_block' })
   const lent = protocol => setAside([], snow, id => id + 100, protocol).empty
-  assert.deepEqual([lent(47), lent(477)], [[], []])
-  for (const protocol of [107, 340, 393, 404]) {
+  assert.deepEqual([lent(47), lent(759)], [[], []])
+  for (const protocol of [107, 340, 393, 404, 477, 754, 758]) {
     const empty = lent(protocol)
     assert.equal(empty.length, 1)
     const [{ carrier: full, of }] = empty

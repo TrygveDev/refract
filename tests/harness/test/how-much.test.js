@@ -278,11 +278,11 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   const always = ['pale_moss_carpet']
   left([761], 27, 18, always)
   left([759, 760], 41, 31, [...always, 'shelf_mushroom'])
-  left([757, 758], 41, 35, [...always, 'shelf_mushroom', 'mud'])
-  left([755, 756], 42, 35, [...always, 'shelf_mushroom', 'mud'])
+  left([757, 758], 41, 35, [...always, 'shelf_mushroom'])
+  left([755, 756], 42, 35, [...always, 'shelf_mushroom'])
   // No older game has a block of the form of a shelf mushroom to spare, nor dripstone.
   // A golden dandelion over a real one would be darker than it is from afar.
-  const older = [...always, 'mud', 'moss_carpet', 'golden_dandelion']
+  const older = [...always, 'moss_carpet', 'golden_dandelion']
   const nether = [...older, 'carrots', 'potatoes', 'nether_wart']
   left([751, 753, 754], 84, 45, nether)
   left([735, 736], 84, 54, [...nether, 'chorus_plant'])

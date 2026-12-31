@@ -207,11 +207,11 @@ packets. What is left:
 - **What a game can't have leaves its count**, so that 100 % is everything that game can do. We have checked 1.13 and newer ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)).
   Next are 1.12.2 to 1.9, and 1.8 last. All 26 hanging signs still count as missing in Blocks through 1.13.2. An item that cannot stack still counts as missing if using it differs too.
   Still missing from 1.19.3 down, newest first, and what each would take:
-  - Pale moss has a real block of its form there, a moss carpet, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an armor stand for each one near by, as golden dandelions and heavy cores have. From 1.18.2 down so does mud, and from 1.16.5 down
+  - Pale moss has a real block of its form there, a moss carpet, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an armor stand for each one near by, as golden dandelions and heavy cores have. From 1.16.5 down so does
     a moss carpet. On 1.16 to 1.16.5 five ages of carrots, potatoes and nether wart are lent, as those games have five thin states too few.
   - A golden dandelion up to 1.16.5 would be a quarter darker on a stand than it is from afar (*measured*). A stand for each of its two planes from corner to corner, turned so that the game takes both for sides that look up, may have all the light. *Not tried.*
   - On 1.9 to 1.13.2 the pack leaves carrots, potatoes and nether wart all their heights. A few more plants need a stand nearby.
-    With the pack, mud has the height of eight layers of snow. The game can take the layers away when their support changes, so the engine sends them again. Footsteps still sound like snow.
+  - Up to 1.18.2 mud has the height of eight layers of snow with the pack. The game can take the layers away when their support changes, so the engine sends them again. Footsteps still sound like snow.
   - A shelf mushroom up to 1.19.2 has nothing left to go on. Newer trapdoors have every state of a trapdoor there. A lightning rod has four dry states to spare that lie, and a mushroom eight looks. It also reaches through its
     whole place, where most of a mushroom's is empty (*counted*, 1.17 to 1.19.2).
   - A pale oak sapling up to 1.15.2 would need a state of another sapling. Six are to spare, for seven newer plants (*counted*).
