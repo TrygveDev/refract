@@ -306,11 +306,13 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
 
 `tools/textures/under.js` finds that state for each look. It is one of these:
 
-- **One the pack draws nothing for.** One line, or state, of each kind is kept from the looks for that (`EMPTY`): a sapling about to grow, a plate with a signal, a low slab, a high slab, farmland and a chorus flower. The
+- **One the pack draws nothing for.** One line, or state, of each kind is kept from the looks for that (`EMPTY`): a sapling about to grow, from 1.18 to 1.19.3 an old cactus, a plate with a signal, a low slab, a high slab, farmland and a chorus flower. The
   real block goes as its twin. As a carrier such a sapling shows one block, and under coats it does so for more than sixty. From 1.19.4 on nothing lies over a sapling, and it is lent. Up to 1.12.2 their model has a box without size:
   a game that finds no box in a model shows a cube of pink and black for it (`ModelBakery`, *seen* in 1.9.4 and 1.12.2, run 51580637133). And 1.13 to 1.13.2 don't draw what a low slab or
   farmland covers of the block beside it, whatever the pack makes of them, so one would look through the world there. They lie only under what covers that by itself. The low slab has a floor as
   dark as coal for the strip a campfire leaves open (*seen* as sky in 1.13.2 before it had, run 51583287864).
+- **That cactus** is under decorated pots and some of the golem statues, from 1.18 to 1.19.3. It is as wide as a pot and a pixel lower (`SHORT`). A dragon egg has a pot's very form, but scatters purple sparks at each click. No cactus stands in water, so a pot
+  there is over leaves with water on 1.19 to 1.19.3, and dry on 1.18 to 1.18.2.
 - **One of the client's own that the coat hides**, if no empty one fits: a block may have it as well as any stand-in.
 - **Water**, where that is the stand-in already: seagrass and kelp stand in it, as in their own game.
 - **A vine that hangs on nothing**, up to 1.12.2, for weeping, twisting and cave vines: it draws nothing in the open, and can be climbed. Right under a ceiling the game hangs it there by itself: it
