@@ -246,8 +246,8 @@ async function onAMount (ctx, start, usesIt, seen) {
   }
 }
 
-/** What a game from 1.14 on lacks and gets as a shield in the player's own hands with the pack, and the last protocol without it. */
-const HELD_UP = [['goat_horn[instrument="minecraft:ponder_goat_horn"]', 758], [contents, 754], ['brush', 761]]
+/** What a game from 1.9 on lacks and gets as a shield in the player's own hands with the pack, the last protocol without it, and the first that gets it so. */
+const HELD_UP = [['goat_horn[instrument="minecraft:ponder_goat_horn"]', 758, 107], [contents, 754, 107], ['brush', 761, 477]]
 
 /**
  * A goat horn and a bundle go as a shield in the player's own hands where the game lacks them (`engine/steps/s777_778/hand.calx`). A real one comes before that: it goes up while the horn rests, no cooldown is sent for a shield, and with
@@ -255,14 +255,14 @@ const HELD_UP = [['goat_horn[instrument="minecraft:ponder_goat_horn"]', 758], [c
  */
 async function besideAShield (ctx, start, usesIt, seen) {
   const { server, client, protocol } = ctx
-  if (protocol < 477 || protocol > HELD_UP.at(-1)[1] || !ctx.options.packs || !hasPack(protocol)) return
+  if (protocol < 107 || protocol > HELD_UP.at(-1)[1] || !ctx.options.packs || !hasPack(protocol)) return
   const up = () => clientStack(protocol, client.slots()[36])?.name === 'shield'
   const off = item => server.order(`item replace entity ${ctx.username} weapon.offhand with minecraft:${item}`)
   const rested = []
   const deaf = listen(client, (name, p) => { if (name === 'set_cooldown') rested.push(p) })
   const problem = (what, detail) => ctx.problem(`${what}: ${detail}`)
   try {
-    for (const [item, last] of HELD_UP.filter(([, last]) => protocol <= last)) {
+    for (const [item, last] of HELD_UP.filter(([, last, first]) => protocol >= first && protocol <= last)) {
       const what = item.replace(/\[.*/, '')
       await start(item)
       if (!up()) problem(what, `no shield at hand up to ${last}`)

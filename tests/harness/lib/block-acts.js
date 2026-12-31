@@ -32,15 +32,17 @@ export const ACTS = ['touch', 'open', 'closed', 'form', 'outline']
 /** What some clients get as another block than the mappings say, from the engine (`sent_as`): pairs of states, the real one first. */
 export function sentAs (protocol) {
   const text = fs.readFileSync(path.join(repoRoot(), 'engine/textures/alike.calx'), 'utf8')
-  const [stoned, chained, spiked] = [...text.matchAll(/if protocol >= (\d+) and protocol <= (\d+) \{/g)].map(([, first, last]) => protocol >= first && protocol <= last)
+  const [stoned, chained, spiked, signed] = [...text.matchAll(/if protocol >= (\d+) and protocol <= (\d+) \{/g)].map(([, first, last]) => protocol >= first && protocol <= last)
   const stones = [...text.matchAll(/^ {4}\((\d+), (\d+), (\d+)\),/gm)].map(m => m.slice(1).map(Number))
   const spikes = [...text.matchAll(/^ {4}\((\d+), (\d+), (\d+), (\d+)\),/gm)].map(m => m.slice(1).map(Number))
-  const [chain, chains] = ['CHAIN', 'CHAINS'].map(name => Number(text.match(new RegExp(`^const ${name}: i32 = (\\d+)$`, 'm'))?.[1]))
+  const [chain, chains, sign, woods] = ['CHAIN', 'CHAINS', 'WALL_SIGN', 'WOODS'].map(name => Number(text.match(new RegExp(`^const ${name}: i32 = (\\d+)$`, 'm'))?.[1]))
   const bars = text.match(/^const BARS: \[i32; 6\] = \[(.+)\]$/m)?.[1].split(', ').map(Number)
-  if (spiked === undefined || !stones.length || !spikes.length || !chain || !chains || !bars) throw new Error('engine/textures/alike.calx is no longer written the way this reads it')
+  const standing = text.match(/^const STANDING: \[i32; 8\] = \[(.+)\]$/m)?.[1].split(', ').map(Number)
+  if (signed === undefined || !sign || !woods || !standing || !stones.length || !spikes.length || !chain || !chains || !bars) throw new Error('engine/textures/alike.calx is no longer written the way this reads it')
   return [
     ...stoned ? stones.flatMap(([from, to, count]) => Array.from({ length: count }, (_, i) => [from + i, to + i])) : [],
     ...chained ? Array.from({ length: chains * 6 }, (_, i) => [chain + i, bars[i % 6]]) : [],
+    ...signed ? Array.from({ length: woods * 8 }, (_, i) => [sign + i, standing[i % 8]]) : [],
     ...spiked ? spikes.flatMap(([first, count, ...walls]) => Array.from({ length: count }, (_, i) => [first + i, walls[i % 2]])) : []
   ]
 }
@@ -94,7 +96,7 @@ function * counted (block, protocol) {
     if (protocol < 393 && DERIVED({ block, props })) continue
     // From 1.9 to 1.12.2 the game sees for itself that a gate is between walls, and lowers it. 1.8 lowers none.
     if (protocol >= 107 && protocol < 393 && props.in_wall === 'true') continue
-    // On no side at all it can't stay, and is gone at the next change beside it (`canSurvive` of `VineBlock` and `MultifaceBlock`, 26.4.1 jar).
+    // On no side at all it can't stay (`canSurvive` of `VineBlock` and `MultifaceBlock`, 26.4.1 jar). Only a plugin that sets it as it comes leaves one, until something beside it changes.
     if (HANGS.test(block.name) && !Object.values(props).includes('true')) continue
     // A wire that something ties to one side runs on to the other, so no game leaves one with a single side (`RedstoneWireBlock.getConnectionState` and `updateShape`, 26.4.1 jar).
     if (block.name === 'redstone_wire' && FLAT_SIDES.filter(side => props[side] !== 'none').length === 1) continue

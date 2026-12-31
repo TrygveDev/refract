@@ -7,7 +7,7 @@ import { blocks, statesOf } from './data.js'
 import { apart, atRest, missed } from './facts.js'
 import { apartBy, meanOf } from './far.js'
 import { resolve } from './files.js'
-import { opened, posts } from './match.js'
+import { OWN, opened, posts } from './match.js'
 import { FLAT, partsOfLine, PARTS } from './old.js'
 import { partsOf } from './states.js'
 import { looked } from './wanted.js'
@@ -25,7 +25,7 @@ const EMPTY = [
   { of: 'SlabBlock', type: 'top', bits: 'block/moss_block' }
 ]
 
-// A vine that hangs on nothing is in no world, as the server takes such a one away. It is all there is to climb that can be empty. Up to 1.12.2 what goes as it hangs under a whole block, and
+// A vine that hangs on nothing only stays where a plugin puts one. It is all there is to climb that can be empty. Up to 1.12.2 what goes as it hangs under a whole block, and
 // is drawn as another line there. Later games can't aim at it. Until a game has the vines of the Nether, those are one that hangs on all four sides, so there the one that has a ceiling too is lent. A real one of
 // those goes without the ceiling, except up close from 1.13 on, where it keeps its state and gets a coat of its own.
 const SIDES = ['north', 'east', 'south', 'west']
@@ -33,7 +33,12 @@ function lentVine (states, newest, protocol) {
   const vine = (sides, up) => states.find(s => s && s.block === 'vine' && [...SIDES, 'up'].every(side => s.props[side] === String(side === 'up' ? up : sides)))
   const lent = (carrier, more, restore = false) => [{ carrier: { ...carrier, as: newest(carrier.id), ...more }, bits: 'block/weeping_vines_plant', restore }]
   const loose = vine(false, false)
-  if (loose?.line) return lent(loose, { by: 'vine', ids: [loose.id], twins: new Map() })
+  if (loose?.line) {
+    // A plugin can set the bare vine. 26.4 draws the four sides and the top. Farther off the four sides
+    // keep the same outline. A single side would only take a click at that edge.
+    const sides = vine(true, false)
+    return lent(loose, { by: 'vine', ids: [loose.id], twins: new Map(), farAs: newest(sides.id) }, true)
+  }
   const [full, open] = states.some(s => s?.block === 'weeping_vines') ? [] : [vine(true, true), vine(true, false)]
   if (!full || !open || full.line !== undefined) return []
   const restore = protocol >= FLAT
@@ -60,6 +65,36 @@ function struckRod (states, newest) {
   return [false, true].flatMap(wet => {
     const [struck, idle] = [rod('true', wet), rod('false', wet)]
     return struck ? [{ carrier: { ...struck, to: idle.id, as: newest(struck.id), by: 'struck rod' }, bits: ICE }] : []
+  })
+}
+
+/**
+ * An open trapdoor of iron for each way a shelf can face, dry and in water. It has the form of the open one of wood that lies under a shelf, and the game leaves a click on it alone
+ * (`TrapDoorBlock.useWithoutItem`, read from 1.14.4 to 1.21.8). A shelf takes one at its front only, so the engine puts this one there while the player looks at another side
+ * (engine/steps/s777_778/aside.calx). An open one is the same whether it hangs from above or from below, so a real one from above goes as one from below.
+ */
+function lentIron (states, newest, protocol) {
+  if (protocol < OWN || states.some(s => s?.facts.class === 'ShelfBlock')) return []
+  const open = half => states.filter(s => s?.block === 'iron_trapdoor' && s.props.open === 'true' && s.props.powered === 'false' && s.props.half === half)
+  const below = open('bottom')
+  return open('top').flatMap(s => {
+    const twin = below.find(b => b.props.facing === s.props.facing && b.wet === s.wet && b.is.key === s.is.key)
+    return twin ? [{ carrier: { ...s, to: twin.id, as: newest(s.id), by: 'iron' }, bits: 'block/oak_planks', of: /^$/, same: true, aside: true }] : []
+  })
+}
+
+/**
+ * Two plants of chorus for the middle and the thin piece of an icicle, on 1.17 to 1.21.8: one with an arm up and no other, which is as wide as the middle piece and has a gap of three pixels below it, and one with no arm at all,
+ * which is a pixel wider than the thin piece on each side. The game itself makes neither, nor do `/setblock` and `/fill`, as a plant stays only on another or on end stone and has an arm to that (`ChorusPlantBlock.canSurvive`
+ * and `updateShape`, 26.4.1 jar). But a plugin that sets the block as it comes leaves one with no arm, and one with an arm up at the foot of a column (*seen*, run 53020371788). So near the player a real one keeps its value and has
+ * a coat of its own, and farther off it goes as one that has a stalk below. Where the piece beside it breaks it takes the arm in. The tip stays on its rod: no click would go past the plant, but a player would bump into two
+ * pixels more on each side.
+ */
+function lentStumps (states, newest) {
+  const plant = (...sides) => states.find(s => s?.block === 'chorus_plant' && [...SIDES, 'up', 'down'].every(side => s.props[side] === String(sides.includes(side))))
+  return [['middle', ['up']], ['frustum', []]].flatMap(([piece, sides]) => {
+    const [stump, stalk] = [plant(...sides), plant(...sides, 'down')]
+    return stump && stalk ? [{ carrier: { ...stump, to: stalk.id, as: newest(stump.id), by: 'stump', turns: true }, bits: ICE, of: /^icicle$/, piece, restore: true }] : []
   })
 }
 
@@ -239,7 +274,10 @@ export function setAside (spare, states = [], newest = () => undefined, protocol
       empty.push({ carrier: { ...full, ...back, as: newest(full.id), by: 'snow', turns: true }, of: /^mud$/ })
     }
   }
-  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest, protocol), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }
+  const iron = lentIron(states, newest, protocol)
+  // One with a signal is spare too, and what a real one of those goes as is lent now.
+  for (const { carrier } of iron) for (const c of spare) if (c.to === carrier.id) c.to = carrier.to
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...iron, ...lentVine(states, newest, protocol), ...lentStalks(states, newest), ...struckRod(states, newest), ...protocol >= 755 ? lentStumps(states, newest) : [], ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }
 }
 
 // A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into
@@ -272,6 +310,8 @@ export const SHOWS = 0.03
 
 /** From 1.15 on the game lays the cracks on a side by where that is. Before, it goes by the dots the side has of its picture, and these have a single one, with nothing in it. */
 const DECALS = 573
+
+const boxesOf = is => is.outline.map(box => JSON.stringify({ from: box.slice(0, 3), to: box.slice(3) }))
 
 /** How much of the ground may show beside a coat, of 256 dots, over a state that has a floor drawn. */
 const STRIP = 48
@@ -357,7 +397,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
     if (!those) return null
     const [carrier, shut] = ['true', 'false'].map(open => those.find(({ props }) => props.open === open && props.facing === now.props.facing && props.waterlogged === now.props.waterlogged))
     if (protocol < DECALS) return { as: reach.get(carrier.id), carrier, shut, bits, own }
-    const cracks = real.outline.map(box => JSON.stringify({ from: box.slice(0, 3), to: box.slice(3) }))
+    const cracks = boxesOf(real)
     const key = [bits, ...cracks].join()
     if (!boxed.has(key)) boxed.set(key, cracks)
     return { as: reach.get(carrier.id), carrier, shut, bits, own, cracks: boxed.get(key) }
@@ -397,11 +437,11 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   return (block, look, coat, open = false, twin = null) => {
     const real = look.is
     // The slab fits the crown. The sides of a full block catch even a click past the stem.
-    if (protocol >= FLAT && protocol < 477 && (block.name === 'azalea' || block.name === 'flowering_azalea')) {
+    if (protocol >= PARTS && protocol < 477 && (block.name === 'azalea' || block.name === 'flowering_azalea')) {
       const top = empty.find(({ carrier: c }) => c.block === 'petrified_oak_slab' && !c.wet && c.props.type === 'top')
       if (top) return { ...top, as: reach.get(top.carrier.id), meant: true }
     }
-    const meant = empty.find(one => one.of?.test(block.name) && (one.skull ? onSkull(one, block, look) : one.ways || one.wets || !!one.carrier.wet === !!look.wet) && (!one.axis || look.props.axis === one.axis) && (!one.face || look.props.face === one.face) && (!one.ways || one.ways.includes(look.props.facing)))
+    const meant = empty.find(one => one.of?.test(block.name) && (one.skull ? onSkull(one, block, look) : one.ways || one.wets || !!one.carrier.wet === !!look.wet) && (!one.axis || look.props.axis === one.axis) && (!one.face || look.props.face === one.face) && (!one.piece || look.props.thickness === one.piece) && (!one.ways || one.ways.includes(look.props.facing)))
     if (meant) return { as: meant.carrier.as, carrier: meant.carrier, bits: meant.bits, own: !meant.its || meant.its.test(block.name), meant: true, ...meant.skull && { skull: true } }
     const skull = SKULLS.some(one => onSkull(one, block, look)) && skullOf(states, '0')
     if (skull) return { as: reach.get(skull.id), skull: true }
@@ -462,7 +502,16 @@ export function undrawn ({ left, empty }) {
   return wire && block ? [{ block, looks: block.looks.map(look => ({ look: { ...look, parts: [], bits: wire.bits }, carrier: wire.carrier, how: 'whole' })) }] : []
 }
 
-/** The empty states that lie under `coats`, and those a click makes of them, as blocks.js has what it shows: each with a look that has no parts. */
+/** What of `empty` lies under a shelf of `coats` while the player looks at another side than its front, by the look it is there for: the same for all shelves that face one way. */
+export function asides (coats, empty, protocol) {
+  const { looks = [] } = coats.find(({ block }) => block.facts.class === 'ShelfBlock')?.block ?? {}
+  return new Map(empty.filter(e => e.aside).flatMap(({ carrier, bits }) => {
+    const look = looks.find(l => l.props.facing === carrier.props.facing && l.wet === carrier.wet)
+    return look ? [[look, { as: carrier.as, carrier, bits, ...protocol >= DECALS && { cracks: boxesOf(look.is) } }]] : []
+  }))
+}
+
+/** The empty states that lie under `coats` and those a click makes of them, as blocks.js has what it shows: each with a look that has no parts. */
 export function emptied (coats) {
   const used = new Map(coats.flatMap(c => [...c.unders.values()]).filter(u => u.carrier).map(u => [u.carrier, u]))
   return [...used.values()].flatMap(({ carrier, shut, bits, floor, cracks }) => [carrier, shut].filter(Boolean).map(one => unseen(one, bits, { floor, cracks })))

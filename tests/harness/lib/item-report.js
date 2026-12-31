@@ -154,7 +154,7 @@ function onAMount (reports) {
     '## Used like the original on a mount', '',
     'From 1.9 to 1.21.10, every version slows you to a fifth of your walking speed while you hold something up. That is why a spear is a sword in your hand on foot.',
     'On a mount you are not slowed. With the pack your game holds these up there for as long as you hold the button.',
-    'From 1.9 to 1.13.2 it does too, but the spear has no durability bar while it is up, so it isn\'t counted there.', '',
+    'On 1.9 to 1.13.2 the bar stays when you raise a spear. It can be one pixel off.', '',
     ...tableOf(['Items', 'Versions'], found.map(r => [grouped(r.items), r.span]))
   ]
 }

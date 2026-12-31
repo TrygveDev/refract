@@ -26,13 +26,15 @@ module steps.s777_778.laid
 import gen.solid.{ICY, SOLID}
 import in_the_way.{Aim}
 import picks.{along}
+import steps.s777_778.aside.{Aside, Turn, facing_of, iron_under, is_iron}
 import steps.s777_778.hanging.{FIRST, hangs as is_sign}
 import steps.s777_778.plates.{STANDS_IN, Waiting}
 import std.math.{PI, cos, sin}
 import std.random.{Random}
-import steps.s777_778.smoke.{Crackle, Puff, Smoke}
+import steps.s777_778.smoke.{ALIGHT, Crackle, Puff, Smoke}
 import steps.s777_778.marks.{Marks, WITHIN}
-import textures.looks.{COAT_IDS, Coats, How, Model, Under, looks_for}
+import textures.looks.{COAT_IDS, Coats, How, Looks, Model, Under, looks_for}
+import water_plants.{CREATIVE_REACH, REACH, meets}
 import wire.{Position}
 
 /// Where the middle of the player's feet is.
@@ -61,10 +63,14 @@ const CLOSE: i32 = 16
 /// What has a look of its own without a coat, and one on an armor stand only so that it is aimed at and bumped into as it should be (`Kind.last`), has that up to here, a little farther than a player reaches. It comes after all others, however near it is.
 const REACHED: i32 = 8
 
-/// How many of those there are at most (`Kind.last`). A floor can be all pale moss, and each stand takes 1.19.3 longest to draw, 0.09 ms (docs/dev/LEGACY_TEXTURES.md, "Displays over a stand-in"): so
-/// they never take more than 2 ms of a picture. Of more than that those have one that are nearest to where the player looks, up to `ARM` away: the 24 nearest to the player would end 2.7 blocks away on a floor.
-const AT_HAND: usize = 24
+/// How many of those there are at most (`Kind.last`). A floor can be all moss, and what stands on it costs a game a picture's time by how much of the screen it fills, which is mostly the nearest few: 0.6 to 2.5 ms with 48, and nearly
+/// the same with 32 or 64 (docs/dev/LEGACY_TEXTURES.md, "Displays over a stand-in"). That is more than grows within reach in a lush cave. Of more than that those have one that are nearest to where the player looks, up to `ARM` away.
+const AT_HAND: usize = 48
 const ARM: f64 = 5.0
+
+/// How much nearer to there than it is one counts that has a stand already, in blocks, so that none comes and goes where they end. Those within `AIMED` of there come before all others: it is one of them that is clicked.
+const KEEPS: f64 = 1.5
+const AIMED: f64 = 1.0
 
 /// How far ahead of the eyes a place is looked at that has the choice made anew when it has gone `AGAIN` (`Laid.due`).
 const AHEAD: f64 = 4.0
@@ -76,9 +82,10 @@ const STAYS: i64 = 5
 /// How far the player goes until the nearest are looked for anew.
 const AGAIN: f64 = 1.0
 
-/// How high above their feet a player's eyes are, and of one who sneaks on 1.8.
+/// How high above their feet a player's eyes are, and of one who sneaks up to 1.13.2 and from 1.14 on.
 const EYES: f64 = 1.62
 const LOW_EYES: f64 = 1.54
+const LOWER_EYES: f64 = 1.27
 
 /// How far a coat is moved toward the player along each axis, in blocks, up to so many blocks from their eyes. A game's depth has 24 bits and
 /// starts 0.05 blocks from the eye, so at `d` blocks it tells apart what is `d * d / 840000` from each other. With what a coat is larger by itself
@@ -393,13 +400,18 @@ pub struct Laid {
     pub unders: List<i32> = []
     /// The places of `LOOSE` and of `SAPLING` in there, from 1 on, or 0.
     loose: (i32, i32) = (0, 0)
+    /// Whether the iron trapdoors that a shelf needs are among them, and which shelf the player looks at the side of (`aside`).
+    pub has_iron: bool = false
+    pub aside: Aside = Aside {}
     chunks: Map<i64, List<Coated>>
     shown: Map<i64, Shown>
+    /// Where the player looks, and whether they sneak.
+    look_along: (f32, f32)? = none
+    sneaks: bool = false
     /// Where the player is, and where they were when the nearest were looked for. None if what is near changed since.
     at: Place?
     looked: Place?
-    /// Along which yaw and pitch they look, as far as the client has said, and what was `AHEAD` of them when the nearest were looked for, if there were more than `AT_HAND`.
-    facing: (f32, f32) = (0.0f32, 0.0f32)
+    /// What was `AHEAD` of them when the nearest were looked for, if there were more than `AT_HAND`.
     tip: Place? = none
     /// What the client was shown in the world before.
     left: List<Shown>
@@ -601,7 +613,7 @@ impl Around {
                     // One in the ground has none wherever the player goes.
                     if shut != 0 and takes(self.kinds[kind].sides, 63 & ~shut) == 0 { continue }
                     let at = Position { x: x + i32.wrap(bx), y: y + i32.wrap(by), z: z + i32.wrap(bz) }
-                    let on = plates and shown.contains(key_of(at))
+                    let on = (plates or (self.kinds[kind].last and away <= REACHED * REACHED)) and shown.contains(key_of(at))
                     self.blocks.push(Near { away: away, at: at, kind: kind, shut: shut, on: on })
                     if enough or (not first and all <= most) or away > far * far or (away > CLOSE * CLOSE and not on and self.kinds[kind].under.close) or (far <= FARTHER and self.kinds[kind].last) or (away > WITHIN * WITHIN and self.kinds[kind].mark) or (plates and not on and away > NEW * NEW) { continue }
                     let count = takes(self.kinds[kind].sides, (side_x[bx] | side_y[by] | side_z[bz]) & ~shut)
@@ -657,7 +669,7 @@ impl Around {
         self.crowded = at_hand > AT_HAND
         if self.crowded {
             var there = List<(f64, usize)>()
-            for (i, near) in self.blocks.enumerate() { if near.counts >= 0 and self.kinds[near.kind].last { there.push((beside_line(near.at, eye, ahead), i)) } }
+            for (i, near) in self.blocks.enumerate() { if near.counts >= 0 and self.kinds[near.kind].last { there.push((turn_of(beside_line(near.at, eye, ahead).sqrt(), near.on), i)) } }
             there.sort_by(|a, b| if a.0 != b.0 { a.0.total_cmp(b.0) } else { a.1.cmp(b.1) })
             var sum = 0usize
             for (_, i) in there {
@@ -710,6 +722,9 @@ fn beside_line(at: Position, eye: Place, ahead: Place) -> f64 {
     let (dx, dy, dz) = (x - far * ahead.0, y - far * ahead.1, z - far * ahead.2)
     return dx * dx + dy * dy + dz * dz
 }
+
+// What one that far from there counts as, if it has a stand and if it doesn't.
+fn turn_of(far: f64, has: bool) -> f64 { return if has { (far - KEEPS).max(far.min(AIMED)) } else { far } }
 
 // The place of block state `state` in `unders`, from 1 on, or 0.
 fn place_among(unders: List<i32>, state: i32) -> i32 { return if let i = unders.position(|u| u == state) { i32.wrap(i) + 1 } else { 0 } }
@@ -872,9 +887,11 @@ impl Laid {
         self.plates = how == How.Swap
         self.most = if self.plates { most / 4 } else if self.stands { most / 2 } else { most }
         self.coats = coats.copy()
+        if self.plates { self.coats.bare = ALIGHT.to_list() }
         self.how = how
         self.unders = unders
         self.loose = (place_among(coats.unders, LOOSE), place_among(coats.unders, SAPLING))
+        self.has_iron = coats.unders.any(|u| is_iron(u))
     }
 
     /// What the client has for block state `state` at `at` if that isn't the usual stand-in, as 26.3 calls it. Ask after `look`.
@@ -921,13 +938,47 @@ impl Laid {
         if self.plates and not self.clicked { self.missed = some(Aim { slot: 0, feet: at, yaw, pitch, places: [] }) }
     }
 
+    // Along which yaw and pitch they look, as far as the client has said.
+    fn facing(self) -> (f32, f32) { return self.look_along ?? (0.0f32, 0.0f32) }
+
+    /// Whether anything hangs on where they look.
+    pub fn follows(self) -> bool { return self.stands or self.has_iron }
+
     /// They look along `yaw` and `pitch` now.
     pub fn turned(mut self, yaw: f32, pitch: f32) {
-        self.facing = (yaw, pitch)
+        self.aside.turned(yaw, pitch)
+        self.look_along = some((yaw, pitch))
         if let aim = mut self.missed {
             aim.yaw = yaw
             aim.pitch = pitch
         }
+    }
+
+    /// They sneak from now on, or no longer.
+    pub fn sneaking(mut self, does: bool) {
+        if self.sneaks != does { self.aside.stale = true }
+        self.sneaks = does
+    }
+
+    /// The first plant under water in the player's line of sight that they are shown and can reach, before the block at `hit`, and its state (26.4). For a client that looks through them (`water_plants`).
+    pub fn plant_ahead(self, hit: Position?) -> (Position, i32)? {
+        if self.shown.is_empty() { return none }
+        let feet = self.at else return none
+        let (yaw, pitch) = self.look_along else return none
+        let eyes = feet.1 + if self.sneaks { LOW_EYES } else { EYES }
+        var reach = if self.marks.creates { CREATIVE_REACH } else { REACH }
+        // The client may have turned a little since it said where it looks, so that the line goes past the block. What is farther off than its middle is out of reach all the same.
+        if let block = hit {
+            let (x, y, z) = (f64(block.x) + 0.5 - feet.0, f64(block.y) + 0.5 - eyes, f64(block.z) + 0.5 - feet.2)
+            reach = reach.min((x * x + y * y + z * z).sqrt())
+        }
+        for p in along(feet.0, eyes, feet.2, f64(yaw), f64(pitch)) {
+            if hit == some(p) { return none }
+            let state = self.worn(p)
+            if state < 0 { continue }
+            if let far = meets(feet.0, eyes, feet.2, f64(yaw), f64(pitch), p, state) { return if far > reach { none } else { some((p, state)) } }
+        }
+        return none
     }
 
     /// A tick of the client is over. Gives the click in it that its own game made nothing of, if a stand can have been in the way.
@@ -939,7 +990,7 @@ impl Laid {
     }
 
     /// Whether the client is shown a coat over the block at `at`. Ask after `look`.
-    pub fn covers(self, at: Position) -> bool { return self.shown.contains(key_of(at)) }
+    pub fn covers(self, at: Position) -> bool { return if let old = self.shown.find(key_of(at)) { not self.plates or self.coats.of(old.state) != none } else { false } }
 
     /// Whether the client has something else than the usual stand-in at `at`.
     pub fn swaps(self, at: Position) -> bool { return if let old = self.shown.find(key_of(at)) { old.under > 0 } else { false } }
@@ -978,6 +1029,52 @@ impl Laid {
             self.falling.push(key_of(at))
         }
         return (under, some(Lift { id: old.first + id_of(old.ids, i), lid: models[i].lid, wait: wait, ticks: ticks, up: up }))
+    }
+
+    // The shelf whose side the player looks at. What stands in front of it is told apart from it only if it is a shelf too.
+    fn beside(self) -> i64? {
+        let at = self.at else return none
+        let eye = (at.0, at.1 + if self.sneaks { LOWER_EYES } else { EYES }, at.2)
+        let (yaw, pitch) = self.aside.way()
+        for p in along(eye.0, eye.1, eye.2, yaw, pitch) {
+            let key = key_of(p)
+            let old = self.shown.find(key) else continue
+            let facing = facing_of(old.state) else continue
+            let front = self.aside.front(eye, p, facing) else continue
+            return if front { none } else { some(key) }
+        }
+        return none
+    }
+
+    /// Tick `now` of the client is over (`ended`), or it was silent until now. Gives what is to be under a shelf from now on, if the player has begun to look at its side, or looks elsewhere.
+    pub fn looks_aside(mut self, now: i64, ended: bool) -> Said? {
+        if not self.has_iron or not self.aside.any { return none }
+        let aimed = if self.aside.stale { self.beside() } else { self.aside.last() }
+        self.aside.stale = false
+        return match self.aside.looks(aimed, now, ended) {
+            some(Turn.Iron(key)) => self.lays(key, true),
+            some(Turn.Rest(key)) => self.lays(key, false),
+            none => none,
+        }
+    }
+
+    /// The player begins to dig the block at `at`. Gives what is to be under it, as `looks_aside`.
+    pub fn digs(mut self, at: Position) -> Said? {
+        if not self.has_iron { return none }
+        let key = key_of(at)
+        return if self.aside.digs_at(key) { self.lays(key, false) } else { none }
+    }
+
+    /// Somebody else is so far with the block at `at` (`Aside.cracks`).
+    pub fn cracks(mut self, who: i32, at: Position, stage: i32, now: i64) { self.aside.cracks(who, key_of(at), if facing_of(self.state_at(at)) == none { -1 } else { stage }, now) }
+
+    // Puts the iron trapdoor under the shelf at `key`, or what is there at rest.
+    fn lays(mut self, key: i64, iron: bool) -> Said? {
+        let old = mut self.shown.find(key) else return none
+        let place = if iron { place_among(self.coats.unders, iron_under(old.state) ?? -1) } else { self.coats.under(old.state).place }
+        if place == old.under or (iron and place == 0) { return none }
+        old.under = place
+        return some(if place > 0 { Said.Under(place_of(key), place) } else { Said.Over(place_of(key), old.state) })
     }
 
     /// Whether a lid is on its way down.
@@ -1135,7 +1232,7 @@ impl Laid {
         let was = self.looked else return true
         if went_on(was, at) { return true }
         let tip = self.tip else return false
-        return went_on(tip, tip_of(at, self.facing))
+        return went_on(tip, tip_of(at, self.facing()))
     }
 
     /// Whether it depends on where the player looks which are shown.
@@ -1260,7 +1357,10 @@ impl Laid {
     }
 
     /// The player is at `to`.
-    pub fn went(mut self, to: Place) { self.at = some(to) }
+    pub fn went(mut self, to: Place) {
+        self.at = some(to)
+        self.aside.stale = true
+    }
 
     /// Where the player is, as far as the client has said.
     pub fn place(self) -> Place? { return self.at }
@@ -1280,7 +1380,7 @@ impl Laid {
         self.signs_left = false
         var signs = 0
         let eye = (at.0, at.1 + EYES, at.2)
-        let ahead = ahead_of(self.facing)
+        let ahead = ahead_of(self.facing())
         for old in self.left { gone(old, mut out) }
         self.left.clear()
         self.turn = i32.wrap(i64(self.turn) + 1)
@@ -1309,12 +1409,12 @@ impl Laid {
             }
             limit = found ?? NOT_NEAR
         }
-        self.tip = if self.around.crowded and not self.around.blocks.is_empty() { some(tip_of(at, self.facing)) } else { none }
+        self.tip = if self.around.crowded and not self.around.blocks.is_empty() { some(tip_of(at, self.facing())) } else { none }
         var left = List<i64>()
         var differs = anew
         for n in 0usize..self.around.blocks.len() {
             let near = self.around.blocks[n]
-            if near.counts < 0 or near.counts > limit or self.around.kinds[near.kind].models.is_empty() {
+            if near.counts < 0 or near.counts > limit or self.around.kinds[near.kind].sides == 0 {
                 if near.on {
                     if not anew { left.push(key_of(near.at)) }
                     self.around.blocks[n].on = false
@@ -1336,6 +1436,7 @@ impl Laid {
                 }
             }
             if under > 0 and under == self.loose.0 and self.loose.1 > 0 and self.below_a_ceiling(near, state) { under = self.loose.1 }
+            if self.aside.has(key) { if let iron = iron_under(state) { under = place_among(self.coats.unders, iron) } }
             let leans = self.around.kinds[near.kind].under.leans
             var way = if self.plates { (0, 0, 0, ring_of(near.away)) } else if self.around.kinds[near.kind].stays() { (0, 0, 0, 0) } else { moved(near.at, near.away, eye) }
             var (first, ids, was, moved_before, had) = (0, IN_ORDER, 0, way, 0)
@@ -1429,6 +1530,10 @@ impl Laid {
             // Those that are left count as shown or not by `shown` alone.
             self.around.ready = false
         }
+        if self.has_iron {
+            self.aside.stale = true
+            if anew { self.aside.any = self.around.kinds.any(|k| facing_of(k.state) != none) }
+        }
         if self.smoke.is_wanted() and (differs or not left.is_empty()) {
             self.smoke.clear()
             for (key, now) in self.shown { self.smoke.sees(place_of(key), now.state) }
@@ -1472,6 +1577,7 @@ impl Laid {
         self.smoke.clear()
         self.waiting.clear()
         self.marks.leave()
+        self.aside.leave()
         self.chunks.clear()
         self.bare.clear()
         self.fallen.clear()
@@ -1500,6 +1606,7 @@ impl Laid {
         self.coats = Coats.none_at_all()
         self.around = Around {}
         self.unders.clear()
+        self.has_iron = false
         return out
     }
 }
@@ -1584,7 +1691,7 @@ fn a_block_gets_its_coat_and_loses_it_when_it_goes() {
 fn a_campfire_that_is_drawn_smokes() {
     // What burns, and that it is out. Only a game without campfires is told.
     let (lit, out) = (25066, 25070)
-    for (client, smokes) in [(107, true), (340, true), (404, true), (498, false)] {
+    for (client, smokes) in [(47, true), (107, true), (340, true), (404, true), (498, false)] {
         let looks = looks_for(client)
         var laid = Laid.new()
         laid.serve(client)
@@ -1592,7 +1699,9 @@ fn a_campfire_that_is_drawn_smokes() {
         laid.went((0.5, 64.0, 0.5))
         let at = Position { x: 3, y: 64, z: 0 }
         laid.set(at, lit)
-        _ = laid.look()
+        // 1.8 has nothing over it.
+        let drawn = client > 47 and smokes
+        assert(laid.look().is_empty() != drawn and laid.covers(at) == drawn, "{client}")
         assert(laid.puffs(100).is_empty() != smokes, "{client}")
         laid.set(at, out)
         _ = laid.look()
@@ -2007,7 +2116,7 @@ fn what_has_a_look_without_a_stand_gets_one_last_and_within_reach() {
         for x in -16..16 { for y in 60..78 { laid.set(Position { x: x, y: y, z: 14 }, 1) } }
         _ = laid.look()
         assert(laid.shown.len() == 2usize, "{client}: {laid.shown.len()}")
-        // Of a whole floor only the nearest to where the player looks have one, wherever they go, and all others have theirs beside those.
+        // Of a whole floor only the nearest to where the player looks have one, wherever they go, and all others have theirs beside those. One that has it is never more than `KEEPS` farther off than one that doesn't.
         for x in -10..11 { for z in -10..11 { laid.set(Position { x: x, y: 64, z: z }, flower) } }
         for x in -2..3 { laid.set(Position { x: x, y: 66, z: 12 }, stair) }
         for step in 0..5 {
@@ -2017,18 +2126,31 @@ fn what_has_a_look_without_a_stand_gets_one_last_and_within_reach() {
                 laid.turned(yaw, pitch)
                 assert(laid.due() and laid.is_crowded() == (step > 0 or yaw != 0.0f32 or pitch != 90.0f32), "{client} at {step}")
                 _ = laid.look()
-                var (near, far, ahead) = (0, 0, 0)
-                for (key, _) in laid.shown {
-                    let at = place_of(key)
-                    if at.y == 66 { far += 1 } else {
+                var (near, far, ahead, farthest, nearest) = (0, 0, 0, 0.0, 99.0)
+                for x in -10..11 {
+                    for z in -10..11 {
+                        let at = Position { x: x, y: 64, z: z }
+                        let off = beside_line(at, (0.5 + f64(step), 64.0 + EYES, 0.5), ahead_of((yaw, pitch))).sqrt()
+                        if not laid.shown.contains(key_of(at)) {
+                            nearest = nearest.min(off)
+                            continue
+                        }
                         near += 1
-                        if at.z > 1 { ahead += 1 }
-                        let (dx, dz) = (at.x - step, at.z)
-                        assert(dx * dx + dz * dz <= if pitch == 20.0f32 { 40 } else { 13 }, "{client}: {at.x} {at.z} at {step} for {yaw} {pitch}")
+                        if z > 3 { ahead += 1 }
+                        farthest = farthest.max(off)
                     }
                 }
-                assert(near == 24 and far == 5 and (ahead >= 12) == (pitch == 20.0f32), "{client} at {step} for {yaw} {pitch}: {near} and {far}, {ahead} ahead")
+                for (key, _) in laid.shown { if place_of(key).y == 66 { far += 1 } }
+                assert(nearest > AIMED and farthest <= nearest + KEEPS, "{client} at {step} for {yaw} {pitch}: {farthest} and {nearest}")
+                assert(near == 48 and far == 5 and (ahead >= 9) == (pitch == 20.0f32), "{client} at {step} for {yaw} {pitch}: {near} and {far}, {ahead} ahead")
             }
+        }
+        // Who sways a little has the same ones all the time.
+        for n in 0..60 {
+            laid.went((0.5 + f64(n % 2) * 0.4, 64.0, 0.5 - f64(n % 3) * 0.2))
+            laid.turned(f32.nearest(f64(n % 4) * 4.0), f32.nearest(40.0 + f64(n % 5) * 2.0))
+            let said = if laid.due() { told(laid.look()) } else { (0usize, 0usize, 0usize) }
+            assert(n == 0 or said == (0usize, 0usize, 0usize), "{client}, {n}: {said}")
         }
         // The one the player points at is always among them, though they aren't looked for anew at each step and turn.
         laid.went((0.5, 64.0, 0.5))
@@ -2324,6 +2446,124 @@ fn the_lid_of_a_chest_goes_up_and_down_over_what_isnt_drawn() {
     assert(laid.lifts(at, true, 200).1!.lid == 4)
 }
 
+// What a client has with the iron trapdoors a shelf needs, whether its pack has them or not.
+fn with_iron(client: i32) -> Looks {
+    var looks = looks_for(client)
+    for state in FIRST_SHELF..FIRST_SHELF + 64 {
+        let iron = iron_under(state)!
+        if not looks.coats.unders.contains(iron) { looks.coats.unders.push(iron) }
+    }
+    return looks
+}
+
+// The first state of the first shelf: it faces north, and is in water.
+const FIRST_SHELF: i32 = 4092
+
+@test
+fn a_shelf_looked_at_from_its_side_has_what_takes_no_click_under_it() {
+    let looks = with_iron(772)
+    var laid = Laid.new()
+    laid.serve(772)
+    laid.dress(looks.coats, looks.how, MOST, unders: looks.coats.unders.copy())
+    let at = Position { x: 0, y: 65, z: 3 }
+    let (north, south) = (FIRST_SHELF + 1, FIRST_SHELF + 17)
+    let wood = laid.coats.under(north).place
+    let iron = place_among(laid.unders, iron_under(north)!)
+    // It faces the player, who stands before it.
+    laid.went((0.5, 64.0, 0.5))
+    laid.turned(0.0, 0.0)
+    laid.set(at, north)
+    assert(wood > 0 and iron > 0 and wood != iron and laid.look().contains(Said.Under(at, wood)))
+    for now in 0i64..4i64 { assert(laid.looks_aside(now, true) == none) }
+    // Now they see its back. Nothing is told before they have looked at it for a tick, and then once.
+    laid.set(at, south)
+    let back = laid.coats.under(south).place
+    let bare = place_among(laid.unders, iron_under(south)!)
+    _ = laid.look()
+    assert(laid.under(at, south) == some(laid.unders[usize.wrap(back - 1)]))
+    assert(laid.looks_aside(10, true) == none and laid.aside.waits() and laid.looks_aside(11, true) == some(Said.Under(at, bare)) and laid.looks_aside(12, true) == none)
+    assert(laid.under(at, south) == some(laid.unders[usize.wrap(bare - 1)]))
+    // A chunk that comes again has the usual one, and what the server says of the block has the one of iron. It goes on as another shelf.
+    laid.unload(0, 0)
+    laid.set(at, south)
+    assert(laid.look() == [Said.Under(at, bare)])
+    laid.set(at, south + 64)
+    _ = laid.look()
+    assert(laid.under(at, south + 64) == some(laid.unders[usize.wrap(bare - 1)]))
+    laid.set(at, south)
+    _ = laid.look()
+    // They begin to dig it, and turn away.
+    assert(laid.digs(at) == some(Said.Under(at, back)) and laid.digs(at) == none and laid.looks_aside(20, true) == none and laid.looks_aside(21, true) == none)
+    laid.aside.dug()
+    assert(laid.looks_aside(22, true) == some(Said.Under(at, bare)))
+    laid.turned(90.0, 0.0)
+    assert(laid.looks_aside(23, true) == some(Said.Under(at, back)) and laid.looks_aside(24, true) == none)
+    // Out of reach there is nothing to do, and none that is gone gets anything back.
+    laid.turned(0.0, 0.0)
+    laid.went((0.5, 64.0, -2.5))
+    for now in 30i64..34i64 { assert(laid.looks_aside(now, true) == none) }
+    laid.went((0.5, 64.0, 0.5))
+    assert(laid.looks_aside(40, true) == none and laid.looks_aside(41, true) != none)
+    laid.set(at, 0)
+    _ = laid.look()
+    assert(laid.looks_aside(42, true) == none and not laid.aside.has(key_of(at)))
+}
+
+@test
+fn who_sneaks_looks_at_a_shelf_from_lower_down() {
+    let looks = with_iron(772)
+    var laid = Laid.new()
+    laid.serve(772)
+    laid.dress(looks.coats, looks.how, MOST, unders: looks.coats.unders.copy())
+    let at = Position { x: 0, y: 64, z: 3 }
+    let (wood, iron) = (laid.coats.under(FIRST_SHELF + 1).place, place_among(laid.unders, iron_under(FIRST_SHELF + 1)!))
+    laid.went((0.5, 64.0, 0.5))
+    laid.set(at, FIRST_SHELF + 1)
+    _ = laid.look()
+    // Just over the edge of its front, so that they see its top, and its front from where the eyes are then.
+    laid.turned(0.0, 10.335)
+    assert(laid.looks_aside(0, true) == none and laid.looks_aside(1, true) == some(Said.Under(at, iron)))
+    laid.sneaking(true)
+    assert(laid.looks_aside(2, true) == some(Said.Under(at, wood)) and laid.looks_aside(3, true) == none)
+    laid.sneaking(false)
+    assert(laid.looks_aside(4, true) == none and laid.looks_aside(5, true) == some(Said.Under(at, iron)))
+}
+
+@test
+fn with_one_shelf_before_another_the_nearer_counts() {
+    let looks = with_iron(772)
+    var laid = Laid.new()
+    laid.serve(772)
+    laid.dress(looks.coats, looks.how, MOST, unders: looks.coats.unders.copy())
+    laid.went((0.5, 64.0, 0.5))
+    laid.turned(0.0, 0.0)
+    laid.set(Position { x: 0, y: 65, z: 2 }, FIRST_SHELF + 1)
+    laid.set(Position { x: 0, y: 65, z: 3 }, FIRST_SHELF + 17)
+    _ = laid.look()
+    for now in 0i64..4i64 { assert(laid.looks_aside(now, true) == none) }
+    laid.set(Position { x: 0, y: 65, z: 2 }, 0)
+    _ = laid.look()
+    assert(laid.looks_aside(5, true) == none and laid.looks_aside(6, true) != none)
+}
+
+@test
+fn a_client_whose_pack_has_no_iron_ones_hears_nothing_of_it() {
+    let looks = with_iron(772)
+    var laid = Laid.new()
+    laid.serve(772)
+    // As with a server's own pack that shows iron trapdoors (`Coats.over`).
+    let iron = looks.coats.unders.filter(|u| is_iron(u))
+    let coats = looks.coats.over(looks.states.filter(|r| not iron.any(|u| u >= r.first and u < r.first + r.count)))
+    laid.dress(coats, looks.how, MOST, unders: coats.unders.copy())
+    assert(not laid.has_iron and laid.coats.under(FIRST_SHELF).place > 0)
+    let at = Position { x: 0, y: 65, z: 3 }
+    laid.went((0.5, 64.0, 0.5))
+    laid.turned(0.0, 0.0)
+    laid.set(at, FIRST_SHELF + 17)
+    _ = laid.look()
+    for now in 0i64..4i64 { assert(laid.looks_aside(now, true) == none) }
+}
+
 @test
 fn a_chest_the_player_stands_on_stays_shut() {
     var laid = dressed((3.9, 64.875, 0.2))
@@ -2589,10 +2829,11 @@ fn blocks_gathered_a_while_ago_are_shown_as_if_looked_for_anew() {
 }
 
 // What can change around a player who doesn't move: everything the engine tells `Laid` of. Of a block entity that is only a sign that is written on and a chest's lid. What lies on a shelf is in `shelved`.
-const CHANGES: [str; 20] = [
+const CHANGES: [str; 21] = [
     "a block is put", "a block goes", "a block changes its state", "a vine gets a ceiling", "a ceiling goes", "a chunk goes", "a chunk comes back", "a chunk comes again",
     "a lid goes up", "it goes down", "a piston pushes", "a piston pulls", "mobs take or give back stands", "somebody becomes a spectator or stops",
     "a sign is written on or done", "a street of signs is put", "the world lies elsewhere", "another world", "another world with nothing in it", "the pack goes and comes",
+    "somebody looks at the side of a shelf or no longer",
 ]
 
 // Has the client see all there is to see, as many times as it takes, and says whether anything was due.
@@ -2613,7 +2854,7 @@ fn sees_all(laid: mut Laid, anew: bool) -> bool {
 @test
 fn whatever_changes_is_shown_as_if_looked_for_anew() {
     for client in [47, 340, 477, 573, 736, 754, 760, 767] {
-        let looks = looks_for(client)
+        let looks = with_iron(client)
         for (most, every) in [(240usize, 12u64), (MOST, 60u64), (MOST, 1500u64)] {
             var laid = Laid.new()
             laid.serve(client)
@@ -2652,16 +2893,17 @@ fn whatever_changes_is_shown_as_if_looked_for_anew() {
             var both = [laid.copy(), laid]
             for one in mut both { _ = sees_all(mut one, false) }
             var (x, z, now) = (0.5, 0.5, 0i64)
-            var (kept_them, came) = (0, [0; 20])
+            var (kept_them, came) = (0, [0; 21])
             var (ghost, ceiling) = (false, Position { x: 0, y: 0, z: 0 })
-            for n in 0..400 {
-                let kind = n % 20
+            for n in 0..420 {
+                let kind = n % 21
+                let odd = n / 21 % 2 == 1
                 now += 5
                 let there = Position { x: i32.saturate(x) + chance(mut seed, 9) - 4, y: 66 + chance(mut seed, 9), z: i32.saturate(z) + chance(mut seed, 9) - 4 }
                 let above = Position { x: there.x, y: there.y + 1, z: there.z }
                 let (cx, cz) = (there.x >> 4, there.z >> 4)
                 let any = states[usize.wrap(chance(mut seed, u64(states.len())))]
-                let (way, much) = (usize.wrap(chance(mut seed, 6)), usize.wrap(if n % 40 < 20 { chance(mut seed, 80) } else { i32.wrap(MOST) }))
+                let (way, much) = (usize.wrap(chance(mut seed, 6)), usize.wrap(if not odd { chance(mut seed, 80) } else { i32.wrap(MOST) }))
                 // The rest of the round is played by somebody who sees the blocks.
                 if kind == 14 and ghost {
                     ghost = false
@@ -2673,7 +2915,7 @@ fn whatever_changes_is_shown_as_if_looked_for_anew() {
                 var one_shown = there
                 var least = i64.MAX
                 for (key, old) in both[0].shown {
-                    let fits = if kind == 8 { lids.contains(old.state) } else if kind == 9 { old.lid != 0 } else if kind == 14 { is_sign(old.state) } else { true }
+                    let fits = if kind == 8 { lids.contains(old.state) } else if kind == 9 { old.lid != 0 } else if kind == 14 { is_sign(old.state) } else if kind == 20 { facing_of(old.state) != none } else { true }
                     if fits and (key ^ i64(n) * 7919) & 0xFFFFFFFF < least {
                         least = (key ^ i64(n) * 7919) & 0xFFFFFFFF
                         one_shown = place_of(key)
@@ -2682,7 +2924,7 @@ fn whatever_changes_is_shown_as_if_looked_for_anew() {
                 let state_there = both[0].state_at(one_shown)
                 var next = 0
                 for one in signs { if one != state_there { next = one } }
-                if kind == 13 { ghost = n % 40 < 20 }
+                if kind == 13 { ghost = not odd }
                 let by = AROUND[way]
                 if kind == 3 { ceiling = above }
                 var said = [0, 0]
@@ -2743,6 +2985,21 @@ fn whatever_changes_is_shown_as_if_looked_for_anew() {
                             one.leave()
                             one.went((x, 70.0, z))
                         },
+                        20 => {
+                            // The one before has what it had again, and every second time this one hasn't anything else.
+                            let away: i64? = none
+                            for aimed in [away, if odd { away } else { some(key_of(one_shown)) }] {
+                                for _ in 0..2 {
+                                    if let turn = one.aside.looks(aimed, now, true) {
+                                        let one_said = match turn {
+                                            Turn.Iron(key) => one.lays(key, true),
+                                            Turn.Rest(key) => one.lays(key, false),
+                                        }
+                                        if one_said != none { said[i] += 1 }
+                                    }
+                                }
+                            }
+                        },
                         _ => {
                             _ = one.undress()
                             one.dress(looks.coats, looks.how, most, ghosts: true, unders: looks.coats.unders.copy())
@@ -2778,6 +3035,12 @@ fn whatever_changes_is_shown_as_if_looked_for_anew() {
             }
             // Only games with displays have a lid that turns, and only those from 1.14 to 1.19.3 have signs that hang shown to them.
             for (kind, times) in came.enumerate() {
+                if kind == 20 {
+                    // At most every second round has one.
+                    let shelves = states.any(|s| facing_of(s) != none)
+                    assert(times >= (if shelves and most == MOST and every == 60 { 6 } else { 0 }), "{client}, {most}: {CHANGES[kind]} only {times} times")
+                    continue
+                }
                 let never = kind == 12 or ((kind == 8 or kind == 9) and lids.is_empty()) or (kind == 15 and signs.is_empty())
                 assert(never or times >= 10, "{client}, {most}: {CHANGES[kind]} only {times} times")
             }

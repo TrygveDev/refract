@@ -15,7 +15,7 @@
     "setblock 2 -59 6 vine[north=true,east=true,south=true,west=true] strict",
     "setblock 2 -60 6 vine[north=true,east=true,south=true,west=true] strict",
     "fill 8 -61 6 10 -61 6 end_stone",
-    "fill 8 -61 10 8 -61 12 end_stone",
+    "fill 14 -61 4 14 -61 6 end_stone",
     "setblock 8 -60 6 chorus_plant[down=true,up=true] strict",
     "setblock 10 -60 6 chorus_plant[down=true,up=true] strict",
     "setblock 8 -59 6 chorus_plant[down=true,east=true] strict",

@@ -1,0 +1,311 @@
+{
+ "commands": [
+  "time set noon",
+  "gamerule advance_time false",
+  "gamerule spawn_mobs false",
+  "gamerule random_tick_speed 0",
+  "kill @e[type=!player]",
+  "gamemode survival {player}",
+  "clear {player}",
+  "fill -2 -61 0 44 -61 14 grass_block",
+  "fill -2 -60 0 44 -56 14 air",
+  "setblock 2 -60 6 sticky_piston[facing=east]",
+  "setblock 3 -60 6 dirt",
+  "fill 2 -59 6 6 -59 6 stripped_poplar_log",
+  "fill 2 -60 5 6 -60 5 stripped_cherry_wood",
+  "setblock 12 -60 6 sticky_piston[facing=east]",
+  "setblock 13 -60 6 dirt",
+  "fill 12 -59 6 16 -59 6 sculk",
+  "fill 12 -60 5 16 -60 5 deepslate_coal_ore",
+  "setblock 22 -60 6 sticky_piston[facing=east]",
+  "setblock 23 -60 6 dirt",
+  "fill 22 -60 7 26 -60 7 pale_moss_carpet",
+  "fill 22 -60 5 26 -60 5 golden_dandelion",
+  "setblock 25 -60 6 pale_moss_carpet[south=none]",
+  "setblock 32 -60 6 pale_moss_carpet",
+  "fill 33 -60 6 33 -59 6 stone",
+  "setblock 36 -60 6 golden_dandelion",
+  "fill 37 -60 6 37 -59 6 stone",
+  "setblock 40 -60 6 moss_carpet",
+  "fill 41 -60 6 41 -59 6 stone",
+  "item replace entity {player} hotbar.0 with dirt 32"
+ ],
+ "steps": [
+  {
+   "stand": [
+    4.5,
+    0,
+    10.5
+   ],
+   "look": [
+    4.5,
+    1,
+    6.5
+   ]
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "logs over a piston"
+  },
+  {
+   "record": "logs over a piston",
+   "marks": "S>C play (block_change|multi_block_change|block_action)"
+  },
+  {
+   "command": "setblock 1 -60 6 redstone_block"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "cut": 1
+  },
+  {
+   "expect": "block 4 -60 6 minecraft:dirt"
+  },
+  {
+   "shot": "logs over a piston that is out"
+  },
+  {
+   "command": "setblock 1 -60 6 air"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": "block 3 -60 6 minecraft:dirt"
+  },
+  {
+   "shot": "logs over a piston that is in again"
+  },
+  {
+   "stand": [
+    14.5,
+    0,
+    10.5
+   ],
+   "look": [
+    14.5,
+    1,
+    6.5
+   ]
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "shot": "sculk over a piston"
+  },
+  {
+   "record": "sculk over a piston",
+   "marks": "S>C play (block_change|multi_block_change|block_action)"
+  },
+  {
+   "command": "setblock 11 -60 6 redstone_block"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "cut": 1
+  },
+  {
+   "expect": "block 14 -60 6 minecraft:dirt"
+  },
+  {
+   "shot": "sculk over a piston that is out"
+  },
+  {
+   "command": "setblock 11 -60 6 air"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": "block 13 -60 6 minecraft:dirt"
+  },
+  {
+   "shot": "sculk over a piston that is in again"
+  },
+  {
+   "stand": [
+    24.5,
+    1,
+    10.5
+   ],
+   "look": [
+    24.5,
+    0,
+    6.5
+   ]
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "shot": "carpets beside a piston"
+  },
+  {
+   "record": "carpets beside a piston",
+   "marks": "S>C play (block_change|multi_block_change|block_action)"
+  },
+  {
+   "command": "setblock 21 -60 6 redstone_block"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "cut": 1
+  },
+  {
+   "expect": "block 24 -60 6 minecraft:dirt"
+  },
+  {
+   "shot": "carpets beside a piston that is out"
+  },
+  {
+   "command": "setblock 21 -60 6 air"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": "block 23 -60 6 minecraft:dirt"
+  },
+  {
+   "shot": "carpets beside a piston that is in again"
+  },
+  {
+   "key": "1"
+  },
+  {
+   "stand": [
+    30.3,
+    0,
+    6.5
+   ],
+   "look": [
+    33,
+    1.5,
+    6.5
+   ]
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "pale moss with nothing above"
+  },
+  {
+   "right": 80
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": "block 32 -59 6 minecraft:dirt"
+  },
+  {
+   "shot": "pale moss with dirt above"
+  },
+  {
+   "left": 1300
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": "block 32 -59 6 minecraft:air"
+  },
+  {
+   "shot": "pale moss and none again"
+  },
+  {
+   "stand": [
+    34.3,
+    0,
+    6.5
+   ],
+   "look": [
+    37,
+    1.5,
+    6.5
+   ]
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "a golden dandelion with nothing above"
+  },
+  {
+   "right": 80
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": "block 36 -59 6 minecraft:dirt"
+  },
+  {
+   "shot": "a golden dandelion with dirt above"
+  },
+  {
+   "left": 1300
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": "block 36 -59 6 minecraft:air"
+  },
+  {
+   "shot": "a golden dandelion and none again"
+  },
+  {
+   "stand": [
+    38.3,
+    0,
+    6.5
+   ],
+   "look": [
+    41,
+    1.5,
+    6.5
+   ]
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "moss with nothing above"
+  },
+  {
+   "right": 80
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": "block 40 -59 6 minecraft:dirt"
+  },
+  {
+   "shot": "moss with dirt above"
+  },
+  {
+   "left": 1300
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": "block 40 -59 6 minecraft:air"
+  },
+  {
+   "shot": "moss and none again"
+  }
+ ]
+}

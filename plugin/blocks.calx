@@ -17,9 +17,6 @@
 ///
 /// Where the upper half of a door can be (`Output.halves`) goes the way of the first ones.
 ///
-/// Which plant under water a click was meant for (`Output.plants`) is found on the player's line of sight too, and the translator makes a dig of the answer
-/// (`water_plants`).
-///
 /// The potent sulfur near a player without geysers (`Output.springs`) is looked at in a module of its own (`springs`).
 ///
 /// What a click was meant for that a stand of ours was in the way of (`Output.aims`) is found on that line too, and the translator makes the click of the answer (`in_the_way`).
@@ -54,7 +51,6 @@ pub const SIGHT: u64 = 9
 pub const LOOKS: u64 = 10
 pub const HALVES: u64 = 11
 pub const TRIED: u64 = 12
-pub const PLANTS: u64 = 16
 pub const AIMS: u64 = 17
 
 /// How far from the player's eyes a block may be, in blocks. The server lets a player dig as far as
@@ -147,22 +143,6 @@ pub fn ask_tried(net: NetCtx, current: Connection, tried: List<Tried>) -> usize 
     return 1
 }
 
-/// Sends clicks that may have been meant for a plant under water to the player's region, to find it. Gives how many messages that took.
-pub fn ask_plants(net: NetCtx, current: Connection, protocol: i32, clicks: List<water_plants.Click>) -> usize {
-    if clicks.is_empty() { return 0 }
-    let ok(player) = net.connection_player(current) else return 0
-    var w = Writer.new()
-    w.u64(player.raw)
-    w.varint(protocol)
-    for click in clicks {
-        w.bool(click.hit != none)
-        w.i64(if let hit = click.hit { hit.pack_xzy() } else { 0 })
-    }
-    // A host that refuses leaves the plant where it is.
-    if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(PLANTS), w.into_bytes(), 0) { return 0 }
-    return 1
-}
-
 /// Sends clicks that a stand of ours was in the way of to the player's region, to find what they were meant for. Gives how many messages that took.
 pub fn ask_aims(net: NetCtx, current: Connection, protocol: i32, aims: List<Aim>) -> usize {
     if aims.is_empty() { return 0 }
@@ -186,14 +166,14 @@ pub fn ask_aims(net: NetCtx, current: Connection, protocol: i32, aims: List<Aim>
 /// A message on `channel` that arrived in a region. The player may have left or moved since, so
 /// what can't be answered is left out: an error here would count as a fault of the plugin. The connection is told when it is through (`asking`).
 pub fn answer(region: RegionCtx, channel: u64) {
-    if channel != BLOCKS and channel != AROUND and channel != DIGS and channel != SIGHT and channel != LOOKS and channel != HALVES and channel != TRIED and channel != PLANTS and channel != AIMS and channel != SPRINGS {
+    if channel != BLOCKS and channel != AROUND and channel != DIGS and channel != SIGHT and channel != LOOKS and channel != HALVES and channel != TRIED and channel != AIMS and channel != SPRINGS {
         return
     }
     let ok(input) = region.invocation_input() else return
     var r = Reader.new(input)
     let ok(raw) = r.u64() else return
     var protocol = 0
-    if channel == AROUND or channel == SIGHT or channel == LOOKS or channel == PLANTS or channel == AIMS {
+    if channel == AROUND or channel == SIGHT or channel == LOOKS or channel == AIMS {
         let ok(named) = r.varint() else return
         protocol = named
     }
@@ -213,10 +193,6 @@ fn tell_what_was_asked(region: RegionCtx, channel: u64, player: Player, connecti
     }
     if channel == LOOKS {
         tell_looks(region, player, connection, protocol, place, mut r)
-        return
-    }
-    if channel == PLANTS {
-        tell_plants(region, player, connection, protocol, place, mut r)
         return
     }
     if channel == SPRINGS {
@@ -295,36 +271,6 @@ fn tell_sight(region: RegionCtx, player: Player, connection: Connection, protoco
         w.varint(i32.wrap(states.len()))
         for state in states { w.varint(state) }
         if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, id, w.into_bytes()) { return }
-    }
-}
-
-// Answers each click in `r` that a plant under water was in the way of with the place of that plant. It is the first thing the player looks at that a 26.4.1 client can
-// hit, so nothing is told that anti-xray hides.
-fn tell_plants(region: RegionCtx, player: Player, connection: Connection, protocol: i32, place: Location, r: mut Reader) {
-    let ok(mode) = region.player_game_mode(player) else return
-    let reach = if mode == GAME_MODE_CREATIVE { water_plants.CREATIVE_REACH } else { water_plants.REACH }
-    if mode != GAME_MODE_CREATIVE and mode != GAME_MODE_SURVIVAL and mode != GAME_MODE_ADVENTURE { return }
-    let id = packet_id("custom_payload") else return
-    let height = place.y + eyes(region, player, protocol)
-    let (yaw, pitch) = (f64(place.yaw), f64(place.pitch))
-    while r.left() > 0 {
-        let ok(hits) = r.bool() else return
-        let ok(packed) = r.i64() else return
-        let hit = Position.unpack_xzy(packed)
-        for p in picks.along(place.x, height, place.z, yaw, pitch) {
-            if hits and p == hit { break }
-            let ok(state) = region.block_get(World { raw: place.world }, BlockPos { x: p.x, y: p.y, z: p.z }) else break
-            if state == AIR { continue }
-            if let far = water_plants.meets(place.x, height, place.z, yaw, pitch, p, i32.wrap(state)) {
-                if far > reach { break }
-                var w = Writer.new()
-                w.string(String(water_plants.CHANNEL), 32767)
-                w.i64(p.pack_xzy())
-                if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, id, w.into_bytes()) { return }
-                break
-            }
-            if picks.fills(i32.wrap(state)) { break }
-        }
     }
 }
 

@@ -862,8 +862,10 @@ function rest (files, part, without, side) {
  *
  * Before 1.14 `wears` is { named, uses, bases }: the client's name for an item of 26.4, how often it can be used, and what dressWorn returned, to which the
  * models of coats are added. There a block's first model is counted within its item, and `worn` has each item's name in the client and its uses.
+ *
+ * `asides` are more states that lie under some, now and then (`asides` in under.js).
  */
-export function dressCoats (files, coats, wears) {
+export function dressCoats (files, coats, wears, asides = []) {
   const clear = block => !wears && block.looks.some(l => l.shape?.veil > 1)
   const on = wears ? WORN_ITEMS.filter(wears.uses) : coats.some(c => clear(c.block)) ? [...ITEMS, CLEAR] : ITEMS
   const bases = new Map(wears?.bases.map(b => [b.name, { ...b, models: [...b.models] }]))
@@ -911,6 +913,8 @@ export function dressCoats (files, coats, wears) {
     for (const [i, base] of on.entries()) if (numbers.has(base)) files.put(...named(files, i, numbers.get(base)))
     numbers.clear()
   }
+  // The engine finds these by what they are.
+  unders.push(...asides)
   return { items: on.map(itemId), unders, patterns: [...known.keys()].map(k => JSON.parse(k)), blocks, models, numbers, bases: [...bases.values()].sort((a, b) => a.id - b.id), worn: wears && on.map(name => [wears.named(name), wears.uses(name)]) }
 }
 
