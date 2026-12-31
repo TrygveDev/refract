@@ -7,6 +7,7 @@
 #   sweeps and items: every packet and every item on every version
 #   harness the Node harness's unit tests (not `npm run selftest`, which starts Calcite)
 #   packs   every resource pack made from nothing, and compared with what the engine has of them
+#   mojang  no commit of a pull request has a file of the game's
 #
 # Nothing here uses a secret or deploys anything.
 name: ci
@@ -354,11 +355,27 @@ jobs:
     if: needs.reach.outputs.packs == 'true'
     uses: ./.github/workflows/packs.yml
 
+  # Every commit, as a file that a later one takes out again can still be read in the branch. The copy has no contents, so it is here in some
+  # seconds, and the script gets those of the new files.
+  mojang:
+    name: Nothing of Mojang's
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: .github/scripts
+      # The pull request merged into main: main is the first parent, and the branch the second.
+      - run: node .github/scripts/not-ours.mjs HEAD^1 HEAD^2
+
   # One answer for all of it, as the jobs above have other names from one change to the next: red when one of them is red or was
   # stopped, green when each passed or wasn't reached. `main` takes nothing without a green `ci`, so a draft's has another name.
   answer:
     name: ${{ github.event.pull_request.draft && 'ci for a draft' || 'ci' }}
-    needs: [reach, check, test, plugin, sweeps, items, harness, packs]
+    needs: [reach, check, test, plugin, sweeps, items, harness, packs, mojang]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
