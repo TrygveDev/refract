@@ -962,6 +962,9 @@ goes as another that does wear out, its *base*, with a number of its own
   in the stretch says which item it is. A tool gets three uses there, because the game itself takes up to two off before the server answers.
   Leather armor gets one. In all 17 clients from 1.9 to 1.13.2 a hit returns before it can wear armor in the player's own game
   (`sa` in 1.9, `vp` in 1.12.2, `afa` in 1.13.2). A cap with 55 uses has room for 13 stretches. In each, copper takes the second number and netherite the third.
+  A carrot on a stick has only 25 uses. Through 1.11 a rider can give a pig a boost and spend seven uses in the game before the server answers.
+  From 1.11.1 on the game leaves that to the server. The pack repeats the pictures every seven uses so a boost leaves each item looking like itself.
+  Of the uses from 1 to 7 the fungus takes 1 and 3, the brush 2 and 5 and the carrot 4, 6 and 7. The carrot stays on the same side of its last boost at 18 uses gone.
 - **It is a real one of that base:** it goes as it is, but for a wear that would show it as another item. That is moved
   by a few uses, for this client only.
 
