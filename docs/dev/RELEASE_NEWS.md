@@ -12,6 +12,8 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.8 to 1.12.2, cod, salmon and tropical fish are silent while they swim, as they are today.** You used to hear a silverfish. On 1.8 a snow golem no longer sounds like steps in the snow while it stands still.
 - **Lava Chicken plays its own song on 1.8 to 1.20.2** with the pack. It used to play disc 13 there. Those players download 1.4 MB more, and each their whole pack once more, as the sounds are in it. On 1.8 to 1.9.2 the song goes on for up to a second after the disc is taken out.
 - **A server's own pack can be 12 MB**, down from 13, for every version through 1.20.2 to hear newer sounds. The log says which don't.
+- **On 1.14 to 1.16.5, only one spyglass and one bucket of powder snow go in a slot, with the pack**, as it should be. They seemed to stack until the server took them apart again.
+- **On 1.14 to 1.15.2, wolf armor shows how worn it is, with the pack.** The bar hides while you ride.
 
 ### Out with 0.5.0, but not in its texts
 
