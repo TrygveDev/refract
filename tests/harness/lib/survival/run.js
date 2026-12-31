@@ -12,8 +12,7 @@ import { MineflayerDriver } from './driver-mineflayer.js'
 import { ModernDriver } from './driver-modern.js'
 import { judge } from './known.js'
 import { slowRelay } from './latency.js'
-import { packsSoon } from '../packs-soon.js'
-import { PACKS_OFF, PACKS_ON, READY, READY_WITHIN, hasPack, takePacks } from './packs.js'
+import { PACKS_OFF, PACKS_ON, hasPack, packsMade, takePacks } from './packs.js'
 import { ServerView } from './server.js'
 import { RULES, notReset, resetWorld } from './world.js'
 
@@ -66,7 +65,7 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
       pluginConfig: pluginConfig({ trace, username: USERNAME }) + (packs ? PACKS_ON : PACKS_OFF) + `${settings}\n`
     })
     if (!backend.proc.lines.some(l => /Loaded plugin refract /.test(l))) throw new Error('Refract failed to load')
-    if (packs && !await packsSoon(backend.command, () => soon(() => backend.proc.lines.some(l => READY.test(l)), READY_WITHIN))) throw new Error('the plugin made no packs')
+    if (packs) await packsMade(backend)
     const server = new ServerView(backend, USERNAME)
     for (const rule of RULES) await server.order(rule)
     const Driver = driverFor(protocol)

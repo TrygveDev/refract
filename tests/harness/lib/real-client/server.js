@@ -6,7 +6,7 @@ import path from 'node:path'
 import { onCleanup, startProcess, waitForLine } from '../proc.js'
 import { assertFree, waitForPort } from '../ports.js'
 import { startCalcite } from '../backend.js'
-import { packsSoon } from '../packs-soon.js'
+import { hurried } from '../survival/packs.js'
 import { offlineUuid } from './mojang.js'
 import { READY } from './packs.js'
 
@@ -62,7 +62,7 @@ export async function calciteServer ({ port, dir, calcite, plugin, beside, dataP
   const backend = await startCalcite({ port, calcite, plugin, pluginConfig: settings, beside, dataPacks, dir, gamemode: 'survival', copyLogTo: logFile, properties, args, forwardingSecret, calciteProperties })
   const server = await translating(backend, { port, dir, feet: -60 })
   // Whoever waits for them says so if they don't come.
-  if (soon) packsSoon(server.command, () => server.waitFor(READY, 60000)).catch(() => {})
+  if (soon) hurried(server.command, () => server.waitFor(READY, 60000)).catch(() => {})
   return server
 }
 
