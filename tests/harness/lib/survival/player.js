@@ -16,6 +16,14 @@ const turn = () => new Promise(resolve => setImmediate(resolve))
 // What a bot sends by its own clock, each tick.
 const BY_THE_CLOCK = new Set(['flying', 'position', 'position_look', 'look', 'tick_end'])
 
+/** The machine of the player stands still for `ms`, in the middle of a click. So the game sends nothing by its clock meanwhile. */
+export async function standStill (client, ms) {
+  const wire = client.bot?._client ?? client.client
+  const { write } = wire
+  wire.write = function (packet, ...rest) { if (!BY_THE_CLOCK.has(packet)) return write.call(this, packet, ...rest) }
+  try { await new Promise(resolve => setTimeout(resolve, ms)) } finally { wire.write = write }
+}
+
 /**
  * The click of a game that thinks nothing took its `first` half, and goes on with the `second` in the same tick. It doesn't swing, as it does after
  * a click it took itself, and both halves leave in one go. On a full machine a bot can stand still between two packets, and then the server takes
