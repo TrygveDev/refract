@@ -2,14 +2,14 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 // What calx-ci.sh makes of the answers a stand-in for calx gives, one for each time the file is started.
 const play = (...answers) => run(['test'], undefined, answers)
 
-function run(mode, only, answers) {
+function run(mode, only, answers, more = []) {
   const root = mkdtempSync(join(tmpdir(), 'calx-ci-'))
   const write = (name, text) => { writeFileSync(join(root, name), text); chmodSync(join(root, name), 0o755) }
   try {
@@ -18,6 +18,10 @@ function run(mode, only, answers) {
     write('plugin/get-sdk.sh', 'exit 0\n')
     write('engine/a.calx', '@test\nfn a() {\n}\n')
     write('engine/b.calx', 'fn b() {\n}\n')
+    for (const file of more) {
+      mkdirSync(dirname(join(root, file)), { recursive: true })
+      write(file, '@test\nfn a() {\n}\n')
+    }
     write('there', '')
     answers.forEach((said, i) => write(`answer${i + 1}`, `${said}\n`))
     write('bin/calx', `#!/usr/bin/env bash
@@ -25,6 +29,7 @@ echo "$*" >> asked
 [ "$1" = test ] || exit 0
 echo >> started
 answer="answer$(grep -c '' started)"
+[ -e "$answer" ] || answer=answer1
 cat "$answer"
 ! grep -q '^FAIL' "$answer"
 `)
@@ -77,7 +82,7 @@ test('a file is never started again when one of its tests had started or its pro
 test('a file that passes is started once', () => {
   const { green, said, starts } = play(passed)
   assert.deepEqual([green, starts], [true, 1], said)
-  assert.doesNotMatch(said, /::warning/)
+  assert.doesNotMatch(said, /::warning file=/)
 })
 
 test('with ONLY it looks at the files it names and no others', () => {
@@ -100,5 +105,26 @@ test('a list that is empty, or has a file that isn\'t there or has no tests, is 
   for (const [mode, only] of [['check', ''], ['check', 'engine/a.calx engine/gone.calx'], ['fmt', ' '], ['test', ''], ['test', 'engine/a.calx engine/b.calx']]) {
     const { green, said, asked } = run([mode], only, [passed])
     assert.deepEqual([green, asked], [false, []], said)
+  }
+})
+
+const script = readFileSync(new URL('calx-ci.sh', import.meta.url), 'utf8')
+const slow = new Map([...script.matchAll(/[ (](\d+):(engine\/[^ )\n]+)/g)].map(([, seconds, file]) => [file, Number(seconds)]))
+
+test('a file in the list of those that take long is named when it is gone, and only when all are looked at', () => {
+  const [gone, ...there] = slow.keys()
+  assert.ok(there.length > 5)
+  const said = run(['test', '1/2'], undefined, [passed], there).said
+  assert.deepEqual([...said.matchAll(/::warning::.*? how long (\S+) takes/g)].map(([, file]) => file), [gone])
+  assert.doesNotMatch(run(['test'], 'engine/a.calx', [passed]).said, /::warning/)
+})
+
+test('every file goes to one part, and the parts take about as long', () => {
+  const quick = ['engine/c.calx', 'engine/d.calx', 'engine/e.calx']
+  for (const parts of [2, 3]) {
+    const asked = Array.from({ length: parts }, (_, i) => run(['test', `${i + 1}/${parts}`], undefined, [passed], [...slow.keys(), ...quick]).asked.map(line => line.replace('test --verbose ', '')))
+    assert.deepEqual(asked.flat().sort(), [...slow.keys(), 'engine/a.calx', ...quick].sort())
+    const seconds = asked.map(files => files.reduce((sum, file) => sum + (slow.get(file) ?? 0), 0))
+    assert.ok(Math.max(...seconds) < Math.min(...seconds) * 1.2, `${seconds}`)
   }
 })

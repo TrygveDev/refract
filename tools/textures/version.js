@@ -2,7 +2,7 @@
 import { chooseBlocks, dressBlocks, pairs as pairsOf } from './blocks.js'
 import { meta } from './clients.js'
 import { putDown } from './clicks.js'
-import { DRAWN, hasShape, reshaped, withShapes } from './code.js'
+import { DRAWN, bookOn, hasShape, reshaped, withShapes } from './code.js'
 import { COATS, DISPLAYS, NUMBERED, betterUnder, closeUp, coated, dressCoats } from './coats.js'
 import { dataFile, itemId, items, stateOf } from './data.js'
 import { FACTS } from './facts/all.mjs'
@@ -19,6 +19,7 @@ import { SHADERS } from './shaders.js'
 import { dressArmor } from './armor.js'
 import { HANGS, dressSigns, fewer, real, thinned, under } from './signs.js'
 import { partsOf } from './states.js'
+import { dressTexts } from './texts.js'
 import { SHOWS, beneath, emptied, lain, overSkulls, owners, undrawn, under as lying } from './under.js'
 
 // The first protocol (1.17) whose client learns from the server which tools dig a block.
@@ -151,6 +152,7 @@ export async function make (entry, world, minecraftData) {
   const marks = chosen?.left.flatMap(({ block }) => markOf(block)) ?? []
   const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same' && !marks.some(({ block }) => block === one.block)), ...hangs?.left ?? [], ...owners(chosen.empty, newest, world.facts).map(({ block }) => ({ block: flat ? drawnHere(block) : block })), ...lain(newest, world.facts, protocol)]) : { coats: [], not: [] }
   coats.push(...marks)
+  if (chosen && !flat && wearing) coats.push(...bookOn(chosen.shown, newest))
   if (chosen && !stands) {
     const find = beneath({ newest, client, chosen, protocol, down: below(protocol) })
     coats.push(...closeUp(newest, chosen.shown, (block, look, coat, now) => find(block, look, coat, false, now)))
@@ -164,6 +166,7 @@ export async function make (entry, world, minecraftData) {
     chosen.pairs = [...chosen.pairs, ...hangs.pairs].sort((a, b) => a[0] - b[0])
     dressSigns(files)
   }
+  dressTexts(files)
   // What newer games have a display for, 1.8 has as pictures on the heads of armor stands, and only whole blocks.
   const plates = protocol < COATS && chosen ? dressPlates(files, chosen.left.filter(one => one.why !== 'same')) : null
   let laid = plates ?? (coats.length && !wearing ? dressCoats(files, coats) : null)

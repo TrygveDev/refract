@@ -1,8 +1,8 @@
 /// Where a display is, what a client before 1.19.4 can show of it, and where that goes. `displays` says it
 /// in packets.
 ///
-/// 1.19.4 draws a text display's lines every 10 pixels of 1/40 block, the last one right above the display's
-/// position (`TextDisplayRenderer.renderInner`), its letters 2 to 10 pixels up. A name has the top of its
+/// 26.4.1 draws a text display's lines every 10 pixels of 1/40 block, the last one right above the display's
+/// position (`TextDisplayRenderer.submitInner`), its letters 1 to 9 pixels up. A name has the top of its
 /// letters half a block above a marker's feet (`EntityRenderer.renderNameTag`, the same from 1.8 to 1.19.3).
 ///
 /// A block display has its block's corner at the display, an item display the middle of its item, turned
@@ -14,6 +14,8 @@ import calls.{Calls}
 import std.math
 import steps.s761_762.area.{Offset, Sort}
 import steps.s761_762.heads.{Heads, LIGHTS_ALL}
+import steps.s761_762.lines.{Layout}
+import steps.s761_762.printed.{USUAL, scaled}
 import steps.s761_762.slides.{EVERY, Glide, Look, Quat, Slide, Spot, Vec3}
 import wire.{Uuid, angle_to_degrees}
 
@@ -32,8 +34,10 @@ pub const NAME_OVER: f64 = 0.5
 /// From one line to the next, and from a marker's feet up to the middle of its name.
 const SPACING: f64 = 0.25
 const NAME_AT: f64 = 0.4
-/// The middle of the letters of a display's last line, above the display.
-const LETTERS_AT: f64 = 0.15
+/// How large a dot of a letter is.
+const DOT: f64 = 0.025
+/// The middle of the letters of a display's last line, above the display. 1.19.4 has it a pixel higher.
+const LETTERS_AT: f64 = 0.125
 
 /// A dropped item is this far above its place on average, as it goes up and down (`ItemEntityRenderer`).
 const DROPPED_AT: f64 = 0.35
@@ -125,6 +129,13 @@ pub struct Rung {
     pub on_a_cloud: bool = false
 }
 
+/// Lines as the client has them, what each was written from (`printed.mark_of`) if they are in the pack's fonts, and in which size they are. A mark says that a line is still as it was, so it goes wherever its line goes.
+pub struct Said {
+    pub lines: List<String> = []
+    pub marks: List<u64> = []
+    pub size: i32 = USUAL
+}
+
 /// A line the client has there, and who has it for a name.
 pub struct Caption {
     pub id: i32
@@ -213,7 +224,12 @@ pub struct Shown {
     // What the client has: where the first stand is if it doesn't ride, the lines from the top as components in JSON (an empty one
     // isn't shown), the stands after the first, the dropped or thrown item, what the first wears with its stance, and whether they burn.
     pub stood: Vec3? = none
-    pub lines: List<String> = [String()]
+    pub lines: Said = Said { lines: [String()] }
+    /// How those lines stand together and in which size they are, by `printed.USUAL`.
+    pub laid: Layout = Layout {}
+    pub printed: i32 = USUAL
+    /// Whether the text has changed since those lines were written.
+    pub behind: bool = false
     pub others: List<i32> = []
     pub dropped: i32? = none
     pub flies: bool = false
@@ -226,7 +242,7 @@ pub struct Shown {
     pub carrier: i32? = none
     pub clouds: List<i32> = []
     /// Over who carries it: the lines there are, those the client has, all things they are made of, and which of these are on the display's own stand.
-    pub words: List<String> = []
+    pub words: Said = Said {}
     pub captions: List<Caption> = []
     /// How high they were to be when their places were sought, and whether they burned.
     pub sought: (List<f64>, bool) = ([], false)
@@ -271,6 +287,8 @@ pub struct Displays {
     /// Whether that is so. Nobody says where a player is who rides what goes by itself, or who sees the world from something else. Then the player's own ID, what they ride, and where they were when it was last asked which
     /// displays are too far away (`displays.sees_from`).
     pub sees: bool = false
+    /// Whether the client had the pack when that was last asked.
+    pub dressed: bool = false
     pub player: i32 = -1
     pub seat: i32? = none
     pub asked: Vec3 = (0.0, 0.0, 0.0)
@@ -455,8 +473,14 @@ impl Shown {
         let (_, up, _) = self.scale
         let last = f64(i32.wrap(n) - 1)
         let middle = up * (last * SPACING / 2.0 + LETTERS_AT)
-        return add(self.moved(self.translation), (0.0, middle + (last / 2.0 - f64(i32.wrap(i))) * SPACING - NAME_AT, 0.0))
+        return add(self.moved(self.translation), (0.0, middle + (last / 2.0 - f64(i32.wrap(i))) * self.spacing() - self.name_at(), 0.0))
     }
+
+    // From one line to the next. Those of another size are as far apart as their boxes are high (`printed`).
+    pub fn spacing(self) -> f64 { return if self.printed == USUAL { SPACING } else { f64(scaled(10, self.printed)) * DOT } }
+
+    // The middle of the letters of a name above a marker's feet. All sizes stand on the same line, and grow up from there.
+    fn name_at(self) -> f64 { return NAME_AT + 3.0 * DOT * (f64(self.printed) / f64(USUAL) - 1.0) }
 
     /// Where the stand goes that a dropped item rides, or a thrown one. One that lies on a block is lit from inside that block, and black. It goes
     /// up a little, till it is lit from the block it is in.
@@ -720,22 +744,22 @@ fn example(kind: Kind) -> Shown {
 }
 
 @test
-fn a_line_is_as_high_as_1_19_4_draws_it() {
+fn a_line_is_as_high_as_26_4_1_draws_it() {
     var text = example(Kind.Text)
-    // One line: its letters end 0.15 up. Two: a line apart, and the last one still there.
-    assert(near(text.line(0usize, 1usize), (10.0, 63.75, 20.0)))
-    assert(near(text.line(0usize, 2usize), (10.0, 64.0, 20.0)) and near(text.line(1usize, 2usize), (10.0, 63.75, 20.0)))
+    // One line: its letters are 0.125 up. Two: a line apart, and the last one still there.
+    assert(near(text.line(0usize, 1usize), (10.0, 63.725, 20.0)))
+    assert(near(text.line(0usize, 2usize), (10.0, 63.975, 20.0)) and near(text.line(1usize, 2usize), (10.0, 63.725, 20.0)))
     // At twice the size the middle of the text is twice as high, and the lines stay a name's distance apart.
     text.scale = (2.0, 2.0, 2.0)
-    assert(near(text.line(0usize, 1usize), (10.0, 63.9, 20.0)))
-    assert(near(text.line(0usize, 2usize), (10.0, 64.275, 20.0)))
+    assert(near(text.line(0usize, 1usize), (10.0, 63.85, 20.0)))
+    assert(near(text.line(0usize, 2usize), (10.0, 64.225, 20.0)))
     // A quarter turn, and one block ahead.
     text.scale = (1.0, 1.0, 1.0)
     text.translation = (0.0, 0.0, 1.0)
     text.yaw = 64
-    assert(near(text.line(0usize, 1usize), (9.0, 63.75, 20.0)) and text.turns())
+    assert(near(text.line(0usize, 1usize), (9.0, 63.725, 20.0)) and text.turns())
     text.billboard = 3
-    assert(near(text.line(0usize, 1usize), (10.0, 63.75, 21.0)) and not text.turns())
+    assert(near(text.line(0usize, 1usize), (10.0, 63.725, 21.0)) and not text.turns())
 }
 
 @test

@@ -41,11 +41,24 @@ test('what is held while the button is down stays missing where a game has a shi
   for (const id of [477, 754, 761]) assert.deepEqual(beyond(id, new Map([['brush', ['use']], ['goat_horn', ['use', 'stack']], ['bundle', ['use']]])), { part: [], gone: [] }, `protocol ${id}`)
 })
 
+test('wear gives a newer item its own picture, but only a stack limit can leave the count on 1.13', () => {
+  const left = new Map(['copper_ingot', 'iron_ingot', 'wind_charge', 'honey_bottle', 'straw_bed'].map(name => [name, ['stack']]))
+  left.set('lantern', ['places', 'stack'])
+  left.set('blue_egg', ['use', 'stack'])
+  left.set('brush', ['use', 'wear'])
+  for (const id of [393, 401, 404]) {
+    const { gone, part } = beyond(id, left)
+    assert.deepEqual(gone, [])
+    assert.deepEqual(part.sort(), ['copper_ingot', 'honey_bottle', 'straw_bed'])
+  }
+})
+
 test('the item page names what is used another way with the pack, and it can be read back', () => {
   const fault = (item, name, detail) => ({ class: name, item, variant: 'plain', nr: 0, detail })
   const rows = ['iron_spear', 'wildflowers', 'leaf_litter', 'wolf_armor'].map(item => [item, { native: false, shown: 'stick' }])
   const pack = { rows, faults: [fault('iron_spear', 'use', 'some'), fault('wildflowers', 'places', 'a block as an item'), fault('leaf_litter', 'places', 'a block as an item'), fault('wolf_armor', 'wear', '64 as none'), fault('wolf_armor', 'stack', '1 as 64'), fault('wolf_armor', 'name', 'x')] }
-  const page = itemReport([{ protocol: 765, sent: 4, rows, faults: pack.faults, pack, mount: { rows: rows.slice(0, 1), faults: [] } }], rows.map(([item]) => ({ item, variant: 'plain' })), () => null)
-  assert.deepEqual([...leftIn(page)], [[765, new Map([['wildflowers', ['places']], ['leaf_litter', ['places']], ['wolf_armor', ['stack', 'wear']]])]])
+  const reports = [47, 107, 393, 401, 404, 765].map(protocol => ({ protocol, sent: 4, rows, faults: pack.faults, pack, mount: { rows: rows.slice(0, 1), faults: [] } }))
+  const page = itemReport(reports, rows.map(([item]) => ({ item, variant: 'plain' })), () => null)
+  assert.deepEqual([...leftIn(page)], [107, 393, 401, 404, 765].map(id => [id, new Map([['wildflowers', ['places']], ['leaf_litter', ['places']], ['wolf_armor', ['stack', 'wear']]])]))
   assert.throws(() => leftIn('# Items\n'), /has no/)
 })

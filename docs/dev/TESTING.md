@@ -110,7 +110,7 @@ said, and it has passed. When one differs, it runs. Every version is by itself, 
 **Build the translator with `CALX_LTO=0`** when you do it by hand, as `check.js` does: `CALX_LTO=0 calx build --release --fuel tools/xlate/xlate.calx -o build/xlate`. By itself a release build optimizes the program as a whole when it links, which took 57 seconds
 of processors after a change in `wire.calx` and 11 after one in a step, and this takes 3 and 2 (23 December). It gives the same answers and the same count of loop turns, and is a tenth slower. Leave it out when you measure time.
 
-It uses the compiler `ci` uses. When the machine's own `calx` is another release, it fetches that one into the shared folder and leaves the machine's alone. The folder is `refract-dev` in `%LOCALAPPDATA%` or `~/.cache`, or
+It uses the compiler `ci` uses. When the machine's own `calx` is another release, it fetches that one into the shared folder and leaves the machine's alone. From there `plugin/build.sh` takes it too. For `calx` by hand, call `. plugin/calx.sh` first in that Bash. The folder is `refract-dev` in `%LOCALAPPDATA%` or `~/.cache`, or
 `REFRACT_SHARED`: up to 4 GB of programs and as much of compiled files (`CALX_CACHE_MB`), 2 GB of each for the one program with all tests, a compiler, a Calcite, the last thirty plugins, and what has passed. That is 14 GB after a night of ten threads. What nobody has used for two weeks goes by itself, and all of it can be deleted at any time.
 
 **What stays on the disk: nothing but that folder.** Every command that starts a server, a game or a compiler has a temporary folder of its own (`ownTemp` in `lib/own-temp.js`, `refract-run-<process>-…`), which all it starts use too, and which goes when it ends. When it is cut off, the next command removes that
@@ -137,9 +137,10 @@ node tests/harness/bin/engine-tests.js                                          
 What Calx has compiled already comes from its cache, so an answer about `looks_test.calx` came after 2 to 4 seconds on 23 December, where `calx test` took 30 to 145 on the same full machine, and all 1,587 tests after 24. Right after a merge of `main` they took 78. It says which test failed, where and why. For the calls that led there, run
 `calx test <file> <name>`. For the files of `tools/` and `plugin/` there is only `calx test`. It needs no turn in the queue.
 
-**Nothing here compiles only what has changed.** Calx does that by itself after an edit, and makes a wrong program now and then: when two modules have a type of the same name, as our steps all have a `Store`, it can link a call to the function made for the other one. Then a function is missing (`undefined symbol`), a block is freed with a size it wasn't
-allocated with, or a test simply gets a wrong answer (seen in `weight_test.calx` on 28 December, after a comment in `weight.calx`). So `check.js`, `engine-tests.js`, whatever else builds the translator, and `ci` set `CALX_NO_INCR=1`: Calx goes over all of the source and takes from its cache what is the same. On 28 December that took at most two seconds more after an edit. **Set it too when you call
-`calx test` or `calx run` by hand.** The plugin was never made the other way, whatever is set, so no release was either. [calx#288](https://github.com/ellipog/calx/pull/288) and [calx#289](https://github.com/ellipog/calx/pull/289) mend it. When `CALX_RELEASE` has both, the setting can go.
+**Nothing here compiles only what has changed.** Calx does that by itself after an edit. Before 29 December 2026 that made a wrong program now and then: when two modules have a type of the same name, as our steps all have a `Store`, it could link a call to the function made for the other one.
+Then a function was missing (`undefined symbol`), a block was freed with a size it wasn't allocated with, or a test simply got a wrong answer. [calx#288](https://github.com/ellipog/calx/pull/288) and [calx#289](https://github.com/ellipog/calx/pull/289) mended it, and the Calx in `CALX_RELEASE` has both,
+so `calx test` and `calx run` by hand need nothing. **With an older Calx, set `CALX_NO_INCR=1` for them.**
+`check.js`, `engine-tests.js`, whatever else builds the translator, and `ci` still set it, because there is nothing to gain: Calx goes over all of the source and takes from its cache what is the same. After an edit in `engine/weight.calx` on 31 December all the engine's tests took 30 and 61 seconds with it, and 39, 52 and 39 without.
 
 ## A round of bots
 
@@ -153,9 +154,10 @@ node tests/harness/bin/bots.js --run 51184347770                          # what
 plays a round, [survival](#survival-gameplay) unless you name another program, and says in a few lines what came of it: each fault once, with the versions that have it, and one line in the end. Options it doesn't know are the program's.
 
 - **Several servers at a time.** Every stage starts clean, so the stages of a version are shared out over servers of about two minutes each (`lib/survival/parts.js`), and a round takes as long as its machines need, not as long as its stages do one after another.
-- **Eight servers on a machine** of GitHub's. A bot mostly waits, so four of them left it nine tenths idle. *Measured* on 28 December 2026, each stage against the same one in ordinary rounds of four: with eight servers half of the stages take no longer
-  and nine of ten at most 1 % longer, or 6 % with the pack, where two rounds of four differ by 2 % (runs 52267720881 and 52274425534, 13 and 16 % busy). With twelve and sixteen the stages are as quick, but a server took over half a second to answer in up to 10 of 206 stages, nearly always
-  the first one, while all of them started (runs 52271265798, 52274425534 and 52274768394). With four that is one in 700, and with eight it was one in 387. So five versions with all stages are 7 machines and not 12, and all 32 take half the time. `refract-e2e.js` stays at four. What measures time, such as `evening.js` and
+- **Sixteen servers on a machine** of GitHub's. A bot mostly waits, so four of them left it nine tenths idle. *Measured* on 31 December 2026, 308 stages with `whole_height = true` and 72 with the pack, against the same ones with eight servers the same afternoon: half of them take no longer,
+  and nine of ten at most 1.1 % longer, or 1.6 % with the pack (runs 52979016294 and 52974222364). All stages of three versions took one machine 409 s, where two machines took 422 and 408 s. The round with the pack took 166 s and not 258 (run 52980924133), as its servers also have their packs sooner now. What fills a machine is a server that starts, so two start at a time and the others wait for them (`--starting`).
+  When all of them started at once, a server took over half a second to answer in up to 10 of 206 stages, nearly always the first one (runs 52271265798, 52274425534 and 52274768394). Now that is 2 of 654, just as with one start at a time (runs 52973208780 and 52977299825), and with eight servers it was 1 in 387.
+  So five versions with all stages are 4 machines, where they were 12 with four servers each. `refract-e2e.js` stays at four. What measures time, such as `evening.js` and
   `slowest.js --ms`, has a machine to itself, and a time that a stage of survival tells, such as the longest call of `hoard`, is from a machine that others use too.
 - **Here** a round is played when all servers together need twenty minutes at most, which is four or five in all. It builds the plugin from the worktree, once for the same sources, on the Calcite `plugin/get-sdk.sh` names, which it builds once as well, or on
   `REFRACT_CALCITE`. Where the machine has a queue, each server takes its own turn. `--here` plays any round here.
@@ -180,6 +182,8 @@ Run `wait.js` in the background. Give it several pull requests or runs at once t
 Checking for an unchanged result does not count against that quota. Do not write a polling loop.
 
 - By default, it stops at the first failed job for each request or run and prints the end of the failed step. Use `--all` to wait for every job.
+- When you mark a draft as ready, GitHub starts a new run on the same commit and cancels the one that is still going. The command follows the new one.
+- For a run of `real-client.yml` it does not wait for the last job, `Table`. That one gets a machine after everybody else in line, and what each version has to show is stored before it. The sheets of pictures come with `Table`, so use `--all` for those.
 - On success, it prints one line and exits with status 0. On failure, it exits with status 1.
 - If you have not pushed the branch or it conflicts with `main`, GitHub runs no checks. The command tells you immediately.
 - Just after a push, GitHub can still show passing checks from the previous commit. The command reads the branch's current commit directly.
@@ -212,7 +216,7 @@ Register new generators in `lib/made.js`. A test flags files marked "GENERATED b
 
 ### On GitHub
 
-Building packs uses all processors and up to 7 GB of memory. The measured reports can take minutes.
+Building packs uses all processors and 7 to 10 GB of memory. The measured reports can take minutes.
 Use `--github` to run these jobs on GitHub while you work. Multiple branches can build at once.
 
 ```sh
@@ -959,7 +963,7 @@ npm run survival -- --task <name> --jobs 4 --out survival.json  # every client t
 [`bots.js`](#a-round-of-bots) builds the plugin, plays a round of it here or on GitHub, and sums it up. Use that unless you want the program itself.
 
 Each client gets its own server with the plugin installed as in "Direct plugin sessions".
-`--jobs` runs several servers at once on neighbouring port slots, each with a process of its own, and shares the stages of a version out over them. `--part 2/6` plays one of six machines' share. Mineflayer plays 47 to 775, and the scripted
+`--jobs` runs several servers at once on neighbouring port slots, each with a process of its own, and shares the stages of a version out over them. `--starting` says how many of them start at the same time, two unless told. `--part 2/6` plays one of six machines' share. Mineflayer plays 47 to 775, and the scripted
 client of [modern-gameplay.md](../../tests/harness/modern-gameplay.md) plays 776 to 779. This suite is not
 part of CI: it needs a Calcite executable and takes about two minutes per client, and six
 with the thirteen stages from `storage` on.
@@ -1018,7 +1022,7 @@ with the thirteen stages from `storage` on.
 | `mannequin` | A mannequin with a name, a skin, a sword and a helmet is a player for a client before 1.21.9: with the skin, both things and the name, and a new name when it gets one. From 1.9 on the name is over the line, on an armor stand, and the line is on one too or on a potion cloud, or is the figure's own name on 1.15 to 1.19.3. It crouches when it is told to. It is hit and loses health. It isn't in the list of players: from 1.19.3 on never, and before that not once the player has looked at it for some seconds. Nothing is left of it when it is gone, and one without a name shows none. What it looks like is in `tests/harness/scenes/mannequins.json`, and with the skins of real players in `mannequin-skins.json`, for [Mojang's own client](REAL_CLIENTS.md). |
 | `hidden` | Only when asked for, as it needs the test plugin `shown` on the server: `bash tests/harness/plugins/build.sh shown`, then `--stages hidden --beside build/plugin/shown.calcite`. The plugin leaves another player out of the player's list. They are gone from it, stay in the world, and are seen again after they were far away. Before 1.19.3 that takes an entry in the list for a moment, and the player's own never goes. |
 | `lines` | Only when asked for, with the same plugin. It adds two lines to the player's list, each with a place, and then moves the first below the second. The client's own rules put them in that order, above all players. |
-| `floating-text` | A text display of two lines reaches 1.19.4 and newer as itself. An older client has an invisible stand for each line, with the line as a name that always shows, at the height 1.19.4 draws it. Other text, text that is too wide, a move, a transformation, a ride and the end of it follow. |
+| `floating-text` | A text display of two lines reaches 1.19.4 and newer as itself. An older client has an invisible stand for each line, with the line as a name that always shows, at the height 26.4.1 draws it. Other text, text that is too wide, a move, a transformation, a ride and the end of it follow. With `--packs` 1.16 to 1.19.3 have it at twice the size, with a shadow, without a box, and at half the size over a cow. Mojang's own games show it in `tests/harness/scenes/text-in-sizes.json`. |
 | `displays` | Before 1.19.4 a block display is a stand that wears the block, with the middle where the display has it, also at half the size, moved and turned, and one display carries another. An item display is a dropped item that hovers there. From 1.19.4 on the client has them itself. |
 | `click-areas` | An `interaction` takes both mouse buttons wherever the player aims at it: one block, around a barrier (which would take the click if nothing stood out from it), three by three, as big as a player, and the upper one of two flat buttons. Nothing of it is beside it or above it. An ender pearl in the hand stays there. On a display it goes along, and on a cow and a chicken it is on top of them and takes nothing that is meant for them. Who sits on it is as high as for the server. Before 1.19.4 the bot aims as that game does, at the entities it has. |
 | `cushion` | A right click on a cushion sits the player down, for the server and the client, the sneak key gets them up, and a hit breaks it. The bot aims at what its version has there: the cushion, an `interaction`, or before 1.19.4 a falling carpet. Then it puts one of sixteen down by hand, an armor stand with the pack from 1.14 on and a carpet without, and is refused at the side of a block. Sixteen versions from 1.8.9 to 26.3 pass it with 100 ms there and back too (run 51077940422). |
@@ -1124,6 +1128,10 @@ printed as `STALE`, also when the stage still fails for another reason. Never wi
 `--packs` turns Refract's resource packs on for every version that has one. The player says yes, and
 the stages start once the pack is loaded: the blocks and items with a look of their own are then
 other ones to the game, so digging, placing and moving them is worth a second run. `block-looks` goes through the blocks.
+
+**The packs are there after 6 seconds and not 30** for bots, `mobs-beside.js`, `mobs-load.js`, `evening.js` and the visits of Mojang's game. The plugin makes them in some 600 small steps, one a tick, which takes 30 seconds on every machine. So these
+have the server tick five times as fast until the packs are made, and at its own pace before anybody joins (`hurried` in `lib/survival/packs.js`). What makes the packs, starts in the middle of that or looks at what goes wrong meanwhile does no such thing: `textures.js`,
+`pack-loads.js`, `restart.js`, and a visit in which the player comes early or late, or to a server nobody has set up.
 
 The nightly plays the eleven stages that go another way with the packs, on nine versions from 1.8.9 to 26.2. That is one machine for
 six and a half minutes with seven of them (run 52200525765). No other round does it by itself, so `block-displays` was red on `main` from 24 to 28 December 2026
@@ -1755,7 +1763,7 @@ themselves are found on Linux is 7% of it at most, so there is little to win in 
 
 **What no step changes shouldn't be taken apart.** A chest with 27 books of 50 Chinese pages took 12.7 ms on 1.8.9, the longest of all (*timed*, run 51612770307), and nearly all of it went to
 reading each page into a text and writing it again, five times on its way down. Now a step first asks whether the text or the tag has any of the keys it does something about (`nbt.tag.skip_without`,
-`types.text.copy_down`), and copies it whole if not: 2.82 million turns became 0.51. Where something does change, it can change where it stands: `steps/s340_393/tags.calx` goes through a tool's tag once, writes its name and its enchantments anew and copies all between them.
+`types.text.copy_down`), and copies it whole if not: 2.82 million turns became 0.51. Where something does change, it can change where it stands: `steps/s340_393/tags.calx` goes through a tool's tag once, writes its name and its enchantments anew and copies all between them. And of a page in colors `copy_down` takes apart only the part with the color: nine books of 20 such pages went from 5.0 to 3.4 ms on 1.8.9 and from 5.4 to 3.5 on 1.16.5 (*timed*, run 52973823165).
 
 **A slice of a constant is a copy**, unlike one of a list. `find_byte(KEYS[..], …)` copied the 390 KB of translation keys each time, 1,500 times for a chest of enchanted gear, and cost
 20 ms with hardly a turn counted. Take a small piece (`words.lookup.line_of`), and look at milliseconds too (`--ms`) after a change that is meant to save turns.
@@ -1764,7 +1772,7 @@ On some versions it also watches the memory. A player's heap gives nothing back 
 bit leaves holes behind that nothing else fits in. The player gets 160 new chunks and a cow with each, and loses what lies 40 chunks behind, inside a heap like the one Calcite gives
 (`xlate --memory`), and the heap may not take more than 1 MiB from the 40th chunk to the 160th. `KEEPS GROWING` means that something large is
 made without the room it needs: use `Writer.room` for it.
-The same walk says what a chunk takes: at most 234,000 turns up to 1.15.2 and 49,000 from 1.16 on, with a limit a little above. With many
+The same walk says what a chunk takes: at most 127,000 turns up to 1.15.2 and 37,000 from 1.16 on, with a limit a little above. With many
 players on a server most of the time goes there ([how to write such a loop](STEPS.md#what-comes-many-times)).
 
 ## What a small packet costs
@@ -2462,6 +2470,19 @@ one, the block is missing, unless that one can't be used:
 
 For items `beyond` in `item-acts.js` is that program. It starts from what [ITEMS](../ITEMS.md#used-another-way-even-with-the-pack) says is still used another way with the pack, and asks of every item in that game whether it does the same at the click,
 in a slot and as it wears. If one does, the item is missing. If one does all but the size of a stack or the bar, the item counts by its use. Only if none does its work it leaves the count.
+
+**1.13 to 1.13.2.** `stacksByUse` checks only items whose sole difference is the stack limit. The model has to keep its own look alongside the original item.
+In the three client jars, look for the class with both `lefthanded` and `cooldown` (`asw`, `asz`, `ata`, in order). Its constructor registers `damage` and `damaged` only for positive durability.
+The nested builder sets the stack limit to one in that case and rejects a later stack limit. The other two properties depend on the player or on all stacks of one item.
+Find every caller of the same registration method by its descriptor (`(Lpc;Lasz;)V`, `(Lpc;Latc;)V`, `(Lpc;Latd;)V`).
+The only additions are the clock and compass, pulling a bow, a cast rod, broken elytra, a raised shield and a thrown trident. None lets the server choose a picture per stack.
+The [stack test](LEGACY_TEXTURES.md#in-the-hand) shows which clicks this affects. For an item that changes in the hand, check the action again. Only beds place both halves of a bed, and only milk and potions are drinks. Each takes a slot.
+The spare states in `again.json` start at 1.14. Their absence below that is no evidence against placing a block.
+
+**Windows on 1.13 to 1.13.2.** The window handlers (`csy`, `cti`, `ctj`) have just one furnace screen. The book screens (`ckq`, `cla`, `clb`) turn a written book's pages locally and have only Done beside the arrows.
+A pack cannot change where those clicks go. `windowsByUse` checks the bot's layout against [WINDOWS](../WINDOWS.md). In [run 52968949141](https://github.com/TrygveDev/refract/actions/runs/52968949141)
+all three games showed the titles, slots, flames and arrows, took iron and steak, changed the lectern to page three and took the book. Its book in the world is a separate question.
+The [same run](#the-same-bytes-as-before) compared all 37 later protocols against the branch point. All 135,544 packets matched.
 
 A block that an item puts down has to look right at the click too, so its item only helps if a pack can draw on enough of its states. What goes several times in one place, as petals do, needs the looks of the first and of the second from the same
 stack, as the next click can come before the server has answered the last. `node tools/blocks/again.mjs` asks the games which blocks go like that, and writes `again.json`.

@@ -9,6 +9,8 @@ import { PAINTED } from './tint.js'
 
 /** The first protocol that turns a model's element by any angle, and not just by steps of 22.5. */
 const ANY_ANGLE = 776
+/** The first (1.19) that has fonts which say how far a letter leads. */
+const SPACED = 759
 
 const spread = name => name.includes(':') ? name.split(':') : ['minecraft', name]
 
@@ -96,6 +98,18 @@ export function faults (pack, client, protocol) {
         // One picture in the colors of others.
         else if (/^(minecraft:)?paletted_permutations$/.test(type)) for (const picture of [...textures, key, ...Object.values(permutations)]) need(path, picture, 'textures', '.png')
         else out.push(`${path} has a source of the kind ${type}`)
+      }
+    } else if (path.includes('/font/')) {
+      for (const p of json.providers) {
+        if (p.type === 'space' ? protocol < SPACED : p.type !== 'bitmap') out.push(`${path} has letters of the kind ${p.type}`)
+        if (p.type !== 'bitmap') continue
+        const [space, rest] = spread(p.file)
+        const picture = [pack, client].find(j => j.files.has(`assets/${space}/textures/${rest}`))?.readPath(`assets/${space}/textures/${rest}`)
+        if (!picture) { out.push(`${path} names ${p.file}, which is nowhere`); continue }
+        const rows = p.chars.map(row => [...row].length)
+        // A game says no to the whole font for either of these.
+        if (p.ascent > (p.height ?? 8)) out.push(`${path}: letters of ${p.file} stand higher than they are`)
+        if (new Set(rows).size !== 1 || picture.readUInt32BE(16) % rows[0] || picture.readUInt32BE(20) % rows.length) out.push(`${path}: the letters of ${p.file} don't fit its picture`)
       }
     } else if (path.includes('/items/')) {
       walk(json, (key, value) => { if (key === 'model' || key === 'base') model(path, value) })

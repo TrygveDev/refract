@@ -9,6 +9,7 @@
 /// - **Text**: a stand for each line, which is its name and always shows. A name has one size, always faces the
 ///   player and shows through walls. So a display's scale only says where the middle of its text is, and its
 ///   rotation, background, opacity and shadow are lost. Its lines are filled up with spaces, so they stand as they are to (`lines`).
+///   With the pack, 1.16 to 1.19.3 have its size, box and shadow too, as the pack has fonts for them (`printed`).
 /// - **A block** is worn on the stand's head, with the place and the turn it has in the display (`display`).
 ///   It has the size of a worn block or of one on a small stand, and it looks like its item. Its state only turns it, so
 ///   a lit furnace is dark.
@@ -35,12 +36,13 @@ module steps.s761_762.displays
 import step.{Ctx}
 import steps.s761_762.areas.{INTERACTION, area, cleared}
 import steps.s761_762.captions.{CLOUDS, all_shine, captions, uncaptioned}
-import steps.s761_762.display.{Form, Kind, MOST_DEEP, MOST_PILES, NORTH, Shown, Stance, quarters}
+import steps.s761_762.display.{Form, Kind, MOST_DEEP, MOST_PILES, NORTH, Said, Shown, Stance, quarters}
 import steps.s761_762.hats.{ITEM, SNOWBALL, hat, unhat}
 import steps.s761_762.heads.{by_number, on_head}
-import steps.s761_762.lines.{Layout, Side, lines}
+import steps.s761_762.lines.{Layout, Side, laid}
 import steps.s761_762.slides.{EVERY, GLIDES, Glide, Slide, Spot, Vec3}
 import steps.s761_762.outlines.{colored, nearest, uncolored}
+import steps.s761_762.printed.{NAMED, Print, USUAL_BOX as BOX, nearest as nearest_size}
 import steps.s761_762.stands.{FLAGS, GLOWING, TEXT_DISPLAY, contents, destroy, goes_on, line, looks, posture, put, ride, shines, stand, teleported, wear}
 import steps.s761_762.store.{Store}
 import types.json_text.{parsing_work}
@@ -68,7 +70,8 @@ const CONTEXT: u8 = 23
 const BACKGROUND: u8 = 24
 const TEXT_OPACITY: u8 = 25
 const STYLE: u8 = 26
-/// In `STYLE`: the box is the one a player set for names, and the lines start or end together (`Display.TextDisplay`).
+/// In `STYLE`: the letters have a shadow, the box is the one a player set for names, and the lines start or end together (`Display.TextDisplay`).
+const SHADOW: u8 = 1
 const USUAL_BOX: u8 = 4
 const LEFT: u8 = 8
 const RIGHT: u8 = 16
@@ -108,6 +111,7 @@ fn is_far(ctx: Ctx<Store>, shown: Shown) -> bool {
 
 /// The player is at `eye` now, or nobody knows where.
 pub fn sees_from(ctx: mut Ctx<Store>, eye: Vec3?) ! Error {
+    try dresses(mut ctx)
     let sees = eye != none
     let there = eye ?? ctx.store.displays.eye
     ctx.store.displays.eye = there
@@ -117,6 +121,20 @@ pub fn sees_from(ctx: mut Ctx<Store>, eye: Vec3?) ! Error {
     var others = List<i32>()
     for (id, shown) in ctx.store.displays.known { if is_far(ctx, shown) != shown.far { others.push(id) } }
     for id in others {
+        var shown = ctx.store.displays.known.remove(id) else continue
+        try show(mut ctx, id, mut shown, false)
+        ctx.store.displays.known.insert(id, shown)
+    }
+}
+
+// The client has got the pack, or lost it: there are fonts for its texts now, or none.
+fn dresses(ctx: mut Ctx<Store>) ! Error {
+    let dressed = ctx.has_pack()
+    if dressed == ctx.store.displays.dressed { return }
+    ctx.store.displays.dressed = dressed
+    var texts = List<i32>()
+    for (id, shown) in ctx.store.displays.known { if shown.kind == Kind.Text { texts.push(id) } }
+    for id in texts {
         var shown = ctx.store.displays.known.remove(id) else continue
         try show(mut ctx, id, mut shown, false)
         ctx.store.displays.known.insert(id, shown)
@@ -148,7 +166,7 @@ pub fn spawn(ctx: mut Ctx<Store>, entity: i32, uuid: Uuid, kind: Kind) ! Error {
 pub fn metadata(ctx: mut Ctx<Store>, entity: i32) ! Error {
     var shown = ctx.store.displays.known.remove(entity) else return
     var changed = false
-    let (size, stands) = (shown.size, layout(shown))
+    let size = shown.size
     let now = ctx.now()
     // How it looks right now, and what the server knows of it.
     let was = if let s = shown.slide { s.at(f64.nearest(now)) } else { shown.look() }
@@ -218,7 +236,6 @@ pub fn metadata(ctx: mut Ctx<Store>, entity: i32) ! Error {
         try settle(mut ctx, entity, shown, true)
         return
     }
-    changed = changed or layout(shown) != stands
     let look = shown.look()
     if look != before {
         shown.slide = none
@@ -231,10 +248,14 @@ pub fn metadata(ctx: mut Ctx<Store>, entity: i32) ! Error {
 }
 
 // How the lines of `shown` stand together. Names have a length on 1.8.
-fn layout(shown: Shown) -> Layout {
+fn layout(ctx: Ctx<Store>, shown: Shown) -> Layout {
     if shown.client < CLOUDS { return Layout { boxed: false } }
     let side = if shown.style & LEFT != 0 { Side.Left } else if shown.style & RIGHT != 0 { Side.Right } else { Side.Middle }
-    return Layout { side: side, boxed: shown.style & USUAL_BOX != 0 or (shown.background >> 24) & 255 != 0 }
+    let box = if shown.style & USUAL_BOX != 0 { BOX } else { shown.background }
+    if shown.client < NAMED or not ctx.has_pack() { return Layout { side: side, boxed: (box >> 24) & 255 != 0 } }
+    let (x, y, _) = shown.scale
+    let ink = Print { size: nearest_size((x * y).abs().sqrt()), shaded: shown.style & SHADOW != 0, box: box }
+    return Layout { side: side, boxed: ink.is_boxed(), print: if ink.is_boxed() { ink } else { Print { size: ink.size, shaded: ink.shaded, box: 0 } } }
 }
 
 // Whether `shown` goes to its next look or place in steps. Text that rides something is where its pile is, and 1.8 has no stand that is as the later ones are.
@@ -334,7 +355,8 @@ fn ranks(ctx: mut Ctx<Store>, now: i64) {
     var all = List<f64>()
     for id in ctx.store.displays.moving { if let it = ctx.store.displays.known.find(id) { all.push(away(ctx.store.displays.eye, it.at)) } }
     all.sort_by(|a, b| a.total_cmp(b))
-    ctx.store.displays.reach = if most == 0usize { -1.0 } else { all[most.min(all.len()) - 1usize] }
+    // Those the server has just removed are still in the list, so there may be fewer than so many, or none.
+    ctx.store.displays.reach = if all.len() <= most { f64.INFINITY } else if most == 0usize { -1.0 } else { all[most - 1usize] }
     ctx.store.displays.ranked = now
 }
 
@@ -615,40 +637,56 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
     let rides = shown.vehicle != none and ctx.words.client >= CLOUDS
     let drawn = wants and not rides
     let before = shown.perch()
+    let how = layout(ctx, shown)
+    let other = how != shown.laid
     if rides {
-        if wants and (changed or shown.words.is_empty()) {
+        if wants and (changed or other or shown.words.lines.is_empty()) {
             try ctx.r.work(parsing_work(shown.text))
-            shown.words = lines(shown.text, shown.width, false, layout(shown))
+            shown.words = written(shown, how, shown.words)
+            shown.printed = shown.words.size
+            shown.laid = how
+        } else if changed {
+            // Nobody sees it now. It is read once somebody does.
+            shown.words = Said {}
         }
-        let all = if wants { shown.words.copy() } else { [] }
+        let all = if wants { shown.words.lines.copy() } else { [] }
         try captions(mut ctx, mut shown, all)
-    } else if not shown.words.is_empty() {
-        shown.words = []
+    } else if not shown.words.lines.is_empty() {
+        shown.words = Said {}
         let gone = uncaptioned(mut shown)
         if not gone.is_empty() { destroy(mut ctx, gone) }
     }
     if shown.perch() != before { seats(mut ctx, entity, shown) }
-    let had = shown.lines.len()
-    let blank = had == 1usize and shown.lines[0] == ""
-    var wanted: List<String> = [String()]
-    if drawn and (changed or blank) {
+    let had = shown.lines.lines.len()
+    let blank = had == 1usize and shown.lines.lines[0] == ""
+    var wanted = Said { lines: [String()] }
+    let had_size = shown.printed
+    if drawn and (changed or other or blank or shown.behind) {
         try ctx.r.work(parsing_work(shown.text))
-        wanted = lines(shown.text, shown.width, shown.vehicle != none, layout(shown))
+        wanted = written(shown, how, shown.lines)
+        shown.printed = wanted.size
     } else if drawn {
         wanted = shown.lines.copy()
     }
-    let n = wanted.len()
+    let n = wanted.lines.len()
     if n < had {
         var gone = List<i32>()
         while shown.others.len() >= n { gone.push(shown.others.remove(n - 1usize)) }
         destroy(mut ctx, gone)
     }
-    let seat = n == 1usize and wanted[0] == ""
+    let seat = n == 1usize and wanted.lines[0] == ""
     let first = if seat { shown.at } else { shown.line(0usize, n) }
     if blank and not seat and shown.vehicle == none and shown.riders.is_empty() and is_off(shown, first) { try another(mut ctx, entity, mut shown, first) }
     let moved = shown.vehicle == none and ((n != had and not blank) or shown.stood != some(first))
     let from = if shown.is_moving() and n == had { shown.stood } else { none }
-    if from != none and moved and ctx.now() - shown.went < EVERY { return }
+    if from != none and moved and ctx.now() - shown.went < EVERY {
+        // It isn't written that way yet.
+        shown.behind = shown.behind or (changed and drawn)
+        shown.printed = had_size
+        return
+    }
+    shown.behind = false
+    if drawn { shown.laid = how }
     if from != none { shown.went = ctx.now() }
     for i in 0usize..n {
         let at = if seat { shown.at } else { shown.line(i, n) }
@@ -661,12 +699,20 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
             // Every line goes as far as the first.
             if let old = from { goes_on(mut ctx, shown.id(entity, i), (old.0 + at.0 - first.0, old.1 + at.1 - first.1, old.2 + at.2 - first.2), at, none) } else { teleported(mut ctx, shown.id(entity, i), at) }
         }
-        if fresh or shown.lines[i] != wanted[i] {
-            line(mut ctx, shown.id(entity, i), wanted[i], fresh, shown.burns)
+        if fresh or shown.lines.lines[i] != wanted.lines[i] {
+            line(mut ctx, shown.id(entity, i), wanted.lines[i], fresh, shown.burns)
         }
     }
     if shown.vehicle == none { shown.stood = some(first) }
     shown.lines = wanted
+}
+
+// What the text of `shown` says in lines that stand together as `how` says, where the client has `had`. Only those that aren't as they were there are written anew.
+fn written(shown: Shown, how: Layout, had: Said) -> Said {
+    let its = laid(shown.text, shown.width, shown.vehicle != none and shown.client < CLOUDS, how, if had.marks.len() == had.lines.len() { had.marks.copy() } else { [] })
+    var out = Said { lines: [], marks: its.marks.copy(), size: its.size }
+    for (i, one) in its.lines.enumerate() { out.lines.push(if let words = one { words.copy() } else { had.lines[i].copy() }) }
+    return out
 }
 
 // Whether the first stand is too far from `at` to begin to show something there.

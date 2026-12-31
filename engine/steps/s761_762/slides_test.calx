@@ -346,14 +346,33 @@ fn the_lines_of_a_text_go_together() ! Error {
         try second.hears(told)
         if tick == 0 {
             // They have been where they were for a while.
-            first.at = (10.0, 70.0, 5.0)
-            second.at = (10.0, 69.75, 5.0)
+            first.at = (10.0, 69.975, 5.0)
+            second.at = (10.0, 69.725, 5.0)
         }
         first.ticks()
         second.ticks()
-        let high = 70.0 + 4.0 * (f64(tick + 1) / 20.0).min(1.0)
+        let high = 69.975 + 4.0 * (f64(tick + 1) / 20.0).min(1.0)
         assert((first.at.1 - high).abs() < 0.002 and (second.at.1 - high + 0.25).abs() < 0.002, "{tick}: {first.at.1}, {second.at.1} and not {high}")
     }
+}
+
+@test
+fn a_text_that_changes_on_its_way_says_so() ! Error {
+    var t = translator()
+    t.clock(100)
+    _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "64", 70.0))
+    _ = down(mut t, "entity_metadata", data_of(8, text_entry("\"Two\"")))
+    t.clock(110)
+    _ = down(mut t, "entity_metadata", data_of(8, "{begins(20)}0a1a{floats([0.0, 4.0, 0.0])}"))
+    // The new words come while the stand still waits for its next step.
+    t.clock(111)
+    var told = down(mut t, "entity_metadata", data_of(8, text_entry("\"One\"")))
+    for tick in 112..118 {
+        t.clock(i64(tick))
+        told.extend(wake(mut t, false))
+    }
+    let one = to_hex("One".to_bytes().copy())
+    assert(told.filter(|p| p.contains(one)).len() == 1usize, "{told}")
 }
 
 @test
@@ -374,5 +393,31 @@ fn a_hat_turns_with_its_stand_on_a_pile_and_with_its_head_on_another_stand() {
         // It isn't made anew, and hears of nothing else.
         let its = "c {id_of(761, Bound.Clientbound, moves)}:{varint(HAT_IDS.0)}"
         assert(all.all(|p| p.starts_with(its)) and all.len() <= most and all.len() + 2usize >= most, "{high}: {all.len()} {all}")
+    }
+}
+
+// A plugin takes away all it has put up at once, or all but a few.
+@test
+fn very_many_can_go_away_while_they_are_on_their_way() {
+    for stay in [0, 3] {
+        var t = translator()
+        t.clock(100)
+        for i in 0..90 {
+            _ = down(mut t, "spawn_entity", spawned(1000 + i, "11".repeat(16usize), "08", 70.0 + f64(i) / 2.0))
+            _ = down(mut t, "entity_metadata", data_of(1000 + i, "160e{varint(1)}"))
+        }
+        t.clock(110)
+        for i in 0..90 { _ = down(mut t, "entity_metadata", data_of(1000 + i, "{begins(20)}0a1a{floats([3.0, 0.0, 0.0])}")) }
+        var gone = varint(90 - stay)
+        for i in stay..90 { gone.push_str(varint(1000 + i)) }
+        _ = down(mut t, "entity_destroy", gone)
+        t.clock(112)
+        // However far off those few are, they go on in steps.
+        let moves = wake(mut t, false).filter(|p| p.starts_with("c {id_of(761, Bound.Clientbound, "rel_entity_move")}:")).len()
+        assert(i32.wrap(moves) == stay, "{stay}: {moves}")
+        t.clock(140)
+        _ = wake(mut t, false)
+        t.clock(141)
+        assert(wake(mut t, true).is_empty())
     }
 }

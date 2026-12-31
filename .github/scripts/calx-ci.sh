@@ -166,10 +166,13 @@ case "$mode" in
     ;;
 
   test)
-    # These take 10 to 70 seconds each on GitHub, so they go first, dealt out to the parts, and the short ones fill the
-    # gaps. The slowest goes to the second part, which has the fewest of the others when there are three.
-    slow=(engine/dig_speed.calx engine/steps/stand_in_test.calx engine/steps/looks_test.calx
-      engine/steps/player_action_test.calx engine/steps/dig_speed_test.calx)
+    # These take 10 seconds to 3 minutes each on GitHub, so they go first and the short ones fill the gaps. Each goes to
+    # the part that has the fewest seconds so far. The seconds are what it took on Linux on 31 December 2026.
+    slow=(112:engine/textures/making.calx 61:engine/steps/looks_test.calx 47:engine/steps/dig_speed_test.calx
+      42:engine/textures/looks.calx 37:engine/textures/gathering.calx 35:engine/likeness_test.calx
+      28:engine/dig_speed.calx 28:engine/steps/s777_778/laid.calx 24:engine/textures/joining.calx
+      21:engine/steps/stand_in_test.calx 15:engine/steps/column_test.calx 12:engine/whole_test.calx
+      11:engine/steps/weight_test.calx)
     # `calx test` exits 1 for a file with no @test function, so those are left out. Only an attribute at the start of
     # a line counts, not the word in a comment.
     mapfile -t with_tests < <(grep -l -E '^[[:space:]]*@test([[:space:]]|$)' "${files[@]}")
@@ -184,11 +187,20 @@ case "$mode" in
     tests=()
     quick=()
     for f in "${with_tests[@]}"; do
-      if [[ " ${slow[*]} " != *" $f "* ]]; then quick+=("$f"); fi
+      if [[ "${slow[*]} " != *":$f "* ]]; then quick+=("$f"); fi
     done
+    sums=()
+    for ((i = 0; i < parts; i++)); do sums+=(0); done
     for i in "${!slow[@]}"; do
-      f="${slow[$i]}"
-      if [ $((i % parts)) -eq $((part - 1)) ] && [[ " ${with_tests[*]} " == *" $f "* ]]; then tests+=("$f"); fi
+      f="${slow[$i]#*:}"
+      if [[ " ${with_tests[*]} " != *" $f "* ]]; then
+        if [ "${ONLY-all}" = all ]; then echo "::warning::calx-ci.sh says how long $f takes, and no such file has tests any more. Take it out of the list."; fi
+        continue
+      fi
+      least=0
+      for j in "${!sums[@]}"; do if [ "${sums[$j]}" -lt "${sums[$least]}" ]; then least="$j"; fi; done
+      sums[least]=$((sums[least] + ${slow[$i]%%:*}))
+      if [ "$least" -eq $((part - 1)) ]; then tests+=("$f"); fi
     done
     if ! mine="$(printf '%s\n' "${quick[@]}" | of_part)"; then
       echo "::error::Could not tell which tests belong to part $part of $parts."

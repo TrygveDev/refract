@@ -22,6 +22,7 @@ import dig, { digList } from '../lib/survival/stages/dig.js'
 import { hitsFire } from '../lib/survival/stages/fire.js'
 import { hit, listen } from '../lib/survival/entities.js'
 import { StageContext } from '../lib/survival/context.js'
+import { hurried, packsMade } from '../lib/survival/packs.js'
 import { isSwing, moves } from '../lib/survival/stages/swing.js'
 import { nameOf, says } from '../lib/survival/stages/mob-names.js'
 import { bow, woodOf, woods } from '../lib/survival/stages/mob-looks.js'
@@ -724,4 +725,17 @@ test('a held button breaks at one click, digs, or gets nowhere, by the speed the
   assert.deepEqual(own.did, ['hit', 'finish', 'gone', 'hit', 'finish', 'gone'])
   // One without any speed, until the time is up.
   assert.equal((await hold(digger([Infinity], 1), {}, { patience: 100 })).broken, 0)
+})
+
+test('a server hurries only until its packs are made, also when they never are', async () => {
+  const said = []
+  const lines = []
+  const end = Date.now() + 5000
+  const backend = { command: line => { said.push(line); if (line === 'tick rate 100') setTimeout(() => lines.push('[refract] Newer textures are ready for players on older versions'), 20) }, proc: { lines, alive: () => Date.now() < end } }
+  await packsMade(backend)
+  assert.equal(lines.length, 1)
+  assert.deepEqual(said.splice(0), ['tick rate 100', 'tick rate 20'])
+  await assert.rejects(packsMade({ ...backend, command: line => said.push(line), proc: { lines: [], alive: () => false } }), /made no packs/)
+  assert.deepEqual(said.splice(0), ['tick rate 100', 'tick rate 20'])
+  assert.equal(await hurried(line => said.push(line), async () => said.length), 1)
 })

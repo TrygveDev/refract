@@ -4,11 +4,15 @@
 //
 //   node .github/scripts/ci-plan.mjs [reach.json] >> "$GITHUB_OUTPUT"
 //   node .github/scripts/ci-plan.mjs reach.json --since <commit> >> "$GITHUB_OUTPUT"
+//   node .github/scripts/ci-plan.mjs reach.json --draft | --rest >> "$GITHUB_OUTPUT"
 //
 // `--since` is for main: the answer is about what has changed since that commit, where every check was green. A check it doesn't
 // reach would read the same files byte for byte. The sweeps that do run look at every version then.
+//
+// `--draft` leaves Windows and the resource packs to when the pull request is marked as ready, and `--rest` runs those alone: docs/dev/CI.md, "While it is a draft".
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
 
 const BOTH = ['ubuntu-latest', 'windows-latest']
 const XLATE = '"$RUNNER_TEMP/xlate"'
@@ -103,8 +107,12 @@ function items (some, whole) {
   return [{ to: `${some.length} version${some.length === 1 ? '' : 's'}`, versions: some.join(' ') }]
 }
 
-/** The outputs of the job, by name: the machines of each job, where an empty list means it doesn't run, and the files they take. */
-export function plan (reached) {
+/**
+ * The outputs of the job, by name: the machines of each job, where an empty list means it doesn't run, and the files they take. Of a `draft` only what a
+ * machine with Linux checks, without the packs, and with `rest` only what the draft left out.
+ */
+export function plan (reached, { draft = false, rest = false } = {}) {
+  const systems = draft ? ['ubuntu-latest'] : rest ? ['windows-latest'] : BOTH
   const ofEngine = reached.tests.filter(f => f.startsWith('engine/'))
   const together = reached.all || reached.since || ofEngine.length <= FEW ? [] : ofEngine
   const tests = reached.tests.filter(f => !together.includes(f))
@@ -113,27 +121,33 @@ export function plan (reached) {
     ? Array.from({ length: PARTS[os] }, (_, i) => `${i + 1}/${PARTS[os]}`).map(part => ({ os, part, builds: part }))
     : [{ os, part: '1/1', builds: `1/${PARTS[os]}` }]
   return {
-    check: reached.calx.length ? BOTH : [],
+    check: reached.calx.length ? systems : [],
     calx: reached.calx,
     fmt: reached.fmt,
-    test: reached.tests.length ? BOTH.flatMap(parts) : [],
+    test: reached.tests.length ? systems.flatMap(parts) : [],
     together,
     tests,
-    plugin: reached.plugin ? BOTH : [],
-    sweeps: dealt(reached.sweeps, reached.sweepSome, reached.sweepWhole),
-    items: reached.itemTable ? items(reached.sweepSome, reached.sweepWhole) : [],
-    harness: reached.harness || reached.docs ? BOTH : [],
+    plugin: reached.plugin ? systems : [],
+    sweeps: rest ? [] : dealt(reached.sweeps, reached.sweepSome, reached.sweepWhole),
+    items: reached.itemTable && !rest ? items(reached.sweepSome, reached.sweepWhole) : [],
+    harness: reached.harness || reached.docs ? systems : [],
     node: reached.node,
     docs: reached.docs,
-    packs: reached.packs
+    packs: reached.packs && !draft
   }
 }
 
 /** What the run says of it on its page. */
-export function inWords (jobs, reached, since) {
+export function inWords (jobs, reached, since, { draft = false, rest = false } = {}) {
+  if (rest) {
+    const left = [[jobs.check, '`calx check`'], [jobs.test, '`calx test`'], [jobs.plugin, 'the plugin'], [jobs.harness, 'the Node tests']].filter(([on]) => on.length).map(([, what]) => `${what} on Windows`)
+    if (jobs.packs) left.push('every resource pack')
+    return [`**Runs what the draft left out:** ${left.join(', ') || 'nothing, as the change reaches none of it'}.`, 'All else was green on this commit while it was a draft.']
+  }
+  if (draft) return ['**A draft: Windows and the resource packs wait until it is marked as ready.**', ...inWords(jobs, { ...reached, packs: false }, since)]
   const count = (list, one) => `${list.length} ${one}${list.length === 1 ? '' : 's'}`
   if (reached.all) return ['**Everything runs.**', ...reached.why.slice(0, 20).map(w => `- ${w}`)]
-  const rest = since
+  const whoRunsIt = since
     ? `What isn't run reads nothing that has changed since ${since}, the last commit of main where every check was green. The nightly runs everything.`
     : '`main` runs all of this on every version when this is merged, and the nightly everything.'
   const lines = [
@@ -159,12 +173,12 @@ export function inWords (jobs, reached, since) {
     : []
   return [`**Runs:** ${runs.join('; ') || 'nothing, as the change reaches no check'}.`,
     `**Not reached, so not run:** ${left.join(', ') || 'nothing'}.`, ...versions,
-    rest, ...reached.why.slice(0, 20).map(w => `- ${w}`)]
+    whoRunsIt, ...reached.why.slice(0, 20).map(w => `- ${w}`)]
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [file, option, since] = process.argv.slice(2)
-  if (option && (option !== '--since' || !/^[0-9a-f]{40}$/.test(since))) throw new Error('usage: ci-plan.mjs [reach.json [--since <commit>]]')
+  const { values: { since, ...part }, positionals: [file] } = parseArgs({ allowPositionals: true, options: { since: { type: 'string' }, draft: { type: 'boolean' }, rest: { type: 'boolean' } } })
+  if (since !== undefined && !/^[0-9a-f]{40}$/.test(since) || [since, part.draft, part.rest].filter(Boolean).length > 1) throw new Error('usage: ci-plan.mjs [reach.json [--since <commit> | --draft | --rest]]')
   let reached = { ...EVERYTHING, why: ['There is nothing to compare with, so everything was asked for.'] }
   if (file) {
     try {
@@ -175,9 +189,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       console.error(`::warning::${reached.why[0].replace(/\s+/g, ' ')}`)
     }
   }
-  const jobs = plan(reached)
+  const jobs = plan(reached, part)
   for (const [name, value] of Object.entries(jobs)) console.log(`${name}=${JSON.stringify(value)}`)
-  const words = inWords(jobs, reached, since).join('\n') + '\n'
+  const words = inWords(jobs, reached, since, part).join('\n') + '\n'
   process.stderr.write(words)
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, words)
 }

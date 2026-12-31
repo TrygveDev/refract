@@ -11,9 +11,20 @@ import { above, below } from '../../../tools/textures/mappings.js'
 import { shownOn } from '../../../tools/textures/shown.js'
 import { alike } from '../../../tools/blocks/boxes.mjs'
 import { DERIVED } from '../../../tools/blocks/table.mjs'
-import { shapesOf } from '../../../tools/blocks/shapes.mjs'
+import { shapesOf as readShapes } from '../../../tools/blocks/shapes.mjs'
 import { digTable } from './dig-table.js'
 import { repoRoot } from './paths.js'
+
+/** `make` that answers at once when it was asked the same before: the pages ask for each of the blocks on each of the versions. */
+function kept (make) {
+  const answers = new Map()
+  return (...asked) => {
+    const key = asked.join()
+    if (!answers.has(key)) answers.set(key, make(...asked))
+    return answers.get(key)
+  }
+}
+const shapesOf = kept(readShapes)
 
 /** What can differ, in the order the page has it. */
 export const ACTS = ['touch', 'open', 'closed', 'form', 'outline']
@@ -69,11 +80,11 @@ function brief () {
 }
 
 /** The states of 26.4.1 a client of `protocol` is shown as another one: with the pack, if the version gets one without asking for it. */
-function shownInstead (protocol, pack) {
+const shownInstead = kept((protocol, pack) => {
   const shown = pack && hasBlocks(protocol) ? shownOn(protocol) : { looks: [], real: [], under: [] }
   // Nobody bumps into a block or digs one that is too far for a coat, so what lies under that is what counts.
   return new Map([...sentAs(protocol), ...shown.looks, ...shown.real, ...shown.under])
-}
+})
 
 const HANGS = /^(vine|glow_lichen|sculk_vein|resin_clump)$/
 /** The states of `block` that count on `protocol`. What a game works out by itself from the blocks around is left out. */
@@ -193,9 +204,12 @@ const DOUBLES = /^(waxed|infested|petrified)_/
 const unseen = (name, props) => /_rail$|^(lever|redstone_wire)$/.test(name) ? [] : Object.values(FREE).flatMap(({ free }) => free.every(k => k in props) ? free : [])
 /** What a game does by itself at a block, whatever is drawn there. */
 const DOES = { 'is climbed': /^(ladder|scaffolding|vine|\w+_vines(_plant)?)$/, 'holds who is in it': /^(cobweb|powder_snow|sweet_berry_bush)$/, 'shines and burns': /^((soul_)?fire)$/, 'answers a click by itself': /^(repeater|comparator|lever|(?!iron_)\w+_(button|door|trapdoor|fence_gate))$/, 'stands off its middle': /^(bamboo|pointed_dripstone|sulfur_spike)$/ }
-// Up to 1.17.1 a cactus does so to dropped items and experience, which the server still has there (`takesItems` in tools/textures/carriers.js).
-const TAKES = 'takes items that touch it out of sight'
-const does = (name, protocol) => name === 'cactus' && protocol < 757 ? TAKES : Object.keys(DOES).find(what => DOES[what].test(name))
+/** Blocks some games change, or change something at, before the server has said so: what they do, and from which protocol to which (`STRAYS` in `tools/textures/carriers.js` has where each was read). */
+const STRAYS = { cactus: ['takes items that touch it out of sight', 0, 756], chorus_flower: ['is gone when an arrow hits it', 477, 754], target: ['turns when an arrow hits it', 735, 9999], tnt: ['is gone at a flint and steel', 0, 769] }
+function does (name, protocol) {
+  const [what, first, last] = STRAYS[name] ?? []
+  return protocol >= first && protocol <= last ? what : Object.keys(DOES).find(what => DOES[what].test(name))
+}
 const QUICK = 'breaks at one click'
 /**
  * A bed is there to be clicked, and the game leaves that to the server, as it does with a click on a daylight detector. On what isn't there for it the game at once puts down the block the player holds, so
@@ -206,7 +220,7 @@ const [BED, UNASKED, PASSED] = [/_bed$/, /^snow$/, 'leaves a click to what the p
 const [sleptOn, TURNED] = [props => props.part === 'head' && props.occupied === 'true', 'has no way to lay a sleeper']
 const offered = new Map()
 /**
- * Which blocks of `protocol`'s game have each form, by name, with how many ticks a hand needs for them at least, and whether a block of 26.4.1 could borrow it there (`free`). A pack gives a newer block a state the game has twice, as it shows the real one by the
+ * Which blocks of `protocol`'s game have each form, by name, with how many ticks a hand needs for them at least, what they do by themselves, and whether a block of 26.4.1 could borrow it there (`free`). A pack gives a newer block a state the game has twice, as it shows the real one by the
  * other. A state that is the only one of its block with its form is met by players as what it is, and who takes it makes that block wrong. Which of the others look the same takes the game's own files, so
  * here all of them could be lent, and whole blocks too. A crop that looks the same at two heights is aimed at by its height, so it isn't there twice.
  */
@@ -219,7 +233,7 @@ function offers (protocol) {
       const [form, hidden] = [JSON.stringify([kind.hit, kind.aim]), unseen(name, props)]
       if (!out.has(kind)) out.set(kind, new Map())
       const names = out.get(kind)
-      if (!names.has(name)) names.set(name, { free: form === '[[[0,0,0,16,16,16]],[[0,0,0,16,16,16]]]', ticks: Infinity })
+      if (!names.has(name)) names.set(name, { free: form === '[[[0,0,0,16,16,16]],[[0,0,0,16,16,16]]]', ticks: Infinity, itself: does(name, protocol) })
       names.get(name).ticks = Math.min(names.get(name).ticks, ticks[id])
       const key = JSON.stringify([name.replace(DOUBLES, ''), form, Object.entries(props).filter(([k]) => !hidden.includes(k))])
       alike.set(key, [...alike.get(key) ?? [], [names, name]])
@@ -260,7 +274,7 @@ const off = (ours, theirs) => volumes(ours, theirs).reduce((a, b) => a + b)
 const goesPast = (ours, theirs, now) => missed(ours, theirs) > Math.max(0.5, missed(ours, now)) + 1e-6
 
 /** Whether `protocol`'s game has a block that can be aimed at and does `what` by itself (`DOES`), or nothing if that is undefined. */
-const inReach = (protocol, what) => [...offers(protocol)].some(([kind, names]) => kind.aim.length && [...names.keys()].some(who => does(who, protocol) === what))
+const inReach = (protocol, what) => [...offers(protocol)].some(([kind, names]) => kind.aim.length && [...names.values()].some(({ itself }) => itself === what))
 
 /**
  * What `protocol`'s game has for the block `name` of 26.4.1 that is nearer than what it goes as: { nearer, where, other, unfit, bad, body, outline, both, of }. `nearer` has the blocks by name, and whether one of
@@ -274,13 +288,15 @@ const inReach = (protocol, what) => [...offers(protocol)].some(([kind, names]) =
  */
 export function nearerOnes (protocol, name, pack = protocol > 47) {
   const [server, theirs, down, as, all] = [shapesOf(779), shapesOf(protocol), below(protocol), shownInstead(protocol, pack), offers(protocol)]
-  const [block, digs, found] = [blocks.get(name), byHand(779), new Map()]
+  const [block, digs, found, own] = [blocks.get(name), byHand(779), new Map(), does(name, protocol)]
   const out = { nearer: new Map(), where: new Map(), other: new Set(), unfit: new Map(), bad: false, hasty: 0, body: 0, outline: 0, both: 0, of: 0 }
   for (const id of counted(block, protocol)) {
     const [ours, is, ticks] = [server[id], theirs[down[as.get(id) ?? id]], digs[id]]
     const [body, outline] = farOff(block, protocol, ours, is)
     const hasty = is.touch && is.aim.length > 0 && brief().has(id)
-    if (outline > 1 && (is.aim.length || inReach(protocol, does(name, protocol)))) out.bad = true
+    // Keep the loss or gain of a solid body in the older rows, even if no nearer shape is known.
+    if (protocol < 477 && body > 1) out.bad = true
+    if (outline > 1 && (is.aim.length || inReach(protocol, own))) out.bad = true
     out.hasty += hasty
     out.body += body > 0
     out.outline += outline > 0
@@ -304,11 +320,11 @@ export function nearerOnes (protocol, name, pack = protocol > 47) {
       const same = (mob ? 0 : b) + o === body + outline
       if ((b > body && !mob) || o > outline || (mob ? 0 : b) + o > body + outline || (same && !hasty)) continue
       const further = (!mob && off(ours.hit, kind.hit) > bump + 1e-6) || off(ours.aim, kind.aim) > aim + 1e-6 || goesPast(ours.aim, kind.aim, is.aim)
-      for (const [who, { free, ticks: its }] of names) {
+      for (const [who, { free, ticks: its, itself }] of names) {
         if (same && (kind.touch || Math.abs(its - ticks) > ticks)) continue
         const unasked = asleep && !BED.test(who) ? TURNED : BED.test(name) && UNASKED.test(who) ? PASSED : null
-        if (soon || unasked || does(who, protocol) !== does(name, protocol)) {
-          if (!further) out.unfit.set(who, soon ? QUICK : unasked ?? does(who, protocol) ?? `never ${does(name, protocol)}`)
+        if (soon || unasked || itself !== own) {
+          if (!further) out.unfit.set(who, soon ? QUICK : unasked ?? itself ?? `never ${own}`)
         } else if (further) out.other.add(who)
         else {
           out.nearer.set(who, free || out.nearer.get(who) === true)
