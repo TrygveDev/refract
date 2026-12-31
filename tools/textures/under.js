@@ -224,6 +224,16 @@ export function setAside (spare, states = [], newest = () => undefined, protocol
     const carrier = spare.find(c => c.facts.class === of && !!c.wet === wet && !c.is.solid && !c.only && (!type || c.props.type === type))
     return carrier ? [{ carrier, ...how }] : []
   }))
+  // Eight layers of snow stop the feet two pixels below the top and take a click at the top, just like mud.
+  // A real pile keeps its eighth layer under a coat of its own. A neighbor change can take unsupported snow away.
+  if (protocol >= PARTS && protocol < 477) {
+    const snow = layers => states.find(s => s?.block === 'snow' && s.props.layers === layers)
+    const [full, lower] = [snow('8'), snow('7')]
+    if (full && lower) {
+      const back = protocol < FLAT ? { ids: [full.id], twins: new Map([[full.id, lower.id]]) } : { to: lower.id }
+      empty.push({ carrier: { ...full, ...back, as: newest(full.id), by: 'alone', turns: true }, bits: 'block/mud', of: /^mud$/ })
+    }
+  }
   return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }
 }
 

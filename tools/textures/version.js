@@ -152,6 +152,11 @@ export async function make (entry, world, minecraftData) {
   const marks = chosen?.left.flatMap(({ block }) => markOf(block)) ?? []
   const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same' && !marks.some(({ block }) => block === one.block)), ...hangs?.left ?? [], ...owners(chosen.empty, newest, world.facts).map(({ block }) => ({ block: flat ? drawnHere(block) : block })), ...lain(newest, world.facts, protocol)]) : { coats: [], not: [] }
   coats.push(...marks)
+  // Keep the picture on farmland at a distance. Only the mud close to the player needs a stand.
+  if (chosen && protocol >= COATS && wearing) {
+    const mud = chosen.shown.filter(({ block }) => block.name === 'mud')
+    for (const coat of lay(mud).coats) coats.push({ ...coat, close: true })
+  }
   if (chosen && !flat && wearing) coats.push(...bookOn(chosen.shown, newest))
   if (chosen && !stands) {
     const find = beneath({ newest, client, chosen, protocol, down: below(protocol) })
