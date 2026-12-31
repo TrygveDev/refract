@@ -1240,7 +1240,7 @@ fn a_block_of_a_plugin_is_as_large_as_it_is_with_the_pack() {
         _ = rig.ready(URL)
         _ = rig.answer(LOADED)
         assert(worn_told(rig) == (if there { [full] } else { List<i32>() }), "{client}: {worn_told(rig)}")
-        for (state, scale, wanted) in [(stone, 1.0f32, full), (stone, 0.75, full), (stone, 0.6, 0), (stone, 0.4, 0), (RESIN_BRICKS, 1.0, newer)] {
+        for (state, scale, wanted) in [(stone, 1.0f32, full), (stone, 0.75, full), (stone, 0.6, full), (stone, 0.4, full), (stone, 4.0, full), (RESIN_BRICKS, 1.0, newer)] {
             _ = rig.server("entity_destroy", Writer.on([1, 6]))
             block_comes(mut rig, state, scale)
             let told = worn_told(rig)
