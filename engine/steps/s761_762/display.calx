@@ -428,9 +428,8 @@ impl Displays {
         let root = self.root(shown) else return none
         if root == self.player { return none }
         let it = self.mounts.find(root) else return none
-        let slow = it.takes() > 0
-        if self.seat == some(root) and (not slow or self.steers) { return none }
-        if slow and shown.client < HAS_UPRIGHT { return none }
+        if self.seat == some(root) and (not it.slow or self.steers) { return none }
+        if it.slow and shown.client < HAS_UPRIGHT { return none }
         var at = it.top(i32(self.lying.get(root) ?? 0u8)) else return none
         if shown.with != some(root) {
             var all = 0usize

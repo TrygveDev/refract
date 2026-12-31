@@ -103,14 +103,19 @@ pub struct Mount {
     /// How large a slime is, 1 for a small armor stand and 2 for one that is a marker. And whether it is a young one.
     pub size: i32 = 0
     pub young: bool = false
-    /// Where a cart or a boat is on the player's screen, how it is turned there, in degrees, and how it goes on.
+    /// Whether it is a cart or a boat, which take longer to a new place than a stand. This is asked for everything that moves, so it is found out once.
+    pub slow: bool = false
+    /// Where such a one is on the player's screen, how it is turned there, in degrees, and how it goes on.
     pub seen: Vec3 = (0.0, 0.0, 0.0)
     pub looks: f64 = 0.0
     way: Way? = none
 }
 
 /// One of type `kind` that has just come.
-pub fn newcomer(kind: u8, at: Vec3, yaw: u8 = 0) -> Mount { return Mount { kind: kind, at: at, seen: at, looks: degrees(yaw) } }
+pub fn newcomer(kind: u8, at: Vec3, yaw: u8 = 0) -> Mount {
+    if kind != BOAT and kind != CHEST_BOAT and not CARTS.contains(kind) { return Mount { kind: kind, at: at } }
+    return Mount { kind: kind, at: at, slow: true, seen: at, looks: degrees(yaw) }
+}
 
 fn degrees(yaw: u8) -> f64 { return f64(angle_to_degrees(yaw)) }
 
@@ -118,12 +123,15 @@ impl Mount {
     /// It goes `x`, `y` and `z` steps on.
     pub fn goes(mut self, x: i16, y: i16, z: i16) {
         self.at = (self.at.0 + f64(x) / STEP, self.at.1 + f64(y) / STEP, self.at.2 + f64(z) / STEP)
-        self.seen = self.at
-        self.way = none
+        if self.slow {
+            self.seen = self.at
+            self.way = none
+        }
     }
 
-    /// It is turned to `yaw`.
+    /// It is turned to `yaw`, which matters for what is slow.
     pub fn turns(mut self, yaw: u8) {
+        if not self.slow { return }
         self.seen = self.at
         self.looks = degrees(yaw)
         self.way = none
@@ -135,8 +143,8 @@ impl Mount {
         self.turns(yaw)
     }
 
-    /// In how many ticks it goes to a new place on the player's screen, if that is a cart or a boat, which take longer than a stand. Else 0.
-    pub fn takes(self) -> i64 { return if self.is_boat() { BOAT_TAKES } else if CARTS.contains(self.kind) { CART_TAKES } else { 0 } }
+    /// In how many ticks it goes to a new place on the player's screen, if it is slow. Else 0.
+    pub fn takes(self) -> i64 { return if not self.slow { 0 } else if self.is_boat() { BOAT_TAKES } else { CART_TAKES } }
 
     pub fn is_boat(self) -> bool { return self.kind == BOAT or self.kind == CHEST_BOAT }
 
@@ -196,7 +204,7 @@ impl Mount {
 
     /// Where its riders are in the newest game while it stands as `pose` says, or none if they can't be kept with it.
     pub fn top(self, pose: i32) -> Vec3? {
-        if self.takes() > 0 {
+        if self.slow {
             if not self.placed { return none }
             return some((self.seen.0, self.seen.1 + (if self.is_boat() and self.size == BAMBOO { ON_A_RAFT } else { ON_WHEELS }), self.seen.2))
         }

@@ -369,7 +369,7 @@ impl Quick<Store> for Moved {
         if it.leads { return Seen.Full }
         it.goes(try r.i16(), try r.i16(), try r.i16())
         // One that also turns has two angles and whether it is on the ground behind that. A boat has its riders by how it is turned.
-        if it.is_boat() and r.left() > 1usize { it.turns(try r.angle()) }
+        if it.slow and r.left() > 1usize { it.turns(try r.angle()) }
         return Seen.Same
     }
 }
@@ -380,7 +380,7 @@ impl Quick<Store> for Turned {
     fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
         let entity = try r.varint()
         let it = mut store.displays.mounts.find(entity) else return if store.displays.has(entity) { Seen.Full } else { Seen.Same }
-        if it.takes() == 0 { return Seen.Same }
+        if not it.slow { return Seen.Same }
         if it.leads { return Seen.Full }
         it.turns(try r.angle())
         return Seen.Same
