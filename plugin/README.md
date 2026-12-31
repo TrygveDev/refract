@@ -370,6 +370,7 @@ Calcite starts without Refract and older Java games cannot join.
 ## Keep Refract running
 
 Calcite turns a plugin off after five faults in a minute. For Refract that means nobody on an older version can play until you restart the server.
+A Calcite newer than 1.0.2 will no longer count a fault in the packet of one player, unless it ran out of time. **No released Calcite has that yet.**
 On 0.5.0 this can happen when a plugin takes away more than 64 moving blocks, items or texts at once near players on 1.9 to 1.19.3. The next release mends that.
 With the lines below Refract stays on until then, and you can keep them afterwards if you want to be sure.
 

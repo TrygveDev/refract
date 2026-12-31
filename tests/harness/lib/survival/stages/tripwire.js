@@ -65,14 +65,14 @@ export default {
       ...STRING.map(pos => client.watchBlock(pos, b => { if (newer.has(b.state)) flashed.add(newer.get(b.state)) })),
       ...HOOKS.map(pos => client.watchBlock(pos, b => { if (pulled.has(b.state)) pulls++ }))
     ]
-    const stay = async (what, x, z, done) => {
+    const stay = async (what, x, z, { done, off = 0.05 } = {}) => {
       const moved = client.moved
       await client.walkTo(x, z, done, 5000)
       await ctx.idle(200 + latency)
       const [here, there] = [client.position(), await entityData(server, ctx.username, 'Pos')]
       const apart = Math.max(Math.abs(here.x - there[0]), Math.abs(here.y - there[1]), Math.abs(here.z - there[2]))
       if (client.moved > moved) ctx.problem(`${what}: the server put the player back ${client.moved - moved} times`)
-      if (apart > 0.05) ctx.problem(`${what}: the player is at ${[here.x, here.y, here.z].map(v => v.toFixed(2)).join(' ')}, and the server has them at ${there.map(v => v.toFixed(2)).join(' ')}`)
+      if (apart > off) ctx.problem(`${what}: the player is at ${[here.x, here.y, here.z].map(v => v.toFixed(2)).join(' ')}, and the server has them at ${there.map(v => v.toFixed(2)).join(' ')}`)
     }
     const notes = []
 
@@ -177,8 +177,11 @@ async function mushroom (ctx, { both, stay }) {
     await ctx.put(at(2, dy, 1), 'stone')
     await ctx.put(at(2, dy, 0), `shelf_mushroom[facing=north,age=${wide}]`)
     await both('beside the way', at(2, dy, 0), 'shelf_mushroom', { facing: 'north', age: wide })
-    await stay(`past a shelf mushroom of age ${wide}, ${dy} up`, HOME.x + 4.5, HOME.z + 0.5)
-    if (client.position().x < HOME.x + 4) ctx.problem(`the player got no farther than ${client.position().x.toFixed(2)} past a shelf mushroom of age ${wide}, ${dy} up`)
+    // The head of a player that a grown one is from 1.21.9 to 26.2 is in the way as the mushroom is in the newest game, three pixels farther in.
+    const stops = client.block(at(2, dy, 0))?.name === 'player_wall_head' && ctx.protocol <= 775 // a bot for newer ones knows no walls
+    await stay(`past a shelf mushroom of age ${wide}, ${dy} up`, HOME.x + 4.5, HOME.z + 0.5, { off: stops ? 0.2 : 0.05 })
+    const { x } = client.position()
+    if (stops ? x < HOME.x + 1.7 || x > HOME.x + 2 : x < HOME.x + 4) ctx.problem(`the player got to ${x.toFixed(2)} at a shelf mushroom of age ${wide}, ${dy} up`)
     for (const dz of [0, 1]) await server.setBlock(at(2, dy, dz), 'air')
   }
   await server.ask('kill @e[type=minecraft:item]')

@@ -41,6 +41,7 @@ import effects from './effects.js'
 import vitals from './vitals.js'
 import worlds from './worlds.js'
 import ownWorlds from './own-worlds.js'
+import pluginWorlds from './plugin-worlds.js'
 import modes from './modes.js'
 import elytra from './elytra.js'
 import bed from './bed.js'
@@ -147,7 +148,7 @@ export const STAGES = [
   effects,
   vitals,
   worlds, modes, elytra, bed, otherPlayer,
-  ownWorlds,
+  ownWorlds, pluginWorlds,
   fight,
   blows,
   shield,

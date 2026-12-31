@@ -98,8 +98,14 @@ const marks = Array.from({ length: Math.ceil(server.length / 64) }, () => 0n)
 for (const id of until.keys()) marks[id >> 6] |= 1n << BigInt(id & 63)
 if (shapes.length > 255) throw new Error(`${shapes.length} shapes don't fit a byte`)
 
-const softs = [...soft].filter(([, protocol]) => protocol >= NEW).map(([name, protocol]) => ({ name, first: blocks.get(name).minStateId, count: blocks.get(name).maxStateId - blocks.get(name).minStateId + 1, protocol })).sort((a, b) => a.first - b.first)
-if (softs.length > 7) throw new Error(`${softs.length} blocks don't fit three bits`)
+// The young and the grown shelf mushrooms apart, as only the grown ones go as a head (`steps.s777_778.heads`).
+const AGES = { shelf_mushroom: 2 }
+const softs = [...soft].filter(([, protocol]) => protocol >= NEW).flatMap(([name, protocol]) => {
+  const { minStateId: first, maxStateId: last } = blocks.get(name)
+  const [ages, count] = [AGES[name] ?? 1, (last - first + 1) / (AGES[name] ?? 1)]
+  return Array.from({ length: ages }, (_, age) => ({ name, first: first + age * count, count, protocol }))
+}).sort((a, b) => a.first - b.first)
+if (softs.length > 15) throw new Error(`${softs.length} kinds don't fit four bits`)
 
 const firsts = []
 const boxes = shapes.flatMap(s => { firsts.push(firsts.length ? firsts.at(-1) + shapes[firsts.length - 1].boxes.length : 0); return s.boxes })
