@@ -135,7 +135,7 @@ export default {
     const hangs = async () => {
       const start = Date.now()
       const frames = () => Object.values(client.bot.entities).filter(e => /item_?frame$/i.test(e.name) && e.metadata?.[0] & 0x20)
-      const said = () => (heard.since(start, /^map$/).at(-1)?.data.icons ?? []).map(icon => printed(JSON.stringify(icon.displayName ?? '')).text.trim())
+      const said = () => (heard.since(start, /^map$/).at(-1)?.data.icons ?? []).map(({ displayName: name = '' }) => printed(typeof name === 'string' ? name : JSON.stringify(name)).text.trim())
       const sees = async (what, lines) => {
         const right = () => frames().length === (lines.length ? 1 : 0) && (!lines.length || JSON.stringify(said()) === JSON.stringify(lines)) && !shown().some(l => l.text)
         if (!await ctx.until(right, 1500)) ctx.problem(`${what}: the client has ${frames().length} frames nobody sees and a map that says ${JSON.stringify(said())}, and should have ${JSON.stringify(lines)}`, ctx.packets(/entity|map/))
