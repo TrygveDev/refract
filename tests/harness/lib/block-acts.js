@@ -193,9 +193,12 @@ const DOUBLES = /^(waxed|infested|petrified)_/
 const unseen = (name, props) => /_rail$|^(lever|redstone_wire)$/.test(name) ? [] : Object.values(FREE).flatMap(({ free }) => free.every(k => k in props) ? free : [])
 /** What a game does by itself at a block, whatever is drawn there. */
 const DOES = { 'is climbed': /^(ladder|scaffolding|vine|\w+_vines(_plant)?)$/, 'holds who is in it': /^(cobweb|powder_snow|sweet_berry_bush)$/, 'shines and burns': /^((soul_)?fire)$/, 'answers a click by itself': /^(repeater|comparator|lever|(?!iron_)\w+_(button|door|trapdoor|fence_gate))$/, 'stands off its middle': /^(bamboo|pointed_dripstone|sulfur_spike)$/ }
-// Up to 1.17.1 a cactus does so to dropped items and experience, which the server still has there (`takesItems` in tools/textures/carriers.js).
-const TAKES = 'takes items that touch it out of sight'
-const does = (name, protocol) => name === 'cactus' && protocol < 757 ? TAKES : Object.keys(DOES).find(what => DOES[what].test(name))
+/** Blocks some games change, or change something at, before the server has said so: what they do, and from which protocol to which (`STRAYS` in `tools/textures/carriers.js` has where each was read). */
+const STRAYS = { cactus: ['takes items that touch it out of sight', 0, 756], chorus_flower: ['is gone when an arrow hits it', 477, 754], target: ['turns when an arrow hits it', 735, 9999], tnt: ['is gone at a flint and steel', 0, 769] }
+function does (name, protocol) {
+  const [what, first, last] = STRAYS[name] ?? []
+  return protocol >= first && protocol <= last ? what : Object.keys(DOES).find(what => DOES[what].test(name))
+}
 const QUICK = 'breaks at one click'
 /**
  * A bed is there to be clicked, and the game leaves that to the server, as it does with a click on a daylight detector. On what isn't there for it the game at once puts down the block the player holds, so
