@@ -1,0 +1,42 @@
+name: lab-calcite-packs
+on:
+  push:
+    branches: [trial/calcite-packs]
+permissions:
+  contents: read
+jobs:
+  test:
+    name: ${{ matrix.what }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - what: as it is
+            without: ''
+          - what: without what's left of the time
+            without: 'con.loads = p.loads.taken_up(now, self.pack_load_ns())'
+    env:
+      CXX: clang++
+      CALX_LTO: "0"
+      WITHOUT: ${{ matrix.without }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: TrygveDev/calcite, ref: cef6eaa2896f67df66e392e1bb6eccd595a760a7 }
+      - uses: ./.github/actions/setup-calx
+        with:
+          toolchain: "true"
+      - name: Take the line out
+        if: env.WITHOUT != ''
+        run: |
+          grep -cF "$WITHOUT" src/server/network.calx | grep -qx 1
+          grep -vF "$WITHOUT" src/server/network.calx > "$RUNNER_TEMP/network.calx"
+          cp "$RUNNER_TEMP/network.calx" src/server/network.calx
+          git diff --stat
+      - run: calx oracle/fetch.calx
+      - run: calx run src/test/restart_translated.calx
+      - run: calx run src/test/configuration.calx
+        if: always()
+      - run: calx run src/test/handoff.calx
+        if: always()
