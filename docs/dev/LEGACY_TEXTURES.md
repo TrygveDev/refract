@@ -875,10 +875,12 @@ the same with a trapdoor for the side that was clicked (`ShelfMushroomBlock.getS
 signal, as `minecraft:block_state` from 1.20.5 on and as `BlockStateTag` before (`AT_THE_CLICK` in [`items.calx`](../../engine/steps/s777_778/items.calx)). The game gives the block that as soon as it is down, before anything is drawn (`BlockItem.place`), so the mushroom is there at the click, and the arm moves.
 Without that the item was a rabbit hide, which the game does nothing with. `placed-as.test.js` holds the item to the state the pack has for the block.
 
-Wolf armor goes as a warped fungus on a stick from 1.16 to 1.20.4, whose stacks can't say that they wear out. Of what those games have, only a food on a stick wears out and does nothing by itself (`FoodOnAStickItem.use`), and the bar shows the same share of its uses
-as the real one. But it steers a strider (`Strider.getControllingPassenger`), so wolf armor at hand is that of a horse again as long as the player rides, with the same look and without a bar ([`hand.calx`](../../engine/steps/s777_778/hand.calx)).
+Wolf armor goes as a warped fungus on a stick up to 1.20.4, whose stacks can't say that they wear out, and on 1.14 and 1.15 as a carrot on one. Of what those games have, only a food on a stick wears out and does nothing by itself (`FoodOnAStickItem.use`, `CarrotOnAStickItem.use`), and the bar shows the
+same share of its uses as the real one. But it steers a strider or a pig (`Strider.getControllingPassenger`, `Pig.canBeControlledByRider`), so wolf armor at hand is that of a horse again as long as the player rides, with the same look and without a bar ([`hand.calx`](../../engine/steps/s777_778/hand.calx)).
 
-A bucket with a sulfur cube goes as an oak boat before 26.2. An empty bucket, which it is without the pack, takes up the water it is clicked on until the server answers, and up to 1.20.4 sixteen go in a slot. Every other bucket pours something out or is drunk. A boat moves the arm at the click and leaves
+A spyglass is armor for a horse up to 1.16.5, as one of that goes in a slot and nothing happens when it is used. The server says when the player looks through it ([`spyglass.calx`](../../engine/spyglass.calx)).
+
+A bucket with a sulfur cube goes as an oak boat before 26.2, and one with powder snow up to 1.16.5. An empty bucket, which it is without the pack, takes up the water it is clicked on until the server answers, and up to 1.20.4 sixteen go in a slot. Every other bucket pours something out or is drunk. A boat moves the arm at the click and leaves
 the rest to the server (`BoatItem.use`), as the real one does with the cube (`MobBucketItem.emptyContents`, 26.4.1 jar). Where a boat has no room, as on a wall, the arm moves when the server has answered, and so does it without the pack. The sound comes then on all of them (`let_out` in
 [`own_hands.calx`](../../engine/own_hands.calx)).
 
