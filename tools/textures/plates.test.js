@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { deflateSync } from 'node:zlib'
 import { alpha, mean } from './states.js'
-import { CARRIERS, LAMP_SIDE, LAMP_STAND, LARGER, PLATE, SMALLER, amiss, cheapest, choose, chooseParts, fileOf, headOf, held, lampHand, larger, lowest, numbered, outside, placed, plateOf, quadsOf, shapeOf, smaller, spots, standFor, standOf, standing, tiles, uncovered, upright, worn } from './plates.js'
+import { CARRIERS, LAMP_SIDE, LAMP_STAND, LARGER, PLATE, SMALLER, amiss, cheapest, choose, chooseParts, fileOf, headOf, held, lampHand, larger, lowest, numbered, outside, placed, plateOf, quadsOf, shapeOf, slowLast, smaller, spots, standFor, standOf, standing, tiles, uncovered, upright, worn } from './plates.js'
 
 const SHAPES = [...new Set(LARGER.map(c => shapeOf(c.name)))]
 const SMALL = [...new Set(SMALLER.map(c => shapeOf(c.name)))]
@@ -247,6 +247,14 @@ test('each picture goes to an item so that all of them together look most like t
   // The one that is best for both goes to the one that would lose more without it, and what is over gets nothing.
   assert.deepEqual(cheapest([[1, 2, 9], [1, 5, 9]]), [1, 0])
   assert.deepEqual(cheapest([]), [])
+})
+
+test('what takes longest to paint goes to the pictures a player meets least', () => {
+  // The first two would both rather have the last one.
+  const costs = [[9, 8, 1], [7, 9, 2], [5, 5, 5]]
+  assert.deepEqual(cheapest(costs), [2, 0, 1])
+  assert.deepEqual(cheapest(slowLast(costs, [false, false, true])), [1, 0, 2])
+  assert.deepEqual(cheapest(slowLast(costs, [false, false, false])), [2, 0, 1])
 })
 
 test('a picture\'s color is read however the file keeps it', () => {
