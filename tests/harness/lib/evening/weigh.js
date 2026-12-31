@@ -124,6 +124,7 @@ export async function weighAll ({ xlate, record, clients, times = 1, steps = 6, 
       sent: sent(path.resolve(xlate), protocol, once),
       fault: code ? `ended with ${code} ${err}` : null
     }
+    if ([47, 340].includes(protocol) && fs.existsSync(record + '.times')) w.stacks = await stacksAgain(path.resolve(xlate), protocol, record, frames, nameOf, weigh, log)
     all[protocol] = w
     if (crowd) {
       const others = Array.from({ length: crowd - 1 }, (_, i) => clients[(clients.indexOf(protocol) + 1 + i) % clients.length])
@@ -243,4 +244,80 @@ export function callersOf (lines, names) {
     if (mark !== '<') above = []
   }
   return callers
+}
+
+// Measure what repeats cost by sending the same packets twice more. Once with just the stacks
+// new to that player in a minute and once with empty slots, so both pay for the windows.
+async function stacksAgain (xlate, protocol, record, frames, nameOf, weigh, log) {
+  const { frame } = await import('../framing.js')
+  const { parsePacket, serializePacket } = await import('../protocol.js')
+  const version = loadVersion(779)
+  const times = JSON.parse(fs.readFileSync(record + '.times'))
+  const seen = new Map()
+  const counts = {}
+  const all = []
+  const fresh = []
+  const empty = []
+  const track = []
+  const put = (name, data) => serializePacket(version, 'play', 'toClient', name, data)
+  for (const [index, { payload }] of frames.entries()) {
+    const name = nameOf(index)
+    const packet = frame(payload)
+    all.push(packet)
+    if (!['window_items', 'set_slot', 'set_cursor_item', 'set_player_inventory', 'entity_equipment'].includes(name)) {
+      fresh.push(packet)
+      empty.push(packet)
+      continue
+    }
+    const { data, consumed, error } = parsePacket(version, 'play', 'toClient', payload)
+    if (!consumed || !put(name, data).equals(payload)) throw new Error(name + ' did not round trip, ' + error)
+    const row = counts[name] ??= { packets: 0, stacks: 0, repeated: 0, samePacket: 0, plain: 0, repeatedPlain: 0 }
+    row.packets++
+    const slots = name === 'window_items' ? [...data.items.map((_, i) => [data.items, i]), [data, 'carriedItem']]
+      : name === 'entity_equipment' ? data.equipments.map(e => [e, 'item'])
+        : [[data, name === 'set_slot' ? 'item' : 'contents']]
+    for (const [holder, at] of slots) {
+      const item = holder[at]
+      if (!item.itemCount) continue
+      row.stacks++
+      const plain = !item.addedComponentCount && !item.removedComponentCount
+      if (plain) row.plain++
+      const bytes = put('set_cursor_item', { contents: item }).toString('base64')
+      const before = seen.get(bytes)
+      if (before !== undefined && times[index] - times[before] <= 60000) {
+        row.repeated++
+        if (plain) row.repeatedPlain++
+        if (before === index) row.samePacket++
+        holder[at] = { itemCount: 0 }
+      }
+      seen.set(bytes, index)
+    }
+    fresh.push(frame(put(name, data)))
+    for (const [holder, at] of slots) holder[at] = { itemCount: 0 }
+    empty.push(frame(put(name, data)))
+    track.push([index, name])
+  }
+  const tally = {}
+  for (const [key, packets] of Object.entries({ all, fresh, empty })) {
+    const stream = Buffer.concat(packets)
+    const table = {}
+    for (let run = 0; run < 3; run++) {
+      const { code, err, rows } = await weigh(xlate, protocol, stream)
+      if (code || rows.length !== frames.length + 1 || /bad_input|handler_failed|runaway/.test(err)) throw new Error('weigh ' + key + ' ' + rows.length + ' ' + err.slice(0, 300))
+      const totals = {}
+      for (const [index, name] of track) {
+        const [, , us, turns] = rows[index + 1]
+        for (const group of ['total', name]) {
+          const cost = totals[group] ??= { us: 0, turns: 0 }
+          cost.us += us
+          cost.turns += turns
+        }
+      }
+      for (const [group, cost] of Object.entries(totals)) (table[group] ??= []).push(cost)
+    }
+    tally[key] = table
+  }
+  const result = { counts, tally, duration: times.at(-1) - times[0], frames: times.length }
+  log('Stacks on ' + protocol + ': ' + JSON.stringify(result))
+  return result
 }

@@ -92,11 +92,12 @@ export class EveningPlayer {
 
   keep (client, file) {
     const out = fs.createWriteStream(file + '.bin')
+    const times = []
     let sent = 0
     this.doing = [[0, 'join', Date.now()]]
     this.note = what => { this.doing.push([sent, what, Date.now()]) }
-    client.client.keep = (state, payload) => { if (state === 'configuration' || state === 'play') { out.write(frame(payload)); sent++ } }
-    client.client.closed.then(() => { this.note('end'); out.end(); fs.writeFileSync(file + '.json', JSON.stringify(this.doing)) })
+    client.client.keep = (state, payload) => { if (state === 'configuration' || state === 'play') { times.push(Date.now()); out.write(frame(payload)); sent++ } }
+    client.client.closed.then(() => { this.note('end'); out.end(); fs.writeFileSync(file + '.bin.times', JSON.stringify(times)); fs.writeFileSync(file + '.json', JSON.stringify(this.doing)) })
   }
 
   async goHome () {
