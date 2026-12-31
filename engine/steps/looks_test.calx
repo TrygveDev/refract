@@ -1075,6 +1075,49 @@ fn a_text_from_before_a_late_pack_gets_its_size_once_the_player_moves() {
     }
 }
 
+// What the text looks like from now on, as entries of its data in 26.4.1.
+fn text_data(rig: mut Rig, entries: List<u8>) -> List<String> {
+    var w = Writer.new()
+    w.varint(6)
+    w.raw(entries)
+    w.u8(0xFF)
+    return rig.server("entity_metadata", w)
+}
+
+// The text is told to say `words`.
+fn text_says(rig: mut Rig, words: str) -> List<String> {
+    var entry: List<u8> = [23, 5, 8, 0, u8.wrap(words.len())]
+    entry.extend(words.to_bytes())
+    return text_data(mut rig, entry)
+}
+
+// It fades on its own stands, and what rides doesn't fade, so it is gone at once on the mob. What it says there is forgotten when it changes unseen, with all that is known of it.
+@test
+fn a_text_that_fades_comes_off_a_mob_with_all_its_lines() {
+    for client in [735, 754, 758, 761] {
+        for words in ["One\nTwo", "One\nTwo\nThree", "One"] {
+            for now in ["Six\nTwo", "Six\nTwo\nThree", "One", ""] {
+                for leaves in [false, true] {
+                    var rig = rig_beside_a_golem(client)
+                    text_comes(mut rig, words)
+                    _ = text_data(mut rig, [26, 0, 100])
+                    rig.t.clock(500)
+                    // Two seconds from here to where nothing of it is drawn.
+                    _ = text_data(mut rig, [8, 1, 0, 9, 1, 40, 26, 0, 5])
+                    rig.t.clock(503)
+                    _ = rig.server("set_passengers", Writer.on([5, 1, 6]))
+                    _ = text_says(mut rig, now)
+                    rig.t.clock(506)
+                    _ = if leaves { rig.server("entity_destroy", Writer.on([1, 5])) } else { rig.server("set_passengers", Writer.on([5, 0])) }
+                    // Every line of it is written once more, as its stands have said nothing of it since.
+                    let lines = if now == "" { 0usize } else { now.split("\n").len() }
+                    assert(fonts_told(rig).len() >= lines, "{client}, {words}, {now}, {leaves}: {fonts_told(rig).len()}")
+                }
+            }
+        }
+    }
+}
+
 // It is written anew where it stands then, as none of its lines there is one it had on the mob.
 @test
 fn a_text_stays_whole_when_the_mob_it_is_on_goes_away() {

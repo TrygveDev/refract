@@ -10,6 +10,7 @@ Record later changes here when the pull request title alone would miss something
 Before the next release, move those details into its release files. Remove each line once you have covered it.
 
 - **On 1.16 to 1.19.3, floating text from plugins has its own size with the pack, with its own box and its shadow.** It used to look like a name tag, however large the plugin made it. On 1.19.3 and older, floating text also stands a pixel lower, as on 26.4.
+- **On 1.9 to 1.19.3, players are no longer thrown out when a plugin takes away more than 64 moving blocks, items or texts at once.** That could happen on 0.5.0 too.
 - **On 1.9 to 1.19.3, floating text over a player or a mob no longer comes back with its old words** when it changed while it was too far away to see. A text that changed while it was on its way somewhere could keep its old words too.
 - **On 1.8 to 1.12.2, cod, salmon and tropical fish are silent while they swim, as they are today.** You used to hear a silverfish. On 1.8 a snow golem no longer sounds like steps in the snow while it stands still.
 - **Lava Chicken plays its own song on 1.8 to 1.20.2** with the pack. It used to play disc 13 there. Those players download 1.4 MB more, and each their whole pack once more, as the sounds are in it. On 1.8 to 1.9.2 the song goes on for up to a second after the disc is taken out.
