@@ -10,11 +10,11 @@ import { load } from '../../../../../tools/registries/lists.mjs'
 import { hold, uses } from './holding.js'
 import { played } from './sounds.js'
 
-/** What a game up to 1.20.6 lets no click go on behind (`gen.picks.TAKING`). A shelf is an open trapdoor of wood up to 1.13.2, whose top the clicks here are on. */
-const TAKING = ['note_block', 'dispenser', 'dropper', 'trapdoor', 'oak_trapdoor']
+/** What a game up to 1.20.6 lets no click go on behind (`gen.picks.TAKING`). */
+const TAKING = ['note_block', 'dispenser', 'dropper']
 /** Blocks that leave a click alone. On each version some of them are lent one of those, and which ones is for the pack to say. */
 const LENT = ['cherry_wood', 'stripped_cherry_wood', 'stripped_pale_oak_wood', 'cherry_planks', 'mangrove_planks', 'deepslate', 'cobbled_deepslate', 'polished_deepslate', 'deepslate_tiles', 'deepslate_iron_ore', 'chiseled_deepslate',
-  'tuff_bricks', 'copper_block', 'raw_iron_block', 'raw_copper_block', 'polished_blackstone_bricks', 'calcite_pillar', 'chiseled_soulshale', 'acacia_shelf']
+  'tuff_bricks', 'copper_block', 'raw_iron_block', 'raw_copper_block', 'polished_blackstone_bricks', 'calcite_pillar', 'chiseled_soulshale']
 const [MAIN, OFF, ARROWS] = [36, 45, 37]
 const HAD = 5
 const ground = at(2, -1, 0)
@@ -46,8 +46,6 @@ export default {
     }
     const lent = new Map()
     for (const block of LENT) {
-      // From 1.14 on the one it is shown hangs on where the player looks (`shelf-sides`).
-      if (block === 'acacia_shelf' && protocol >= 477) continue
       const shown = await place(block)
       if (TAKING.includes(shown) && !lent.has(shown)) lent.set(shown, block)
     }
