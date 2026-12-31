@@ -495,7 +495,7 @@ impl Shown {
         return Form.Worn(size * size < whole * whole * SMALL, full)
     }
 
-    // On something that moves by itself only what rides along can stay with it, and 1.8 has nothing that brings a stand's head to the right height (`hats`). A pile for each of many would be too much for a game.
+    // What can't go along with its mount has to ride it, and then 1.8 has nothing that brings a stand's head to the right height (`hats`). A pile for each of many would be too much for a game.
     fn is_carried(self) -> bool { return not self.is_free() and (self.client < HAS_UPRIGHT or self.crowded) }
 
     /// Whether its stands ride nothing, so that they can be anywhere.

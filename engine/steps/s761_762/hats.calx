@@ -4,7 +4,8 @@
 /// something else shows the thing, on a pile of clouds and fangs as the lines of a text are (`captions`): a stand that wears it, a thrown item or a dropped one, whichever comes nearest to how it is to look.
 /// A small stand has its head lowest, 0.9 above its feet. A thing that is to be lower than that on who carries it is a dropped one, which spins, or a thrown one if it is flat.
 ///
-/// What rides is always in the middle of its mount. So a thing beside somebody or behind them is on them.
+/// What rides is always in the middle of its mount. So a thing that is to be beside somebody, behind them, or lower than a pile can have it is worn by a stand that rides nothing and goes along with them (`mounts`). So is each thing on
+/// 1.8, which has no clouds, and on a mob that carries too many for piles.
 module steps.s761_762.hats
 
 import step.{Ctx}
