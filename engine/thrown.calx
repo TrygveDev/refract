@@ -1,0 +1,455 @@
+/// What somebody has thrown or spat, as it really looks, in the games that lack it: a trident on 1.9 to 1.12.2, a llama's spit on 1.9 and 1.10, and an ice ball on 1.9 to 1.13.2. They are an arrow or a
+/// snowball there without the pack. `docs/dev/MOB_LOOKS.md` has more of it.
+///
+/// The server's thing becomes one small armor stand nobody sees, which has a model of Refract's pack on its head. It keeps its number and its UUID, so that a trident flies to whoever picks it up.
+///
+/// - **How it flies** is reckoned here, as the newest game does by itself between two words of the server. A game takes a stand to where it is told in three ticks, a third of the way in each. So a stand is told a place three
+///   times as far as it is to go in the next tick, and it is where it belongs in each of them. If one word comes late it goes on as fast.
+/// - **How it is turned** is told by the turn of the head, which is seen at once. The head turns about the neck, .7 above the feet. A model that lies there would be lit by a place that far below it, which is in the ground
+///   when a trident sticks in it. So the pack has each of them tilted in steps of 10 degrees, always with its place at the feet, and the head only turns by the few degrees that are left. The stand is moved by as
+///   much as that takes the model away from its feet.
+/// - The stand has no size, so nobody hits it, as nobody hits those.
+///
+/// `likeness` has all of it done in its own passes, with `charges` and `omens`.
+module thrown
+
+import charges.{arrival, flies, listed}
+import drawn.{Drawn}
+import mappings.mobs.{MOBS}
+import puppets.{WHITE, looks_like}
+import std.java.math.{atan2}
+import steps.s777_778.items.{Items}
+import steps.s777_778.values.{next, value}
+import textures.bones.{SMALL_JOINT, Vec}
+import textures.looks.{How}
+import turning.{PI, after, around, as_head, turned, way}
+import types.lpvec
+import whereabouts.{Moves, moves, place}
+import wire.{Reader, Writer, angle_to_degrees}
+
+const HAS_MODELS: i32 = 107
+/// What there is of them: its name, the first client that has it itself (`EntityLlamaSpit` came with 1.11, the trident with 1.13), and by how much more it falls in each tick (`getDefaultGravity`, 26.4.1 jar). An ice ball is
+/// a snowball with another item, which one carries from 1.14 on.
+const TRIDENT: usize = 0
+const BALL: usize = 2
+const THINGS: [(str, i32, f64); 3] = [("trident", 393, 0.05), ("llama_spit", 315, 0.06), ("ice_ball", 477, 0.03)]
+/// What each keeps of its speed in a tick, in water too but for an ice ball, and which part of the way it turns to where it flies (`AbstractArrow.tick`, `LlamaSpit.tick`, `ThrowableProjectile.tick` and
+/// `Projectile.lerpRotation`, 26.4.1 jar).
+const KEEPS: f64 = 0.99
+const TURNS: f64 = 0.2
+/// How a trident flies back for each level of loyalty: how much faster it gets, how much of its speed it keeps, and which part of the way up it goes at once (`ThrownTrident.tick`).
+const FASTER: f64 = 0.05
+const KEEPS_BACK: f64 = 0.95
+const RISES: f64 = 0.015
+/// How high the eyes of a player are.
+const EYES: f64 = 1.62
+
+/// The pack has each model tilted by so many degrees more, from straight down to straight up (`TILTS` in tools/textures/mobs.js). A stand gets the next one when the head would have to turn by more than `FAR`.
+pub const STEP: f64 = 10.0
+pub const TILTS: i32 = 19
+const FAR: f64 = 7.0
+/// How little of a turn nobody sees, in degrees.
+const SEEN: f64 = 0.4
+/// In how many ticks a game takes a stand to where it is told, and how many it catches up with at most.
+const TICKS: f64 = 3.0
+const LATE: i64 = 5
+/// More of them than this at a time are shown as their stand-ins.
+const MOST: usize = 64
+const MAX_LIST: usize = 65536
+
+/// The entity data that is used here, by its place, and its serializers (`Entity`, `AbstractArrow`, `ThrownTrident` and `ArmorStand` in the 26.4.1 jar).
+const FLAGS: u8 = 0
+const HOW: u8 = 8
+const STUCK: u8 = 10
+const LOYAL: u8 = 11
+const SHINES: u8 = 12
+const STAND_FLAGS: u8 = 15
+const HEAD_TURN: u8 = 16
+const NO_WALLS: u8 = 0x02
+const INVISIBLE: u8 = 0x20
+const SMALL: u8 = 0x01
+const NO_SIZE: u8 = 0x10
+/// Says that a stand without a size isn't to be lit (`steps.s736_751`): it has its feet where the thing is.
+const AT_ITS_FEET: u8 = 0x40
+const END: u8 = 0xFF
+const BYTE: i32 = 0
+const YES: i32 = 8
+const ANGLES: i32 = 9
+/// Where a stand wears it.
+const HEAD: u8 = 5
+
+/// What a (client, server) pair needs. Made once and shared by its connections.
+pub struct Throws {
+    /// The server's entity types of those the client lacks, each with its place in `THINGS`.
+    kinds: List<(i32, usize)>
+    stand: i32
+    moves: Moves
+    spawn: i32
+    removed: i32
+    metadata: i32
+    speed: i32
+    equipment: i32
+    login: i32
+    respawn: i32
+}
+
+struct Thing {
+    id: i32
+    what: usize
+    kind: i32
+    /// What the server has said of it, for the client whose pack is gone: its UUID and what comes behind its place.
+    uuid: List<u8>
+    rest: List<u8>
+    /// Who has thrown it, and from where.
+    owner: i32
+    from: Vec
+    /// Where it is, where the server counts its next step from, how fast it flies, and how it is turned: around, and up. In which tick that was so.
+    at: Vec
+    base: (f64, f64, f64)
+    speed: Vec
+    yaw: f64
+    up: f64
+    moved: i64
+    stuck: bool = false
+    /// Whether it flies back, through walls and without weight, and by which level of loyalty.
+    back: bool = false
+    loyal: f64 = 0.0
+    shines: bool = false
+    /// Where the stand is once the game is done with this tick, and what it was told last: a place, one of the models, and the turn of its head.
+    here: Vec
+    told: Vec
+    tilt: i32
+    head: [f64; 3]
+    /// Whether the client has all of it.
+    still: bool = false
+}
+
+/// What has been thrown near one player.
+pub struct Air {
+    things: SortedMap<i32, Thing>
+    /// Whether there is anything, and whether any of it still moves. To read that costs nothing, and it is asked for every packet.
+    pub aloft: bool = false
+    pub flying: bool = false
+    /// The number of the first model of each of `THINGS` and the item that has it, if the client has a pack with them, and how it is told which.
+    models: List<(i32, i32)?> = []
+    how: How = How.Swap
+    /// The tick the server's next packet comes in.
+    pub tick: i64 = 0
+}
+
+impl Air {
+    pub fn new() -> Air { return Air { things: SortedMap<i32, Thing>() } }
+
+    pub fn is_empty(self) -> bool { return not self.aloft }
+
+    /// The server sends everything anew.
+    pub fn clear(mut self) {
+        self.things.clear()
+        self.aloft = false
+        self.flying = false
+    }
+
+    fn model(self, what: usize) -> (i32, i32)? { return if what < self.models.len() { self.models[what] } else { none } }
+}
+
+/// What a client of protocol `client` needs, whose server has the play packets `packets`. None if its game has them all or can't show any.
+pub fn throws(client: i32, packets: List<str>) -> Throws? {
+    if client < HAS_MODELS { return none }
+    let kind = |name: str| MOBS.to_list().position(|m| m.0 == name).map(|n| i32.wrap(n))
+    var kinds = List<(i32, usize)>()
+    for (what, (name, has_it, _)) in THINGS.enumerate() { if client < has_it { if let n = kind(name) { kinds.push((n, what)) } } }
+    if kinds.is_empty() { return none }
+    let stand = kind("armor_stand") else return none
+    return some(Throws {
+        kinds: kinds,
+        stand: stand,
+        moves: moves(packets),
+        spawn: place(packets, "spawn_entity"),
+        removed: place(packets, "entity_destroy"),
+        metadata: place(packets, "entity_metadata"),
+        speed: place(packets, "entity_velocity"),
+        equipment: place(packets, "entity_equipment"),
+        login: place(packets, "login"),
+        respawn: place(packets, "respawn"),
+    })
+}
+
+impl Throws {
+    /// The server's types of what is shown here, in the order `renews` wants their models in.
+    pub fn types(self) -> List<i32?> {
+        var out: List<i32?> = [none, none, none]
+        for (kind, what) in self.kinds { out[what] = some(kind) }
+        return out
+    }
+
+    /// Whether `follow` has to see packet `id` now.
+    pub fn watches(self, a: Air, id: i32) -> bool {
+        if id == self.spawn { return a.aloft or a.models.any(|m| m != none) }
+        return a.aloft and (id == self.speed or id == self.metadata or id == self.removed or id == self.login or id == self.respawn or self.moves.has_or_turns(id))
+    }
+
+    /// Looks at the server's packet `id`, and puts what the client gets behind it into `behind`. Gives what it gets in its place, if that is another one. One that can't be read is
+    /// reported by the step that reads it.
+    pub fn follow(self, items: Items, a: mut Air, id: i32, body: List<u8>, behind: mut List<Drawn>) -> List<u8>? {
+        var r = Reader.new(body.copy())
+        let instead = match self.read(items, mut a, id, body, mut r, mut behind) { ok(it) => it, err(_) => none }
+        a.aloft = not a.things.is_empty()
+        a.flying = false
+        for t in a.things.values() { if not t.still { a.flying = true } }
+        return instead
+    }
+
+    fn read(self, items: Items, a: mut Air, id: i32, body: List<u8>, r: mut Reader, out: mut List<Drawn>) -> List<u8>? ! Error {
+        if id == self.login or id == self.respawn {
+            a.clear()
+            return none
+        }
+        if id == self.removed {
+            for _ in 0usize..(try r.count(MAX_LIST)) { _ = a.things.remove(try r.varint()) }
+            return none
+        }
+        let its = try r.varint()
+        if id == self.spawn { return try self.arrives(mut a, its, mut r, mut out) }
+        let (how, models) = (a.how, a.models.copy())
+        let t = mut a.things.find(its) else return none
+        t.still = false
+        if id == self.speed {
+            let (x, y, z) = try lpvec.read(mut r)
+            t.speed = Vec { x: x, y: y, z: z }
+            return some(flies(its, [0]))
+        }
+        if id == self.metadata {
+            let shone = t.shines
+            try learns(items, mut t, mut r)
+            if t.shines != shone { if let model = models[t.what] { out.push(self.wears(how, model, t)) } }
+            var w = Writer.new()
+            w.varint(its)
+            w.u8(END)
+            return some(w.into_bytes())
+        }
+        if self.moves.has(id) {
+            let to = try self.moves.after(id, mut r, (t.at.x, t.at.y, t.at.z), mut t.base)
+            t.at = Vec { x: to.0, y: to.1, z: to.2 }
+        }
+        if t.what != BALL {
+            if let (yaw, up) = try self.moves.turned(id, body) {
+                t.yaw = f64(angle_to_degrees(yaw))
+                t.up = way(f64(angle_to_degrees(up)))
+            }
+        }
+        return some(self.moves.stays(id, its, t.told.x, t.told.y, t.told.z))
+    }
+
+    // The spawn of one as that of its stand, with what that wears behind it.
+    fn arrives(self, a: mut Air, id: i32, r: mut Reader, out: mut List<Drawn>) -> List<u8>? ! Error {
+        // The server has given its number to something else.
+        _ = a.things.remove(id)
+        let uuid = try r.bytes(16usize)
+        let kind = try r.varint()
+        let n = self.kinds.position(|k| k.0 == kind) else return none
+        let what = self.kinds[n].1
+        let model = a.model(what) else return none
+        if a.things.len() >= MOST { return none }
+        let at = Vec { x: try r.f64(), y: try r.f64(), z: try r.f64() }
+        let from = r.mark()
+        let (x, y, z) = try lpvec.read(mut r)
+        let up = way(f64(angle_to_degrees(try r.u8())))
+        let yaw = f64(angle_to_degrees(try r.u8()))
+        _ = try r.u8()
+        let owner = try r.varint()
+        r.seek(from)
+        var t = Thing {
+            id: id, what: what, kind: kind, uuid: uuid, rest: r.rest(), owner: owner, from: at, at: at, base: (at.x, at.y, at.z), speed: Vec { x: x, y: y, z: z }, yaw: yaw, up: up, moved: a.tick, here: at, told: at,
+            tilt: tilted(up), head: [0.0, 0.0, 0.0],
+        }
+        t.head = head_of(t)
+        t.here = feet(t)
+        t.told = t.here
+        out.push(self.dressed(id, t.head))
+        out.push(self.wears(a.how, model, t))
+        let body = self.stands(t)
+        a.things.insert(id, t)
+        return some(body)
+    }
+
+    fn stands(self, t: Thing) -> List<u8> {
+        var w = Writer.new()
+        w.varint(t.id)
+        w.raw(t.uuid)
+        arrival(mut w, self.stand, t.here)
+        return w.into_bytes()
+    }
+
+    // What a stand is told as it comes: nobody sees it, it has no size, and its head is turned so.
+    fn dressed(self, id: i32, head: [f64; 3]) -> Drawn {
+        var w = Writer.new()
+        w.varint(id)
+        for (index, bits) in [(FLAGS, INVISIBLE), (STAND_FLAGS, SMALL | NO_SIZE | AT_ITS_FEET)] {
+            w.u8(index)
+            w.varint(BYTE)
+            w.u8(bits)
+        }
+        turns(mut w, head)
+        return Drawn { id: self.metadata, body: w.into_bytes() }
+    }
+
+    fn wears(self, how: How, model: (i32, i32), t: Thing) -> Drawn {
+        var w = Writer.new()
+        w.varint(t.id)
+        w.u8(HEAD)
+        looks_like(mut w, how, model.1, model.0 + t.tilt, WHITE, t.shines)
+        return Drawn { id: self.equipment, body: w.into_bytes() }
+    }
+
+    /// The pack has models for them now, in the order of `types`, or none.
+    pub fn renews(self, a: mut Air, models: own List<(i32, i32)?>, how: How, out: mut List<Drawn>) {
+        a.models = models
+        a.how = how
+        var gone = List<i32>()
+        for (id, t) in a.things {
+            if let model = a.model(t.what) { out.push(self.wears(how, model, t)) } else { gone.push(id) }
+        }
+        if gone.is_empty() { return }
+        out.push(Drawn { id: self.removed, body: listed(gone).into_bytes() })
+        for id in gone {
+            let t = a.things.remove(id) else continue
+            var w = Writer.new()
+            w.varint(id)
+            w.raw(t.uuid)
+            w.varint(t.kind)
+            for n in [t.at.x, t.at.y, t.at.z] { w.f64(n) }
+            w.raw(t.rest)
+            out.push(Drawn { id: self.spawn, body: w.into_bytes() })
+        }
+        a.aloft = not a.things.is_empty()
+    }
+
+    /// Tick `now` has come, the player `me` has their feet at `stood`: what the client gets for the time that has passed.
+    pub fn beat(self, a: mut Air, now: i64, me: i32, stood: Vec?, out: mut List<Drawn>) {
+        a.tick = now
+        if not a.flying { return }
+        let eye = stood.map(|f| Vec { x: f.x, y: f.y + EYES, z: f.z })
+        let (how, models) = (a.how, a.models.copy())
+        var flying = false
+        for t in mut a.things.values() {
+            if t.still { continue }
+            let to_whom = if t.owner == me { eye } else { none }
+            for _ in 0..(now - t.moved).min(LATE) { passes(mut t, to_whom) }
+            t.moved = now
+            // One sees an ice ball from ahead wherever one is.
+            if t.what == BALL {
+                if let e = eye {
+                    let to = less(e, t.at)
+                    looks(mut t, to)
+                }
+            }
+            if (t.up - tilt_of(t.tilt)).abs() > FAR {
+                t.tilt = tilted(t.up)
+                if let model = models[t.what] { out.push(self.wears(how, model, t)) }
+            }
+            let head = head_of(t)
+            var same = true
+            for axis in 0usize..3 { if way(head[axis] - t.head[axis]).abs() > SEEN { same = false } }
+            if not same {
+                t.head = head
+                var w = Writer.new()
+                w.varint(t.id)
+                turns(mut w, head)
+                out.push(Drawn { id: self.metadata, body: w.into_bytes() })
+            }
+            let to = feet(t)
+            let far = less(to, t.here)
+            let told = plus(t.here, times(far, TICKS))
+            t.here = to
+            // One that sticks in something is where it belongs once it was told so without a way ahead of it.
+            t.still = t.stuck and size(far) == 0.0 and size(less(told, t.told)) == 0.0
+            if not t.still { flying = true }
+            if size(less(told, t.told)) == 0.0 { continue }
+            t.told = told
+            out.push(Drawn { id: self.moves.path, body: self.moves.stays(self.moves.path, t.id, told.x, told.y, told.z) })
+        }
+        a.flying = flying
+    }
+}
+
+fn plus(a: Vec, b: Vec) -> Vec { return Vec { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z } }
+fn less(a: Vec, b: Vec) -> Vec { return Vec { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z } }
+fn times(a: Vec, by: f64) -> Vec { return Vec { x: a.x * by, y: a.y * by, z: a.z * by } }
+fn size(a: Vec) -> f64 { return (a.x * a.x + a.y * a.y + a.z * a.z).sqrt() }
+
+/// The yaw and the way up, in degrees, of what points to `to` (`Projectile.updateRotation`).
+pub fn points(to: Vec) -> (f64, f64) { return (atan2(to.x, to.z) * 180.0 / PI, atan2(to.y, (to.x * to.x + to.z * to.z).sqrt()) * 180.0 / PI) }
+
+fn looks(t: mut Thing, to: Vec) {
+    let (yaw, up) = points(to)
+    t.yaw = yaw
+    t.up = up
+}
+
+// The model that is tilted most like what points up by `up` degrees, and by how much that is.
+fn tilted(up: f64) -> i32 { return i32.saturate(((up + 90.0) / STEP + 0.5).floor()).max(0).min(TILTS - 1) }
+fn tilt_of(n: i32) -> f64 { return f64(n) * STEP - 90.0 }
+
+// How the head turns what the model isn't tilted by. Down is ahead of up there.
+fn rest_of(t: Thing) -> [f64; 4] { return after(around(1, t.yaw * PI / 180.0), around(0, (tilt_of(t.tilt) - t.up) * PI / 180.0)) }
+fn head_of(t: Thing) -> [f64; 3] { return as_head(rest_of(t)) }
+
+// Where the feet of the stand have to be for the model to be where the thing is: the head takes it around the neck.
+fn feet(t: Thing) -> Vec {
+    let neck = Vec { x: 0.0, y: SMALL_JOINT, z: 0.0 }
+    return plus(t.at, less(turned(rest_of(t), neck), neck))
+}
+
+fn turns(w: mut Writer, head: [f64; 3]) {
+    w.u8(HEAD_TURN)
+    w.varint(ANGLES)
+    for n in head { w.f32(f32.nearest(n)) }
+    w.u8(END)
+}
+
+// A tick of the newest game. One that flies back does so to `eye`, or to where it came from if that isn't known, as another player rarely goes far meanwhile.
+fn passes(t: mut Thing, eye: Vec?) {
+    if t.stuck and not t.back { return }
+    let falls = THINGS[t.what].2
+    if t.what == BALL {
+        t.speed = times(Vec { x: t.speed.x, y: t.speed.y - falls, z: t.speed.z }, KEEPS)
+        t.at = plus(t.at, t.speed)
+        return
+    }
+    let returns = t.back and t.loyal > 0.0
+    if returns {
+        let way_back = less(eye ?? t.from, t.at)
+        t.at = Vec { x: t.at.x, y: t.at.y + way_back.y * RISES * t.loyal, z: t.at.z }
+        let far = size(way_back)
+        t.speed = times(t.speed, KEEPS_BACK)
+        if far > 0.0001 { t.speed = plus(t.speed, times(way_back, FASTER * t.loyal / far)) }
+    }
+    if size(t.speed) > 0.0001 {
+        // One that flies back has its tips behind.
+        let (yaw, up) = points(if t.back { Vec { x: -t.speed.x, y: t.speed.y, z: -t.speed.z } } else { t.speed })
+        t.yaw += way(yaw - t.yaw) * TURNS
+        t.up += way(up - t.up) * TURNS
+    }
+    t.at = plus(t.at, t.speed)
+    t.speed = times(t.speed, KEEPS)
+    if not t.back { t.speed = Vec { x: t.speed.x, y: t.speed.y - falls, z: t.speed.z } }
+}
+
+// What the server says of one. Only a trident has more to say than any other thing.
+fn learns(items: Items, t: mut Thing, r: mut Reader) ! Error {
+    while let entry = try next(mut r) {
+        if t.what == TRIDENT and entry.index == HOW and entry.serializer == BYTE {
+            t.back = (try r.u8()) & NO_WALLS != 0
+        } else if t.what == TRIDENT and entry.index == STUCK and entry.serializer == YES {
+            t.stuck = try r.bool()
+            if t.stuck { t.speed = Vec { x: 0.0, y: 0.0, z: 0.0 } }
+        } else if t.what == TRIDENT and entry.index == LOYAL and entry.serializer == BYTE {
+            t.loyal = f64((try r.u8()))
+        } else if t.what == TRIDENT and entry.index == SHINES and entry.serializer == YES {
+            t.shines = try r.bool()
+        } else {
+            var gone = Writer.new()
+            try value(items, entry.serializer, mut r, mut gone)
+        }
+    }
+}

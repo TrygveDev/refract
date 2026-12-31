@@ -24,7 +24,7 @@ import textures.bones.{JOINT, LEANS, RISES, SMALL_JOINT, Vec}
 import textures.looks.{How, MOB_BASE}
 import turning.{PI, after, around, as_head, way}
 import types.lpvec
-import types.patch.{CUSTOM_MODEL_DATA, DAMAGE, DYED_COLOR_778, ITEM_MODEL, UNBREAKABLE}
+import types.patch.{CUSTOM_MODEL_DATA, DAMAGE, DYED_COLOR_778, GLINT, ITEM_MODEL, UNBREAKABLE}
 import wire.{MAX_STRING, Uuid, Writer, angle_to_degrees}
 
 /// How many ticks a game takes for a move.
@@ -474,19 +474,21 @@ impl Strings {
     }
 }
 
-/// The stack that looks like model `model`: of `kind` where that is how worn it is, and in `color` where it isn't.
-pub fn looks_like(w: mut Writer, how: How, kind: i32, model: i32, color: i32) {
+/// The stack that looks like model `model`: of `kind` where that is how worn it is, and in `color` where it isn't. If it `shines`, it does as what is enchanted.
+pub fn looks_like(w: mut Writer, how: How, kind: i32, model: i32, color: i32, shines: bool = false) {
     w.varint(1)
+    let more = if shines { 1 } else { 0 }
     if how == How.Worn {
         w.varint(kind)
-        for n in [3, 0, DAMAGE, model, UNBREAKABLE, CUSTOM_MODEL_DATA, 1] { w.varint(n) }
+        for n in [3 + more, 0, DAMAGE, model, UNBREAKABLE, CUSTOM_MODEL_DATA, 1] { w.varint(n) }
         // Says that the wear is meant as it is (`steps.s777_778.looks`).
         w.f32(f32.nearest(MOB_BASE))
         for _ in 0..3 { w.varint(0) }
+        if shines { glints(mut w) }
         return
     }
     w.varint(CARRIER)
-    w.varint(if how == How.Model { 3 } else { 2 })
+    w.varint((if how == How.Model { 3 } else { 2 }) + more)
     w.varint(0)
     w.varint(CUSTOM_MODEL_DATA)
     w.varint(1)
@@ -498,6 +500,12 @@ pub fn looks_like(w: mut Writer, how: How, kind: i32, model: i32, color: i32) {
         w.varint(ITEM_MODEL)
         w.string(String("refract:mob"), MAX_STRING)
     }
+    if shines { glints(mut w) }
+}
+
+fn glints(w: mut Writer) {
+    w.varint(GLINT)
+    w.bool(true)
 }
 
 /// Where in its table a client of 1.14 has the entity `id`: `HashCommon.mix` of the library it uses, but for the bits a small table leaves out.
