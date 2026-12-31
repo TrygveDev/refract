@@ -32,7 +32,6 @@ import steps.s777_778.maps.{Maps}
 import steps.s777_778.values.{next, value}
 import types.parts.{Parts}
 import wire.{Position, Reader, Writer}
-import world_events.{place}
 
 /// The first protocol (1.9) whose game starts to use an item when the server says so, and the last (1.20.6) whose click says nothing of where the player looks. Newer games have none of those blocks but in place of an operator's.
 const FROM: i32 = 107
@@ -63,12 +62,6 @@ const USABLE: [i32; 4] = [24, 32, 37, 39]
 const EQUIPPABLE: i32 = 32
 const CHARGED: i32 = 51
 
-/// The names of the client's packets that `hears` has to see.
-pub const HEARD: [str; 2] = ["block_place", "arm_animation"]
-
-/// What else a player does that a click doesn't go on behind.
-const OTHERS: [str; 5] = ["use_entity", "block_dig", "held_item_slot", "window_click", "close_window"]
-
 /// What a (client, server) pair needs.
 pub struct Taken {
     client: i32
@@ -79,7 +72,7 @@ pub struct Taken {
     place: i32
     air: i32
     swing: i32
-    // The same as the server gets them, the keys the player holds, and what else ends a click.
+    // The same as the server gets them, the keys the player holds, and what else they do that a click doesn't go on behind.
     put: i32
     pub used: i32
     keys: i32
@@ -164,13 +157,40 @@ pub fn taken_clicks(client: i32, server: i32, clientbound: List<str>, serverboun
     let down = maps.chain(server, client) else return none
     let up = maps.chain(client, server) else return none
     let ok(names) = Maps.between(778, 777) else return none
-    return some(Taken {
-        client, down, up, items: Items.new(names), place: place(sent, "block_place"), air: place(sent, "use_item"), swing: place(sent, "arm_animation"),
-        put: place(serverbound, "block_place"), used: place(serverbound, "use_item"), keys: place(serverbound, "player_input"),
-        others: OTHERS.to_list().map(|name| place(serverbound, name)),
-        login: place(clientbound, "login"), respawn: place(clientbound, "respawn"), block: place(clientbound, "block_change"), blocks: place(clientbound, "multi_block_change"),
-        done: place(clientbound, "acknowledge_player_digging"), metadata: place(clientbound, "entity_metadata"),
-    })
+    var made = Taken {
+        client, down, up, items: Items.new(names), place: -1, air: -1, swing: -1, put: -1, used: -1, keys: -1, others: [],
+        login: -1, respawn: -1, block: -1, blocks: -1, done: -1, metadata: -1,
+    }
+    // This is part of every login, so each list is gone through once and not for every name.
+    for i in 0usize..sent.len() {
+        match sent[i] {
+            "block_place" => { made.place = i32.wrap(i) }
+            "use_item" => { made.air = i32.wrap(i) }
+            "arm_animation" => { made.swing = i32.wrap(i) }
+            _ => {}
+        }
+    }
+    for i in 0usize..serverbound.len() {
+        match serverbound[i] {
+            "block_place" => { made.put = i32.wrap(i) }
+            "use_item" => { made.used = i32.wrap(i) }
+            "player_input" => { made.keys = i32.wrap(i) }
+            "use_entity" | "block_dig" | "held_item_slot" | "window_click" | "close_window" => { made.others.push(i32.wrap(i)) }
+            _ => {}
+        }
+    }
+    for i in 0usize..clientbound.len() {
+        match clientbound[i] {
+            "login" => { made.login = i32.wrap(i) }
+            "respawn" => { made.respawn = i32.wrap(i) }
+            "block_change" => { made.block = i32.wrap(i) }
+            "multi_block_change" => { made.blocks = i32.wrap(i) }
+            "acknowledge_player_digging" => { made.done = i32.wrap(i) }
+            "entity_metadata" => { made.metadata = i32.wrap(i) }
+            _ => {}
+        }
+    }
+    return some(made)
 }
 
 fn has(list: List<i32>, item: i32) -> bool { return list.contains(item) }
@@ -185,6 +205,9 @@ fn ends(stack: Parts, glides: bool) -> bool {
 impl Taken {
     /// The server's packets that `watch` has to see.
     pub fn watched(self) -> List<i32> { return [self.login, self.respawn, self.block, self.blocks, self.done, self.metadata] }
+
+    /// The client's packets that `hears` has to see.
+    pub fn heard(self) -> List<i32> { return [self.place, self.swing] }
 
     /// Looks at the client's packet `id` with `body` as it comes.
     pub fn hears(self, t: mut Taking, id: i32, body: List<u8>) {

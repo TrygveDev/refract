@@ -87,7 +87,7 @@ import mappings.mobs.{MOBS}
 import moods.{Moods, moods}
 import mounts.{Mounts, Ride, mounts}
 import own_hands.{Doings, HANDED, OwnHands, own_hands, put_for}
-import taken.{HEARD, Taken, Taking, taken_clicks}
+import taken.{Taken, Taking, taken_clicks}
 import picks.{PICKED, Picker, Picks, Told, is_block, picks}
 import played.{Horns, Lately, PLAYED, Played, played}
 import portions.{Aside, Portions}
@@ -875,9 +875,7 @@ impl Atlas {
         let kept = taken_clicks(client, server, nodes[top].value.names[play], nodes[top].value.names[back], nodes[0].value.names[back])
         if let k = kept {
             for id in k.watched() { if id >= 0 { fast[play][usize.wrap(id)] = -1 } }
-            for name in HEARD {
-                if let at = nodes[0].value.names[back].position(|n| n == name) { fast[back][at] = -1 }
-            }
+            for id in k.heard() { if id >= 0 { fast[back][usize.wrap(id)] = -1 } }
         }
         let looked = spyglass(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
         if let s = looked {
