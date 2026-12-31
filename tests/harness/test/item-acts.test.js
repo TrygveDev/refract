@@ -45,7 +45,8 @@ test('the item page names what is used another way with the pack, and it can be 
   const fault = (item, name, detail) => ({ class: name, item, variant: 'plain', nr: 0, detail })
   const rows = ['iron_spear', 'wildflowers', 'leaf_litter', 'wolf_armor'].map(item => [item, { native: false, shown: 'stick' }])
   const pack = { rows, faults: [fault('iron_spear', 'use', 'some'), fault('wildflowers', 'places', 'a block as an item'), fault('leaf_litter', 'places', 'a block as an item'), fault('wolf_armor', 'wear', '64 as none'), fault('wolf_armor', 'stack', '1 as 64'), fault('wolf_armor', 'name', 'x')] }
-  const page = itemReport([{ protocol: 765, sent: 4, rows, faults: pack.faults, pack, mount: { rows: rows.slice(0, 1), faults: [] } }], rows.map(([item]) => ({ item, variant: 'plain' })), () => null)
-  assert.deepEqual([...leftIn(page)], [[765, new Map([['wildflowers', ['places']], ['leaf_litter', ['places']], ['wolf_armor', ['stack', 'wear']]])]])
+  const reports = [47, 107, 393, 401, 404, 765].map(protocol => ({ protocol, sent: 4, rows, faults: pack.faults, pack, mount: { rows: rows.slice(0, 1), faults: [] } }))
+  const page = itemReport(reports, rows.map(([item]) => ({ item, variant: 'plain' })), () => null)
+  assert.deepEqual([...leftIn(page)], [107, 393, 401, 404, 765].map(id => [id, new Map([['wildflowers', ['places']], ['leaf_litter', ['places']], ['wolf_armor', ['stack', 'wear']]])]))
   assert.throws(() => leftIn('# Items\n'), /has no/)
 })
