@@ -129,6 +129,8 @@ pub struct Coated {
     shut: List<i32>
     /// No more displays than this can they have.
     most: usize = 0
+    /// Whether some are slabs or stairs on 1.8, or lie against one.
+    fitted: bool = false
 }
 
 // The places beside a block, in the order of the sides models are shown from. Opposite ones follow each other.
@@ -184,6 +186,7 @@ impl Coated {
         self.blocks.push(packed(i32.wrap(index), state, count))
         self.shut.push(0)
         self.most += most_of(count)
+        if count >= PARTS { self.fitted = true }
     }
 
     /// Which of the section's blocks are solid, a bit for each. Those of the sections beside it aren't known, and what lies against them counts as seen.
@@ -232,6 +235,7 @@ impl Coated {
         let (at, there) = self.find(index)
         if not there { return false }
         let was = self.shut[at]
+        if on { self.fitted = true }
         self.shut[at] = if on { was | (COVERED << side) } else { was & ~(COVERED << side) }
         return self.shut[at] != was
     }
@@ -265,6 +269,7 @@ impl Coated {
     fn set(mut self, index: i32, state: i32, count: i32, shut: i32 = 0) -> bool {
         let (at, had) = self.find(index)
         let new = packed(index, state, count)
+        if count >= PARTS { self.fitted = true }
         if had and count > 0 {
             // What was beside the last one is beside this one too, but this one may fill something else.
             if self.blocks[at] == new { return false }
@@ -1036,12 +1041,51 @@ impl Laid {
     /// A chunk arrived whole, with these. They are shown when the server has sent the last of its chunks (`due`).
     pub fn load(mut self, x: i32, z: i32, found: own List<Coated>) {
         self.unload(x, z)
-        if found.is_empty() { return }
-        self.around.ready = false
-        var all = found
-        if self.plates { for s in mut all { s.fits(mut self.filled, self.coats) } }
-        self.chunks.insert(chunk_key(x, z), all)
-        if self.near(x, z) { self.looked = none }
+        if not found.is_empty() {
+            self.around.ready = false
+            var all = found
+            if self.plates { for s in mut all { s.fits(mut self.filled, self.coats) } }
+            self.chunks.insert(chunk_key(x, z), all)
+            if self.near(x, z) { self.looked = none }
+        }
+        if self.plates and self.fits_beside(x, z) {
+            self.around.ready = false
+            if self.near(x, z) { self.looked = none }
+        }
+    }
+
+    // What slabs and stairs cover of each other, and of whole blocks, where chunk `x`, `z` that has just come meets others and where two of its sections meet. `Coated.fits` knows the inside of each. A floor would have
+    // stands between its slabs all along the edge of every chunk otherwise. Whether that changes anything.
+    fn fits_beside(mut self, x: i32, z: i32) -> bool {
+        // Where the block is, which of its sides lies on the edge, and its state.
+        var edge = List<(Position, i32, i32)>()
+        for (dx, dz) in [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)] {
+            let found = self.chunks.find(chunk_key(x + dx, z + dz)) else continue
+            for s in found {
+                if not s.fitted { continue }
+                for (n, block) in s.blocks.enumerate() {
+                    if block & 7 < PARTS and s.shut[n] < COVERED { continue }
+                    let index = block >> 19
+                    let at = Position { x: (x + dx) * 16 + (index & 15), y: s.section * 16 + (index >> 8), z: (z + dz) * 16 + ((index >> 4) & 15) }
+                    for (i, (by_x, _, by_z)) in AROUND.enumerate() {
+                        let side = i32.wrap(i)
+                        // Of the chunks beside it only what touches it.
+                        if beside(index, side) >= 0 or ((dx != 0 or dz != 0) and ((at.x + by_x) >> 4 != x or (at.z + by_z) >> 4 != z)) { continue }
+                        edge.push((at, side, state_of(block)))
+                    }
+                }
+            }
+        }
+        var changed = false
+        for (at, side, state) in edge {
+            let (by_x, by_y, by_z) = AROUND[usize.wrap(side)]
+            let there = Position { x: at.x + by_x, y: at.y + by_y, z: at.z + by_z }
+            let (mine, other) = (self.filled.of(self.coats, state), self.filled.of(self.coats, self.state_at(there)))
+            // As `set` has it. What was there before may have covered it.
+            if self.hides(at, side, other != 0 and is_covered(mine, side, other)) { changed = true }
+            if other != 0 and self.hides(there, side ^ 1, is_covered(other, side ^ 1, mine)) { changed = true }
+        }
+        return changed
     }
 
     /// Whether each block `state` of the section `at` is in has a coat for the client, with the same thing under it that isn't the usual stand-in, so that its chunk can bring that (`load_again`).
@@ -2831,4 +2875,57 @@ fn whatever_changes_is_shown_as_if_looked_for_anew() {
             assert(kept_them > 600, "{client}, {most}: {kept_them}")
         }
     }
+}
+
+@test
+fn on_1_8_a_floor_of_slabs_has_one_stand_for_each_across_chunks() {
+    let (made, whole) = on_1_8((0.5, 65.0, 0.5))
+    let (_, (upper, lower, both)) = parts_on_1_8(made)
+    // Four chunks that meet under the player, one after the other as they come, with slabs, or slabs and whole blocks in turn.
+    for other in [lower, whole, both] {
+        var laid = made.copy()
+        var one = made.copy()
+        for (cx, cz) in [(-1, -1), (0, -1), (-1, 0), (0, 0)] {
+            var sections = List<Coated>()
+            // The upper half of one section and the lower one of the next: at the middle, two layers that meet.
+            for (number, y, a, b) in [(3, 15, upper, other), (4, 0, lower, other)] {
+                var section = Coated.new(number)
+                for i in 0..256 {
+                    let state = if (i + (i >> 4)) & 1 == 0 { a } else { b }
+                    section.add(usize.wrap(y * 256 + i), state, laid.count(state))
+                    one.set(Position { x: cx * 16 + (i & 15), y: number * 16 + y, z: cz * 16 + (i >> 4) }, state)
+                }
+                sections.push(section)
+            }
+            laid.load(cx, cz, sections)
+        }
+        for (key, found) in laid.chunks {
+            let same = one.chunks.find(key) else panic("no such chunk")
+            for s in found {
+                let i = same.position(|o| o.section == s.section) ?? panic("no such section")
+                for n in 0usize..s.blocks.len() {
+                    let index = s.blocks[n] >> 19
+                    for side in 0..6 {
+                        // Inside a section two whole ones are solid, which isn't asked again.
+                        if beside(index, side) >= 0 { continue }
+                        let (a, b) = (s.shut[n] & (COVERED << side), same[i].shut[n] & (COVERED << side))
+                        assert(a == b or (b != 0 and s.blocks[n] & 7 < PARTS), "{s.section} {index} {side}: {a} and not {b}")
+                    }
+                }
+            }
+        }
+    }
+    // A floor of nothing but slabs, seen from the corner where they meet: a stand for each and no more.
+    var laid = made.copy()
+    for (cx, cz) in [(-1, -1), (0, -1), (-1, 0), (0, 0)] {
+        var section = Coated.new(4)
+        for i in 0..256 { section.add(usize.wrap(i), lower, laid.count(lower)) }
+        laid.load(cx, cz, [section])
+    }
+    _ = laid.look()
+    for (_, now) in laid.shown { assert(u32.wrap(now.there).count_ones() == 1, "{now.there}") }
+    // The chunk comes again without its slabs, and those beside it have a side that shows.
+    laid.load(0, 0, [])
+    let beside_it = laid.chunks.find(chunk_key(-1, 0)) else panic("no such chunk")
+    assert(beside_it[0].shut[15] & (COVERED << 5) == 0)
 }
