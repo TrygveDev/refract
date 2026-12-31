@@ -1,6 +1,6 @@
 # Lets Mojang's own client in all 52 versions visit what is on main, every night. A branch only has to play the versions
 # its change can reach (`versions=reached` of real-client.yml), and this finds what that, or two merges together, missed.
-# On the Calcite that main is pinned to: the newest public nightly may be older than what Refract asks for.
+# On the Calcite that main is pinned to. When main stands where it stood the last night, it plays on Calcite's newest public nightly instead, and leaves out `ci`.
 #
 # It also runs all of `ci`: a push to main leaves out what was green before and hasn't changed since, by what lib/reach.js says.
 #
@@ -23,6 +23,10 @@ on:
     - cron: "23 1 * * *"
     - cron: "47 3 * * *"
   workflow_dispatch:
+    inputs:
+      calcite:
+        description: A public Calcite release to play on, such as nightly-2026-12-31 (empty for the commit the SDK comes from)
+        default: ""
 
 permissions:
   contents: read
@@ -35,11 +39,13 @@ jobs:
     timeout-minutes: 5
     outputs:
       due: ${{ steps.due.outputs.due }}
+      calcite: ${{ steps.due.outputs.calcite }}
     steps:
       - uses: actions/checkout@v4
       - id: due
         env:
           GH_TOKEN: ${{ github.token }}
+          CALCITE: ${{ inputs.calcite }}
         run: node .github/scripts/nightly-due.mjs
 
   visits:
@@ -52,7 +58,7 @@ jobs:
       scenario: tour
       control: false
       ref: ""
-      calcite: ""
+      calcite: ${{ needs.due.outputs.calcite }}
       file_run: ""
       at_once: "27"
       per_machine: "2"
@@ -62,7 +68,8 @@ jobs:
   checks:
     name: Checks
     needs: due
-    if: needs.due.outputs.due == 'true'
+    # Nothing in it goes another way on another Calcite.
+    if: needs.due.outputs.due == 'true' && needs.due.outputs.calcite == ''
     uses: ./.github/workflows/ci.yml
     # Its job for old caches asks for this, and only runs on a push.
     permissions:
@@ -76,7 +83,7 @@ jobs:
     uses: ./.github/workflows/reads.yml
     with:
       ref: ""
-      calcite: ""
+      calcite: ${{ needs.due.outputs.calcite }}
 
   stable:
     name: Sessions on stable Calcite
