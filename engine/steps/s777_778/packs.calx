@@ -107,6 +107,7 @@ import textures.met.{Larger}
 import textures.looks.{How, MODEL_BASE, looks_for, pack_at, pack_for, states_for}
 import textures.sounds.{Discs, has_discs}
 import textures.theirs.{CHANNEL, Hidden, hear}
+import types.full
 import types.pictures
 import types.rules.{Redrawn}
 import types.text.{NEW_FORM_FROM}
@@ -1236,6 +1237,7 @@ fn finish(ctx: mut Ctx<Store>, loaded: bool) {
         ctx.store.tools = Tools {}
         ctx.store.up.looks = none
         coats.undress(mut ctx)
+        if had { tell_full(mut ctx, []) }
         // One who comes while the packs are made gets theirs in the world, and so does the first beside a server's own.
         let later = not ctx.store.look.refused
         ctx.likenesses([], How.Swap, 0usize, later: later)
@@ -1273,6 +1275,11 @@ fn shows_windows(ctx: Ctx<Store>) -> bool {
     return pictures.shows(ctx.words.client) and not ctx.store.look.hidden.items.any(|n| n > pictures.WINDOW_BASE - MODEL_BASE)
 }
 
+// Tells the step with the displays which blocks the client has at full size.
+fn tell_full(ctx: mut Ctx<Store>, all: List<i32>) {
+    if ctx.words.client >= full.FIRST and ctx.words.client <= full.LAST { ctx.to_client("custom_payload", Writer.on(full.message(all))) }
+}
+
 fn wear(ctx: mut Ctx<Store>) {
     ctx.store.look.phase = Phase.On
     var hidden = Hidden {}
@@ -1290,6 +1297,7 @@ fn wear(ctx: mut Ctx<Store>) {
     ctx.store.down.redrawn = Redrawn.new(looks.states.map(|run| run.first), looks.coats.beneath())
     ctx.store.tools = Tools {}
     ctx.store.up.looks = some(ItemLooks.of(looks))
+    tell_full(mut ctx, looks.full)
     // Half as many mobs as with displays: a game draws an armor stand more slowly, and blocks have what is left of theirs (`Laid.lend`).
     let most = usize.wrap(if ctx.words.client < DISPLAYS { (ctx.number("newer_mobs") + 1) / 2 } else { ctx.number("newer_mobs") })
     ctx.likenesses(looks.mobs, looks.how, most)

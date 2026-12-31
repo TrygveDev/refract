@@ -204,8 +204,11 @@ impl Look {
 
     /// What 26.3 calls these states, whatever the pack has made of them in `map`.
     pub fn plainly(self, map: IdMap, states: List<i32>) -> List<i32> {
-        return states.map(|state| self.before(state) ?? map.get(state) ?? 0)
+        return states.map(|state| self.plain_of(map, state))
     }
+
+    /// The same for one state.
+    pub fn plain_of(self, map: IdMap, state: i32) -> i32 { return self.before(state) ?? map.get(state) ?? 0 }
 
     // What the pack took from `state`, if it did. They are in order, as the runs are, and there are thousands.
     fn before(self, state: i32) -> i32? {

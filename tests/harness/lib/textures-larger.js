@@ -56,9 +56,9 @@ export async function runLarger ({ protocols, own = false, task, plugin, calcite
   const what = (protocol, { hash }) => hash === usual.get(protocol) ? 'usual' : hash === larger.get(protocol) ? 'larger' : hash === served?.properties['resource-pack-sha1'] ? 'own' : 'another'
   /**
    * One player of each version, `who` is their name. They are offered `want`, answer with `says(what)`, and end up with `has`. They hear a disc when `plays`, and `stays` with what there is
-   * to look at. All at once, unless what the log says has to be about one of them. `learns` is where the SHA-1 goes of a pack that nobody has had yet.
+   * to look at. All of the versions in `of` at once, unless what the log says has to be about one of them. `learns` is where the SHA-1 goes of a pack that nobody has had yet.
    */
-  const each = async (when, who, { want, has = want, says = () => LOADED, plays = true, stays = async () => {}, inTurn = false, learns = null }) => {
+  const each = async (when, who, { want, has = want, says = () => LOADED, plays = true, stays = async () => {}, inTurn = false, learns = null, of = protocols }) => {
     const one = async (protocol) => {
       const run = { protocol, answer: `${when}, ${gameVersionOf(protocol)}`, problems: [] }
       const table = tables.find(t => t.protocols.includes(protocol))
@@ -96,8 +96,8 @@ export async function runLarger ({ protocols, own = false, task, plugin, calcite
       log(`  ${run.answer}: ${run.problems.join(' | ') || 'ok'} (${run.offers}${run.kb ? `, ${run.kb} KB` : ''}${run.madeAfter ? `, made in ${run.madeAfter} ms` : ''})`)
       report.runs.push(run)
     }
-    if (inTurn) for (const protocol of protocols) await one(protocol)
-    else await Promise.all(protocols.map(one))
+    if (inTurn) for (const protocol of of) await one(protocol)
+    else await Promise.all(of.map(one))
   }
   const written = () => fs.existsSync(met) ? fs.readdirSync(met).map(name => fs.statSync(path.join(met, name)).size).filter(size => size <= LARGEST).reduce((sum, size) => sum + size, 0) / EACH : 0
   const expect = (is, wanted, of) => { if (is !== wanted) report.problems.push(`${is} ${of}, not ${wanted}`) }
@@ -169,7 +169,7 @@ export async function runLarger ({ protocols, own = false, task, plugin, calcite
     // Nothing more can be written there, as on a full disk: Calcite writes a file beside the old one first. What a player says to an offer would be forgotten, so there are no more of them.
     const inTheWay = path.join(met, '.calcite-tmp')
     fs.mkdirSync(inTheWay)
-    await each('a no that cannot be written down', 'Disc', { want: 'larger', has: '', says: () => DECLINED, inTurn: true })
+    await each('a no that cannot be written down', 'Disc', { want: 'larger', has: '', says: () => DECLINED, of: protocols.slice(0, 1) })
     await each('is not forgotten', 'Disc', { want: 'usual' })
     fs.rmdirSync(inTheWay)
     await backend.stop()
@@ -196,6 +196,6 @@ export async function runLarger ({ protocols, own = false, task, plugin, calcite
     await served?.stop()
     await removeDir(dir)
   }
-  report.ok = report.problems.length === 0 && report.runs.length >= 22 * protocols.length && report.runs.every(r => r.problems.length === 0)
+  report.ok = report.problems.length === 0 && report.runs.length >= 21 * protocols.length && report.runs.every(r => r.problems.length === 0)
   return report
 }

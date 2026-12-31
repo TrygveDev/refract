@@ -105,12 +105,12 @@ pub enum Form {
     Dropped
     /// One as if somebody threw it, which holds still and faces the player.
     Thrown
-    /// On the head of a stand, a small one or not.
-    Worn(bool)
+    /// On the head of a stand: whether that is a small one, and whether it is the model of the pack that is as large there as the block (`heads.larger`).
+    Worn(bool, bool)
 }
 
 impl Form {
-    pub fn is_worn(self) -> bool { return self == Form.Worn(true) or self == Form.Worn(false) }
+    pub fn is_worn(self) -> bool { return if let Form.Worn(_, _) = self { true } else { false } }
 }
 
 /// A thing of a click area that the client has.
@@ -189,6 +189,9 @@ pub struct Shown {
     pub style: u8 = 0
     /// The item, or the one that shows the block, as 1.19.3 reads a stack. Empty for none.
     pub stack: List<u8> = []
+    /// The same with the number of the pack's model at full size, or empty if there is none (`heads.larger`). For that also which item of 1.19.4 it is.
+    pub larger: List<u8> = []
+    pub item: i32 = 0
     /// How that is drawn on a head (`worn.WORN`), `m` for a model of the server's own (`heads.by_number`), and flat if there is no saying.
     pub worn: rune = 'f'
     /// The client's protocol.
@@ -234,6 +237,7 @@ pub struct Shown {
     pub dropped: i32? = none
     pub flies: bool = false
     pub wears: bool = false
+    pub whole: bool = false
     pub stance: Stance = Stance {}
     pub burns: bool = false
     pub outlined: bool = false
@@ -280,6 +284,8 @@ pub struct Displays {
     /// What an entity is that may carry some, by its ID: one of 1.19.4's types, or a player if it isn't here. And how those lie that glide, swim or sleep: 1.19.4's number for the pose.
     pub mounts: Map<i32, u8> = Map<i32, u8>()
     pub lying: Map<i32, u8> = Map<i32, u8>()
+    /// The blocks the client's pack has at full size (`types.full`).
+    pub full: List<i32> = []
     /// Those on their way, when the host was asked to come back for them, and where the player is.
     pub moving: List<i32> = []
     pub calls: Calls = Calls {}
@@ -395,6 +401,9 @@ impl Shown {
         return [if self.clouds.is_empty() { self.tiles[0].id } else { self.clouds[0] }]
     }
 
+    /// What the stand wears that shows it as `form` says.
+    pub fn worn_as(self, form: Form) -> List<u8> { return if let Form.Worn(_, true) = form { self.larger.copy() } else { self.stack.copy() } }
+
     /// The ID of the stand of line `i`.
     pub fn id(self, entity: i32, i: usize) -> i32 {
         return if i == 0usize { entity } else { self.others[i - 1usize] }
@@ -427,16 +436,19 @@ impl Shown {
             if self.is_carried() { return Form.Dropped }
             if self.is_upright() {
                 let large = (x * y).abs() * self.unit() * self.unit()
-                return Form.Worn(large < BLOCK * BLOCK * SMALL)
+                return Form.Worn(large < BLOCK * BLOCK * SMALL, false)
             }
             return if self.may_be_thrown() { Form.Thrown } else { Form.Dropped }
         }
         let size = math.cbrt((x * y * z).abs()) * self.unit()
         if size == 0.0 or (self.kind == Kind.Block and size < LEAST) { return Form.Nothing }
         if self.is_carried() { return Form.Dropped }
-        let whole = if self.worn == 'h' { HEAD } else { BLOCK }
-        if self.kind == Kind.Item and size * size < whole * SMALL * DROPPED { return Form.Dropped }
-        return Form.Worn(size * size < whole * whole * SMALL)
+        let head = if self.worn == 'h' { HEAD } else { BLOCK }
+        if self.kind == Kind.Item and size * size < head * SMALL * DROPPED { return Form.Dropped }
+        // There are four sizes with the pack: a block and seven tenths of it, and those a head makes of it.
+        let full = not self.larger.is_empty() and size * size >= SMALL * head
+        let whole = if full { 1.0 } else { head }
+        return Form.Worn(size * size < whole * whole * SMALL, full)
     }
 
     // On something that moves by itself only what rides along can stay with it, and 1.8 has nothing that brings a stand's head to the right height (`hats`). A pile for each of many would be too much for a game.
@@ -497,7 +509,7 @@ impl Shown {
 
     /// How far above the display's place the feet go of what shows it as `form` says.
     pub fn feet(self, form: Form) -> f64 {
-        if let Form.Worn(small) = form { return self.wearer(small).0.1 - self.at.1 }
+        if let Form.Worn(small, _) = form { return self.wearer(small).0.1 - self.at.1 }
         return self.moved(self.middle()).1 - self.at.1 - (if form == Form.Thrown { THROWN_AT } else { DROPPED_AT })
     }
 
@@ -770,7 +782,7 @@ fn a_worn_block_has_the_place_and_the_turn_of_the_displays_block() {
     var block = example(Kind.Block)
     block.stack = [1]
     block.worn = 'b'
-    assert(block.form() == Form.Worn(false))
+    assert(block.form() == Form.Worn(false, false))
     // The middle of the block is half a block from its corner.
     let (at, turned) = block.wearer(false)
     assert(near(at, (10.5, 64.5 - 0.25 - 1.4385, 20.5)) and near(turned, (0.0, 0.0, 0.0)))
@@ -786,13 +798,13 @@ fn a_worn_block_has_the_place_and_the_turn_of_the_displays_block() {
     // Half the size is nearer to what a small stand wears. A tenth is too little to show.
     block.left = (0.0, 0.0, 0.0, 1.0)
     block.scale = (0.5, 0.5, 0.5)
-    assert(block.form() == Form.Worn(true) and near(block.wearer(true).0, (10.25, 64.25 - 0.175 - 0.72575, 20.25)))
+    assert(block.form() == Form.Worn(true, false) and near(block.wearer(true).0, (10.25, 64.25 - 0.175 - 0.72575, 20.25)))
     block.scale = (0.1, 0.1, 0.1)
     assert(block.form() == Form.Nothing)
     // On a mob it rides along as an item on 1.8.
     block.scale = (1.0, 1.0, 1.0)
     block.vehicle = some(5)
-    assert(block.form() == Form.Worn(false))
+    assert(block.form() == Form.Worn(false, false))
     block.client = 47
     assert(block.form() == Form.Dropped)
 }
@@ -843,7 +855,7 @@ fn an_item_is_dropped_there_unless_a_head_can_wear_it() {
     item.scale = (1.0, 1.0, 1.0)
     item.worn = 'h'
     let (at, turned) = item.wearer(false)
-    assert(item.form() == Form.Worn(false) and near(at, (10.0, 65.0 - 0.25 - 0.296875 - 1.4385, 20.0)))
+    assert(item.form() == Form.Worn(false, false) and near(at, (10.0, 65.0 - 0.25 - 0.296875 - 1.4385, 20.0)))
     assert(near(turned, (0.0, 0.0, 0.0)), "{turned}")
     // A block is turned around.
     item.worn = 'b'
@@ -861,7 +873,7 @@ fn a_flat_item_stands_above_a_head_turned_as_the_display_is() {
     item.worn = 'u'
     item.translation = (0.0, 1.0, 0.0)
     // Its front looks south, and the one above a head is turned by half and in front of it. A full stand has it 0.625 wide.
-    assert(item.form() == Form.Worn(false))
+    assert(item.form() == Form.Worn(false, false))
     let (at, turned) = item.wearer(false)
     assert(near(at, (10.0, 65.0 - 0.7578125 - 1.4385, 20.0 + 0.2734375)) and near(turned, (-180.0, 0.0, 180.0)), "{at} {turned}")
     // A quarter turn to the west.
@@ -873,7 +885,7 @@ fn a_flat_item_stands_above_a_head_turned_as_the_display_is() {
     item.context = 8
     assert(near(item.wearer(false).1, (0.0, 0.0, 0.0)))
     item.context = 7
-    assert(item.form() == Form.Worn(true) and near(item.wearer(true).0, (10.0, 65.125 - 0.53046875 - 0.72575, 20.0 + 0.19140625)), "{item.wearer(true).0}")
+    assert(item.form() == Form.Worn(true, false) and near(item.wearer(true).0, (10.0, 65.125 - 0.53046875 - 0.72575, 20.0 + 0.19140625)), "{item.wearer(true).0}")
 }
 
 @test
@@ -885,7 +897,7 @@ fn a_model_of_the_servers_own_has_its_middle_where_a_blocks_is() {
     // It isn't turned, and as large in a frame, on the ground and on a head as anywhere else, as nothing in the item says how large it is there.
     for context in [0, 5, 7, 8] {
         item.context = u8.wrap(context)
-        assert(item.form() == Form.Worn(false), "{context}")
+        assert(item.form() == Form.Worn(false, false), "{context}")
         let (at, turned) = item.wearer(false)
         assert(near(at, (10.0, 65.0 - 0.25 - 1.4385, 20.0)) and near(turned, (0.0, 0.0, 0.0)), "{context}: {at} {turned}")
     }
@@ -894,7 +906,7 @@ fn a_model_of_the_servers_own_has_its_middle_where_a_blocks_is() {
     let (west, quarter) = item.wearer(false)
     assert(near(west, (10.0, 63.3115, 20.0)) and near(quarter, (0.0, 90.0, 0.0)), "{west} {quarter}")
     item.scale = (0.5, 0.5, 0.5)
-    assert(item.form() == Form.Worn(true) and near(item.wearer(true).0, (10.0, 65.0 - 0.175 - 0.72575, 20.0)))
+    assert(item.form() == Form.Worn(true, false) and near(item.wearer(true).0, (10.0, 65.0 - 0.175 - 0.72575, 20.0)))
     // One that faces the player is thrown like any other item, and so is each on a client that would light a stand in the ground wrong.
     item.billboard = 3
     assert(item.form() == Form.Thrown)
@@ -902,7 +914,7 @@ fn a_model_of_the_servers_own_has_its_middle_where_a_blocks_is() {
     item.client = 736
     assert(item.form() == Form.Thrown)
     item.lit_by(15 << 4)
-    assert(item.form() == Form.Worn(true))
+    assert(item.form() == Form.Worn(true, false))
 }
 
 @test
@@ -912,9 +924,9 @@ fn a_flat_item_holds_still_wherever_a_game_can_have_it_so() {
     item.worn = 'u'
     // By the client: what it is, what it is if it faces the player, and if it shines by itself.
     for (client, fixed, faces, shines) in [
-        (47, Form.Dropped, Form.Dropped, Form.Dropped), (107, Form.Dropped, Form.Dropped, Form.Worn(false)), (404, Form.Dropped, Form.Dropped, Form.Worn(false)),
-        (477, Form.Thrown, Form.Thrown, Form.Worn(false)), (736, Form.Thrown, Form.Thrown, Form.Worn(false)), (751, Form.Worn(false), Form.Thrown, Form.Worn(false)),
-        (761, Form.Worn(false), Form.Thrown, Form.Worn(false)),
+        (47, Form.Dropped, Form.Dropped, Form.Dropped), (107, Form.Dropped, Form.Dropped, Form.Worn(false, false)), (404, Form.Dropped, Form.Dropped, Form.Worn(false, false)),
+        (477, Form.Thrown, Form.Thrown, Form.Worn(false, false)), (736, Form.Thrown, Form.Thrown, Form.Worn(false, false)), (751, Form.Worn(false, false), Form.Thrown, Form.Worn(false, false)),
+        (761, Form.Worn(false, false), Form.Thrown, Form.Worn(false, false)),
     ] {
         item.client = client
         for (billboard, light, wanted) in [(FIXED, -1, fixed), (HORIZONTAL, -1, fixed), (1, -1, faces), (3, -1, faces), (FIXED, 15 << 4 | 15 << 20, shines), (FIXED, 15 << 20, fixed), (3, 15 << 4, faces)] {
@@ -929,7 +941,7 @@ fn a_flat_item_holds_still_wherever_a_game_can_have_it_so() {
         assert(item.form() == (if client < 477 { Form.Dropped } else { Form.Thrown }), "{client}")
         item.worn = 'u'
         item.vehicle = some(5)
-        assert(item.form() == (if client == 47 { Form.Dropped } else { Form.Worn(false) }), "{client}")
+        assert(item.form() == (if client == 47 { Form.Dropped } else { Form.Worn(false, false) }), "{client}")
         item.vehicle = none
     }
     // The middle of one that is thrown is an eighth of a block above its feet.

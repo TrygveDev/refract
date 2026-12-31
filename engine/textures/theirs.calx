@@ -39,6 +39,7 @@ impl Hidden {
         var gone = Set<i32>()
         for id in self.items { gone.insert(id) }
         left.items.retain(|i| not gone.contains(i.id))
+        left.full.retain(|n| not gone.contains(n))
         var (states, lost) = (List<Run>(), List<Run>())
         for (i, run) in left.states.enumerate() {
             if self.runs.contains(i32.wrap(i)) { lost.push(run) } else { states.push(run) }

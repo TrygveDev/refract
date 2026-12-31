@@ -13,6 +13,7 @@ import likeness_test.{a_sheet}
 import mappings.lookup.{Registry, load}
 import mappings.mobs.{MOBS}
 import nbt.tag.{Form, read, write}
+import picks
 import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import settings.{Settings}
 import state.{Bound, State}
@@ -30,7 +31,7 @@ import std.nbt.{Tag}
 import std.zlib.{crc32}
 import textures.alike.{sent_as}
 import textures.joined.{Joined, mark_of}
-import textures.looks.{Coats, GUARD, How, Item, LYING, MODEL_BASE, OWN, looks_for, pack_for, packs, states_for}
+import textures.looks.{Coats, FULLER, GUARD, How, Item, LYING, MODEL_BASE, OWN, OWN_FULL, looks_for, pack_for, packs, states_for}
 import textures.met.{Larger}
 import textures.recipe.{recipe}
 import textures.theirs.{Hidden, left_message}
@@ -1194,6 +1195,72 @@ fn a_text_stays_whole_when_the_mob_it_is_on_goes_away() {
     }
 }
 
+// Block `state` comes to the player as a display of a plugin's, `scale` times its size.
+fn block_comes(rig: mut Rig, state: i32, scale: f32 = 1.0) {
+    var w = Writer.new()
+    w.varint(6)
+    w.raw([9; 16])
+    w.varint(i32.wrap(MOBS[..].position(|mob| mob.0 == "block_display")!))
+    for v in [8.5, 64.0, 8.5] { w.f64(v) }
+    w.raw([0; 5])
+    _ = rig.server("spawn_entity", w)
+    w = Writer.new()
+    // Its scale and its block in 26.4.1 (`Display`, `EntityDataSerializers`).
+    w.raw([6, 12, 39])
+    for _ in 0..3 { w.f32(scale) }
+    w.raw([23, 14])
+    w.varint(state)
+    w.u8(0xFF)
+    _ = rig.server("entity_metadata", w)
+}
+
+// The numbers of what the client's stands have on their heads from now on, in `CustomModelData`: 0 for something that has none.
+fn worn_told(rig: Rig) -> List<i32> {
+    let key = to_hex("CustomModelData".to_bytes())
+    var out = List<i32>()
+    for (i, name) in rig.names().enumerate() {
+        if name != "entity_equipment" { continue }
+        let said = to_hex(rig.out.body(rig.out.to_client[i]))
+        out.push(if let at = said.find(key) { i32.parse_radix(said[at + key.len()..at + key.len() + 8usize], 16)! } else { 0 })
+    }
+    return out
+}
+
+@test
+fn a_block_of_a_plugin_is_as_large_as_it_is_with_the_pack() {
+    // Stone, and bricks of resin, a newer block that the pack draws. Theirs are the numbers of the item in 1.19.4 and in 26.4.
+    let (stone, full, newer) = (1, MODEL_BASE + OWN_FULL + 1, MODEL_BASE + FULLER + picks.given(RESIN_BRICKS))
+    for client in [404, 477, 578, 735, 754, 758, 761, 762] {
+        let there = client >= 477 and client <= 761
+        let plain = if client == 762 { List<i32>() } else { [0] }
+        var rig = rig_late(client)
+        ground_comes(mut rig)
+        block_comes(mut rig, stone)
+        assert(worn_told(rig) == plain, "{client}: {worn_told(rig)}")
+        // The pack comes later than the display does.
+        _ = rig.ready(URL)
+        _ = rig.answer(LOADED)
+        assert(worn_told(rig) == (if there { [full] } else { List<i32>() }), "{client}: {worn_told(rig)}")
+        for (state, scale, wanted) in [(stone, 1.0f32, full), (stone, 0.75, full), (stone, 0.6, 0), (stone, 0.4, 0), (RESIN_BRICKS, 1.0, newer)] {
+            _ = rig.server("entity_destroy", Writer.on([1, 6]))
+            block_comes(mut rig, state, scale)
+            let told = worn_told(rig)
+            assert(told == (if there { [wanted] } else { plain.copy() }) or (not there and state != stone), "{client}, {state} at {scale}: {told}")
+        }
+        // It rides a mob, and gets off again.
+        _ = golem_comes(mut rig)
+        _ = rig.server("entity_destroy", Writer.on([1, 6]))
+        block_comes(mut rig, stone)
+        _ = rig.server("set_passengers", Writer.on([5, 1, 6]))
+        if there { assert(worn_told(rig).contains(full), "{client}: {worn_told(rig)}") }
+        _ = rig.server("set_passengers", Writer.on([5, 0]))
+        if there { assert(worn_told(rig).contains(full), "{client}: {worn_told(rig)}") }
+        // Another pack takes its place.
+        _ = rig.server("add_resource_pack", theirs(Uuid { most: 1, least: 2 }))
+        assert(worn_told(rig) == (if there { [0] } else { List<i32>() }), "{client}: {worn_told(rig)}")
+    }
+}
+
 // Numbers that look like any, the same ones each time (xorshift).
 struct Dice {
     now: u64
@@ -1424,7 +1491,7 @@ fn a_pack_that_takes_long_is_offered_in_the_world() ! Error {
         assert(rig.ready("").is_empty() and rig.ready(URL).is_empty())
     }
     // Who is only told of it, on 1.8, hears of it then. A yes from another day still counts.
-    for (said, names) in [("", "chat chat chat"), ("yes", "resource_pack_send"), ("no", "")] {
+    for (said, names) in [("", "chat chat chat chat"), ("yes", "resource_pack_send"), ("no", "")] {
         var told = Rig.new(47, "", url: COMING)
         told.login()
         _ = told.server("chunk_batch_start", Writer.new())
@@ -1512,7 +1579,7 @@ fn a_clients_own_blocks_go_the_same_way_before_the_pack_comes_in_the_world() ! E
 fn on_1_8_a_player_is_asked_in_the_chat() ! Error {
     let plain = below(47, Registry.BlockState)
     var rig = rig_told()
-    assert(rig.remembered(String()) == ["chat", "chat", "chat", "block_change"] and not rig.t.holding())
+    assert(rig.remembered(String()) == ["chat", "chat", "chat", "chat", "block_change"] and not rig.t.holding())
     assert((try rig.shown()) == plain[usize.wrap(LITTER)] and rig.out.remember == none)
     let message = rig.chat()
     assert(message.contains("crashes if you accept a server pack") and message.contains("\"/refract textures folder\"") and message.contains("\"/refract textures no\""), "{message}")
@@ -1528,6 +1595,22 @@ fn on_1_8_a_player_is_asked_in_the_chat() ! Error {
     _ = rig.block(LITTER)
     assert((try rig.shown()) != plain[usize.wrap(LITTER)])
     assert(rig.says(String("/refract textures on")) == 0usize and rig.names() == ["chat"])
+}
+
+@test
+fn on_1_8_who_has_the_folder_turns_the_pack_on_with_one_click() ! Error {
+    let plain = below(47, Registry.BlockState)
+    var rig = rig_told()
+    _ = rig.remembered(String())
+    assert(rig.chat().contains("If not, the game may crash.") and rig.chat().contains("\"/refract textures on\""))
+    assert(rig.says(String("/refract textures on")) == 0usize and rig.names() == ["resource_pack_send"] and rig.out.remember == some(String("trying")))
+    assert(rig.answer(ACCEPTED).is_empty() and rig.answer(LOADED) == ["chat"] and rig.out.remember == some(String("yes")))
+    _ = rig.block(LITTER)
+    assert((try rig.shown()) != plain[usize.wrap(LITTER)])
+    // Whose game closed on it isn't offered that way again, only the one with the folder.
+    var crashed = rig_told()
+    _ = crashed.remembered(String("trying"))
+    assert(not crashed.chat().contains("\"/refract textures on\"") and crashed.chat().contains("\"/refract textures folder\""))
 }
 
 @test
@@ -1557,7 +1640,7 @@ fn on_1_8_an_answer_is_remembered() ! Error {
         assert(rig.remembered(String(said)) == ["block_change"] and not rig.t.holding())
         assert((try rig.shown()) == plain[usize.wrap(LITTER)])
         // It can still be asked for.
-        assert(rig.says(String("/refract textures")) == 0usize and rig.names() == ["chat", "chat", "chat"])
+        assert(rig.says(String("/refract textures")) == 0usize and rig.names() == ["chat", "chat", "chat", "chat"])
         assert(rig.says(String("/refract textures no")) == 0usize and rig.names() == ["chat"] and rig.out.remember == some(String("no")))
     }
     // A game that had the pack last time is offered it while the world waits, and one that never said so
@@ -1612,7 +1695,7 @@ fn what_the_host_remembers_counts_also_when_it_comes_late() ! Error {
     rig = rig_unheard()
     assert(rig.remembered("hand {pack_for(47)!.sha1}").is_empty() and rig.out.resend)
     rig = rig_unheard()
-    assert(rig.remembered(String()) == ["chat", "chat", "chat"] and not rig.out.resend)
+    assert(rig.remembered(String()) == ["chat", "chat", "chat", "chat"] and not rig.out.resend)
     rig = rig_unheard()
     assert(rig.remembered(String("no")).is_empty() and not rig.out.resend)
 }
