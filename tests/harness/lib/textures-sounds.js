@@ -86,7 +86,8 @@ export const AGED = '0011223344556677'
 
 /** Makes the packs in `folder` those of an older Refract, which had other sounds. */
 export function ageSounds (folder) {
-  const aged = text => text.replace(/-[0-9a-f]{16}\.zip/g, `-${AGED}.zip`)
+  // A larger one has what tells its discs from others behind that.
+  const aged = text => text.replace(/-[0-9a-f]{16}((?:[0-9a-f]{16})?\.zip)/g, `-${AGED}$1`)
   for (const name of fs.readdirSync(folder)) if (name !== aged(name)) fs.renameSync(path.join(folder, name), path.join(folder, aged(name)))
   const known = path.join(folder, 'known.txt')
   fs.writeFileSync(known, aged(fs.readFileSync(known, 'utf8')))
