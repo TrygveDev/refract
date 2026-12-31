@@ -67,9 +67,25 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
 - **Who looks up at a wall of newer blocks sees a strip of stand-ins at the lower edge of the picture** on 1.16 to 1.19.3, and up to 1.19.3 who looks up at a ceiling of them, at the edges. The game draws an armor stand like ours only while the lower half of its place is in
   the picture, and there it can't be higher, or it would have the light of another place ([why](LEGACY_TEXTURES.md#displays-over-a-stand-in)). *Seen* in Mojang's own games (run 51573282376). Start: `feet` in `engine/steps/s777_778/coats.calx`.
 - **A shelf and a copper golem statue have another form than on 26.4.1**, up to 1.21.8, so the frame around them and where a player stops are a little off. No block of those games has the form of either. Nearest to a shelf is
-  the open trapdoor it goes as, which lacks the two ledges, 2/16 of a block deep. Nearest to a statue is a chorus plant 1/16 lower, which draws itself, so a statue lies over a cactus with the pack, up to 1.17.1 over a chorus flower, and is a block of copper without it. *Measured.*
+  the open trapdoor it goes as, which lacks the two ledges, 2/16 of a block deep. Nearest to a statue is a chorus plant 1/16 lower, which draws itself. Without the pack a statue goes as copper from 1.17 and as clay, stone or prismarine before. *Measured.*
   An item on top of a statue sinks into it up to 1.19.3, and from 1.15 on into a dried ghast too: the server has it lie lower than the block the game knows there reaches, and the game lets it fall through that. *Seen* in 1.13.2 to 1.19.3 (runs 52488262301 and 52494343984). Nobody has looked at 1.19.4 and newer.
   And up to 1.16.5 an arrow or a snowball breaks the chorus flower under a statue, a decorated pot and a dried ghast for the player alone: the picture stays, the arrow falls through, and one can walk through until the chunk comes again. *Seen* on 1.14.4 and 1.16.5 (run 52969849386, scene `lent-blocks-shot-at.json`).
+- **Click a copper golem statue with a block in hand** through 1.21.8 and the block can appear beside it until the server changes the pose. All eight statues stay missing in Use by choice.
+  We tried a hopper under the statue on paper. It would take the click, but up to 1.12.2 the pack can't hide a powered hopper without hiding a real one too. From 1.13 the hopper lets clicks at the feet through.
+  Putting it there only while you aim would change what you can stand on as you turn, leave the hole for a round trip and cost the statue its cracks while it is there. A lectern with a book draws the book over the statue.
+  *Measured* from the shapes in `tools/blocks` and `missed` in `tools/textures/facts.js`. For a dry statue with the pack, misses are out of 100 clicks on the real shape. Digging times are about this many ticks.
+
+  | Game or stand-in | Misses | Solid part of a block | Hand / diamond pickaxe | Light kept out |
+  |---|---:|---:|---:|---:|
+  | 26.4.1 statue | 0 | 34% | 90 / 12 | 0 |
+  | 1.8 clay, stone or prismarine | 0 | 100% | 125–150 / 5–6 | 15 |
+  | 1.9 to 1.12.2 farmland | 0 | 94–100% | 18 / 18 | 15, then 0 |
+  | 1.13 to 1.17.1 chorus flower | 0 | 100% | 12 / 12 | 1 |
+  | 1.18 to 1.21.8 cactus | 0 | 72% | 12 / 12 | 0 |
+  | Hopper pointing down through 1.12.2 | 0 | 79% | 300 / 12 | 0 |
+  | Hopper pointing down from 1.13 | 9.45 | 31% | 300 / 12 | 0 |
+  | Lectern from 1.14 | 3.03 | 31% | 75 / 75 | 0 |
+
 - **Newer plants and crystals that are light in color are up to a quarter darker than on 26.4.1 on an armor stand**, from 1.9 to 1.16.5 with the pack. From 1.17 on [the pack says that they have no shade](LEGACY_TEXTURES.md#light-without-shade), and older games can't be told. What is worn has 0.74 of the light, so such a plant gets a picture that is brighter by as much. But no dot can be brighter than
   its strongest color lets it, so what is white or nearly so stays at three quarters, as most of an ice crystal and the tips of amethyst. By day amethyst has 83 to 84 % of its light up to 1.16.5. A plant in a pot has such a picture from 1.15 on only, 76 to 78 % of its light and 72 to 76 % before: up to 1.14.4 it is for what has
   one side of each leaf alone (`once`), and a pot has another plant's under it. A crystal on a wall keeps its picture, as its leaves look up and down, and one of the two is much darker: amethyst there has half its light on 1.14.4 and 1.16.5. *Measured* (runs 52371942594 and 52371947553). Start: `picked`, `once` and `leafy` in `tools/textures/coats.js`.
@@ -409,7 +425,8 @@ out. All *read in the client's files* unless it says otherwise.
   A model for each side alone wouldn't lean. A stand can hold one in each hand and one on its head, so that needs one more stand for each charge. Start: `ALONG` in `engine/textures/bones.calx`.
   On 1.19.4 to 1.20.4 a right click does nothing for a fifth of a second while one is right before the player, as the game thinks they clicked on the box that lets them hit it. And beyond 32 at a time for a player they are the stand-ins they were before (*both read in code*). Start: `engine/charges.calx`.
 - **A wind charge shines purple in your hand** through 1.16.5, and without the pack through 1.20.4. A bottle o' enchanting always shines (`ExperienceBottleItem.isFoil`, *seen* on 1.19.4, 1.20.2 and 1.20.4, run 52386027129).
-  With the pack on 1.17 to 1.20.4 it goes as an empty map. Your arm swings at once, the stack gets smaller when the server answers and empty maps show the same half second timer. Through 1.16.5 the game would make a map at each throw (`EmptyMapItem.use`, *read in the jars*).
+  With the pack on 1.17 to 1.20.4 it goes as an empty map. Your arm swings at once and the stack gets smaller when the server answers. Empty maps show the same timer for half a second. You can still use them.
+  *Seen* on 1.17.1, 1.18.2, 1.19.4 and 1.20.4 at 100 ms each way (run 53049362291, scene `throwing-wind-charges.json`). Through 1.16.5 the game would make a map at each throw (`EmptyMapItem.use`, *read in the jars*).
   No other item of theirs is thrown, takes 64 to a slot and is one fewer at the click. An empty map doesn't shine, but its number would only drop once the server has answered, and that is worse in a fight.
 - **Every salmon is of the same size** from 1.13 to 1.20.4, though 45 in 95 should be half as large or half as large again (`Salmon.finalizeSpawn`, *read in the 26.4.1 jar*). Those games know one size, and a server can't send another before 1.20.5. The pack could show those 45 with displays, as it does the mobs these games lack.
   But then nearly half the fish of a river would be an invisible mob with a display on it, where the game now moves one fish by itself. So they stay as they are.

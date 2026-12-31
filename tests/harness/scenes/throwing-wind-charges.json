@@ -23,7 +23,7 @@
 
     {"stand": [10.5, 0, 0.5], "look": [10.5, 0, 1]},
     {"wait": 800}, {"record": "second click during the cooldown"},
-    {"wait": 150}, {"right": 90}, {"wait": 260}, {"right": 90}, {"wait": 1050}, {"cut": 1},
+    {"wait": 1250}, {"right": 80}, {"wait": 160}, {"right": 80}, {"wait": 1050}, {"cut": 1},
     {"expect": "items entity {player} hotbar.0 wind_charge[count=63]"},
 
     {"command": "summon cow 10.5 -60 3 {NoAI:1b,Tags:[target]}"},
