@@ -32,7 +32,13 @@ const SINCE = {
 export function chooseBlocks ({ newest, client, list, old, protocol, down, up, often, coats = false }) {
   const { spare, states } = old ? { spare: oldCarriers(client.jar, old, down), states: old } : carriers(client.jar, client.facts, list)
   // A state the mappings never give, or give as another, is no use.
-  const usable = (old ? spare : spare.filter(s => down[up[s.id]] === s.id && down[up[s.to]] === s.to)).filter(s => !strays(s.facts, protocol, coats))
+  const mapped = old ? spare : spare.filter(s => down[up[s.id]] === s.id && down[up[s.to]] === s.to)
+  // From 1.9 to 1.13.2 we have coats for the plants that would otherwise take a crop's age.
+  // Keep every height a player can aim at, even when two ages have the same picture.
+  const keepAges = coats && protocol < OWN
+  const usable = mapped.filter(s => !strays(s.facts, protocol, coats) && !(keepAges && ['carrots', 'potatoes', 'nether_wart'].includes(s.block)))
+  // In 1.13 a change next door can remove a cane growing away from water. Send its block again as for saplings.
+  if (keepAges && !old) for (const s of usable) if (s.block === 'sugar_cane') s.turns = true
   const now = look => states[down[look.states[0]]]
   const lacks = wanted(newest.jar, newest.facts, down, up, idle, protocol < SINCE.z ? halved : undefined).map(prepare)
   const unlike = block => {
@@ -61,6 +67,13 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
     const found = hung(match(missing, lend, now, protocol), lend, now, protocol)
     for (const [b, looks] of whole) b.looks = looks
     pairUp(found.shown, lend, newest.jar, client.jar)
+    // Give mud the full pile itself. A swamp would otherwise take a stand for every block.
+    // Do this after matching so the other blocks keep the same pictures.
+    const snow = empty.find(one => one.carrier.by === 'snow')
+    if (snow) {
+      const mud = found.shown.find(one => one.block.name === 'mud')
+      if (mud) mud.looks[0].carrier = snow.carrier
+    }
     return { ...found, spare: usable, empty, clicks, states, missing, pairs: pairs(found, down, up), without }
   }
   const without = names => {

@@ -27,15 +27,17 @@ const EMPTY = [
 
 // A vine that hangs on nothing is in no world, as the server takes such a one away. It is all there is to climb that can be empty. Up to 1.12.2 what goes as it hangs under a whole block, and
 // is drawn as another line there. Later games can't aim at it. Until a game has the vines of the Nether, those are one that hangs on all four sides, so there the one that has a ceiling too is lent. A real one of
-// those goes without the ceiling, which only shows to who looks up from inside it.
+// those goes without the ceiling, except up close on 1.13 to 1.13.2 where it keeps its state and gets a coat of its own.
 const SIDES = ['north', 'east', 'south', 'west']
-function lentVine (states, newest) {
+function lentVine (states, newest, protocol) {
   const vine = (sides, up) => states.find(s => s && s.block === 'vine' && [...SIDES, 'up'].every(side => s.props[side] === String(side === 'up' ? up : sides)))
-  const lent = (carrier, more) => [{ carrier: { ...carrier, as: newest(carrier.id), ...more }, bits: 'block/weeping_vines_plant' }]
+  const lent = (carrier, more, restore = false) => [{ carrier: { ...carrier, as: newest(carrier.id), ...more }, bits: 'block/weeping_vines_plant', restore }]
   const loose = vine(false, false)
   if (loose?.line) return lent(loose, { by: 'vine', ids: [loose.id], twins: new Map() })
   const [full, open] = states.some(s => s?.block === 'weeping_vines') ? [] : [vine(true, true), vine(true, false)]
-  return full && open && full.line === undefined ? lent(full, { to: open.id }) : []
+  if (!full || !open || full.line !== undefined) return []
+  const restore = protocol >= FLAT && protocol < 477
+  return lent(full, { to: open.id, turns: restore }, restore)
 }
 
 // A stalk of bamboo that has grown out looks as one that still grows, and a real one goes as that. It is a post that the game puts off its place by where in the world it is, as it does with dripstone, and
@@ -130,7 +132,7 @@ function lentAnvils (states, newest) {
 /**
  * A plant of chorus with an arm to each side and none up or down, for a chain that lies, up to 1.16.1: the games from 1.16.2 on have such a chain. It is as long, and 3.5 pixels thicker on each side. None grows like
  * that, as one that has air below it goes on upward (`ChorusFlowerBlock.randomTick`, 1.16.1 jar). A real one that a command put there goes as one with a stalk below. It takes its arms in when the player puts something
- * down at its ends, as nothing there is chorus, and is sent again then.
+ * down at its ends, as nothing there is chorus, and is sent again then. On 1.13 to 1.13.2 the plant keeps its own shape up close.
  */
 const LAST_BEAM = 736
 function lentBeams (states, newest, protocol) {
@@ -138,7 +140,7 @@ function lentBeams (states, newest, protocol) {
   const plant = sides => states.find(s => s?.block === 'chorus_plant' && [...SIDES, 'up', 'down'].every(side => s.props[side] === String(sides.includes(side))))
   return [['x', ['east', 'west']], ['z', ['north', 'south']]].flatMap(([axis, sides]) => {
     const [beam, stalk] = [plant(sides), plant([...sides, 'down'])]
-    return beam && stalk ? [{ carrier: { ...beam, to: stalk.id, as: newest(beam.id), by: 'beam', turns: true }, bits: 'block/iron_chain', of: /chain$/, axis }] : []
+    return beam && stalk ? [{ carrier: { ...beam, to: stalk.id, as: newest(beam.id), by: 'beam', turns: true }, bits: 'block/iron_chain', of: /chain$/, axis, restore: protocol < 477 }] : []
   })
 }
 
@@ -182,7 +184,7 @@ function lentOld (states, newest, protocol) {
 }
 
 // Whether it is one whose real ones need a coat.
-const isAlone = e => e.of && !e.axis && !e.skull && !e.same
+const isAlone = e => e.restore || (e.of && !e.axis && !e.skull && !e.same)
 
 // 1.16 and 1.16.1 have a chain of iron that hangs, and none that lies.
 const ONLY_HANGS = [735, 736]
@@ -212,6 +214,8 @@ const realsOf = carrier => carrier.reals ?? [carrier.as]
 /** What lies under the coat of such a real one: the lent one itself, as it isn't drawn. Null for any other look. */
 export function under (empty, block, look) {
   const one = empty.find(e => isAlone(e) && e.carrier.block === block.name && (e.whole || look.states.some(state => realsOf(e.carrier).includes(state))))
+  // This state already draws mud. Cover it with snow where there really are eight layers.
+  if (one?.carrier.by === 'snow') return { as: one.carrier.as }
   return one ? { as: one.carrier.as, carrier: one.carrier, bits: one.bits } : null
 }
 
@@ -224,7 +228,17 @@ export function setAside (spare, states = [], newest = () => undefined, protocol
     const carrier = spare.find(c => c.facts.class === of && !!c.wet === wet && !c.is.solid && !c.only && (!type || c.props.type === type))
     return carrier ? [{ carrier, ...how }] : []
   }))
-  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }
+  // Eight layers of snow stop the feet two pixels below the top and take a click at the top, just like mud.
+  // A real pile keeps its eighth layer under a coat of its own. A neighbor change can take unsupported snow away.
+  if (protocol >= PARTS && protocol < 477) {
+    const full = states.find(s => s?.block === 'snow' && s.props.layers === '8')
+    const pile = states.find(s => s?.block === 'snow_block')
+    if (full && pile) {
+      const back = protocol < FLAT ? { ids: [full.id], twins: new Map([[full.id, pile.id]]) } : { to: pile.id }
+      empty.push({ carrier: { ...full, ...back, as: newest(full.id), by: 'snow', turns: true }, of: /^mud$/ })
+    }
+  }
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest, protocol), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }
 }
 
 // A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into
