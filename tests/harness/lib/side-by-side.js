@@ -12,9 +12,13 @@ import { onCleanup } from './proc.js'
  * `command(client, worker, out)` is the arguments for Node. `worker` is below `atOnce` and no other process has it at the
  * same time. The process writes `{ clients: [one] }` to `out`. One that doesn't, or that ends with an error although it
  * reports none, has failed. `turn(worker)` is waited for before each one, and its `giveBack` called after it (lib/queue.js).
+ *
+ * `starting: { most, over }`: no more than `most` start at a time, each until it says what `over` matches, or ends. A server that starts fills a processor or
+ * more, and those that play already would get slow answers.
  */
-export async function sideBySide (clients, atOnce, { command, outDir, log, turn = async () => null }) {
+export async function sideBySide (clients, atOnce, { command, outDir, log, turn = async () => null, starting = { most: atOnce, over: /^/ } }) {
   const results = []
+  const start = gate(starting.most)
   const waiting = clients.map((client, i) => [client, i])
   const work = async worker => {
     while (waiting.length) {
@@ -23,7 +27,8 @@ export async function sideBySide (clients, atOnce, { command, outDir, log, turn 
       const out = path.join(outDir, `${name}.json`)
       fs.rmSync(out, { force: true })
       const has = await turn(worker)
-      const { code, said } = await ended(command(client, worker, out)).finally(() => has?.giveBack())
+      const started = await start()
+      const { code, said } = await ended(command(client, worker, out), text => { if (starting.over.test(text)) started() }).finally(() => { started(); has?.giveBack() })
       let result
       try {
         const { clients: reports } = JSON.parse(fs.readFileSync(out, 'utf8'))
@@ -43,12 +48,30 @@ export async function sideBySide (clients, atOnce, { command, outDir, log, turn 
   return results
 }
 
-function ended (args) {
+/** Lets `most` through at a time: each gets what to call when it is done, and may call it again. */
+function gate (most) {
+  let free = most
+  const line = []
+  return async () => {
+    if (free > 0) free--
+    else await new Promise(resolve => line.push(resolve))
+    let done = false
+    return () => {
+      if (done) return
+      done = true
+      if (line.length) line.shift()()
+      else free++
+    }
+  }
+}
+
+// `heard` gets all it has said so far, each time it says more.
+function ended (args, heard) {
   return new Promise(resolve => {
     const child = spawn(process.execPath, args, { stdio: ['ignore', 'ignore', 'pipe'] })
     const forget = onCleanup(() => child.kill())
     let said = ''
-    child.stderr.setEncoding('utf8').on('data', text => { said += text })
+    child.stderr.setEncoding('utf8').on('data', text => { said += text; heard(said) })
     const over = code => { forget(); resolve({ code, said }) }
     child.once('error', e => { said += `${e.stack}\n`; over(null) })
     child.once('close', over)

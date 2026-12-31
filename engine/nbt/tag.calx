@@ -126,6 +126,13 @@ pub fn read_within(r: mut Reader, form: Form, budget: i64) -> Tag? ! WireError {
     return some(try read_payload(mut r, kind, 0, mut meter))
 }
 
+/// Reads the payload of a tag of this `kind`, which is part of a larger one.
+pub fn read_part(r: mut Reader, kind: u8) -> Tag ! WireError {
+    var meter = Meter { left: DEFAULT_BUDGET }
+    try r.work(READ_WORK)
+    return try read_payload(mut r, kind, 0, mut meter)
+}
+
 // The length of an array or a list. Vanilla reads a negative one as an error for arrays; a
 // translator has no use for telling the two apart.
 fn read_length(r: mut Reader, unit: usize) -> usize ! WireError {
@@ -292,6 +299,14 @@ pub fn skip_payload(r: mut Reader, kind: u8) ! WireError {
     _ = try pass(mut r, kind, [])
 }
 
+/// `skip_without` for the payload of a tag of this `kind`.
+pub fn skip_payload_without(r: mut Reader, kind: u8, names: List<str>) -> bool ! WireError {
+    let start = r.mark()
+    if try pass(mut r, kind, names) { return true }
+    r.seek(start)
+    return false
+}
+
 // Passes over a payload. False, and somewhere in it, if a compound in it has a field with one of the `names`.
 fn pass(r: mut Reader, kind: u8, names: List<str>) -> bool ! WireError {
     let start = r.mark()
@@ -389,7 +404,8 @@ pub fn write_field(w: mut Writer, key: String, value: Tag) {
     write_payload(mut w, value)
 }
 
-fn write_payload(w: mut Writer, tag: Tag) {
+/// Writes the payload of `tag`, which is part of a larger one.
+pub fn write_payload(w: mut Writer, tag: Tag) {
     match tag {
         Tag.End => w.refuse("an end tag can't be inside a list or a compound"),
         Tag.Byte(v) => w.i8(v),

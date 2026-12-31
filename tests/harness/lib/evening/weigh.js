@@ -4,6 +4,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { deflateSync } from 'node:zlib'
 import { splitFrames } from '../framing.js'
 import { compare } from '../same-bytes.js'
 import { gameVersionOf, loadVersion } from '../versions.js'
@@ -30,6 +31,26 @@ function weigh (xlate, protocol, stream, beside = []) {
     child.on('close', code => resolve({ code, err: err.slice(0, 500), rows: Buffer.concat(out).toString().trim().split('\n').map(l => l.split(' ').map((n, i) => i === 2 ? n / 1000 : Number(n))) }))
     child.stdin.end(stream)
   })
+}
+
+// From this size on a server packs a packet, unless its owner changed that.
+const PACKED_FROM = 256
+
+/** What goes over the line for `frames`: how many packets, their bytes, and their bytes as a server packs them. */
+export function sizeOf (frames) {
+  let [bytes, packed] = [0, 0]
+  for (const { payload } of frames) {
+    bytes += payload.length
+    packed += payload.length < PACKED_FROM ? payload.length + 2 : deflateSync(payload).length + 4
+  }
+  return { packets: frames.length, bytes, packed }
+}
+
+/** What the player is sent of `stream`. */
+function sent (xlate, protocol, stream) {
+  const { status, stdout, stderr } = spawnSync(xlate, ['--server', '779', '--client', String(protocol), '--state', 'join', '--bound', 'clientbound', '--clock', '40'], { input: stream, maxBuffer: 2 ** 31 - 1 })
+  if (status === null || status > 1) throw new Error(`${protocol}: xlate ended with ${status} ${String(stderr).slice(0, 300)}`)
+  return sizeOf(splitFrames(stdout))
 }
 
 /** The middle one, the 99th of a hundred, the 999th of a thousand and the largest. */
@@ -78,7 +99,8 @@ export async function weighAll ({ xlate, record, clients, times = 1, steps = 6, 
   // Once they are in, until they leave: from the first thing they do on. Old recordings don't say when that was.
   const [first, last] = [doing[1], doing.at(-1)]
   const stay = first?.[2] ? { from: first[0], to: last[0], ticks: (last[2] - first[2]) / 50 } : null
-  log(`${frames.length} packets, ${mb(once.length)} MiB, ${doing.length} activities`)
+  const size = ({ packets, bytes, packed }) => `${packets} packets of ${mb(bytes)} MiB, ${mb(packed)} as they go over the line`
+  log(`${size(sizeOf(frames))}, ${doing.length} activities`)
   const all = {}
   for (const protocol of clients) {
     const { code, err, rows } = await weigh(path.resolve(xlate), protocol, stream)
@@ -99,6 +121,7 @@ export async function weighAll ({ xlate, record, clients, times = 1, steps = 6, 
       grew: named(packets, (r, i) => r[1] - rows[i][1]),
       dearest: named(packets, r => r[2]),
       kinds: byName(packets, nameOf),
+      sent: sent(path.resolve(xlate), protocol, once),
       fault: code ? `ended with ${code} ${err}` : null
     }
     all[protocol] = w
@@ -112,6 +135,7 @@ export async function weighAll ({ xlate, record, clients, times = 1, steps = 6, 
     log(`${gameVersionOf(protocol)}: ${mb(w.start)} MiB before the first packet, with ${mb(w.takenAtStart)} taken; held ${w.held.map(mb).join(', ')} at each quarter, ${mb(w.most)} at most; taken ${w.taken.map(mb).join(', ')}${w.fault ? `; ${w.fault}` : ''}`)
     const us = n => n < 10 ? n.toFixed(1) : n.toFixed(0)
     log(`    a packet took ${us(w.micros.middle)} µs in the middle, ${us(w.micros.p99)} at the 99th of 100, ${us(w.micros.p999)} at the 999th of 1,000, ${us(w.micros.longest)} at most, ${us(w.micros.all / 1000)} ms in all`)
+    log(`    the player is sent ${size(w.sent)}`)
     if (w.crowd) log(`    among ${crowd} players ${us(w.crowd.middle)} µs, ${us(w.crowd.p99)}, ${us(w.crowd.p999)} and ${us(w.crowd.longest)}, ${us(w.crowd.all / 1000)} ms in all: ${(w.crowd.all / w.micros.all).toFixed(1)} times as long as alone`)
     if (w.stay) {
       const [n, whole] = [w.stay.ticks, sum(w.stay.kinds.map(k => k.micros))]
@@ -159,10 +183,13 @@ export function countInstructions ({ xlate, record, clients, packets = 20000, to
   const input = once.subarray(0, frames[Math.min(packets, frames.length) - 1].offset)
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-count-'))
   const all = {}
+  // Valgrind gives no function its name when it can't read a program's notes for debuggers. Without those it takes the names of the program itself.
+  const lean = path.join(dir, 'xlate')
   try {
+    execFileSync('strip', ['--strip-debug', '-o', lean, path.resolve(xlate)])
     for (const protocol of clients) {
       const file = path.join(dir, String(protocol))
-      const run = spawnSync('valgrind', ['--tool=callgrind', `--callgrind-out-file=${file}`, path.resolve(xlate), '--server', '779', '--client', String(protocol), '--state', 'join', '--bound', 'clientbound'], { input, maxBuffer: 2 ** 31 - 1, env: { ...process.env, GLIBC_TUNABLES: LOOPS } })
+      const run = spawnSync('valgrind', ['--tool=callgrind', `--callgrind-out-file=${file}`, lean, '--server', '779', '--client', String(protocol), '--state', 'join', '--bound', 'clientbound'], { input, maxBuffer: 2 ** 31 - 1, env: { ...process.env, GLIBC_TUNABLES: LOOPS } })
       const total = Number(/Collected : (\d+)/.exec(String(run.stderr))?.[1])
       if (!total) throw new Error(`valgrind said: ${String(run.error ?? run.stderr).slice(-600)}`)
       const annotate = (...options) => execFileSync('callgrind_annotate', ['--auto=no', '--threshold=100', ...options, file], { encoding: 'utf8', maxBuffer: 2 ** 30 }).split('\n')

@@ -11,7 +11,7 @@ import { profiled, sampleProcess } from '../lib/evening/measure.js'
 import { readProfile, readTicks } from '../lib/evening/summary.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { portsFor, taskFrom } from '../lib/ports.js'
-import { PACKS_ON, READY, READY_WITHIN, takePacks } from '../lib/survival/packs.js'
+import { PACKS_ON, packsMade, takePacks } from '../lib/survival/packs.js'
 import { driverFor } from '../lib/survival/run.js'
 import { ServerView } from '../lib/survival/server.js'
 import { toProtocol } from '../lib/versions.js'
@@ -126,7 +126,7 @@ run(async () => {
     })
     try {
       const server = new ServerView(backend, 'Nobody')
-      for (const by = Date.now() + READY_WITHIN; !backend.proc.lines.some(l => READY.test(l)); await sleep(500)) if (Date.now() > by) throw new Error('the plugin made no packs')
+      await packsMade(backend)
       for (const rule of ['spawn_mobs false', 'mob_griefing false', 'advance_time false']) await server.order(`gamerule minecraft:${rule}`)
       // Some burn by day, and in peace there are none of them.
       for (const order of ['time set midnight', 'difficulty normal']) await server.order(order)

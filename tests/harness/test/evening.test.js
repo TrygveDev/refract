@@ -11,7 +11,7 @@ import { noteChunks, sameChunks, toldChunks } from '../lib/evening/chunks.js'
 import { callersIn, pluginsOwn } from '../lib/evening/measure.js'
 import { averages, joinsOf, orderOf } from '../lib/evening/pair.js'
 import { growing, readMspt, readProfile, readThreads, readTicks, summarize, told, wrong } from '../lib/evening/summary.js'
-import { byName, recordIn } from '../lib/evening/weigh.js'
+import { byName, recordIn, sizeOf } from '../lib/evening/weigh.js'
 
 /** A clock that is there as soon as somebody waits for it. */
 function clock () {
@@ -348,4 +348,11 @@ test('the chunks a game gets are noted from its connection, whichever library it
   noteChunks(client, 779, own)
   client.client.keep('play', payload)
   assert.deepEqual(kept, ['play'])
+})
+
+test('what goes over the line counts large packets as a server packs them', () => {
+  assert.deepEqual(sizeOf([{ payload: Buffer.alloc(255) }]), { packets: 1, bytes: 255, packed: 257 })
+  const { bytes, packed } = sizeOf([{ payload: Buffer.alloc(100000) }, { payload: Buffer.alloc(3) }])
+  assert.equal(bytes, 100003)
+  assert.ok(packed < 300, String(packed))
 })
