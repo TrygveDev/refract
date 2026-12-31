@@ -1,7 +1,7 @@
 import { at } from '../context.js'
 import { act, openScreen } from '../containers.js'
 import { describe, stackProblems, clientStack } from '../items.js'
-import { payload } from '../menu.js'
+import { chooseTrade } from '../menu.js'
 
 const OFFERS = [
   { buy: ['emerald', 1], sell: ['bread', 3] },
@@ -11,12 +11,6 @@ const OFFERS = [
 ]
 const tag = ([id, count]) => `{id:"minecraft:${id}",count:${count}}`
 const stack = ([name, count]) => ({ name, count, components: {} })
-
-/** Clicks an offer in the list as this version's client does. */
-function choose (client, n) {
-  if (client.protocol >= 393) client.write('select_trade', { slot: n })
-  else client.write('custom_payload', { channel: 'MC|TrSel', data: payload.ints(n) })
-}
 
 export default {
   name: 'trading',
@@ -47,7 +41,7 @@ export default {
     const step = (does, fn) => act(ctx, does, screen, [], fn, { exact: false })
     // The server puts the payment in the window as an offer is chosen. Before 1.14 the client did not
     // expect that, but takes it.
-    await step('choose the bread', () => choose(client, 0))
+    await step('choose the bread', () => chooseTrade(client, 0))
     const bread = await ctx.until(() => screen.read(2), 1500)
     for (const p of stackProblems(ctx.protocol, stack(OFFERS[0].sell), bread)) ctx.problem(`the bread to take: ${p}`)
     await step('take the bread', () => { click(2); click(screen.at(20)) })
