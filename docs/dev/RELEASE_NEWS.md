@@ -20,6 +20,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.14 to 1.19.3, blocks that a plugin or a map puts up as displays are as large as they should be, with the pack.** They used to be five eighths of that. Newer blocks look like themselves there now too, such as resin bricks. Those players download 0.3 to 0.4 MB more.
 - **On 1.9 to 1.19.3, players are no longer thrown out when a plugin takes away more than 64 moving blocks, items or texts at once.** That could happen on 0.5.0 too.
   *For whoever makes the release:* then take the two sentences about 0.5.0 and the next release out of "Keep Refract running" in `plugin/README.md`.
+- **Many turning blocks and items from plugins cost the server far less with players on 1.9 to 1.12.2.** With 200 of them and 20 players, the longest ticks went from 56 to 24 ms on 1.9.4.
 - **On 1.9 to 1.19.3, floating text over a mob goes with it again when you walk away and come back.** It could stay behind in the air.
 - **On 1.9 to 1.19.3, many blocks, items or texts that set out at the same time move smoothly.** They could jump to where they were going, on 0.5.0 too.
 - **On 1.9 to 1.19.3, floating text over a player or a mob no longer comes back with its old words** when it changed while it was too far away to see. A text that changed while it was on its way somewhere could keep its old words too.
