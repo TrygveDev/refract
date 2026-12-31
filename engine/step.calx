@@ -290,7 +290,7 @@ impl<S> Ctx<S> {
 
     /// Tells the host that a client which holds one pack met a disc that is only in the larger one, or what came of that pack (`textures.met`).
     pub fn larger(mut self, news: Larger) {
-        self.effects.push(Effect.Larger(news.copy()))
+        self.effects.push(Effect.Larger(news))
     }
 
     /// Asks the host to close the connection. Packets sent before and after this call in the

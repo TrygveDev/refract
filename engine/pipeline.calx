@@ -3650,7 +3650,7 @@ impl Translator {
                 Effect.WantDiscs(lost) => out.discs = some(lost),
                 Effect.Larger(news) => {
                     let is_met = if let Larger.Met = news { true } else { false }
-                    if not (is_met and self.met) { out.larger = some(news.copy()) }
+                    if not (is_met and self.met) { out.larger = some(news) }
                     self.met = self.met or is_met
                 },
                 Effect.Close(reason) => {

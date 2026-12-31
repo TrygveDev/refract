@@ -200,6 +200,7 @@ pub fn joined(ctx: mut Ctx<Store>) {
             if ctx.store.look.others.is_empty() and keeps_another(ctx) {
                 // As after a no: nothing comes before the next join.
                 ctx.store.look.refused = true
+                ctx.store.look.inside = true
                 return
             }
             if waits(ctx) {
@@ -213,11 +214,15 @@ pub fn joined(ctx: mut Ctx<Store>) {
             ctx.store.look.invited = invited
             if (not invited and (ctx.store.look.refused or not has_one(ctx))) or not ctx.store.look.others.is_empty() {
                 foresee(mut ctx)
+                ctx.store.look.inside = true
                 return
             }
             ctx.store.look.phase = if invited { Phase.Unasked } else { Phase.Due }
         },
-        Phase.On => return,
+        Phase.On => {
+            ctx.store.look.inside = true
+            return
+        },
         // It went out before the server's.
         _ => {
             ctx.store.look.asked = false
@@ -457,7 +462,8 @@ fn without_larger(ctx: mut Ctx<Store>, action: i32) -> bool {
     ctx.store.look.larger = String()
     if action == LOADED {
         ctx.store.discs = true
-        ctx.larger(Larger.Loaded(sha1))
+        ctx.store.look.has_larger = sha1
+        ctx.larger(Larger.Loaded)
         return false
     }
     ctx.store.look.smaller = true
@@ -465,11 +471,16 @@ fn without_larger(ctx: mut Ctx<Store>, action: i32) -> bool {
     return true
 }
 
+// Whether the client may be offered the larger pack with that SHA-1 now. It is fetched before the player is in, and never in the middle of play. A game that has it on comes to no harm.
+fn may_be_larger(ctx: Ctx<Store>, sha1: String) -> bool {
+    return not ctx.store.look.smaller and (not ctx.store.look.inside or ctx.store.look.has_larger == sha1)
+}
+
 // Offers the pack with the newer sounds, if there is one: up to 1.20.2 the textures are in it too, and the larger one of who has met one of the largest discs goes first.
 fn offer_sounds(ctx: mut Ctx<Store>) -> bool {
     ctx.store.look.larger = String()
-    if not ctx.store.look.smaller {
-        if let larger = ctx.larger_pack() {
+    if let larger = ctx.larger_pack() {
+        if may_be_larger(ctx, larger.sha1) {
             push(mut ctx, PACK, larger.url, larger.sha1)
             begins_larger(mut ctx, larger.sha1)
             return true
@@ -484,7 +495,7 @@ fn offer_sounds(ctx: mut Ctx<Store>) -> bool {
 // The client is offered the larger pack with that SHA-1. The host writes it down before it is known how that ends, so that a game which ends with it isn't offered it again.
 fn begins_larger(ctx: mut Ctx<Store>, sha1: String) {
     ctx.store.look.larger = sha1.copy()
-    ctx.larger(Larger.Offered(sha1.copy()))
+    ctx.larger(Larger.Offered)
 }
 
 // Whether a client that couldn't fetch the pack with the newer sounds is to be offered it once more.
@@ -867,8 +878,11 @@ fn instead(ctx: mut Ctx<Store>, id: Uuid, url: String) -> bool ! Error {
     }
     let on = on_since(ctx)
     var found = ctx.joined_pack(url, sha1, larger: true)
-    if let made = found { ctx.store.look.smaller = ctx.store.look.smaller or (made.larger and keeps_smaller(ctx, made.sha1)) }
-    if ctx.store.look.smaller { found = ctx.joined_pack(url, sha1) }
+    let sum = if let made = found { if made.larger { made.sha1.copy() } else { String() } } else { String() }
+    if not sum.is_empty() {
+        ctx.store.look.smaller = ctx.store.look.smaller or keeps_smaller(ctx, sum)
+        if not may_be_larger(ctx, sum) { found = ctx.joined_pack(url, sha1) }
+    }
     if not sha1.is_empty() and on.any(|one| one.sha1 == sha1 or one.of == sha1) {
         // It has that one on, alone or in one with Refract's, and keeps it.
         found = none
@@ -946,8 +960,9 @@ fn joined_answer(ctx: mut Ctx<Store>, id: Uuid, at: usize, action: i32) ! Error 
         // One with the newer sounds is many times as large as the one without them.
         if ctx.store.look.sounds {
             let again = once_more(mut ctx)
+            let larger = again and not ctx.store.look.larger.is_empty()
             let usual = not again and without_larger(mut ctx, action)
-            if let made = ctx.joined_pack(other.url, other.sha1, sounds: again or usual, larger: again and not ctx.store.look.smaller) {
+            if let made = ctx.joined_pack(other.url, other.sha1, sounds: again or usual, larger: larger) {
                 offer_in_place(mut ctx, made)
                 return
             }
@@ -1234,6 +1249,7 @@ fn finish(ctx: mut Ctx<Store>, loaded: bool) {
         ctx.resend()
         tell_recipes(mut ctx)
     }
+    ctx.store.look.inside = ctx.store.look.entered
     ctx.release()
 }
 

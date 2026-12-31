@@ -19,7 +19,7 @@ import refract.textures.looking
 import refract.textures.looks.{Pack, pack_for, packs}
 import refract.textures.making
 import refract.textures.recipe.{Changed, Taken, recipe}
-import refract.textures.sounds.{has_discs, newer_for, recordings_for}
+import refract.textures.sounds.{has_discs, has_larger, newer_for, recordings_for}
 import refract.textures.turns.{Turns}
 import std.bytes.{hex}
 import std.env.{args}
@@ -310,6 +310,17 @@ fn join(h: mut Joining, sounds: i32?) {
     }
 }
 
+// Somebody has met one of the largest discs, and the larger pack is made for it. The call that begins it counts as a step of its own.
+fn meets(h: mut Joining, protocol: i32, alone: bool) {
+    let before = h.served.len()
+    let t = begin()
+    gathering.want_larger(mut h, protocol, alone, 0)
+    let (turns, nanos) = end(t)
+    h.disk.costs.push(Cost { part: "a disc is met", step: 0, of: h.disk.of.copy(), turns: turns, nanos: nanos, given: 0, gave: 0, kept: h.keeps.len() })
+    join(mut h, some(protocol))
+    assert(h.served.len() == before + 1, "{h.log}")
+}
+
 // An owner's pack of so many files, which changes an item and a block of `ours`. One for newer games alone has no format 1.21.8 can read.
 fn owners(files: usize, ours: Zip, newer: bool) -> List<u8> {
     var w = Zipping.new()
@@ -367,6 +378,7 @@ fn main() ! Error {
                     for (url, one, own_too) in j.both { gathering.want_with(mut s, one, url, own_too) }
                     join(mut s, some(protocol))
                     assert(s.served.len() == 1, "{s.log}")
+                    if has_larger(protocol) { meets(mut s, protocol, alone: false) }
                     disk = s.disk
                 }
                 print("{disk.of}: {if copied { "copied" } else { "joined" }} in {both} ticks, and with sounds in {disk.ticks - looked - both}\n")
@@ -384,6 +396,7 @@ fn main() ! Error {
             gathering.want(mut s, protocol, 0)
             join(mut s, some(protocol))
             assert(s.served.len() == (if has_discs(protocol) { 2 } else { 1 }), "{s.log}")
+            if has_larger(protocol) { meets(mut s, protocol, alone: true) }
             disk = s.disk
             print("{disk.of}: sounds in {disk.ticks} ticks\n")
             disk.ticks = 0

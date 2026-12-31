@@ -684,8 +684,8 @@ fn news_of(one: Rig) -> String {
     let news = one.out.larger else return String()
     return match news {
         Larger.Met => String("met"),
-        Larger.Offered(sha1) => "offered {sha1}",
-        Larger.Loaded(sha1) => "loaded {sha1}",
+        Larger.Offered => String("offered"),
+        Larger.Loaded => String("loaded"),
     }
 }
 
@@ -738,10 +738,10 @@ fn who_met_one_gets_the_larger_pack_in_the_place_of_the_other() ! Error {
         var one = rig(client, text: ON_1_8, larger: true)
         _ = try learns_songs(mut one, RARE)
         assert((try one.offers()) == [(String(WITH_ALL), String(LARGER_SHA1))], "{client}")
-        assert(news_of(one) == "offered {LARGER_SHA1}", "{client}")
+        assert(news_of(one) == "offered", "{client}")
         assert(one.says(PACK, ACCEPTED).is_empty() and one.out.larger == none)
         _ = one.says(PACK, LOADED)
-        assert(news_of(one) == "loaded {LARGER_SHA1}" and not one.t.holding(), "{client}")
+        assert(news_of(one) == "loaded" and not one.t.holding(), "{client}")
         assert((try one.hears(newer_sound(client))) == some(String(OURS)) and (try one.hears(id)) == some("refract:music_disc.{RARE}") and one.out.larger == none, "{client}")
         assert(plays_it(mut one, RARE) and one.out.larger == none, "{client}")
         // Unless nobody wants the sounds.
@@ -778,7 +778,7 @@ fn a_client_that_cant_fetch_the_larger_pack_has_the_usual_one_in_the_same_visit(
         // Who says no isn't asked about another one.
         var no = rig(client, text: ON_1_8, larger: true)
         _ = try no.offers()
-        assert((try no.asked(no.says(PACK, DECLINED))).is_empty() and no.out.larger == none and not no.t.holding() and (try no.hears(newer_sound(client))) != some(String(OURS)), "{client}")
+        assert((try no.asked(no.says(PACK, DECLINED))).is_empty() and news_of(no).is_empty() and not no.t.holding() and (try no.hears(newer_sound(client))) != some(String(OURS)), "{client}")
     }
 }
 

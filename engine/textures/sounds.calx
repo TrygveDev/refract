@@ -291,9 +291,15 @@ fn held_by(protocol: i32, discs: bool) -> Held? {
 }
 
 impl Held {
-    fn has_sound(self, place: usize) -> bool {
-        if has(self.bits, place) { return true }
-        return if let more = self.more { has(more, place) } else { false }
+    // The first sound it has from `from` on, or `until` if it has none before that. It goes by eights, as most packs of discs have a handful.
+    fn next_sound(self, from: usize, until: usize) -> usize {
+        var at = from
+        while at < until {
+            let these = u32(SOUNDS[self.bits + at / 8] | (if let more = self.more { SOUNDS[more + at / 8] } else { 0 })) >> u32.wrap(at % 8)
+            if these != 0 { return (at + usize.wrap(these.trailing_zeros())).min(until) }
+            at = (at / 8 + 1) * 8
+        }
+        return until
     }
 
     // Eight recordings at once.
@@ -387,10 +393,10 @@ pub fn recordings_for(protocol: i32, from: usize = 0, most: usize = MOST, discs:
     let count = count_of_recordings()
     let in_parts = first_in_parts()
     while i < count and out.len() < most {
-        if i % 8 == 0 and i + 8 <= in_parts {
+        if i % 8 == 0 {
             // Eight at once as long as none of them is wanted.
             let some_of_them = usize.wrap(pack.eight(i / 8).count_ones())
-            if before + some_of_them <= from {
+            if some_of_them == 0 or (i + 8 <= in_parts and before + some_of_them <= from) {
                 before += some_of_them
                 i += 8
                 continue
@@ -433,10 +439,12 @@ fn listed(protocol: i32, pack: Held, others: usize, first: usize) -> String? ! W
     }
     var out = String()
     var begun = false
-    for place in 0usize..first { begun = begun or pack.has_sound(place) }
+    if pack.next_sound(0, first) < first { begun = true }
     if first == 0 { out.push_str("\{") }
-    for place in first..last {
-        if not pack.has_sound(place) { continue }
+    var next = pack.next_sound(first, last)
+    while next < last {
+        let place = next
+        next = pack.next_sound(place + 1, last)
         let at = sound_at(place)
         let end = if place + 1 < sounds { sound_at(place + 1) } else { section(3) }
         if begun { out.push_str(",\n") }

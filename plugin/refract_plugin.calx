@@ -492,7 +492,7 @@ fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, told: 
     }
     if out.chat_refused { unsigned.tell(net) }
     if let gone = out.discs { if let me = t.settings().value.me { discs.want(net, CURRENT, me, protocol, gone) } }
-    if let news = out.larger { if let me = t.settings().value.me { larger.tell(net, me, protocol, news) } }
+    if let news = out.larger { if let me = t.settings().value.me { larger.tell(net, me, protocol, t.settings().value.sounds != none, news) } }
     if out.awaits and not textures.await_pack(net, CURRENT, protocol) {
         _ = t.clientbound(i32.wrap(memory.custom_payload()), ready_message(String()), mut out)
         try emit(net, protocol, out, mut asking, direction, true)

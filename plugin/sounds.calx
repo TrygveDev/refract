@@ -217,10 +217,10 @@ pub fn asked(g: GlobalCtx) ! AbiError {
 
 /// What came of a client's larger pack, or that it would play more with one: then that is made, unless there is one.
 pub fn met(g: GlobalCtx) ! AbiError {
-    let protocol = (try larger.heard(g)) else return
+    let (protocol, alone) = (try larger.heard(g)) else return
     if not (try able(g)) { return }
     var s = Server { g: g }
-    gathering.want_larger(mut s, protocol, try g.server_tick())
+    gathering.want_larger(mut s, protocol, alone, try g.server_tick())
 }
 
 @test

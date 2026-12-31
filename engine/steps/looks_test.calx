@@ -36,7 +36,7 @@ import textures.recipe.{recipe}
 import textures.theirs.{Hidden, left_message}
 import types.patch.{MAX_STACK_SIZE, own_word}
 import types.substitute.{rarity_color}
-import textures.sounds.{newer_for}
+import textures.sounds.{Served, newer_for}
 import textures.walks.{Walk}
 import water_plants
 import wire.{MAX_STRING, Position, Reader, Uuid, Writer, from_hex, to_hex}
@@ -1671,8 +1671,8 @@ fn news_of(rig: Rig) -> String {
     let news = rig.out.larger else return String()
     return match news {
         Larger.Met => String("met"),
-        Larger.Offered(sha1) => "offered {sha1}",
-        Larger.Loaded(sha1) => "loaded {sha1}",
+        Larger.Offered => String("offered"),
+        Larger.Loaded => String("loaded"),
     }
 }
 
@@ -1697,9 +1697,9 @@ fn the_larger_pack_has_the_servers_own_in_it_too() ! Error {
     let today = "0123456789012345678901234567890123456789"
     for client in [47, 109, 340, 404, 758, 763, 764] {
         var rig = offered(client, EITHER, true, sounds: true, larger: true)
-        assert(try asked_for(rig) == (String(WITH_ALL), false) and news_of(rig) == "offered {LARGER_SHA1}", "{client}")
+        assert(try asked_for(rig) == (String(WITH_ALL), false) and news_of(rig) == "offered", "{client}")
         // The server hears one answer, as if about its own.
-        assert(says_of_it(mut rig, ACCEPTED) == 1usize and says_of_it(mut rig, LOADED) == 1usize and news_of(rig) == "loaded {LARGER_SHA1}")
+        assert(says_of_it(mut rig, ACCEPTED) == 1usize and says_of_it(mut rig, LOADED) == 1usize and news_of(rig) == "loaded")
         rig.t.set_state(State.Play)
         rig.login()
         _ = rig.server("custom_payload", left_of(some(Hidden { items: [], runs: [] })))
@@ -1733,6 +1733,39 @@ fn the_larger_pack_has_the_servers_own_in_it_too() ! Error {
             }
         }
     }
+}
+
+@test
+fn the_larger_pack_never_comes_in_the_middle_of_play() ! Error {
+    for client in [47, 109, 340, 404, 758, 763] {
+        let text = "newer_textures_1_8 = true\nnewer_textures = true"
+        var rig = Rig.new(client, text)
+        var settings = Settings.read(String(text))
+        settings.pack_url = String(URL)
+        settings.joined = [Joined { mark: mark_of("http://theirs/a.zip"), url: String(SOUNDING), sha1: String(JOINED_SHA1), sounds: true }, Joined { mark: mark_of("http://theirs/a.zip"), url: String(WITH_ALL), sha1: String(LARGER_SHA1), sounds: true, larger: true }]
+        rig.t.configure(settings)
+        rig.t.set_state(State.Play)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        assert((try offered_there(rig)) == [String(URL)], "{client}")
+        _ = rig.answer(LOADED)
+        assert(not rig.t.holding(), "{client}")
+        // A plugin sends its own now.
+        _ = rig.server("add_resource_pack", theirs(Uuid { most: 1, least: 2 }))
+        assert((try offered_there(rig)) == [String(SOUNDING)] and news_of(rig).is_empty(), "{client}")
+        _ = says_there(mut rig, LOADED)
+        assert(plays_newer(mut rig) and not plays_disc(mut rig), "{client}")
+    }
+    // On 1.8 a player can say yes in the chat at any time.
+    var settings = Settings.read(String())
+    settings.pack_url = String(URL)
+    settings.sounds = some(Served { url: String(SOUNDING), sha1: String(JOINED_SHA1) })
+    settings.larger = some(Served { url: String(WITH_ALL), sha1: String(LARGER_SHA1) })
+    var asked = rig_told()
+    asked.t.configure(settings)
+    _ = asked.remembered(String())
+    _ = asked.says(String("/refract textures on"))
+    assert((try offered_there(asked)) == [String(SOUNDING)] and news_of(asked).is_empty())
 }
 
 // The host's word that there is one of both by now.
