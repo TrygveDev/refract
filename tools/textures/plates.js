@@ -388,7 +388,15 @@ export function cheapest (costs) {
   return out
 }
 
+/** `costs` as `cheapest` takes them, so that no line gets a column that is `slow` while there is one that isn't for each line up to it. */
+export function slowLast (costs, slow) {
+  const quick = slow.filter(is => !is).length
+  // More than all the colors together can be apart.
+  return costs.map((line, i) => i < quick ? line.map((cost, to) => slow[to] ? cost + 1e9 : cost) : line)
+}
+
 // Which item carries which of `pictures`, as [{ name, hat, picture }]: each is on the one that looks most like it, so that what is seen of the item for once (`COPIES`) is hardly seen as such.
+// What still takes `COPIES` to paint is for the last of them, as `choose` has first what a player meets most.
 function alike ({ newest, client }, pictures) {
   const ofItem = ({ name }) => {
     const { elements, textures } = resolve(client, `item/${fileOf(name)}`)
@@ -398,7 +406,7 @@ function alike ({ newest, client }, pictures) {
   const far = (a, b) => a.reduce((sum, n, i) => sum + (n - b[i]) ** 2, 0)
   const colors = CARRIERS.map(ofItem)
   const costs = pictures.map(picture => { const wants = meanOf(newest, picture.split(' over')[0]); return colors.map(own => Math.max(...own.map(color => far(color, wants)))) })
-  return cheapest(costs).map((to, i) => ({ ...CARRIERS[to], picture: pictures[i] }))
+  return cheapest(slowLast(costs, CARRIERS.map(({ name }) => !SHAPES[shapeOf(name)].copies))).map((to, i) => ({ ...CARRIERS[to], picture: pictures[i] }))
 }
 
 // The names of an item's pictures as the newest game's model of its shape has them. The two have the same faces, but that the newer one leaves out some that lie against others.
