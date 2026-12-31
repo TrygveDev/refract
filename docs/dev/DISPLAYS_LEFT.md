@@ -18,7 +18,11 @@ What it costs, in microseconds a tick for each player (`mobs-load.js` on GitHub,
 
 1.9.4 gets 806 packets a second there instead of 415, as each stand is told of its own moves. No tick took more than 16 ms. At most `smooth_displays` of them go along for each player.
 
-**Still on piles:** what rides the player themself or what they sit on, what rides a boat, a minecart, an item or anything thrown, as those move by themselves for the client, and what rides something whose place isn't known. Click areas stay on their clouds from 1.9 on.
+**Beside a minecart or a boat** they are where they belong too on 1.9 to 1.19.3, also while the player sits in it (`Way` and `Trail` in `mounts.calx`). Those take five and ten ticks to a new place, so their stands are told how far those go in each tick. *Seen* in Mojang's own 1.9.4, 1.12.2, 1.16.5 and 1.19.3 beside 26.4.1 with `beside-a-cart.json`, on a track with curves and a hill and beside a boat somebody else rows. On 1.9.4, 1.12.2 and 1.16.5 a block beside the player's own cart is at most 0.013 blocks from its place, and one beside the boat 0.02, but for one place where it was 0.1 as the boat turned. A word that reaches the game late puts it off for some ticks: 0.26 at most while the computer had other servers to run.
+
+**Still on piles, because the game can't:** what rides the player themself, a boat they steer or an animal they ride, as their own game moves those and tells nobody in time.
+
+**Still on piles, and missing:** what rides a dropped item or anything thrown, as those fly by themselves for the client and the step doesn't reckon how, a cart or a boat on 1.8, and what rides something whose place isn't known. Click areas stay on their clouds from 1.9 on.
 
 **Not exact:**
 - A mount newer than 1.19.4 has the height of what it is shown as.

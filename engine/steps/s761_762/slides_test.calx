@@ -4,13 +4,16 @@ module steps.s761_762.slides_test
 import pipeline.{Output, Routed, Translator}
 import state.{Bound}
 import std.math
-import steps.s761_762.entry_test.{FURTHER, data_of, down, hex_of, id_of, spawned, text_entry, translator, up, varint}
+import steps.s761_762.entry_test.{FURTHER, data_of, down, hex_of, id_of, login, spawned, text_entry, translator, up, varint}
 import steps.s761_762.display.{HAT_IDS}
 import steps.s761_762.slides.{GLIDES}
 import steps.s777_778.packs.{wake_message}
 import textures.looks.{OWN_FULL}
 import types.full.{message}
 import wire.{Reader, Writer, from_hex, to_hex}
+
+/// The player, as the login of these tests says.
+const PLAYER: i32 = 143
 
 /// How high the head of a stand is, and how far from there the middle of a block on it.
 const JOINT: f64 = 1.4385
@@ -509,4 +512,87 @@ fn very_many_can_go_away_while_they_are_on_their_way() {
         t.clock(141)
         assert(wake(mut t, true).is_empty())
     }
+}
+
+// Entity `entity` goes so many 4096ths of a block, and turns to `yaw`.
+fn a_way(entity: i32, x: i32, y: i32, z: i32, yaw: i32) -> String {
+    var w = Writer.new()
+    w.varint(entity)
+    for one in [x, y, z] { w.i16(i16.wrap(one)) }
+    w.u8(u8.wrap(yaw))
+    w.u8(0)
+    w.bool(true)
+    return hex_of(w)
+}
+
+@test
+fn a_block_beside_a_cart_and_a_boat_stays_level_with_them() ! Error {
+    // A minecart (64 of 1.19.4) and a boat (9), which take five ticks and ten to a new place.
+    for (kind, takes) in [("40", 5), ("09", 10)] {
+        var t = translator()
+        t.clock(100)
+        _ = login(mut t)
+        _ = down(mut t, "spawn_entity", spawned(7, "11".repeat(16usize), kind, 64.0))
+        _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "08", 64.0))
+        _ = down(mut t, "entity_metadata", data_of(8, "160e{varint(1)}0a1a{floats([1.0, 1.5, -0.5])}"))
+        // The player sits in front in the cart, and behind somebody else in the boat, where the display is the third.
+        let boat = kind == "09"
+        var it = Stand { id: HAT_IDS.0 }
+        try it.hears(down(mut t, "set_passengers", if boat { "0703{varint(9)}{varint(PLAYER)}08" } else { "0702{varint(PLAYER)}08" }))
+        assert(it.wears, "{kind}")
+        var mount = Stand { id: 7, base: (10.0, 64.0, 5.0), at: (10.0, 64.0, 5.0), yaw: 0.0, turns_to: 0.0 }
+        var most = 0.0
+        for tick in 1..100 {
+            t.clock(100 + i64(tick))
+            var all = List<String>()
+            // The host comes back before the server says more, and it goes round a curve and up a slope, and stops.
+            all.extend(wake(mut t, tick % 3 == 0))
+            if tick % 3 == 0 and tick < 60 {
+                let turn = f64(tick) / 15.0
+                let way = a_way(7, i32.saturate((math.cos(turn) * 4000.0).floor()), if tick > 30 { 2500 } else { 0 }, i32.saturate((math.sin(turn) * 4000.0).floor()), tick * 2)
+                // In the end the server says how far it goes and not how it is turned, and it is still turning then.
+                all.extend(if tick < 57 { down(mut t, "entity_move_look", way) } else { down(mut t, "rel_entity_move", "{way[0usize..way.len() - 6usize]}01") })
+            }
+            let before = mount.steps
+            let told = mount.told
+            try mount.hears(all)
+            if mount.told != told { mount.steps = takes } else { mount.steps = before }
+            try it.hears(all)
+            mount.ticks()
+            it.ticks()
+            // The third in a boat is .6 behind its middle.
+            let back = if boat { rotated(around(1, 0.0 - mount.yaw), (0.0, 0.0, -0.6)) } else { (0.0, 0.0, 0.0) }
+            let wanted = (mount.at.0 + back.0 + 1.5, mount.at.1 + 0.1875 + 2.0, mount.at.2 + back.2)
+            most = most.max(far(it.shows().0, wanted))
+            assert(most < 0.02, "{kind} {tick}: {it.shows().0} and not {wanted}")
+        }
+        // At most two words for one of the server: the host may come back before that in the same tick.
+        assert(mount.at != (10.0, 64.0, 5.0) and it.told < 50, "{kind}: {it.told}")
+        // It is there now, and nobody has to come back.
+        t.clock(300)
+        assert(wake(mut t, true).is_empty(), "{kind}")
+    }
+}
+
+@test
+fn what_a_player_steers_goes_its_own_way() ! Error {
+    var t = translator()
+    t.clock(100)
+    _ = login(mut t)
+    _ = down(mut t, "spawn_entity", spawned(7, "11".repeat(16usize), "09", 64.0))
+    _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "08", 64.0))
+    _ = down(mut t, "entity_metadata", data_of(8, "160e{varint(1)}0a1a{floats([1.0, 1.5, -0.5])}"))
+    var it = Stand { id: HAT_IDS.0 }
+    let has = |all: List<String>, id: i32| all.any(|p| p.starts_with("c {id_of(761, Bound.Clientbound, "spawn_entity")}:{varint(id)}"))
+    assert(has(down(mut t, "set_passengers", String("070108")), HAT_IDS.0))
+    // The player gets in and takes the oars. Nobody says where the boat is then, so the block is over its middle.
+    let steers = down(mut t, "set_passengers", "0702{varint(PLAYER)}08")
+    assert(steers.contains("c {id_of(761, Bound.Clientbound, "entity_destroy")}:01{varint(HAT_IDS.0)}") and has(steers, HAT_IDS.0 + 1), "{steers}")
+    // Somebody else has them, and it is beside the boat again, on the third seat.
+    let sits = down(mut t, "set_passengers", "0703{varint(9)}{varint(PLAYER)}08")
+    it.id = HAT_IDS.0 + 2
+    try it.hears(sits)
+    assert(it.wears and far(it.shows().0, (11.5, 66.1875, 4.4)) < 0.001, "{it.shows().0}")
+    // The other one gets off. Now the display is the second, which is as far behind, and the player steers.
+    assert(has(down(mut t, "set_passengers", "0702{varint(PLAYER)}08"), HAT_IDS.0 + 3))
 }
