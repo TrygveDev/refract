@@ -37,7 +37,7 @@ test('a machine that is there for this alone is used as far as it goes', t => {
 })
 
 // What a build of all versions takes with so many lanes, as it was measured (lanes.js).
-const TAKES = { 1: 5.6, 2: 7.1, 3: 8.5, 4: 10.1 }
+const TAKES = { 1: 5.4, 2: 7.1, 3: 8.5, 4: 10.1 }
 
 test('a pack build leaves 10 GB to whoever is at work, and takes what there is elsewhere', t => {
   const lanes = (processors, free, env) => on(t, { processors, free, env }, () => new Lanes(31).most)
