@@ -5,6 +5,7 @@
 // has today. Of the carriers that pass, the one that costs least is taken: digging time and sound,
 // then what a click does, then what is aimed at. Blocks come in the order of wanted.js, and one that
 // can't have all of its looks gets none.
+import { DISPLAYS } from './coats.js'
 import { apart, atRest, besideMiddle, missed } from './facts.js'
 import { fewer } from './fewer.js'
 import { FLAT } from './old.js'
@@ -82,6 +83,10 @@ export const OWN = 477
 const KEEPS = 477
 // How much worse it may be for others that a crop gets an age back.
 const KEPT = 9
+
+// A flat carpet of moss is a carpet for who can reach it, on an armor stand (`few` in version.js, `Kind.last` in engine/steps/s777_778/laid.calx). So all one notices of what it is lent is its frame, until the stand is there
+// after a quick turn: that may not be higher than the carpet.
+const atHand = (block, look, protocol) => protocol >= OWN && protocol < DISPLAYS && /^(pale_)?moss_carpet$/.test(block.name) && look.is.outline.every(b => b[4] <= 1)
 
 // Whether a player on the ground beside it hardly notices going up on it.
 const low = boxes => boxes.every(b => b[1] === 0 && b[4] <= 2)
@@ -293,6 +298,8 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   // Nor may one shine that is dark. The game works out light by itself when a block changes.
   if (is.light > 9 && is.light - real.light > Math.abs(real.light - now.is.light)) return 'light'
 
+  if (atHand(block, look, protocol)) return 4 * apart(real.outline, is.outline)[1]
+
   let sum = 0
   // The server breaks what is as soft as a mushroom at the first hit, whatever the client makes of it, and Refract plays its end (`dig_speed`). So it is only a moment late.
   const digs = out && real.hard === 0 ? 1 : pace(real, block.facts, is, facts, protocol, slowly)
@@ -418,7 +425,7 @@ export function match (blocks, spare, now, protocol) {
       }
     }
     fits.sort((a, b) => a.cost - b.cost || a.at - b.at)
-    const made = { said, fits, known: new Map(fits.map(o => [o.kind, o.cost])) }
+    const made = { said, fits, known: new Map(fits.map(o => [o.kind, o.cost])), flat: atHand(block, look, protocol) }
     asked[slowly ? 1 : 0].set(look, made)
     return made
   }
@@ -668,9 +675,9 @@ const sameness = look => look.drawn
 
 function choose (block, free, shared, offers, slowly) {
   const options = block.looks.map(look => {
-    const { said, fits, known } = offers(block, look, slowly)
+    const { said, fits, known, flat } = offers(block, look, slowly)
     const both = [...shared.get(sameness(look)) ?? []].filter(c => known.has(kindOf(c)))
-    return { look, said, known, fits: fits.filter(o => free.get(o.kind).length), both }
+    return { look, said, known, flat, fits: fits.filter(o => free.get(o.kind).length), both }
   })
   const none = options.filter(o => !o.fits.length && !o.both.length)
   const bare = none.find(o => !o.known.size) ?? none[0]
@@ -692,7 +699,7 @@ function choose (block, free, shared, offers, slowly) {
 
 // Gives each look the cheapest carrier that is left, of one family or of any: the look with the fewest to
 // choose from first. Looks that are drawn alike may take the same. `{ lacks }`: the look there is none for.
-// `sparing`: they take the same where they can, even if another did better.
+// `sparing`: they take the same where they can, even if another did better, but for a flat carpet (`atHand`), as those that climb a wall go on what is higher than that.
 function assign (options, free, family, sparing) {
   const may = o => family === null || familyOf(o) === family
   const lists = options.map((o, i) => ({ ...o, i, fits: o.fits.filter(f => may(f.one)), both: o.both.filter(may) }))
@@ -706,7 +713,7 @@ function assign (options, free, family, sparing) {
     const next = l.fits.find(f => (used.get(f.kind) ?? 0) < free.get(f.kind).length)
     if (!same && !next) return { lacks: l }
     let carrier = same?.[1]
-    if (!same || (!sparing && next && next.cost < same[0])) {
+    if (!same || ((!sparing || l.flat) && next && next.cost < same[0])) {
       const n = used.get(next.kind) ?? 0
       carrier = free.get(next.kind)[n]
       used.set(next.kind, n + 1)

@@ -191,6 +191,15 @@ test('a carpet may go on what the client has nothing of, and a slab may not', ()
   assert.deepEqual([why(1, 477), why(8, 477), why(1, 404)], [undefined, 'shape', 'shape'])
 })
 
+test('a flat carpet of moss has a frame no higher than it, and one that climbs a wall goes on what is', () => {
+  const cane = { class: 'SugarCaneBlock', layer: 'cutout', states: { age: ['0', '1', '2'] }, is: () => is({ collision: [], outline: [[2, 0, 2, 14, 16, 14]], solid: false, hard: 0 }) }
+  const plate = { class: 'WeightedPressurePlateBlock', layer: 'cutout', states: { power: ['0', '1', '2'] }, sound: 'metal', tool: true, is: () => is({ collision: [], outline: [[1, 0, 1, 15, 0.5, 15]], solid: false, hard: 5 }) }
+  const moss = (south, outline) => look({ drawn: south, props: { bottom: 'true', north: 'none', south, west: 'none', east: 'none' }, opaque: false, shape: { shape: 'boxes', veil: 0, covers: {} }, is: is({ collision: [[0, 0, 0, 16, 1, 16]], outline, solid: false, hard: 0.1 }) })
+  const carpet = block('pale_moss_carpet', [moss('none', [[0, 0, 0, 16, 1, 16]]), moss('tall', [[0, 0, 0, 16, 1, 16], [0, 0, 15, 16, 16, 16]])], { class: 'MossyCarpetBlock', dug: [] })
+  const on = protocol => match([carpet], spareOf(game({ cane, plate })).spare, l => ({ ...now, is: l.is }), protocol).shown[0].looks.map(l => l.carrier.block)
+  assert.deepEqual([on(477), on(761), on(762)], [['plate', 'cane'], ['plate', 'cane'], ['cane', 'cane']])
+})
+
 test('a post may go on one that is a little thinner, wider or lower, and on nothing that is higher or fills its place', () => {
   const post = (side, low = 0, high = 16) => [[side, low, side, 16 - side, high, 16 - side]]
   const icicle = post(2)
