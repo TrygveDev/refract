@@ -213,7 +213,7 @@ Register new generators in `lib/made.js`. A test flags files marked "GENERATED b
 
 ### On GitHub
 
-Building packs uses all processors and up to 7 GB of memory. The measured reports can take minutes.
+Building packs uses all processors and 7 to 10 GB of memory. The measured reports can take minutes.
 Use `--github` to run these jobs on GitHub while you work. Multiple branches can build at once.
 
 ```sh
