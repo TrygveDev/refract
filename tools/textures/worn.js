@@ -19,8 +19,8 @@ const WIDE = 3
 const MOST = 24
 
 /** How a base that has `uses` and `looks` worn looks is cut: how many stretches, and how long. */
-export function stretches (uses, looks) {
-  const count = Math.min(MOST, Math.floor(uses / (WIDE * (looks + 1) + 1)))
+export function stretches (uses, looks, wide = WIDE) {
+  const count = Math.min(MOST, Math.floor(uses / (wide * (looks + 1) + 1)))
   if (!count) throw new Error(`${looks} looks don't fit in ${uses} uses`)
   return { count, long: Math.floor(uses / count) }
 }
@@ -40,10 +40,12 @@ export function wornModel ({ newest, client }, base, uses, looks, worn) {
   const itself = predicate => [{ predicate, model: `item/${base}` }, ...(own.overrides ?? []).map(o => ({ predicate: { ...predicate, ...o.predicate }, model: o.model }))]
   const overrides = [...(own.overrides ?? []), ...looks.flatMap((look, i) => held(look).map(([model, more]) => ({ predicate: { ...from(i + 1), ...more }, model }))), ...itself(from(looks.length + 1)), ...itself(from(0, true))]
   if (worn) {
-    const { count, long } = stretches(uses, worn)
+    // Armor wears on the server alone. Leave the same space as Base.width in worn.calx.
+    const wide = /^leather_(helmet|chestplate|leggings|boots)$/.test(base) ? 1 : WIDE
+    const { count, long } = stretches(uses, worn, wide)
     for (let i = 0; i < count; i++) {
-      for (let k = 1; k <= worn; k++) overrides.push({ predicate: from(i * long + WIDE * k, true), model: looks[k - 1] })
-      overrides.push(...itself(from(i * long + WIDE * (worn + 1), true)))
+      for (let k = 1; k <= worn; k++) overrides.push({ predicate: from(i * long + wide * k, true), model: looks[k - 1] })
+      overrides.push(...itself(from(i * long + wide * (worn + 1), true)))
     }
   }
   const { parent, textures, overrides: _, ...more } = own

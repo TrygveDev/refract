@@ -1858,7 +1858,7 @@ The players run on the same machine as the server, which has 4 processors, so th
 the server's threads ran and how long it waited for a processor, for each tick. Don't take the numbers for those of a server of your own.
 
 **GitHub's machines are not alike**: the same code took a third more on one than on another. So whether a change helps is only seen on one
-machine. `evening-pair.js` plays with two builds in turn, before, after, after, before. A build is a file, or the number of a run whose build it fetches:
+machine. `evening-pair.js` plays with two builds in turn, before, after, after, before. A build is a file, a release such as `v0.5.0`, or the number of a run. It fetches the last two:
 
 ```sh
 gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="evening-pair.js --before <run> --after <run>"
