@@ -16,7 +16,7 @@ module steps.s761_762.frames
 
 import step.{Ctx}
 import steps.s761_762.celled.{dot_of, has_shadow, nearest_on_map, on_map, stroke}
-import steps.s761_762.display.{Displays, FIXED, Hung, Mark, Sheet, Shown}
+import steps.s761_762.display.{Displays, FIXED, Hung, Mark, Place, Sheet, Shown}
 import steps.s761_762.hung.{Block, DOTS, mark, plane}
 import steps.s761_762.lines.{Layout, rows}
 import steps.s761_762.printed.{NAMED, Print, piece_mark, scaled}
@@ -25,6 +25,7 @@ import steps.s761_762.stands.{destroy, framed, mapped, put, ride, teleported}
 import steps.s761_762.store.{Store}
 import types.json_text.{parsing_work}
 import types.letters.{on_maps}
+import types.map_colors.{OWN_MAPS}
 import wire.{Uuid}
 
 /// 1.19.4's entity types (registry reports), and the first client that has the second.
@@ -42,8 +43,6 @@ const WIDEST: f64 = 2.5
 /// How many maps one text may have, and all of them together. Each is a picture of 64 KB on the player's computer.
 const MOST: usize = 24
 const MOST_OF_ALL: i32 = 256
-/// The number of the first map. A server counts its own up from 0.
-const FIRST_MAP: i32 = -1000000
 /// A text that is somewhere else within so many ticks, and so often in a row, is a name until it has been still for so long.
 const CALM: i64 = 20
 const STILL: i64 = 100
@@ -59,6 +58,7 @@ pub fn hangs(ctx: mut Ctx<Store>, shown: mut Shown, wants: bool, changed: bool, 
     if not hung {
         shown.hung = none
         shown.pieces = []
+        shown.places = []
     }
     return hung
 }
@@ -102,13 +102,19 @@ fn blank(displays: mut Displays) -> i32? {
     if not displays.spare.is_empty() { return some(displays.spare.remove(displays.spare.len() - 1usize)) }
     if displays.maps >= MOST_OF_ALL { return none }
     displays.maps += 1
-    return some(FIRST_MAP - displays.maps)
+    return some(OWN_MAPS - displays.maps)
 }
 
 fn hang(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool, layout: Layout) -> bool ! Error {
-    let (up, out) = shown.lies()
-    let wall = plane(up, out) else return false
-    let next = Hung { how: layout, spot: shown.spot(), look: shown.look(), bright: shown.bright, wall: wall }
+    let (spot, look) = (shown.spot(), shown.look())
+    // To reckon where it hangs takes longer than what it says, and a text that says something else is mostly where it was.
+    var here = if let old = shown.hung { old.spot == spot and old.look == look } else { false }
+    let found = if here { shown.hung.map(|old| old.wall) } else {
+        let (up, out) = shown.lies()
+        plane(up, out)
+    }
+    let wall = found else return false
+    let next = Hung { how: layout, spot: spot, look: look, bright: shown.bright, wall: wall }
     if not changed and shown.hung == some(next) { return true }
     let (x, y, _) = shown.scale
     let size = nearest_on_map((x * y).sqrt())
@@ -123,28 +129,37 @@ fn hang(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool, layout: Layout) ->
     var had = List<(u64, String)>()
     had.extend(shown.pieces)
     shown.pieces.clear()
-    for row in all.rows {
+    for (i, row) in all.rows.enumerate() {
         // The letters of the last line stand two dots above the display's place, and each line is as high as its box.
         let high = f64(i32.wrap(all.lines - 1usize - row.nth) * scaled(10, size)) + 2.0 * dot
         let middle = (row.box.0 + row.box.1) / 2.0
-        let at = shown.on_it(middle * dot / DOTS, high / DOTS)
-        let nth = if let i = maps[..].position(|map| wall.has(map.0, at)) { i } else {
+        let across = middle * dot
+        here = here and i < shown.places.len() and shown.places[i].across == across and shown.places[i].high == high
+        if not here {
+            // What comes behind it may be on another map now, too.
+            while shown.places.len() > i { _ = shown.places.remove(shown.places.len() - 1usize) }
+            let at = shown.on_it(across / DOTS, high / DOTS)
+            let block = (if let has = maps[..].position(|map| wall.has(map.0, at)) { some(maps[has].0) } else { wall.block(at) }) else return false
+            let (right, top, _) = wall.seen(block, at)
+            shown.places.push(Place { across: across, high: high, block: block, right: right, top: top })
+        }
+        let (block, right, top) = (shown.places[i].block, shown.places[i].right, shown.places[i].top)
+        let nth = if let has = maps[..].position(|map| map.0 == block) { has } else {
             if maps.len() == MOST { return false }
-            let block = wall.block(at) else return false
             maps.push((block, []))
             maps.len() - 1usize
         }
-        let (right, top, _) = wall.seen(maps[nth].0, at)
         let begins = (row.from + stroke(all.letters, row.span) - middle) * dot
         let ((to_right, down), is_at) = mark(right * DOTS + begins, top * DOTS)
         // Where the middle of this piece is from where the words begin, in dots of the usual size.
         let off = (right * DOTS - is_at) / dot - middle
         let (from, box) = (row.from + off, (row.box.0 + off, row.box.1 + off))
         let its = piece_mark(row.look, how, from, box)
-        let piece = if let i = had[..].position(|one| one.0 == its) { had.remove(i) } else { (its, on_map(all.letters, row.span, row.look, how, from, box)) }
+        let piece = if let old = had[..].position(|one| one.0 == its) { had.remove(old) } else { (its, on_map(all.letters, row.span, row.look, how, from, box)) }
         if piece.1 != "" { maps[nth].1.push(Mark { x: to_right, y: down, nth: shown.pieces.len() }) }
         shown.pieces.push(piece)
     }
+    while shown.places.len() > all.rows.len() { _ = shown.places.remove(shown.places.len() - 1usize) }
     maps.retain(|map| not map.1.is_empty())
     let kind = if shown.bright and shown.client >= HAS_GLOWING { GLOW_ITEM_FRAME } else { ITEM_FRAME }
     let stays = if let old = shown.hung { old.wall == wall and (old.bright == next.bright or shown.client < HAS_GLOWING) } else { false }
