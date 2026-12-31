@@ -93,7 +93,7 @@ function * counted (block, protocol) {
     if (protocol < 393 && DERIVED({ block, props })) continue
     // From 1.9 to 1.12.2 the game sees for itself that a gate is between walls, and lowers it. 1.8 lowers none.
     if (protocol >= 107 && protocol < 393 && props.in_wall === 'true') continue
-    // On no side at all it can't stay, and is gone at the next change beside it (`canSurvive` of `VineBlock` and `MultifaceBlock`, 26.4.1 jar).
+    // On no side at all it can't stay (`canSurvive` of `VineBlock` and `MultifaceBlock`, 26.4.1 jar). Only a plugin that sets it as it comes leaves one, until something beside it changes.
     if (HANGS.test(block.name) && !Object.values(props).includes('true')) continue
     yield id
   }

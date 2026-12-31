@@ -39,7 +39,6 @@ import types.patch.{MAX_STACK_SIZE, own_word}
 import types.substitute.{rarity_color}
 import textures.sounds.{Served, newer_for}
 import textures.walks.{Walk}
-import water_plants
 import wire.{MAX_STRING, Position, Reader, Uuid, Writer, from_hex, to_hex}
 
 const SERVER: i32 = 779
@@ -2100,6 +2099,42 @@ fn the_newer_sounds_come_in_the_pack_that_has_the_servers_own_too() ! Error {
             after.login()
             _ = after.server("custom_payload", left_of(some(Hidden { items: [], runs: [] })))
             assert(plays_newer(mut after), "{client}: silent after a restart")
+        }
+    }
+}
+
+// The server can be through with a click before the client has said what its own game did with it. Then the block is heard some ticks later (`own_hands`), and still as itself.
+@test
+fn a_block_that_is_heard_late_has_its_own_sound_out_of_the_pack() ! Error {
+    let bricks = 11069
+    let floor = Position { x: 1, y: 69, z: 1 }
+    for client in [107, 340, 404, 758, 763] {
+        for (sounds, heard) in [(true, "refract:"), (false, "")] {
+            var rig = offered(client, EITHER, true, sounds: sounds)
+            assert(says_of_it(mut rig, LOADED) == 1usize)
+            rig.t.set_state(State.Play)
+            rig.login()
+            _ = rig.server("custom_payload", left_of(some(Hidden { items: [], runs: [] })))
+            _ = try there_and_back(mut rig, picks.given(bricks))
+            rig.t.clock(100)
+            var click = Writer.new()
+            if client >= 477 { click.varint(0) }
+            click.position(floor, client)
+            click.varint(1)
+            if client < 477 { click.varint(0) }
+            if client < 315 { click.raw([8u8, 16u8, 8u8]) } else { for _ in 0..3 { click.f32(0.5f32) } }
+            if client >= 477 { click.bool(false) }
+            if client >= 759 { click.varint(1) }
+            _ = rig.does("block_place", click)
+            // The block as it is after the click, and once more at the end of the tick, as it has changed.
+            var said = List<(String, List<u8>)>()
+            for now in [100i64, 100, 101, 102, 103, 104, 105] {
+                rig.t.clock(now)
+                said.extend(try laid_with(mut rig, bricks))
+            }
+            let sound = said.filter(|p| p.0.contains("sound"))
+            assert(sound.len() == 1, "{client}: {said.map(|p| p.0.copy())}")
+            assert(to_hex(sound[0].1).contains(to_hex("refract:".to_bytes())) == (heard != ""), "{client}: {to_hex(sound[0].1)}")
         }
     }
 }
@@ -4226,41 +4261,107 @@ fn reaches_server(rig: Rig) -> List<String> {
     return rig.out.to_server.map(|p| String(packet_names(SERVER, State.Play, Bound.Serverbound)[usize.wrap(p.id)]))
 }
 
+// The digs that the server gets with the last packet: what each does and where.
+fn digs_of(rig: Rig) -> List<(i32, Position)> ! Error {
+    let id = id_of(SERVER, Bound.Serverbound, "block_dig")
+    var out = List<(i32, Position)>()
+    for p in rig.out.to_server {
+        if p.id != id { continue }
+        var r = Reader.new(rig.out.body(p))
+        out.push((try r.varint(), Position.unpack_xzy(try r.i64())))
+    }
+    return out
+}
+
+// A player a block and a half north of the block that `Rig.block` puts, on the ground a block below it, who looks south and down by `pitch` degrees.
+fn looks_at_it(rig: mut Rig, yaw: f32, pitch: f32) {
+    var w = Writer.new()
+    for v in [1.5, 69.0, -0.5] { w.f64(v) }
+    for v in [yaw, pitch] { w.f32(v) }
+    w.u8(1)
+    _ = rig.does("position_look", w)
+}
+
+const KELP: i32 = 19248
+
 @test
 fn a_click_through_the_water_picks_the_plant_in_the_way() ! Error {
-    let behind = Position { x: 3, y: 60, z: -4 }
-    let kelp = Position { x: 3, y: 61, z: -5 }
+    let (kelp, behind) = (Position { x: 1, y: 70, z: 1 }, Position { x: 1, y: 69, z: 3 })
     for client in [47, 107, 110, 210, 316, 340, 404] {
         // Without the pack nobody sees the plant.
-        var plain = Rig.new(client, OFF)
-        plain.login()
-        act(mut plain, "block_dig", 0, behind, [1])
-        assert(plain.out.plants.is_empty() and reaches_server(plain).contains(String("block_dig")), "{client}: {reaches_server(plain)}")
+        for pack in [OFF, ON] {
+            var rig = Rig.new(client, pack)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            if pack == ON { _ = rig.answer(LOADED) }
+            looks_at_it(mut rig, 0.0, 9.0)
+            _ = try laid_with(mut rig, KELP)
+            let taken = pack == ON and client > 47 and client < 393
+            let both = if taken { [(0, behind), (0, kelp)].to_list() } else { [(0, behind)].to_list() }
+            act(mut rig, "block_dig", 0, behind, [1])
+            assert((try digs_of(rig)) == both, "{client}: {try digs_of(rig)}")
+            if not taken { continue }
+            // Its end is for the client, as the server leaves that to the digger's own game. That has only water there, so it is grass that breaks.
+            assert(rig.names() == ["world_event"], "{client}: {rig.names()}")
+            var end = Reader.new(rig.out.body(rig.out.to_client[0]))
+            let (event, _, block) = (try end.i32(), try end.i64(), try end.i32())
+            assert(event == 2001 and block == 31 | 1 << 12, "{client}: {event} {block}")
+            // Beside it, over it, with a block that is hit before it, and with one before it that the look has gone past since.
+            for (yaw, pitch, hit) in [(0.0f32, 9.0f32, Position { x: 0, y: 70, z: 0 }), (40.0, 9.0, Position { x: 2, y: 69, z: 3 }), (0.0, 0.0, Position { x: 1, y: 70, z: 3 }), (0.0, 9.0, Position { x: 1, y: 70, z: 0 })] {
+                looks_at_it(mut rig, yaw, pitch)
+                act(mut rig, "block_dig", 0, hit, [1])
+                assert(not (try digs_of(rig)).any(|d| d.1 == kelp) and not rig.names().contains(String("world_event")), "{client}: {try digs_of(rig)} {rig.names()}")
+            }
+            // The end of a dig is no click.
+            looks_at_it(mut rig, 0.0, 9.0)
+            act(mut rig, "block_dig", 1, behind, [1])
+            assert(not (try digs_of(rig)).any(|d| d.1 == kelp), "{client}: {try digs_of(rig)}")
+        }
+    }
+}
+
+@test
+fn a_swing_at_nothing_picks_the_plant_in_the_way_if_it_is_a_new_click() ! Error {
+    let kelp = Position { x: 1, y: 70, z: 1 }
+    for client in [107, 340] {
         var rig = Rig.new(client, ON)
         rig.login()
         _ = rig.server("chunk_batch_start", Writer.new())
-        if client > 47 { assert(rig.answer(LOADED).is_empty()) }
-        act(mut rig, "block_dig", 0, behind, [1])
-        let asks = client > 47 and client < 393
-        assert(rig.out.plants.len() == (if asks { 1usize } else { 0usize }), "{client}: {rig.out.plants.len()}")
-        if not asks { continue }
-        // The dig itself goes on.
-        assert(reaches_server(rig).contains(String("block_dig")), "{client}: {reaches_server(rig)}")
-        assert(rig.out.plants[0].hit == some(Position { x: 3, y: 60, z: -4 }), "{client}")
-        // The host has found kelp before that block.
-        var found = Writer.new()
-        found.string(String(water_plants.CHANNEL), 32767)
-        found.i64(kelp.pack_xzy())
-        _ = rig.server("custom_payload", found)
-        assert(rig.out.to_client.is_empty() and reaches_server(rig) == [String("block_dig")], "{client}: {reaches_server(rig)}")
-        var r = Reader.new(rig.out.body(rig.out.to_server[0]))
-        assert((try r.varint()) == 0 and Position.unpack_xzy(try r.i64()) == kelp and (try r.varint()) == 1 and (try r.varint()) == 0 and r.left() == 0usize, "{client}")
-        // Another plugin's word goes on to the client.
-        var other = Writer.new()
-        other.string(String("other:plant"), 32767)
-        other.i64(kelp.pack_xzy())
-        _ = rig.server("custom_payload", other)
-        assert(rig.out.to_server.is_empty(), "{client}")
+        _ = rig.answer(LOADED)
+        looks_at_it(mut rig, 0.0, 9.0)
+        _ = try laid_with(mut rig, KELP)
+        for (now, taken) in [(100i64, true), (103, false), (109, false), (116, true)] {
+            rig.t.clock(now)
+            var hand = Writer.new()
+            hand.varint(0)
+            _ = rig.does("arm_animation", hand)
+            assert((try digs_of(rig)) == (if taken { [(0, kelp)].to_list() } else { [] }), "{client}: at {now} {try digs_of(rig)}")
+        }
+        // The eyes of one who sneaks are lower, below the top of the kelp.
+        looks_at_it(mut rig, 0.0, 0.0)
+        for (now, action, taken) in [(200i64, 0, true), (300, 1, false)] {
+            rig.t.clock(now)
+            var sneak = Writer.new()
+            for n in [1, action, 0] { sneak.varint(n) }
+            _ = rig.does("entity_action", sneak)
+            var hand = Writer.new()
+            hand.varint(0)
+            _ = rig.does("arm_animation", hand)
+            assert((try digs_of(rig)) == (if taken { [(0, kelp)].to_list() } else { [] }), "{client}: sneaks {taken}")
+        }
+        // In adventure mode the server may leave it there, so nothing breaks for the player yet.
+        looks_at_it(mut rig, 0.0, 9.0)
+        for (now, mode, breaks) in [(400i64, 2.0f32, false), (500, 0.0f32, true)] {
+            rig.t.clock(now)
+            var w = Writer.new()
+            w.u8(3)
+            w.f32(mode)
+            _ = rig.server("game_state_change", w)
+            var hand = Writer.new()
+            hand.varint(0)
+            _ = rig.does("arm_animation", hand)
+            assert((try digs_of(rig)) == [(0, kelp)] and rig.names().contains(String("world_event")) == breaks, "{client}: mode {mode} {rig.names()}")
+        }
     }
 }
 
