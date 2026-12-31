@@ -421,6 +421,8 @@ const spearIn = protocol => {
     ...shared,
     'item/shield': { gui_light: 'front', textures: { particle: 'block/dark_oak_planks' }, display: { gui: higher, on_shelf: held, ground: held } },
     'item/spear_in_hand': { parent: 'item/generated', display: Object.fromEntries(['first', 'third'].flatMap(p => ['right', 'left'].map(h => [`${p}person_${h}hand`, held]))) },
+    'item/trident': { parent: 'item/generated', textures: { layer0: 'item/trident' } },
+    'items/trident': { model: { type: 'minecraft:select', fallback: { type: 'minecraft:condition', on_true: { model: { type: 'minecraft:trident' } } } } },
     'item/iron_spear': { parent: 'item/generated', textures: { layer0: 'item/iron_spear' } },
     'item/iron_spear_in_hand': { parent: 'item/spear_in_hand', textures: { layer0: 'item/iron_spear_in_hand' } },
     'items/iron_spear': { model: { type: 'minecraft:select', property: 'minecraft:display_context', cases: [{ when: ['gui'], model: model('iron_spear') }], fallback: model('iron_spear_in_hand') } }
@@ -556,6 +558,21 @@ test('up to 1.21.3 a spear has another look where it lies and while the player c
     const raised = n => by('shield', start + n, { damaged: 1, blocking: 1 })
     assert.deepEqual([raised(0), raised(1), raised(2)], ['item/shield_blocking', charged, 'item/shield_blocking'])
     assert.deepEqual([1, 2].map(n => by('shield', start + n, { damaged: 1 })), [both, 'item/shield'])
+  }
+})
+
+test('the trident keeps its bar when the player aims it on 1.9 to 1.12.2', () => {
+  const { id, maxDurability } = items.get('trident')
+  for (const protocol of [107, 210, 316, 340]) {
+    const files = spearIn(protocol)
+    const { looks, bases } = dressWorn(files, [{ name: 'trident', id, base: 'iron_sword' }], name => name, name => items.get(name).maxDurability, items)
+    const blade = bases.find(b => b.name === 'diamond_sword')
+    assert.equal(blade.worn, 2)
+    for (const [offset, picture] of [[0, 'trident'], [OWN, 'trident_own']]) {
+      const item = looks.find(i => i.id === id + offset)
+      assert.deepEqual([item.as, item.uses, blade.models[item.look - 1]], [blade.name, maxDurability, 'refract:item/' + picture])
+    }
+    for (const offset of [GUARD, LYING]) assert.equal(looks.find(i => i.id === id + offset).uses, 0)
   }
 })
 

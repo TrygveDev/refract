@@ -744,7 +744,7 @@ Seen beside 26.4.1 in Mojang's own 1.21.4, 1.21.5, 1.21.8 and 1.21.10 (`charging
 
 Up to 1.21.3 no model can ask for a key. There the stack in the player's hand gets another look from when the server says that they use it until it says that they don't (`uses_now` in `engine/steps/s777_778/hand.calx`),
 and in that look the spear is held as from 1.21.4 on (`OWN` in `data.js`). It comes a trip to the server and back after the button. The hand goes down and up again for some 0.3 seconds both times, as it does for any other
-stack (`ItemInHandRenderer.tick`, 1.16.5 and 1.21.1). Up to 1.13.2 the slot doesn't show meanwhile how worn the spear is, because the look is in the wear. Up to 1.12.2
+stack (`ItemInHandRenderer.tick`, 1.16.5 and 1.21.1). Up to 1.12.2
 the spear's name comes up over the hotbar too, as for an item just taken in hand. Up to 1.21.1 the server hears that the button is up from the client's next moves, and one that stands still has none, so it is asked in every tick
 ([how](../steps/notes/s773_774.md#spears)).
 Seen beside 26.4.1 in Mojang's own 1.9.4, 1.10.2, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.20.4, 1.20.6, 1.21.1 and 1.21.3 (`charging-spear.json`, run 52197252571, every picture looked at).
@@ -759,7 +759,9 @@ Seen beside 26.4.1 in Mojang's own 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.19.4
 
 The newest game's arm also follows the head (`SpearAnimations.thirdPersonHandUse`, 26.4.1) and an older one's the body, so there a spear leans to the side while somebody looks over their shoulder. A model can't know of that.
 
-**A trident is held up as a spear is, up to 1.12.2** (`TRIDENT` in `shapes.js`). 1.13 is the first game with one, and has it as boxes in the hand and as a picture in a slot. So ours has both, across from each other
+**A trident is held up as a spear is, up to 1.12.2** (`TRIDENT` in `shapes.js`). Its bar stays in sight because the diamond sword has room for it at rest and raised, along with the spears.
+There are 24 steps of wear on it. Using the iron sword for both pictures would put the bar of a copper sword two pixels off at 139 uses gone.
+1.13 is the first game with one, and has it as boxes in the hand and as a picture in a slot. So ours has both, across from each other
 like a spear's. The boxes are nine times as wide and as deep as they should be and the hand presses them together, since the picture then is thinner than half a dot and lies inside the widest of them. The tips are open, or they would hide the picture in a slot. While somebody aims it goes as a
 shield too (`GUARD`), and while the player does it is the look for their own (`OWN`), with the same trips to the server and back.
 The newest game lifts the arm straight up over the head to throw. Those arms are held as with a shield, or hang down, so the trident is turned in the fist until it points where it does in 26.4.1, and goes through the fist
