@@ -83,7 +83,7 @@ function brushing (files, model) {
     files.put(`${picture}.mcmeta`, text({ animation: { frames: shows.map(at => at === i ? 1 : 0) } }))
     textures[i] = `refract:item/brushing_${i}`
   }
-  files.put('assets/refract/models/item/brushing.json', text({ textures, elements, display: placed(files, display) }))
+  files.put('assets/refract/models/item/brushing.json', text({ ...files.protocol >= SINCE.lit && { gui_light: 'front' }, textures, elements, display: placed(files, display) }))
   return 'refract:item/brushing'
 }
 
