@@ -170,6 +170,13 @@ pub fn watch(g: GlobalCtx) ! AbiError {
     gathering.look(mut s, try g.server_tick())
 }
 
+/// `joins` are packs that are about to be joined with the textures, which needs room.
+pub fn before(g: GlobalCtx, joins: List<joined.Made>) ! AbiError {
+    if joins.is_empty() or not wanted_by(joined.settings_of(g)) or not (try able(g)) { return }
+    var s = Server { g: g }
+    for one in joins { gathering.hears_of(mut s, one.url, one.theirs) }
+}
+
 /// The packs `made` out of the server's own and Refract's textures are served now: the same with the newer sounds in them come next.
 pub fn behind(g: GlobalCtx, made: List<joined.Made>) ! AbiError {
     if made.is_empty() or not wanted_by(joined.settings_of(g)) or not (try able(g)) { return }
@@ -217,9 +224,16 @@ pub fn asked(g: GlobalCtx) ! AbiError {
 
 /// What came of a client's larger pack, or that it would play more with one: then that is made, unless there is one.
 pub fn met(g: GlobalCtx) ! AbiError {
-    let (protocol, alone) = (try larger.heard(g)) else return
-    if not (try able(g)) { return }
     var s = Server { g: g }
+    let news = match larger.heard(g) {
+        ok(it) => it,
+        err(e) => {
+            gathering.without_larger(mut s)
+            fail e
+        },
+    }
+    let (protocol, alone) = news else return
+    if not (try able(g)) { return }
     gathering.want_larger(mut s, protocol, alone, try g.server_tick())
 }
 

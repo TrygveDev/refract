@@ -32,7 +32,7 @@ export function largerOf (table) {
 /**
  * A new server, and players of each of `protocols`: one who never meets such a disc, one who does and comes back, one who says no to the larger pack, one whose game can't fetch it, and one whose
  * game had it and can't fetch it again. The last three have the usual pack from then on, and fetch nothing for nothing. Then the files that say who has met one are broken. The server restarts under
- * them, is stopped and started, and gets another Refract. With `own` it has a resource pack of its own. Last the owner denies `data_folder`, and nobody gets a larger one.
+ * them, is stopped and started, finds its disk full, and gets another Refract. With `own` it has a resource pack of its own. Last the owner denies `data_folder`, and nobody gets a larger one.
  */
 export async function runLarger ({ protocols, own = false, task, plugin, calcite, logDir, log }) {
   const { backend: port, spare: [web] } = portsFor(task)
@@ -166,6 +166,12 @@ export async function runLarger ({ protocols, own = false, task, plugin, calcite
     await each('after a stop and a start', 'Disc', { want: 'larger' })
     await each('and who never met one', 'Never', { want: 'usual', plays: false })
     expect(count(SOUNDS_MADE) + count(LARGER_MADE), 0, 'packs were made again after a stop and a start')
+    // Nothing more can be written there, as on a full disk: Calcite writes a file beside the old one first. What a player says to an offer would be forgotten, so there are no more of them.
+    const inTheWay = path.join(met, '.calcite-tmp')
+    fs.mkdirSync(inTheWay)
+    await each('a no that cannot be written down', 'Disc', { want: 'larger', has: '', says: () => DECLINED, inTurn: true })
+    await each('is not forgotten', 'Disc', { want: 'usual' })
+    fs.rmdirSync(inTheWay)
     await backend.stop()
     if (!own) {
       ageSounds(path.join(files, 'sounds'))
@@ -190,6 +196,6 @@ export async function runLarger ({ protocols, own = false, task, plugin, calcite
     await served?.stop()
     await removeDir(dir)
   }
-  report.ok = report.problems.length === 0 && report.runs.length >= 20 * protocols.length && report.runs.every(r => r.problems.length === 0)
+  report.ok = report.problems.length === 0 && report.runs.length >= 22 * protocols.length && report.runs.every(r => r.problems.length === 0)
   return report
 }

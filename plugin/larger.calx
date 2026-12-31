@@ -78,7 +78,7 @@ pub fn tell(net: NetCtx, player: Uuid, protocol: i32, alone: bool, news: Larger)
     if let err(_) = net.message_send(MESSAGE_TARGET_GLOBAL, 0, u32.wrap(LARGER), w.into_bytes(), 0) { return }
 }
 
-/// A connection's word. Gives back the protocol of a client that would play more with a larger pack, and whether that is one without the server's own.
+/// A connection's word. Gives back the protocol of a client that would play more with a larger pack, and whether that is one without the server's own. It fails if that can't be written down.
 pub fn heard(g: GlobalCtx) -> (i32, bool)? ! AbiError {
     if not discs.able(g) { return none }
     var r = Reader.new(try g.invocation_input())
