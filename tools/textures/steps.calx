@@ -367,7 +367,7 @@ fn main() ! Error {
             let looked = disk.ticks
             if let own_pack = l.joined {
                 var j = Joining { disk: disk, theirs: theirs }
-                joining.want(mut j, String(URL), protocol, own_pack, String(), 100000000)
+                _ = joining.want(mut j, String(URL), protocol, own_pack, String(), 100000000)
                 joining.tell_later(mut j, String(URL), protocol, everybody)
                 join(mut j, none)
                 assert(j.served.len() == 1 and j.disk.files[j.served[0]] == (match whole_of(j.theirs, into, copied) { ok(b) => b, err(e) => fail e }), "{j.log}")
