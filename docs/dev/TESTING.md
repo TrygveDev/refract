@@ -1701,6 +1701,8 @@ one nothing (`tests/harness/lib/unheard.js`). The stage `own-sounds` does the sa
 It also leaves a player's own hands to their game, which 1.8 leaves to the server: a block put down, a button, a comparator, a hoe, a shovel. `engine/own_hands.calx` sees in the server's answer to a use what the
 hand did. That takes a server that answers, so the check only looks whether every state of those blocks is in the engine's table, and the stage `own-sounds` does the rest. `tests/harness/scenes/own-hands.json`
 is for Mojang's own 1.8.9; of its steps only the axe on a log is for 1.12.2, whose game plays the others by itself.
+`copper.json` with `pack=sounds` is for games up to 1.16.5: an axe and honeycomb on copper, and wax that comes off. What the block was before is known by Calcite's event `player_interact_block` alone (`plugin/wax.calx`),
+which calls the plugin once for each click on a block. That is little beside the 40 or so calls an older player takes in every tick.
 
 A block that a game only knows as an item, such as a lantern up to 1.13.2 or a candle up to 1.16.5, was put down without a sound and with the arm still on 1.9 to 26.2, and on 1.8 with the arm still. The same
 module makes up for both. The stage `other-hand` clicks as each game does, listens for the sound, and has a second player count the swings: `tests/harness/scenes/placed-as-items.json` is for Mojang's own game up to 1.13.2, and `looks-in-the-hand.json`
