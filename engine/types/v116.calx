@@ -365,17 +365,6 @@ pub fn sections(ids: Ids, r: mut Reader, w: mut Writer) ! Error {
     }
 }
 
-/// Passes over the next section in `r`.
-pub fn skip_section(r: mut Reader) ! Error {
-    try r.skip(2usize)
-    if (try r.u8()) <= 8 {
-        let n = try r.count(4096usize)
-        try r.skip_varints(n)
-    }
-    let longs = try r.count(4096usize)
-    try r.skip(longs * 8usize)
-}
-
 /// Copies the next section in `r` with its block states mapped, as `sections` does.
 pub fn section(ids: Ids, r: mut Reader, w: mut Writer) ! Error {
     try check(ids)
@@ -483,17 +472,6 @@ fn a_direct_section_is_unpacked_mapped_and_packed() ! Error {
     var out = Writer.new()
     try sections(ids, mut r, mut out)
     assert(r.left() == 0usize and to_hex(out.into_bytes()) == to_hex(bytes))
-}
-
-@test
-fn a_section_is_passed_over_with_its_palette_and_without() ! Error {
-    // Two bytes of a count, 4 bits, a palette of two states with one byte and with two, and one long. Then 15 bits and two longs.
-    let bytes = from_hex("0001040201800801000000000000000000010f0200000000000000000000000000000000ff")
-    var r = Reader.new(bytes)
-    try skip_section(mut r)
-    assert(r.mark() == 16usize)
-    try skip_section(mut r)
-    assert(r.left() == 1usize)
 }
 
 @test
