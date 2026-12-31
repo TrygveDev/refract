@@ -654,7 +654,7 @@ impl Around {
             all += near.count
             if last { at_hand += near.count }
         }
-        let share = if eye.0 < 30.0 { 6usize } else if eye.0 < 70.0 { 10usize } else if eye.0 < 110.0 { 16usize } else { AT_HAND }
+        let share = if eye.0 < -60.0 { 0usize } else if eye.0 < -20.0 { AT_HAND } else if eye.0 < 20.0 { 64usize } else { 128usize }
         self.crowded = at_hand > share
         if self.crowded {
             var there = List<(f64, usize)>()

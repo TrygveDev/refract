@@ -1,202 +1,838 @@
 {
-  "max_fps": 260,
-  "commands": [
-    "gamerule spawn_mobs false",
-    "gamerule advance_time false",
-    "gamerule random_tick_speed 0",
-    "time set 6000",
-    "kill @e[type=!player]",
-    "fill 0 -61 4 14 -61 18 pale_moss_block",
-    "fill 0 -60 4 14 -60 18 pale_moss_carpet",
-    "fill 40 -61 4 54 -61 18 pale_moss_block",
-    "fill 40 -60 4 54 -60 18 pale_moss_carpet",
-    "fill 80 -61 4 94 -61 18 pale_moss_block",
-    "fill 80 -60 4 94 -60 18 pale_moss_carpet",
-    "fill 120 -61 4 134 -61 18 pale_moss_block",
-    "fill 120 -60 4 134 -60 18 pale_moss_carpet",
-    "fill 160 -61 4 174 -61 18 pale_moss_block",
-    "fill 160 -60 4 174 -60 18 light_gray_carpet"
-  ],
-  "steps": [
-    {"command": "gamemode creative {player}"},
-    {"stand": [7.5, 1, 9.5], "look": [7.5, 0, 13]},
-    {"key": "F3"},
-    {"wait": 8000},
-    {"stand": [167.5, 1, 9.5], "look": [167.5, 0, 13]},
-    {"wait": 5000},
-    {"shot": "wool r0 0"},
-    {"wait": 1000},
-    {"shot": "wool r0 1"},
-    {"wait": 1000},
-    {"shot": "wool r0 2"},
-    {"wait": 1000},
-    {"shot": "wool r0 3"},
-    {"wait": 1000},
-    {"shot": "wool r0 4"},
-    {"stand": [7.5, 1, 9.5], "look": [7.5, 0, 13]},
-    {"wait": 5000},
-    {"shot": "6 r0 0"},
-    {"wait": 1000},
-    {"shot": "6 r0 1"},
-    {"wait": 1000},
-    {"shot": "6 r0 2"},
-    {"wait": 1000},
-    {"shot": "6 r0 3"},
-    {"wait": 1000},
-    {"shot": "6 r0 4"},
-    {"stand": [47.5, 1, 9.5], "look": [47.5, 0, 13]},
-    {"wait": 5000},
-    {"shot": "10 r0 0"},
-    {"wait": 1000},
-    {"shot": "10 r0 1"},
-    {"wait": 1000},
-    {"shot": "10 r0 2"},
-    {"wait": 1000},
-    {"shot": "10 r0 3"},
-    {"wait": 1000},
-    {"shot": "10 r0 4"},
-    {"stand": [87.5, 1, 9.5], "look": [87.5, 0, 13]},
-    {"wait": 5000},
-    {"shot": "16 r0 0"},
-    {"wait": 1000},
-    {"shot": "16 r0 1"},
-    {"wait": 1000},
-    {"shot": "16 r0 2"},
-    {"wait": 1000},
-    {"shot": "16 r0 3"},
-    {"wait": 1000},
-    {"shot": "16 r0 4"},
-    {"stand": [127.5, 1, 9.5], "look": [127.5, 0, 13]},
-    {"wait": 5000},
-    {"shot": "24 r0 0"},
-    {"wait": 1000},
-    {"shot": "24 r0 1"},
-    {"wait": 1000},
-    {"shot": "24 r0 2"},
-    {"wait": 1000},
-    {"shot": "24 r0 3"},
-    {"wait": 1000},
-    {"shot": "24 r0 4"},
-    {"stand": [167.5, 1, 9.5], "look": [167.5, 0, 13]},
-    {"wait": 5000},
-    {"shot": "wool r1 0"},
-    {"wait": 1000},
-    {"shot": "wool r1 1"},
-    {"wait": 1000},
-    {"shot": "wool r1 2"},
-    {"wait": 1000},
-    {"shot": "wool r1 3"},
-    {"wait": 1000},
-    {"shot": "wool r1 4"},
-    {"stand": [127.5, 1, 9.5], "look": [127.5, 0, 13]},
-    {"wait": 5000},
-    {"shot": "24 r1 0"},
-    {"wait": 1000},
-    {"shot": "24 r1 1"},
-    {"wait": 1000},
-    {"shot": "24 r1 2"},
-    {"wait": 1000},
-    {"shot": "24 r1 3"},
-    {"wait": 1000},
-    {"shot": "24 r1 4"},
-    {"stand": [87.5, 1, 9.5], "look": [87.5, 0, 13]},
-    {"wait": 5000},
-    {"shot": "16 r1 0"},
-    {"wait": 1000},
-    {"shot": "16 r1 1"},
-    {"wait": 1000},
-    {"shot": "16 r1 2"},
-    {"wait": 1000},
-    {"shot": "16 r1 3"},
-    {"wait": 1000},
-    {"shot": "16 r1 4"},
-    {"stand": [47.5, 1, 9.5], "look": [47.5, 0, 13]},
-    {"wait": 5000},
-    {"shot": "10 r1 0"},
-    {"wait": 1000},
-    {"shot": "10 r1 1"},
-    {"wait": 1000},
-    {"shot": "10 r1 2"},
-    {"wait": 1000},
-    {"shot": "10 r1 3"},
-    {"wait": 1000},
-    {"shot": "10 r1 4"},
-    {"stand": [7.5, 1, 9.5], "look": [7.5, 0, 13]},
-    {"wait": 5000},
-    {"shot": "6 r1 0"},
-    {"wait": 1000},
-    {"shot": "6 r1 1"},
-    {"wait": 1000},
-    {"shot": "6 r1 2"},
-    {"wait": 1000},
-    {"shot": "6 r1 3"},
-    {"wait": 1000},
-    {"shot": "6 r1 4"},
-    {"stand": [167.5, 1, 9.5], "look": [167.5, 0, 13]},
-    {"wait": 5000},
-    {"shot": "wool r2 0"},
-    {"wait": 1000},
-    {"shot": "wool r2 1"},
-    {"wait": 1000},
-    {"shot": "wool r2 2"},
-    {"wait": 1000},
-    {"shot": "wool r2 3"},
-    {"wait": 1000},
-    {"shot": "wool r2 4"},
-    {"stand": [47.5, 1, 9.5], "look": [47.5, 0, 13]},
-    {"wait": 5000},
-    {"shot": "10 r2 0"},
-    {"wait": 1000},
-    {"shot": "10 r2 1"},
-    {"wait": 1000},
-    {"shot": "10 r2 2"},
-    {"wait": 1000},
-    {"shot": "10 r2 3"},
-    {"wait": 1000},
-    {"shot": "10 r2 4"},
-    {"stand": [127.5, 1, 9.5], "look": [127.5, 0, 13]},
-    {"wait": 5000},
-    {"shot": "24 r2 0"},
-    {"wait": 1000},
-    {"shot": "24 r2 1"},
-    {"wait": 1000},
-    {"shot": "24 r2 2"},
-    {"wait": 1000},
-    {"shot": "24 r2 3"},
-    {"wait": 1000},
-    {"shot": "24 r2 4"},
-    {"stand": [7.5, 1, 9.5], "look": [7.5, 0, 13]},
-    {"wait": 5000},
-    {"shot": "6 r2 0"},
-    {"wait": 1000},
-    {"shot": "6 r2 1"},
-    {"wait": 1000},
-    {"shot": "6 r2 2"},
-    {"wait": 1000},
-    {"shot": "6 r2 3"},
-    {"wait": 1000},
-    {"shot": "6 r2 4"},
-    {"stand": [87.5, 1, 9.5], "look": [87.5, 0, 13]},
-    {"wait": 5000},
-    {"shot": "16 r2 0"},
-    {"wait": 1000},
-    {"shot": "16 r2 1"},
-    {"wait": 1000},
-    {"shot": "16 r2 2"},
-    {"wait": 1000},
-    {"shot": "16 r2 3"},
-    {"wait": 1000},
-    {"shot": "16 r2 4"},
-    {"stand": [167.5, 1, 9.5], "look": [167.5, 0, 13]},
-    {"wait": 5000},
-    {"shot": "wool r3 0"},
-    {"wait": 1000},
-    {"shot": "wool r3 1"},
-    {"wait": 1000},
-    {"shot": "wool r3 2"},
-    {"wait": 1000},
-    {"shot": "wool r3 3"},
-    {"wait": 1000},
-    {"shot": "wool r3 4"}
-  ]
+ "max_fps": 260,
+ "commands": [
+  "gamerule spawn_mobs false",
+  "gamerule advance_time false",
+  "gamerule random_tick_speed 0",
+  "time set 6000",
+  "kill @e[type=!player]",
+  "fill -87 -61 4 -73 -61 18 pale_moss_block",
+  "fill -87 -60 4 -73 -60 18 pale_moss_carpet",
+  "fill -47 -61 4 -33 -61 18 pale_moss_block",
+  "fill -47 -60 4 -33 -60 18 pale_moss_carpet",
+  "fill -7 -61 4 7 -61 18 pale_moss_block",
+  "fill -7 -60 4 7 -60 18 pale_moss_carpet",
+  "fill 33 -61 4 47 -61 18 pale_moss_block",
+  "fill 33 -60 4 47 -60 18 pale_moss_carpet",
+  "fill 73 -61 4 87 -61 18 pale_moss_block",
+  "fill 73 -60 4 87 -60 18 light_gray_carpet"
+ ],
+ "steps": [
+  {
+   "command": "gamemode creative {player}"
+  },
+  {
+   "stand": [
+    0.5,
+    1,
+    9.5
+   ],
+   "look": [
+    0.5,
+    0,
+    13
+   ]
+  },
+  {
+   "key": "F3"
+  },
+  {
+   "wait": 8000
+  },
+  {
+   "stand": [
+    80.5,
+    1,
+    9.5
+   ],
+   "look": [
+    80.5,
+    0,
+    13
+   ]
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "wool r0 0"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "wool r0 1"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "wool r0 2"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "wool r0 3"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "stand": [
+    -79.5,
+    1,
+    9.5
+   ],
+   "look": [
+    -79.5,
+    0,
+    13
+   ]
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "0 r0 0"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "0 r0 1"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "0 r0 2"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "0 r0 3"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "stand": [
+    -39.5,
+    1,
+    9.5
+   ],
+   "look": [
+    -39.5,
+    0,
+    13
+   ]
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "24 r0 0"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "24 r0 1"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "24 r0 2"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "24 r0 3"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "stand": [
+    0.5,
+    1,
+    9.5
+   ],
+   "look": [
+    0.5,
+    0,
+    13
+   ]
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "64 r0 0"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "64 r0 1"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "64 r0 2"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "64 r0 3"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "stand": [
+    40.5,
+    1,
+    9.5
+   ],
+   "look": [
+    40.5,
+    0,
+    13
+   ]
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "128 r0 0"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "128 r0 1"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "128 r0 2"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "128 r0 3"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "stand": [
+    40.5,
+    1,
+    9.5
+   ],
+   "look": [
+    40.5,
+    0,
+    13
+   ]
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "128 r1 0"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "128 r1 1"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "128 r1 2"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "128 r1 3"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "stand": [
+    80.5,
+    1,
+    9.5
+   ],
+   "look": [
+    80.5,
+    0,
+    13
+   ]
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "wool r1 0"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "wool r1 1"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "wool r1 2"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "wool r1 3"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "stand": [
+    0.5,
+    1,
+    9.5
+   ],
+   "look": [
+    0.5,
+    0,
+    13
+   ]
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "64 r1 0"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "64 r1 1"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "64 r1 2"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "64 r1 3"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "stand": [
+    -79.5,
+    1,
+    9.5
+   ],
+   "look": [
+    -79.5,
+    0,
+    13
+   ]
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "0 r1 0"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "0 r1 1"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "0 r1 2"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "0 r1 3"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "stand": [
+    -39.5,
+    1,
+    9.5
+   ],
+   "look": [
+    -39.5,
+    0,
+    13
+   ]
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "24 r1 0"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "24 r1 1"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "24 r1 2"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "24 r1 3"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "stand": [
+    -39.5,
+    1,
+    9.5
+   ],
+   "look": [
+    -39.5,
+    0,
+    13
+   ]
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "24 r2 0"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "24 r2 1"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "24 r2 2"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "24 r2 3"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "stand": [
+    40.5,
+    1,
+    9.5
+   ],
+   "look": [
+    40.5,
+    0,
+    13
+   ]
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "128 r2 0"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "128 r2 1"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "128 r2 2"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "128 r2 3"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "stand": [
+    -79.5,
+    1,
+    9.5
+   ],
+   "look": [
+    -79.5,
+    0,
+    13
+   ]
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "0 r2 0"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "0 r2 1"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "0 r2 2"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "0 r2 3"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "stand": [
+    80.5,
+    1,
+    9.5
+   ],
+   "look": [
+    80.5,
+    0,
+    13
+   ]
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "wool r2 0"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "wool r2 1"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "wool r2 2"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "wool r2 3"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "stand": [
+    0.5,
+    1,
+    9.5
+   ],
+   "look": [
+    0.5,
+    0,
+    13
+   ]
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "64 r2 0"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "64 r2 1"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "64 r2 2"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "64 r2 3"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "stand": [
+    -79.5,
+    1,
+    9.5
+   ],
+   "look": [
+    -79.5,
+    0,
+    13
+   ]
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "0 r3 0"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "0 r3 1"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "0 r3 2"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "0 r3 3"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "stand": [
+    0.5,
+    1,
+    9.5
+   ],
+   "look": [
+    0.5,
+    0,
+    13
+   ]
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "64 r3 0"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "64 r3 1"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "64 r3 2"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "64 r3 3"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "stand": [
+    80.5,
+    1,
+    9.5
+   ],
+   "look": [
+    80.5,
+    0,
+    13
+   ]
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "wool r3 0"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "wool r3 1"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "wool r3 2"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "wool r3 3"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "stand": [
+    -39.5,
+    1,
+    9.5
+   ],
+   "look": [
+    -39.5,
+    0,
+    13
+   ]
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "24 r3 0"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "24 r3 1"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "24 r3 2"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "24 r3 3"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "stand": [
+    40.5,
+    1,
+    9.5
+   ],
+   "look": [
+    40.5,
+    0,
+    13
+   ]
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "128 r3 0"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "128 r3 1"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "128 r3 2"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "128 r3 3"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect": "block -80 -60 11 minecraft:pale_moss_carpet"
+  },
+  {
+   "expect": "block -40 -60 11 minecraft:pale_moss_carpet"
+  },
+  {
+   "expect": "block 0 -60 11 minecraft:pale_moss_carpet"
+  },
+  {
+   "expect": "block 40 -60 11 minecraft:pale_moss_carpet"
+  },
+  {
+   "expect": "block 80 -60 11 minecraft:light_gray_carpet"
+  }
+ ]
 }
