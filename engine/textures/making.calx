@@ -22,7 +22,7 @@ module textures.making
 
 import std.bytes.{hex}
 import std.hash.{sha1}
-import textures.recipe.{CHANGES, Changed, Picked, ROOM, Taken, recipe, whose}
+import textures.recipe.{CHANGES, Changed, Picked, ROOM, Recipe, Taken, recipe, whose}
 import textures.turns.{TURNS, Turns, most_in_a_minute}
 
 /// Something the server does meanwhile. Files are done in the order they were asked for, but a pack is served whenever there is time for it.
@@ -249,13 +249,9 @@ fn file_name<H: Host>(h: H, pack: usize) -> String {
 
 /// Where a piece of what the packs are made of is in the plugin's files, once the first pack is served. Its name says what is in it, so another
 /// Refract finds those it can use.
-pub fn piece_file(piece: usize) -> String {
-    return "{FOLDER}/{piece_name(piece)}"
-}
+pub fn piece_file(piece: usize) -> String { return "{FOLDER}/{piece_name(recipe(), piece)}" }
 
-fn piece_name(piece: usize) -> String {
-    return "{PIECE}{piece}-{recipe().pieces[piece].crc}.bin"
-}
+fn piece_name(r: Recipe, piece: usize) -> String { return "{PIECE}{piece}-{r.pieces[piece].crc}.bin" }
 
 // Where a lot of what the changed files are made from is, until they are made.
 fn lot_file(lot: usize) -> String { return "{FOLDER}/{ORIGINALS}-{lot}.bin" }
@@ -308,12 +304,14 @@ pub enum Stand {
     Never
 }
 
-pub fn stands<H: Host>(h: H, pack: usize) -> Stand {
+/// How each pack is doing. A server can have many players who wait for theirs, so what is remembered is read once for all of them.
+pub fn stand<H: Host>(h: H) -> List<Stand> {
     let now = read(h)
-    if now.served & bit(pack) != 0 {
-        return Stand.Served
+    var out = List<Stand>()
+    for pack in 0usize..h.packs() {
+        out.push(if now.served & bit(pack) != 0 { Stand.Served } else if now.over != 0 or now.run == 0 { Stand.Never } else { Stand.Coming })
     }
-    return if now.over != 0 or now.run == 0 { Stand.Never } else { Stand.Coming }
+    return out
 }
 
 /// Ends it, with a line in the log that says why.
@@ -342,8 +340,9 @@ fn end<H: Host>(h: mut H, now: mut Now, why: String) {
 fn clear<H: Host>(h: mut H, now: Now) {
     var left = List<String>()
     if now.whole == 0 {
-        for i in 0usize..recipe().ours() { left.push(piece_file(i)) }
-        for i in 0usize..recipe().lots() { left.push(lot_file(i)) }
+        let r = recipe()
+        for i in 0usize..r.ours() { left.push("{FOLDER}/{piece_name(r, i)}") }
+        for i in 0usize..r.lots() { left.push(lot_file(i)) }
         left.push(String(PART))
     }
     if now.making != 0 {
@@ -353,6 +352,13 @@ fn clear<H: Host>(h: mut H, now: Now) {
     for path in left {
         if let err(_) = h.ask(Ask.Delete(path.copy()), now.number(GONE, 0)) { return }
     }
+}
+
+/// Whether the answer with `number` is one that nothing waits for: that a file is gone, or that something is written. A folder of another Refract has over
+/// a hundred files to delete, and all of those answers come in one tick.
+pub fn says_nothing(number: u32, ok: bool) -> bool {
+    let what = (number >> 18) & 7
+    return number & 0xFF000000 == STEP and (what == GONE or (what == WRITTEN and ok))
 }
 
 /// Takes the answer to what was asked with `number`, and goes on from there. False if that is none of this module's numbers.
@@ -459,7 +465,8 @@ fn listed<H: Host>(h: mut H, now: mut Now, finished: bool, answer: Answer) ! Err
             if not making and there.contains(wanted[i]) { now.made |= bit(i) }
         }
         var pieces = List<String>()
-        for i in 0usize..recipe().ours() { pieces.push(piece_name(i)) }
+        let r = recipe()
+        for i in 0usize..r.ours() { pieces.push(piece_name(r, i)) }
         now.whole = if not fetching and pieces.all(|name| there.contains(name)) { 1 } else { 0 }
         if now.whole != 0 { wanted.extend(pieces) }
         for name in stale(there, wanted) { try h.ask(Ask.Delete("{FOLDER}/{name}"), now.number(GONE, 0)) }
@@ -992,7 +999,9 @@ impl Pretend {
             for (number, answer) in answers {
                 let before = self.stands()
                 _ = self.turns.give_back(u64(number))
+                let nothing = says_nothing(number, answer.ok)
                 assert(took(mut self, number, answer))
+                if nothing { assert(self.kept == before.kept and self.now.is_empty()) }
                 self.ends(before)
             }
         }
