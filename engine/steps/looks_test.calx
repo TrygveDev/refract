@@ -2877,7 +2877,7 @@ fn a_stone_with_a_silverfish_is_sent_as_the_plain_stone_where_one_click_breaks_i
         var rig = Rig.new(client, "newer_textures = false\nnewer_textures_1_8 = false\nnewer_textures_1_8_message = false")
         rig.login()
         let instead = client >= 393 and client < 755
-        assert(sent_as(client).len() == (if client >= 393 and client <= 404 { 104usize } else { 0usize }) + (if instead { 9usize } else { 0usize }) + (if client >= 107 and client < 735 { 54usize } else { 0usize }) + (if client >= 477 and client < 755 { 80usize } else { 0usize }))
+        assert(sent_as(client).len() == (if client >= 107 and client <= 404 { 104usize } else { 0usize }) + (if instead { 9usize } else { 0usize }) + (if client >= 107 and client < 735 { 54usize } else { 0usize }) + (if client >= 477 and client < 755 { 80usize } else { 0usize }))
         for (stone, same) in stones {
             assert(rig.block(stone) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(if instead { same } else { stone })], "{client}: {stone}")
         }
@@ -2909,13 +2909,13 @@ fn a_chain_is_iron_bars_where_a_lone_one_is_as_thin() ! Error {
 }
 
 @test
-fn the_words_on_a_wall_hanging_sign_stand_in_the_middle_on_1_13() ! Error {
-    for client in [340, 393, 401, 404, 477] {
+fn the_words_on_a_wall_hanging_sign_stand_in_the_middle_from_1_9_to_1_13_2() ! Error {
+    for client in [47, 107, 110, 210, 315, 340, 393, 401, 404, 477] {
         let plain = below(client, Registry.BlockState)
         var rig = Rig.new(client, "newer_textures = false\nnewer_textures_1_8 = false\nnewer_textures_1_8_message = false")
         rig.login()
         for (wall, post) in [(8336, 6908), (8337, 6891), (8435, 6899), (8438, 6916)] {
-            let shown = if client >= 393 and client <= 404 { post } else { wall }
+            let shown = if client >= 107 and client <= 404 { post } else { wall }
             assert(rig.block(wall) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(shown)], "{client}: {wall}")
         }
     }

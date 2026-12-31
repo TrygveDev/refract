@@ -9,6 +9,8 @@ Check each claim against the release notes or [compatibility report](../COMPATIB
 Record later changes here when the pull request title alone would miss something important.
 Before the next release, move those details into its release files. Remove each line once you have covered it.
 
+- On 1.9 to 1.13.2 you can read and hit a wall hanging sign in the middle of its block, even from the side.
+
 - On 1.9 to 1.13.2 with the pack, a brush and a warped fungus on a stick show how many uses they have left to within one pixel on the bar.
 - On 1.17 to 1.21.8 with the pack, the middle of a tall icicle is as thick to aim at and bump into as it looks, and fewer clicks go past the thin piece next to its tip.
 - On 1.9 to 1.13.2 with the pack, the durability bar of copper and netherite armor is now within one pixel of the right length.

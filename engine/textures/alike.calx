@@ -38,7 +38,7 @@ const SPIKES: [(i32, i32, i32, i32); 3] = [
     (35703, 20, 23920, 23923), // sulfur spike, sandstone
 ]
 
-/// A hanging sign on a wall goes across the middle of the block. On 1.13 only a standing sign
+/// A hanging sign on a wall goes across the middle of the block. From 1.9 to 1.13.2 only a standing sign
 /// puts the board and its words there. North, south, west and east, each in water then dry.
 const WALL_SIGN: i32 = 8335
 const WOODS: i32 = 13
@@ -62,7 +62,7 @@ pub fn sent_as(protocol: i32) -> List<(i32, i32)> {
             for i in 0..count { out.push((first + i, if i % 2 == 0 { wet } else { dry })) }
         }
     }
-    if protocol >= 393 and protocol <= 404 {
+    if protocol >= 107 and protocol <= 404 {
         for wood in 0..WOODS {
             for (i, sign) in STANDING.enumerate() { out.push((WALL_SIGN + wood * 8 + i32.wrap(i), sign)) }
         }
