@@ -3755,6 +3755,7 @@ impl Translator {
                 },
                 Effect.AskBlock(place) => out.asks.push(place),
                 Effect.Breaks(at, what) => self.digger.soft = some((at.pack_xzy(), what)),
+                Effect.Unwaxes(at) => self.doings.unwaxed(at),
                 Effect.Recall => {
                     out.recall = true
                     if let h = mut self.held { h.wait(ANSWER_TICKS) }
