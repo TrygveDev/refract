@@ -246,7 +246,7 @@ async function onAMount (ctx, start, usesIt, seen) {
   }
 }
 
-/** What a game from 1.14 on lacks and gets as a shield in the player's own hands with the pack, and the last protocol without it. */
+/** What a game from 1.9 on lacks and gets as a shield in the player's own hands with the pack, and the last protocol without it. */
 const HELD_UP = [['goat_horn[instrument="minecraft:ponder_goat_horn"]', 758], [contents, 754]]
 
 /**
@@ -255,7 +255,7 @@ const HELD_UP = [['goat_horn[instrument="minecraft:ponder_goat_horn"]', 758], [c
  */
 async function besideAShield (ctx, start, usesIt, seen) {
   const { server, client, protocol } = ctx
-  if (protocol < 477 || protocol > HELD_UP[0][1] || !ctx.options.packs || !hasPack(protocol)) return
+  if (protocol < 107 || protocol > HELD_UP[0][1] || !ctx.options.packs || !hasPack(protocol)) return
   const up = () => clientStack(protocol, client.slots()[36])?.name === 'shield'
   const off = item => server.order(`item replace entity ${ctx.username} weapon.offhand with minecraft:${item}`)
   const rested = []

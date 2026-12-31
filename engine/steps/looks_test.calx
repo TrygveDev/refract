@@ -1026,6 +1026,51 @@ fn a_mob_from_before_a_late_pack_looks_like_itself_once_it_is_there() {
     }
 }
 
+// What the client is told of the parts of a golem that walks: with `turning`, a display has turned its head since the golem came.
+fn walked(client: i32, turning: bool) -> List<List<u8>> {
+    var rig = rig_late(client)
+    ground_comes(mut rig)
+    with_sheets(mut rig)
+    rig.t.clock(500)
+    _ = golem_comes(mut rig)
+    if turning {
+        block_comes(mut rig, 1)
+        for turn in 1..4 {
+            var w = Writer.new()
+            // Its turn from the left, around what is up.
+            w.raw([6, 13, 40])
+            for v in [0.0f32, f32.nearest(turn) * 0.1, 0.0, 1.0] { w.f32(v) }
+            w.u8(0xFF)
+            _ = rig.server("entity_metadata", w)
+        }
+    }
+    var out = List<List<u8>>()
+    for tick in 1i64..12 {
+        rig.t.clock(500 + tick)
+        var w = Writer.new()
+        w.varint(5)
+        w.varint(0)
+        for by in [1024i16, 0, 0] { w.i16(by) }
+        w.bool(true)
+        _ = rig.server("rel_entity_move", w)
+        for (i, name) in rig.names().enumerate() {
+            if name != "entity_metadata" { continue }
+            let said = rig.out.body(rig.out.to_client[i])
+            if said[0] & 0x80 != 0 { out.push(said) }
+        }
+    }
+    return out
+}
+
+// The turns of displays' heads and those of mobs' parts go past the steps in the same way. A head once took from them what they knew of the parts, and an older game fails on a number where it has a turn.
+@test
+fn a_mob_walks_the_same_after_a_display_has_turned() {
+    for client in [107, 210, 340, 404, 477, 498, 573, 754, 758, 761] {
+        let (alone, beside) = (walked(client, false), walked(client, true))
+        assert(alone.len() > 4usize and alone == beside, "{client}: {alone.len()}, {alone[0]} and {beside[0]}")
+    }
+}
+
 // A text twice as large as usual comes to the player, with no box behind it.
 fn text_comes(rig: mut Rig, words: str = "Shop") {
     var w = Writer.new()
@@ -2869,7 +2914,7 @@ fn pairs_of(client: i32) -> (List<(i32, i32)>, List<(i32, i32)>) {
 
 @test
 fn a_stone_with_a_silverfish_is_sent_as_the_plain_stone_where_one_click_breaks_it() ! Error {
-    let stones = sent_as(393).filter(|pair| pair.0 < 10000 or pair.0 >= 37540)
+    let stones = sent_as(754).filter(|pair| pair.0 < 10000 or pair.0 >= 37540)
     for client in protocols() {
         // 26.4 gets every block as it is.
         if client >= 778 { continue }
@@ -2877,7 +2922,8 @@ fn a_stone_with_a_silverfish_is_sent_as_the_plain_stone_where_one_click_breaks_i
         var rig = Rig.new(client, "newer_textures = false\nnewer_textures_1_8 = false\nnewer_textures_1_8_message = false")
         rig.login()
         let instead = client >= 393 and client < 755
-        assert(sent_as(client).len() == (if instead { 9usize } else { 0usize }) + (if client >= 107 and client < 735 { 54usize } else { 0usize }) + (if client >= 477 and client < 755 { 80usize } else { 0usize }))
+        assert(sent_as(client).len() == (if client >= 107 and client <= 404 { 104usize } else { 0usize }) + (if instead { 10usize } else { 0usize }) + (if client >= 107 and client < 735 { 54usize } else { 0usize }) + (if client >= 477 and client < 755 { 80usize } else { 0usize }))
+        assert(rig.block(10536) == ["block_change"] and (try rig.shown()) == plain[if instead { 10532usize } else { 10536usize }], "bare vine on {client}")
         for (stone, same) in stones {
             assert(rig.block(stone) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(if instead { same } else { stone })], "{client}: {stone}")
         }
@@ -2904,6 +2950,19 @@ fn a_chain_is_iron_bars_where_a_lone_one_is_as_thin() ! Error {
                 let shown = if client >= 107 and client < 735 { bars } else { state }
                 assert(rig.block(state) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(shown)], "{client}: {state}")
             }
+        }
+    }
+}
+
+@test
+fn the_words_on_a_wall_hanging_sign_stand_in_the_middle_from_1_9_to_1_13_2() ! Error {
+    for client in [47, 107, 110, 210, 315, 340, 393, 401, 404, 477] {
+        let plain = below(client, Registry.BlockState)
+        var rig = Rig.new(client, "newer_textures = false\nnewer_textures_1_8 = false\nnewer_textures_1_8_message = false")
+        rig.login()
+        for (wall, post) in [(8336, 6908), (8337, 6891), (8435, 6899), (8438, 6916)] {
+            let shown = if client >= 107 and client <= 404 { post } else { wall }
+            assert(rig.block(wall) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(shown)], "{client}: {wall}")
         }
     }
 }
@@ -3169,7 +3228,8 @@ fn every_item_there_and_back(client: i32) ! Error {
             assert(looks.how == How.Worn and held == usual, "{client}: {item} is {to_hex(held)} in the hand, and {to_hex(usual)} without the pack")
         } else if (item == GOAT_HORN or (item >= BUNDLE and item <= LAST_BUNDLE)) and looks.items.any(|i| i.id == item + GUARD) {
             // What is held up there is a shield.
-            assert((try item_in(held, client)) == plain[usize.wrap(SHIELD)], "{client}: {item} is {to_hex(held)} in the hand")
+            let mark = if client < 393 { looks.items[looks.items.position(|i| i.id == item + GUARD)!].look } else { 0 }
+            assert((try item_in(held, client)) == plain[usize.wrap(SHIELD)] + mark, "{client}: {item} is {to_hex(held)} in the hand")
         } else {
             assert(held == stack, "{client}: {item} is {to_hex(held)} in the hand and {sent} beside it")
         }
@@ -3932,6 +3992,8 @@ const BESIDE: i32 = 20
 const COPPER_PICKAXE: i32 = 1055
 const IRON_PICKAXE: i32 = 1070
 const COPPER_SPEAR: i32 = 1474
+const STONE_SWORD: i32 = 1058
+const GOLDEN_SWORD: i32 = 1063
 const IRON_SWORD: i32 = 1068
 const RED_BOX: i32 = 693
 
@@ -6148,12 +6210,13 @@ fn sent_at_hand(rig: Rig) -> List<(i32, i32)> ! Error {
 // what its cooldown is sent for, and nobody else seems to hold a shield up.
 @test
 fn a_horn_and_a_bundle_are_a_shield_in_the_players_own_hands() ! Error {
-    for client in [477, 573, 735, 754, 757, 758, 759, 762] {
+    for client in [393, 404, 477, 573, 735, 754, 757, 758, 759, 762] {
         let plain = below(client, Registry.Item)
-        let (guard, armor, horn, red) = (plain[usize.wrap(SHIELD)], plain[usize.wrap(GOLDEN_HORSE_ARMOR)], plain[usize.wrap(GOAT_HORN)], plain[usize.wrap(RED_BUNDLE)])
+        let guard = plain[usize.wrap(SHIELD)]
         for answer in [LOADED, DECLINED] {
             let (blows, empties) = (client < 759 and answer == LOADED, client < 755 and answer == LOADED)
-            let resting = if blows { armor } else { horn }
+            let resting = plain[usize.wrap(if not blows { GOAT_HORN } else if client < 477 { GOLDEN_SWORD } else { GOLDEN_HORSE_ARMOR })]
+            let red = plain[usize.wrap(if empties and client < 477 { STONE_SWORD } else { RED_BUNDLE })]
             var rig = Rig.new(client, ON)
             rig.login()
             _ = rig.server("chunk_batch_start", Writer.new())
@@ -6163,7 +6226,7 @@ fn a_horn_and_a_bundle_are_a_shield_in_the_players_own_hands() ! Error {
                     let (stack, back) = try there_and_back(mut rig, item, "0000", slot)
                     assert((try item_in(stack, client)) == (if up and in_hand { guard } else { usual }), "{client}, {answer}, {slot}: {item} is {to_hex(stack)}")
                     assert(back == untouched(item, "0000", slot), "{client}, {answer}, {slot}: {item} came back as {back}")
-                    assert(not (up and in_hand) or to_hex(stack).contains("{hex_text("CustomModelData")}{to_hex(number_of(item + GUARD))}"), "{client}: {to_hex(stack)}")
+                    assert(client < 477 or not (up and in_hand) or to_hex(stack).contains("{hex_text("CustomModelData")}{to_hex(number_of(item + GUARD))}"), "{client}: {to_hex(stack)}")
                 }
                 // Somebody else's.
                 var w = Writer.new()
