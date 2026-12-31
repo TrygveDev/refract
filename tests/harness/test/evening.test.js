@@ -10,7 +10,8 @@ import { callerMoves } from '../lib/survival/driver-mineflayer.js'
 import { noteChunks, sameChunks, toldChunks } from '../lib/evening/chunks.js'
 import { callersIn, pluginsOwn } from '../lib/evening/measure.js'
 import { averages, joinsOf, orderOf } from '../lib/evening/pair.js'
-import { growing, readMspt, readProfile, readThreads, readTicks, summarize, told, wrong } from '../lib/evening/summary.js'
+import { ghosts } from '../lib/evening/more.js'
+import { growing, notClean, readMspt, readProfile, readThreads, readTicks, summarize, told, warnings, wrong } from '../lib/evening/summary.js'
 import { byName, recordIn, sizeOf } from '../lib/evening/weigh.js'
 
 /** A clock that is there as soon as somebody waits for it. */
@@ -355,4 +356,37 @@ test('what goes over the line counts large packets as a server packs them', () =
   const { bytes, packed } = sizeOf([{ payload: Buffer.alloc(100000) }, { payload: Buffer.alloc(3) }])
   assert.equal(bytes, 100003)
   assert.ok(packed < 300, String(packed))
+})
+
+test('a block only the game of a player has before their house is found, and one that is gone by the second look is not', async () => {
+  const wall = { x: -40, y: 141, z: -38 }
+  const shown = new Set()
+  let looks = 0
+  const player = new EveningPlayer({
+    n: 0, protocol: 758, port: 0, log () {}, strict: true,
+    // The server has nothing there.
+    ask: async command => { looks += /if blocks/.test(command) ? 1 : 0; if (looks === 3) shown.delete('late'); return ['Test passed'] }
+  })
+  assert.deepEqual([player.home.x, player.home.z], [wall.x, wall.z - 2])
+  player.client = {
+    block: p => p.y === 140 || (shown.has('ghost') && p.x === wall.x && p.y === wall.y && p.z === wall.z) || (shown.has('late') && p.y === 142) ? { air: false, name: 'stone' } : { air: true, name: 'air' }
+  }
+  assert.deepEqual([await ghosts(player), looks], [[], 1])
+  shown.add('late')
+  assert.deepEqual([await ghosts(player), looks], [[], 3])
+  shown.add('ghost')
+  assert.deepEqual(await ghosts(player), [{ at: '-40 141 -38', problem: 'server has air, client shows stone' }])
+  // It is told once, however often they look.
+  player.told = new Set()
+  await player.lookAround('mine')
+  await player.lookAround('build')
+  assert.deepEqual(player.report.ghosts.map(g => [g.at, g.after]), [['-40 141 -38', 'mine']])
+})
+
+test('an evening that has to be clean says who was thrown out, what was shown wrong and what the log has', () => {
+  assert.deepEqual(notClean({ lost: [], ghosts: [], items: [] }, []), [])
+  assert.deepEqual(notClean({ lost: ['47 in build: kicked'], ghosts: [], items: ['47 after chest: slot 9'] }, ['Plugin refract stopped']), [
+    'thrown out 1x, such as 47 in build: kicked', 'left with wrong items 1x, such as 47 after chest: slot 9', 'faults of Refract in the log 1x, such as Plugin refract stopped'
+  ])
+  assert.deepEqual(warnings(['[12:00:00] [Server thread/INFO]: Eve1 joined', '[12:00:01] [Server thread/WARN]: Eve1 moved too quickly! 1.5,0.0,2', '[12:00:02] [Server thread/WARN]: Eve12 moved too quickly! 11.5,-3.0,2']), [['Eve moved too quickly! N,N,N', 2]])
 })

@@ -1,15 +1,16 @@
 // A relay that holds every byte back for half of `rtt` in each direction, to play as a client with
-// that ping. Order is kept; nothing is read or changed.
+// that ping. Order is kept; nothing is read or changed. With `jitter` each piece takes up to so many
+// milliseconds more there and back, another number each time, and holds up what comes after it.
 import net from 'node:net'
 
 /** Listens on `port` for one server at `target`. Returns `{ port, close() }`. */
-export async function slowRelay ({ port, target, rtt }) {
+export async function slowRelay ({ port, target, rtt, jitter = 0, random = Math.random }) {
   const sockets = new Set()
   const pass = (from, to) => {
     // A timer may fire a little early, so each write also waits for the one before it.
     let last = Promise.resolve()
     const later = fn => {
-      const due = new Promise(resolve => setTimeout(resolve, rtt / 2))
+      const due = new Promise(resolve => setTimeout(resolve, (rtt + random() * jitter) / 2))
       last = Promise.all([last, due]).then(() => { if (!to.destroyed) fn() })
     }
     from.on('data', data => later(() => to.write(data)))

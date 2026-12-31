@@ -3,6 +3,7 @@
 const UNIT = { 'µs': 0.001, ms: 1, s: 1000, KB: 1 / 1024, MB: 1, GB: 1024, B: 1 / 1048576 }
 const middle = list => list.length ? [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] : null
 const at = (list, q) => { const sorted = [...list].sort((a, b) => a - b); return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))] }
+const label = p => `${p.protocol}${p.refuses ? ' without the pack' : ''}${p.rtt ? ' over a slow line' : ''}`
 const round = (n, to = 1) => n == null ? null : Number(n.toFixed(to))
 
 /** What `/profile plugins` says of Refract: times in milliseconds, the heap in MiB. Null when Refract isn't there. */
@@ -68,7 +69,7 @@ export function summarize (report) {
   const failed = {}
   for (const p of report.people) {
     for (const [what, n] of Object.entries(p.did)) done[what] = (done[what] ?? 0) + n
-    for (const [what, why] of Object.entries(p.failed)) (failed[what] ??= []).push(...why.map(w => `${p.protocol}: ${w}`))
+    for (const [what, why] of Object.entries(p.failed)) (failed[what] ??= []).push(...why.map(w => `${label(p)}: ${w}`))
   }
   return {
     players,
@@ -87,8 +88,10 @@ export function summarize (report) {
     walked: round(report.people.reduce((n, p) => n + p.far, 0), 0),
     done,
     failed,
-    lost: report.people.flatMap(p => p.lost.map(l => `${p.protocol}${l.doing ? ` in ${l.doing}` : ''}: ${l.why}`)),
+    lost: report.people.flatMap(p => p.lost.map(l => `${label(p)}${l.doing ? ` in ${l.doing}` : ''}: ${l.why}`)),
     errors: report.people.flatMap(p => [...p.parseErrors, ...p.handlerErrors].map(e => `${p.protocol}: ${typeof e === 'string' ? e : JSON.stringify(e)}`)),
+    ghosts: report.people.flatMap(p => (p.ghosts ?? []).map(g => `${label(p)} after ${g.after}: ${g.problem}`)),
+    items: report.people.flatMap(p => (p.items ?? []).map(i => `${label(p)} after ${i.after}: ${i.problem}`)),
     late: round(Math.max(0, ...report.late.map(l => l.ms)), 0),
     stray: report.stray
   }
@@ -103,6 +106,18 @@ export function growing (s, limit) {
   if (quarters.includes(null)) return `the server's memory isn't known for every quarter: ${quarters.join(', ')} MiB`
   if (grew <= limit) return null
   return `KEEPS GROWING: ${grew} MiB more for each of ${s.players} players from the second quarter to the last, over the limit of ${limit} (--steady). The server had ${quarters.join(', ')} MiB in the four quarters`
+}
+
+/** What of an evening may not be there with `--strict`, a line each: somebody thrown out, a wrong block or item, and a fault of Refract's in the server's log. */
+export function notClean (s, faults) {
+  const said = [[s.lost, 'thrown out'], [s.ghosts, 'shown a wrong block'], [s.items, 'left with wrong items'], [faults, 'faults of Refract in the log']]
+  return said.filter(([list]) => list.length).map(([list, what]) => `${what} ${list.length}x, such as ${list[0]}`)
+}
+
+/** The warnings and errors in a server's log, those that differ only in their numbers and names of players taken together: `[line, how often]`, most first. */
+export function warnings (lines) {
+  const said = lines.map(l => /\/(?:WARN|ERROR)\]: (.*)$/.exec(l)?.[1]).filter(Boolean)
+  return tally(said.map(l => l.replace(/\bEve\d+\b/g, 'Eve').replace(/-?\d+(?:\.\d+)?/g, 'N').slice(0, 240)))
 }
 
 /** The middle, the slowest of 20 and the slowest of all of some milliseconds, or null without any. */
@@ -120,6 +135,8 @@ export function wrong (s) {
   const lines = s.deaths ? [`  players died ${s.deaths}x`] : []
   for (const [what, why] of Object.entries(s.failed)) for (const [w, n] of tally(why).slice(0, 6)) lines.push(`  ${what} failed ${n}x: ${w}`)
   for (const [w, n] of tally(s.lost).slice(0, 10)) lines.push(`  lost ${n}x: ${w}`)
+  for (const [w, n] of tally(s.ghosts ?? []).slice(0, 20)) lines.push(`  shown wrong ${n}x: ${w}`)
+  for (const [w, n] of tally(s.items ?? []).slice(0, 20)) lines.push(`  carried wrong ${n}x: ${w}`)
   return lines
 }
 

@@ -24,6 +24,8 @@ const USAGE = `usage: node bin/evening-pair.js --slot <n> [--before <build>] [--
   --among <n>         among so many newer mobs, as evening.js has it
   --at-once           they all join in the same second, and how long that took them is said too, as evening.js has it
   --only <a,b,..>     what they do, as evening.js has it
+  --latency <a-b>, --beside <a,b,..>
+                      as evening.js has them
   --calcite-before <exe>, --calcite-after <exe>
                       each on a Calcite of its own, for a change in Calcite; before and after may then be the same build.
                       On GitHub --calcite-after also takes <owner>/calcite@<commit>, which real-client.yml builds
@@ -38,7 +40,7 @@ const OWN = path.join(repoRoot(), 'build/plugin/refract.calcite')
 run(async () => {
   const { values } = cli(USAGE, {
     slot: { type: 'string' }, before: { type: 'string', default: OWN }, after: { type: 'string', default: OWN }, rounds: { type: 'string', default: '2' }, players: { type: 'string', default: '20' },
-    minutes: { type: 'string', default: '3' }, clients: { type: 'string' }, town: { type: 'boolean', default: false }, packs: { type: 'string', default: '' }, among: { type: 'string' }, 'at-once': { type: 'boolean', default: false }, only: { type: 'string' }, 'calcite-before': { type: 'string' }, 'calcite-after': { type: 'string' }, 'settings-before': { type: 'string' }, 'settings-after': { type: 'string' }, perf: { type: 'string' },
+    minutes: { type: 'string', default: '3' }, clients: { type: 'string' }, town: { type: 'boolean', default: false }, packs: { type: 'string', default: '' }, among: { type: 'string' }, 'at-once': { type: 'boolean', default: false }, only: { type: 'string' }, latency: { type: 'string' }, beside: { type: 'string' }, 'calcite-before': { type: 'string' }, 'calcite-after': { type: 'string' }, 'settings-before': { type: 'string' }, 'settings-after': { type: 'string' }, perf: { type: 'string' },
     'log-dir': { type: 'string' }, out: { type: 'string' }
   })
   need(values, ['slot'], USAGE)
@@ -60,7 +62,7 @@ run(async () => {
     if (['both', name].includes(values.packs)) args.push('--packs')
     if (values.among) args.push('--among', values.among)
     if (values['at-once']) args.push('--at-once')
-    if (values.only) args.push('--only', values.only)
+    for (const same of ['only', 'latency', 'beside']) if (values[same]) args.push(`--${same}`, values[same])
     if (values[`calcite-${name}`]) args.push('--calcite', path.resolve(values[`calcite-${name}`]))
     if (values[`settings-${name}`]) args.push('--settings', values[`settings-${name}`])
     if (values.perf) args.push('--perf', values.perf)
