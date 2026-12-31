@@ -537,9 +537,9 @@ impl Handler<Store> for Clock {
             let left = ctx.store.digs.rested()
             finish(mut ctx, left)
             // Only the host can tell what the server never spoke of.
-            for at in ctx.store.digs.owed() {
-                ctx.ask_block(Position.unpack_xzy(at))
-            }
+            let owed = ctx.store.digs.owed()
+            for at in owed.blocks { ctx.ask_block(Position.unpack_xzy(at)) }
+            for (x, z) in owed.chunks { ctx.resend_chunk(x, z) }
         }
     }
 }

@@ -15,7 +15,7 @@ import back.{say}
 import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_NET_HTTP, Connection, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, MESSAGE_TARGET_GLOBAL, NetCtx, Task}
 import calcite.kit.{FileOp, Request, TaskOn, cancel_task, compound, file, from_bytes, http, input, recall as recall_number, remember as remember_number, result, schedule, u64_le}
 import joined
-import joined.{whole_size}
+import joined.{Made, whole_size}
 import kept.{keep_as, kept_as}
 import refract.textures.joined.{Own}
 import refract.textures.looking
@@ -39,6 +39,8 @@ const THERE: str = "theirs_there"
 
 struct Server {
     g: GlobalCtx
+    /// The packs that are joined with the textures from now on.
+    joins: List<Made> = []
 }
 
 impl Host for Server {
@@ -102,7 +104,7 @@ impl Host for Server {
     }
 
     fn join(mut self, url: String, protocol: i32, theirs: Own) {
-        joined.want(self.g, url, protocol, theirs)
+        if joined.want(self.g, url, protocol, theirs) { self.joins.push(Made { url: url.copy(), protocol: protocol, theirs: theirs.copy() }) }
     }
 
     fn tell_later(mut self, url: String, protocol: i32, connections: List<u64>) {
@@ -149,8 +151,8 @@ pub fn handle_of(net: NetCtx, current: Connection) -> i64? {
     return long(fields, "handle")
 }
 
-/// A connection's question arrived.
-pub fn asked(g: GlobalCtx) ! AbiError {
+/// A connection's question arrived. `joins` gets the packs that are joined with the textures from now on, here as in `done` and `watch`.
+pub fn asked(g: GlobalCtx, joins: mut List<Made>) ! AbiError {
     var r = Reader.new(try g.invocation_input())
     let ok(connection) = r.u64() else return
     let ok(protocol) = r.varint() else return
@@ -158,6 +160,7 @@ pub fn asked(g: GlobalCtx) ! AbiError {
     if let err(_) = remember_number(g.token, String(THERE), 1) { return }
     var s = Server { g: g }
     looking.wanted(mut s, url, protocol, some(connection), try g.server_tick())
+    joins.extend(s.joins)
 }
 
 /// Whether somebody has been offered a pack of the server's own or of a plugin's since this process started.
@@ -172,7 +175,7 @@ pub fn prepare(g: GlobalCtx) ! AbiError {
 }
 
 /// Takes the result of something `looking` or `prepare` asked for. False if `target` isn't one of their numbers.
-pub fn done(g: GlobalCtx, target: u64) -> bool ! AbiError {
+pub fn done(g: GlobalCtx, target: u64, joins: mut List<Made>) -> bool ! AbiError {
     let number = u32.wrap(target)
     if number & 0xFF000000 != STEP and number != LAST_TIME {
         return false
@@ -184,15 +187,19 @@ pub fn done(g: GlobalCtx, target: u64) -> bool ! AbiError {
         for (url, protocols) in joined.known(g, r) {
             for protocol in protocols { looking.wanted(mut s, url, protocol, none, now) }
         }
+        joins.extend(s.joins)
         return true
     }
-    return looking.took(mut s, number, Answer { ok: r.ok, error: r.error.copy(), status: r.status, whole: whole_size(r.headers), data: r.data })
+    let mine = looking.took(mut s, number, Answer { ok: r.ok, error: r.error.copy(), status: r.status, whole: whole_size(r.headers), data: r.data })
+    joins.extend(s.joins)
+    return mine
 }
 
 /// About a second has passed.
-pub fn watch(g: GlobalCtx) {
+pub fn watch(g: GlobalCtx, joins: mut List<Made>) {
     var s = Server { g: g }
     looking.look(mut s)
+    joins.extend(s.joins)
 }
 
 fn long(fields: LinkedMap<String, Tag>, key: str) -> i64? {

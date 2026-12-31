@@ -14,7 +14,8 @@ module steps.s761_762.areas
 
 import step.{Ctx}
 import steps.s761_762.area.{Offset, Sort, Tile, column, tiles}
-import steps.s761_762.display.{PLAYER, Placed, Shown, add}
+import steps.s761_762.display.{Placed, Shown, add}
+import steps.s761_762.mounts.{PLAYER}
 import steps.s761_762.stands.{FLAGS, INVISIBLE, cloud, destroy, line, put, ride, stand, teleported}
 import steps.s761_762.store.{FALLING_BLOCK, Store}
 import types.v120
@@ -107,7 +108,7 @@ fn carried(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, vehicle: i32) ! E
     shown.carrier = some(vehicle)
     if wanted.is_empty() { return }
     var chain = List<i32>()
-    for i in 0..i32(lift(ctx.store.displays.mounts.get(vehicle) ?? PLAYER)) {
+    for i in 0..i32(lift(if let it = ctx.store.displays.mounts.find(vehicle) { it.kind } else { PLAYER })) {
         let id = ctx.store.displays.id()
         try put(mut ctx, id, Uuid { most: shown.uuid.most ^ i64(-1 - i), least: ~shown.uuid.least }, CLOUD, shown.at)
         cloud(mut ctx, id, "")

@@ -102,6 +102,9 @@ pub struct Coats {
     /// What makes the place of a model its number: `COAT_BASE`, or 1 for a client that goes by wear, where they start anew with each item. 0 for 1.8, where a
     /// number is the place of its item in `items` times 4, plus how often the picture is turned on its side (`steps.s777_778.plates`).
     base: i32
+    /// Blocks that are to be known of though nothing lies over them, as they do something by themselves: the first state, how many, and a bit of its place among those that such a state lacks. Each counts as one
+    /// model that isn't there.
+    pub bare: List<(i32, i32, i32)> = []
 }
 
 // What flies off what lies under these is their own, what lies under these can't be seen, and these are only shown to who is near.
@@ -109,6 +112,9 @@ const PLACE: i32 = 5
 const ITSELF: i32 = 16
 const UNSEEN: i32 = 2
 const CLOSE: i32 = 1
+
+// In `Coats.unders`, what the client can't have any longer.
+const NO_UNDER: i32 = -1
 
 /// What the client has under the models of a block.
 pub struct Under {
@@ -155,7 +161,7 @@ impl Coats {
 
     /// How many models lie over `state`, without looking at them: 0 for nearly every one.
     pub fn count(self, state: i32) -> i32 {
-        let (block, at) = self.find(state) else return 0
+        let (block, at) = self.find(state) else return self.barely(state)
         return i32.wrap(self.patterns[self.blocks[block].pattern][at].len())
     }
 
@@ -186,7 +192,7 @@ impl Coats {
     /// How many models over `state` are shown from its own place, in 3 bits, and over those from each side, each number spread over three
     /// groups of 6 bits: a bit for each side in the ones, then in the twos, then in the fours.
     pub fn sides(self, state: i32) -> i32 {
-        let (block, at) = self.find(state) else return 0
+        let (block, at) = self.find(state) else return self.barely(state)
         var out = 0
         for n in self.patterns[self.blocks[block].pattern][at] {
             if side_of(n) == 0 {
@@ -203,6 +209,9 @@ impl Coats {
         }
         return out
     }
+
+    // 1 for a state of `bare`.
+    fn barely(self, state: i32) -> i32 { return if self.bare.any(|b| state >= b.0 and state < b.0 + b.1 and (state - b.0) & b.2 == 0) { 1 } else { 0 } }
 
     // Which of the blocks `state` is one of, and which state of it.
     fn find(self, state: i32) -> (usize, usize)? {
@@ -249,14 +258,21 @@ impl Coats {
         out.blocks.retain(|b| not lost.any(|r| b.first >= r.first and b.first < r.first + r.count))
         for (i, under) in self.unders.enumerate() {
             if runs.any(|r| under >= r.first and under < r.first + r.count) { continue }
+            var shows = false
             for (p, codes) in self.codes.enumerate() {
                 for (at, code) in codes.enumerate() {
-                    if code >> PLACE != i32.wrap(i) + 1 or code & UNSEEN == 0 { continue }
+                    if code >> PLACE != i32.wrap(i) + 1 { continue }
+                    if code & UNSEEN == 0 {
+                        shows = true
+                        continue
+                    }
                     out.codes[p][at] = 0
                     // A chest is as before, and its lid stays shut.
                     if not self.has_lid(p, at) { out.patterns[p][at].clear() }
                 }
             }
+            // Nothing lies over it, and nothing may from now on: the engine puts some there by itself (`steps.s777_778.aside`).
+            if not shows { out.unders[i] = NO_UNDER }
         }
         return out
     }

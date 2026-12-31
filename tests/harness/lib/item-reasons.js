@@ -45,7 +45,7 @@ const REASONS = [
   ['language', /_banner_pattern$/, /_banner_pattern$/, 'The game calls every pattern the same then. The English name says which one it is.'],
   ['language', /_smithing_template$/, /./, 'The game calls every template the same then. The English name says which one it is.'],
   ['language', /^smooth_(red_)?sandstone$|^(shulker_box|structure_block)$/, /./, 'Up to 1.12.2 a name on an item is plain text, which the game can\'t translate.'],
-  ['wear', /^wolf_armor$/, /_horse_armor$/, 'No animal\'s armor wears out then, and what does is a tool or worn by the player. With the pack it is a warped fungus on a stick, and before 1.16 a carrot on one, but not while you ride.'],
+  ['wear', /^wolf_armor$/, /_horse_armor$/, 'No animal\'s armor wears out then, and what does is a tool or worn by the player. With the pack you see the bar from 1.9 on. On 1.14 to 1.20.4 you lose it when you ride, as the stick would steer your pig or strider.'],
   ['made of', /./, /^(end_rod|sugar_cane)$/, 'The first click takes it away for a moment. Hold the button to break it.'],
   ['made of', /./, /./, 'Dug at the server\'s speed.']
 ]

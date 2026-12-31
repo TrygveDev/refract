@@ -16,6 +16,7 @@ import steps.s777_778.springs.{Springs}
 import steps.s777_778.stonecutter.{Stonecutter}
 import steps.s777_778.maps.{DROWNED_778, FROSTBITE_778, HUSK_778, Maps, ZOMBIE_778, ZOMBIE_VILLAGER_778, ZOMBIFIED_PIGLIN_778}
 import types.fires.{Fires}
+import water_plants.{Reaching}
 import wire.{Position}
 
 /// `Zombie`'s `DATA_FROSTBITE_CONVERSION_ID`, new in 26.4 at 19 after its three other fields
@@ -56,6 +57,10 @@ pub struct Store {
     pub obstacles: Obstacles
     /// Whether the player is in a game mode that takes its time to break a block.
     pub digs: bool = false
+    /// Whether a block is there still after the first hit, whatever it is: in adventure mode, where the player's item has to be made for it.
+    pub keeps: bool = false
+    /// When the player's arm moved last (`water_plants`).
+    pub reaching: Reaching = Reaching {}
     /// The entity the player rides, or -1 (`clientbound.SetPassengers`).
     pub mount: i32 = -1
     /// Whether the server found the cursor of the last click wrong, and sent it (`serverbound.ContainerClick`).
@@ -120,6 +125,12 @@ impl Store {
     pub fn song(self, song: i32) -> i32 {
         let (ours, disc) = self.recorded.get(song) else return song
         return if (if disc { self.discs } else { self.sounding }) { ours } else { song }
+    }
+
+    /// Whether the client would play the server's song `song` as it is with a larger pack than it has.
+    pub fn lacks_song(self, song: i32) -> bool {
+        let (_, disc) = self.recorded.get(song) else return false
+        return disc and self.sounding and not self.discs
     }
 
     /// The client is in a world of dimension type `dimension`, with no chunks yet.

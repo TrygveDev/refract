@@ -38,6 +38,7 @@ import wire.{Reader}
 const FIRST: i32 = 1296
 const LAST: i32 = 1302
 const SHIELD: i32 = 1295
+const DIAMOND_SWORD: i32 = 936
 
 /// The player's own slots at the end of every window that has them: 27 and the hotbar.
 const OWN: i32 = 36
@@ -116,15 +117,16 @@ pub enum Click {
     Stab,
 }
 
-/// Whether the stack that comes next in `r` is a spear, in 1.21.11's form and, if `untrusted`, as a client in creative mode sends it. With Refract's pack one at hand is a shield
-/// already while the player rides, and only its mark says what it is. Reads nothing.
-pub fn spear_in(down: Items, r: mut Reader, untrusted: bool = false) -> bool ! Error {
+/// Whether the next stack is a spear, in 1.21.11's form or as a client in creative mode sends it.
+/// With the pack a shield may be a rider's spear. In 1.9 to 1.13.2 a diamond sword may be a spear too.
+/// Only the mark from 26.4 says which. Reads nothing.
+pub fn spear_in(down: Items, r: mut Reader, client: i32, untrusted: bool = false) -> bool ! Error {
     let start = r.mark()
     let item = try peek(mut r, 774)
     r.seek(start)
     let id = item else return false
     if id >= FIRST and id <= LAST { return true }
-    if id != SHIELD { return false }
+    if id != SHIELD and (client < 107 or client > 404 or id != DIAMOND_SWORD) { return false }
     let real = (try down.meant(mut r, 778, untrusted: untrusted)) else return false
     return is_spear(real)
 }

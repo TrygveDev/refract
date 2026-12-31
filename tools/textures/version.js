@@ -21,7 +21,7 @@ import { dressArmor } from './armor.js'
 import { HANGS, dressSigns, fewer, real, thinned, under } from './signs.js'
 import { partsOf } from './states.js'
 import { dressTexts } from './texts.js'
-import { SHOWS, beneath, emptied, lain, overSkulls, owners, undrawn, under as lying } from './under.js'
+import { SHOWS, asides, beneath, emptied, lain, overSkulls, owners, undrawn, under as lying } from './under.js'
 
 // The first protocol (1.17) whose client learns from the server which tools dig a block.
 const TAGGED = 755
@@ -153,12 +153,17 @@ export async function make (entry, world, minecraftData) {
   const marks = chosen?.left.flatMap(({ block }) => markOf(block)) ?? []
   const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same' && !marks.some(({ block }) => block === one.block)), ...hangs?.left ?? [], ...owners(chosen.empty, newest, world.facts).map(({ block }) => ({ block: flat ? drawnHere(block) : block })), ...lain(newest, world.facts, protocol)]) : { coats: [], not: [] }
   coats.push(...marks)
-  if (chosen && !flat && wearing) coats.push(...bookOn(chosen.shown, newest))
+  if (chosen && !flat && wearing) {
+    // Keep the bush on leaves in the distance. Up close, leave the space below the crown open.
+    const bushes = chosen.shown.filter(({ block }) => block.name === 'azalea' || block.name === 'flowering_azalea')
+    coats.push(...lay(bushes).coats, ...bookOn(chosen.shown, newest))
+  }
   if (chosen && !stands) {
     const find = beneath({ newest, client, chosen, protocol, down: below(protocol) })
     coats.push(...closeUp(newest, chosen.shown, (block, look, coat, now) => find(block, look, coat, false, now)))
   }
-  const empty = [...emptied(coats), ...putDown(chosen?.clicks ?? [], protocol)]
+  const aside = asides(coats, chosen?.empty ?? [], protocol)
+  const empty = [...emptied([...coats, { unders: aside }]), ...putDown(chosen?.clicks ?? [], protocol)]
   if (empty.length) {
     chosen.pairs = pairsOf(chosen, below(protocol), up, empty)
     chosen.free = chosen.free.filter(c => !empty.some(({ looks: [{ carrier }] }) => carrier === c))
@@ -170,7 +175,7 @@ export async function make (entry, world, minecraftData) {
   dressTexts(files)
   // What newer games have a display for, 1.8 has as pictures on the heads of armor stands, and only whole blocks.
   const plates = protocol < COATS && chosen ? dressPlates(files, chosen.left.filter(one => one.why !== 'same')) : null
-  let laid = plates ?? (coats.length && !wearing ? dressCoats(files, coats) : null)
+  let laid = plates ?? (coats.length && !wearing ? dressCoats(files, coats, undefined, [...aside.values()].map(one => one.as)) : null)
   let looks = []
   let lacks = 0
   let same = 0
