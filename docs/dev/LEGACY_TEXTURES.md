@@ -883,10 +883,12 @@ the same with a trapdoor for the side that was clicked (`ShelfMushroomBlock.getS
 signal, as `minecraft:block_state` from 1.20.5 on and as `BlockStateTag` before (`AT_THE_CLICK` in [`items.calx`](../../engine/steps/s777_778/items.calx)). The game gives the block that as soon as it is down, before anything is drawn (`BlockItem.place`), so the mushroom is there at the click, and the arm moves.
 Without that the item was a rabbit hide, which the game does nothing with. `placed-as.test.js` holds the item to the state the pack has for the block.
 
-Wolf armor goes as a warped fungus on a stick from 1.16 to 1.20.4, whose stacks can't say that they wear out. Of what those games have, only a food on a stick wears out and does nothing by itself (`FoodOnAStickItem.use`), and the bar shows the same share of its uses
-as the real one. But it steers a strider (`Strider.getControllingPassenger`), so wolf armor at hand is that of a horse again as long as the player rides, with the same look and without a bar ([`hand.calx`](../../engine/steps/s777_778/hand.calx)).
+Wolf armor goes as a warped fungus on a stick up to 1.20.4, whose stacks can't say that they wear out, and on 1.14 and 1.15 as a carrot on one. Of what those games have, only a food on a stick wears out and does nothing by itself (`FoodOnAStickItem.use`, `CarrotOnAStickItem.use`), and the bar shows the
+same share of its uses as the real one. But it steers a strider or a pig (`Strider.getControllingPassenger`, `Pig.canBeControlledByRider`), so wolf armor at hand is that of a horse again as long as the player rides, with the same look and without a bar ([`hand.calx`](../../engine/steps/s777_778/hand.calx)).
 
-A bucket with a sulfur cube goes as an oak boat before 26.2. An empty bucket, which it is without the pack, takes up the water it is clicked on until the server answers, and up to 1.20.4 sixteen go in a slot. Every other bucket pours something out or is drunk. A boat moves the arm at the click and leaves
+A spyglass is armor for a horse up to 1.16.5, as one of that goes in a slot and nothing happens when it is used. The server says when the player looks through it ([`spyglass.calx`](../../engine/spyglass.calx)).
+
+A bucket with a sulfur cube goes as an oak boat before 26.2, and one with powder snow up to 1.16.5. An empty bucket, which it is without the pack, takes up the water it is clicked on until the server answers, and up to 1.20.4 sixteen go in a slot. Every other bucket pours something out or is drunk. A boat moves the arm at the click and leaves
 the rest to the server (`BoatItem.use`), as the real one does with the cube (`MobBucketItem.emptyContents`, 26.4.1 jar). Where a boat has no room, as on a wall, the arm moves when the server has answered, and so does it without the pack. The sound comes then on all of them (`let_out` in
 [`own_hands.calx`](../../engine/own_hands.calx)).
 
@@ -1524,7 +1526,7 @@ they lack, which recordings those need, and under which SHA-1 Mojang hands each 
 
 **Which ones.** First the 5 MB that are worth most. What a recording is worth is how often its sound is heard (`tools/textures/sounds.txt`: steps, digging and a mob's own
 noise first), and a second recording of the same sound is worth less than the first. Then one recording for every other sound that a server or Refract can play, unless it is larger than 100 KB, as only discs are. From 1.9 on every other sound comes along too that takes no more than 256 KB, or no more than that for each of those that share it. Those are what a newer game plays by itself, such as the hum of a trial
-spawner, so on an older one a player hears them from a plugin or a command only. And if there are less than 8 MB by then, one for each sound that is left, the smallest first, discs and what a game plays by itself too, until there are 8 MB. So a game from 1.21.6 on has them all, and an older one from 1.19.3 on lacks two to eight discs, which 1.20.3 to 1.21.5 get [in a pack of their own](#the-largest-discs). What a game has itself is named in the list and not brought. Nothing else of
+spawner, so on an older one a player hears them from a plugin or a command only. And if there are less than 8 MB by then, one for each sound that is left, the smallest first, discs and what a game plays by itself too, until there are 8 MB. So a game from 1.21.6 on has them all, and an older one from 1.19.3 on lacks two to seven discs, which 1.20.3 to 1.21.5 get [in a pack of their own](#the-largest-discs). Up to 1.20.2 one disc comes along whatever else does, [Lava Chicken](#one-disc-for-every-version), 1.4 MB. What a game has itself is named in the list and not brought. Nothing else of
 `sounds.json` is changed: the pack has a namespace of its own, `refract`, so it stands in the way of no game's sound and no other pack's.
 
 How much that should be was weighed on 24 December 2026, without the 8 MB, which came on the 28th, and without the small sounds a game plays by itself, which came on the 29th and are 0.2 MB on 1.19 to 1.19.2, 0.9 to 1.6 on 1.16 to 1.18.2, 2.1 on 1.13 to 1.15.2 and 2.5 to 2.7 on 1.9 to 1.12.2. They change nothing up to 1.18.2, where there is more already. The time is that of the sounds alone on a line of 10 Mbit/s, which a player waits for once:
@@ -1555,7 +1557,7 @@ of a megabyte would take the time of a whole tick. The table has the SHA-1 of ea
 after it too. The old file's name says which version it was for, and it stays until the new one is served, so a server that is stopped in between goes on with it at the next start. A version somebody joins with in the meantime goes first.
 
 **Only the very first players of a version go without them**, for that one visit. A pack could be sent to them as soon as it is there, but a game loads all its resources again for that, behind its loading screen: three seconds and more
-in which the player can't see or move, in the middle of play, and with up to 16 MB to fetch before. The textures do that to those who come right after a server got Refract, since everything they see depends on it. For the sounds it isn't worth it.
+in which the player can't see or move, in the middle of play, and with up to 17 MB to fetch before. The textures do that to those who come right after a server got Refract, since everything they see depends on it. For the sounds it isn't worth it.
 
 **On a server with a pack of its own or of a plugin**, a game up to 1.20.2 gets the sounds behind that and the textures. `joining.calx` says when the pack of those two is up (`Host.joined`), and `gathering.want_with` makes one more with the sounds
 in it: the server's files out of the pieces that are in the folder already, so the server's web server isn't asked again, then the textures, the recordings, and the lists of all three. Its name has a mark of the
@@ -1563,8 +1565,8 @@ server's address in it, and its file the SHA-1 of the server's list, so the one 
 A player who comes before it is there gets what there is by then, so the first ones on a new server download the server's files up to three times: alone, with the textures, and with the sounds.
 
 It isn't made where it would be larger than the game takes: 50 MB (52,428,800 bytes) up to 1.14.4, 100 MB up to 1.17.1 and 250 MB from 1.18 on (*read in code*). Nor is it where it would take the room of a pack that matters more. Calcite hands out 1 GiB
-for one plugin, and Refract's own packs and one with the textures for each version come first (`has_room`). With a pack of up to 13.6 MB every version gets its sounds, with one of 25 MB seven of the 18 downloads do, those that come first,
-and from 42 MB on none. The log says which don't, and what the owner can do. On the disk they take as much again as the joined ones without the sounds, and the sounds.
+for one plugin, and Refract's own packs and one with the textures for each version come first (`has_room`). With a pack of up to 12.5 MB every version gets its sounds, with one of 25 MB seven of the 18 downloads do, those that come first,
+and from 41 MB on none. The log says which don't, and what the owner can do. On the disk they take as much again as the joined ones without the sounds, and the sounds.
 
 **What a player is told.** Once the game says it has the pack, a sound the pack has goes out as `refract:block.deepslate.step` instead of its stand-in (`textures.sounds`, `types/sound.calx`), at
 once after the answer and never before. A no, a failed download or another plugin's pack in its place leaves everything as it was.
@@ -1619,7 +1621,20 @@ has lost its files gets them again the same way (`largest-discs-lost.json`, all 
 the same on all six, on a server without a network at its first start too (run 52377009990).
 
 **Up to 1.20.2 there is no good way.** Such a game holds one pack, and the next one takes its place. It loads each as soon as it is there, and shows a screen over the whole game while it fetches. So the discs would have to be in the one pack, and everybody would wait for them on the way in:
-11.2 MB more on 1.20 to 1.20.2 and 13.2 MB on 1.19.4, which is 9 to 11 seconds with 10 Mbit/s, for six or seven discs. They stay as they were.
+9.8 MB more on 1.20 to 1.20.2 and 11.8 MB on 1.19.4, which is 8 to 9 seconds with 10 Mbit/s, for five or six discs. They stay as they were.
+
+### One disc for every version
+
+Lava Chicken is the newer disc most players know, and its song is short: 1.4 MB, about a second with 10 Mbit/s. So it is in the pack of every game that holds one (`ALWAYS` in `tools/textures/sounds.js`). It takes that much from a server's own pack: beside
+one of 12.5 MB the sounds still fit on every version, where it was 13.6 before.
+
+**Taking the disc out** (`Stops` in `steps/s109_110/entry.calx`). A game from 1.9.3 on is told to stop the song. An older one knows no such message. It can stop only a disc of its own, so the song would go on to its end, for two minutes, and a second one would play over it.
+But such a game has only four places for sounds of that length. It takes the next free one, and if there is none the next in turn, whatever plays there (*read in code*: `getNextChannel` in the jar of its sound library, soundsystem-20120107). So the same song is begun again
+so quietly that nobody hears it, three times at once and then three times more, each a quarter of a second after the last, until the real one has lost its place. They wait since a place whose song hasn't quite begun still counts as free. The host comes back for them (`Ctx.come_back`), as a game from 1.9 on says nothing for a second while its player stands still. When another song is put on in the meantime, the three begin anew a quarter of a second after it. They take the three other places and not its own. Without that it was lost in 4 of 10 quick changes of the disc on 1.8.9.
+Other music that plays at that moment loses its place too.
+
+**Seen.** Mojang's own 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.19.4 and 1.20.2 say in their logs that they play the recording (run 52572068459). In 1.8.9 and 1.9.2 the sound was recorded too, on 29 December 2026: it is the song, it falls
+silent about a second after the click that takes the disc out (7 of 7 times in each), and when the disc goes back in 0.06 to 0.6 s after that, the new song plays on (29 of 29).
 
 **A jukebox** (`with_recordings` in `steps/s777_778/registries.calx`). Up to 1.20.6 the song of a disc the game lacks is played by the name of its sound, so it goes the same way. From 1.21 on the game takes what it plays from
 the list of songs, which it gets before anybody knows whether it says yes to the pack. So each song the pack can have a recording of is in that list twice: as the server has it, and behind all of the server's with the pack's sound. A

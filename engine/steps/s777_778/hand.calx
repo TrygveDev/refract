@@ -7,7 +7,7 @@
 /// hand is (`textures.looks.GUARD`): something that is held up as long as the button is down. The arm goes up at once then, with the spear along the look, and the game itself tells the server when it lets go.
 /// Up to 1.13.2 only the one they charge with is that, as such a stack doesn't show how worn the spear is.
 ///
-/// **Wolf armor** goes as a warped fungus on a stick from 1.16 to 1.20.4 with the pack, as that wears out and does nothing by itself. But it steers a strider, so on a mount the armor is that of a horse
+/// **Wolf armor** goes as a warped fungus on a stick up to 1.20.4 with the pack, and before 1.16 as a carrot on one, as that wears out and does nothing by itself. But it steers a strider or a pig, so on a mount the armor is that of a horse
 /// (`tools/textures/items.js`).
 ///
 /// **A goat horn and a bundle** are used for as long as the button is down, and a game that lacks them does nothing with their stand-in. So up to 1.18.2 and 1.16.5 they are a shield at hand too, on foot as well, with
