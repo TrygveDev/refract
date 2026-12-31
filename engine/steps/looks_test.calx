@@ -4134,6 +4134,10 @@ const PUT_DOWN: [(i32, i32, i32, i32, str); 16] = [
     (1599, 338, 735, 754, "age=21"), (1600, 338, 735, 754, "age=20"), (1598, 338, 735, 754, "age=19"), (328, 337, 735, 754, "age=24"), (349, 337, 735, 754, "age=23"),
 ]
 
+// Kelp, twisting vines and weeping vines, with the first and the last protocol where the pack draws other blocks on most ages that their game gives them by chance.
+const BY_CHANCE: [(i32, i32, i32); 4] = [(340, 477, 758), (340, 768, 768), (338, 735, 761), (337, 735, 754)]
+fn says_its_age(client: i32, item: i32, says: i32) -> bool { return says == LOADED and BY_CHANCE.any(|b| b.0 == item and client >= b.1 and client <= b.2) }
+
 // Whether `item` goes as another one than `other` that says which state it puts down.
 fn put_down_otherwise(client: i32, item: i32, other: i32) -> bool {
     for (one, as_item, first, last, _) in PUT_DOWN {
@@ -4147,6 +4151,29 @@ fn with_length(text: String) -> String {
     var w = Writer.new()
     w.string(text, 32)
     return to_hex(w.into_bytes())
+}
+
+// The pack draws other blocks on most ages of them, so the item says which it gets.
+@test
+fn a_plant_with_an_age_by_chance_is_put_down_as_itself() ! Error {
+    for client in protocols() {
+        if client < 393 or client >= 777 { continue }
+        for says in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(says).is_empty())
+            for (item, _, _) in BY_CHANCE {
+                if below(client, Registry.Item)[usize.wrap(item)] == 0 { continue }
+                let (stack, back) = try there_and_back(mut rig, item)
+                let on = says_its_age(client, item, says)
+                assert(to_hex(stack).contains(with_length("age")) == on and (not on or to_hex(stack).contains(with_length("0"))) and back == untouched(item), "{client}: {item} is {to_hex(stack)}, and came back as {back}")
+                // One of a data pack that says itself what it puts down still says so.
+                let (_, older) = try there_and_back(mut rig, item, OLDER)
+                assert(older == untouched(item, "01004f0701036167650131"), "{client}: {item}, {older}")
+            }
+        }
+    }
 }
 
 // Mojang's game puts it down by itself then, and it looks like the newer block at once.
@@ -4170,10 +4197,10 @@ fn what_goes_as_another_block_says_which_state_of_it_that_is() ! Error {
                     assert((to_hex(stack).contains(with_length(words[0])) and to_hex(stack).contains(with_length(words[1]))) == as_block, "{client}: {item} without {part}, {to_hex(stack)}")
                 }
                 assert(back == untouched(item), "{client}: {item} came back as {back}")
-                // The real one says nothing of it, where there is one.
+                // The real one says nothing of it, where there is one, unless its game would give it an age by chance.
                 if client >= first and shown != 0 {
                     let (real, same) = try there_and_back(mut rig, other)
-                    assert((try item_in(real, client)) == shown and not to_hex(real).contains(with_length(said.split("=")[0])) and same == untouched(other), "{client}: {other} is {to_hex(real)}")
+                    assert((try item_in(real, client)) == shown and to_hex(real).contains(with_length(said.split("=")[0])) == says_its_age(client, other, says) and same == untouched(other), "{client}: {other} is {to_hex(real)}")
                 }
                 // One of a data pack that says itself what it puts down still says so.
                 let (_, older) = try there_and_back(mut rig, item, OLDER)

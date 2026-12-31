@@ -3,6 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { keepOut } from '../../keep-out.mjs'
 
 export const toolsDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 export const repoDir = path.resolve(toolsDir, '..', '..')
@@ -21,13 +22,10 @@ export function envPath (name, fallback) {
   return path.resolve(v)
 }
 
-/** Where jars and generated reports live. Never inside the repository. */
+/** Where jars and generated reports live. Never where git would take them. */
 export function cacheDir () {
   const dir = envPath('SUPPLEMENT_CACHE')
-  if (path.resolve(dir).startsWith(repoDir)) {
-    console.error('SUPPLEMENT_CACHE must be outside the repository: jars are never committed.')
-    process.exit(2)
-  }
+  keepOut(dir)
   return dir
 }
 
