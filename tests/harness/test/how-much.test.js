@@ -481,6 +481,18 @@ test('how far a version can go is told for neighbours together', () => {
   for (const text of [shortTable(rows, none), page({}, numbers, whatDiffers(), none, except)]) assert.match(text, /1\.12\.2 and older .* at most \d+ % (on|from) [\d.]+/)
 })
 
+test('each wall hanging sign faces the same way in the middle on 1.13', () => {
+  const faces = { north: '8', south: '0', west: '4', east: '12' }
+  for (const protocol of [340, 393, 401, 404, 477]) {
+    const all = sentAs(protocol).filter(([id]) => stateOf(id)[0].endsWith('_wall_hanging_sign'))
+    assert.equal(all.length, protocol >= 393 && protocol <= 404 ? 13 * 8 : 0)
+    for (const [id, as] of all) {
+      const [, { facing, waterlogged }] = stateOf(id)
+      assert.deepEqual(stateOf(as), ['oak_sign', { rotation: faces[facing], waterlogged }])
+    }
+  }
+})
+
 test('a chain goes as bars with their arms along it, as wet as it is', () => {
   const pairs = sentAs(340)
   assert.equal(pairs.length, 9 * 6)
