@@ -520,9 +520,12 @@ test('fire is out of the count where nobody can aim at what burns, and what hang
 
 test('the list says what left the count of each version, and why', () => {
   const text = listOf(except).join('\n')
-  const row = rowsOf(text, ['Version', 'Blocks not counted']).find(r => r.Version === '1.19.4 to 1.20.4')
-  assert.deepEqual([row['Blocks not counted'], row['Blocks counted by a part']], ['0', '4'])
-  assert.deepEqual([row['Items not counted'], row['Items counted by a part']], ['3', '2'])
+  const versions = rowsOf(text, ['Version', 'Blocks not counted'])
+  for (const [name, parts] of [['1.19.4 to 1.20.2', '5'], ['1.20.3 to 1.20.4', '4']]) {
+    const row = versions.find(r => r.Version === name)
+    assert.deepEqual([row['Blocks not counted'], row['Blocks counted by a part']], ['0', parts])
+    assert.deepEqual([row['Items not counted'], row['Items counted by a part']], ['3', '2'])
+  }
   const items = rowsOf(text, ['Items', 'Versions', 'Not counted', 'Why'])
   const early = items.filter(r => r.Versions.startsWith('1.9 to '))
   assert.deepEqual(early.map(r => r.Versions), ['1.9 to 1.13.2', '1.9 to 1.13.2', '1.9 to 1.13.2', '1.9 to 1.12.2', '1.9 to 1.11', '1.9 to 1.10.2'])
@@ -544,7 +547,10 @@ test('the list says what left the count of each version, and why', () => {
   // Each name is there with a reason, and for just the versions it goes for.
   const rows = rowsOf(text, ['Blocks', 'Versions', 'Not counted', 'Why'])
   assert.ok(rows.length >= 5)
-  for (const r of rows) assert.equal(/ counts?\.$/.test(r.Why), r['Not counted'] !== 'Both shapes', r.Blocks) // what is left of a block is said too
+  for (const r of rows) {
+    const whole = ['Both shapes', 'Both shapes. Its right click'].includes(r['Not counted'])
+    assert.equal(/ counts?\.$/.test(r.Why), !whole, r.Blocks)
+  }
   assert.ok(!rows.some(r => /shelf` \(13\)/.test(r.Blocks)))
   assert.ok(!rows.some(r => /pink_petals/.test(r.Blocks)))
   assert.doesNotMatch(text, /undefined|NaN/)

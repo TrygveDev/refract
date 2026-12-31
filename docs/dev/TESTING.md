@@ -2585,7 +2585,7 @@ So does one that gets either shape closer without making the other worse. Compar
   The top half of a slab for an azalea loses seven clicks in a hundred. A wall for a lectern would lose thirty. An outline closer by volume can be harder to hit.
 - A block cannot lose a use it has today. Where the stand-in already lacks it, another with the same limitation can be nearer. Neither wheat nor sugar cane slows you down like a berry bush, but wheat can have its outline.
 - In the block facts of 1.14.4, 1.15.2, 1.16.1 and 1.16.5, bamboo moves by as much as four pixels. Dripstone and sulfur spikes move by two (26.4.1). Compare the outline to its position at rest with `leans` in `facts.js`.
-- Light never rules out a state. Refract sends the light again after a change, with the chunk up to 1.13.2 and separately from 1.14 on (`s777_778/lights.calx).
+- Light never rules out a state. Refract sends the light again after a change, with the chunk up to 1.13.2 and separately from 1.14 on (`s777_778/lights.calx`).
 - In each client from 1.9 to 1.16.5 follow the registration of `portal` or `nether_portal`. Its animation draws four particles and plays a sound one time in a hundred.
   Removing its block model leaves the sparks.
 - Before 1.13 all skulls share a block. The skull renderer can use a player profile's skin (`bpu` on 1.9, `bpr` on 1.9.4 and `bqn` on 1.10.2).

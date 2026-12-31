@@ -83,9 +83,9 @@ function said (protocol, name, { body, outline, both, hasty, click, of, other, u
   const why = []
   if (other.size) why.push(`For ${named([...other])}, one shape matches but the other is further off than with the current stand-in.`)
   if (unfit.size) why.push(`Using ${named([...unfit.keys()])} would change how the block works. Each possible replacement ${[...new Set(unfit.values())].sort().join(' or ')}.`)
+  if (!why.length) why.push(...parts.map(([, , none]) => none).filter(Boolean))
   if (click) why.push('No block with as close an outline can fix the right click with stone without changing how the block works.')
   if (hasty) why.push('Where it breaks at one click, no block in this version is as near and takes about as long to dig.')
-  if (!why.length) why.push(...parts.map(([, , none]) => none))
   return [parts.map(([many, what]) => many === of || !of ? what : `${what}, in ${many} of its ${of} states`).join('. '), [...why, ...parts.map(([, , , rest]) => rest)].filter(Boolean).join(' ')]
 }
 
