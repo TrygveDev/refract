@@ -13,7 +13,7 @@ import { cacheRoot, repoRoot } from '../lib/paths.js'
 
 const USAGE = `usage: node bin/evening-pair.js --slot <n> [--before <build>] [--after <build>] [options]
 
-  A build is a refract.calcite, or the number of a run of real-client.yml, whose build is fetched with gh. Without one it is build/plugin/refract.calcite.
+  A build is a refract.calcite, a release such as v0.5.0, or the number of a run of real-client.yml. The last two are fetched with gh. Without one it is build/plugin/refract.calcite.
 
   --rounds <n>        how many evenings with each, default 2. Each takes the minutes and three more
   --players <n>       default 20

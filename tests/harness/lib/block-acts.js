@@ -34,7 +34,37 @@ const shapesOf = kept(protocol => {
 })
 
 /** What can differ, in the order the page has it. */
-export const ACTS = ['touch', 'open', 'closed', 'form', 'outline']
+export const ACTS = ['touch', 'open', 'closed', 'form', 'outline', 'click']
+
+// Try to put stone against the block, standing up in survival. Compare who takes the click, not which
+// screen the server then opens. A beehive, for example, takes shears and bottles but leaves stone alone.
+const TAKES = new Set([
+  'note_block', 'dispenser', 'dropper', 'daylight_detector', 'beacon', 'crafting_table', 'barrel', 'cartography_table', 'loom',
+  'stonecutter', 'grindstone', 'anvil', 'chipped_anvil', 'damaged_anvil', 'crafter', 'decorated_pot', 'lever', 'furnace',
+  'smoker', 'blast_furnace', 'chest', 'brewing_stand', 'hopper', 'enchanting_table',
+  'repeater', 'comparator', 'dragon_egg', 'shulker_box'
+])
+const TAKES_BY_KIND = /(_bed|_button|_fence_gate|_shulker_box|_chest|copper_golem_statue)$|^(?!iron_)\w+_(door|trapdoor)$/
+function takes (name, props, protocol) {
+  if (name === 'smithing_table') return protocol >= 735
+  if (name === 'lectern') return props.has_book === 'true'
+  if (name === 'composter') return props.level === '8'
+  if (name === 'respawn_anchor') return Number(props.charges) > 0
+  if (name === 'sweet_berry_bush') return Number(props.age) >= 2
+  if (name === 'cave_vines' || name === 'cave_vines_plant') return props.berries === 'true'
+  if (name === 'vault') return props.vault_state === 'active'
+  // A click on the front can put stone on a shelf or take out a book. On a side stone goes down.
+  if (name === 'chiseled_bookshelf' || name.endsWith('_shelf')) return 'front'
+  if (name === 'bell') return 'bell'
+  return TAKES.has(name) || TAKES_BY_KIND.test(name)
+}
+
+function clickDiffers (id, as, protocol) {
+  if (id === as) return false
+  const [name, props] = stateOf(id)
+  const [who, shown] = stateOf(as)
+  return name !== who && takes(name, props, 779) !== takes(who, shown, protocol)
+}
 
 /** What some clients get as another block than the mappings say, from the engine (`sent_as`): pairs of states, the real one first. */
 export function sentAs (protocol) {
@@ -116,13 +146,13 @@ function unlike (block, protocol, ours, theirs) {
 /**
  * The blocks that act otherwise on `protocol`, by name, each with what differs in any of its states: `touch` (breaks at one click,
  * and the server needs a moment), `open` (solid, and the client walks in), `closed` (the other way round), `form` (another shape to bump into) and `outline`
- * (another shape to aim at).
+ * (another shape to aim at), or `click` (whether a right click reaches the block in your hand).
  */
 export function actsOtherwise (protocol, pack = protocol > 47) {
   const [server, theirs, down] = [shapesOf(779), shapesOf(protocol), below(protocol)]
   // 1.10 shares a protocol with 1.10.1 and 1.10.2. Its farmland (block 60) still has the collision of 1.9.4.
   const farm = protocol === 210 && shapesOf(110)[60 << 4]
-  const as = shownInstead(protocol, pack)
+  const [as, up] = [shownInstead(protocol, pack), above(protocol)]
   const out = new Map()
   for (const block of blocks.values()) {
     const found = new Set()
@@ -132,6 +162,7 @@ export function actsOtherwise (protocol, pack = protocol > 47) {
       if (!kind || !server[id]) throw new Error(`Protocol ${protocol} has no shape for ${block.name}`)
       // Nobody can click what there is nothing of to aim at, such as air.
       if (kind.touch && kind.aim.length && brief().has(id)) found.add('touch')
+      if (kind.aim.length && server[id].aim.length && clickDiffers(id, up[shown], protocol)) found.add('click')
       for (const what of unlike(block, protocol, server[id], kind)) found.add(what)
       if (farm && (shown >> 4) === 60) for (const what of unlike(block, protocol, server[id], farm)) found.add(what)
     }
@@ -311,6 +342,7 @@ export function nearerOnes (protocol, name, pack = protocol > 47) {
     const [ours, is, ticks] = [server[id], theirs[down[as.get(id) ?? id]], digs[id]]
     const [body, outline] = farOff(block, protocol, ours, is)
     const hasty = is.touch && is.aim.length > 0 && brief().has(id)
+    if (ours.aim.length && is.aim.length && clickDiffers(id, up[down[as.get(id) ?? id]], protocol)) out.bad = true
     // Keep the loss or gain of a solid body in the older rows, even if no nearer shape is known.
     if (protocol < 477 && body > 1) out.bad = true
     if (outline > 1 && (is.aim.length || inReach(protocol, own))) out.bad = true

@@ -1858,7 +1858,7 @@ The players run on the same machine as the server, which has 4 processors, so th
 the server's threads ran and how long it waited for a processor, for each tick. Don't take the numbers for those of a server of your own.
 
 **GitHub's machines are not alike**: the same code took a third more on one than on another. So whether a change helps is only seen on one
-machine. `evening-pair.js` plays with two builds in turn, before, after, after, before. A build is a file, or the number of a run whose build it fetches:
+machine. `evening-pair.js` plays with two builds in turn, before, after, after, before. A build is a file, a release such as `v0.5.0`, or the number of a run. It fetches the last two:
 
 ```sh
 gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="evening-pair.js --before <run> --after <run>"
@@ -2503,6 +2503,19 @@ The numbers are public, so the line is drawn hard, in one place (`tests/harness/
 - "Can't" takes a proof: read in that game's jar, or tried in that game. Where it can be, a program finds it and a test holds it, so that it doesn't go stale. Never write a name into the list by hand.
 - What is hard, costs too much, isn't done yet, has not been tried or is a choice of ours is missing. So is what is in doubt.
 - Where a game can have a part of something, that part counts, and the page says which.
+
+**Right clicks.** In survival, stand up and try to place stone against the block. Does the client take the click or leave it to the stone?
+The server can still place it or open the right window, but the player notices the wait or sees a block appear and go away.
+`clickDiffers` compares the stand-in in reach, including what lies under a display, with the real block. The list in BLOCKS includes both directions.
+
+- Read the activation methods with the three hit coordinates in all 17 client jars from 1.9 to 1.13.2 and in 1.8.9.
+  Note blocks and dispensers return true on the client. Droppers inherit that method from dispensers.
+  On 1.13 look for `bfw`, `bdt`, `bdx`, on 1.13.1 for `bge`, `beb`, `bef`, on 1.13.2 for `bgf`, `bec`, `beg`, in that order.
+- From 1.14 the classes that handle a click are in `tools/blocks/does.json`. A handler alone proves little. In 26.4.1 read `useItemOn` and `useWithoutItem`.
+  The beehive tries the item in your hand. A berry bush takes the click once it bears berries. A shelf takes a click on the front and leaves the sides alone.
+- Count one state per ordinary full block with both shapes right, even if that block would need its own display.
+  The test in `how-much.test.js` finds 159 such blocks on 1.13.2 for at most 120 full blocks with a different click, and 159 for 134 on 1.14.4.
+  A shortage of states takes nothing out here. We have not tried a display on each of those blocks or played every click.
 
 For blocks `allItCan` in `block-acts.js` looks through every shape the game has. One that gets collision or aim right without making the other worse keeps the block missing.
 So does one that gets either shape closer without making the other worse. Compare how much space one shape has that the other lacks, in both directions.

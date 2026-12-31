@@ -133,6 +133,8 @@ export function listOf (all) {
     'Your game uses two shapes for a block. The collision shape stops you when you walk into it. The outline tells you where to aim.',
     'A resource pack cannot change either shape. Only a block can be mined.', '',
     'We check every block in your version. Even a block players already see can help. The pack could hide it and a display could draw either block in its place.', '',
+    'A different right click still counts as missing. A note block under a plank can take the click you meant for the stone in your hand.',
+    'You then see the stone only once the server answers. We found enough ordinary full blocks to try in their place, even counting just one state of each.', '',
     'Digging time matters too. Some stand-ins break at one click where the real block takes a moment. Another block only comes closer',
     'if you can aim at it as well and its digging time is no further off. A rail could hide under pale moss, for example, but it takes seven times as long to dig.', '',
     'When neither shape matches exactly, a block still counts as missing if another comes closer in one shape without getting worse in the other.', '',
