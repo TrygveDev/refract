@@ -11,6 +11,7 @@ Before the next release, move those details into its release files. Remove each 
 
 - **Lava Chicken plays its own song on 1.8 to 1.20.2** with the pack. It used to play disc 13 there. Those players download 1.4 MB more, and each their whole pack once more, as the sounds are in it. On 1.8 to 1.9.2 the song goes on for up to a second after the disc is taken out.
 - **A server's own pack can be 12 MB**, down from 13, for every version through 1.20.2 to hear newer sounds. The log says which don't.
+- **On 1.8 you can stay on top of a shulker.** After at most ten seconds you used to sink into it and be put back again and again, until it moved.
 
 ### Out with 0.5.0, but not in its texts
 
