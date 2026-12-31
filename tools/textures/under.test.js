@@ -365,9 +365,9 @@ test('a shelf lies over a trapdoor that is lent, and so is what a click makes of
   const outline = [[0, 0, 13, 16, 16, 16], [0, 0, 11, 16, 4, 13]]
   const planks = { oak: [160, 130, 80], birch: [190, 175, 120], poplar: [200, 190, 130], spruce: [145, 115, 70] }
   const newest = { has: () => true, read: name => picture(planks[name.match(/block\/(\w+)_planks/)[1]]) }
-  const lie = (free, names = ['oak_shelf'], protocol = 772) => {
+  const lie = (free, names = ['oak_shelf'], protocol = 772, empty = []) => {
     const left = names.map(name => ({ block: { name, facts: { class: 'ShelfBlock' }, looks: [{ is: { outline }, states: [1] }] } }))
-    const lies = beneath({ newest, client: {}, chosen: { states: [usual], empty: [], spare: [], free, left: [...new Map(left.map(l => [l.block.name, l])).values()] }, protocol, down: [0, 0, ...Array.from({ length: 32 }, (_, i) => i + 1)] })
+    const lies = beneath({ newest, client: {}, chosen: { states: [usual], empty, spare: [], free, left: [...new Map(left.map(l => [l.block.name, l])).values()] }, protocol, down: [0, 0, ...Array.from({ length: 32 }, (_, i) => i + 1)] })
     return left.map(({ block }) => lies(block, block.looks[0]))
   }
   const find = (...asked) => lie(...asked).map(one => one && [one.carrier.id, one.shut.id, one.as, one.bits])
@@ -388,11 +388,42 @@ test('a shelf lies over a trapdoor that is lent, and so is what a click makes of
     assert.deepEqual(lie([...below, ...above], shelves).map(one => one.own), names.map(name => its.get(name)[3] === `block/${name}_planks`))
   }
   assert.deepEqual(emptied([{ unders: new Map([[1, { carrier: below[0], shut: below[1] }]]) }]).map(e => e.looks[0].carrier.id), [1, 2])
+  // The one of iron is the same for all shelves that face one way.
+  const iron = door(99, 'iron_trapdoor', 'true', { half: 'top', powered: 'false' }, 'iron')
+  const empty = [{ carrier: { ...iron, id: 98, props: { ...iron.props, waterlogged: 'true' } }, of: /^$/, aside: true }, { carrier: iron, of: /^$/, aside: true }]
+  const asides = lie([...below, ...above], ['oak_shelf', 'poplar_shelf'], 772, empty)
+  assert.deepEqual(asides.map(one => one.aside.id), [99, 99])
+  assert.deepEqual(emptied([{ unders: new Map(asides.map((one, i) => [i, one])) }]).map(e => e.looks[0].carrier.id), [1, 2, 17, 18, 99])
   // The cracks of a dig are drawn on the shelf's own boxes, once for each wood and way it looks. Up to 1.14.4 they would show nothing.
   const [first, again, other] = lie([...below, ...above], ['oak_shelf', 'oak_shelf', 'poplar_shelf']).map(one => one.cracks)
   assert.deepEqual(first.map(b => JSON.parse(b)), [{ from: [0, 0, 13], to: [16, 16, 16] }, { from: [0, 0, 11], to: [16, 4, 13] }])
   assert.ok(first === again && first !== other)
   assert.equal(lie(below, ['oak_shelf'], 498)[0].cracks, undefined)
+})
+
+test('a shelf has an open trapdoor of iron too, for a click at its side', () => {
+  const doors = ['north', 'south', 'west', 'east'].flatMap(facing => ['top', 'bottom'].flatMap(half => ['true', 'false'].flatMap(open => ['true', 'false'].flatMap(powered => ['true', 'false'].map(waterlogged => ({ facing, half, open, powered, waterlogged }))))))
+    .map((props, id) => ({ id, block: 'iron_trapdoor', props, wet: props.waterlogged === 'true', facts: { class: 'TrapDoorBlock', sound: 'iron' }, is: { key: props.open === 'true' ? props.facing : props.half } }))
+  const at = props => doors.find(d => Object.entries(props).every(([k, v]) => d.props[k] === v))
+  // What carriers.js says is spare: those with a signal.
+  const spare = () => doors.filter(d => d.props.powered === 'true').map(d => ({ ...d, to: at({ ...d.props, powered: 'false' }).id, only: true }))
+  const set = (protocol, more = []) => { const all = spare(); return { all, ...setAside(all, [...doors, ...more], id => id + 1000, protocol) } }
+  const { all, spare: left, empty } = set(772)
+  const iron = empty.filter(e => e.aside)
+  assert.deepEqual(iron.map(({ carrier: { props } }) => [props.facing, props.waterlogged]).sort(), ['east', 'north', 'south', 'west'].flatMap(f => ['false', 'true'].map(w => [f, w])))
+  for (const { carrier } of iron) {
+    assert.deepEqual([carrier.props.half, carrier.props.open, carrier.props.powered, carrier.as], ['top', 'true', 'false', carrier.id + 1000])
+    // A real one goes as the same from below, with a signal or without.
+    const twin = at({ ...carrier.props, half: 'bottom' }).id
+    assert.equal(carrier.to, twin)
+    assert.equal(all.find(c => c.props.half === 'top' && c.props.open === 'true' && c.props.facing === carrier.props.facing && c.wet === carrier.wet).to, twin)
+  }
+  // All that was spare still is, a shut one goes as before, and none of these lies under anything else.
+  assert.equal(left.length, 32)
+  assert.ok(all.filter(c => c.props.open === 'false').every(c => c.to === at({ ...c.props, powered: 'false' }).id))
+  assert.deepEqual(owners(empty.filter(e => e.aside)), [])
+  // A game with shelves of its own needs none.
+  assert.deepEqual(set(773, [{ block: 'oak_shelf', props: {}, facts: { class: 'ShelfBlock' }, is: {} }]).empty.filter(e => e.aside), [])
 })
 
 test('each way a golem statue stands has its own state below, with the boxes its cracks are drawn on', () => {

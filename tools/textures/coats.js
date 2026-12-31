@@ -916,6 +916,8 @@ export function dressCoats (files, coats, wears) {
 function codeOf (one, look, unders, protocol, close) {
   if (!one) return close ? 1 : 0
   if (one.as !== undefined && !unders.includes(one.as)) unders.push(one.as)
+  // The engine finds this one by what it is.
+  if (one.aside && !unders.includes(one.aside.as)) unders.push(one.aside.as)
   const near = protocol >= DISPLAYS ? close : !look.is.collision.length && !one.far
   return (one.as === undefined ? 0 : unders.indexOf(one.as) + 1) * 32 + (one.own ? 16 : 0) + (one.as === undefined || one.carrier || one.unseen ? 2 : 0) + (near ? 1 : 0)
 }

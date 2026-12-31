@@ -64,6 +64,22 @@ function struckRod (states, newest) {
 }
 
 /**
+ * An open trapdoor of iron for each way a shelf can face, dry and in water. It has the form of the open one of wood that lies under a shelf, and the game leaves a click on it alone
+ * (`TrapDoorBlock.useWithoutItem`, read from 1.14.4 to 1.21.8). A shelf takes one at its front only, so the engine puts this one there while the player looks at another side
+ * (engine/steps/s777_778/aside.calx). An open one is the same whether it hangs from above or from below, so a real one from above goes as one from below.
+ */
+const LENDS_IRON = 762
+function lentIron (states, newest, protocol) {
+  if (protocol < LENDS_IRON || states.some(s => s?.facts.class === 'ShelfBlock')) return []
+  const open = half => states.filter(s => s?.block === 'iron_trapdoor' && s.props.open === 'true' && s.props.powered === 'false' && s.props.half === half)
+  const below = open('bottom')
+  return open('top').flatMap(s => {
+    const twin = below.find(b => b.props.facing === s.props.facing && b.wet === s.wet && b.is.key === s.is.key)
+    return twin ? [{ carrier: { ...s, to: twin.id, as: newest(s.id), by: 'iron' }, bits: 'block/oak_planks', of: /^$/, same: true, aside: true }] : []
+  })
+}
+
+/**
  * What lies over the skull of a wither skeleton, which is as dark. A heavy core has its very form, and a dried ghast is a pixel wider on each side and two higher, where a cactus is two wider and five higher. The game draws a
  * skull by code, so the coat has to lie over it (`OVER_SKULL` in coats.js), and it shows no cracks. A dried ghast has none to show, as it breaks at the first hit.
  *
@@ -238,7 +254,10 @@ export function setAside (spare, states = [], newest = () => undefined, protocol
       empty.push({ carrier: { ...full, ...back, as: newest(full.id), by: 'snow', turns: true }, of: /^mud$/ })
     }
   }
-  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest, protocol), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }
+  const iron = lentIron(states, newest, protocol)
+  // One with a signal is spare too, and what a real one of those goes as is lent now.
+  for (const { carrier } of iron) for (const c of spare) if (c.to === carrier.id) c.to = carrier.to
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...iron, ...lentVine(states, newest, protocol), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }
 }
 
 // A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into
@@ -354,12 +373,14 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   const swinging = (shelf, now, real) => {
     const { those, bits, own } = lending(now.facts).get(shelf) ?? {}
     if (!those) return null
-    const [carrier, shut] = ['true', 'false'].map(open => those.find(({ props }) => props.open === open && props.facing === now.props.facing && props.waterlogged === now.props.waterlogged))
-    if (protocol < DECALS) return { as: reach.get(carrier.id), carrier, shut, bits, own }
+    const lies = ({ props }) => props.facing === now.props.facing && props.waterlogged === now.props.waterlogged
+    const [carrier, shut] = ['true', 'false'].map(open => those.find(c => c.props.open === open && lies(c)))
+    const aside = empty.find(e => e.aside && lies(e.carrier))?.carrier
+    if (protocol < DECALS) return { as: reach.get(carrier.id), carrier, shut, aside, bits, own }
     const cracks = real.outline.map(box => JSON.stringify({ from: box.slice(0, 3), to: box.slice(3) }))
     const key = [bits, ...cracks].join()
     if (!boxed.has(key)) boxed.set(key, cracks)
-    return { as: reach.get(carrier.id), carrier, shut, bits, own, cracks: boxed.get(key) }
+    return { as: reach.get(carrier.id), carrier, shut, aside, bits, own, cracks: boxed.get(key) }
   }
   const lineOf = c => c.line ?? c.id
   // Another of the client's own that is as `s` is and `fits`, for what has to be drawn or to break in a way of its own.
@@ -461,10 +482,13 @@ export function undrawn ({ left, empty }) {
   return wire && block ? [{ block, looks: block.looks.map(look => ({ look: { ...look, parts: [], bits: wire.bits }, carrier: wire.carrier, how: 'whole' })) }] : []
 }
 
-/** The empty states that lie under `coats`, and those a click makes of them, as blocks.js has what it shows: each with a look that has no parts. */
+/** The empty states that lie under `coats`, those a click makes of them and those that are there while a player looks at their side, as blocks.js has what it shows: each with a look that has no parts. */
 export function emptied (coats) {
-  const used = new Map(coats.flatMap(c => [...c.unders.values()]).filter(u => u.carrier).map(u => [u.carrier, u]))
-  return [...used.values()].flatMap(({ carrier, shut, bits, floor, cracks }) => [carrier, shut].filter(Boolean).map(one => ({
+  const unders = coats.flatMap(c => [...c.unders.values()]).filter(u => u.carrier)
+  const used = new Map(unders.map(u => [u.carrier, u]))
+  // All shelves that face one way share the one of iron.
+  const asides = new Map(unders.filter(u => u.aside).map(u => [u.aside, { ...u, carrier: u.aside, shut: null }]))
+  return [...used.values(), ...asides.values()].flatMap(({ carrier, shut, bits, floor, cracks }) => [carrier, shut].filter(Boolean).map(one => ({
     block: { name: 'air', facts: one.facts },
     looks: [{ look: { parts: [], states: [], shape: {}, props: {}, bits, floor, cracks }, carrier: one, how: 'whole' }]
   })))
