@@ -27,7 +27,7 @@ const EMPTY = [
 
 // A vine that hangs on nothing is in no world, as the server takes such a one away. It is all there is to climb that can be empty. Up to 1.12.2 what goes as it hangs under a whole block, and
 // is drawn as another line there. Later games can't aim at it. Until a game has the vines of the Nether, those are one that hangs on all four sides, so there the one that has a ceiling too is lent. A real one of
-// those goes without the ceiling, except up close on 1.13 to 1.13.2 where it keeps its state and gets a coat of its own.
+// those goes without the ceiling, except up close from 1.13 on, where it keeps its state and gets a coat of its own.
 const SIDES = ['north', 'east', 'south', 'west']
 function lentVine (states, newest, protocol) {
   const vine = (sides, up) => states.find(s => s && s.block === 'vine' && [...SIDES, 'up'].every(side => s.props[side] === String(side === 'up' ? up : sides)))
@@ -36,7 +36,7 @@ function lentVine (states, newest, protocol) {
   if (loose?.line) return lent(loose, { by: 'vine', ids: [loose.id], twins: new Map() })
   const [full, open] = states.some(s => s?.block === 'weeping_vines') ? [] : [vine(true, true), vine(true, false)]
   if (!full || !open || full.line !== undefined) return []
-  const restore = protocol >= FLAT && protocol < 477
+  const restore = protocol >= FLAT
   return lent(full, { to: open.id, turns: restore }, restore)
 }
 
@@ -132,7 +132,7 @@ function lentAnvils (states, newest) {
 /**
  * A plant of chorus with an arm to each side and none up or down, for a chain that lies, up to 1.16.1: the games from 1.16.2 on have such a chain. It is as long, and 3.5 pixels thicker on each side. None grows like
  * that, as one that has air below it goes on upward (`ChorusFlowerBlock.randomTick`, 1.16.1 jar). A real one that a command put there goes as one with a stalk below. It takes its arms in when the player puts something
- * down at its ends, as nothing there is chorus, and is sent again then. On 1.13 to 1.13.2 the plant keeps its own shape up close.
+ * down at its ends, as nothing there is chorus, and is sent again then. Up close the plant keeps its own shape.
  */
 const LAST_BEAM = 736
 function lentBeams (states, newest, protocol) {
@@ -140,7 +140,7 @@ function lentBeams (states, newest, protocol) {
   const plant = sides => states.find(s => s?.block === 'chorus_plant' && [...SIDES, 'up', 'down'].every(side => s.props[side] === String(sides.includes(side))))
   return [['x', ['east', 'west']], ['z', ['north', 'south']]].flatMap(([axis, sides]) => {
     const [beam, stalk] = [plant(sides), plant([...sides, 'down'])]
-    return beam && stalk ? [{ carrier: { ...beam, to: stalk.id, as: newest(beam.id), by: 'beam', turns: true }, bits: 'block/iron_chain', of: /chain$/, axis, restore: protocol < 477 }] : []
+    return beam && stalk ? [{ carrier: { ...beam, to: stalk.id, as: newest(beam.id), by: 'beam', turns: true }, bits: 'block/iron_chain', of: /chain$/, axis, restore: true }] : []
   })
 }
 
