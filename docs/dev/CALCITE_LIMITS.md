@@ -13,6 +13,7 @@ See [Building Refract](BUILDING.md) for the builds.
   grants the bundle in `plugins/` its requested `raw_packets` access unless denied.
   See [the guide](../../plugin/README.md#servers-with-strict-trust) for strict mode.
 - Calcite allows **256 connection heaps** at once (`MAX_CONNECTION_HEAPS`). At that limit it refuses further connections from versions other than 26.4.1 and logs the reason.
+  With [Calcite #2714](https://github.com/ellipog/calcite/pull/2714), which isn't merged yet, it is `max-players` and 256 more, up to 768 ([measured](TESTING.md#a-crowd)). Refract needs no change for it.
   Calcite creates a native instance on demand for each claimed connection. The plugin heap limit bounds memory per connection.
   Calcite releases the heap on close, failure or disable. Only native plugins have this feature.
   See [how much memory an older player uses](TESTING.md#what-older-players-cost).
