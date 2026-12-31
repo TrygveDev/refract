@@ -1,0 +1,16 @@
+{
+  "commands": [
+    "kill @e[type=!player]",
+    "fill -24 -61 -24 30 -61 30 grass_block",
+    "fill -24 -60 -24 30 -51 30 air",
+    "fill -24 -50 -24 30 -41 30 air",
+    "gamerule random_tick_speed 3",
+    "effect clear {player}",
+    "clear {player}",
+    "gamemode survival {player}",
+    "tp {player} 0 -60 0 0 0"
+  ],
+  "steps": [
+    {"wait": 1500}
+  ]
+}

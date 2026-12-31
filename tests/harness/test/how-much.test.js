@@ -275,19 +275,16 @@ test('only what a game can\'t have leaves its count, and what it can have a part
     }
   }
   left([761], 27, 19, [])
-  left([759, 760], 41, 32, ['shelf_mushroom'])
-  left([757, 758], 41, 36, ['shelf_mushroom'])
-  left([755, 756], 42, 36, ['shelf_mushroom'])
-  // No older game has a block of the form of a shelf mushroom to spare, nor dripstone.
+  left([759, 760], 42, 32, [])
+  left([757, 758], 42, 36, [])
+  left([755, 756], 43, 36, [])
   // A golden dandelion over a real one would be darker than it is from afar.
   const older = ['golden_dandelion']
-  const nether = [...older, 'carrots', 'potatoes', 'nether_wart']
-  left([751, 753, 754], 84, 46, nether)
-  left([735, 736], 84, 55, [...nether, 'chorus_plant'])
-  const vines = [...older, 'chorus_plant', 'pale_oak_sapling', 'vine']
-  left([573, 575, 578], 84, 104, vines)
-  left([477, 480, 485, 490, 498], 84, 105, vines)
-  const sea = ['shelf_mushroom', 'bamboo', 'pale_oak_sapling', 'pitcher_crop',
+  left([751, 753, 754], 84, 46, older)
+  left([735, 736], 84, 55, older)
+  left([573, 575, 578], 84, 104, older)
+  left([477, 480, 485, 490, 498], 84, 105, older)
+  const sea = ['shelf_mushroom', 'bamboo', 'pitcher_crop',
     'ice_crystal', 'pale_moss_carpet', 'amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud', 'small_amethyst_bud', 'stonecutter',
     'golden_dandelion', ...[...blocks.keys()].filter(name => /^(.*_)?candle$|_wall_hanging_sign$|^(soul_)?lantern$|copper_lantern$/.test(name))]
   left([401, 404], 75, 108, sea)
@@ -359,8 +356,8 @@ test('the furnace slots and book controls count, and the hanging signs still lac
 })
 
 test('a block stays missing as long as its game has one that is nearer and could be used', () => {
-  // Mud could lie over soul sand or snow there. A decorated pot lies over a cactus, which is a dot lower, and the one block of its very form answers each click with sparks.
-  assert.deepEqual([...allItCan(758, ['decorated_pot', 'mud']).keys()], ['decorated_pot'])
+  // A golden dandelion could lie over a flower there. A decorated pot lies over a cactus, which is a dot lower, and the one block of its very form answers each click with sparks.
+  assert.deepEqual([...allItCan(754, ['decorated_pot', 'golden_dandelion']).keys()], ['decorated_pot'])
   assert.equal(nearerOnes(754, 'decorated_pot').unfit.get('dragon_egg'), 'scatters sparks at each click')
   // One that stands in water has water around it on 1.19 to 1.19.3, as leaves do. A cactus is nearer in form, and dry. A core is dry there already.
   assert.equal(nearerOnes(761, 'decorated_pot').unfit.get('cactus'), 'has no water around it')
@@ -376,7 +373,8 @@ test('what players meet as itself can\'t be lent, unless its game has it twice',
   assert.deepEqual(nearer(777, 'ice_crystal'), { amethyst_cluster: false })
   assert.deepEqual(nearer(776, 'red_shrub'), { bush: false })
   // A rod that was struck looks like one that wasn't, but for a moment. A skull with a signal looks like one without, and there is none with it before 1.20.2: a heavy core lies over that one from there on, and over a real one before.
-  assert.equal(nearer(760, 'shelf_mushroom').lightning_rod, true)
+  // With the pack a shelf mushroom lies over that rod already.
+  assert.deepEqual([false, true].map(pack => new Map(nearerOnes(760, 'shelf_mushroom', pack).nearer).get('lightning_rod')), [true, undefined])
   assert.deepEqual([765, 762, 761, 757, 756].map(id => acts.get(id).has('heavy_core')), [false, false, false, false, false])
   // Snow is as low as a straw bed's foot, but a click on it is no click on a bed.
   assert.deepEqual([764, 776].flatMap(id => [...nearerOnes(id, 'straw_bed').unfit]), Array(2).fill(['snow', 'leaves a click to what the player holds']))
@@ -405,11 +403,13 @@ test('for what breaks at one click those are nearer that take about as long as t
   assert.deepEqual([477, 578, 736, 754, 756, 758, 760, 761].map(id => allItCan(id, ['pale_moss_carpet']).size), Array(8).fill(1))
 })
 
-test('fire is out of the count where nobody can aim at what burns, and what hangs on no side isn\'t counted', () => {
+test('fire is out of the count where nobody can aim at what burns, and what no game leaves standing isn\'t counted', () => {
   // Up to 1.15.2 the crosshair passes fire of every kind. From 1.16 on it doesn't, and fire acts as today.
   for (const id of [477, 578]) assert.deepEqual([...allItCan(id, ['fire', 'soul_fire'])].map(([name, { body, outline, of }]) => [name, body, outline, of]), [['fire', 0, 512, 512], ['soul_fire', 0, 1, 1]])
   assert.deepEqual([735, 754].map(id => acts.get(id).has('fire')), [false, false])
+  // What hangs on no side falls, and a wire with a single side gets a second one: that is 8 of the 81 ways it can lie, at each of 16 signals.
   assert.deepEqual(['vine', 'glow_lichen'].map(name => nearerOnes(578, name).of), [31, 127])
+  assert.equal(nearerOnes(754, 'redstone_wire').of, 16 * (81 - 8))
 })
 
 test('the list says what left the count of each version, and why', () => {

@@ -87,6 +87,7 @@ const shownInstead = kept((protocol, pack) => {
 })
 
 const HANGS = /^(vine|glow_lichen|sculk_vein|resin_clump)$/
+const FLAT_SIDES = ['north', 'east', 'south', 'west']
 /** The states of `block` that count on `protocol`. What a game works out by itself from the blocks around is left out. */
 function * counted (block, protocol) {
   for (const [id, props] of states(block)) {
@@ -95,6 +96,8 @@ function * counted (block, protocol) {
     if (protocol >= 107 && protocol < 393 && props.in_wall === 'true') continue
     // On no side at all it can't stay, and is gone at the next change beside it (`canSurvive` of `VineBlock` and `MultifaceBlock`, 26.4.1 jar).
     if (HANGS.test(block.name) && !Object.values(props).includes('true')) continue
+    // A wire that something ties to one side runs on to the other, so no game leaves one with a single side (`RedstoneWireBlock.getConnectionState` and `updateShape`, 26.4.1 jar).
+    if (block.name === 'redstone_wire' && FLAT_SIDES.filter(side => props[side] !== 'none').length === 1) continue
     yield id
   }
 }

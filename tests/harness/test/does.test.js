@@ -14,7 +14,6 @@ const KNOWN = [
   { what: ['entityInside BasePressurePlateBlock', 'entityInside TripWireBlock', 'stepOn SculkSensorBlock', 'attack NoteBlock', 'onProjectileHit AmethystBlock', 'onProjectileHit LightningRodBlock',
     'playerWillDestroy BeehiveBlock', 'playerWillDestroy DoublePlantBlock', 'playerWillDestroy TripWireBlock'], why: 'begins by asking whether it is the server' },
   { what: ['fallOn HayBlock', 'fallOn PointedDripstoneBlock', 'fallOn BedBlock'], why: 'how much a fall hurts, which the server says' },
-  { what: ['entityInside CropBlock'], why: 'a ravager that tramples it, and mobs only do that on the server' },
   { what: ['entityInside CactusBlock'], from: 757, why: 'from 1.18 on what it hurts is left to the server. Before, it took items' },
   { what: ['onProjectileHit ChorusFlowerBlock'], from: 755, why: 'from 1.17 on the server alone breaks it' },
   // Stairs hand all of it on to the block they are of, and none of those does anything.
