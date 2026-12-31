@@ -335,6 +335,10 @@ test("the server's own pack is written as each game reads it", () => {
   const [older, newer] = ['1.12.2', '1.16.5'].map(version => ownPack(version, changes).toString('latin1'))
   assert.ok(older.includes('"layer0":"minecraft:items/diamond"') && older.includes('textures/blocks/own.png') && older.includes('{"variants":{"normal":{"model":"own"}}}'))
   assert.ok(newer.includes('"layer0":"minecraft:item/diamond"') && newer.includes('textures/block/own.png') && newer.includes('{"variants":{"":{"model":"minecraft:block/own"}}}'))
+  for (const [version, folder] of [['1.8.9', 'items'], ['1.13.2', 'item']]) {
+    const large = ownPack(version, { pictures: 3 }).toString('latin1')
+    assert.ok(large.includes(`assets/own/textures/${folder}/large_2.png`) && !large.includes('large_3.png'), version)
+  }
   const sounding = ownPack('1.16.5', { sounds: new Map([['block.new.step', { file: 'block/new/step1', bytes: Buffer.from('OggS') }]]) }).toString('latin1')
   assert.ok(sounding.includes('assets/own/sounds.json{"block.new.step":{"sounds":["own:block/new/step1"]}}') && sounding.includes('assets/own/sounds/block/new/step1.oggOggS'))
 })

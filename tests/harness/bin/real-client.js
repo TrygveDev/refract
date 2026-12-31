@@ -181,7 +181,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const byHand = pack?.answer === 'by-hand' ? await putInByHand({ version, port, game }) : pack?.playersOwn ? putPlayersIn({ version, game }) : {}
     const start = (more) => {
       report.starts = (report.starts ?? 0) + 1
-      client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name, server: { host: '127.0.0.1', port: gate.port }, account: account?.client, keys: keys?.origin, options: { ...options, ...byHand }, sounds: Boolean(ears), ...more })
+      client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name, server: { host: '127.0.0.1', port: gate.port }, account: account?.client, keys: keys?.origin, options: { ...options, ...byHand }, sounds: Boolean(ears), slow: pack?.slow, ...(pack?.changes?.pictures && { memory: '5G' }), ...more })
     }
     // A game up to 1.19.4 that is told its server at start forgets the yes to a pack, and asks again when another comes in the world.
     // One that joins by its menu keeps it, as a player's does.
@@ -195,7 +195,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     // Where in the client's log the last pack was loaded.
     let loadedAt = 0
     const loads = async (from, why) => {
-      await client.waitFor(LOADED, crowd ? 300000 : 60000, from).catch(() => { throw new Error(why) })
+      await client.waitFor(LOADED, crowd || pack?.slow ? 300000 : 60000, from).catch(() => { throw new Error(why) })
       loadedAt = client.lines.findIndex((l, i) => i >= from && LOADED.test(l)) + 1
     }
     // A game that holds one pack puts the old one away before it fetches the next, and says then too that it has loaded.
@@ -323,7 +323,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     // A word from the server that comes out in the client's own log: the client is in the game,
     // reads what it is sent and shows it.
     const hears = async () => {
-      for (let i = 0; i < 30; i++) {
+      for (let i = 0; i < (pack?.slow ? 120 : 30); i++) {
         server.command(`say ready ${i}`)
         if (await client.waitFor(/\[CHAT\].*ready \d/, 2000, since.client).then(() => true, () => false)) return
         if (!client.alive()) throw new Error('the client ended as it joined')
@@ -341,8 +341,10 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       const at = (line) => server.lines.findIndex(l => line.test(l))
       if (early && at(READY) >= 0 && at(READY) < at(joined)) wrong.push('the packs were ready before the client joined')
       if (client.lines.some(l => DROPPED.test(l))) wrong.push('the client dropped all packs, as it could not read one')
+      // As long as a game may be silent without `long_load`.
+      if (pack.slow && !(client.loadedFor() > 30000)) wrong.push(`the client loaded the pack in ${client.loadedFor()} ms, which shows nothing: give it more pictures`)
       if (own && own.asked() !== want.own) wrong.push(`the client asked ${own.asked()} times for the server's own pack, not ${want.own}`)
-      report.checks.push({ name: `pack: ${pack.answer}`, ok: !wrong.length, error: wrong.join('; ') || null, notes: { questions, loadedMs } })
+      report.checks.push({ name: `pack: ${pack.answer}`, ok: !wrong.length, error: wrong.join('; ') || null, notes: { questions, loadedMs, ...(pack.slow && { loadedFor: client.loadedFor() }) } })
     }
     client.focus()
     await sleep(1500)
@@ -762,6 +764,7 @@ run(async () => {
     }
     if (scene.own && pack) pack.changes = scene.own
     if (scene.menu && pack) pack.byMenu = true
+    if (scene.slow && pack) pack.slow = true
     if (scene.players) players = true
     if (scene.steps?.some(step => step.update)) updates = true
     belongs.push(...scene.errors ?? [])
