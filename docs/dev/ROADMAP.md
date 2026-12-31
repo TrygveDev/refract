@@ -30,7 +30,8 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
   - 49 already look right. Some, such as banners and heads, use extra block data.
   - 141 full blocks use [armor stands with one picture per side](LEGACY_TEXTURES.md#whole-blocks-on-18) up close. The stands can show full blocks and one lantern.
     Another 77 full blocks still wait, and 213 slabs, stairs and walls. A picture hides inside its item, so nothing one can see through can carry one: no leaves, glass, trapdoors or flat pictures.
-    21 solid items still can: fences, gates, the two walls, two buttons, anvils, the dragon egg and the old wooden slab. Slabs and stairs need half pictures, which nobody has tried.
+    Only two solid items are left that can cover a whole side: the dragon egg and the old wooden slab. That game draws an item in a pack at most four times as large, so a fence, a wall or a button only covers a quarter of one. Anvils and gates have no even side.
+    A slab or a stair is made of quarters, so those pictures would do for them. Nobody has tried.
   - A falling block could show any state without an item, but no state is free. Hiding it below or behind a block would also intercept clicks.
     When you aim, 1.8.9 expands each entity's box by 0.1 (`Entity.getCollisionBorderSize`, *read in the 1.8.9 jar*).
     That leaves 0.09 sticking out on the sides and 0.08 on top.
