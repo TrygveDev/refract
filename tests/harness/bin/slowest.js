@@ -8,7 +8,7 @@ import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { largeClient } from '../lib/large-client.js'
 import { PACK, PACK_URL, both } from '../lib/item-sweep.js'
-import { encodeVarInt as varint, splitFrames } from '../lib/framing.js'
+import { encodeVarInt as varint, readVarInt, splitFrames } from '../lib/framing.js'
 import { everyRecipe, largeServer, tuffToCut } from '../lib/large-server.js'
 import { ownTemp } from '../lib/own-temp.js'
 import { packetTable, serializePacket } from '../lib/protocol.js'
@@ -20,7 +20,12 @@ const USAGE = 'usage: slowest.js [path/to/xlate] [--ms] [--all] [clients ...]\n 
 const args = process.argv.slice(2)
 const flag = name => args.includes(name) && !!args.splice(args.indexOf(name), 1)
 const [ms, all] = [flag('--ms'), flag('--all')]
-// What `real-client.yml` gives every program of its `bots`. This one starts no server and prints what it has to say.
+// Keep a copy of the measurements with the other reports of real-client.yml.
+const log = args.includes('--log-dir') && path.join(args[args.indexOf('--log-dir') + 1], 'slowest.txt')
+function report (line) {
+  console.log(line)
+  if (log) fs.appendFileSync(log, line + '\n')
+}
 for (const name of ['--slot', '--log-dir', '--out']) if (args.includes(name)) args.splice(args.indexOf(name), 2)
 const xlate = /^[^\d]|[\\/]/.test(args[0] ?? '') ? args.shift() : process.env.REFRACT_XLATE
 const clients = args
@@ -46,16 +51,18 @@ const chunkLimit = protocol => protocol < 735 ? 160 : 65
 // go. In thousands of turns for each tick. It was 150 before the displays went past the steps (`engine/alike.calx`).
 const SPRINT = 20
 
-const { join, cases, stay, view, crowd, place } = largeServer()
+const { join, cases, stay, view, crowd, joinAt } = largeServer()
 const walk = [...join, ...stay(160)]
 const input = Buffer.concat([...join, ...cases.flatMap(c => c.frames)])
 ownTemp()
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-slowest-'))
 
-function run (protocol, bound, sent, more) {
+function run (protocol, bound, sent, more, check) {
   const file = path.join(dir, `${protocol}`)
   return new Promise((resolve, reject) => {
-    const child = spawn(xlate, ['--server', '779', '--client', String(protocol), '--state', 'join', '--bound', bound, '--times', file, ...more], { stdio: ['pipe', 'ignore', 'pipe'] })
+    const child = spawn(xlate, ['--server', '779', '--client', String(protocol), '--state', 'join', '--bound', bound, '--times', file, ...more], { stdio: ['pipe', check ? 'pipe' : 'ignore', 'pipe'] })
+    const out = []
+    child.stdout?.on('data', d => out.push(d))
     let problems = ''
     child.stderr.on('data', d => { problems += d })
     child.on('error', reject)
@@ -63,7 +70,10 @@ function run (protocol, bound, sent, more) {
     child.on('close', () => {
       const failed = problems.split('\n').find(l => /"kind":"(handler_failed|bad_input|chain|usage|runaway)"/.test(l))
       if (failed) return reject(new Error(`${protocol}: ${failed.slice(0, 400)}`))
-      resolve(fs.readFileSync(file, 'utf8').trim().split('\n').map(l => l.split(' ').map(Number)))
+      try {
+        if (check) check(splitFrames(Buffer.concat(out)))
+        resolve(fs.readFileSync(file, 'utf8').trim().split('\n').map(l => l.split(' ').map(Number)))
+      } catch (e) { reject(e) }
     })
     child.stdin.end(sent)
   })
@@ -73,8 +83,8 @@ function run (protocol, bound, sent, more) {
 const ON = ['--settings', 'newer_textures_1_8 = true']
 
 // What each packet of `sent` took.
-async function spentOn (protocol, bound, sent, more = []) {
-  const runs = [await run(protocol, bound, sent, more)]
+async function spentOn (protocol, bound, sent, more = [], check) {
+  const runs = [await run(protocol, bound, sent, more, check)]
   if (ms) runs.push(await run(protocol, bound, sent, more), await run(protocol, bound, sent, more))
   const spent = runs[0].map(([, turns], i) => ms ? Math.min(...runs.map(r => r[i][0])) / 1000 : turns / 1000)
   if (!ms && !spent.some(t => t)) throw new Error('xlate counts no loop turns: build it with calx build --release --fuel')
@@ -140,12 +150,25 @@ async function goDown (protocol) {
   const at = y => [1, serializePacket(own, 'play', 'toServer', 'position', { x: 8, y, z: 8, onGround: true, flags: { onGround: true } })]
   const sent = frames => splitFrames(Buffer.concat(frames)).map(f => [0, f.payload])
   // 1.8 names no teleport: it answers a `transaction` behind each, and they count down from -1 (`engine/steps/s047_107/teleports.calx`).
-  const arrived = protocol >= 107 ? [['teleport_confirm', { teleportId: 2 }]] : [1, 2, 3, 4].map(n => ['transaction', { windowId: 0, action: -n, accepted: true }])
-  const packets = [...sent([...join, place(8, 60, 8), ...view(), ...crowd]), ...arrived.map(p => [1, serializePacket(own, 'play', 'toServer', ...p)]), at(60)]
+  const arrived = protocol >= 107 ? ['teleport_confirm', { teleportId: 1 }] : ['transaction', { windowId: 0, action: -1, accepted: true }]
+  // Start on the surface. A teleport there after the captured join would wait for answers to the temporary place and two transactions.
+  const packets = [...sent([...joinAt(8, 60, 8), ...view(), ...crowd]), [1, serializePacket(own, 'play', 'toServer', ...arrived)], at(60)]
   const [begin, down] = [packets.length, sent(view())]
   // Under y 16 it waits for nothing.
   packets.push(at(15.5), at(15), ...down)
-  const spent = await spentOn(protocol, 'both', Buffer.concat(packets.map(([way, p]) => both(way, p))), ['--settings', 'whole_height = true'])
+  const shifted = frames => {
+    const ids = packetTable(own, 'play', 'toClient').byName
+    const seen = new Set()
+    for (const { payload } of frames) {
+      const nr = readVarInt(payload, 1)
+      if (payload[0] === 0 && nr.value >= begin) seen.add(readVarInt(payload, 1 + nr.size).value)
+    }
+    // 1.8 is sent an empty chunk to take one away.
+    for (const name of ['position', 'map_chunk', ...protocol >= 107 ? ['unload_chunk'] : []]) {
+      if (!seen.has(ids.get(name))) throw new Error(`${protocol}: the window did not move, no ${name} after going down the shaft`)
+    }
+  }
+  const spent = await spentOn(protocol, 'both', Buffer.concat(packets.map(([way, p]) => both(way, p))), ['--settings', 'whole_height = true', '--clock', '4'], shifted)
   return [{ name: 'the window onto the world moves', often: false, spent: Math.max(...spent.slice(begin)) }]
 }
 
@@ -230,8 +253,8 @@ const show = n => ms ? `${n.toFixed(1)} ms` : `${Math.round(n)}k turns`
 let over = 0
 for (const protocol of queue) {
   const rows = results.get(protocol).sort((a, b) => b.spent - a.spent)
-  console.log(`${gameVersionOf(protocol)} (${protocol}): ${show(rows[0].spent)}, ${rows[0].name}${heaps.has(protocol) ? `; a heap of ${heaps.get(protocol).taken} MiB after 160 chunks of at most ${show(heaps.get(protocol).chunk)}` : ''}${visits.has(protocol) ? `; ${ms ? `${visits.get(protocol).toFixed(3)} ms` : show(visits.get(protocol))} a tick in a town of newer blocks` : ''}`)
-  if (all) for (const r of rows.slice(1)) console.log(`    ${show(r.spent)}, ${r.name}`)
+  report(`${gameVersionOf(protocol)} (${protocol}): ${show(rows[0].spent)}, ${rows[0].name}${heaps.has(protocol) ? `; a heap of ${heaps.get(protocol).taken} MiB after 160 chunks of at most ${show(heaps.get(protocol).chunk)}` : ''}${visits.has(protocol) ? `; ${ms ? `${visits.get(protocol).toFixed(3)} ms` : show(visits.get(protocol))} a tick in a town of newer blocks` : ''}`)
+  if (all) for (const r of rows.slice(1)) report(`    ${show(r.spent)}, ${r.name}`)
   for (const r of rows) {
     const limit = (r.login ? LOGIN : r.dressed ? DRESSED : r.often ? OFTEN : LIMIT)[ms ? 'ms' : 'turns']
     if (r.spent <= limit) continue
