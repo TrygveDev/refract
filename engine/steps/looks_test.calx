@@ -2842,7 +2842,8 @@ fn a_stone_with_a_silverfish_is_sent_as_the_plain_stone_where_one_click_breaks_i
         var rig = Rig.new(client, "newer_textures = false\nnewer_textures_1_8 = false\nnewer_textures_1_8_message = false")
         rig.login()
         let instead = client >= 393 and client < 755
-        assert(sent_as(client).len() == (if instead { 9usize } else { 0usize }) + (if client >= 107 and client < 735 { 54usize } else { 0usize }) + (if client >= 477 and client < 755 { 80usize } else { 0usize }))
+        assert(sent_as(client).len() == (if instead { 10usize } else { 0usize }) + (if client >= 107 and client < 735 { 54usize } else { 0usize }) + (if client >= 477 and client < 755 { 80usize } else { 0usize }))
+        assert(rig.block(10536) == ["block_change"] and (try rig.shown()) == plain[if instead { 10532usize } else { 10536usize }], "bare vine on {client}")
         for (stone, same) in stones {
             assert(rig.block(stone) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(if instead { same } else { stone })], "{client}: {stone}")
         }

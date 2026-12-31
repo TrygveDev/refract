@@ -160,6 +160,7 @@
   {"up_to": "1.13.2", "what": "you can climb weeping and twisting vines only against a wall. With the pack, the same applies to cave vines", "how": "measured"},
   {"up_to": "1.13.2", "what": "soul torches and soul lanterns give off as much light as regular ones", "how": "read in code"},
   {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, the picture of a light block you see while holding one stays upright, so from right above you only see its edge", "how": "measured"},
+  {"up_to": "1.16.5", "from": "1.13", "what": "a vine that a plugin puts down without sides has only the south side. Aim there to cut it", "how": "its own game"},
   {"up_to": "1.12.2", "from": "1.9", "what": "with the pack a vine that a plugin puts down without sides loses its top at a distance", "how": "its own game"},
   {"up_to": "1.12.2", "from": "1.9", "readme": "Beyond 32 blocks, some newer blocks look like similar older ones."},
   {"up_to": "1.12.2", "what": "without the pack, bubble columns lift you and show their bubbles, but make no sound", "how": "read in code"},
