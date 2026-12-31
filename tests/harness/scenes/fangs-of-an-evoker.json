@@ -1,0 +1,27 @@
+{
+  "commands": [
+    "difficulty easy",
+    "time set noon",
+    "gamerule advance_time false",
+    "gamerule spawn_mobs false",
+    "kill @e[type=!player]",
+    "gamemode creative {player}",
+    "effect give {player} resistance infinite 4 true",
+    "fill -10 -61 -3 10 -61 13 smooth_stone",
+    "fill -10 -60 12 10 -50 12 white_concrete"
+  ],
+  "steps": [
+    {"stand": [0.45, 0, 0.55], "look": [0.5, 0.4, 3.5]},
+    {"wait": 1500},
+    {"film": "fangs that bite", "part": [900, 500], "commands": ["summon evoker_fangs 0.5 -60 3.5 {Warmup:0,Rotation:[0f,0f]}", "summon evoker_fangs -1.2 -60 3.5 {Warmup:0,Rotation:[90f,0f]}", "summon evoker_fangs 2.2 -60 3.5 {Warmup:0,Rotation:[45f,0f]}", 1600]},
+    {"wait": 1000},
+    {"stand": [0.45, 0, 0.55], "look": [0.5, 0.2, 2.7]},
+    {"wait": 500},
+    {"film": "one from near and above", "part": [700, 600], "commands": ["summon evoker_fangs 0.5 -60 2.7 {Warmup:0,Rotation:[180f,0f]}", 1600]},
+    {"wait": 1000},
+    {"stand": [0.45, 0, 0.55], "look": [0.5, 1, 9]},
+    {"wait": 500},
+    {"film": "an evoker's row", "part": [900, 500], "commands": ["summon evoker 0.5 -60 9 {Tags:[caster]}", "summon villager 0.5 -60 4 {NoAI:1b}", 9000]},
+    {"command": "kill @e[type=!player]"}
+  ]
+}
