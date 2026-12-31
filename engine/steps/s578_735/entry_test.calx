@@ -114,7 +114,15 @@ fn dimension_type(name: str, sky: i8, ceiling: i8) -> Tag {
 }
 
 fn codec() -> Tag {
-    return compound([(s("dimension"), Tag.List([dimension_type("minecraft:overworld", 1, 0), dimension_type("minecraft:the_nether", 0, 1), dimension_type("pack:caves", 0, 1), dimension_type("pack:void", 0, 0)]))])
+    return compound([(s("dimension"), Tag.List([dimension_type("minecraft:overworld", 1, 0), dimension_type("minecraft:the_nether", 0, 1), dimension_type("pack:caves", 0, 1), dimension_type("pack:void", 0, 0), still("pack:noon", 1, 6000), still("pack:zero", 1, 0), still("pack:cellar", 0, 18000)]))])
+}
+
+// One whose time stands still.
+fn still(name: str, sky: i8, time: i64) -> Tag {
+    let Tag.Compound(m) = dimension_type(name, sky, 0) else panic("not a compound")
+    var fields = m
+    fields.insert(s("fixed_time"), Tag.Long(time))
+    return Tag.Compound(fields)
 }
 
 fn login_735(kind: str, world: str, flat: bool) -> Writer {
@@ -158,6 +166,31 @@ fn login_gives_the_dimension_as_a_number() {
     assert(down(mut c, "login", login_735("pack:caves", "pack:mines", true)) == [cb("login", login_578(-1, "flat"))])
     var v = translator()
     assert(down(mut v, "login", login_735("pack:void", "pack:void", false)) == [cb("login", login_578(1, "default"))])
+}
+
+fn clock(age: i64, day: i64) -> Writer {
+    var w = Writer.new()
+    w.i64(age)
+    w.i64(day)
+    return w
+}
+
+@test
+fn a_worlds_own_time_stands_still() {
+    var t = translator()
+    _ = down(mut t, "login", login_735("minecraft:overworld", "minecraft:overworld", false))
+    assert(down(mut t, "update_time", clock(70000, 18000)) == [cb("update_time", clock(70000, 18000))])
+    // Midnight on the server, and noon in the world the player goes to.
+    _ = down(mut t, "respawn", respawn_735("pack:noon", "pack:hall"))
+    assert(down(mut t, "update_time", clock(70020, 18020)) == [cb("update_time", clock(70020, -6000))])
+    // No time is 0, which would go on.
+    _ = down(mut t, "respawn", respawn_735("pack:zero", "pack:dawn"))
+    assert(down(mut t, "update_time", clock(70040, 18040)) == [cb("update_time", clock(70040, -24000))])
+    // Nobody sees the time of day in what is shown as the Nether or the End.
+    _ = down(mut t, "respawn", respawn_735("pack:cellar", "pack:cellar"))
+    assert(down(mut t, "update_time", clock(70060, 18060)) == [cb("update_time", clock(70060, 18060))])
+    _ = down(mut t, "respawn", respawn_735("minecraft:overworld", "minecraft:overworld"))
+    assert(down(mut t, "update_time", clock(70080, 18080)) == [cb("update_time", clock(70080, 18080))])
 }
 
 fn respawn_735(kind: str, world: str) -> Writer {
