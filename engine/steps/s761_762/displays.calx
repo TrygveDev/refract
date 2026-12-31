@@ -89,6 +89,8 @@ const FARTHEST: f64 = 64.0
 /// How far off a display of `view_range` 1 is seen (`Display.shouldRenderAtSqrDistance`, 26.4.1 jar), and how far the player goes, squared, until it is asked again which are too far away.
 const SEEN_FROM: f64 = 64.0
 const A_STEP: f64 = 1.0
+/// The first client whose things stop where they are when they are only turned (1.15, `ClientPacketListener.handleMoveEntity`).
+const STOPS: i32 = 573
 /// How far off a stand may be, squared, that begins to wear or to say something.
 const NEAR: f64 = 0.01
 
@@ -142,8 +144,11 @@ fn dresses(ctx: mut Ctx<Store>) ! Error {
     }
 }
 
-/// `set_passengers`: whether the player rides `vehicle`, which may go by itself.
+/// `set_passengers`: whether the player rides `vehicle`, which may go by itself, and whether it is a boat they steer.
 pub fn sits(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) ! Error {
+    if riders.contains(ctx.store.displays.player) or ctx.store.displays.seat == some(vehicle) {
+        ctx.store.displays.steers = ctx.store.displays.is_boat(vehicle) and not riders.is_empty() and riders[0] == ctx.store.displays.player
+    }
     if riders.contains(ctx.store.displays.player) { ctx.store.displays.seat = some(vehicle) } else if ctx.store.displays.seat == some(vehicle) { ctx.store.displays.seat = none } else { return }
     try sees_from(mut ctx, none)
 }
@@ -331,8 +336,11 @@ fn away(a: Vec3, b: Vec3) -> f64 {
 
 /// Goes on with the displays that are on their way. `last` is whether the host has come back for the last time.
 pub fn go_on(ctx: mut Ctx<Store>, last: bool) ! Error {
-    if ctx.store.displays.moving.is_empty() { return }
+    if ctx.store.displays.moving.is_empty() and ctx.store.displays.rolling.is_empty() { return }
     let now = ctx.now()
+    var on = List<i32>()
+    for mount in ctx.store.displays.rolling.copy() { if keeps_up(mut ctx, mount) { on.push(mount) } }
+    ctx.store.displays.rolling = on
     let anew = ranks(mut ctx, now)
     var still = List<i32>()
     for id in ctx.store.displays.moving.copy() {
@@ -368,7 +376,7 @@ pub fn go_on(ctx: mut Ctx<Store>, last: bool) ! Error {
         try settle(mut ctx, id, shown, carries)
     }
     ctx.store.displays.moving = still
-    if ctx.store.displays.calls.asks(not ctx.store.displays.moving.is_empty(), now, last) { ctx.come_back() }
+    if ctx.store.displays.calls.asks(not (ctx.store.displays.moving.is_empty() and ctx.store.displays.rolling.is_empty()), now, last) { ctx.come_back() }
 }
 
 // It is there.
@@ -521,6 +529,7 @@ pub fn board(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool ! Err
     var under: Vec3? = none
     if let it = ctx.store.displays.known.find(vehicle) { under = some(it.top()) }
     let known = ctx.store.displays.has(vehicle)
+    let boat = ctx.store.displays.is_boat(vehicle)
     let mount = ctx.store.displays.mount(vehicle)
     for rider in before {
         if on.contains(rider) { continue }
@@ -533,8 +542,12 @@ pub fn board(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool ! Err
     }
     for rider in on {
         var up = ctx.store.displays.known.remove(rider) else continue
+        // A boat has several riders behind each other.
+        let nth = if riders.len() < 2usize { -1 } else { i32.wrap(riders.position(|it| it == rider) ?? 0usize) }
+        let other = up.nth != nth and boat
+        up.nth = nth
         if before.contains(rider) and up.crowded == crowded {
-            ctx.store.displays.known.insert(rider, up)
+            if other { try settle(mut ctx, rider, up, true) } else { ctx.store.displays.known.insert(rider, up) }
             continue
         }
         up.crowded = crowded
@@ -553,9 +566,17 @@ pub fn board(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool ! Err
     return true
 }
 
-/// `rel_entity_move` or `entity_move_look` of entity `mount`, read up to the move. What goes along with it goes as far, in the same tick.
-pub fn leads(ctx: mut Ctx<Store>, mount: i32) ! Error {
+/// `rel_entity_move` or `entity_move_look` of entity `mount`, read up to the move. What goes along with it goes as far, in the same tick, or as far as something slow is in each of the next ones (`turns` is whether it is turned too).
+pub fn leads(ctx: mut Ctx<Store>, mount: i32, turns: bool) ! Error {
     let by = (try ctx.r.i16(), try ctx.r.i16(), try ctx.r.i16())
+    if is_slow(ctx, mount) {
+        if let it = ctx.store.displays.mounts.find(mount) {
+            let to = add(it.at, (f64(by.0) / 4096.0, f64(by.1) / 4096.0, f64(by.2) / 4096.0))
+            let yaw = if turns { some(try ctx.r.angle()) } else { none }
+            rolls(mut ctx, mount, some(to), yaw)
+        }
+        return
+    }
     ctx.store.displays.goes(mount, by.0, by.1, by.2)
     let far = (f64(by.0) / 4096.0, f64(by.1) / 4096.0, f64(by.2) / 4096.0)
     let all = if let on = ctx.store.displays.along.find(mount) { on.copy() } else { return }
@@ -579,8 +600,53 @@ pub fn leads(ctx: mut Ctx<Store>, mount: i32) ! Error {
 /// `entity_teleport` of entity `mount`, read up to the place.
 pub fn is_put(ctx: mut Ctx<Store>, mount: i32) ! Error {
     let at = try place(mut ctx.r)
-    ctx.store.displays.puts(mount, at)
+    let yaw = try ctx.r.angle()
+    if is_slow(ctx, mount) {
+        rolls(mut ctx, mount, some(at), some(yaw))
+        return
+    }
+    ctx.store.displays.puts(mount, at, yaw)
     try turned_over(mut ctx, mount)
+}
+
+/// `entity_look` of entity `mount`, read up to the angles.
+pub fn is_turned(ctx: mut Ctx<Store>, mount: i32) ! Error {
+    if not is_slow(ctx, mount) { return }
+    let yaw = try ctx.r.angle()
+    rolls(mut ctx, mount, none, some(yaw))
+}
+
+// Whether something goes along with `mount`, and that is a cart or a boat.
+fn is_slow(ctx: Ctx<Store>, mount: i32) -> bool { return if let it = ctx.store.displays.mounts.find(mount) { it.leads and it.placed and it.takes() > 0 } else { false } }
+
+// Such a one is on its way to `to` from now on, or turns to `yaw`. The host comes back until it is there.
+fn rolls(ctx: mut Ctx<Store>, mount: i32, to: Vec3?, yaw: u8?) {
+    let stops = ctx.words.client >= STOPS
+    let now = ctx.now()
+    if let it = mut ctx.store.displays.mounts.find(mount) { it.sets_out(to, yaw, now, stops) }
+    if not keeps_up(mut ctx, mount) { return }
+    if not ctx.store.displays.rolling.contains(mount) { ctx.store.displays.rolling.push(mount) }
+    if ctx.store.displays.calls.asks(true, now, false) { ctx.come_back() }
+}
+
+// Has all that goes along with `mount` be where that is at the end of this tick. Whether it has further to go.
+fn keeps_up(ctx: mut Ctx<Store>, mount: i32) -> bool {
+    let now = ctx.now()
+    var there = true
+    if let it = mut ctx.store.displays.mounts.find(mount) { there = it.passes(now) }
+    let all = if let on = ctx.store.displays.along.find(mount) { on.copy() } else { return false }
+    var further = not there
+    var told = List<(i32, Vec3, Vec3, u8?)>()
+    for id in all {
+        var to: Vec3? = none
+        if let it = ctx.store.displays.known.find(id) { to = ctx.store.displays.over(it, 0usize) }
+        let at = to else continue
+        let it = mut ctx.store.displays.known.find(id) else continue
+        told.extend(it.goes_along(at, now, there))
+        further = further or it.trail != none
+    }
+    for (id, from, at, faces) in told { goes_on(mut ctx, id, from, at, faces) }
+    return further
 }
 
 /// `riders` ride something now, so nobody says where they are until they get off. What goes along with them has to ride them again.

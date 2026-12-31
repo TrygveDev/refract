@@ -2,14 +2,24 @@
 ///
 /// An older client puts a rider in the middle of its mount and at a height of its own. So what is to be beside, behind or low on somebody can't ride them. It goes along instead: it is told the same moves in the same
 /// tick (`hats`, `captions`). A mob, a player and an armor stand all take three ticks to a new place (`LivingEntity.lerpTo`, 1.8.9 to 1.19.3), so they stay together.
+///
+/// A minecart takes five ticks and a boat ten, evenly, and the player's game moves them in no other way unless the player steers the boat (`AbstractMinecart.lerpTo` and `Boat.lerpTo`, 1.9.4 to 1.19.3 jars). So the engine reckons where
+/// they are on the player's screen (`Way`), and a stand beside them is told to go three times as far as they do in the next tick, as it goes a third of that then (`Trail`). It goes on as fast for the two ticks behind it, so it is only told
+/// again when they get faster or slower.
 module steps.s761_762.mounts
 
+import std.math
 import steps.s761_762.slides.{Vec3}
+import wire.{angle_to_degrees}
 
 /// Those of 1.19.4's entity types (registry reports) that are told apart here.
 pub const PLAYER: u8 = 122
 const ARMOR_STAND: u8 = 2
+const BOAT: u8 = 9
 const CAMEL: u8 = 10
+const CHEST_BOAT: u8 = 13
+/// The minecarts: with a chest, a command block, a furnace, a hopper, nothing, a spawner and TNT.
+const CARTS: [u8; 7] = [14, 17, 40, 48, 64, 93, 102]
 const MAGMA_CUBE: u8 = 62
 const SLIME: u8 = 88
 
@@ -22,7 +32,7 @@ pub const SNEAKS: i32 = 5
 pub const SITS: i32 = 10
 
 /// How high above its place 26.4.1 has the riders of each of 1.19.4's entity types, from 0 on (`EntityType.Builder.passengerAttachments`, else the height of the type). None are for what goes by itself for the client or takes
-/// another time to a new place: boats, minecarts, items, arrows and all that is thrown, falling blocks and TNT.
+/// a time to a new place that isn't known here: items, arrows and all that is thrown, falling blocks and TNT.
 const NONE: f64 = -1.0
 const HEIGHTS: [f64; 124] = [
     0.6, 0.5, 1.975, NONE, 0.42, 0.9, 0.5, 1.8, 0.0, NONE, 2.0, 0.5125, 0.5, NONE, NONE, 0.7, 0.3, NONE, 1.3687, 1.7, 0.6, 1.1125, NONE, 2.0125, NONE, 2.3506, 2.0, 3.0, NONE, 2.8062, 0.2375,
@@ -52,8 +62,34 @@ const STAND_FLAGS: u8 = 15
 const IS_SMALL: i32 = 0x01
 const IS_MARKER: i32 = 0x10
 
+/// How high a cart and a boat have their riders, and a raft, which is a boat of bamboo (`AbstractBoat.rideHeight`).
+const ON_WHEELS: f64 = 0.1875
+const ON_A_RAFT: f64 = 0.5
+const BOAT_WOOD: u8 = 11
+const BAMBOO: i32 = 8
+/// How far ahead of the middle a boat has the first of several riders, any other one, and one alone behind whom there is a chest (`AbstractBoat.getPassengerAttachmentPoint`, 26.4.1 jar, and the same in the older ones).
+const FIRST: f64 = 0.2
+const BEHIND: f64 = -0.6
+const BY_THE_CHEST: f64 = 0.15
+/// In how many ticks a cart and a boat go to a new place, and a stand.
+const CART_TAKES: i64 = 5
+const BOAT_TAKES: i64 = 10
+const STAND_TAKES: i64 = 3
+/// How far from its place a stand may be while its mount is on the way.
+const NEAR: f64 = 0.01
+
 /// How far one step of a move goes (`VecDeltaCodec`).
 const STEP: f64 = 4096.0
+
+/// How something that is slower than a stand goes to its next place on the player's screen, and turns there: evenly from where it was at the end of tick `starts`.
+pub struct Way {
+    from: Vec3
+    to: Vec3
+    looks: f64
+    turns: f64
+    starts: i64
+    takes: i64
+}
 
 /// One that may carry displays.
 pub struct Mount {
@@ -67,12 +103,76 @@ pub struct Mount {
     /// How large a slime is, 1 for a small armor stand and 2 for one that is a marker. And whether it is a young one.
     pub size: i32 = 0
     pub young: bool = false
+    /// Where a cart or a boat is on the player's screen, how it is turned there, in degrees, and how it goes on.
+    pub seen: Vec3 = (0.0, 0.0, 0.0)
+    pub looks: f64 = 0.0
+    way: Way? = none
 }
+
+/// One of type `kind` that has just come.
+pub fn newcomer(kind: u8, at: Vec3, yaw: u8 = 0) -> Mount { return Mount { kind: kind, at: at, seen: at, looks: degrees(yaw) } }
+
+fn degrees(yaw: u8) -> f64 { return f64(angle_to_degrees(yaw)) }
 
 impl Mount {
     /// It goes `x`, `y` and `z` steps on.
     pub fn goes(mut self, x: i16, y: i16, z: i16) {
         self.at = (self.at.0 + f64(x) / STEP, self.at.1 + f64(y) / STEP, self.at.2 + f64(z) / STEP)
+        self.seen = self.at
+        self.way = none
+    }
+
+    /// It is turned to `yaw`.
+    pub fn turns(mut self, yaw: u8) {
+        self.seen = self.at
+        self.looks = degrees(yaw)
+        self.way = none
+    }
+
+    pub fn is_put(mut self, at: Vec3, yaw: u8) {
+        self.at = at
+        self.placed = true
+        self.turns(yaw)
+    }
+
+    /// In how many ticks it goes to a new place on the player's screen, if that is a cart or a boat, which take longer than a stand. Else 0.
+    pub fn takes(self) -> i64 { return if self.is_boat() { BOAT_TAKES } else if CARTS.contains(self.kind) { CART_TAKES } else { 0 } }
+
+    pub fn is_boat(self) -> bool { return self.kind == BOAT or self.kind == CHEST_BOAT }
+
+    // Where it is at the end of tick `now`, and how it is turned.
+    fn is_at(self, now: i64) -> (Vec3, f64) {
+        let way = self.way else return (self.seen, self.looks)
+        let part = f64.nearest((now - way.starts).max(0).min(way.takes)) / f64.nearest(way.takes)
+        let (a, b) = (way.from, way.to)
+        return ((a.0 + (b.0 - a.0) * part, a.1 + (b.1 - a.1) * part, a.2 + (b.2 - a.2) * part), way.looks + way.turns * part)
+    }
+
+    /// The server says at tick `now` that such a one is at `to` or is turned to `yaw`. Its game takes it there from where it is by then. From 1.15 on one that is only turned comes to a stop where it is (`stops`).
+    pub fn sets_out(mut self, to: Vec3?, yaw: u8?, now: i64, stops: bool) {
+        let (from, looks) = self.is_at(now - 1)
+        self.at = to ?? self.at
+        let goal = if to == none and stops { from } else { self.at }
+        let turned = if let one = yaw { degrees(one) } else if let way = self.way { way.looks + way.turns } else { self.looks }
+        let by = turned - looks
+        self.way = some(Way { from: from, to: goal, looks: looks, turns: by - ((by + 180.0) / 360.0).floor() * 360.0, starts: now - 1, takes: self.takes() })
+    }
+
+    /// It is as far on its way as it is in tick `now`. Whether it is there.
+    pub fn passes(mut self, now: i64) -> bool {
+        let (at, looks) = self.is_at(now)
+        self.seen = at
+        self.looks = looks
+        // The server may still say another place in this tick, and then it goes there from where it was before the last bit.
+        return if let way = self.way { now >= way.starts + way.takes } else { true }
+    }
+
+    /// How far from its middle a boat has its rider number `nth`, or one that is alone there (-1).
+    pub fn seat(self, nth: i32) -> Vec3 {
+        if not self.is_boat() { return (0.0, 0.0, 0.0) }
+        let ahead = if nth > 0 { BEHIND } else if nth == 0 { FIRST } else if self.kind == CHEST_BOAT { BY_THE_CHEST } else { 0.0 }
+        let yaw = self.looks * math.PI / 180.0
+        return (0.0 - math.sin(yaw) * ahead, 0.0, math.cos(yaw) * ahead)
     }
 
     /// The entry of its metadata that says how large it is, or 0 if none does.
@@ -80,6 +180,7 @@ impl Mount {
         if self.kind == ARMOR_STAND { return STAND_FLAGS }
         if self.kind == SLIME or self.kind == MAGMA_CUBE { return SIZE }
         if self.kind == PIGLIN { return PIGLIN_IS_YOUNG }
+        if self.is_boat() { return BOAT_WOOD }
         return if GROWS.contains(self.kind) { IS_YOUNG } else { 0u8 }
     }
 
@@ -88,13 +189,17 @@ impl Mount {
         let (size, young) = (self.size, self.young)
         match self.sized_by() {
             STAND_FLAGS => self.size = if value & IS_MARKER != 0 { 2 } else { value & IS_SMALL },
-            _ => if self.kind == SLIME or self.kind == MAGMA_CUBE { self.size = value } else { self.young = value != 0 },
+            _ => if self.kind == SLIME or self.kind == MAGMA_CUBE or self.is_boat() { self.size = value } else { self.young = value != 0 },
         }
         return self.size != size or self.young != young
     }
 
     /// Where its riders are in the newest game while it stands as `pose` says, or none if they can't be kept with it.
     pub fn top(self, pose: i32) -> Vec3? {
+        if self.takes() > 0 {
+            if not self.placed { return none }
+            return some((self.seen.0, self.seen.1 + (if self.is_boat() and self.size == BAMBOO { ON_A_RAFT } else { ON_WHEELS }), self.seen.2))
+        }
         let whole = high(self.kind)
         if not self.placed or whole == NONE { return none }
         let up = if pose == SLEEPS {
@@ -111,6 +216,59 @@ impl Mount {
         }
         return some((self.at.0, self.at.1 + up, self.at.2))
     }
+}
+
+/// Where a stand is that goes along with something slower than itself: at `at` at the end of tick `tick`, and in `left` ticks where it was told to go. It was to be at `goal` when it was last asked for.
+pub struct Trail {
+    at: Vec3
+    told: Vec3
+    pub goal: Vec3
+    left: i64 = 0
+    tick: i64
+}
+
+/// Of one that is at rest at `at`.
+pub fn trail(at: Vec3, now: i64) -> Trail { return Trail { at: at, told: at, goal: at, tick: now - 1 } }
+
+fn far(a: Vec3, b: Vec3) -> f64 { return (a.0 - b.0).abs().max((a.1 - b.1).abs()).max((a.2 - b.2).abs()) }
+
+impl Trail {
+    // Where it is a tick on.
+    fn next(self) -> Vec3 {
+        if self.left == 0 { return self.at }
+        let part = 1.0 / f64.nearest(self.left)
+        return (self.at.0 + (self.told.0 - self.at.0) * part, self.at.1 + (self.told.1 - self.at.1) * part, self.at.2 + (self.told.2 - self.at.2) * part)
+    }
+
+    /// How far ahead of its goal it was told to go.
+    pub fn ahead(self) -> Vec3 { return (self.told.0 - self.goal.0, self.told.1 - self.goal.1, self.told.2 - self.goal.2) }
+
+    /// It is to be at `to` at the end of tick `now`. Whether it has to be told so, as it isn't there anyway, or as all are told (`anew`). `ends` is whether it is to stay there.
+    pub fn leads(mut self, to: Vec3, now: i64, ends: bool, anew: bool = false) -> bool {
+        // What was told in this tick already is told once more. The game hasn't begun with that.
+        while self.tick < now - 1 and self.left > 0 {
+            self.at = self.next()
+            self.left -= 1
+            self.tick += 1
+        }
+        self.tick = now - 1
+        self.goal = to
+        if ends and far(self.at, to) < NEAR {
+            // It is there, and not to go on.
+            if self.told == to and not anew { return false }
+            self.told = to
+        } else if anew or far(self.next(), to) >= NEAR {
+            let by = f64.nearest(STAND_TAKES)
+            self.told = (self.at.0 + (to.0 - self.at.0) * by, self.at.1 + (to.1 - self.at.1) * by, self.at.2 + (to.2 - self.at.2) * by)
+        } else {
+            return false
+        }
+        self.left = STAND_TAKES
+        return true
+    }
+
+    /// Whether it stays where it was to be.
+    pub fn rests(self) -> bool { return self.told == self.goal }
 }
 
 fn high(kind: u8) -> f64 { return if usize(kind) < HEIGHTS.len() { HEIGHTS[usize(kind)] } else { NONE } }
@@ -131,8 +289,8 @@ fn a_rider_is_as_high_as_the_newest_game_has_it() {
         let top = mount.top(pose) ?? panic("{mount.kind}")
         assert((top.1 - 64.0 - up).abs() < 0.0001 and top.0 == 1.0 and top.2 == 2.0, "{mount.kind} {pose}: {top.1}")
     }
-    // A boat goes by itself, and nobody says where a player is who sits in one.
-    assert(Mount { kind: 9, at: at }.top(0) == none and Mount { kind: PLAYER, at: at, placed: false }.top(0) == none)
+    // An arrow goes by itself, and nobody says where a player is who sits in a boat.
+    assert(Mount { kind: 3, at: at }.top(0) == none and Mount { kind: PLAYER, at: at, placed: false }.top(0) == none)
 }
 
 @test
@@ -153,4 +311,108 @@ fn a_mount_goes_as_far_as_it_is_told() {
     var cow = Mount { kind: 18, at: (0.5, 64.0, 0.5) }
     cow.goes(4096, -2048, 1)
     assert(cow.at == (1.5, 63.5, 0.5 + 1.0 / 4096.0))
+}
+
+@test
+fn a_boat_has_its_riders_where_the_newest_game_has_them() {
+    let at = (1.0, 64.0, 2.0)
+    // It looks to the west (a quarter), so what is ahead is there.
+    var boat = newcomer(BOAT, at, 64)
+    let near = |a: Vec3, b: Vec3| far(a, b) < 0.0001
+    assert(near(boat.seat(-1), (0.0, 0.0, 0.0)) and near(boat.seat(0), (-0.2, 0.0, 0.0)) and near(boat.seat(1), (0.6, 0.0, 0.0)) and boat.top(0)!.1 == 64.1875)
+    assert(boat.sized_by() == 11 and boat.is_sized(BAMBOO) and boat.top(0)!.1 == 64.5)
+    assert(near(newcomer(CHEST_BOAT, at).seat(-1), (0.0, 0.0, 0.15)) and near(newcomer(64, at).seat(1), (0.0, 0.0, 0.0)) and newcomer(64, at).top(0)!.1 == 64.1875)
+}
+
+/// A thing of an older game that goes to a new place in some ticks, a part of what is left in each.
+struct Goes {
+    at: Vec3
+    to: Vec3
+    left: i64 = 0
+}
+
+impl Goes {
+    fn told(mut self, to: Vec3, takes: i64) {
+        self.to = to
+        self.left = takes
+    }
+
+    fn ticks(mut self) {
+        if self.left == 0 { return }
+        let part = 1.0 / f64.nearest(self.left)
+        self.at = (self.at.0 + (self.to.0 - self.at.0) * part, self.at.1 + (self.to.1 - self.at.1) * part, self.at.2 + (self.to.2 - self.at.2) * part)
+        self.left -= 1
+    }
+}
+
+@test
+fn a_stand_stays_beside_a_cart_and_a_boat_that_go_and_stop() {
+    for (kind, every) in [(64u8, 3i64), (BOAT, 3i64), (64u8, 5i64), (64u8, 1i64), (BOAT, 10i64), (BOAT, 7i64)] {
+        let start = (0.5, 64.0, 0.5)
+        var its = newcomer(kind, start)
+        var cart = Goes { at: start, to: start }
+        var stand = Goes { at: start, to: start }
+        var led = trail(start, 0)
+        var (told, moves, most) = (0, 0, 0.0)
+        var place = start
+        for now in 1i64..90 {
+            // The server's word comes in every so many ticks: it goes round a curve, up a slope and stops. The host comes back before that, and for others once more behind it.
+            for word in [false, true] {
+                if word and now % every == 0 and now < 60 {
+                    let turn = f64.nearest(now) / 12.0
+                    place = (place.0 + math.cos(turn), place.1 + (if now > 30 { 0.7 } else { 0.0 }), place.2 + math.sin(turn))
+                    its.sets_out(some(place), none, now, false)
+                    cart.told(place, its.takes())
+                    moves += 1
+                }
+                let ends = its.passes(now)
+                if led.leads(its.seen, now, ends) {
+                    stand.told(led.told, STAND_TAKES)
+                    told += 1
+                }
+            }
+            cart.ticks()
+            stand.ticks()
+            most = most.max(far(cart.at, stand.at))
+            assert(far(cart.at, stand.at) < NEAR + 0.0001 and far(cart.at, its.seen) < 0.0001, "{kind} {every} {now}: {cart.at} {stand.at}")
+        }
+        assert(cart.at == place and stand.at == place, "{kind}: {stand.at}")
+        // The server speaks every third tick. Then there are fewer than two words for each of its own.
+        assert(told <= (if every == 3 { moves * 2 + 5 } else { 75 }) and led.rests(), "{kind} {every}: {told} for {moves}")
+    }
+}
+
+@test
+fn a_stand_finds_its_way_back_when_the_host_comes_late() {
+    var its = newcomer(64, (0.0, 0.0, 0.0))
+    var stand = Goes { at: its.at, to: its.at }
+    var cart = Goes { at: its.at, to: its.at }
+    var led = trail(its.at, 0)
+    for now in 1i64..40 {
+        if now % 3 == 0 and now < 30 {
+            let to = (f64.nearest(now) * 0.4, 0.0, 0.0)
+            its.sets_out(some(to), none, now, false)
+            cart.told(to, 5)
+        }
+        // It says nothing for five ticks.
+        if now < 12 or now > 16 { if led.leads(its.is_at(now).0, now, its.passes(now)) { stand.told(led.told, 3) } }
+        cart.ticks()
+        stand.ticks()
+        if now > 17 { assert(far(cart.at, stand.at) < NEAR + 0.0001, "{now}") }
+    }
+}
+
+@test
+fn one_that_is_only_turned_stops_from_1_15_on() {
+    for stops in [false, true] {
+        var boat = newcomer(BOAT, (0.0, 0.0, 0.0))
+        boat.sets_out(some((10.0, 0.0, 0.0)), some(250), 1, stops)
+        for now in 1i64..6 { _ = boat.passes(now) }
+        assert(boat.seen.0 == 5.0)
+        // Its way around is the shorter one.
+        assert((boat.looks - (degrees(250) - 360.0) / 2.0).abs() < 0.001, "{boat.looks}")
+        boat.sets_out(none, some(0), 6, stops)
+        for now in 6i64..30 { _ = boat.passes(now) }
+        assert(boat.seen.0 == (if stops { 5.0 } else { 10.0 }) and boat.at.0 == 10.0 and boat.looks.abs() < 0.001, "{boat.looks}")
+    }
 }
