@@ -23,8 +23,9 @@ import { SHOWS, beneath, emptied, lain, overSkulls, owners, undrawn, under as ly
 
 // The first protocol (1.17) whose client learns from the server which tools dig a block.
 const TAGGED = 755
-// What has a look without a picture over it too, and lies over a block of its own form for who can reach it, on an armor stand. The two are only where players put them.
-const FEW = /^(golden_dandelion|heavy_core)$/
+// What has a look without a picture over it too, and lies over a block of its own form for who can reach it, on an armor stand. The first two are only where players put them. Of moss there can be a whole
+// floor, so only the nearest have one (`AT_HAND` in engine/steps/s777_778/laid.calx).
+const FEW = /^(golden_dandelion|heavy_core|(pale_)?moss_carpet)$/
 
 /** The first protocol whose models can go by how worn an item is. */
 export const WORN = 107
@@ -136,8 +137,9 @@ export async function make (entry, world, minecraftData) {
   const hangs = chosen && protocol >= HANGS[0] && protocol <= HANGS[1] ? real(newest, world.facts, protocol) : null
   // Two slabs on each other go as the whole block of their material where the client is shown that, and no water is in them.
   const right = id => { const { type, waterlogged } = stateOf(id)[1]; return type === 'double' && (waterlogged === 'true' || chosen.doubles.some(({ look }) => look.states.includes(id))) }
-  // The stand-in itself, if it acts just as the block does and hides under what is shown over it.
-  const alike = (look, coat) => look.states.every(id => acts(look, at(id).is) && covers(coat.form, seen(client, drawn(id)).form, SHOWS)) && { as: up[below(protocol)[look.states[0]]] }
+  // The stand-in itself, if it hides under what is shown over the block, and acts just as that does, or as `one` which was found for it. Its crumbs are nearest to the block's.
+  const alike = (look, coat, one) => look.states.every(id => (one ? at(one.as).is.key === at(id).is.key : acts(look, at(id).is)) && covers(coat.form, seen(client, drawn(id)).form, SHOWS)) && { as: up[below(protocol)[look.states[0]]] }
+  const over = (look, coat, one) => one?.as === undefined ? one : alike(look, coat, one) || one
   const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, right, stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol) }), lent: (block, look) => (hangs && under(protocol, block, look)) || lying(chosen.empty, block, look), most })
   // Displays cost a game little, so there a block needn't be on a carrier that acts otherwise.
   if (chosen && !stands) {
@@ -157,9 +159,9 @@ export async function make (entry, world, minecraftData) {
   coats.push(...marks)
   if (chosen && protocol >= FLAT) {
     const find = beneath({ newest, client, chosen, protocol, down: below(protocol) })
-    // An armor stand costs a game more than a display. So there it is only for these, of which there are never many.
+    // An armor stand costs a game more than a display. So there it is only for these.
     const near = stands ? chosen.shown.filter(({ block }) => FEW.test(block.name)) : chosen.shown
-    coats.push(...closeUp(newest, near, (block, look, coat, now) => (stands && alike(look, coat)) || find(block, look, coat, false, now), stands ? along : undefined))
+    coats.push(...closeUp(newest, near, (block, look, coat, now) => stands ? alike(look, coat) || over(look, coat, find(block, look, coat, false, now)) : find(block, look, coat, false, now), stands ? along : undefined))
   }
   const empty = [...emptied(coats), ...putDown(chosen?.clicks ?? [], protocol)]
   if (empty.length) {

@@ -60,6 +60,10 @@ const CLOSE: i32 = 16
 /// What has a look of its own without a coat, and one on an armor stand only so that it is aimed at and bumped into as it should be (`Kind.last`), has that up to here, a little farther than a player reaches. It comes after all others, however near it is.
 const REACHED: i32 = 8
 
+/// How many of those there are at most (`Kind.last`), the nearest. A floor can be all pale moss, and each stand takes 1.19.3 longest to draw, 0.09 ms (docs/dev/LEGACY_TEXTURES.md, "Displays over a stand-in"): so
+/// they never take more than 2 ms of a picture.
+const AT_HAND: usize = 24
+
 /// How far the player goes until the nearest are looked for anew.
 const AGAIN: f64 = 1.0
 
@@ -628,6 +632,26 @@ impl Around {
             near.counts = if last or (after and not (plates and near.on)) { last_place + 1 + near.away } else if as <= EXACT { as } else { place_in(as) }
             counts[usize.wrap(near.counts)] += near.count
             all += near.count
+        }
+        // Of what has a look either way only the nearest `AT_HAND`. Those have the first places after all others.
+        let (first, end) = (last_place + 1, last_place + 1 + REACHED * REACHED)
+        var (at_hand, to) = (0usize, end)
+        if far <= FARTHER {
+            for d in first..end + 1 {
+                at_hand += counts[usize.wrap(d)]
+                if at_hand > AT_HAND {
+                    to = d
+                    break
+                }
+            }
+        }
+        if at_hand > AT_HAND {
+            for near in mut self.blocks {
+                if near.counts < to or near.counts > end { continue }
+                counts[usize.wrap(near.counts)] -= near.count
+                all -= near.count
+                near.counts = NOT_NEAR
+            }
         }
         let (dx, dy, dz) = (eye.0 - self.eye.0, eye.1 - self.eye.1, eye.2 - self.eye.2)
         let left = self.reach - (dx * dx + dy * dy + dz * dz).sqrt()
@@ -1919,6 +1943,23 @@ fn what_has_a_look_without_a_stand_gets_one_last_and_within_reach() {
         for x in -16..16 { for y in 60..78 { laid.set(Position { x: x, y: y, z: 14 }, 1) } }
         _ = laid.look()
         assert(laid.shown.len() == 2usize, "{client}: {laid.shown.len()}")
+        // Of a whole floor only the nearest have one, wherever the player goes, and all others have theirs beside those.
+        for x in -10..11 { for z in -10..11 { laid.set(Position { x: x, y: 64, z: z }, flower) } }
+        for x in -2..3 { laid.set(Position { x: x, y: 66, z: 12 }, stair) }
+        for step in 0..5 {
+            laid.went((0.5 + f64(step), 64.0, 0.5))
+            _ = laid.look()
+            var (near, far) = (0, 0)
+            for (key, _) in laid.shown {
+                let at = place_of(key)
+                if at.y == 66 { far += 1 } else {
+                    near += 1
+                    let (dx, dz) = (at.x - step, at.z)
+                    assert(dx * dx + dz * dz <= 8, "{client}: {at.x} {at.z} at {step}")
+                }
+            }
+            assert(near == 21 and far == 5, "{client} at {step}: {near} and {far}")
+        }
     }
     assert(tried == 6usize, "{tried}")
 }
