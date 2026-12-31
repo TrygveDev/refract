@@ -53,27 +53,25 @@ jobs:
         run: |
           echo "REFRACT_READS=$RUNNER_TEMP/reads" >> "$GITHUB_ENV"
           echo "NOTE_READS=--import=$(node -p 'url.pathToFileURL(path.resolve("tests/harness/lib/reads.js")).href')" >> "$GITHUB_ENV"
-      - name: Ask every game what its blocks are
-        env: { REFRACT_TEXTURES: "${{ runner.temp }}/textures" }
-        run: node tools/textures/facts/all.mjs
+      # Three checks go by what the repository has, which the last but one of the steps holds to the packs that are made here. So they needn't wait for those, and
+      # run while the games are fetched and asked: the list of sounds and how loud they are beside Mojang's, and what each step of making the packs costs a server,
+      # which has to fit in a call of the plugin (docs/dev/LEGACY_TEXTURES.md, "In small steps").
+      - name: Ask every game what its blocks are, and look at the sounds and the steps meanwhile
+        env:
+          REFRACT_TEXTURES: ${{ runner.temp }}/textures
+          CALX_LTO: "0"
+        run: |
+          bash .github/scripts/together.sh <<'EOF'
+          node tools/textures/facts/all.mjs
+          node tools/textures/sounds.js --check
+          node tools/textures/loudness.js "$RUNNER_TEMP/xlate" --check
+          cd tools/textures; calx build --release --fuel steps.calx -o "$RUNNER_TEMP/steps"; "$RUNNER_TEMP/steps" "$(node -e 'import("./jar.js").then(async j => console.log(await j.clientFile(j.VERSION)))')" | tee "$RUNNER_TEMP/steps.txt"
+          EOF
       - name: Make every pack
         env:
           REFRACT_TEXTURES: ${{ runner.temp }}/textures
           NODE_OPTIONS: ${{ env.NOTE_READS }}
         run: node tools/textures/build.js --fresh
-      # On a server each step has to fit in a call of the plugin (docs/dev/LEGACY_TEXTURES.md, "In small steps").
-      - name: Count what each step costs a server
-        working-directory: tools/textures
-        env: { CALX_LTO: "0" }
-        run: |
-          calx build --release --fuel steps.calx -o "$RUNNER_TEMP/steps"
-          "$RUNNER_TEMP/steps" "$RUNNER_TEMP/textures/clients/$(node -p "JSON.parse(fs.readFileSync('made.json')).version").jar" | tee "$RUNNER_TEMP/steps.txt"
-      - name: Compare the list of sounds with Mojang's
-        env: { REFRACT_TEXTURES: "${{ runner.temp }}/textures" }
-        run: node tools/textures/sounds.js --check
-      - name: Compare how loud they are with Mojang's lists
-        env: { REFRACT_TEXTURES: "${{ runner.temp }}/textures" }
-        run: node tools/textures/loudness.js "$RUNNER_TEMP/xlate" --check
       - name: Compare with what is in the repository
         run: |
           git diff --exit-code -- . ':!*.bin' && git diff --exit-code --stat && exit
