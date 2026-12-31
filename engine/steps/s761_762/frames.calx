@@ -17,7 +17,7 @@ import steps.s761_762.celled.{dot_of, has_shadow, nearest_on_map, on_map, stroke
 import steps.s761_762.display.{Displays, FIXED, Hung, Sheet, Shown}
 import steps.s761_762.hung.{Block, DOTS, mark, plane}
 import steps.s761_762.lines.{Layout, rows}
-import steps.s761_762.printed.{NAMED, Print, scaled}
+import steps.s761_762.printed.{NAMED, Print, piece_mark, scaled}
 import steps.s761_762.slides.{Vec3}
 import steps.s761_762.stands.{destroy, framed, mapped, put, teleported}
 import steps.s761_762.store.{Store}
@@ -56,7 +56,10 @@ pub fn hangs(ctx: mut Ctx<Store>, shown: mut Shown, wants: bool, changed: bool, 
         let gone = taken(mut ctx.store.displays, mut shown, 0usize)
         destroy(mut ctx, gone)
     }
-    if not hung { shown.hung = none }
+    if not hung {
+        shown.hung = none
+        shown.pieces = []
+    }
     return hung
 }
 
@@ -109,6 +112,7 @@ fn hang(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool, layout: Layout) ->
     if all.rows.any(|row| all.letters[row.span.0..row.span.1].any(|one| on_maps(one.0) == none)) { return false }
     let how = Print { size: size, shaded: layout.print.shaded and has_shadow(size), box: layout.print.box }
     var maps = List<(Block, List<Mark>)>()
+    var pieces = List<(u64, String)>()
     for row in all.rows {
         // The letters of the last line stand two dots above the display's place, and each line is as high as its box.
         let high = f64(i32.wrap(all.lines - 1usize - row.nth) * scaled(10, size)) + 2.0 * dot
@@ -125,10 +129,15 @@ fn hang(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool, layout: Layout) ->
         let ((to_right, down), is_at) = mark(right * DOTS + begins, top * DOTS)
         // Where the middle of this piece is from where the words begin, in dots of the usual size.
         let off = (right * DOTS - is_at) / dot - middle
-        let words = on_map(all.letters, row.span, row.look, how, row.from + off, (row.box.0 + off, row.box.1 + off))
+        let (from, box) = (row.from + off, (row.box.0 + off, row.box.1 + off))
+        // Most of a text that changes is as it was.
+        let its = piece_mark(row.look, how, from, box)
+        let words = if let i = shown.pieces[..].position(|one| one.0 == its) { shown.pieces[i].1.copy() } else { on_map(all.letters, row.span, row.look, how, from, box) }
+        pieces.push((its, words.copy()))
         if words != "" { maps[nth].1.push(Mark { x: to_right, y: down, words: words }) }
     }
     maps.retain(|map| not map.1.is_empty())
+    shown.pieces = pieces
     let kind = if shown.bright and shown.client >= HAS_GLOWING { GLOW_ITEM_FRAME } else { ITEM_FRAME }
     let had = if let old = shown.hung { old.wall == wall and (old.bright == next.bright or shown.client < HAS_GLOWING) } else { false }
     // Those that hang where one is to are kept, up to the first that doesn't.

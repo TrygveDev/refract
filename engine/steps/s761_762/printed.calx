@@ -433,6 +433,13 @@ pub fn mark_of(look: Look, how: Print, from: f64, most: i32) -> u64 {
     return mixed(mixed(look.mark, u64(u32.wrap(how.box)) << 8 | u64(u32.wrap(how.size * 2 + (if how.shaded { 1 } else { 0 })))), u64(u32.wrap(i32.saturate(from * 2.0))) << 32 | u64(u32.wrap(most)))
 }
 
+/// The same for a piece of a line on a map (`celled.on_map`), whose box is at `box`.
+pub fn piece_mark(look: Look, how: Print, from: f64, box: (f64, f64)) -> u64 {
+    var out = mixed(look.mark, u64(u32.wrap(how.box)) << 8 | u64(u32.wrap(how.size * 2 + (if how.shaded { 1 } else { 0 }))))
+    for one in [from, box.0, box.1] { out = mixed(out, one.to_bits()) }
+    return out
+}
+
 // A number that goes with `mark` and `more`, and hardly ever with others (the last step of SplitMix64).
 fn mixed(mark: u64, more: u64) -> u64 {
     var x = (mark ^ more) * 0x9E3779B97F4A7C15u64 + 0x632BE59BD9B4E019u64

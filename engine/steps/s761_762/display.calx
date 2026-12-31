@@ -280,6 +280,8 @@ pub struct Shown {
     /// The maps with its text if it hangs still, and how it hangs. And where it was when that was last asked, since when, and how often it was somewhere else soon after.
     pub sheets: List<Sheet> = []
     pub hung: Hung? = none
+    /// What the pieces of its lines say there, each with what it was written from (`printed.piece_mark`).
+    pub pieces: List<(u64, String)> = []
     pub lay: (Spot, Look)? = none
     pub since: i64 = 0
     pub restless: i32 = 0
