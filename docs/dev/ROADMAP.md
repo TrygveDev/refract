@@ -207,7 +207,7 @@ packets. What is left:
 - **What a game can't have leaves its count**, so that 100 % is everything that game can do. We have checked 1.13 and newer ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)).
   Next are 1.12.2 to 1.9, and 1.8 last. All 26 hanging signs still count as missing in Blocks through 1.13.2. An item that cannot stack still counts as missing if using it differs too.
   Still missing from 1.19.3 down, newest first, and what each would take:
-  - Golden dandelions, heavy cores, sulfur spikes and pale moss have a real block of their form there, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an item frame or an armor stand for each one near by. The same goes for mud and some ages
+  - Golden dandelions, heavy cores and pale moss have a real block of their form there, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an item frame or an armor stand for each one near by. The same goes for mud and some ages
     of carrots, potatoes and nether wart on 1.14 to 1.18.2, and from 1.16.5 down a moss carpet.
   - On 1.9 to 1.13.2 the pack leaves carrots, potatoes and nether wart all their heights. A few more plants need a stand nearby.
     With the pack, mud has the height of eight layers of snow. The game can take the layers away when their support changes, so the engine sends them again. Footsteps still sound like snow.
@@ -274,8 +274,8 @@ packets. What is left:
 
 - **One click can use two things when the line loses half of it**, on every version older than the block that took the click. A snowball goes in a decorated pot up to 1.19.4, and another is thrown. An older game sends both halves in the same tick,
   and Calcite takes the second for a click of its own when it comes more than a tick later: now and then from 90 ms late on, nearly always from 120 ms. *Measured* with bots on 1.8.9, 1.12.2 and 1.16.5 (run 52982362068).
-  [Calcite #2698](https://github.com/ellipog/calcite/pull/2698) mends it for up to half a second. It isn't merged yet, so every Calcite there is has it for now, 1.0 and the branch for 1.1 too. Nothing to do in Refract, but for the stage `late-click`, which
-  can be played each time from then on.
+  [Calcite #2698](https://github.com/ellipog/calcite/pull/2698) mends it for up to half a second. It isn't merged yet, so every Calcite there is has it for now, 1.0 and the branch for 1.1 too. Refract's part is done: it says
+  which clicks an older game took itself, or a snowball thrown right behind a door would be taken for the rest of the click that opened it. The stage `late-click` can be played each time from then on.
 
 ### Movement
 
@@ -462,9 +462,10 @@ out. All *read in the client's files* unless it says otherwise.
   don't make a general implementation.
 - **Many players at once** are *measured* with bots: 20 to 100 for some minutes and 100 for an hour ([what they cost](TESTING.md#many-older-players-near-each-other-and-far-apart)), and 100 who
   [join in the same second](TESTING.md#everybody-joins-in-the-same-second). Left: 100 on a machine that is large enough, with the players on another one.
-- **What Calcite does around each packet** is the next largest cost with many players: 11 to 12 % of the server's thread with 50 in a village (*measured* on 31 December 2026, [by part](TESTING.md#where-the-time-goes-by-version-and-by-part)).
-  That was with a value of 3 KB made, moved and dropped in each call for all that a plugin may have asked for (`Effects`, *read in its code*), and a packet's bytes copied some times on the way. [Calcite #2694](https://github.com/ellipog/calcite/pull/2694), in the pin since that
-  evening, took 5 and 8 % off a tick for each packet in two pairs of evenings (*measured*). The parts haven't been measured again since.
+- **What Calcite does around each packet** was the next largest cost with many players, 17 % of the server's thread with 50 in a village (*measured*, run 52967588701). [Calcite #2694](https://github.com/ellipog/calcite/pull/2694) made each call cheaper and is merged.
+  With [Calcite #2712](https://github.com/ellipog/calcite/pull/2712) one call answers all the packets a player is sent in a tick. *Measured* with both halves (run 52995582593): a whole tick with 50 in a village takes 47.2 to 36.2 ms and 54.2 to 46.2, and beside Calcite b4b0c85c, which has neither, 33.1 to 24.5.
+  With 20 in a usual evening it is within the noise. Once a Calcite with it is pinned in `plugin/get-sdk.sh`: call the SDK's `connection_frames` in place of `connection_frame` in `plugin/refract_plugin.calx`. An older Calcite answers that it doesn't know it, and gets one packet a call as before.
+- **A function looks each of the compiler's thread variables up by itself** with the Calx we build with since #1027: 27,929 lookups in the plugin, and 8,586 with the one 0.5.0 is built with. [Calx #371](https://github.com/ellipog/calx/pull/371) mends it, and a call takes 7 and 8 % less with 50 in a village and 3 % less with 20 (*measured*, run 52988802636). It needs no change here but a Calx that has it.
 - **A chunk that took more than 20 ms now and then** is probably gone, which more evenings have to show. It was *seen* 13 times in 86 evenings of bots on GitHub's
   machines, among 268 million calls: chunks of 27 to 37 KB to players on 1.16.5, 1.20.1, 1.21.1 and 1.21.8 that took 25 to 53 ms, though a
   chunk in flight is at most 74,000 loop turns, far below a millisecond ([how](TESTING.md#the-slowest-call)). Until 24 December 2026 Calcite also counted the time in which the machine let something else run on that processor.

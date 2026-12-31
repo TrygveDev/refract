@@ -13,14 +13,15 @@ const USAGE = `usage: node bin/online.js [options]
 Joins a server in online mode with every version from 1.8 to 26.3, once with a session that isn't valid and once with one that
 is, against a stand-in for Mojang's session service (upstream/check-online.mjs --legacy-online). No account is needed.
 With --secure-chat the server asks for signed chat, as it does by default, and every version below 26.2 joins and says something.
-With --any-chat it does the same on a server that doesn't ask for it.
+With --any-chat it does the same on a server that doesn't ask for it, and with --older-unsigned on one that lets those through 1.19.2 chat unsigned.
 
   --plugin <path>      default build/plugin/refract.calcite
   --calcite <exe>      default $REFRACT_CALCITE
   --clients <a,b,...>  client versions, default all of them
   --secure-chat        with signed chat
   --any-chat           with enforce-secure-profile=false
-  --every-way          all three, one after the other
+  --older-unsigned     with signed chat and unsigned-chat-for-older-versions=true, for a Calcite that has it
+  --every-way          the login and the first two, one after the other
   --task <name>        name for the ports (default online)
   --slot <n>           port slot, instead of --task
   --log-dir <dir>      what the check said (default build/online)
@@ -33,13 +34,14 @@ run(async () => {
     clients: { type: 'string' },
     'secure-chat': { type: 'boolean', default: false },
     'any-chat': { type: 'boolean', default: false },
+    'older-unsigned': { type: 'boolean', default: false },
     'every-way': { type: 'boolean', default: false },
     task: { type: 'string', default: 'online' },
     slot: { type: 'string' },
     'log-dir': { type: 'string', default: path.join(repoRoot(), 'build', 'online') },
     out: { type: 'string' }
   })
-  const ways = values['every-way'] ? [null, 'secure-chat', 'any-chat'] : [values['secure-chat'] ? 'secure-chat' : values['any-chat'] ? 'any-chat' : null]
+  const ways = values['every-way'] ? [null, 'secure-chat', 'any-chat'] : [['secure-chat', 'any-chat', 'older-unsigned'].find(way => values[way]) ?? null]
   fs.mkdirSync(values['log-dir'], { recursive: true })
   // Not side by side: with four servers on one machine a login once took longer than Calcite allows.
   const reports = []
