@@ -11,10 +11,12 @@ pub const REFUSED: u64 = 6
 // Where it's remembered that the log has it, until the server stops.
 const SAID: str = "unsigned chat"
 
+// What works on every Calcite comes first. No released one has `unsigned-chat-for-older-versions`, and nothing a plugin
+// can ask tells whether this one does.
 const LINES: [str; 3] = [
     "Players on 1.19.2 and older can't chat on this server. They cannot sign messages in the format 26.4 requires",
-    "To let them chat unsigned, set unsigned-chat-for-older-versions=true in calcite.properties and restart. Everyone else still has to sign",
-    "If your Calcite doesn't have that setting yet, set enforce-secure-profile=false in server.properties instead. Then nobody has to sign, but accounts are still checked",
+    "To allow unsigned chat, set enforce-secure-profile=false in server.properties and restart. Account checks stay the same. Players on 1.19.3 and newer still sign messages",
+    "If your calcite.properties has unsigned-chat-for-older-versions, set that to true instead and leave server.properties as it is. Then everyone else still has to sign",
 ]
 
 /// Has the global part say it. Nothing depends on it, so a host that can't take the message is no fault.
