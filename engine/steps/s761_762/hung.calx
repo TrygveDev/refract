@@ -1,0 +1,187 @@
+/// Where a map hangs that shows a text which doesn't turn with the player (`frames`).
+///
+/// A name always faces the player. The only letters of a game before 1.19.4 that hang still are those on a sign and the ones a mark on a map has under it. A map in an item frame nobody sees shows those too, and the frame can be told any
+/// yaw and pitch. The map turns with it about the middle of the frame's block, and hangs half a block behind that middle (`ItemFrameRenderer.render` and `HangingEntity.setPos`, 1.16.5 and 1.19.3 jars). So a text that lies along the axes
+/// can only be on the side of a block, which is where most are: on a wall, a hair before it. And as the frame is only turned about the vertical and tipped about the x axis, and its map in quarters, one that leans some other way can't be.
+module steps.s761_762.hung
+
+import std.math
+import steps.s761_762.slides.{Vec3}
+import wire.{angle_to_degrees}
+
+/// How far before the map a text may belong, and how far behind it. One that is just before a wall is on it then, and one that would be behind something is before it.
+const BEFORE: f64 = 0.13
+const BEHIND: f64 = 0.5
+/// How little of a wrong turn shows: the cosine of about eight degrees.
+const LEANS: f64 = 0.99
+/// How far above the middle of its block, and below it, a line can stand on a map, and to the sides. A place on a map is a byte for half a dot of it, and there are 256 to a block.
+const HIGHEST: f64 = 0.432
+const LOWEST: f64 = 0.563
+/// How far to the side of its map a line may have its middle. A frame out of sight isn't drawn, and nor is what it shows.
+const ASIDE: f64 = 0.8
+
+/// Which way a map hangs: the yaw and the pitch of its frame, how many quarters it is turned in that, and where its right, its top and its front are then.
+pub struct Plane {
+    pub yaw: u8
+    pub pitch: u8
+    pub quarters: i32
+    right: Vec3
+    up: Vec3
+    out: Vec3
+}
+
+fn dot(a: Vec3, b: Vec3) -> f64 { return a.0 * b.0 + a.1 * b.1 + a.2 * b.2 }
+fn less(a: Vec3, b: Vec3) -> Vec3 { return (a.0 - b.0, a.1 - b.1, a.2 - b.2) }
+fn over(a: Vec3) -> Vec3 { return (0.0 - a.0, 0.0 - a.1, 0.0 - a.2) }
+fn angle(turn: f64) -> u8 { return u8.wrap(i32.saturate((turn * 128.0 / math.PI + 0.5).floor())) }
+fn turn_of(its: u8) -> f64 { return f64(angle_to_degrees(its)) * math.PI / 180.0 }
+
+// The map of a frame with this yaw and this pitch.
+fn hanging(yaw: u8, pitch: u8, quarters: i32) -> Plane {
+    let (y, p) = (turn_of(yaw), turn_of(pitch))
+    let right = (math.cos(y), 0.0 - math.sin(y) * math.sin(p), math.sin(y) * math.cos(p))
+    let up = (0.0, math.cos(p), math.sin(p))
+    let out = (0.0 - math.sin(y), 0.0 - math.cos(y) * math.sin(p), math.cos(y) * math.cos(p))
+    let (to_right, to_top) = match quarters {
+        0 => (right, up),
+        1 => (over(up), right),
+        2 => (over(right), over(up)),
+        _ => (up, over(right)),
+    }
+    return Plane { yaw: yaw, pitch: pitch, quarters: quarters, right: to_right, up: to_top, out: out }
+}
+
+/// The map whose front looks to `out` and whose top is at `up`, or none if no frame can have it so.
+pub fn plane(up: Vec3, out: Vec3) -> Plane? {
+    var ways = List<(u8, u8)>()
+    let aside = (0.0 - out.0).max(-1.0).min(1.0)
+    if aside.abs() > 0.9999 {
+        // It looks along the x axis. The pitch only turns the map then.
+        let yaw = if aside > 0.0 { 64u8 } else { 192u8 }
+        ways.push((yaw, angle(math.atan2(up.2, up.1))))
+        ways.push((yaw, 0u8))
+    } else {
+        let yaw = math.asin(aside)
+        let behind = (angle(math.PI - yaw), angle(math.atan2(out.1, 0.0 - out.2)))
+        // The one that is tipped by less than a quarter first.
+        if out.2 < 0.0 { ways.push(behind) }
+        ways.push((angle(yaw), angle(math.atan2(0.0 - out.1, out.2))))
+        if out.2 >= 0.0 { ways.push(behind) }
+    }
+    var best: Plane? = none
+    var most = LEANS
+    for (yaw, pitch) in ways {
+        for quarters in 0..4 {
+            let one = hanging(yaw, pitch, quarters)
+            let like = dot(one.up, up).min(dot(one.out, out))
+            // Of two that are as good the first is taken.
+            if like > most + 0.0001 {
+                most = like
+                best = some(one)
+            }
+        }
+    }
+    return best
+}
+
+/// The block a frame hangs in.
+pub type Block = (i32, i32, i32)
+
+impl Plane {
+    /// Where `at` is as seen from the middle of the map in `block`: so far to its right, up and before it, in blocks.
+    pub fn seen(self, block: Block, at: Vec3) -> Vec3 {
+        let middle = (f64(block.0) + 0.5 - self.out.0 / 2.0, f64(block.1) + 0.5 - self.out.1 / 2.0, f64(block.2) + 0.5 - self.out.2 / 2.0)
+        let off = less(at, middle)
+        return (dot(off, self.right), dot(off, self.up), dot(off, self.out))
+    }
+
+    /// Whether the map in `block` can show a line whose letters stand on `at`, which is the middle of it.
+    pub fn has(self, block: Block, at: Vec3) -> bool {
+        let (x, y, z) = self.seen(block, at)
+        return x.abs() <= ASIDE and y <= HIGHEST and y >= 0.0 - LOWEST and z <= BEFORE and z >= 0.0 - BEHIND
+    }
+
+    /// The block of the map that shows such a line best, if there is one.
+    pub fn block(self, at: Vec3) -> Block? {
+        // The middle of its block is half a block before the letters.
+        let nearest = [at.0 + self.out.0 / 2.0, at.1 + self.out.1 / 2.0, at.2 + self.out.2 / 2.0].map(|one| i32.saturate(one.floor()))
+        var best: Block? = none
+        var least = f64.INFINITY
+        for x in -1..2 {
+            for y in -1..2 {
+                for z in -1..2 {
+                    let one = (nearest[0] + x, nearest[1] + y, nearest[2] + z)
+                    if not self.has(one, at) { continue }
+                    let (aside, high, before) = self.seen(one, at)
+                    let off = before.abs() * 4.0 + aside.abs() + high.abs()
+                    if off < least {
+                        least = off
+                        best = some(one)
+                    }
+                }
+            }
+        }
+        return best
+    }
+
+    /// The side of its block the frame says it hangs on, by its number (`Direction`). That is all a click can hit of it, a plate of three quarters of a block. So it is the one that lies the least across what one looks at.
+    pub fn side(self) -> i32 { return if self.out.1.abs() < 0.8 { 0 } else { 2 } }
+}
+
+fn near(a: Vec3, b: Vec3) -> bool { return (a.0 - b.0).abs() < 0.02 and (a.1 - b.1).abs() < 0.02 and (a.2 - b.2).abs() < 0.02 }
+
+@test
+fn a_text_on_a_wall_is_on_the_block_before_it() {
+    // North of the block at z 20, so it looks to the north, a hair before it.
+    let north = plane((0.0, 1.0, 0.0), (0.0, 0.0, -1.0))!
+    assert(north.quarters == 0 and north.pitch == 0 and north.yaw == 128, "{north.yaw} {north.pitch} {north.quarters}")
+    let at = (10.5, 65.3, 19.95)
+    assert(north.block(at)! == (10, 65, 19))
+    // Its right is to the west.
+    assert(near(north.seen((10, 65, 19), (10.25, 65.3, 19.95)), (0.25, -0.2, 0.05)), "{north.seen((10, 65, 19), (10.25, 65.3, 19.95))}")
+    // The three other walls, each with the block before it.
+    for (out, block) in [((0.0, 0.0, 1.0), (10, 65, 20)), ((1.0, 0.0, 0.0), (10, 65, 20)), ((-1.0, 0.0, 0.0), (9, 65, 20))] {
+        let wall = plane((0.0, 1.0, 0.0), out)!
+        let there = (10.0 + out.0 * 0.05 + out.2 * 0.5, 65.5, 20.0 + out.2 * 0.05 + out.0.abs() * 0.5)
+        assert(wall.block(there)! == block, "{out}: {wall.block(there)}")
+        assert((wall.seen(block, there).2 - 0.05).abs() < 0.001)
+    }
+}
+
+@test
+fn a_text_on_the_floor_has_its_top_wherever_it_belongs() {
+    for (up, right) in [((0.0, 0.0, -1.0), (1.0, 0.0, 0.0)), ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0)), ((0.0, 0.0, 1.0), (-1.0, 0.0, 0.0)), ((-1.0, 0.0, 0.0), (0.0, 0.0, -1.0))] {
+        let floor = plane(up, (0.0, 1.0, 0.0))!
+        assert(near(floor.up, up) and near(floor.right, right) and near(floor.out, (0.0, 1.0, 0.0)), "{up}: {floor.right} {floor.up}")
+        assert(floor.block((0.5, 64.02, 0.5))! == (0, 64, 0) and floor.side() == 2)
+    }
+    // And under a ceiling.
+    assert(plane((0.0, 0.0, -1.0), (0.0, -1.0, 0.0))!.block((0.5, 66.98, 0.5))! == (0, 66, 0))
+}
+
+@test
+fn a_text_that_no_frame_can_have_so_is_none() {
+    // Turned by any angle about the vertical, and tipped back too as long as it looks along an axis.
+    for i in 0..64 {
+        let y = f64(i) * math.PI / 32.0
+        assert(plane((0.0, 1.0, 0.0), (0.0 - math.sin(y), 0.0, math.cos(y))) != none, "{i}")
+        assert(plane((0.0, math.cos(y), math.sin(y)), (0.0, 0.0 - math.sin(y), math.cos(y))) != none, "{i}")
+    }
+    // Halfway between two axes and tipped back, or turned like a hand of a clock.
+    let half = 0.7071067811865476
+    assert(plane((0.5, half, 0.5), (0.0 - half * half, half, 0.0 - half * half)) == none)
+    assert(plane((half, half, 0.0), (0.0, 0.0, 1.0)) == none)
+    // In the middle of a block there is nothing to hang it on, as it would be a quarter of a block behind its place or three before it.
+    let south = plane((0.0, 1.0, 0.0), (0.0, 0.0, 1.0))!
+    assert(south.block((0.5, 65.0, 0.3)) == none and south.block((0.5, 65.0, 0.1)) != none and south.block((0.5, 65.0, 0.6)) != none)
+}
+
+@test
+fn every_height_on_a_wall_has_a_map() {
+    let south = plane((0.0, 1.0, 0.0), (0.0, 0.0, 1.0))!
+    for i in 0..200 {
+        let at = (0.5, 64.0 + f64(i) / 100.0, 0.02)
+        let block = south.block(at) else panic("{at}")
+        assert(south.has(block, at) and block.2 == 0)
+    }
+}
