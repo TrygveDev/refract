@@ -7,6 +7,8 @@ import std.zlib.{adler32, crc32}
 
 // Nothing Refract touches is larger than the 32 pictures of a fire. A picture it makes is unpacked and has to fit a deflate block (`encode`).
 const MOST_PIXELS: u64 = 8192
+/// The same for a picture of letters. That of the Greek and Cyrillic ones has 67 rows (`nonlatin_european.png`).
+const MOST_LETTERS: u64 = 131072
 // That of a mob is only looked at.
 const MOST_OF_A_MOB: u64 = 65536
 // What a game doesn't draw at all: a tenth of what can be seen.
@@ -415,7 +417,7 @@ const BOLD: u8 = 2
 /// The letters in the first `count` rows of `png`, a picture with `across` of them beside each other and `down` below, each in a cell `high` dots high whose first row is `top` above the letter's. They are white there. `how` says what else there is: a shadow a dot to
 /// the right and below, a quarter as bright, and a second stroke a dot to the right, as a game draws a bold letter.
 pub fn celled(png: List<u8>, across: usize, down: usize, count: usize, high: usize, top: usize, how: u8) -> List<u8> ! String {
-    let p = try decode(png, MOST_PIXELS)
+    let p = try decode(png, MOST_LETTERS)
     if across == 0 or down == 0 or p.width % across != 0 or p.height % down != 0 or count > down { fail "a picture of {p.width} by {p.height} without {across} by {down} letters" }
     let (wide, tall) = (p.width / across, p.height / down)
     if wide > CELL or top + tall > high { fail "a letter of {wide} by {tall} in a cell of {CELL} by {high}" }
