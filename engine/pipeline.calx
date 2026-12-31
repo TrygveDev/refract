@@ -87,6 +87,7 @@ import mappings.mobs.{MOBS}
 import moods.{Moods, moods}
 import mounts.{Mounts, Ride, mounts}
 import own_hands.{Doings, HANDED, OwnHands, own_hands, put_for}
+import taken.{HEARD, Taken, Taking, taken_clicks}
 import picks.{PICKED, Picker, Picks, Told, is_block, picks}
 import played.{Horns, Lately, PLAYED, Played, played}
 import portions.{Aside, Portions}
@@ -155,6 +156,8 @@ const FOR_NAMES: u32 = 8192
 const FOR_CAPTIONS: u32 = 16384
 /// `skins`: whose skin a mannequin has.
 const FOR_SKINS: u32 = 32768
+// `see_taken`
+const FOR_TAKEN: u32 = 65536
 
 /// What a translator does about packets its chain doesn't handle.
 pub enum Mode {
@@ -308,6 +311,8 @@ struct Routes {
     second_hand: SecondHand?
     // What the player clicked with a stack in the hand, for a server that does nothing with it.
     refusals: Refusals?
+    // The clicks its game keeps for a block it was only lent, or none if it has no such block.
+    taken: Taken?
     // What a client without a spyglass needs to look through one.
     spyglass: Spyglass?
     // What a client without a trident needs to be carried by one.
@@ -866,6 +871,13 @@ impl Atlas {
                 if let at = nodes[0].value.names[back].position(|n| n == watched) { fast[back][at] = -1 }
             }
         }
+        let kept = taken_clicks(client, server, nodes[top].value.names[play], nodes[top].value.names[back], nodes[0].value.names[back])
+        if let k = kept {
+            for id in k.watched() { if id >= 0 { fast[play][usize.wrap(id)] = -1 } }
+            for name in HEARD {
+                if let at = nodes[0].value.names[back].position(|n| n == name) { fast[back][at] = -1 }
+            }
+        }
         let looked = spyglass(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
         if let s = looked {
             for id in s.watched() { fast[play][usize.wrap(id)] = -1 }
@@ -969,6 +981,7 @@ impl Atlas {
             if let m = ridden { if m.watches(id) { who |= FOR_RIDE } }
             if let s = looked { if s.watches(id) { who |= FOR_EYE } }
             if let b = brushed { if b.watched().contains(id) { who |= FOR_BRUSH } }
+            if let k = kept { if k.watched().contains(id) { who |= FOR_TAKEN } }
             if let m = moody { if id == m.event { who |= FOR_MOODS } }
             if let c = captioned { if c.watched().contains(id) { who |= FOR_CAPTIONS } }
             if let c = clothed { if c.watched().contains(id) { who |= FOR_SKINS } }
@@ -1012,6 +1025,7 @@ impl Atlas {
             in_the_way: aimed,
             second_hand: skipped,
             refusals: denied,
+            taken: kept,
             spyglass: looked,
             riptide: carried,
             steady: steadied,
@@ -1414,6 +1428,8 @@ pub struct Translator {
     poured: Poured = Poured {}
     // What the player has clicked, for `refused`.
     clicked: Clicked = Clicked {}
+    // The click that may go on, for `taken`.
+    taking: Taking = Taking {}
     // What their main hand did, for `second_hand`.
     first_hand: FirstHand = FirstHand {}
     // What the player has placed and dug, for `halves`.
@@ -1680,6 +1696,7 @@ impl Translator {
                 self.follow_hands(out)
                 self.follow_brush(out)
                 self.follow_played(out)
+                self.follow_taken(out)
                 self.follow_clicks(mut out)
                 self.follow_place(out)
             }
@@ -1695,6 +1712,7 @@ impl Translator {
         self.keep_steady(way, heard, mut out)
         if self.digger.now >= self.moves_at { self.go_on_moving(mut out) }
         self.go_on_digging(mut out)
+        if self.taking.waits() { self.go_on_clicking(mut out) }
         self.note_checksums(out)
         if self.portioned { self.portion(mut out) }
     }
@@ -1793,6 +1811,9 @@ impl Translator {
         }
         if let watch = routes.value.refusals {
             if self.client_state(Bound.Serverbound) == State.Play { watch.hears(mut self.clicked, id, body, self.digger.now) }
+        }
+        if let watch = routes.value.taken {
+            if self.client_state(Bound.Serverbound) == State.Play { watch.hears(mut self.taking, id, body) }
         }
         let follower = routes.value.steady else return Heard.Other
         if self.client_state(Bound.Serverbound) != State.Play { return Heard.Other }
@@ -2223,6 +2244,7 @@ impl Translator {
                 known = goes
             }
             if moves { self.follow_mobs(id, known) }
+            if who & FOR_TAKEN != 0 { self.see_taken(id, known, mut out) }
             if hears {
                 if self.moves_already(id, known) { return }
                 for p in self.add_sounds(id, known) { self.enter(way, p.id, p.body.copy(), mut out) }
@@ -2406,6 +2428,57 @@ impl Translator {
             var r = Reader.new(out.body(packet))
             // One that can't be read is the server's to refuse.
             if let err(_) = hands.follow(mut self.doings, self.hands, packet.id, mut r) { continue }
+        }
+    }
+
+    // Looks for clicks on blocks among the packets that go to the server (`taken`).
+    fn follow_taken(mut self, out: Output) {
+        let routes = self.routes.copy()
+        let watch = routes.value.taken else return
+        if out.to_server.is_empty() or self.server_state(Bound.Serverbound) != State.Play or self.server_state(Bound.Clientbound) != State.Play { return }
+        for packet in out.to_server {
+            var r = Reader.new(out.body(packet))
+            // One that can't be read is the server's to refuse.
+            if let err(_) = watch.follow(mut self.taking, self.hands, packet.id, mut r) { continue }
+        }
+    }
+
+    // Looks at the server's packet `id` for what became of such a click. Where the client's game took it for a block that leaves it alone, it did nothing of what the others here go by.
+    fn see_taken(mut self, id: i32, body: List<u8>, out: mut Output) {
+        let routes = self.routes.copy()
+        let watch = routes.value.taken else return
+        let at = watch.watch(mut self.taking, self.digger.dressed, id, body, self.digger.now) else return
+        self.doings.took(at)
+        self.clicked.took(at)
+        if let shared = routes.value.played {
+            if let sound = shared.took(mut self.lately, at) { self.enter(Bound.Clientbound, sound.id, sound.body.copy(), mut out) }
+        }
+    }
+
+    // Sends the server the rest of a click that the client's game took, once its time has come.
+    fn go_on_clicking(mut self, out: mut Output) {
+        let routes = self.routes.copy()
+        let watch = routes.value.taken else return
+        if self.server_state(Bound.Serverbound) != State.Play or self.client_state(Bound.Serverbound) != State.Play { return }
+        let rest = watch.goes_on(mut self.taking, self.hands, self.digger.now) else return
+        let first = out.to_server.len()
+        for (id, body) in rest.packets {
+            self.hops_left = MAX_HOPS
+            self.enter(Bound.Serverbound, id, body.copy(), mut out)
+        }
+        if rest.ends { out.push(Bound.Serverbound, watch.ends, []) }
+        for packet in out.to_server[first..] {
+            var r = Reader.new(out.body(packet))
+            if rest.waits and packet.id == watch.used {
+                // The hand, and the number.
+                if let ok(_) = r.varint() { if let ok(sequence) = r.varint() { self.taking.goes_by(sequence) } }
+                r = Reader.new(out.body(packet))
+            }
+            if let hands = routes.value.own_hands { if let err(_) = hands.goes_on(mut self.doings, self.hands, packet.id, mut r) { continue } }
+            r = Reader.new(out.body(packet))
+            if let work = routes.value.brushing { if let err(_) = work.follow(mut self.brush, packet.id, mut r) { continue } }
+            r = Reader.new(out.body(packet))
+            if let shared = routes.value.played { if let err(_) = shared.follow(mut self.lately, self.hands, packet.id, mut r, itself: false) { continue } }
         }
     }
 
