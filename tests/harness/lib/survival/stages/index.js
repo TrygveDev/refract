@@ -80,6 +80,7 @@ import trading from './trading.js'
 import riding from './riding.js'
 import mounts from './mounts.js'
 import longRide from './long-ride.js'
+import lateClick from './late-click.js'
 import husbandry from './husbandry.js'
 import byHand from './by-hand.js'
 import writingSigns from './writing-signs.js'
@@ -187,6 +188,7 @@ export const STAGES = [
   bundle,
   shelves,
   usedOnce,
+  lateClick,
   stacks,
   holding,
   bubbles,

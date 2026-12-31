@@ -52,10 +52,21 @@ export default {
       await comes('a click on the head of an armor stand', stand.selector, 'equipment', it => it && !it.head && it.chest && it.mainhand)
       if (!await ctx.until(async () => await server.count('iron_helmet') === 1, 2000)) ctx.problem('the helmet off an armor stand never came to the player')
       await ctx.compare()
-      hit(client, stand.id)
-      await ctx.idle(100)
-      hit(client, stand.id)
-      if (!await gone(stand.id)) ctx.problem('an armor stand hit twice still stands')
+      // The game counts two hits only when the second comes within five ticks, and a busy machine can take longer than that between them.
+      const twice = async () => {
+        const first = Date.now()
+        hit(client, stand.id)
+        await ctx.idle(100)
+        hit(client, stand.id)
+        return Date.now() - first < 200
+      }
+      let inTime = await twice()
+      let fell = await gone(stand.id)
+      for (let again = 0; !fell && !inTime && again < 5; again++) {
+        inTime = await twice()
+        fell = await gone(stand.id)
+      }
+      if (!fell) ctx.problem(inTime ? 'an armor stand hit twice still stands' : 'an armor stand still stands, and no two hits came close enough together')
       await server.order(`clear ${username}`)
 
       // A frame on a wall, to the north side of it.
