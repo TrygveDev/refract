@@ -3215,7 +3215,8 @@ fn every_item_there_and_back(client: i32) ! Error {
             assert(looks.how == How.Worn and held == usual, "{client}: {item} is {to_hex(held)} in the hand, and {to_hex(usual)} without the pack")
         } else if (item == GOAT_HORN or (item >= BUNDLE and item <= LAST_BUNDLE)) and looks.items.any(|i| i.id == item + GUARD) {
             // What is held up there is a shield.
-            assert((try item_in(held, client)) == plain[usize.wrap(SHIELD)], "{client}: {item} is {to_hex(held)} in the hand")
+            let mark = if client < 393 { looks.items[looks.items.position(|i| i.id == item + GUARD)!].look } else { 0 }
+            assert((try item_in(held, client)) == plain[usize.wrap(SHIELD)] + mark, "{client}: {item} is {to_hex(held)} in the hand")
         } else {
             assert(held == stack, "{client}: {item} is {to_hex(held)} in the hand and {sent} beside it")
         }
@@ -3978,6 +3979,8 @@ const BESIDE: i32 = 20
 const COPPER_PICKAXE: i32 = 1055
 const IRON_PICKAXE: i32 = 1070
 const COPPER_SPEAR: i32 = 1474
+const STONE_SWORD: i32 = 1058
+const GOLDEN_SWORD: i32 = 1063
 const IRON_SWORD: i32 = 1068
 const RED_BOX: i32 = 693
 
@@ -6194,12 +6197,13 @@ fn sent_at_hand(rig: Rig) -> List<(i32, i32)> ! Error {
 // what its cooldown is sent for, and nobody else seems to hold a shield up.
 @test
 fn a_horn_and_a_bundle_are_a_shield_in_the_players_own_hands() ! Error {
-    for client in [477, 573, 735, 754, 757, 758, 759, 762] {
+    for client in [393, 404, 477, 573, 735, 754, 757, 758, 759, 762] {
         let plain = below(client, Registry.Item)
-        let (guard, armor, horn, red) = (plain[usize.wrap(SHIELD)], plain[usize.wrap(GOLDEN_HORSE_ARMOR)], plain[usize.wrap(GOAT_HORN)], plain[usize.wrap(RED_BUNDLE)])
+        let guard = plain[usize.wrap(SHIELD)]
         for answer in [LOADED, DECLINED] {
             let (blows, empties) = (client < 759 and answer == LOADED, client < 755 and answer == LOADED)
-            let resting = if blows { armor } else { horn }
+            let resting = plain[usize.wrap(if not blows { GOAT_HORN } else if client < 477 { GOLDEN_SWORD } else { GOLDEN_HORSE_ARMOR })]
+            let red = plain[usize.wrap(if empties and client < 477 { STONE_SWORD } else { RED_BUNDLE })]
             var rig = Rig.new(client, ON)
             rig.login()
             _ = rig.server("chunk_batch_start", Writer.new())
@@ -6209,7 +6213,7 @@ fn a_horn_and_a_bundle_are_a_shield_in_the_players_own_hands() ! Error {
                     let (stack, back) = try there_and_back(mut rig, item, "0000", slot)
                     assert((try item_in(stack, client)) == (if up and in_hand { guard } else { usual }), "{client}, {answer}, {slot}: {item} is {to_hex(stack)}")
                     assert(back == untouched(item, "0000", slot), "{client}, {answer}, {slot}: {item} came back as {back}")
-                    assert(not (up and in_hand) or to_hex(stack).contains("{hex_text("CustomModelData")}{to_hex(number_of(item + GUARD))}"), "{client}: {to_hex(stack)}")
+                    assert(client < 477 or not (up and in_hand) or to_hex(stack).contains("{hex_text("CustomModelData")}{to_hex(number_of(item + GUARD))}"), "{client}: {to_hex(stack)}")
                 }
                 // Somebody else's.
                 var w = Writer.new()

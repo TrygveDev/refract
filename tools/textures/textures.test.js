@@ -485,6 +485,19 @@ test('a goat horn and a bundle are held up as a shield at hand, by a game that h
     const up = overrides.filter(o => o.predicate.blocking && o.predicate.custom_model_data)
     assert.deepEqual(up, [{ predicate: { custom_model_data: NUMBERS + horn.id + GUARD, blocking: 1 }, model: 'item/tooting_goat_horn' }], `protocol ${protocol}`)
   }
+  for (const protocol of [107, 340, 404]) {
+    const game = { ...own, ...Object.fromEntries(['stone_sword', 'golden_sword'].map(flat)) }
+    const files = new Files({ ...jar(newer), has: () => true }, { ...jar(game), version: 'test' }, protocol)
+    files.texture = () => {}
+    const { looks, bases } = dressWorn(files, all, name => name, name => items.get(name).maxDurability, items)
+    const arms = bases.find(b => b.name === 'shield')
+    const on = id => looks.find(i => i.id === id)
+    for (const { name, id } of all) {
+      assert.equal(on(id).as, name === 'goat_horn' ? 'golden_sword' : 'stone_sword')
+      assert.equal(on(id + GUARD).as, 'shield')
+      assert.deepEqual(arms.models[on(id + GUARD).look - 1], name === 'goat_horn' ? ['item/goat_horn', 'item/tooting_goat_horn'] : `item/${name}`)
+    }
+  }
   // 1.17 has a bundle, which the others go as there.
   assert.deepEqual(dressed(758, [horn, { ...red, base: 'bundle' }])[0], [[horn.id, 'golden_horse_armor'], [horn.id + GUARD, 'shield'], [red.id, undefined]])
   assert.deepEqual(dressed(759, [{ ...red, base: 'bundle' }])[0], [[red.id, undefined]])
