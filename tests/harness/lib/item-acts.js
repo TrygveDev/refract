@@ -4,7 +4,9 @@
 // A block that an item puts down at the click has to look like the newer one, and a pack can only draw something else on a state that is to spare (`tools/blocks/again.json`, asked of the games themselves). Of what goes
 // in the same place several times, as petals do, the first and the second have to be right by the same stack: the next click can come before the server has answered the last.
 import fs from 'node:fs'
-import { blocks, states } from '../../../tools/textures/data.js'
+import { blocks, items, states } from '../../../tools/textures/data.js'
+import { restsFor, staysFor } from '../../../tools/textures/items.js'
+import { lackedWorn } from '../../../tools/textures/version.js'
 import { load } from '../../../tools/registries/lists.mjs'
 import { FACTS, HELD, itemName, places, use } from './item-kinds.js'
 import { differences } from './item-sweep.js'
@@ -57,6 +59,17 @@ export function usedLike (protocol, item, apart = []) {
  * more or fewer go in a slot, or no bar shows how worn one is. Whatever another item of the game would do is in neither, and nor is what is held while the button is down, as a shield is too (`HELD_UP`).
  */
 export function beyond (protocol, left) {
+  if (!left.size) return { part: [], gone: [] }
+  // Before 1.14 there are no measurements of spare looks at placement in again.json. An empty table is no proof.
+  // In the jars of 1.13 to 1.13.2 only wear can select a separate model for one stack. Setting a durability also sets its limit to one.
+  // A stack that changes to a different item in the hand still needs that item's own use checked.
+  if (protocol < 477) {
+    const part = lackedWorn(protocol).filter(item => {
+      const what = left.get(item.name)
+      return what?.length === 1 && what[0] === 'stack' && items.get(item.name).stackSize > 1 && !staysFor(item) && !restsFor(item, items)
+    }).map(item => item.name)
+    return { part, gone: [] }
+  }
   const held = load('item').get(protocol).list.includes(HELD_UP)
   const never = [...left].filter(([item, what]) => !(held && what.includes('use') && HELD.has(use(item))) && !usedLike(protocol, item).length)
   const part = never.filter(([, what]) => what.every(w => COUNTS.includes(w))).map(([item]) => item)

@@ -22,7 +22,7 @@ import { repoRoot } from './paths.js'
 import { PROTOCOLS, RELEASES } from './versions.js'
 
 /** The oldest version that has been gone through. Everything of the newest version still counts on those before it. */
-export const SINCE = 477
+export const SINCE = 393
 
 // What was measured there on ten versions from 1.9.4 to 1.21.10 (run 52429815566): 8.6 to 9.1 blocks in two seconds, 1.7 to 1.8 with something held up, and 6.2 to 9.3 in the half
 // second after letting go at five times the speed.
