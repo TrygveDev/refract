@@ -14,9 +14,19 @@ test('engine/gen/aims.calx is up to date', () => {
 })
 
 test('a player of 1.8 aims at all of a stone and through water, and at the low half of a slab', () => {
-  for (const name of ['stone', 'oak_planks', 'tuff_bricks', 'cherry_planks', 'oak_stairs', 'glass']) for (const aim of aims(name)) assert.deepEqual(aim, { box: WHOLE, gives: false }, name)
+  for (const name of ['stone', 'oak_planks', 'tuff_bricks', 'cherry_planks', 'glass']) for (const aim of aims(name)) assert.deepEqual(aim, { box: WHOLE, gives: false }, name)
   for (const name of ['air', 'water', 'lava', 'cave_air']) for (const aim of aims(name)) assert.equal(aim, 'through', name)
   for (const aim of aims('stone_slab', { type: 'bottom' })) assert.deepEqual(aim, { box: [0, 0, 0, 16, 8, 16], gives: false })
+})
+
+test('stairs have their half and their step, and a corner is as straight ones', () => {
+  const [LOWER, UPPER] = [[0, 0, 0, 16, 8, 16], [0, 8, 0, 16, 16, 16]]
+  for (const name of ['oak_stairs', 'cherry_stairs', 'deepslate_tile_stairs']) {
+    for (const aim of aims(name, { half: 'bottom', facing: 'north' })) assert.deepEqual(aim, { box: LOWER, gives: false, step: [0, 8, 0, 16, 16, 8] }, name)
+    for (const aim of aims(name, { half: 'bottom', facing: 'east' })) assert.deepEqual(aim, { box: LOWER, gives: false, step: [8, 8, 0, 16, 16, 16] }, name)
+    for (const aim of aims(name, { half: 'top', facing: 'west' })) assert.deepEqual(aim, { box: UPPER, gives: false, step: [0, 0, 0, 8, 8, 16] }, name)
+    for (const aim of aims(name, { half: 'top', facing: 'south' })) assert.deepEqual(aim, { box: UPPER, gives: false, step: [0, 0, 8, 16, 8, 16] }, name)
+  }
 })
 
 test('grass gives way to a block, and flowers don\'t', () => {
@@ -49,5 +59,14 @@ test('every block that is shown by stands is one a player of 1.8 can aim at', ()
   const TORCH = [6.4, 0, 6.4, 9.6, 9.6, 9.6]
   const { coats } = shownOn(47)
   const shown = new Set(coats.flatMap(c => c.states.map((_, i) => c.first + i)))
-  for (const [name, block] of blocks) for (const [id, props] of states(block)) if (shown.has(id)) assert.deepEqual(aimOf(name, id, props), { box: name.endsWith('lantern') ? TORCH : WHOLE, gives: false }, name)
+  const HALVES = { bottom: [0, 0, 0, 16, 8, 16], top: [0, 8, 0, 16, 16, 16] }
+  for (const [name, block] of blocks) {
+    for (const [id, props] of states(block)) {
+      if (!shown.has(id)) continue
+      const { step, ...aim } = aimOf(name, id, props)
+      const box = name.endsWith('lantern') ? TORCH : HALVES[name.endsWith('_slab') ? props.type : name.endsWith('_stairs') ? props.half : ''] ?? WHOLE
+      assert.deepEqual(aim, { box, gives: false }, name)
+      assert.equal(!!step, name.endsWith('_stairs'), name)
+    }
+  }
 })
