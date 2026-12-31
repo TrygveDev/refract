@@ -17,6 +17,7 @@ import { looked } from './wanted.js'
 // `until` is the last protocol with a use for it: from 1.19.4 on plants are on states of their own, and nothing would lie over a sapling.
 const EMPTY = [
   { of: 'SaplingBlock', bits: 'block/moss_block', until: 761 },
+  { of: 'CactusBlock', bits: 'block/terracotta', until: 761 },
   { of: 'WeightedPressurePlateBlock', bits: 'block/oak_planks' },
   { of: 'FarmBlock', bits: 'block/copper_block' },
   { of: 'ChorusFlowerBlock', bits: 'block/oak_planks' },
@@ -26,15 +27,17 @@ const EMPTY = [
 
 // A vine that hangs on nothing is in no world, as the server takes such a one away. It is all there is to climb that can be empty. Up to 1.12.2 what goes as it hangs under a whole block, and
 // is drawn as another line there. Later games can't aim at it. Until a game has the vines of the Nether, those are one that hangs on all four sides, so there the one that has a ceiling too is lent. A real one of
-// those goes without the ceiling, which only shows to who looks up from inside it.
+// those goes without the ceiling, except up close on 1.13 to 1.13.2 where it keeps its state and gets a coat of its own.
 const SIDES = ['north', 'east', 'south', 'west']
-function lentVine (states, newest) {
+function lentVine (states, newest, protocol) {
   const vine = (sides, up) => states.find(s => s && s.block === 'vine' && [...SIDES, 'up'].every(side => s.props[side] === String(side === 'up' ? up : sides)))
-  const lent = (carrier, more) => [{ carrier: { ...carrier, as: newest(carrier.id), ...more }, bits: 'block/weeping_vines_plant' }]
+  const lent = (carrier, more, restore = false) => [{ carrier: { ...carrier, as: newest(carrier.id), ...more }, bits: 'block/weeping_vines_plant', restore }]
   const loose = vine(false, false)
   if (loose?.line) return lent(loose, { by: 'vine', ids: [loose.id], twins: new Map() })
   const [full, open] = states.some(s => s?.block === 'weeping_vines') ? [] : [vine(true, true), vine(true, false)]
-  return full && open && full.line === undefined ? lent(full, { to: open.id }) : []
+  if (!full || !open || full.line !== undefined) return []
+  const restore = protocol >= FLAT && protocol < 477
+  return lent(full, { to: open.id, turns: restore }, restore)
 }
 
 // A stalk of bamboo that has grown out looks as one that still grows, and a real one goes as that. It is a post that the game puts off its place by where in the world it is, as it does with dripstone, and
@@ -129,7 +132,7 @@ function lentAnvils (states, newest) {
 /**
  * A plant of chorus with an arm to each side and none up or down, for a chain that lies, up to 1.16.1: the games from 1.16.2 on have such a chain. It is as long, and 3.5 pixels thicker on each side. None grows like
  * that, as one that has air below it goes on upward (`ChorusFlowerBlock.randomTick`, 1.16.1 jar). A real one that a command put there goes as one with a stalk below. It takes its arms in when the player puts something
- * down at its ends, as nothing there is chorus, and is sent again then.
+ * down at its ends, as nothing there is chorus, and is sent again then. On 1.13 to 1.13.2 the plant keeps its own shape up close.
  */
 const LAST_BEAM = 736
 function lentBeams (states, newest, protocol) {
@@ -137,7 +140,7 @@ function lentBeams (states, newest, protocol) {
   const plant = sides => states.find(s => s?.block === 'chorus_plant' && [...SIDES, 'up', 'down'].every(side => s.props[side] === String(sides.includes(side))))
   return [['x', ['east', 'west']], ['z', ['north', 'south']]].flatMap(([axis, sides]) => {
     const [beam, stalk] = [plant(sides), plant([...sides, 'down'])]
-    return beam && stalk ? [{ carrier: { ...beam, to: stalk.id, as: newest(beam.id), by: 'beam', turns: true }, bits: 'block/iron_chain', of: /chain$/, axis }] : []
+    return beam && stalk ? [{ carrier: { ...beam, to: stalk.id, as: newest(beam.id), by: 'beam', turns: true }, bits: 'block/iron_chain', of: /chain$/, axis, restore: protocol < 477 }] : []
   })
 }
 
@@ -181,7 +184,7 @@ function lentOld (states, newest, protocol) {
 }
 
 // Whether it is one whose real ones need a coat.
-const isAlone = e => e.of && !e.axis && !e.skull && !e.same
+const isAlone = e => e.restore || (e.of && !e.axis && !e.skull && !e.same)
 
 // 1.16 and 1.16.1 have a chain of iron that hangs, and none that lies.
 const ONLY_HANGS = [735, 736]
@@ -223,7 +226,7 @@ export function setAside (spare, states = [], newest = () => undefined, protocol
     const carrier = spare.find(c => c.facts.class === of && !!c.wet === wet && !c.is.solid && !c.only && (!type || c.props.type === type))
     return carrier ? [{ carrier, ...how }] : []
   }))
-  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest, protocol), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }
 }
 
 // A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into
@@ -236,7 +239,7 @@ const STEP = 0.6 * 16
  */
 const SHORT = 2
 
-/** Whether `its` is one box as `real` is, on the same side of the block and as wide, and ends at most so much before it. */
+/** Whether `its` is one box as `real` is, on the same side of the block and as wide, and ends at most so much before it. So does a cactus under a decorated pot, which is a dot lower. */
 function shorter ([real, ...more], [its, ...rest]) {
   if (!real || !its || more.length || rest.length) return false
   const apart = real.map((n, i) => Math.abs(n - its[i])).filter(n => n > 1e-6)
@@ -405,7 +408,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
       const post = !one.carrier ? undefined : off ? posts(...[real, is].map(({ collision }) => atRest({ outline: collision, moved: true }))) : posts(real.collision, is.collision)
       const bump = apart(real.collision, is.collision)
       const lifts = [real, is].every(({ collision }) => collision.some(box => box[1] === 0) && collision.every(box => box[4] <= STEP))
-      if (!open && ((worse(bump[0], free) && post === undefined && (one.carrier || !shorter(real.collision, is.collision))) || (!lifts && worse(post ?? bump[1], Math.max(more, 0.05))))) continue
+      if (!open && ((worse(bump[0], free) && post === undefined && !shorter(real.collision, is.collision)) || (!lifts && worse(post ?? bump[1], Math.max(more, 0.05))))) continue
       const past = missed(atRest(real), atRest(is))
       if (!open && past > Math.max(0.5, aside)) continue
       if (s.wet !== look.wet && nows.some(n => s.wet !== n.wet)) continue
@@ -419,7 +422,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
       if (is.hard === 0 && real.hard > QUICK && nows.every(n => n.is.hard > 0)) continue
       const slower = Math.abs(Math.log2((Math.max(is.hard, 0) + 0.1) / (Math.max(real.hard, 0) + 0.1)))
       const cost = 8 * (bump[0] * 4 + bump[1]) + 4 * Math.min(1, past + apart(atRest(real), atRest(is))[1]) + (facts.sound === block.facts.sound ? 0 : 0.5) + (climbs(facts) === climbs(block.facts) ? 0 : 2) + (one.carrier ? 0 : 1.5) +
-        (clicks(facts) && !clicks(block.facts) ? 1 : 0) + slower / 4 + (is.hard === 0 && real.hard > 0 ? 1 : 0) + (is.replaced === real.replaced ? 0 : 1) + (s.wet === look.wet ? 0 : 4) + Math.abs(is.dims - real.dims) / 15
+        (clicks(facts) && !clicks(block.facts) ? 1 : 0) + slower / 4 + (is.hard === 0 && real.hard > 0 ? 1 : 0) + (is.replaced === real.replaced ? 0 : 1) + (s.wet === look.wet ? 0 : 8) + Math.abs(is.dims - real.dims) / 15
       if (best && cost >= best.cost) continue
       // One that can be seen may not stick out either.
       if (!one.carrier && !(formOf(s)?.spots.length && covers(coat.form, formOf(s), SHOWS))) continue

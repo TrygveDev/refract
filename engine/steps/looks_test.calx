@@ -1119,6 +1119,63 @@ fn a_text_that_fades_comes_off_a_mob_with_all_its_lines() {
     }
 }
 
+// How high each stand is, from what the client gets.
+fn hears_heights(rig: Rig, high: mut Map<i32, f64>) ! Error {
+    let names = packet_names(rig.client, State.Play, Bound.Clientbound)
+    for p in rig.out.to_client {
+        var r = Reader.new(rig.out.body(p))
+        let name = names[usize.wrap(p.id)]
+        if name.starts_with("spawn_entity") {
+            let id = try r.varint()
+            for _ in 0..16 { _ = try r.u8() }
+            _ = try r.varint()
+            _ = try r.f64()
+            high.insert(id, try r.f64())
+        } else if name == "entity_teleport" {
+            let id = try r.varint()
+            _ = try r.f64()
+            high.insert(id, try r.f64())
+        } else if name == "rel_entity_move" {
+            let id = try r.varint()
+            _ = try r.i16()
+            high.insert(id, (high.get(id) ?? 0.0) + f64(try r.i16()) / 4096.0)
+        }
+    }
+}
+
+@test
+fn the_lines_of_a_text_that_grows_move_apart() ! Error {
+    for client in [754, 761] {
+        var rig = rig_beside_a_golem(client)
+        rig.t.clock(100)
+        var high = Map<i32, f64>()
+        text_comes(mut rig, "One\nTwo")
+        try hears_heights(rig, mut high)
+        var second = 0
+        for (id, _) in high { if id != 6 { second = id } }
+        let from = high.get(6)! - high.get(second)!
+        var w = Writer.new()
+        w.raw([8, 1, 0, 9, 1, 20, 12, 39])
+        for _ in 0..3 { w.f32(4.0) }
+        rig.t.clock(120)
+        _ = text_data(mut rig, w.into_bytes())
+        try hears_heights(rig, mut high)
+        var had = from
+        for tick in 121i64..=143i64 {
+            rig.t.clock(tick)
+            _ = rig.wake(false)
+            try hears_heights(rig, mut high)
+            let now = high.get(6)! - high.get(second)!
+            assert(now >= had - 0.001, "{client}, {tick}: {had} and then {now}")
+            had = now
+            // Two ticks ahead, in the nearest size there is.
+            let wanted = from * (1.0 + f64.nearest(tick - 118).min(20.0) / 20.0)
+            assert((now - wanted).abs() < 0.35 * from, "{client}, {tick}: {now} and not {wanted}")
+        }
+        assert((had - 2.0 * from).abs() < 0.01, "{client}: {from} and {had}")
+    }
+}
+
 // It is written anew where it stands then, as none of its lines there is one it had on the mob.
 @test
 fn a_text_stays_whole_when_the_mob_it_is_on_goes_away() {

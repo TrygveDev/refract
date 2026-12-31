@@ -147,8 +147,8 @@ test('up to 1.11.2 the beds that are not red have a look of their own', () => {
 test('a model goes by how worn a stack is, and a real one looks like itself', () => {
   const jar = json => ({ version: 'test', json: () => json, read: () => Buffer.from(JSON.stringify(json)) })
   // As the game does it: the last whose every number is reached.
-  const seen = ({ json }, damage, damaged, more = {}) => {
-    const has = { damage: damage / 250, damaged: damaged ? 1 : 0, ...more }
+  const seen = ({ json }, damage, damaged, more = {}, uses = 250) => {
+    const has = { damage: damage / uses, damaged: damaged ? 1 : 0, ...more }
     return json.overrides.findLast(o => Object.entries(o.predicate).every(([k, v]) => (has[k] ?? 0) >= v))?.model ?? 'itself'
   }
   const own = { parent: 'item/handheld', textures: { layer0: 'item/x' } }
@@ -162,6 +162,11 @@ test('a model goes by how worn a stack is, and a real one looks like itself', ()
   const both = wornModel({ newest: jar(own), client: jar(bow) }, 'x', 250, ['crossbow'], 1)
   assert.deepEqual([[0, false], [40, false], [40, true], [43, true]].map(([n, d]) => seen(both, n, d, { pulling: 1 })), ['drawn', 'drawn', 'drawn', 'crossbow'])
   assert.throws(() => wornModel({ newest: jar(own), client: jar(own) }, 'x', 20, Array(6).fill('y'), 6), /don't fit/)
+  // The 55 uses of a cap leave room for thirteen stretches of four and three uses at the end.
+  const cap = wornModel({ newest: jar(own), client: jar(own) }, 'leather_helmet', 55, ['copper', 'netherite'], 2)
+  const leather = 'item/leather_helmet'
+  assert.deepEqual([1, 2, 3, 4, 5, 49, 50, 51, 54].map(n => seen(cap, n, true, {}, 55)),
+    ['copper', 'netherite', leather, leather, 'copper', 'copper', 'netherite', leather, leather])
 })
 
 test('a picture a game before 1.13 misreads is written anew for it', () => {

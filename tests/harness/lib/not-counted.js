@@ -39,7 +39,7 @@ function windowsByUse (protocol) {
   for (const name of menuNames(779)) {
     const { kind, of } = layout({ protocol, options: { packs: true } }, name)
     if (name !== kind && kind === 'furnace' && [0, 1, 2].every(n => of(n) === n)) {
-      out.set(name, ['A separate furnace type', 'Your game has one furnace screen. The title, slots, flames and progress arrow count. The recipe book is the regular furnace book.'])
+      out.set(name, ['A separate furnace type', 'Your game has one furnace screen. The title, slots, flames, progress arrow and recipe book count.'])
     } else if (name === 'lectern' && kind === null) {
       out.set(name, ['Buttons beside the book', 'Only the book screen can show the pages. Its arrows turn your own pages and its only other button closes the book. Reading, changing the shared page and taking the book all count. Use the extra page at the end.'])
     }

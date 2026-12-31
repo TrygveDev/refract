@@ -221,7 +221,12 @@ aims at it now, and was a gold plate, a sapling or sugar cane. So it is with the
 little and is there as far as one sees. On 1.9 to 1.19.3 those blocks stay on their carriers: an armor stand costs more, and they reach 64 blocks at most.
 
 **A crop that lends an age** is aimed at like a younger one from then on. From 1.19 on that counts too (`KEEPS` in `match.js`), so carrots, potatoes and nether wart keep their ages from 1.19.4 on, and what lay on them lies on a tripwire, kelp or a sapling.
-1.19 to 1.19.3 have too few of those, so two ages of carrots are lent there. Older games have so little to lend that something else would only take them.
+1.19 to 1.19.3 have too few of those, so two ages of carrots are lent there.
+
+On 1.9 to 1.13.2 `chooseBlocks` keeps the ages before it sets aside blocks for stands. Some plants then need a stand of their own.
+In the 1.13, 1.13.1 and 1.13.2 client jars the wire (`bie`, `bim`, `bin`) checks for an entity or shears only on the server. The game itself can change its connections.
+Sugar cane (`bhw`, `bie`, `bif`) can vanish when the player puts down a block next to it away from water. The server sends both kinds again as it does for saplings.
+Up to 1.12.2 the world checks for a change next door only on the server. In the client jars, follow the method that takes a position, a state and flags in `aht` on 1.9 and `amu` on 1.12.2.
 
 **What takes a moment to dig** goes on what breaks at a touch only if there is nothing else, from 1.19 on. Such a block is gone at the first click, and stays gone if the server is through with it within half a second. So a block of pale moss is leaves
 there and no longer TNT. A block of resin, which breaks at a touch itself, is a mushroom block there, as TNT is gone at a flint and steel (`strays`, below).
@@ -306,19 +311,22 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
 
 `tools/textures/under.js` finds that state for each look. It is one of these:
 
-- **One the pack draws nothing for.** One line, or state, of each kind is kept from the looks for that (`EMPTY`): a sapling about to grow, a plate with a signal, a low slab, a high slab, farmland and a chorus flower. The
+- **One the pack draws nothing for.** One line, or state, of each kind is kept from the looks for that (`EMPTY`): a sapling about to grow, from 1.18 to 1.19.3 an old cactus, a plate with a signal, a low slab, a high slab, farmland and a chorus flower. The
   real block goes as its twin. As a carrier such a sapling shows one block, and under coats it does so for more than sixty. From 1.19.4 on nothing lies over a sapling, and it is lent. Up to 1.12.2 their model has a box without size:
   a game that finds no box in a model shows a cube of pink and black for it (`ModelBakery`, *seen* in 1.9.4 and 1.12.2, run 51580637133). And 1.13 to 1.13.2 don't draw what a low slab or
   farmland covers of the block beside it, whatever the pack makes of them, so one would look through the world there. They lie only under what covers that by itself. The low slab has a floor as
   dark as coal for the strip a campfire leaves open (*seen* as sky in 1.13.2 before it had, run 51583287864).
+- **That cactus** is under decorated pots and some of the golem statues, from 1.18 to 1.19.3. It is as wide as a pot and a pixel lower (`SHORT`). A dragon egg has a pot's very form, but scatters purple sparks at each click. No cactus stands in water, so a pot
+  there is over leaves with water on 1.19 to 1.19.3, and dry on 1.18 to 1.18.2.
 - **One of the client's own that the coat hides**, if no empty one fits: a block may have it as well as any stand-in.
 - **Water**, where that is the stand-in already: seagrass and kelp stand in it, as in their own game.
 - **A vine that hangs on nothing**, up to 1.12.2, for weeping, twisting and cave vines: it draws nothing in the open, and can be climbed. Right under a ceiling the game hangs it there by itself: it
   adds a tuft of green at the top, and only that can be aimed at, so nobody could pick the berries there. No player has their feet in that place, so the vine there has the sapling that isn't drawn, as flowers do
   (`below_a_ceiling` in `laid.calx`). Glow lichen lies flat against the ceiling and keeps the vine.
   *Seen* in Mojang's own 1.9.4, 1.11.2 and 1.12.2 at 100 ms (scene `berries-under-a-ceiling.json`, run 52250381885, and 52252152107 beside 26.4.1), where the server says that the berries are picked and the vines gone. On `main` it said no (run 52248274100).
-- **A vine on all four sides and the ceiling, that is lent**, from 1.13 to 1.15.2 (`lentVine`). Those games know from the server which sides a vine is on, and can't aim at one that is on none. A real one like it goes as the one
-  without the ceiling, so what it loses is the sheet of leaves above it. Over it lie the vines of the Nether, cave vines, resin, sculk veins and glow lichen in the states nothing is left for. All can be climbed as far as that game lets one climb a vine: up to 1.13.2 only against something solid.
+- **A vine on all four sides and the ceiling, that is lent**, from 1.13 to 1.15.2 (`lentVine`). Those games know from the server which sides a vine is on, and can't aim at one that is on none.
+  The real vine loses the leaves overhead except within reach on 1.13 to 1.13.2. There it keeps all five sides under its own coat. The game can take leaves off when a neighbor changes, so the engine sends the vine again (`turns`).
+  Over it lie the vines of the Nether, cave vines, resin, sculk veins and glow lichen in the states nothing is left for. All can be climbed as far as that game lets one climb a vine: up to 1.13.2 only against something solid.
 - **Bamboo that is lent**, from 1.14 to 1.16.5, for dry dripstone and sulfur spikes (`lentStalks`): the two forms of a stalk that won't grow any more, whose real ones go as those that will and look the same.
   It is the only post those games have, and they put it off its place by a quarter of a block at most, where the real one is off by an eighth (`posts` in `match.js` says how much a body may differ). It is thinner than a thick spike by up to 4.5 pixels on each side. A sword cuts bamboo at one hit (`BambooBlock.getDestroyProgress`, 1.14.4 to 1.16.5 jars), and Calcite would dig on at the spike by itself then: it was gone after 2.25 seconds (*seen*, run 52274075594). So the server hears of that hit as of one that takes as long as it takes there (`cut` in `engine/dig_speed.calx`). In water there is none, and the walls stay.
   From 1.17 on dripstone itself lies under the sulfur spikes.
@@ -330,7 +338,8 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
 - **An anvil that is about to break, that is lent**, from 1.9 to 1.13.2, for a grindstone (`lentAnvils`). A grindstone goes as an anvil there, which the player walks into, aims at and clicks as before. Of the four ways one can lie in, two are lent, and a
   real one of those goes as the one turned half round, which has the same body and nearly the same looks. It has a coat of its own too, so near the player it lies as it should.
 - **A plant of chorus with an arm to each side**, from 1.13 to 1.16.1, for a chain that lies (`lentBeams`). It is as long as the block and 3.5 pixels thicker than the chain on each side, so one stands a quarter of a block too high on it. No
-  plant grows like that. In water there is none, so there the pane stands under the chain, and the server is told that who walks into the ends of the chain stands beside it.
+  plant grows like that. Put one there with a command and it has a stalk underneath except within reach on 1.13 to 1.13.2, where each of the two directions gets its own coat.
+  In water there is none, so there the pane stands under the chain, and the server is told that who walks into the ends of the chain stands beside it.
 - **What 1.9 to 1.12.2 lend by name** (`lentOld`). Those games work out by themselves what a wall, a pane or a plant of chorus is joined to, so a post that stands alone can't be lent: beside a whole block it grows an arm.
   - *The wall of mossy cobblestone, however it is joined*, for icicles, dripstone and sulfur spikes. A real one goes as a wall of cobblestone, which joins the same, and near the player it has a coat of its own over the lent one. So farther off than 32 blocks,
     or past the nearest 512, it has no moss. A spike was such a wall to who touches it before.
@@ -436,7 +445,9 @@ pack has 22 fonts for 1.16 to 1.19.3 (`tools/textures/texts.js`), and the engine
 - **A box is made of plain rectangles**, 1 to 32 dots wide, of four strengths, with the color of the text they are in. The game draws one of its own from one dot before a name to one behind it. A name that leads back to less than nothing has none, as its sides are the wrong way round.
 - **A shadow is the text once more**, darker and a dot lower, written first. Six sizes have one.
 - **Lines under and through words are low boxes.** A game draws its own a hundredth of a dot behind the letters, so a box of ours hid them (*seen* on 1.16.1 to 1.19.3, run 52485958687).
-- **What those letters can't say has the usual size**: letters the game takes from elsewhere, such as Chinese ones, words the game finds by itself, such as the name of a key, and a font of a server's own. It still gets its box.
+- **What those letters can't say has the usual size**: letters the game takes from elsewhere, such as Chinese ones, words the game finds by itself, such as the name of a key or of an item in the player's language, and a font of a server's own. It still gets its box, but for the last two: nobody but the game knows how wide those are.
+  So a line with them has no box where the text is to have none, as it leads back as far behind the words as before them. Where the box has a color of its own, that line has the gray one of a name, and the lines beside it have theirs.
+- **A line that would be too long for a name** is written without the fonts. A game reads 32767 letters for a name, and a line that changes its color with each letter takes a hundred for one. If it is too long even so, it has the look of its first letter.
 - **They make the pack 130 to 140 kB larger**, of 3.2 to 4.3 MB. Each font is loaded into the game with a picture of its own for its letters, about 0.8 MB.
 
 Before 1.16 a text can't name a font. Its letters could be in the game's one, as those of signs that hang are. There isn't room for fifteen sizes of each.
@@ -942,8 +953,9 @@ goes as another that does wear out, its *base*, with a number of its own
   a diamond tool. An empty list of attributes takes a sword's strength and speed away, and a weapon has [its own](MAPPINGS.md) there.
 - **It is worn:** the base is the stand-in it has without the pack, such as an iron pickaxe for a copper one. The base's
   uses are cut in up to 24 stretches, more than the bar has pixels. Which stretch says how worn the item is, and where
-  in the stretch says which item it is. Each has three uses there, because the game itself takes up to two off before the server
-  says so.
+  in the stretch says which item it is. A tool gets three uses there, because the game itself takes up to two off before the server answers.
+  Leather armor gets one. In all 17 clients from 1.9 to 1.13.2 a hit returns before it can wear armor in the player's own game
+  (`sa` in 1.9, `vp` in 1.12.2, `afa` in 1.13.2). A cap with 55 uses has room for 13 stretches. In each, copper takes the second number and netherite the third.
 - **It is a real one of that base:** it goes as it is, but for a wear that would show it as another item. That is moved
   by a few uses, for this client only.
 
