@@ -1,6 +1,5 @@
 // A shelf takes a click at its front, and at its other sides the player uses what they hold. A game that has no shelves has an open trapdoor of wood under the
 // one it is shown, which takes every click, and one of iron, which takes none, while the player looks at a side (engine/steps/s777_778/aside.calx).
-import { stateOf } from '../../../../../tools/textures/data.js'
 import { below } from '../../../../../tools/textures/mappings.js'
 import { shownOn, stateText } from '../../../../../tools/textures/shown.js'
 import { at, spot } from '../context.js'
@@ -21,8 +20,7 @@ export default {
     // It stands along the south of its block, so the player sees its front and its top from here.
     const pos = at(0, 0, 1)
     const [front, top] = [{ x: pos.x + 0.5, y: pos.y + 0.5, z: pos.z + 0.8125 }, { x: pos.x + 0.5, y: pos.y + 1, z: pos.z + 0.95 }]
-    const wood = own[under.find(([state]) => stateText(state) === SHELF)?.[1]]
-    const iron = own[asides.find(state => { const [, p] = stateOf(state); return p.facing === 'north' && p.waterlogged === 'false' })]
+    const [wood, iron] = [under, asides].map(pairs => own[pairs.find(([state]) => stateText(state) === SHELF)?.[1]])
     const has = () => client.block(pos)?.state
     const named = state => state === wood ? 'the one of wood' : state === iron ? 'the one of iron' : `${client.block(pos)?.name} (state ${state})`
     /** How often the client was told of a block since `since`. */
