@@ -155,6 +155,7 @@ pub fn ask_plants(net: NetCtx, current: Connection, protocol: i32, clicks: List<
     w.u64(player.raw)
     w.varint(protocol)
     for click in clicks {
+        w.bool(click.preview)
         w.bool(click.hit != none)
         w.i64(if let hit = click.hit { hit.pack_xzy() } else { 0 })
     }
@@ -305,6 +306,8 @@ fn tell_plants(region: RegionCtx, player: Player, connection: Connection, protoc
     let height = place.y + eyes(region, player, protocol)
     let (yaw, pitch) = (f64(place.yaw), f64(place.pitch))
     while r.left() > 0 {
+        let ok(preview) = r.bool() else return
+        var seen = false
         let ok(hits) = r.bool() else return
         let ok(packed) = r.i64() else return
         let hit = Position.unpack_xzy(packed)
@@ -315,12 +318,24 @@ fn tell_plants(region: RegionCtx, player: Player, connection: Connection, protoc
             if let far = water_plants.meets(place.x, height, place.z, yaw, pitch, p, i32.wrap(state)) {
                 if far > reach { break }
                 var w = Writer.new()
-                w.string(String(water_plants.CHANNEL), 32767)
+                if preview {
+                    w.string("refract:aim_at_plant", 32767)
+                    w.varint(i32.wrap(state))
+                    seen = true
+                } else {
+                    w.string(String(water_plants.CHANNEL), 32767)
+                }
                 w.i64(p.pack_xzy())
                 if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, id, w.into_bytes()) { return }
                 break
             }
             if picks.fills(i32.wrap(state)) { break }
+        }
+        if preview and not seen {
+            var w = Writer.new()
+            w.string("refract:aim_at_plant", 32767)
+            w.varint(0)
+            if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, id, w.into_bytes()) { return }
         }
     }
 }

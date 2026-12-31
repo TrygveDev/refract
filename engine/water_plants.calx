@@ -46,6 +46,7 @@ const PLANTS: [(i32, i32, i32, i32); 8] = [
 
 /// What a (client, server) pair needs: the client's packets as the server gets them, and the server's.
 pub struct WaterPlants {
+    moves: List<i32> = []
     dig: i32
     punch: i32
     attack: i32
@@ -54,13 +55,22 @@ pub struct WaterPlants {
 
 /// What one connection's player does with the left button.
 pub struct Reaching {
+    pub aimed: Position? = none
     /// When they last swung, hit or dug, in ticks.
     last: i64 = -1000
 }
 
 /// A click that may have been meant for a plant: the block it hit, or none if it hit nothing.
 pub struct Click {
+    pub preview: bool = false
     pub hit: Position?
+}
+
+fn trial_block(at: Position, state: i32) -> Sent {
+    var w = Writer.new()
+    w.i64(at.pack_xyz())
+    w.varint(state)
+    return Sent { id: 11, body: w.into_bytes() }
 }
 
 fn place(names: List<str>, name: str) -> i32 {
@@ -72,6 +82,7 @@ fn place(names: List<str>, name: str) -> i32 {
 pub fn water_plants(client: i32, server: i32, clientbound: List<str>, serverbound: List<str>) -> WaterPlants? {
     if client < FROM or client > TO or server != NEWEST { return none }
     return some(WaterPlants {
+        moves: if client == 340 { [place(serverbound, "look"), place(serverbound, "position_look"), place(serverbound, "position")] } else { [] },
         dig: place(serverbound, "block_dig"),
         punch: place(serverbound, "punch"),
         attack: place(serverbound, "attack"),
@@ -80,8 +91,34 @@ pub fn water_plants(client: i32, server: i32, clientbound: List<str>, serverboun
 }
 
 impl WaterPlants {
+    // Only the 1.12.2 trial in the flat test world. A crop is visible so we can spot it staying behind.
+    pub fn preview(self, id: i32, body: List<u8>, p: mut Reaching, changes: mut List<Sent>) -> bool {
+        if self.moves.is_empty() or id != self.payload { return false }
+        var r = Reader.new(body.copy())
+        let ok(channel) = r.string(MAX_STRING) else return false
+        if channel != "refract:aim_at_plant" { return false }
+        let ok(state) = r.varint() else return true
+        var next: Position? = none
+        if state != 0 {
+            let ok(raw) = r.i64() else return true
+            let at = Position.unpack_xzy(raw)
+            next = some(Position { x: at.x, y: at.y + 64, z: at.z })
+        }
+        if p.aimed == next { return true }
+        if let old = p.aimed { changes.push(trial_block(old, 9 * 16)) }
+        if let fresh = next {
+            let age = if state == 2370 { 5 } else if state >= 19248 and state < 19274 { 3 } else { 7 }
+            changes.push(trial_block(fresh, 59 * 16 + age))
+        }
+        p.aimed = next
+        return true
+    }
+
     /// Looks at packet `id` on its way to the server at the tick `now`, which `r` is at the start of. Returns the click the host is to look into.
     pub fn follow(self, p: mut Reaching, dressed: Dressed, id: i32, now: i64, r: mut Reader) -> Click? ! Error {
+        if dressed.coats and self.moves.position(|n| n == id) != none {
+            return some(Click { hit: none, preview: true })
+        }
         if id != self.dig and id != self.punch and id != self.attack { return none }
         let before = p.last
         p.last = now

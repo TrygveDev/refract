@@ -2716,6 +2716,11 @@ impl Translator {
             }
         }
         if let watch = routes.value.water_plants {
+            var changes = List<Sent>()
+            if watch.preview(id, body, mut self.reaching, mut changes) {
+                for packet in changes { out.push(Bound.Clientbound, packet.id, packet.body) }
+                return
+            }
             if let dig = watch.answered(id, body) {
                 out.push(Bound.Serverbound, dig.id, dig.body)
                 return
