@@ -37,6 +37,8 @@ export default {
 
     const place = async block => {
       await server.order(`setblock ${spot(ground)} minecraft:air`)
+      // Else the one before it is still what the player sees, and is taken for this one.
+      await ctx.until(() => client.block(ground)?.air, 3000)
       await server.setBlock(ground, block)
       await ctx.until(() => { const b = client.block(ground); return b && !b.air }, 3000)
       // What lies under a display comes once that is there.
