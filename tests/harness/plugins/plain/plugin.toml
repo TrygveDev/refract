@@ -1,0 +1,5 @@
+id = "plain"
+name = "Plain"
+version = "0.1.0"
+api_version = "1.8"
+capabilities = ["commands", "world_write"]
