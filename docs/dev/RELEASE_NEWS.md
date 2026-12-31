@@ -9,6 +9,7 @@ Check each claim against the release notes or [compatibility report](../COMPATIB
 Record later changes here when the pull request title alone would miss something important.
 Before the next release, move those details into its release files. Remove each line once you have covered it.
 
+- **On 1.8 to 1.16.5 you can dig and build from y -64 to 319 by default.** You see 256 blocks of height at a time. When the view shifts, the picture can pause and F3 can be 64 blocks off. Set `whole_height = false` to keep the old view.
 - **On 1.8 to 1.12.2, cod, salmon and tropical fish are silent while they swim, as they are today.** You used to hear a silverfish. On 1.8 a snow golem no longer sounds like steps in the snow while it stands still.
 - **Lava Chicken plays its own song on 1.8 to 1.20.2** with the pack. It used to play disc 13 there. Those players download 1.4 MB more, and each their whole pack once more, as the sounds are in it. On 1.8 to 1.9.2 the song goes on for up to a second after the disc is taken out.
 - **A server's own pack can be 12 MB**, down from 13, for every version through 1.20.2 to hear newer sounds. The log says which don't.
@@ -17,7 +18,6 @@ Before the next release, move those details into its release files. Remove each 
 
 Players and owners have these already. Use a line when it fits, such as in an answer to somebody or beside a related change.
 
-- **On 1.16.5 and older, you now see and reach the whole height of a world**, from y -64 to 319, without the owner setting anything. In a mine below y 32, and high up beside a tall building, F3 is 64 blocks off. Everywhere else it is right. Before, the sea was at y 127. Owners who want the fixed 256 blocks back set `whole_height = false`.
 - **On 1.8, the pack warning now tells you to create the folder first.** On 1.19.2 and older, the chat warning tells you which version to use when the server requires signed chat.
 - **If a pack download stops, you get one more chance to download it.** Previously you saw stand-ins until you rejoined, and on 1.9 to 1.20.2 you had no newer sounds either. Minecraft 1.21.3 sometimes drops a download on its own.
 - **On 1.13 to 1.16.5, an interrupted download no longer covers the screen** when the server has its own pack. Previously, “Downloading file” stayed on screen until you rejoined. On 1.17 to 1.20.2, the game sometimes asked to continue without a pack you already had. That question now closes on its own.

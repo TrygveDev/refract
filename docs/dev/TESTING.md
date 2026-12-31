@@ -2033,6 +2033,10 @@ and 2 shorter of 117 at the 99th of 100, give or take 11. It was longer on three
 `shaft` and `sky` are played only when `--only` names them. In `shaft` a player up to 1.16.5 goes down a shaft of their own from Y 140 to 12 and is teleported back up, in `sky` they glide from Y 300 to the land, so the [window onto the
 world](WHOLE_HEIGHT.md) moves for many of them at different moments. `--settings whole_height=false` plays the same evening without it.
 
+On 1.12.2 and 1.13.2 the game may first get a position 2,048 blocks away at the right height while the old land goes away.
+Wait for the chunk at the bot's feet before falling and opening the elytra. To check a flight, ask the server for `FallFlying` and `fall_distance` just before the trip home.
+In run 52968403447 all 20 bots that died had `FallFlying:0b` and had fallen at least 97 blocks. All 62 that waited were flying and survived.
+
 Read the lines about what failed before the times: a trip that wasn't there in time, a player who died, and how long it took until a `/tp` reached a game (`a teleport was there after …`). On a server with
 too much to do a player who was put up high has fallen for seconds before they know it, and that isn't the window. In the first such evening, of 24 December 2026, 74 of 143 trips to the sky and 3 of 158 down the shaft failed, all by the bots' own doing
 (run 51582479904): they learned their height from the console's answer, they took a `/tp` that was still on its way for a fault of 64 blocks, and their library left standing what a chunk that comes anew

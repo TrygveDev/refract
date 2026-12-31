@@ -9,9 +9,9 @@ Those games know only y 0 to 255. The 26.4.1 overworld spans 384 blocks, from y 
 
 | Server height | What F3 shows |
 |---|---|
-| Below y 32, and from there until you are back at y 56 | 64 more than the server |
-| From y 56 to 208 | The same as the server |
-| From y 224 beside something built above y 255, until you are below y 208 | 64 less than the server |
+| Low, usually below y 32 and until you are back at y 56 | 64 more than the server |
+| In the middle, including sea level | The same as the server |
+| High, usually from y 224 beside something built above y 255 until you are below y 208 | 64 less than the server |
 
 [What shows a height](#what-shows-a-height) has the rest.
 
@@ -33,7 +33,7 @@ The overworld has three windows.
 | True | y 0 to 255 | the server's | down below y 32, up from y 224 on if there is something to see up there |
 | High | y 64 to 319 | 64 lower | down again below y 208, or when there is nothing to see up there |
 
-From y 56 to 208, F3, `/tp` and signs always agree with the server. Taller worlds from data packs have more windows.
+Between y 56 and 208, F3, `/tp` and signs usually agree with the server. Taller worlds from data packs have more windows.
 Worlds at most 256 blocks tall, including the Nether and the End, have one fixed window.
 
 **Only for something to see**
@@ -99,9 +99,13 @@ game has more to draw than it can.
   ground (`SkyLightSectionStorage.onNodeAdded`). For the land around a player that took 5.5 s on 1.14.4 and 10.5 s on 1.16.5 with the engine out of Mojang's jars, and left 274,401 blocks with the wrong light. So before each new chunk the old one in its place goes
   and the eight around it (`Window.around`), and none is left beside the new ones when the first go out (`Window.shown`). With that it takes 0.1 to 0.3 s and no light is wrong. On the way up the new land is lower than the old and nothing of the kind happens.
 
-**In a fall.** The game stands still while it takes the land in, and then does up to ten of the ticks it has missed at once. Ten moves come in one tick then, and a server takes more than five of them for one, so somebody who falls fast was put back where they had been
-("moved too quickly!"). From there the window went up again, they fell again, and so on. So for ten seconds after a move, and after the last time that moves came at once, the server gets no more than five of the player's moves in any two ticks in a row, and all else they say stays behind those (`engine/strides.calx`). Nobody notices:
-the ten are through after three ticks. What a player steers goes no further than the ten blocks a tick that a server takes, and nothing goes up any more from before the server set it back. And somebody whom the server puts back a little all the same keeps the window they have, for ten seconds or until they stand (`Window.sets_back`, `fell_lately`).
+**In a fall.** When a game starts drawing again after a pause it can send ten moves at once. The server counts more than five moves in a tick as one. A fall of ten ticks can cover 39 blocks,
+so the server can put the player back ("moved too quickly!"). Refract spreads those moves over at least three ticks. For up to ten seconds after the shift the server gets at most five moves in any two ticks in a row.
+A boat or a mount has to stay within ten blocks too. A correction from the server cancels any moves of the mount still waiting.
+A player put back part of the way keeps the new window until they stand or ten seconds have passed (`Window.sets_back`, `fell_lately`).
+
+Replies to keep-alives pass the queue. Everything else keeps its order. Refract lets the whole queue through if it reaches 400 packets, after ten seconds on the host's clock, or if it hasn't shrunk
+over four ticks averaging at least 125 ms. At that speed five moves every two ticks can no longer catch up with a game at 20 moves a second. See the 150 ms test in `engine/strides.calx`.
 
 **A death.** Who dies in a mine and wakes up over it comes into another window. From 1.14 on the game keeps its chunks then (`ClientPacketListener.handleRespawn`), and the server takes none away from
 a dead player but sends them all again. So the ones from before are taken away with the player's first place, or they would stand inside of what lay around them down there. The game holds still until
@@ -146,7 +150,7 @@ machine (`evening-pair.js`, run 51584293454): the window makes no difference tha
 | 20 on versions from 1.8.9 to 26.4.1, the usual evening | 6.0 and 5.7 ms | 38.8 and 38.7 ms | 964 and 960 MiB |
 | 10 on the five versions, the usual evening | 6.1 and 5.5 ms | 31.5 and 30.0 ms | 754 and 734 MiB |
 
-It costs nothing that can be measured. But something was wrong in the first two rows, see [What is still wrong](#what-is-still-wrong).
+The first two rows include [deaths and timeouts](#deaths-and-timeouts-in-the-evening-tests).
 
 **An evening of nothing but moves.** 20 players on these five versions who do nothing else than go down a shaft and fall out of the sky, for five minutes (`evening.js --only shaft,sky`, run 51621070969): 592 times down,
 nobody thrown out, none of the 16.7 million calls over the limit, and the longest took 10.1 ms. All at once it was 11 to 18 ms in such evenings. The same again for three minutes, twice each way in turn on one machine (`evening-pair.js`,
@@ -163,14 +167,16 @@ as Calcite's limit goes by the processor's time and stopped none of them.
 On 28 December the two were played in turn again, on Calcite's `main` of the 27th (run 52195636538). Refract took 5.5 ms of a tick both ways with 5 players, and 55.2 ms all at once and 55.6 in portions with 20. The longest calls
 were 4.9 and 6.4 ms all at once and 4.7 and 3.1 in portions with 5, and 25.6 and 16.4 against 17.9 and 15.1 with 20.
 
-## What is still wrong
+## Deaths and timeouts in the evening tests
 
-Found on 29 December in the evenings above (run 52489781730) and not mended yet. This has to be right before it is on by default.
+On 29 December 13 bots died after a teleport home from a glide and five lost their connection on a slow server (run 52489781730).
 
-- **Players of 1.12.2 and 1.13.2 die of a fall right after a `/tp` home from the sky.** In the four evenings with the window, 13 deaths of 1.12.2 and 1.13.2, all alike: put up to y 300, they glide for 12 to 25 seconds, the server puts them back to y 141, and within
-  a second or some they "fell from a high place". Without the window nobody died. From 1.14 on nobody did either, and there the window stays where it is on such a flight.
-- **On a server that is far too slow, a player falls further and further behind.** `engine/strides.calx` lets five moves through in two ticks. A game says 20 a second, so with ticks of more than 125 ms more come than go, and as moves that wait make it last longer, it never ends. Everything else the
-  player says waits behind them. With 50 players and ticks of 138 ms five players lost their connection ("Timed out"), and none without the window.
+- On 1.12.2 and 1.13.2 the game waits 2,048 blocks away while the old land goes away. The bot took that first position for its destination and tried to open the elytra there.
+  In 124 flights (run 52968403447) half waited for the chunk. Of the 62 that tried at once, 36 tried over missing land. The server saw 20 of those falling with closed wings,
+  eight on 1.12.2 and twelve on 1.13.2. They had fallen 97 to 106 blocks before the trip home. Those same 20 died. Every other flight had `FallFlying:1b` on the server, including all 62 that waited.
+  The bot now waits. With a fixed window all 124 flew. On `main` all 126 with the setting on and 122 with it off flew (run 52968407164).
+- With 138 ms ticks the queue of moves could keep growing and renew its own deadline forever. Even replies to keep-alives waited. The queue now [empties on a slow server](#how-it-moves).
+  `main` has no such queue, even with `whole_height = true`.
 
 ## What was seen
 
@@ -192,10 +198,8 @@ The window went down at y 40 then and up at y 208. The rows of 29 December are w
 | All that is new and hangs on stands, past y 32 and 56, with the pack (`whole-height-newest`, 1.9.4 to 1.16.5, 29 December) | It all stays where it is on 26.4.1. After a `/tp` it hangs in the air for up to half a second until the floor is there | 52486993397 |
 | A step up past y 246 and a fall past y 32, mobs in sight, slow line (`whole-height-mobs`, 29 December) | Every mob is in its place. The picture stands still for 0.05 to 0.44 s on the way up | 52491775807 |
 
-- **Bots.** The [survival suite](TESTING.md#survival-gameplay) with the window on: 829 stages passed on 1.8.9, 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.15.2 and 1.16.5, the worlds of a data pack with 1,024, 128 and 256 blocks, the Nether and the End among
-  them (run 51582504752). One failed the first time, a camel that had sat down by itself, which the stage now keeps on its feet (run 51583960137).
-  On 29 December, with today's heights and on by default, 923 passed on the same nine versions (run 52488283053). `shelves` failed on 1.14.4 and 1.15.2, and does so on `main` and with `whole_height = false` too
-  (runs 52490456068 and 52490460501). `swing` failed once on 1.8.9 and passed when it was played again.
+- **Bots.** The [survival suite](TESTING.md#survival-gameplay) on 31 December passed 926 stages with the window on by default (run 52969885481) and the same 926 with `whole_height = false` (run 52969892747).
+  Both skipped the same 55. They played on 1.8.9, 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.15.2 and 1.16.5.
 - **In portions.** `whole-height-far` in the five games before (run 51621138271) and after (run 51621133979) the land of a move went out 1 MiB a tick, and after it on the slow line (run 51621129598): the pictures are the same, with no gap in the land. A line in
   the chat waited 0.10 to 0.62 s behind a move before, and 0.10 to 0.51 s after. On 28 December the five games showed the same on the slow line (run 52193635994).
 - **How long everything else waits.** On the slow line, whatever the server said around a move came 0.2 to 1 s late at most, and usually 0.13 to 0.2 s. Before Refract waited for the line it was 2.4 s.

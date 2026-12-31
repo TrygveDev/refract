@@ -281,6 +281,19 @@ fn a_burst_does_not_renew_the_ten_seconds() {
 }
 
 @test
+fn a_full_queue_goes_in_order_even_without_a_turn() {
+    var c = Strides {}
+    c.begin([1], 3, 4, 0)
+    c.add(Said { id: 1, body: [7] })
+    for _ in 2usize..FULL { c.add(Said { id: 9, body: [] }) }
+    assert(c.next() == none)
+    c.add(Said { id: 9, body: [8] })
+    assert(c.next()!.body == [7])
+    for _ in 2usize..FULL { assert(c.next()!.body.is_empty()) }
+    assert(c.next()!.body == [8] and c.over())
+}
+
+@test
 fn ticks_of_150_ms_let_everything_through_when_moves_pile_up() {
     var c = Strides {}
     c.begin([1, 2], 3, 4, 0)

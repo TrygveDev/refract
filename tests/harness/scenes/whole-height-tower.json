@@ -66,9 +66,13 @@
     { "command": "item replace entity {player} armor.chest with minecraft:elytra" },
     { "command": "tp {player} 107.5 301 100.5 -90 10" },
     { "wait": 700 },
-    { "hold": "space", "ms": 150 },
+    { "hold": "space", "ms": 80 },
+    { "wait": 80 },
+    { "hold": "space", "ms": 80 },
     { "record": "off the tower on wings", "marks": "(C>S play teleport_confirm 0x00 5B|S>C play window_items)", "late": 200 },
-    { "wait": 12000 },
+    { "wait": 3000 },
+    { "expect": "entity @a[name={player},nbt={FallFlying:1b}]" },
+    { "wait": 9000 },
     { "cut": 1 },
     { "shot": "after the flight" }
   ]

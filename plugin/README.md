@@ -445,16 +445,17 @@ Refract moves that view with those players, so they can explore, dig and build a
 | Where you go | Server heights you see | Height on F3 |
 |---|---|---|
 | Nearly everywhere | y 0 to 255 | Same as the server |
-| Down below y 32, until you are back at y 56 | y -64 to 191 | 64 too high |
-| Up above y 224 near something built above y 255, until you are below y 208 | y 64 to 319 | 64 too low |
+| In a mine, usually below y 32 on the way down and up to y 56 on the way back | y -64 to 191 | 64 too high |
+| High up, usually from y 224 near a tall building and down to y 208 on the way back | y 64 to 319 | 64 too low |
 
 **Use the server height in chat, on signs and in commands.** In a mine, take 64 off what F3 shows before you write down the coordinates of your base.
 A minimap or another client mod shows the same height as F3. `~` in a command is always right, and Tab after `/tp` fills in `~ ~ ~` for your own position,
 even if you are looking at a block.
 
-In a mine the picture freezes briefly when the view shifts. High up the ground disappears for a moment, on a slow connection for up to a second,
-and mobs for a fifth of a second. If you go up and down past y 32 all the time, the view shifts less often.
-A tower more than 80 blocks away, or seen from the ground, ends at y 255.
+When the view shifts, the game has to load the land again. The picture can pause, especially on 1.13.2.
+On a slow line the ground can disappear for about a second. If you fall fast, the server can put you back part of the way.
+The view shifts less often if you keep crossing the same height. From the ground a tall tower ends at y 255.
+On 1.8 to 1.13.2 the view also shifts when you fly above y 255 over open land.
 
 The Nether, the End and other worlds up to 256 blocks tall never shift. Players on 1.17 and newer always see the whole world.
 
