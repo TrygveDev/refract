@@ -154,9 +154,10 @@ node tests/harness/bin/bots.js --run 51184347770                          # what
 plays a round, [survival](#survival-gameplay) unless you name another program, and says in a few lines what came of it: each fault once, with the versions that have it, and one line in the end. Options it doesn't know are the program's.
 
 - **Several servers at a time.** Every stage starts clean, so the stages of a version are shared out over servers of about two minutes each (`lib/survival/parts.js`), and a round takes as long as its machines need, not as long as its stages do one after another.
-- **Eight servers on a machine** of GitHub's. A bot mostly waits, so four of them left it nine tenths idle. *Measured* on 28 December 2026, each stage against the same one in ordinary rounds of four: with eight servers half of the stages take no longer
-  and nine of ten at most 1 % longer, or 6 % with the pack, where two rounds of four differ by 2 % (runs 52267720881 and 52274425534, 13 and 16 % busy). With twelve and sixteen the stages are as quick, but a server took over half a second to answer in up to 10 of 206 stages, nearly always
-  the first one, while all of them started (runs 52271265798, 52274425534 and 52274768394). With four that is one in 700, and with eight it was one in 387. So five versions with all stages are 7 machines and not 12, and all 32 take half the time. `refract-e2e.js` stays at four. What measures time, such as `evening.js` and
+- **Sixteen servers on a machine** of GitHub's. A bot mostly waits, so four of them left it nine tenths idle. *Measured* on 31 December 2026 on 18 versions, each stage against the same one with eight servers: half of the stages take no longer,
+  and nine of ten at most 1.5 % longer (runs 52973208780 and 52969892747). A machine plays 43 stages a minute that way, and 24 with eight servers. What fills a machine is a server that starts, so two start at a time and the others wait for them (`--starting`).
+  When all of them started at once, a server took over half a second to answer in up to 10 of 206 stages, nearly always the first one (runs 52271265798, 52274425534 and 52274768394). Now that is 2 of 654, just as with one start at a time (run 52977299825), and with eight servers it was 1 in 387.
+  So five versions with all stages are 4 machines, where they were 12 with four servers each. `refract-e2e.js` stays at four. What measures time, such as `evening.js` and
   `slowest.js --ms`, has a machine to itself, and a time that a stage of survival tells, such as the longest call of `hoard`, is from a machine that others use too.
 - **Here** a round is played when all servers together need twenty minutes at most, which is four or five in all. It builds the plugin from the worktree, once for the same sources, on the Calcite `plugin/get-sdk.sh` names, which it builds once as well, or on
   `REFRACT_CALCITE`. Where the machine has a queue, each server takes its own turn. `--here` plays any round here.
@@ -960,7 +961,7 @@ npm run survival -- --task <name> --jobs 4 --out survival.json  # every client t
 [`bots.js`](#a-round-of-bots) builds the plugin, plays a round of it here or on GitHub, and sums it up. Use that unless you want the program itself.
 
 Each client gets its own server with the plugin installed as in "Direct plugin sessions".
-`--jobs` runs several servers at once on neighbouring port slots, each with a process of its own, and shares the stages of a version out over them. `--part 2/6` plays one of six machines' share. Mineflayer plays 47 to 775, and the scripted
+`--jobs` runs several servers at once on neighbouring port slots, each with a process of its own, and shares the stages of a version out over them. `--starting` says how many of them start at the same time, two unless told. `--part 2/6` plays one of six machines' share. Mineflayer plays 47 to 775, and the scripted
 client of [modern-gameplay.md](../../tests/harness/modern-gameplay.md) plays 776 to 779. This suite is not
 part of CI: it needs a Calcite executable and takes about two minutes per client, and six
 with the thirteen stages from `storage` on.
