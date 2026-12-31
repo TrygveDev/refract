@@ -167,6 +167,13 @@ pub struct Hat {
     pub at: Vec3 = (0.0, 0.0, 0.0)
 }
 
+/// A mark on a map, and which of the text's pieces it says.
+pub struct Mark {
+    pub x: i8
+    pub y: i8
+    pub nth: usize
+}
+
 /// A map that shows pieces of a text (`frames`): the numbers of its frame and of the map, the block that hangs in, and what was last written on it.
 pub struct Sheet {
     pub id: i32

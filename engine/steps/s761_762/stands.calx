@@ -4,7 +4,7 @@ module steps.s761_762.stands
 
 import alike.{NONE, any_stand, floats}
 import step.{Ctx}
-import steps.s761_762.display.{NORTH, Stance, pose}
+import steps.s761_762.display.{Mark, NORTH, Stance, pose}
 import steps.s761_762.slides.{Quat, Vec3}
 import steps.s761_762.store.{Store}
 import types.v120
@@ -178,22 +178,25 @@ pub fn contents(ctx: mut Ctx<Store>, id: i32, stack: List<u8>, glows: bool) {
     ctx.to_client("entity_metadata", w)
 }
 
-/// Map `map` has nothing on it but these marks: where each is, and what it says.
-pub fn mapped(ctx: mut Ctx<Store>, map: i32, marks: List<(i8, i8, String)>) {
+/// Map `map` has nothing on it but these marks, which say some of `pieces`.
+pub fn mapped(ctx: mut Ctx<Store>, map: i32, marks: List<Mark>, pieces: List<(u64, String)>) {
     var w = Writer.new()
+    var long = 16usize
+    for one in marks { long += pieces[one.nth].1.len() + 8usize }
+    w.reserve(long)
     w.varint(map)
     // Its scale, that nobody goes on with it, and that its marks come along.
     w.u8(0)
     w.bool(true)
     w.present(true)
     w.count(marks.len())
-    for (x, y, words) in marks {
+    for one in marks {
         w.varint(UNSEEN_MARK)
-        w.i8(x)
-        w.i8(y)
+        w.i8(one.x)
+        w.i8(one.y)
         w.i8(0)
         w.present(true)
-        w.string(words, MAX_STRING)
+        w.string(pieces[one.nth].1, MAX_STRING)
     }
     // No column of its picture.
     w.u8(0)

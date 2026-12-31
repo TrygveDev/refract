@@ -16,7 +16,7 @@ module steps.s761_762.frames
 
 import step.{Ctx}
 import steps.s761_762.celled.{dot_of, has_shadow, nearest_on_map, on_map, stroke}
-import steps.s761_762.display.{Displays, FIXED, Hung, Sheet, Shown}
+import steps.s761_762.display.{Displays, FIXED, Hung, Mark, Sheet, Shown}
 import steps.s761_762.hung.{Block, DOTS, mark, plane}
 import steps.s761_762.lines.{Layout, rows}
 import steps.s761_762.printed.{NAMED, Print, piece_mark, scaled}
@@ -48,13 +48,6 @@ const FIRST_MAP: i32 = -1000000
 const CALM: i64 = 20
 const STILL: i64 = 100
 const RESTLESS: i32 = 4
-
-/// A mark on a map and what it says.
-pub struct Mark {
-    pub x: i8
-    pub y: i8
-    pub words: String
-}
 
 /// Hangs `shown` up, or leaves it as it hangs if its text is no other (`changed`). Whether it hangs then. If not, none of it is left.
 pub fn hangs(ctx: mut Ctx<Store>, shown: mut Shown, wants: bool, changed: bool, layout: Layout) -> bool ! Error {
@@ -126,7 +119,10 @@ fn hang(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool, layout: Layout) ->
     if all.rows.any(|row| all.letters[row.span.0..row.span.1].any(|one| on_maps(one.0) == none)) { return false }
     let how = Print { size: size, shaded: layout.print.shaded and has_shadow(size), box: layout.print.box }
     var maps = List<(Block, List<Mark>)>()
-    var pieces = List<(u64, String)>()
+    // Most of a text that changes is as it was.
+    var had = List<(u64, String)>()
+    had.extend(shown.pieces)
+    shown.pieces.clear()
     for row in all.rows {
         // The letters of the last line stand two dots above the display's place, and each line is as high as its box.
         let high = f64(i32.wrap(all.lines - 1usize - row.nth) * scaled(10, size)) + 2.0 * dot
@@ -144,33 +140,31 @@ fn hang(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool, layout: Layout) ->
         // Where the middle of this piece is from where the words begin, in dots of the usual size.
         let off = (right * DOTS - is_at) / dot - middle
         let (from, box) = (row.from + off, (row.box.0 + off, row.box.1 + off))
-        // Most of a text that changes is as it was.
         let its = piece_mark(row.look, how, from, box)
-        let words = if let i = shown.pieces[..].position(|one| one.0 == its) { shown.pieces[i].1.copy() } else { on_map(all.letters, row.span, row.look, how, from, box) }
-        pieces.push((its, words.copy()))
-        if words != "" { maps[nth].1.push(Mark { x: to_right, y: down, words: words }) }
+        let piece = if let i = had[..].position(|one| one.0 == its) { had.remove(i) } else { (its, on_map(all.letters, row.span, row.look, how, from, box)) }
+        if piece.1 != "" { maps[nth].1.push(Mark { x: to_right, y: down, nth: shown.pieces.len() }) }
+        shown.pieces.push(piece)
     }
     maps.retain(|map| not map.1.is_empty())
-    shown.pieces = pieces
     let kind = if shown.bright and shown.client >= HAS_GLOWING { GLOW_ITEM_FRAME } else { ITEM_FRAME }
-    let had = if let old = shown.hung { old.wall == wall and (old.bright == next.bright or shown.client < HAS_GLOWING) } else { false }
+    let stays = if let old = shown.hung { old.wall == wall and (old.bright == next.bright or shown.client < HAS_GLOWING) } else { false }
     // Those that hang where one is to are kept, up to the first that doesn't.
     var kept = 0usize
-    if had { while kept < maps.len() and kept < shown.sheets.len() and shown.sheets[kept].block == maps[kept].0 { kept += 1usize } }
+    if stays { while kept < maps.len() and kept < shown.sheets.len() and shown.sheets[kept].block == maps[kept].0 { kept += 1usize } }
     if kept < shown.sheets.len() {
         let gone = taken(mut ctx.store.displays, mut shown, kept)
         destroy(mut ctx, gone)
     }
     var more = false
     for (i, (block, marks)) in maps.enumerate() {
-        let its = marked(marks)
+        let its = marked(marks, shown.pieces)
         if i < kept {
-            if shown.sheets[i].mark != its { mapped(mut ctx, shown.sheets[i].map, marks.map(|one| (one.x, one.y, one.words.copy()))) }
+            if shown.sheets[i].mark != its { mapped(mut ctx, shown.sheets[i].map, marks, shown.pieces) }
             shown.sheets[i].mark = its
             continue
         }
         let map = blank(mut ctx.store.displays) else return false
-        mapped(mut ctx, map, marks.map(|one| (one.x, one.y, one.words.copy())))
+        mapped(mut ctx, map, marks, shown.pieces)
         let id = ctx.store.displays.id()
         let middle: Vec3 = (f64(block.0) + 0.5, f64(block.1) + 0.5, f64(block.2) + 0.5)
         try put(mut ctx, id, Uuid { most: shown.uuid.most ^ i64.wrap(i + 1usize), least: ~shown.uuid.least }, kind, middle, wall.side())
@@ -229,12 +223,9 @@ pub fn laden(ctx: mut Ctx<Store>) {
     ride(mut ctx, player, on)
 }
 
-// A number that goes with just these marks (FNV-1a).
-fn marked(marks: List<Mark>) -> u64 {
+// A number that goes with just these marks and what they say (FNV-1a).
+fn marked(marks: List<Mark>, pieces: List<(u64, String)>) -> u64 {
     var out = 0xCBF29CE484222325u64
-    for one in marks {
-        for part in [one.x, one.y] { out = (out ^ u64(u8.wrap(part))) * 0x100000001B3u64 }
-        for byte in one.words.to_bytes() { out = (out ^ u64(byte)) * 0x100000001B3u64 }
-    }
+    for one in marks { for part in [u64(u8.wrap(one.x)) << 8 | u64(u8.wrap(one.y)), pieces[one.nth].0] { out = (out ^ part) * 0x100000001B3u64 } }
     return out
 }
