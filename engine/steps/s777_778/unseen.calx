@@ -5,14 +5,14 @@
 /// game shows (`Enchantment.getFullname`, 26.4.1 jar), gray and not slanted like other lore, and an item with no enchantment the client
 /// knows gets its glint from `enchantment_glint_override`.
 ///
-/// A note in the item's own data, `Refract|unseen`, says how many lines there are and whether the glint is ours. A stack that a
+/// A note in the item's own data, `Refract|unseen`, says how many lines there are and whether the glint and name are ours. A stack that a
 /// creative player hands back loses them by it.
 module steps.s777_778.unseen
 
 import nbt.tag.{Form, copy, write}
 import std.nbt.{Tag}
 import steps.s777_778.maps.{Maps}
-import types.patch.{ATTRIBUTE_MODIFIERS, BEES_778, BLOCK_STATE_778, CUSTOM_DATA, GLINT, JUKEBOX_PLAYABLE_778, LODESTONE_TRACKER_778, LORE, OMEN_LEVEL_778, PAINTING_VARIANT_778, POTION_CONTENTS_778, Patch, TOOLTIP_DISPLAY, WITHIN}
+import types.patch.{ATTRIBUTE_MODIFIERS, BEES_778, BLOCK_STATE_778, CUSTOM_DATA, GLINT, ITEM_NAME, JUKEBOX_PLAYABLE_778, LODESTONE_TRACKER_778, LORE, OMEN_LEVEL_778, PAINTING_VARIANT_778, POTION_CONTENTS_778, Patch, TOOLTIP_DISPLAY, WITHIN}
 import wire.{Reader, Writer}
 import words.lookup.{Known, NAMES_ENCHANTMENTS, find}
 
@@ -37,6 +37,8 @@ const WRITTEN: i32 = 10
 const NOTE: str = "Refract|unseen"
 /// Added to the number of lines if the glint is ours.
 const SHINES: i32 = 1024
+const CALLED: i32 = 2048
+const COMPASS: i32 = 1175
 
 // These items shine without enchantments. A lodestone compass has a glint even after it has lost its target
 // (`CompassItem.isFoil`, 26.4.1). From 1.16 through 1.20.4 the game looks for the target's dimension or position.
@@ -44,7 +46,7 @@ fn loses_glint(item: i32, client: i32, patch: Patch) -> bool {
     if client > 765 { return false }
     if item == 1484 { return client <= 340 } // debug stick
     if item == 1458 { return client == 47 } // end crystal
-    if item != 1175 { return false } // compass
+    if item != COMPASS { return false }
     let tracker = patch.body_of(LODESTONE_TRACKER_778) else return false
     return client < 735 or tracker[0] == 0
 }
@@ -145,6 +147,14 @@ impl Unseen {
             note = SHINES
         }
         if not lines { return }
+        // The empty enchantment would make the name aqua. A compass is called a lodestone compass even
+        // without a target, in the player's own language from 1.16 on. Leave a name of its own alone.
+        if glint and item == COMPASS and note == SHINES and not patch.unseen.any(|e| e.0 == ENCHANTMENTS) {
+            let name = if maps.ids.client < 735 { ("text", said("Lodestone Compass")) } else { ("translate", said("item.minecraft.lodestone_compass")) }
+            var one = Writer.new()
+            try put(mut one, compound([name, ("color", said("white"))]), maps)
+            if patch.call(ITEM_NAME, ITEM_NAME, one) { note |= CALLED }
+        }
         let hidden = try hides(patch, maps)
         var body = Writer.new()
         var n = 0usize
@@ -253,7 +263,8 @@ pub fn hides(patch: Patch, maps: Maps) -> List<i32> ! Error {
 pub fn unshow(patch: mut Patch) ! Error {
     if let lines = try patch.noted(WITHIN, CUSTOM_DATA) { try take_lines(mut patch, lines) }
     let note = (try patch.noted(NOTE, CUSTOM_DATA)) else return
-    if note >= SHINES {
+    if note & CALLED != 0 { patch.uncall() }
+    if note & SHINES != 0 {
         var one = Writer.new()
         one.bool(true)
         patch.take_back(GLINT, one)

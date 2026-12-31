@@ -23,7 +23,7 @@
     "prismarine_crystals"
   ],
   "steps": [
-    {"key": "1"}, {"wait": 700}, {"shot": "tracking the lodestone"},
+    {"key": "4"}, {"wait": 500}, {"key": "1"}, {"wait": 700}, {"shot": "tracking the lodestone"},
     {"key": "e"}, {"wait": 600}, {"shot": "glints"}, {"wait": 400}, {"shot": "glints again"},
     {"click": "inventory", "slot": {"hotbar": 0}},
     {"click": "inventory", "slot": {"hotbar": 1}},

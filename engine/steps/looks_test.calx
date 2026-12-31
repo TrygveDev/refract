@@ -3442,6 +3442,10 @@ fn a_glint_the_game_lacks_has_no_line_and_comes_off_in_creative() ! Error {
                 let (shown, back) = try there_and_back(mut rig, item, down)
                 let sent = to_hex(shown)
                 assert(sent.contains(ench) == shines and not sent.contains(hex_text("Lore")), "{client}, {item}, {answer}: {sent}")
+                if item == COMPASS and shines {
+                    let name = if client < 735 { "Lodestone Compass" } else { "item.minecraft.lodestone_compass" }
+                    assert(sent.contains(hex_text(name)), "{client}, {item}, {answer}: {sent}")
+                }
                 assert(back == untouched(item, up), "{client}, {item}, {answer}: {back}, wanted {untouched(item, up)}")
             }
         }

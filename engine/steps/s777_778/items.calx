@@ -53,7 +53,7 @@ import textures.looks.{GUARD, LYING, OWN}
 import textures.trims.{LACKS_PATTERNS, PICTURED, off_copper, on_copper}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
-import types.patch.{BLOCKS_ATTACKS_778, BLOCK_STATE_778, CONSUMABLE_778, CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778}
+import types.patch.{BLOCKS_ATTACKS_778, BLOCK_STATE_778, CONSUMABLE_778, CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, LODESTONE_TRACKER_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778}
 import types.rules.{FLAT_FROM, Redrawn, has, instead_of}
 import types.substitute.{checked}
 import types.tags.{tagged}
@@ -181,7 +181,7 @@ const BY_CHANCE: [(i32, i32, i32); 4] = [(340, 477, 758), (340, 768, 768), (338,
 const YOUNG: str = "age=0"
 // What a stack is called by: custom_name, item_name, potion_contents, written_book_content, lodestone_tracker,
 // profile and base_color.
-const NAMING: [i32; 7] = [6, 9, 54, WRITTEN_BOOK, 70, PROFILE, 76]
+const NAMING: [i32; 7] = [6, 9, 54, WRITTEN_BOOK, LODESTONE_TRACKER_778, PROFILE, 76]
 
 /// How many of the stacks in a closed box a game shows, by name and count. It only counts the others
 /// (`ItemContainerContents.addToTooltip` in 26.3, `ShulkerBoxBlock.appendHoverText` before 1.21.5).
@@ -1325,7 +1325,7 @@ impl Items {
             65 => try self.holder(mut r, mut w, Inline.TrimMaterial),
             67 => try self.holder(mut r, mut w, Inline.Song),
             // lodestone_tracker
-            70 => {
+            LODESTONE_TRACKER_778 => {
                 if try present(mut r, mut w) {
                     try string(mut r, mut w)
                     try r.copy_to(mut w, 8usize)
