@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process'
 import { cacheRoot, refRoot } from './paths.js'
 import { frame } from './framing.js'
 import { startProcess } from './proc.js'
+import { calx } from './shared.js'
 
 export const RECORD_STATES = ['handshake', 'status', 'login', 'configuration', 'play']
 
@@ -82,7 +83,7 @@ export function ensureSessionBot ({ log = (m) => process.stderr.write(`${m}\n`) 
   fs.copyFileSync(path.join(from, 'calx.toml'), path.join(src, 'calx.toml'))
   log('building src/rig/session.calx with calx (release)')
   fs.mkdirSync(path.dirname(exe), { recursive: true })
-  execFileSync('calx', ['build', '--release', 'src/rig/session.calx', '-o', exe], { cwd: src, stdio: 'inherit', shell: false })
+  execFileSync(calx().exe, ['build', '--release', 'src/rig/session.calx', '-o', exe], { cwd: src, stdio: 'inherit', shell: false })
   return exe
 }
 
