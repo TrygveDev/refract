@@ -495,6 +495,8 @@ So from 1.16 on such a text is on empty maps, a mark for each line, with the pac
 - **Light** is that of the block the map is in. A text that shines is in a frame that glows from 1.17 on. On 1.16 it isn't brighter than what is around it.
 - **Clicks go past it.** What a click can hit of a frame is a plate three quarters of a block wide, on the side of its block that the frame is told. That of a text on a wall lies flat under the block above, so who looks at the wall looks past it. A click that does hit it isn't told the server (`serverbound.calx`).
 - **Bold letters have pictures of their own**, but for signs and small capitals. There is no shadow under an underline, and the box behind letters in italics leans with them.
+- **They make the pack 0.31 MB larger**, of 3.7 to 4.8 MB. A game takes up to 0.4 seconds longer to load it (GitHub, 31 December 2026, six rounds each on 1.16.5, 1.18.2 and 1.19.3, run 53022233331). Each font has its pictures in memory, 20 MB for all of them. After four loads the whole game took 75 to 130 MB more there than with the pack before, and where the rest of that is wasn't looked for.
+- **A text that doesn't change costs nothing.** With 50 that all change every second, 20 players took 91 to 101 µs of a tick each on 1.16.5 to 1.19.3, where names took 66 to 75. The slowest of a hundred ticks went from 21 to 24 ms to 31 to 34, and none was over 50 (same run). All lines of a map are in one packet, so one that changes brings the others with it.
 
 #### The mark of a light block
 
