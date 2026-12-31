@@ -108,7 +108,7 @@ fn warning() -> Tag {
 // Any pack of a server that the game has downloaded has made the folder. The server can't tell, but the player may know.
 fn at_once() -> Tag {
     return line([
-        white("This works if you have used a server's resource pack in this game before. If not, the game may crash. "),
+        white("You can turn it on now if you have used a server's resource pack in this game before. If not, the game may crash. "),
         button("Turn it on", command(ON), "green", "Your game asks you before it loads the pack."),
     ])
 }
