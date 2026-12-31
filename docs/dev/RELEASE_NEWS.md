@@ -37,6 +37,7 @@ Before the next release, move those details into its release files. Remove each 
   *For whoever makes the release:* only say this once Calcite is out with that setting ([Calcite #2710](https://github.com/ellipog/calcite/pull/2710)), and name the version.
   Then turn the two ways around in "Chat on a server in online mode" in `plugin/README.md` and in the log (`plugin/unsigned.calx`): `enforce-secure-profile=false` comes first there as long as no released Calcite has the setting.
 - **On 1.17 to 1.19.3, you can click and bump into a sulfur spike where it is, with the pack.** The outline was thinner than the spike.
+- **On 1.9 to 26.2, a block your game doesn't know is heard and moves your arm even when your machine or line stutters in the middle of the click.** That was seldom, and only with something in the other hand. The block was put down all the same.
 
 ### Out with 0.5.0, but not in its texts
 
