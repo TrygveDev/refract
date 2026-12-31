@@ -119,8 +119,8 @@ const STAGES = ['', 'exposed_', 'weathered_', 'oxidized_']
 /** What opens or turns under a click by itself, and copper that doesn't rust. */
 const NO_COPPER = /_(door|trapdoor|torch|ore)$|^raw_/
 
-/** What `own_hands.calx` has wrong of copper, axes and honeycomb: a list of texts. Every state of each kind of copper has to be in its table, at the stage it says. */
-export function rubbed (text = fs.readFileSync(path.join(repoRoot(), 'engine', 'own_hands.calx'), 'utf8')) {
+/** What `own_hands.calx` and `types/copper.calx` have wrong of copper, axes and honeycomb: a list of texts. Every state of each kind of copper has to be in its table, at the stage it says. */
+export function rubbed (text = ['own_hands.calx', 'types/copper.calx'].map(file => fs.readFileSync(path.join(repoRoot(), 'engine', file), 'utf8')).join('\n')) {
   const out = numbers(text, { SCRAPE: ['sound', 'item.axe.scrape'], WAX_OFF: ['sound', 'item.axe.wax_off'], WAX_ON: ['sound', 'item.honeycomb.wax_on'], HONEYCOMB: ['item', 'honeycomb'] })
   const axes = /const AXES: [^=]*= \[([^\]]*)\]/.exec(text)[1].match(/\d+/g).map(Number)
   const real = load('item').get(NEWEST).list.flatMap((name, n) => /_axe$/.test(name) ? [n] : [])

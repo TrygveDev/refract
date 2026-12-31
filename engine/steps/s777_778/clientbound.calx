@@ -21,7 +21,7 @@ import steps.s777_778.maps.{FALLING_BLOCK, MENU_JUKEBOX, Maps, PLAYER_778, SILEN
 import steps.s777_778.laid.{Coated}
 import steps.s777_778.learned.{Learned}
 import steps.s777_778.lights.{ALONE, CHECKED, Glow, WITH_CHUNKS}
-import steps.s777_778.obstacles.{Found, set_in}
+import steps.s777_778.obstacles.{Found, set_in, waxed_in}
 import steps.s777_778.packs.{SEVERAL_PACKS, joined, keeps_recipes}
 import steps.s777_778.particles.{particle_for, piece_for, piece_of}
 import steps.s777_778.shelved.{SHELF, states_at}
@@ -35,6 +35,7 @@ import textures.looks.{GUARD, MOB_IDS, OWN}
 import textures.met.{Larger}
 import types.column.{Column}
 import types.cutting.{Cuts, item_set}
+import types.copper.{has_wax}
 import types.fires.{Burning}
 import types.full.{FIRST as NUMBERED, LAST as WITHOUT_DISPLAYS}
 import types.lecterns.{CHANNEL, has_book}
@@ -502,6 +503,7 @@ impl Handler<Store> for BlockChange {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let at = try ctx.r.position(ctx.from)
         let state = try ctx.r.varint()
+        if ctx.store.obstacles.waxed(at) and not has_wax(state) { ctx.unwaxes(at) }
         let glowed = ctx.store.obstacles.set(at, state)
         // The server answers a click with the block twice. A second chunk for it would only have the next one wait.
         let again = ctx.store.lights.with_chunks() and ctx.store.coats.worn(at) == state
@@ -637,6 +639,7 @@ impl Handler<Store> for MultiBlockChange {
             let within = i32.wrap(record & 0xFFF)
             let at = Position { x: x * 16 + (within >> 8), y: y * 16 + (within & 15), z: z * 16 + ((within >> 4) & 15) }
             let kept = ctx.store.obstacles.kept(state)
+            if waxed_in(obstacles, y, within) and not has_wax(state) { ctx.unwaxes(at) }
             if kept >= 0 or not obstacles.is_empty() { glow.add(at, set_in(mut obstacles, y, within, kept)) }
             ctx.store.coats.set(at, state)
             if ctx.store.boards.set(at, state) { ctx.store.coats.bares(at, false) }

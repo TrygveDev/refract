@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { packsAfterUpdate } from '../lib/textures.js'
+import { newWarnings, packsAfterUpdate } from '../lib/textures.js'
 
 const before = new Map([['same', 1], ['old', 1]])
 
@@ -15,4 +15,11 @@ test('packs that are made again, missing or left behind are told', () => {
 
 test('packs the older version was not done with may be made again', () => {
   assert.deepEqual(packsAfterUpdate(new Map([['same', 1]]), new Map([['same', 2]]), ['same'], false), { before: 1, kept: 0, made: 1, gone: 0, problems: [] })
+})
+
+test('only a warning the older version did not give is one after an update', () => {
+  const before = ['[10:00:00] [Plugin Host/WARN]: Plugin refract runs native without a sandbox.', '[10:00:01] [Plugin Host/INFO]: Loaded plugin refract 0.5.0 (native) in 122.9 ms', '[10:00:02] [Server thread/WARN]: 3 of 5 are late']
+  const after = ['[11:00:00] [Plugin Host/WARN]: Plugin refract runs native without a sandbox.', '[11:00:01] [Plugin Host/INFO]: Loaded plugin refract 0.5.1 (native) in 98.1 ms', '[11:00:02] [Server thread/WARN]: 4 of 6 are late', '[11:00:03] [Plugin Host/WARN]: Plugin refract ran over its time budget']
+  assert.deepEqual(newWarnings(before, after), [])
+  assert.deepEqual(newWarnings(before, [...after, '[11:00:04] [Plugin Host/WARN]: Plugin refract was denied events']), ['[Plugin Host/WARN]: Plugin refract was denied events'])
 })

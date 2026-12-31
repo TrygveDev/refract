@@ -3,6 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { cli, run, writeJson } from '../lib/cli.js'
+import { buildFrom } from '../lib/evening/builds.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { slotFor, taskFrom } from '../lib/ports.js'
 import { runFetching } from '../lib/texture-fetch.js'
@@ -11,7 +12,7 @@ import { runDiscs } from '../lib/textures-discs.js'
 import { runEnded } from '../lib/textures-ended.js'
 import { runLarger } from '../lib/textures-larger.js'
 import { runSounds, runSoundsWithOwn } from '../lib/textures-sounds.js'
-import { runEarly, runFirstStart, runFresh, runRestarts, runSlowAnswer, runStandstill, runTextures, runUpdate, wrongVersions } from '../lib/textures.js'
+import { runEarly, runFirstStart, runFresh, runLiveUpdate, runRestarts, runSlowAnswer, runStandstill, runTextures, runUpdate, wrongVersions } from '../lib/textures.js'
 import { SEVERAL_PACKS } from '../lib/real-client/packs.js'
 import { PROTOCOLS, toProtocol } from '../lib/versions.js'
 
@@ -27,7 +28,8 @@ keeps, and with 1.8 bots that are asked in the chat. One server runs at a time.
   --fresh <a,b>      which join the server nobody has set up, default "all", or "none"
   --restarts <a,b>   also join a server that is restarted, hot where the system can, and then stopped
                      and started (default "none")
-  --update-from <file>  also put this older refract.calcite on a server, play on it, and put the new one in its place
+  --update-from <file>  also put this older refract.calcite on a server, play on it, and put the new one in its place, before a start
+                     and while the server runs. A release such as v0.5.0 is fetched with gh
   --ended-from <file>  also end servers by force while they make their packs, with this older refract.calcite or after it,
                      and see that the next start makes the rest, whole and once
   --slow-answer <a,b>  also join a server with a resource pack of its own and take 35 seconds to answer,
@@ -111,9 +113,15 @@ run(async () => {
     for (const r of restarts.runs) log(`  ${r.answer}: ${r.problems.length ? r.problems.slice(0, 6).join(' | ') : 'ok'}`)
   }
   const updates = []
+  const older = values['update-from'] && buildFrom(values['update-from'], path.join(cacheRoot(), 'builds', values['update-from'].replace(/\W/g, '')))
+  if (older) {
+    const live = await runLiveUpdate({ before: older, plugin, task: slot, calcite: values.calcite, logDir: path.join(logDir, 'update-live'), log })
+    updates.push(live)
+    log(`an update while the server runs: ${live.ok ? 'PASS' : 'FAIL'} ${live.problems.join(' | ')} ${live.answer}`)
+  }
   // Without and with a grant its owner wrote down for the version before.
-  for (const grant of values['update-from'] ? [false, true] : []) {
-    const update = await runUpdate({ protocols: ['1.8.9', '1.12.2', '1.16.5', '1.20.1', '1.21.4', '26.4.1'].map(toProtocol), before: path.resolve(values['update-from']), plugin, grant, task: slot, calcite: values.calcite, logDir: path.join(logDir, grant ? 'update-with-grant' : 'update'), log })
+  for (const grant of older ? [false, true] : []) {
+    const update = await runUpdate({ protocols: ['1.8.9', '1.12.2', '1.16.5', '1.20.1', '1.21.4', '26.4.1'].map(toProtocol), before: older, plugin, grant, task: slot, calcite: values.calcite, logDir: path.join(logDir, grant ? 'update-with-grant' : 'update'), log })
     updates.push(update)
     log(`an update${grant ? ' with a grant in capabilities.toml' : ''}: ${update.ok ? 'PASS' : 'FAIL'} ${update.problems.join(' | ')} ${update.before} -> ${update.after}, packs ${JSON.stringify(update.packs)}`)
     for (const r of update.runs) log(`  ${r.answer}: ${r.problems.length ? r.problems.slice(0, 6).join(' | ') : 'ok'}`)

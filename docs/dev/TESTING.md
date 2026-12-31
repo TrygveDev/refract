@@ -1302,10 +1302,11 @@ With `--offline` that server has no network when it is first started, and one fr
 must have the same pack from the first day to the last, and no larger one may be made for them. One hears a disc, and must be offered the larger pack at the next visit, with every recording in it as Mojang has it, and be told the discs by its names. One says no to it, the game of one can't fetch it, and the game of one has had it and can't fetch it again: all three must have the usual pack from the next visit on and
 not be asked again. Then the files that say who has met one are broken, and must be begun again. The server restarts under them, is stopped and started, and gets another Refract. In between nothing can be written there any more: one says no, and nobody may be offered a larger pack after that. Last the owner denies `data_folder`. Through `bots.js textures.js --github` it runs on Linux, where a server restarts in place.
 
-`--update-from <refract.calcite>` starts a server with an older Refract, waits until that one has made its packs, stops it, puts the new file in its place and starts it again. The bots must get
-their packs, and the report says how many files were kept, made and deleted. A pack that is still right must be kept as it is, none may be missing, and none that nothing uses may be left. It does so a second time with
+`--update-from <refract.calcite>`, or a release such as `v0.5.0`, starts a server with an older Refract, waits until that one has made its packs, stops it, puts the new file in its place and starts it again. The bots must get
+their packs, and the report says how many files were kept, made and deleted. The log may warn of nothing that it didn't with the older one, so the owner has nothing to do. A pack that is still right must be kept as it is, none may be missing, and none that nothing uses may be left. It does so a second time with
 what the owner allowed the older version written down in `capabilities.toml`, and that time it doesn't wait for the older version's packs.
 From 0.2.0 to `main` of 22 December, where #348 had changed every pack, 30 were made and the 30 old ones deleted. From a file to the same one all 30 were kept (both run 51075412340, on Linux).
+First of all it loads the new file while the server runs, as `/plugin update` does. Calcite takes it while nobody on an older version is on, but not if the new version asks for a permission more: then it says to use `/restart` (1.0.0 to 31 December 2026, runs 53015126039, 53015129810 and 53015133478).
 
 `--ended-from <refract.calcite>` ends servers by force, the way a host does that has waited long enough, while they make their packs. Each of its three servers begins with the older file. On the first the older one is done, and the new
 one is then ended three times: while it fetches, while it changes files, and when a third of the packs is written. On the other two the older one is ended itself, while it fetches and while it writes the packs, and the
@@ -1705,6 +1706,8 @@ one nothing (`tests/harness/lib/unheard.js`). The stage `own-sounds` does the sa
 It also leaves a player's own hands to their game, which 1.8 leaves to the server: a block put down, a button, a comparator, a hoe, a shovel. `engine/own_hands.calx` sees in the server's answer to a use what the
 hand did. That takes a server that answers, so the check only looks whether every state of those blocks is in the engine's table, and the stage `own-sounds` does the rest. `tests/harness/scenes/own-hands.json`
 is for Mojang's own 1.8.9; of its steps only the axe on a log is for 1.12.2, whose game plays the others by itself.
+`copper.json` with `pack=sounds` is for games up to 1.16.5: an axe and honeycomb on copper, and wax that comes off. The server never says that there was wax. The newest step remembers where it is, as it does
+with what breaks at the first hit (`Obstacles.waxed` in `engine/steps/s777_778/obstacles.calx`). `engine/wax_test.calx` has the same for a change by itself and among many.
 
 A block that a game only knows as an item, such as a lantern up to 1.13.2 or a candle up to 1.16.5, was put down without a sound and with the arm still on 1.9 to 26.2, and on 1.8 with the arm still. The same
 module makes up for both. The stage `other-hand` clicks as each game does, listens for the sound, and has a second player count the swings: `tests/harness/scenes/placed-as-items.json` is for Mojang's own game up to 1.13.2, and `looks-in-the-hand.json`
