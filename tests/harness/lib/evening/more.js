@@ -136,17 +136,31 @@ async function end (player) {
   // Who walks on over there falls off the platform.
   await client.walkTo(END_PORTAL.x + 0.5, END_PORTAL.z + 0.5, () => player.worlds > before, 4000)
   if (!await player.until(() => player.worlds > before, 15000)) { await player.goHome(); throw new Error('the portal to the End took the player nowhere') }
-  await sleep(12000)
+  await sleep(1000)
+  // A platform five blocks wide, with nothing below. Who falls through it was shown no platform. The dragon can throw a player off it,
+  // and so does the cloud its fireball leaves, which hits everybody in it once a second. That is the game's own.
+  const middle = client.position()
+  let last = middle
+  for (const till = Date.now() + 11000; Date.now() < till; await sleep(50)) {
+    const p = client.position()
+    if (middle.y - p.y > 0.5) {
+      const cloud = await ask('execute in minecraft:the_end positioned 100 49 0 if entity @e[type=minecraft:area_effect_cloud,distance=..12]')
+      if (client.entityAt(last, 20, 'ender_dragon') != null || cloud.some(line => line.includes('Test passed'))) break
+      throw new Error(`fell off the platform in the End, ${(last.x - middle.x).toFixed(1)} and ${(last.z - middle.z).toFixed(1)} from where they came, with no dragon near`)
+    }
+    last = p
+  }
   await player.goHome()
   if (player.worlds < before + 2) throw new Error('never told of the way back from the End')
 }
 
 /** Another plugin sends a pack while the player plays (`/see pack` of tests/harness/plugins/shown). */
 async function pack (player) {
-  const { offers, name } = player
+  const { client, offers } = player
   const before = offers.length
-  const answer = await player.ask(`execute as ${name} at @s run see pack`)
-  if (!await player.until(() => offers.length > before, 5000)) throw new Error(`was offered no pack of the server's: ${answer.join(' ').slice(0, 120)}`)
+  if (client.bot) client.bot.chat('/see pack')
+  else client.send('chat_command', { command: 'see pack' })
+  if (!await player.until(() => offers.length > before, 5000 + player.rtt)) throw new Error('was offered no pack of the server\'s')
   // Refract may put its own on top once more, or make one of both.
   await sleep(3000)
   if (!await player.until(() => offers.every(o => o.done), 15000)) throw new Error('a pack was never answered')
