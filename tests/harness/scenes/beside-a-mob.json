@@ -11,6 +11,7 @@
   "steps": [
     {"key":"F1"},
     {"stand":[0,0,-1.5],"look":[0,1,5]},
+    {"expect":"entity @e[type=block_display,nbt={block_state:{id:\"minecraft:barrel\"}}]"},
     {"wait":2500},
     {"shot":"standing"},
     {"command":"execute as @e[type=!player,type=!block_display,type=!item_display,type=!text_display] at @s run tp @s ~0.3 ~ ~"},
