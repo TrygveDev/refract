@@ -12,6 +12,18 @@ const ANY_ANGLE = 776
 /** The first (1.19) that has fonts which say how far a letter leads. */
 const SPACED = 759
 
+const OUT = { down: [0, -1, 0], up: [0, 1, 0], north: [0, 0, -1], south: [0, 0, 1], west: [-1, 0, 0], east: [1, 0, 0] }
+/** Whether a slot shows the side `side` of an element, turned by `rotation`, of a model with places of its own or none, but not straight on. A slot has no depth, so what looks to the side or away isn't seen. */
+export function slanted (side, rotation, { display }) {
+  const by = (axis, degrees, v) => {
+    const [i, j, [s, c]] = [...{ x: [1, 2], y: [2, 0], z: [0, 1] }[axis], [Math.sin, Math.cos].map(f => f(degrees * Math.PI / 180))]
+    return v.map((n, k) => k === i ? n * c - v[j] * s : k === j ? v[i] * s + n * c : n)
+  }
+  const [x, y, z] = display?.gui?.rotation ?? [0, 0, 0]
+  const ahead = by('x', x, by('y', y, by('z', z, by(rotation?.axis ?? 'x', rotation?.angle ?? 0, OUT[side]))))[2]
+  return ahead > 1e-6 && ahead < 1 - 1e-6
+}
+
 const spread = name => name.includes(':') ? name.split(':') : ['minecraft', name]
 
 /** Whether `pack` leaves the clouds of a game as they shouldn't be: up to 1.16.5 they would hang right above the sea. */
@@ -82,8 +94,8 @@ export function faults (pack, client, protocol) {
         if (!name.startsWith('#') && protocol >= LISTED && !made.has(spread(name)[1]) && !lists.some(l => l(name))) out.push(`${path}: the game has no list with the picture ${name} for a model`)
       }
       if (protocol < SINCE.inner) for (const key of inner(json.textures ?? {})) out.push(`${path}: ${key} names a picture through another`)
-      // The side that faces the player is lit as it should be.
-      if (json.elements?.some(e => Object.keys(e.faces).some(side => side !== 'south')) && json.gui_light === 'front' && protocol < SINCE.front) out.push(`${path} is lit from the front`)
+      // The side that faces the player is lit as it should be, and one seen at a slant isn't.
+      if (json.gui_light === 'front' && protocol < SINCE.front && json.elements?.some(e => Object.keys(e.faces).some(side => slanted(side, e.rotation, json)))) out.push(`${path} is lit from the front`)
       for (const e of json.elements ?? []) {
         if (e.shade_direction_override && protocol < SINCE.shade) out.push(`${path}: its light is written the new way`)
         if ([...e.from, ...e.to].some(v => v < -16 || v > 32)) out.push(`${path}: an element is too large`)

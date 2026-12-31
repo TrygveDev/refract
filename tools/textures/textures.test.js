@@ -15,7 +15,7 @@ import { MAPPINGS, sources } from './kept.js'
 import { below } from './mappings.js'
 import { BRUSH, placed as places, shape, SPEAR, TRIDENT } from './shapes.js'
 import { shownOn } from './shown.js'
-import { clouds, faults } from './verify.js'
+import { clouds, faults, slanted } from './verify.js'
 import { lackedWorn, runs } from './version.js'
 import { wornModel } from './worn.js'
 
@@ -452,6 +452,16 @@ test('wolf armor goes as what wears out and does nothing, but for a rider, a buc
   }
   // From 1.20.5 on a stack says itself that it wears out.
   assert.deepEqual(dressed(766)[0].map(i => [i.id, i.as]), [[wolf, undefined]])
+})
+
+test('light from the front falls right on what a slot shows straight on', () => {
+  const turned = gui => ({ display: { gui: { rotation: gui } } })
+  assert.deepEqual(['south', 'north', 'up', 'east'].map(side => slanted(side, undefined, {})), Array(4).fill(false))
+  // A block in a slot, of which one sees three sides.
+  assert.deepEqual(['up', 'north', 'south', 'east', 'west', 'down'].map(side => slanted(side, undefined, turned([30, 225, 0]))), [true, true, false, true, false, false])
+  assert.deepEqual(['up', 'down', 'south'].map(side => slanted(side, undefined, turned([90, 0, 0]))), [false, false, false])
+  assert.equal(slanted('south', { axis: 'y', angle: 22.5 }, {}), true)
+  assert.equal(slanted('south', { axis: 'z', angle: 22.5 }, {}), false)
 })
 
 test('a goat horn, a bundle and a brush are held up as a shield at hand, by a game that has none', () => {
