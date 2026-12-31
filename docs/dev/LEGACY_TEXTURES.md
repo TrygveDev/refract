@@ -932,6 +932,10 @@ From 1.16 to 1.19.3 all cacti and saplings are lent to others. There the same pl
 weeping one, as those stand on and hang from any whole side. On 1.19 to 1.19.3 a firefly bush is a propagule, which stands where the bush does. A twisting vine doesn't ask for sand or dirt, so dry grass and the bush of older games show for a moment on a stone too. A spike goes down on a floor at once, and hangs from a ceiling when the
 server has answered. 1.17 has dripstone of its own, which the other two spikes still go down as there, so those are brown for a moment.
 
+**A plant whose age is chance** says its age too. The game puts kelp, twisting vines and weeping vines down with one of 25 ages that all look the same to it (`KelpBlock` and `GrowingPlantHeadBlock.getStateForPlacement`, 1.14.4 to 1.21.3 jars), and the pack has other blocks on many of those. On 1.14 to 1.16.5
+kelp was a dripleaf or a propagule in more than 20 of 25 cases until the server had answered, on 1.21.2 resin, and a twisting vine on 1.16 a cave vine in 4 of 25. So the item says `age=0`, which is always the plant itself, on the versions where one of the other ages is lent (`BY_CHANCE` in
+[`items.calx`](../../engine/steps/s777_778/items.calx)). `placed-as.test.js` goes red when a pack takes an age that chance can give and the item says none. What this costs: a game up to 1.21.3 compares all that a stack says when the player middle clicks a block, so it no longer finds that plant in the inventory in survival.
+
 From 1.9 to 1.13.2 a model can only go by how worn a stack is, and only for an item that wears out. So an item
 goes as another that does wear out, its *base*, with a number of its own
 ([`worn.js`](../../tools/textures/worn.js), [`worn.calx`](../../engine/textures/worn.calx)):
