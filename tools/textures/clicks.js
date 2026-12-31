@@ -17,16 +17,21 @@
 // Glow berries are eaten too, which a vine isn't. What turns to the side it is clicked on, as amethyst and ice crystals do, or to the player, as a big dripleaf does, would show turned another way first. No block that these games have to spare turns like that.
 // Wildflowers, leaf litter and resin have nothing like it. A second flower or leaf goes in the same place as the first, and a game that doesn't know so would show it in the place beside that for a moment,
 // whenever a side is clicked. No block with a state to spare goes on each of the six sides that resin does.
+//
+// A shelf mushroom grows out of the wall that is clicked. So does an iron trapdoor from 1.19.3 on (`usedAs` in items.js), and before that nothing else goes on a hopper that a signal has locked. A hopper's foot points to the wall
+// (`HopperBlock.getStateForPlacement`, 1.14.4 to 1.19.2 jars). At a click on a floor or a ceiling, where no mushroom grows, the foot points down, and the pack draws nothing there until the server has answered.
 import { way } from './match.js'
+import { unseen } from './under.js'
 
-/** The first protocol with vines of the Nether (1.16), with propagules (1.19) and with cacti and saplings to spare for this (1.19.4). */
-const [VINES, PROPAGULES, SAPLINGS] = [735, 759, 762]
+/** The first protocol whose items can say which state they put down (1.14), with vines of the Nether (1.16), with propagules (1.19) and with cacti and saplings to spare for this (1.19.4). */
+const [SAID, VINES, PROPAGULES, SAPLINGS] = [477, 735, 759, 762]
 const twisting = (name, age, to, look) => ({ name, as: 'twisting_vines', props: { age: String(age) }, look, from: VINES, to })
+const WALLS = [['north', 'south'], ['east', 'west'], ['south', 'north'], ['west', 'east']]
 const weeping = (name, age, more) => ({ name, as: 'weeping_vines', props: { age: String(age) }, from: VINES, to: 754, ...more })
 
 /**
- * The item, the item it goes as, and the state of that one's block, for the clients `from` to `to`. `look` says which of its looks is there first, if that isn't the usual one. The engine has the same (`AT_THE_CLICK` in
- * engine/steps/s777_778/items.calx).
+ * The item, the item it goes as, and the state of that one's block, for the clients `from` to `to`. `look` says which of its looks is there first, if that isn't the usual one. Where the game sets the rest of the state by the
+ * side that is clicked, `sides` has each of those with its look, or null for none, which has crumbs of `bits` at most. The engine has the same (`AT_THE_CLICK` in engine/steps/s777_778/items.calx).
  */
 export const CLICKS = [
   { name: 'cactus_flower', as: 'cactus', props: { age: '15' }, from: SAPLINGS },
@@ -44,7 +49,8 @@ export const CLICKS = [
   twisting('sulfur_spike', 20, 754),
   twisting('icicle', 19, 754, { vertical_direction: 'up', thickness: 'tip', attached: 'true', waterlogged: 'false' }),
   weeping('spore_blossom', 24),
-  weeping('hanging_roots', 23)
+  weeping('hanging_roots', 23),
+  { name: 'shelf_mushroom', as: 'hopper', props: { enabled: 'false' }, sides: [...WALLS.map(([foot, facing]) => [{ facing: foot }, { facing, age: '0' }]), [{ facing: 'down' }, null]], bits: 'block/shelf_mushroom_particle', from: SAID, to: 760 }
 ]
 
 /** Those of CLICKS for a client of `protocol`. */
@@ -53,20 +59,23 @@ export const clicksOf = protocol => CLICKS.filter(({ from, to = Infinity }) => p
 /** What the item `name` goes as on a client that lacks it, or undefined. */
 export const clickedAs = (name, protocol) => clicksOf(protocol).find(c => c.name === name)?.as
 
-/** The carriers of `spare` that are kept for this where these blocks are `missing`: [{ block, look, carrier }]. */
+/** The carriers of `spare` that are kept for this where these blocks are `missing`: [{ block, look, carrier }], without a look where nothing is to be seen. */
 export function keptForClicks (spare, missing, protocol) {
-  return clicksOf(protocol).flatMap(({ name, as, props, look: which }) => {
+  return clicksOf(protocol).flatMap(({ name, as, props, look, sides = [[{}, look]], bits }) => {
     const block = missing.find(b => b.name === name)
     if (!block) return []
     const is = (those, wanted) => Object.entries(wanted).every(([k, v]) => those[k] === v)
-    const carrier = spare.find(c => c.block === as && is(c.props, props))
-    if (!carrier) throw new Error(`no state of ${as} is left for ${name}`)
-    return [{ block, look: block.looks.find(l => which ? is(l.props, which) : l.usual), carrier }]
+    return sides.map(([side, which]) => {
+      const carrier = spare.find(c => c.block === as && is(c.props, { ...props, ...side }))
+      if (!carrier) throw new Error(`no state of ${as} is left for ${name}`)
+      return { block, look: which === null ? null : block.looks.find(l => which ? is(l.props, which) : l.usual), carrier, bits }
+    })
   })
 }
 
 /** Those of `keptForClicks` as blocks.js has what it shows. No state of the server's goes as one, so the looks have none. */
-export const putDown = (clicks, protocol) => clicks.map(({ block, look, carrier }) => {
+export const putDown = (clicks, protocol) => clicks.map(({ block, look, carrier, bits }) => {
+  if (!look) return unseen(carrier, bits)
   const how = way(look, carrier, protocol)
   if (how !== 'whole' && how !== 'pieces') throw new Error(`${carrier.block} can't show ${block.name}: ${how}`)
   return { block, looks: [{ look: { ...look, states: [] }, carrier, how }] }

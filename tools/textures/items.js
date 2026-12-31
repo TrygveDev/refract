@@ -21,7 +21,7 @@ const TRIMS = 762
 /** The materials of trims, as a game up to 1.21.3 numbers them for the picture in a slot (`trim_type`): the first is 0.1, and the last 1. */
 const MATERIALS = ['quartz', 'iron', 'netherite', 'redstone', 'copper', 'gold', 'emerald', 'diamond', 'lapis', 'amethyst']
 
-/** The first protocol (1.19.3) with iron trapdoors a pack can show as shelf mushrooms. Before it they are tripwires, whose item would put down string. */
+/** The first protocol (1.19.3) with iron trapdoors a pack can show as shelf mushrooms. Before it they go as hoppers at the click (clicks.js), as the item of what they are there would put down string. */
 const HUNG = 761
 
 /** An item's `custom_model_data` is this plus its ID. */

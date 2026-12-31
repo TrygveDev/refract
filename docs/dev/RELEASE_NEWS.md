@@ -41,6 +41,9 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.17 to 1.19.3, you can click and bump into a sulfur spike where it is, with the pack.** The outline was thinner than the spike.
 - **On 1.17 to 1.19.3, the outline of a golden dandelion is that of a flower, with the pack.** So is that of a heavy core on 1.18 to 1.19.3, and you stand on it at the right height.
 - **On 1.14 to 1.15.2 and on 1.17 to 1.18.2, you can aim at carrots, potatoes and nether wart of every age where they are, with the pack.** The outline of some was a few pixels too low.
+- **On 1.14 to 1.19.3, you stand on a carpet of pale moss and can aim at it, with the pack.** The same goes for a carpet of moss through 1.16.5.
+- **On 1.14 to 1.19.2, a shelf mushroom is there as soon as you place it, with the pack.** From 1.17 on you can also aim at it and stand on it.
+- **On 1.13 to 1.18.2, what you hold works at once in front of more newer blocks, with the pack**, such as planks, logs, deepslate and copper. In front of some others it still waits for the server.
 
 ### Out with 0.5.0, but not in its texts
 

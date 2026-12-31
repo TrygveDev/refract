@@ -460,8 +460,8 @@ export function undrawn ({ left, empty }) {
 /** The empty states that lie under `coats`, and those a click makes of them, as blocks.js has what it shows: each with a look that has no parts. */
 export function emptied (coats) {
   const used = new Map(coats.flatMap(c => [...c.unders.values()]).filter(u => u.carrier).map(u => [u.carrier, u]))
-  return [...used.values()].flatMap(({ carrier, shut, bits, floor, cracks }) => [carrier, shut].filter(Boolean).map(one => ({
-    block: { name: 'air', facts: one.facts },
-    looks: [{ look: { parts: [], states: [], shape: {}, props: {}, bits, floor, cracks }, carrier: one, how: 'whole' }]
-  })))
+  return [...used.values()].flatMap(({ carrier, shut, bits, floor, cracks }) => [carrier, shut].filter(Boolean).map(one => unseen(one, bits, { floor, cracks })))
 }
+
+/** `carrier` as blocks.js has what it shows, with nothing to see on it, and `bits` for the picture of its crumbs. */
+export const unseen = (carrier, bits, more) => ({ block: { name: 'air', facts: carrier.facts }, looks: [{ look: { parts: [], states: [], shape: {}, props: {}, bits, ...more }, carrier, how: 'whole' }] })

@@ -215,6 +215,31 @@ export function hung (found, spare, now, protocol) {
   return { ...found, free: [...new Set([...free, ...taken, ...back])].filter(c => !gone.has(c) && !others.has(c)) }
 }
 
+/**
+ * A shelf mushroom in `found`, for a game without a trapdoor to spare that `hung` gives it, and with lightning rods (1.17 to 1.19.2). `states` are all of that game's, and `newest` gives the newest game's number for one. A rod that
+ * lies and was just struck looks as one that wasn't but for a moment, so it is shown as that, as under an icicle (`struckRod` in under.js). A mushroom has eight looks and only four such rods are dry, so the young ones go on those. A
+ * rod goes on to the other end of its place, but one can aim at it and stand on it where the mushroom is, and a tripwire is on the ground. Under a grown one that is near by lies the rod of the young one, which it hides (`rodUnder`).
+ */
+export function onRods (found, states, newest, protocol) {
+  const last = found.shown.find(s => s.block.name === LAST)
+  if (!last || last.looks.some(l => l.carrier.hangs)) return found
+  const rod = (facing, powered) => states.find(s => s?.block === 'lightning_rod' && s.props.facing === facing && s.props.powered === powered && !s.wet)
+  const looks = last.looks.map(l => {
+    const [struck, idle] = l.look.props.age === '0' ? ['true', 'false'].map(powered => rod(l.look.props.facing, powered)) : []
+    return struck ? { ...l, carrier: { ...struck, to: idle.id, as: newest(struck.id), by: ROD }, how: way(l.look, struck, protocol) } : l
+  })
+  const back = last.looks.filter((l, i) => l !== looks[i]).map(l => l.carrier)
+  if (back.length) Object.assign(last, { looks })
+  return { ...found, free: [...found.free, ...back] }
+}
+const ROD = 'struck rod'
+
+/** What lies under `look` of `block` for who is near, if that is a grown mushroom and `shown` has the young one that grows the same way on a rod. */
+export function rodUnder (shown, block, look) {
+  const rod = block.name === LAST && look.props.age !== '0' && shown.find(s => s.block === block).looks.find(l => l.carrier.by === ROD && l.look.props.facing === look.props.facing)
+  return rod ? { as: rod.carrier.as } : undefined
+}
+
 /** How often a click on a look may go past its carrier. */
 export const PAST = 0.5
 // A button is there to be clicked, and the wall beside it opens no door.
