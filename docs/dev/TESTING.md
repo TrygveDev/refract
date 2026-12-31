@@ -1875,17 +1875,28 @@ gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false
   --among 20 --only build,chest,fight,stroll,fly,land,nether,die --clients 1.8.9,1.9.4,1.10.2,1.12.2,1.13.2,1.14.4,1.15.2,1.16.5,1.17.1,1.18.2,1.19.2,1.19.4,1.20.1,1.20.4,1.21.1,1.21.4,1.21.8,1.21.11,26.2,26.3,26.4.1"
 ```
 
-**A mixed evening** (`--strict`) is about right and wrong, not about cost: many changes that were each played alone, all at once. Besides the usual, players dig a wall as fast as it goes, till and
-reap, breed cows, buy from a villager, walk through a village the world has made, go to the End, and get a pack from another plugin while they play (`lib/evening/more.js`). After all they do, each compares the blocks before their
-house with the server's, and before they leave, what they carry. A block or an item that differs after a second look, somebody thrown out and a fault of Refract's in the server's log make it fail, and the log's warnings are printed, those that are alike together.
-With `--latency 100-300` every second player sits that far from the server. `1.8.9:no` is a player who says no to every pack:
+**A mixed evening** checks what happens when players of different versions do all these things together.
+With `--strict` they compare their plots after each action and their inventories before each departure, including the last.
+A difference still there at a second look, a disconnect, a packet the game cannot read, a fault of Refract's or a missing report fails the run.
+The report lists failed attempts separately. A player might die in a fight or have no room for a purchase.
+
+`--seed` chooses the world and the players' plans. `1.8.9:no` declines every pack. In a strict run every fifth player who accepts waits three seconds to answer.
+With `--latency 100-300` every second player has a round trip of 100 to 300 ms with jitter. On GitHub a strict evening with latency also loses 0.2% of packets
+on the runner's local network, so TCP has to send them again. That part affects everybody.
 
 ```sh
-gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="evening.js --players 21 --minutes 60 --stay 300 --rest 60 --steady 8 --packs --among 20 --strict --beside build/plugin/shown.calcite \
-  --only build,chest,fight,stroll,fly,land,nether,die,mine,farm,breed,trade,village,end,pack --clients 1.8.9,1.8.9:no,1.9.4,1.12.2,1.13.2,1.14.4,1.16.5,1.18.2,1.19.2,1.19.4,1.20.1,1.20.4,1.21.1,1.21.4,1.21.8,1.21.11,26.1,26.2,26.3,26.4,26.4.1"
+gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="evening-pair.js --before v0.5.0 --rounds 1 --players 22 --minutes 60 --seed 631 --packs both --among 12 --strict --beside build/plugin/shown.calcite \
+  --only build,chest,fight,stroll,fly,land,nether,die,mine,farm,breed,trade,village,end,pack,display,town,bed,ride,windows \
+  --clients 1.8.9,1.8.9:no,1.9.4,1.12.2:no,1.13.2,1.13.2:no,1.14.4,1.16.5:no,1.18.2,1.17.1:no,1.19.3,1.19.2:no,1.19.4,1.20.4:no,1.21.8,1.21.4:no,1.21.11,1.21.10:no,26.1.2,26.3:no,26.4,26.4.1"
 ```
 
-The same with `--plugin v0.5.0` says what is new since that release.
+The two builds play in turn even if the first fails its checks. For one build use `evening.js --packs`, leaving out `--before` and `--rounds`.
+With the test plugin `halls` installed, add `halls` to `--only` and `build/plugin/halls.calcite` to `--beside` for a visit to its own world.
+The `display` scene turns a sign after a copper golem appears. The same two minutes failed before #1119 (run 53048455134) and passed with it (53048458150).
+
+Calcite keeps the last 6,000 individual ticks. For longer runs `ticks.all` has the means over the whole session, including the time of all plugins together.
+The Refract row gives its own calls during play, the longest one including joins and the peak of its plugin heap at the end of each quarter.
+This is a high water mark. It cannot tell how much is still in use in each player's connection.
 
 The players run on the same machine as the server, which has 4 processors, so they slow it down as well. The report says how long each of
 the server's threads ran and how long it waited for a processor, for each tick. Don't take the numbers for those of a server of your own.

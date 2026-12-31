@@ -235,6 +235,14 @@ test('an evening comes down to memory a player, and what stayed after they left'
   assert.ok(told(s).some(l => l.includes('chest failed 1x: 47: never opened')))
 })
 
+test('the heap is a peak and a slow join belongs to the whole session, outside the profile of play', () => {
+  const profiles = [2, 3, 4, 5, 6, 7].map((heap, i) => ({ at: 10000 * i, text: [`  refract (native)  1 ms  20 calls  5.0 µs a call  max ${i === 0 ? 9 : 1} ms  heap ${heap} MB`], mspt: [] }))
+  const s = summarize({ players: 1, samples: [], profiles, late: [], stray: [], marks: { empty: 0, coming: 0, playing: 0, leaving: 40000, left: 41000, end: 50000 }, people: [] })
+  assert.deepEqual(s.refract.peakHeap, [3, 4, 5, 6])
+  assert.equal(s.refract.longest, 1)
+  assert.equal(s.refract.longestIncludingJoins, 9)
+})
+
 test('two builds play in turn, so that a machine that slows down does so for both', () => {
   assert.deepEqual(orderOf(2), ['before', 'after', 'after', 'before'])
   const evening = (name, whole, refract, perCall) => ({ name, summary: { ticks: { whole: { mean: whole }, refract: { mean: refract } }, refract: { perCall } } })
@@ -374,7 +382,7 @@ test('a block only the game of a player has before their house is found, and one
   })
   assert.deepEqual([player.home.x, player.home.z], [wall.x, wall.z - 2])
   player.client = {
-    block: p => p.y === 140 || (shown.has('ghost') && p.x === wall.x && p.y === wall.y && p.z === wall.z) || (shown.has('late') && p.y === 142) ? { air: false, name: 'stone' } : { air: true, name: 'air' }
+    block: p => p.y === 140 || (shown.has('ghost') && p.x === wall.x && p.y === wall.y && p.z === wall.z) || (shown.has('late') && p.y === 142) ? { air: false, name: p.y === 140 ? 'stone_bricks' : 'stone' } : { air: true, name: 'air' }
   }
   assert.deepEqual([await ghosts(player), looks], [[], 1])
   shown.add('late')
@@ -404,6 +412,24 @@ test('the windows and the trade cover every menu the server opens, and a player 
   assert.deepEqual([...new Set(player(11).plan)].sort(), ['bed', 'ride', 'town', 'trade', 'windows'])
   assert.equal(player(11).random(), player(11).random())
   assert.notEqual(player(11).random(), player(12).random())
+})
+
+test('a lost connection during the last action is not an inventory mismatch or a success', async () => {
+  const player = new EveningPlayer({ n: 0, protocol: 340, only: ['build'], strict: true })
+  player.client = { quit: async () => {} }
+  player.build = async () => { player.client.ended = 'kicked' }
+  player.lookAround = async () => {}
+  let rounds = 0
+  const { lost, failed, items, did } = await player.play(() => rounds++ > 0)
+  assert.deepEqual(lost.map(l => l.why), ['kicked'])
+  assert.deepEqual([items, did, failed.build], [[], {}, ['kicked']])
+})
+
+test('an evening checks the inventory even on the last visit', async () => {
+  const player = new EveningPlayer({ n: 0, protocol: 340, ask: async () => [], strict: true })
+  player.client = { slots: () => [], cursor: () => ({}), quit: async () => {} }
+  const { items } = await player.play(() => true)
+  assert.deepEqual(items.map(i => i.problem), ['the game still holds something on its cursor'])
 })
 
 test('what a player could not do is in the report, and a village to go to is no way to play', async () => {

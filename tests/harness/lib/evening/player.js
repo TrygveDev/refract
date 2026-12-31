@@ -38,7 +38,7 @@ const EVENING = { build: 4, chest: 3, fight: 3, stroll: 3, fly: 3, land: 1, neth
 // What nobody does unless they are asked to: past the heights at which the window of a game up to 1.16.5 moves (`docs/dev/WHOLE_HEIGHT.md`).
 const PAST_THE_WINDOW = { shaft: 1, sky: 1 }
 // Nor dying, as it takes the player's effects along, nor what more.js has.
-const SELDOM = { ...PAST_THE_WINDOW, die: 1, mine: 3, farm: 2, breed: 1, trade: 2, village: 1, end: 1, pack: 1, display: 1, town: 1, windows: 3, bed: 1, ride: 1 }
+const SELDOM = { ...PAST_THE_WINDOW, die: 1, mine: 3, farm: 2, breed: 1, trade: 2, village: 1, end: 1, pack: 1, display: 1, town: 1, windows: 3, bed: 1, ride: 1, halls: 1 }
 
 export class EveningPlayer {
   /**
@@ -73,7 +73,7 @@ export class EveningPlayer {
     if (this.record && protocol === 779) this.keep(client, path.join(this.record, `${name}-${report.joins + 1}`))
     const connecting = client.connect(60000)
     if (report.chunks) noteChunks(client, protocol, report.chunks)
-    const offers = this.offers = this.packs || this.plan.includes('pack') ? takePacks(client, { no: this.refuses }) : []
+    const offers = this.offers = this.packs || this.plan.includes('pack') ? takePacks(client, { no: this.refuses, after: this.strict && !this.refuses && this.n % 5 === 0 ? 3000 : 0 }) : []
     await connecting
     // Who has said no isn't asked again.
     if (this.packs && !this.refuses && hasPack(protocol) && !await this.until(() => offers[0]?.done, 10000)) throw new Error('was offered no pack')
@@ -327,7 +327,16 @@ export class EveningPlayer {
   }
 
   async leave () {
-    if (this.strict) for (const problem of await wrongItems(this).catch(e => [`nobody could tell: ${e.message}`])) this.report.items.push({ time: Date.now(), after: this.busyWith, problem })
+    const { client, report } = this
+    if (this.strict && !client.ended) {
+      try {
+        const problems = await wrongItems(this)
+        if (!client.ended) for (const problem of problems) report.items.push({ time: Date.now(), after: this.busyWith, problem })
+      } catch (e) {
+        if (!client.ended) report.handlerErrors.push(`checking inventory: ${e.message}`)
+      }
+    }
+    if (client.ended) report.lost.push({ at: Date.now(), doing: this.busyWith, why: client.ended })
     await this.client.quit()
     this.client = null
   }
@@ -353,7 +362,7 @@ export class EveningPlayer {
     while (!stop()) {
       try {
         if (this.client?.ended) throw new Error(this.client.ended)
-        if (!this.client) { await this.join(); joined() }
+        if (!this.client) { this.busyWith = 'join'; await this.join(); joined() }
         if (Date.now() > leaves) {
           await this.leave()
           leaves = Date.now() + this.stay * 1000 * (0.7 + this.random() * 0.6)
@@ -366,24 +375,25 @@ export class EveningPlayer {
         const { deaths } = report
         try {
           await (MORE[what] ? MORE[what](this) : this[what]())
+          if (this.client.ended) throw new Error(this.client.ended)
           if (report.deaths > deaths) throw new Error('died')
           report.did[what] = (report.did[what] ?? 0) + 1
         } catch (e) {
-          if (this.client.ended) throw e
           const why = report.failed[what] ??= []
           why.push(report.deaths > deaths && e.message !== 'died' ? `died, and ${e.message}` : e.message)
+          if (this.client.ended) throw e
           await this.goHome()
         }
         if (this.strict) await this.lookAround(what)
         await sleep(500 + this.random() * 2000)
       } catch (e) {
-        report.lost.push({ at: Date.now(), doing: this.busyWith, why: String(this.client?.ended ?? e.message).slice(0, 300) })
+        if (this.client?.ended) report.lost.push({ at: Date.now(), doing: this.busyWith, why: String(this.client.ended).slice(0, 300) })
+        else report.handlerErrors.push(`${this.busyWith}: ${e.message}`)
         await this.client?.quit().catch(() => {})
         this.client = null
         await sleep(3000)
       }
     }
-    if (this.client?.ended) report.lost.push({ at: Date.now(), doing: this.busyWith, why: this.client.ended })
     if (this.client) await this.leave().catch(e => report.handlerErrors.push(e.message))
     await this.relay?.close()
     return report

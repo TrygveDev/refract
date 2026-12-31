@@ -66,7 +66,11 @@ export function summarize (report) {
   const quarters = [0, 1, 2, 3].map(q => memory(during(marks.playing + q * quarter, marks.playing + (q + 1) * quarter)))
   const cpu = playing.length > 1 ? (playing.at(-1).cpu - playing[0].cpu) / ((playing.at(-1).at - playing[0].at) / 1000) : null
   const profiles = report.profiles.filter(p => p.at <= marks.leaving + 1000)
-  const refract = profiles.map(p => readProfile(p.text)).filter(Boolean)
+  const all = report.profiles.map(p => ({ at: p.at, plugin: readProfile(p.text) })).filter(p => p.plugin)
+  const last = all.findLast(p => p.at <= marks.leaving + 1000)?.plugin
+  // The last sample, after everybody has left, includes the joins. The samples during play start at /profile start.
+  const peakHeap = [1, 2, 3, 4].map(q => all.findLast(p => p.at <= marks.playing + q * quarter && p.plugin.heap != null)?.plugin.heap ?? null)
+  const longestIncludingJoins = Math.max(...all.map(p => p.plugin.longest))
   const mspt = profiles.map(p => readMspt(p.mspt)).filter(Boolean)
   const done = {}
   const failed = {}
@@ -79,7 +83,7 @@ export function summarize (report) {
     memory: { empty, quarters, most: round(Math.max(...playing.map(s => s.private)), 0), left: memory(during(marks.left + (marks.end - marks.left) / 2, marks.end)), perPlayer: round((quarters[3] - empty) / players), grew: round((quarters[3] - quarters[1]) / players) },
     cores: round(cpu, 2),
     machine: round(100 * middle(playing.map(s => s.load)), 0),
-    refract: refract.length ? { calls: refract.at(-1).calls, perCall: round(refract.at(-1).perCall, 4), longest: round(refract.at(-1).longest), overBudget: refract.at(-1).overBudget, faults: refract.at(-1).faults } : null,
+    refract: last ? { calls: last.calls, perCall: round(last.perCall, 4), longest: round(last.longest), longestIncludingJoins, peakHeap, overBudget: last.overBudget, faults: last.faults } : null,
     tick: mspt.length ? { avg: round(middle(mspt.map(m => m.avg)), 2), p95: round(middle(mspt.map(m => m.p95))), max: round(Math.max(...mspt.map(m => m.max))) } : null,
     ticks: readTicks(report.ticks),
     threads: readThreads(playing, report.ticks?.count ?? report.ticks?.ticks.length),
@@ -159,6 +163,7 @@ export function told (s) {
     if (all) lines.splice(2, 0, `all ${all.ticks} ticks averaged ${all.whole} ms, of which the plugins took ${all.plugins} ms`)
   }
   if (s.putMs) lines.push(`a teleport was there after ${s.putMs.middle} ms, the slowest of 20 after ${s.putMs.p95}, ${s.putMs.most} at most, of ${s.putMs.n} up to 1.16.5`)
+  if (s.refract?.peakHeap) lines.push(`Refract's peak heap in MiB by quarter: ${s.refract.peakHeap.join(', ')}. Longest call including joins: ${s.refract.longestIncludingJoins} ms`)
   if (s.threads) lines.push(`for each tick, the server's threads ran and waited for a processor: ${s.threads.slice(0, 12).map(([name, ran, waited]) => `${name} ${ran} and ${waited} ms`).join(', ')}`)
   lines.push(...wrong(s))
   for (const [w, n] of tally(s.errors).slice(0, 10)) lines.push(`  error ${n}x: ${w.slice(0, 200)}`)

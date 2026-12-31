@@ -96,6 +96,9 @@ async function trade (player) {
   const { client, home, ask, name } = player
   const at = { x: home.x + 0.5, y: home.y, z: home.z + 3.5 }
   await take(player, 6, 'emerald 6')
+  const server = Object.assign(new ServerView(null, name), { ask })
+  const bread = await server.count('bread')
+  const emeralds = await server.count('emerald')
   await ask(`summon minecraft:villager ${at.x} ${at.y} ${at.z} {Tags:["${name}"],NoAI:1b,VillagerData:{type:"minecraft:plains",profession:"minecraft:farmer",level:2},Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:1},sell:{id:"minecraft:bread",count:3},maxUses:99,uses:0,rewardExp:0b,xp:0}]}}`)
   try {
     let id = null
@@ -109,9 +112,16 @@ async function trade (player) {
     await sleep(300 + player.rtt)
     await client.closeWindow()
     await sleep(200 + player.rtt)
-    const left = Number(/Found (\d+) matching/.exec((await ask(`clear ${name} minecraft:emerald 0`)).join(' '))?.[1] ?? 0)
-    if (left >= 6) throw new Error('the villager was never paid')
+    const paid = emeralds - await server.count('emerald')
+    const got = await server.count('bread') - bread
+    if (paid === 0 && got === 0) throw new Error('the villager was never paid')
+    if (got !== 3 * paid) {
+      const problem = `paid ${paid} emeralds for ${got} bread, expected ${3 * paid}`
+      if (player.strict) player.report.items.push({ time: Date.now(), after: 'trade', problem })
+      throw new Error(problem)
+    }
   } finally {
+    client.closeWindow()
     await ask(`kill @e[type=minecraft:villager,tag=${name}]`)
   }
 }
@@ -209,11 +219,14 @@ export async function ghosts (player) {
     for (const p of plot) {
       const shown = client.block(p)
       const floor = p.y === FLOOR
-      // There is always a floor on the server, and over it mostly nothing.
-      if (floor ? shown?.air === false : bare && shown?.air) continue
-      const air = floor ? false : bare || passed(await ask(`execute if block ${spot(p)} minecraft:air`))
-      const problem = air || !shown || shown.air ? blockProblem(protocol, air ? 'air' : 'a block', shown) : null
-      if (problem) wrong.push({ at: spot(p), problem })
+      // The floor stays put. A failed dig can leave a block on both sides, so check its kind too.
+      if (floor ? ['stone_bricks', 'sea_lantern'].includes(shown?.name) : bare && shown?.air) continue
+      const has = async block => passed(await ask(`execute if block ${spot(p)} minecraft:${block}`))
+      if ((floor || !bare) && shown && !shown.air && shown.name && await has(shown.name)) continue
+      const air = !floor && (bare || await has('air'))
+      if (air && shown?.air) continue
+      const problem = blockProblem(protocol, air ? 'air' : 'a block', shown) ?? `client shows ${shown.name}, server has another block`
+      wrong.push({ at: spot(p), problem })
     }
     return wrong
   }

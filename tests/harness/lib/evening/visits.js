@@ -127,4 +127,40 @@ async function ride (player) {
   }
 }
 
-export const VISITS = { windows, bed, ride }
+/** The same world and biome as the plugin-worlds stage. Make it once, so everybody can meet there. */
+export async function makeHalls (server) {
+  await server.ask('halls')
+  const inside = 'execute in halls:level'
+  for (const cmd of ['run forceload add 0 0', 'if loaded 0 101 0']) {
+    const end = Date.now() + 30000
+    while (!(await server.ask(`${inside} ${cmd}`)).some(l => /^(Marked|Test passed)/.test(l))) {
+      if (Date.now() >= end) throw new Error(`halls:level never came up for ${cmd}`)
+      await sleep(250)
+    }
+  }
+  await server.order(`${inside} run fill 0 97 0 15 100 15 grass_block`)
+  await server.order(`${inside} run fill 0 101 0 15 111 15 air`)
+  await server.order(`${inside} run fillbiome 0 96 0 15 111 15 halls:maze`)
+}
+
+async function halls (player) {
+  const { name, ask, client, protocol } = player
+  const mine = new Mirror(client)
+  const z = 1.5 + player.n % 13
+  const ground = { x: 3, y: 100, z: Math.floor(z) }
+  try {
+    await ask(`execute in halls:level run tp ${name} 3.5 101 ${z} -90 0`)
+    // Older games start a world at 0. The floor of this one is at -32.
+    if (protocol <= 754) client.lift = 32
+    const world = protocol >= 735 ? 'halls:level' : 'minecraft:overworld'
+    if (!await player.until(() => mine.world === world && client.block(ground)?.name === 'grass_block', 15000)) throw new Error(`the player never saw the floor of halls:level in ${mine.world}`)
+    await client.walkTo(11.5, z, undefined, 5000)
+    const at = await entityData({ ask }, name, 'Pos')
+    if (!at || Math.abs(at[0] - 11.5) > 1 || Math.abs(at[1] - client.position().y) > 0.5) throw new Error(`after a walk in halls:level the server has the player at ${at}`)
+  } finally {
+    mine.stop()
+    await player.goHome()
+  }
+}
+
+export const VISITS = { windows, bed, ride, halls }
