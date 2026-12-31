@@ -1040,6 +1040,7 @@ with the thirteen stages from `storage` on.
 | `bed` | A click on a bed at night lays the player down for both sides. They get up by the button and in the morning, stand where the server has them, and walk on from there. |
 | `other-player` | A second player with a sword and a helmet walks, goes far away, dies, goes to the Nether, is a spectator, is invisible, rides a pig and sleeps in a bed, and is back each time. The client has them once, within 0.2 blocks of where the server does, with both things, sitting, lying or invisible while they are and not after, and not at all while they are away. The same after the client's own player was in the Nether and after they died. |
 | `own-worlds` | On a server of its own, with two data packs of ours (`lib/data-pack.js`). One has something newer than every older game in each place where an entry can name something, and the player gets in all the same. The other has four worlds: one like the Overworld, one 1,024 blocks high from y -256, one with a roof and without light, and one with the End's sky. In each the player stands where the server has them, on grass, digs a block, places one and walks, and the server follows without a word. Seven items with something of the pack's own, such as a horn with its melody, are moved in creative mode and come back to the server as they were. A jukebox plays the pack's song and Tears, a newer one of the game's, and up to 1.20.6 the client is told to play their sounds by name, and to stop them once the jukebox is gone (1.8 can't). A horn with the pack's melody is heard once by who blows it: up to 1.20.4 the client is told, and later games play it. |
+| `plugin-worlds` | On a server with the test plugin `halls`, and only when asked for ([below](#worlds-of-other-plugins)). The plugin makes a world while the player is there, with a height and a biome only it has. The player goes there, stands where the server has them, on grass, digs a block, places one, walks, and goes home. |
 | `scoreboard` | Objectives and teams whose names share their first 16 characters, and score owners that share 40, arrive short enough for a client up to 1.17.1 to read, stay apart, and match between the scores and the teams. A title and a team's prefix keep their colours, and a title that is the name of a block says so in words up to 1.12.2. Removing them works too. |
 | `sidebar` | Scores with a name of their own, two of them the same, one of sixty letters and one with a fixed text for its number: the sidebar says so on every version (up to 1.12.2 the longest is cut). Twenty new names for a line change its team and nothing else, and no line is ever missing. The player's own team and the player list stay as they are, and nothing is left when the objective goes. |
 | `boss-bar` | Two boss bars with title, fullness, colour and notches, a new title, hidden, shown again and removed. On 1.8 the title and a percentage stand above the hotbar and are still there after five seconds. |
@@ -1174,6 +1175,18 @@ a plugin use, and for six registries, one of them its own. Every player gets tho
 bash tests/harness/plugins/build.sh commands
 npm run survival -- --task <name> --beside ../../build/plugin/shop.calcite --clients 754,774 --stages operator
 ```
+
+### Worlds of other plugins
+
+A plugin can bring kinds of worlds and biomes of its own, and make a world of them while people play. `tests/harness/plugins/halls` does:
+`/halls` makes `halls:level`, 192 blocks high from y -32, for the stage `plugin-worlds`. It needs a Calcite newer than 1.0.2.
+
+```sh
+bash tests/harness/plugins/build.sh halls
+npm run survival -- --task <name> --beside ../../build/plugin/halls.calcite --clients 1.8.9,26.4.1 --stages plugin-worlds
+```
+
+`tests/harness/scenes/a-plugins-own-world.json` has Mojang's own game do the same, and leave and come back while it is in there.
 
 ### Adding a stage
 
