@@ -7,8 +7,8 @@
 import { places, use } from '../../tests/harness/lib/item-kinds.js'
 import { clickedAs } from './clicks.js'
 import { GUARD, LYING, OWN, blocks } from './data.js'
-import { HELD, SINCE, SPEARS, asOlder, bare, copy, edit, resolve, text, tint } from './files.js'
-import { placed, shape, SPEAR, TRIDENT } from './shapes.js'
+import { HELD, SINCE, SPEARS, asOlder, bare, copy, edit, resolve, sheet, text, tint } from './files.js'
+import { BRUSH, placed, shape, SPEAR, TRIDENT } from './shapes.js'
 import { same } from './states.js'
 import { held, wornModel } from './worn.js'
 
@@ -67,14 +67,34 @@ const onAMount = (name, protocol, model) => wearsAsStick(name, protocol) ? [[GUA
 
 /** The first protocol (1.17) with a bundle, which every newer one goes as there. */
 const BUNDLES = 755
+/** The first protocol (1.19.4) with a brush. */
+const BRUSHES = 762
 const TOOTING = 'item/tooting_goat_horn'
-// What a goat horn and a bundle are in the player's own hands where the game has neither, as `further` has those of a spear: a shield, the one thing that such a game holds up as long as the button is down and that does nothing
-// else by itself (`ShieldItem.use`, 1.14.4 to 1.18.2 jars). Both games slow the player as much meanwhile. A horn that is blown has a model of its own, a bundle that is emptied keeps the one it has.
+// The model of a brush at work (`BRUSH`), of which `model` is the one at rest.
+function brushing (files, model) {
+  const { layer0, ...others } = resolve(files.newest, model).textures
+  if (bare(layer0) !== 'item/brush' || Object.keys(others).length) throw new Error('a brush is drawn another way now')
+  const { turns, shows, elements, display } = BRUSH
+  const textures = { slot: layer0, particle: layer0 }
+  for (let i = 0; i < turns; i++) {
+    const picture = `assets/refract/textures/item/brushing_${i}.png`
+    // Nothing, and the brush under it.
+    files.put(picture, sheet(16, [[`textures/${bare(layer0)}.png`, [[0, 0, 16, 16, 0, 16]]]], 32))
+    files.put(`${picture}.mcmeta`, text({ animation: { frames: shows.map(at => at === i ? 1 : 0) } }))
+    textures[i] = `refract:item/brushing_${i}`
+  }
+  files.put('assets/refract/models/item/brushing.json', text({ textures, elements, display: placed(files, display) }))
+  return 'refract:item/brushing'
+}
+
+// What a goat horn, a bundle and a brush are in the player's own hands where the game has neither, as `further` has those of a spear: a shield, the one thing that such a game holds up as long as the button is down and that does nothing
+// else by itself (`ShieldItem.use`, 1.14.4 to 1.19.3 jars). Both games slow the player as much meanwhile. A horn that is blown has a model of its own, a bundle that is emptied keeps the one it has, and a brush at work moves (`BRUSH`).
 function heldUp (files, name, model) {
   if (name === 'goat_horn') {
     files.model(TOOTING)
     return [[GUARD, [model, TOOTING]]]
   }
+  if (name === 'brush' && files.protocol < BRUSHES) return [[GUARD, [model, brushing(files, model)]]]
   return /(^|_)bundle$/.test(name) && files.protocol < BUNDLES ? [[GUARD, model]] : []
 }
 

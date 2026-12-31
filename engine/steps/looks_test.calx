@@ -5438,6 +5438,7 @@ const BUNDLE: i32 = 1177
 const RED_BUNDLE: i32 = 1192
 const LAST_BUNDLE: i32 = 1193
 const GOLDEN_HORSE_ARMOR: i32 = 1433
+const BRUSH: i32 = 1606
 const BONE: i32 = 1240
 /// The other hand in the player's own window.
 const OTHER_HAND: i32 = 45
@@ -5531,6 +5532,64 @@ fn a_horn_and_a_bundle_are_a_shield_in_the_players_own_hands() ! Error {
             }
         }
     }
+}
+
+// A brush is one too up to 1.19.3, but it works on a block alone. So a click at nothing lowers it, and one more has it be its usual stand-in, until a click at a block or the end of those clicks.
+@test
+fn a_brush_is_a_shield_at_hand_but_for_clicks_at_nothing() ! Error {
+    for client in [477, 578, 754, 758, 759, 761, 762, 404] {
+        let guard = below(client, Registry.Item)[usize.wrap(SHIELD)]
+        for answer in [LOADED, DECLINED] {
+            let lacks = client >= 477 and client < 762 and answer == LOADED
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(answer).is_empty())
+            let (far, _) = try there_and_back(mut rig, BRUSH, "0000", 20)
+            let usual = try item_in(far, client)
+            let (near, back) = try there_and_back(mut rig, BRUSH)
+            assert((try item_in(near, client)) == (if lacks { guard } else { usual }) and usual != guard, "{client}, {answer}: {to_hex(near)}")
+            assert(back == untouched(BRUSH, "0000", HELD), "{client}, {answer}: {back}")
+            assert(not lacks or to_hex(near).contains("{hex_text("CustomModelData")}{to_hex(number_of(BRUSH + GUARD))}"), "{client}: {to_hex(near)}")
+            // Whether each click comes with a block, the tick of it, whether the client hears that it uses nothing, and what it is told that it has at hand then, if anything.
+            for (at_a_block, tick, lowers, now) in [(true, 40i64, false, 0), (false, 80, true, 0), (false, 84, true, usual), (false, 88, false, 0), (true, 92, false, guard), (false, 120, true, 0), (false, 124, true, usual)] {
+                rig.t.clock(tick)
+                rig.out = Output.new()
+                if at_a_block { _ = rig.does("block_place", at_block(client)) }
+                var click = Writer.new()
+                click.varint(0)
+                if client >= 759 { click.varint(1) }
+                let heard = rig.does("use_item", click)
+                assert(rig.out.problems.is_empty(), "{client}, {tick}: {rig.out.problems}")
+                assert(rig.out.to_client.any(|p| p.id == id_of(client, Bound.Clientbound, "entity_metadata")) == (lowers and lacks), "{client}, {answer}, {tick}: {heard}")
+                let want: List<(i32, i32)> = if lacks and now > 0 { [(HELD, now)] } else { [] }
+                assert((try sent_at_hand(rig)) == want, "{client}, {answer}, {tick}")
+            }
+            // The clicks are over, which the next packet of where the player looks shows.
+            for (tick, comes) in [(130i64, false), (133, true), (134, false)] {
+                rig.t.clock(tick)
+                rig.out = Output.new()
+                var look = Writer.new()
+                look.f32(0.0)
+                look.f32(0.0)
+                look.u8(1)
+                _ = rig.does("look", look)
+                assert((try sent_at_hand(rig)) == (if comes and lacks { [(HELD, guard)] } else { [] }), "{client}, {answer}, {tick}")
+            }
+        }
+    }
+}
+
+// A click with the first hand at the top of a block, as `client` sends it.
+fn at_block(client: i32) -> Writer {
+    var w = Writer.new()
+    w.varint(0)
+    w.position(Position { x: 1, y: 64, z: 1 }, client)
+    w.varint(1)
+    for _ in 0..3 { w.f32(0.5) }
+    w.bool(false)
+    if client >= 759 { w.varint(1) }
+    return w
 }
 
 // The number of the model for `item`, as `CustomModelData` has it.

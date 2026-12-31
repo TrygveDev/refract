@@ -70,16 +70,19 @@ pub enum Turns {
     Always
     /// The same, but not while it has to rest: a goat horn that was blown.
     Rested
+    /// The same, but not while the player clicks at nothing: a brush, which works on a block alone.
+    Aimed
 }
 
 pub fn turns(item: i32) -> Turns {
     if is_spear(item) or item == WOLF_ARMOR { return Turns.Riding }
     if item == GOAT_HORN { return Turns.Rested }
+    if item == BRUSH { return Turns.Aimed }
     return if item >= FIRST_BUNDLE and item <= LAST_BUNDLE { Turns.Always } else { Turns.Never }
 }
 
 // Whether it is that in the player's own hands alone: somebody else would seem to have a shield up.
-fn own_only(item: i32) -> bool { return turns(item) == Turns.Always or turns(item) == Turns.Rested }
+pub fn own_only(item: i32) -> bool { return turns(item) != Turns.Never and turns(item) != Turns.Riding }
 
 // The component `consumable` of a spear that is held up.
 fn held_up() -> Writer {
@@ -123,6 +126,7 @@ const WOLF_ARMOR: i32 = 1027
 const FIRST_BUNDLE: i32 = 1177
 const LAST_BUNDLE: i32 = 1193
 pub const GOAT_HORN: i32 = 1530
+pub const BRUSH: i32 = 1606
 /// The games in which a stack can say itself how it is used, and that don't know a spear: 1.21.2 to 1.21.10. What a spear in a hand is there says that it is held up like a shield (`ItemUseAnimation.BLOCK`), for an
 /// hour, as nobody may be seen to finish. Of the ways these games have that is closest to the arm of 1.21.11 (`SpearAnimations.thirdPersonHandUse`): raised 54 degrees and not 44, along the look.
 const HOLDS_FROM: i32 = 768

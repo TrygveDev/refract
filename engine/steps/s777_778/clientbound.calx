@@ -264,8 +264,8 @@ impl Handler<Store> for VehiclePut {
 pub struct EntityMetadata {}
 
 /// What a living entity does with its hands, a byte (`LivingEntity.DATA_LIVING_ENTITY_FLAGS`).
-const LIVING_FLAGS: u8 = 8
-const BYTE: i32 = 0
+pub const LIVING_FLAGS: u8 = 8
+pub const BYTE: i32 = 0
 const ITEM_STACK: i32 = 7
 
 // Whether the entity type is a frame, which hangs on a block and shows an item.
