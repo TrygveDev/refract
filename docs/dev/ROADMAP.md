@@ -112,6 +112,7 @@ packets. What is left:
   A server that makes them five times as fast doesn't help: their game is back to normal when the button is up and hears of its speed later, so they shoot 6 to 9 blocks ahead at 100 ms (*tried in Mojang's own games*, `slowed-by-what-is-held-up.json`, run 52429815566).
   On a mount the spear goes up as in the newest game. Only the charge on foot leaves the count ([what isn't counted](../COMPATIBILITY.md#what-isnt-counted)).
 - **A spear on a mount without the pack** goes up as a sword from 1.21.2 to 1.21.10, and up to 1.21.1 it stays down, since that game has nothing to hold up that looks like a weapon.
+- **The durability bar of copper and netherite armor can be one pixel off** on 1.9 to 1.13.2 with the pack. The game picks the picture by the wear of leather armor. The server alone wears it, so one use per picture is enough.
 - **A rider's spear has no durability bar while it is held up** up to 1.13.2, as its look is in the wear there. It has one again when the button is up.
 - **Wolf armor doesn't show how worn it is while the player rides** from 1.14 to 1.20.4, and never up to 1.13.2. What shows it is a warped fungus on a stick, which steers a strider, and on 1.14 and 1.15 a carrot on one, which steers a pig.
 - **A rider's raised spear points 18 degrees too high from outside** up to 1.21.10, since those games lift the arms of who rides (`HumanoidModel`: 0.63 on a mount, half of it is left in `poseBlockingArm`, *read in the 1.20.4 and 1.21.10 jars*, *seen* in third person).
@@ -198,7 +199,7 @@ packets. What is left:
   another shape, and it would look like that other block.
 - **Most newer blocks that act otherwise have a shape no older game has.** On 1.13.2 241 blocks act otherwise with the pack, and for only 35 of them that game has a state of the very same shape for each of theirs. None of those can be lent (*measured* by `tools/blocks/shapes.bin`):
   - Flowers, mushrooms, grass, crops and vines would have to be real ones, as there is no state of them to spare, and a real one is seen.
-  - Mud is as high as soul sand, which slows down, and as eight layers of snow, which sound like snow. A decorated pot is a dragon egg, which sparkles at each click. A heavy core is a skull, which the game draws by code.
+  - Mud is as high as soul sand, which slows down, and as eight layers of snow, which sound like snow. A decorated pot is a chorus flower, which is a whole block. A dragon egg has its form, but sparkles at each click, and a cactus is a pixel lower, but up to 1.17.1 takes items that touch it out of sight. A heavy core is a skull, which the game draws by code.
     From 1.19.4 to 1.20.4 a display lies over that skull with the pack. Older games have armor stands for that. Up to 1.17.1 one stands over the skull too, and on 1.18 to 1.19.3 it is a cactus with the core's look. A stonecutter is a bed, which one bounces on.
     Powder snow is a cobweb or a vine: one holds the player, the other is climbed. A chain that lies is an end rod, which shines and sparkles.
 - **Some blocks vanish without a sound for who breaks them**, where the server is through at the first hit and the older game isn't: hanging pale moss on 1.21.2 and 1.21.3, vines of the Nether and of caves up to 1.15.2, and nether sprouts, leaf litter, frogspawn, pitcher crops and fans of coral up to 1.12.2.
@@ -206,13 +207,17 @@ packets. What is left:
 - **What a game can't have leaves its count**, so that 100 % is everything that game can do. We have checked 1.13 and newer ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)).
   Next are 1.12.2 to 1.9, and 1.8 last. All 26 hanging signs still count as missing in Blocks through 1.13.2. An item that cannot stack still counts as missing if using it differs too.
   Still missing from 1.19.3 down, newest first, and what each would take:
-  - Golden dandelions, heavy cores, sulfur spikes and pale moss have a real block of their form there, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an item frame or an armor stand for each one near by. From 1.18.2 down so do mud and some ages
-    of carrots, potatoes and nether wart, and from 1.16.5 down a moss carpet.
-  - A decorated pot could be a cactus from 1.18 on (up to 1.17.1 items that touch one go out of sight), up to 1.19.2 a shelf mushroom a lightning rod, and a pale oak sapling up to 1.15.2 another sapling. All of these have states to spare.
+  - Golden dandelions, heavy cores, sulfur spikes and pale moss have a real block of their form there, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an item frame or an armor stand for each one near by. The same goes for mud and some ages
+    of carrots, potatoes and nether wart on 1.14 to 1.18.2, and from 1.16.5 down a moss carpet.
+  - On 1.9 to 1.13.2 the pack leaves carrots, potatoes and nether wart all their heights. A few more plants need a stand nearby.
+    With the pack, mud has the height of eight layers of snow. The game can take the layers away when their support changes, so the engine sends them again. Footsteps still sound like snow.
+  - A shelf mushroom up to 1.19.2 has nothing left to go on. Newer trapdoors have every state of a trapdoor there. A lightning rod has four dry states to spare that lie, and a mushroom eight looks. It also reaches through its
+    whole place, where most of a mushroom's is empty (*counted*, 1.17 to 1.19.2).
+  - A pale oak sapling up to 1.15.2 would need a state of another sapling. Six are to spare, for seven newer plants (*counted*).
   - A brush could be a shield with another look, as goat horns and bundles are since. But a shield goes up wherever you click, and slows the player down, where a brush does nothing in the air. *Not tried.*
   - Glow berries, dripleaves, amethyst, ice crystals and candles are there when the server has answered up to 1.16.5. The vines that plants go down as have states to spare, but no berries to eat and no side to turn to. Of 17 candles each needs a look for the second as well, and
     of what takes another of its own in the same place only one kind of slab has states to spare, six of them. On 1.14 and 1.15 the same goes for all plants, as there are no such vines.
-  - A chorus plant in 2 of its 64 states up to 1.16.1, and a vine on all five sides up to 1.15.2, are states that are lent to others.
+  - From 1.14, a straight chorus branch has a stalk underneath up to 1.16.1, and a vine on all four walls loses its top up to 1.15.2. On 1.13 to 1.13.2 both keep their shape within reach with the pack.
   A single wildflower lies over a pink petal for who is near, and pale moss over a moss carpet if it lies flat or has one low side. Under two to four wildflowers a third to a half of the petals' dots would show (*measured* in Mojang's models). Other pale moss that climbs is still a sugar cane, which breaks at one click: more than half of the clicks on it would go past a carpet.
   Of the blocks that are as near to aim at, only lichen, sculk veins and snow take about as long to dig, and a quarter of them or more would show (*measured* too).
 - **No block of 26.3 has the form of an icicle's tip**, none of 26.2 that of a straw bed's pillow or a shelf mushroom, and so on down. A game goes by the form of the block it is shown
@@ -307,7 +312,7 @@ packets. What is left:
 
 - **Windows that still open as another one with the pack**, of the 24 kinds in [WINDOWS](../WINDOWS.md). The picture of a window is an item that lies in a slot the window has no use for
   ([how](LEGACY_TEXTURES.md#windows)), so one that uses all of its slots can't have a picture. *Read in the games' own code and files*, and the pictures *seen in Mojang's own game*.
-  - The blast furnace and the smoker, up to 1.13.2, are a furnace with their own title. The slots, flames and arrow match. On 1.13 to 1.13.2 the recipe book also lists recipes the machine cannot make.
+  - The blast furnace and the smoker, up to 1.13.2, are a furnace with their own title. The slots, flames and arrow match. On 1.13 to 1.13.2 each has the recipe book of what it makes (`steps/s404_477/shelf.calx`). The client has one furnace book, so its recipes change as the window opens.
   - The lectern, up to 1.13.2, is the book itself with a page of buttons. Its arrows turn only your own pages. Use the last page to change the shared page or take the book.
     Both furnaces and the lectern count by those controls on 1.13 to 1.13.2. *Seen in all three games*, run 52968949141.
   - A shulker box dyed purple looks like one without a color from 1.11 to 1.12.2, as those games draw their purple one with the pictures 26.4.1 has for that. Up to 1.10.2 it has its own color with the pack (*seen*, run 52479061779).
@@ -359,6 +364,8 @@ out. All *read in the client's files* unless it says otherwise.
   - *Displays*, the text, blocks and items that commands and plugins put up, are names and items on armor stands ([what of them is lost](../ENTITIES.md)). `left` in `tests/harness/lib/display-acts.js` has all that those games could still show of them. [How the rest can be done](DISPLAYS_LEFT.md), with what is measured and decided.
     Text that hangs still instead of facing the player isn't built, and that is a choice: a name always faces the player, so each letter would need a stand and a model of the pack. A menu of 300 letters would be 300 stands to draw,
     which is worse for the player than text that turns. So text displays stay missing in the count of 1.9 to 1.19.3.
+    Where a server's own pack changes the game's letters, only text of the usual size without a shadow has those on 1.16 to 1.19.3. Other sizes and shadows have the letters of the game itself. If the server's letters are wider or narrower than those, the box of a text ends too soon or too late,
+    the shadow drifts away from its letters, and the gray box of a name can be there again (*read in code*).
     A flat picture from the server's own pack that hangs still is up to half a block too high from 1.16.2 on, and may show its back, as it is taken for a 3D model. Only the model in that pack tells the two apart. So if Refract ever has that file at hand,
     it can read there which number has a `head` setting. Today it only knows which of its own files the server's pack covers (`textures.theirs`). Start: `by_number` in `engine/steps/s761_762/heads.calx`.
   Start: `engine/puppets.calx`.

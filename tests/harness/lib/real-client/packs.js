@@ -12,6 +12,7 @@ import { items } from '../../../../tools/textures/data.js'
 import { Jar } from '../../../../tools/textures/jar.js'
 import { above, below } from '../../../../tools/textures/mappings.js'
 import { read as soundPacks } from '../../../../tools/textures/sounds.js'
+import { packsIn } from '../texture-fetch.js'
 import { toProtocol } from '../versions.js'
 import { GUI_SCALE, sleep } from './client.js'
 
@@ -26,6 +27,8 @@ export const DROPPED = /Invalid pack metadata in .*ignoring all/
 
 /** What it logs when it has made a pack with the newer sounds, for the first player who could use one, and as 0.3.0 and 0.4.0 said it. */
 export const SOUNDS_MADE = /(?:get newer sounds when they join\. The pack includes|who join from now on hear newer sounds as they are:) (\d+) recordings/
+/** What it logs after a start when it still has the ones from before, so also after an update that changes none of them. */
+export const SOUNDS_KEPT = /Newer sounds are ready for players on/
 /** What it logs when it has made the pack with the largest music discs, which a game fetches while its player goes on. */
 export const DISCS_MADE = /also download the largest music discs while their players play\. The pack includes (\d+) recordings/
 /** What a game from 1.20.3 on says as it begins to fetch that one, whose name is another than those of the textures and the sounds (`PACK` and `SOUNDS` in engine/steps/s777_778/packs.calx). Not where the server has a pack of its own too. */
@@ -101,6 +104,11 @@ const soundsFor = (version) => soundPacks().find(p => p.protocols.includes(toPro
 export const newerSounds = (version) => soundsFor(version)?.sounds ?? []
 /** And those it fetches while its player goes on, and has from the next visit on. */
 export const largestDiscs = (version) => soundsFor(version)?.discs?.sounds ?? []
+/** The files of the packs with these that the server in `dir` has for the game `version`. Their names say what is in them. */
+export function discsIn (dir, version) {
+  const folder = path.join(packsIn(dir), 'sounds')
+  return fs.existsSync(folder) ? fs.readdirSync(folder).filter(file => file.startsWith(`discs${packFor(version).protocols[0]}-`)) : []
+}
 
 /**
  * What is wrong with the pack a client got, which has the recordings of `want` and, if it is the only one, all of the textures' pack too, and all

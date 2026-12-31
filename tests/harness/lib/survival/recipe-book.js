@@ -29,6 +29,8 @@ export class RecipeBook {
     /** Recipes a note was shown for, and those marked as new. */
     this.noted = []
     this.marked = new Set()
+    /** Up to 1.13.2, those that its tabs are shown for: a packet has them drawn before the book counts what fits. */
+    this.tabs = new Set()
     /** Recipes the server showed as wanting ingredients. */
     this.ghosts = []
     this.settings = null
@@ -58,8 +60,9 @@ export class RecipeBook {
   unlock_recipes (p) {
     const { action, recipes1, recipes2, ...settings } = p
     this.settings = settings
+    this.tabs = new Set(this.unlocked)
     if (action === 2) {
-      for (const id of recipes1) this.unlocked.delete(id)
+      for (const id of recipes1) { this.unlocked.delete(id); this.marked.delete(id) }
       return
     }
     for (const id of recipes1) {
