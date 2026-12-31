@@ -16,7 +16,7 @@ import path from 'node:path'
 import { allItCan, hiddenBest } from './block-acts.js'
 import { grouped } from './block-acts-page.js'
 import { allTheyCan } from './display-acts.js'
-import { beyond, looksAtTheClick } from './item-acts.js'
+import { beyond, blockOf, looksAtTheClick, onlyHangs, turnsToSide } from './item-acts.js'
 import { kind, use } from './item-kinds.js'
 import { leftIn, versions } from './item-report.js'
 import { repoRoot } from './paths.js'
@@ -94,6 +94,10 @@ function saidOf (name, what, part, protocol) {
   }
   if (part) return [what.map(w => COUNTED[w]).join('. '), 'In this version that belongs to the item your game shows, and no item that works the same has it right. Its use counts.']
   const looks = looksAtTheClick(name)
+  const block = blockOf(name)
+  if (turnsToSide(block)) return ['All of it', `It points away from the side you click. A pack needs a spare look for each of the ${looks} sides, of a block that turns the same way, and no such block in this version has any.`]
+  if (use(name) === 'eat' && onlyHangs(block)) return ['All of it', 'You can eat it, and it hangs from a ceiling. What you can both eat and put down in this version only goes in the ground.']
+  if (/candle$/.test(name)) return ['All of it', 'You can put several in one place. In this version only slabs with a look to spare go down like that. Your game adds the second one only to a slab, and a slab in place of a candle would be in your way.']
   if (looks === 1) return ['All of it', 'What goes down the same way in this version has no look to spare, and nothing else does the same when you click.']
   return ['All of it', `You can put several in one place. For the first two alone a pack needs ${looks} spare looks of a block that also goes down like that, and no block in this version has them.`]
 }

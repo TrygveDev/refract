@@ -14,7 +14,13 @@
 //   sand or dirt, so a click on a stone shows one for a moment. That the server takes it back is nothing new to who plays there: it is the same with every newer block that goes as another.
 // - A propagule of 1.19 stands on dirt and on clay, so the bush is one there.
 //
-// Glow berries are eaten too, which a vine isn't. What turns to the side it is clicked on, as amethyst and ice crystals do, or to the player, as a big dripleaf does, would show turned another way first. No block that these games have to spare turns like that.
+// 1.14 to 1.15.2 have no such vines, and their saplings and canes have plants on them for good (blocks.js). Leaves go anywhere and sound like a plant when they are put down, so all plants are birch leaves there, in one of the states no birch
+// ever has. A spike or dry grass with nothing below it shows for a moment until the server has answered, as above. A spike stands on a plate of iron, which needs a block below it, as it does itself: under a ceiling, where it hangs, the click waits.
+//
+// A big dripleaf turns to the player as a lectern does, and a small one the other way around from a campfire (`getStateForPlacement` of all four, 1.14.4 to 26.4.1 jars). Hay under a campfire that is out shows nothing. What makes light and
+// is seen by nobody is the upper half of a slab from before 1.3, which has nothing on it.
+//
+// Glow berries are eaten too, which a vine isn't, and what is both here grows in the ground. What turns to the side it is clicked on, as amethyst and ice crystals do, would show turned another way first. No block that these games have to spare turns like that.
 // Wildflowers, leaf litter and resin have nothing like it. A second flower or leaf goes in the same place as the first, and a game that doesn't know so would show it in the place beside that for a moment,
 // whenever a side is clicked. No block with a state to spare goes on each of the six sides that resin does.
 //
@@ -23,11 +29,17 @@
 import { way } from './match.js'
 import { unseen } from './under.js'
 
-/** The first protocol whose items can say which state they put down (1.14), with vines of the Nether (1.16), with propagules (1.19) and with cacti and saplings to spare for this (1.19.4). */
-const [SAID, VINES, PROPAGULES, SAPLINGS] = [477, 735, 759, 762]
+/** The first protocol whose items can say which state they put down (1.14), with vines of the Nether (1.16), with candles and dripleaves (1.17), with propagules (1.19) and with cacti and saplings to spare for this (1.19.4). */
+const [SAID, VINES, LEAFY, PROPAGULES, SAPLINGS] = [477, 735, 755, 759, 762]
 const twisting = (name, age, to, look) => ({ name, as: 'twisting_vines', props: { age: String(age) }, look, from: VINES, to })
 const WALLS = [['north', 'south'], ['east', 'west'], ['south', 'north'], ['west', 'east']]
-const weeping = (name, age, more) => ({ name, as: 'weeping_vines', props: { age: String(age) }, from: VINES, to: 754, ...more })
+const weeping = (name, age, more) => ({ name, as: 'weeping_vines', props: { age: String(age) }, from: VINES, to: LEAFY - 1, ...more })
+const FACING = ['north', 'east', 'south', 'west']
+const BEHIND = { north: 'south', east: 'west', south: 'north', west: 'east' }
+// Birch leaves in the n-th of the states no game makes: those a player has put there, one to seven blocks from a trunk, and then those that grew up to six from one.
+const leaves = (name, n, look) => ({ name, as: 'birch_leaves', props: { distance: String(n % 7 + 1), persistent: String(n < 7) }, look, from: SAID, to: VINES - 1 })
+const plate = (name, power, look) => ({ name, as: 'heavy_weighted_pressure_plate', props: { power: String(power) }, look, from: SAID, to: VINES - 1 })
+const STANDS = { vertical_direction: 'up', thickness: 'tip', attached: 'true', waterlogged: 'false' }
 
 /**
  * The item, the item it goes as, and the state of that one's block, for the clients `from` to `to`. `look` says which of its looks is there first, if that isn't the usual one. Where the game sets the rest of the state by the
@@ -47,10 +59,33 @@ export const CLICKS = [
   // A spike that stands on a block, and an icicle has a foot there.
   twisting('pointed_dripstone', 21, 754),
   twisting('sulfur_spike', 20, 754),
-  twisting('icicle', 19, 754, { vertical_direction: 'up', thickness: 'tip', attached: 'true', waterlogged: 'false' }),
+  twisting('icicle', 19, 754, STANDS),
   weeping('spore_blossom', 24),
   weeping('hanging_roots', 23),
-  { name: 'shelf_mushroom', as: 'hopper', props: { enabled: 'false' }, sides: [...WALLS.map(([foot, facing]) => [{ facing: foot }, { facing, age: '0' }]), [{ facing: 'down' }, null]], bits: 'block/shelf_mushroom_particle', from: SAID, to: 760 }
+  { name: 'shelf_mushroom', as: 'hopper', props: { enabled: 'false' }, sides: [...WALLS.map(([foot, facing]) => [{ facing: foot }, { facing, age: '0' }]), [{ facing: 'down' }, null]], bits: 'block/shelf_mushroom_particle', from: SAID, to: 760 },
+  ...['short_dry_grass', 'tall_dry_grass', 'firefly_bush', 'warped_fungus', 'crimson_roots', 'warped_roots', 'nether_sprouts', 'twisting_vines', 'cactus_flower', 'weeping_vines', 'spore_blossom'].map((name, n) => leaves(name, n)),
+  leaves('pale_hanging_moss', 11, { tip: 'true' }),
+  leaves('hanging_roots', 12),
+  plate('pointed_dripstone', 15),
+  plate('sulfur_spike', 14),
+  plate('icicle', 13, STANDS),
+  {
+    name: 'big_dripleaf',
+    as: 'lectern',
+    props: { has_book: 'false', powered: 'true' },
+    sides: FACING.map(facing => [{ facing }, { facing, tilt: 'none', waterlogged: 'false' }]),
+    from: SAID,
+    to: LEAFY - 1
+  },
+  {
+    name: 'small_dripleaf',
+    as: 'campfire',
+    props: { lit: 'false', signal_fire: 'true' },
+    sides: FACING.flatMap(facing => ['false', 'true'].map(waterlogged => [{ facing, waterlogged }, { facing: BEHIND[facing], half: 'lower', waterlogged }])),
+    from: SAID,
+    to: LEAFY - 1
+  },
+  { name: 'light', as: 'petrified_oak_slab', props: { type: 'top', waterlogged: 'false' }, sides: [[{}, null]], from: SAID, to: LEAFY - 1 }
 ]
 
 /** Those of CLICKS for a client of `protocol`. */

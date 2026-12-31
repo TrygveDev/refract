@@ -58,6 +58,8 @@ export const FREE = {
   PotatoBlock: { free: ['age'], turns: true, grows: true },
   NetherWartBlock: { free: ['age'], turns: true, grows: true },
   SaplingBlock: { free: ['stage'], turns: true },
+  // Hay under a campfire only shows by its smoke, and one that is out has none (`CampfireBlock.animateTick`, 1.14.4 to 1.16.5 jars).
+  CampfireBlock: { free: ['signal_fire'], kept: p => p.lit === 'true', only: true },
   MangrovePropaguleBlock: { free: ['stage', 'age'], turns: true },
   WeepingVines: { free: ['age'], turns: true },
   WeepingVinesBlock: { free: ['age'], turns: true },
