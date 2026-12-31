@@ -140,8 +140,6 @@ pub struct Call {
     pub diagnose: bool = false
     /// Whether the client has Refract's pack (`Ctx.dressed`).
     pub dressed: bool = false
-    /// The game is taking in the land again after a height change.
-    pub shifted: bool = false
     /// The host's clock in server ticks (`Ctx.now`).
     pub tick: i64 = 0
 }
