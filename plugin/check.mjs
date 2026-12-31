@@ -29,6 +29,7 @@ import { cacheRoot, refRoot } from '../tests/harness/lib/paths.js'
 import { PROTOCOLS } from '../tests/harness/lib/versions.js'
 import { minimum, refresh } from '../tests/harness/lib/compatibility.js'
 import { portsFor } from '../tests/harness/lib/ports.js'
+import { calx } from '../tests/harness/lib/shared.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
@@ -192,7 +193,7 @@ function bot778 () {
     '    fn write(self, w: mut Writer) {\n        w.string(self.rule.to_string(), 32767)\n        w.string(self.value, 32767)\n    }')
   fs.mkdirSync(path.dirname(exe), { recursive: true })
   console.log(`building Calcite's session bot as 26.4 into ${exe}`)
-  execFileSync('calx', ['build', '--release', 'src/rig/session.calx', '-o', exe], { cwd: src, stdio: 'inherit' })
+  execFileSync(calx().exe, ['build', '--release', 'src/rig/session.calx', '-o', exe], { cwd: src, stdio: 'inherit' })
   return exe
 }
 

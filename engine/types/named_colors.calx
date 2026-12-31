@@ -5,6 +5,12 @@ module types.named_colors
 pub const NAMES: [str; 16] = ["black", "dark_blue", "dark_green", "dark_aqua", "dark_red", "dark_purple", "gold", "gray", "dark_gray", "blue", "green", "aqua", "red", "light_purple", "yellow", "white"]
 const RGB: [i32; 16] = [0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xFFAA00, 0xAAAAAA, 0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF]
 
+/// The RGB of a color as a component says it, by its name or as `#rrggbb`.
+pub fn rgb_of(color: String) -> i32? {
+    for (i, name) in NAMES.enumerate() { if name == color { return some(RGB[i]) } }
+    return if color.len() == 7usize and color.byte_at(0usize) == 0x23 { i32.parse_radix(color[1usize..7usize], 16) } else { none }
+}
+
 /// The named colour nearest to `rgb`.
 pub fn nearest(rgb: i32) -> str {
     var best = 0usize

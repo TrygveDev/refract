@@ -302,13 +302,13 @@ pub fn value(ids: Ids, serializer: i32, r: mut Reader, w: mut Writer) ! Error {
         S_POSE => w.varint(pose(ids, try r.varint())),
         S_LONG => w.varlong(try r.varlong()),
         S_FLOAT => try r.copy_to(mut w, 4usize),
-        S_STRING => w.string(try r.string(MAX_STRING), MAX_STRING),
-        S_COMPONENT => w.string(try r.string(262144), 262144),
+        S_STRING => try r.pass_string(mut w, MAX_STRING),
+        S_COMPONENT => try r.pass_string(mut w, 262144),
         S_OPTIONAL_COMPONENT => {
             let has = try r.present()
             w.present(has)
             if has {
-                w.string(try r.string(262144), 262144)
+                try r.pass_string(mut w, 262144)
             }
         },
         S_ITEM => try slot(ids, mut r, mut w, false),
@@ -345,7 +345,7 @@ pub fn value(ids: Ids, serializer: i32, r: mut Reader, w: mut Writer) ! Error {
             let has = try r.present()
             w.present(has)
             if has {
-                w.string(try r.string(MAX_STRING), MAX_STRING)
+                try r.pass_string(mut w, MAX_STRING)
                 try r.copy_to(mut w, 8usize)
             }
         },
@@ -384,7 +384,7 @@ pub fn recipes(ids: Ids, r: mut Reader, w: mut Writer) ! Error {
     for _ in 0usize..n {
         let kind = try r.string(MAX_STRING)
         w.string(kind, MAX_STRING)
-        w.string(try r.string(MAX_STRING), MAX_STRING)
+        try r.pass_string(mut w, MAX_STRING)
         try recipe(ids, kind, mut r, mut w)
     }
 }
@@ -409,14 +409,14 @@ fn recipe(ids: Ids, kind: String, r: mut Reader, w: mut Writer) ! Error {
         }
         w.varint(width)
         w.varint(height)
-        w.string(try r.string(MAX_STRING), MAX_STRING)
+        try r.pass_string(mut w, MAX_STRING)
         try category(ids, MISC_CRAFTING, mut r, mut w)
         for _ in 0..(width * height) {
             try ingredient(ids, mut r, mut w)
         }
         try slot(ids, mut r, mut w)
     } else if kind == "minecraft:crafting_shapeless" {
-        w.string(try r.string(MAX_STRING), MAX_STRING)
+        try r.pass_string(mut w, MAX_STRING)
         try category(ids, MISC_CRAFTING, mut r, mut w)
         let n = try r.count(MAX_LIST)
         w.varint(i32.wrap(n))
@@ -425,7 +425,7 @@ fn recipe(ids: Ids, kind: String, r: mut Reader, w: mut Writer) ! Error {
         }
         try slot(ids, mut r, mut w)
     } else if kind == "minecraft:smelting" or kind == "minecraft:blasting" or kind == "minecraft:smoking" or kind == "minecraft:campfire_cooking" {
-        w.string(try r.string(MAX_STRING), MAX_STRING)
+        try r.pass_string(mut w, MAX_STRING)
         try category(ids, MISC_COOKING, mut r, mut w)
         try ingredient(ids, mut r, mut w)
         try slot(ids, mut r, mut w)
@@ -433,7 +433,7 @@ fn recipe(ids: Ids, kind: String, r: mut Reader, w: mut Writer) ! Error {
         try r.copy_to(mut w, 4usize)
         w.varint(try r.varint())
     } else if kind == "minecraft:stonecutting" {
-        w.string(try r.string(MAX_STRING), MAX_STRING)
+        try r.pass_string(mut w, MAX_STRING)
         try ingredient(ids, mut r, mut w)
         try slot(ids, mut r, mut w)
     } else if kind == "minecraft:smithing" {
