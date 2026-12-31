@@ -66,8 +66,6 @@ export class EveningPlayer {
     if (report.chunks) noteChunks(client, protocol, report.chunks)
     const offers = this.packs ? takePacks(client) : []
     await connecting
-    const socket = (client.wire ?? client.client).socket
-    socket.once('close', () => { report.bytes = (report.bytes ?? 0) + socket.bytesRead })
     if (this.packs && hasPack(protocol) && !await this.until(() => offers[0]?.done, 10000)) throw new Error('was offered no pack')
     if (offers[0]?.error) throw new Error(`the pack: ${offers[0].error}`)
     report.joinMs.push(Date.now() - start)
@@ -333,12 +331,8 @@ export class EveningPlayer {
         this.note?.(what)
         this.busyWith = what
         const { deaths } = report
-        const socket = (this.client.wire ?? this.client.client).socket
-        const before = socket.bytesRead
         try {
           await this[what]()
-          report.transfers ??= []
-          report.transfers.push([what, socket.bytesRead - before])
           if (report.deaths > deaths) throw new Error('died')
           report.did[what] = (report.did[what] ?? 0) + 1
         } catch (e) {

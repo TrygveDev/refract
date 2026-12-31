@@ -18,20 +18,6 @@ import { shownOn } from '../../../tools/textures/shown.js'
 
 const USAGE = 'usage: slowest.js [path/to/xlate] [--ms] [--all] [clients ...]\n  xlate has to be built with calx build --release --fuel, and is $REFRACT_XLATE when none is named\n  --ms   go by the processor time instead of loop turns, the least of three runs\n  --all  print every case, not just the slowest'
 const args = process.argv.slice(2)
-if (args.includes('--against')) {
-  const { buildOf, commitOf } = await import('../lib/translator.js')
-  const { execFileSync } = await import('node:child_process')
-  const dir = args[args.indexOf('--log-dir') + 1]
-  const base = commitOf(args[args.indexOf('--against') + 1])
-  const before = await buildOf(base, path.join(os.tmpdir(), 'xlate-before'))
-  for (const [name, exe] of [['before', before], ['after', process.env.REFRACT_XLATE]]) {
-    for (const [test, options] of [['slowest', ['--ms', '--all']], ['small-packets', []]]) {
-      const result = execFileSync(process.execPath, [`tests/harness/bin/${test}.js`, exe, ...options], { maxBuffer: 1 << 24 })
-      fs.writeFileSync(path.join(dir, `${name}-${test}.txt`), result)
-    }
-  }
-  process.exit(0)
-}
 const flag = name => args.includes(name) && !!args.splice(args.indexOf(name), 1)
 const [ms, all] = [flag('--ms'), flag('--all')]
 // What `real-client.yml` gives every program of its `bots`. This one starts no server and prints what it has to say.
