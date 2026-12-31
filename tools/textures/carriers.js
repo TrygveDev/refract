@@ -76,10 +76,21 @@ export const FREE = {
 }
 
 /**
- * Whether a block with these `facts` takes what lies against it out of the player's world, though the server still has it there: a dropped item, and what one gets experience from. A cactus does so up to 1.17.1, and nothing the server
- * sends brings it back for long (`CactusBlock.entityInside`, `ItemEntity.hurt` and `ExperienceOrb.hurt`, 1.14.4 to 1.18.2 jars; items *seen* to go in 1.14.4, 1.16.5 and 1.17.1).
+ * What a game changes by itself at a block of these classes, on the protocols from the one to the other. The server has another block there, so it says nothing of it and nothing puts it right. None of them stands for another block:
+ * - *A cactus* takes what lies against it out of the player's world: a dropped item, and what one gets experience from (`CactusBlock.entityInside`, `ItemEntity.hurt` and `ExperienceOrb.hurt`, 1.14.4 to 1.18.2 jars; items *seen* to go in
+ *   1.14.4, 1.16.5 and 1.17.1).
+ * - *A chorus flower* breaks when an arrow hits it, or a snowball or the like (`ChorusFlowerBlock.onProjectileHit`, 1.14.4 to 1.17.1 jars), and is gone until the chunk comes again. Under a display one may lie all the same (`covered`): the
+ *   picture stays there, and nothing else in those games is empty and stops the player.
+ * - *A target* turns to another of its signals when it is hit, which is another block's look (`TargetBlock.setOutputPower`, 1.16.5 to 1.21.11 jars).
+ * - *TNT* is gone at a click with flint and steel or a fire charge until the server has answered (`TntBlock.use` and `useItemOn`, 1.14.4 to 26.3 jars).
  */
-export const takesItems = (facts, protocol) => facts.class === 'CactusBlock' && protocol < 757
+const STRAYS = { CactusBlock: [0, 756], ChorusFlowerBlock: [477, 754, true], TargetBlock: [735, 9999], TntBlock: [0, 769] }
+
+/** Whether a client of `protocol` changes a block with these `facts` by itself where it stands for another one, or lies under the display of one if it is `covered`. */
+export function strays (facts, protocol, covered = false) {
+  const [first, last, hides] = STRAYS[facts.class] ?? []
+  return protocol >= first && protocol <= last && !(covered && hides)
+}
 
 /** The properties a block of `type` may be drawn wrong by, or null if its states need not go one to one. */
 export const idle = type => FREE[type]?.only ? FREE[type].free : null

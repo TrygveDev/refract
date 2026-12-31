@@ -11,7 +11,7 @@ import { ANSWERS, Guest, SEVERAL_FAULTS, Watch, loads, until } from '../lib/gues
 import { KINDS, batchesOf, functionsOf, writeFunctions } from '../lib/mobs-beside.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { portsFor, taskFrom } from '../lib/ports.js'
-import { PACKS_ON, READY, READY_WITHIN } from '../lib/survival/packs.js'
+import { PACKS_ON, READY, READY_WITHIN, packsMade } from '../lib/survival/packs.js'
 import { ServerView } from '../lib/survival/server.js'
 
 const USAGE = `usage: node bin/mobs-beside.js --task <name> [options]
@@ -110,7 +110,7 @@ run(async () => {
       look('all of them, and the packs come later')
       await goes('all')
     }
-    if (!await until(() => lines.some(l => READY.test(l)), READY_WITHIN)) throw new Error('the plugin made no packs')
+    await packsMade(backend)
     for (let round = 1; round <= Number(values.rounds); round++) {
       for (const [n, batch] of batches.entries()) {
         await joins(`b${n}`, batch.map(m => m.kind + (m.baby ? ' (young)' : '')).join(' '))

@@ -1128,6 +1128,10 @@ printed as `STALE`, also when the stage still fails for another reason. Never wi
 the stages start once the pack is loaded: the blocks and items with a look of their own are then
 other ones to the game, so digging, placing and moving them is worth a second run. `block-looks` goes through the blocks.
 
+**The packs are there after 6 seconds and not 30** for bots, `mobs-beside.js`, `mobs-load.js`, `evening.js` and the visits of Mojang's game. The plugin makes them in some 600 small steps, one a tick, which takes 30 seconds on every machine. So these
+have the server tick five times as fast until the packs are made, and at its own pace before anybody joins (`hurried` in `lib/survival/packs.js`). What makes the packs, starts in the middle of that or looks at what goes wrong meanwhile does no such thing: `textures.js`,
+`pack-loads.js`, `restart.js`, and a visit in which the player comes early or late, or to a server nobody has set up.
+
 The nightly plays the eleven stages that go another way with the packs, on nine versions from 1.8.9 to 26.2. That is one machine for
 six and a half minutes with seven of them (run 52200525765). No other round does it by itself, so `block-displays` was red on `main` from 24 to 28 December 2026
 and nobody saw it: the displays had been moved, and the stage still looked in the old place. It now asks what makes the packs (`feet` in
