@@ -114,7 +114,8 @@ Refract still spreads moves for servers on earlier Calcite and for those that ke
 A player put back part of the way keeps the new window until they stand or ten seconds have passed (`Window.sets_back`, `fell_lately`).
 
 Replies to keep-alives pass the queue. Everything else keeps its order. Refract lets the whole queue through if it reaches 400 packets, after ten seconds on the host's clock, or if it hasn't shrunk
-over four ticks averaging at least 125 ms. At that speed five moves every two ticks can no longer catch up with a game at 20 moves a second. See the 150 ms test in `engine/strides.calx`.
+over four ticks averaging at least 125 ms. At that speed five moves every two ticks can no longer catch up with a game at 20 moves a second.
+Refract counts those ticks even while the queue is empty. Waiting for moves to pile up before measuring can let too many through at once during a glide. See the 150 ms tests in `engine/strides.calx`.
 
 **A death.** Who dies in a mine and wakes up over it comes into another window. From 1.14 on the game keeps its chunks then (`ClientPacketListener.handleRespawn`), and the server takes none away from
 a dead player but sends them all again. So the ones from before are taken away with the player's first place, or they would stand inside of what lay around them down there. The game holds still until
@@ -161,11 +162,7 @@ In the usual evening with 20 players the activities together averaged 368 and 31
 Those sums leave out joins, waits between activities and unfinished trips.
 
 **Slow calls.** The replay of a shift in this run stopped at a temporary teleport on this branch. Its times for that case only measured setting chunks aside.
-The replay now starts on the surface and checks for a change of position, new chunks and the old ones going away.
-With 400 cows, boats and minecarts in view, the slowest call during a shift took 339, 267, 235, 199, 139 and 78 thousand loop turns
-on 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4 and 1.16.5 respectively (run 52995868440). Calcite stops a call at 20 million.
-
-The longest calls in the whole replay were for recipes, 13.6 and 12.9 ms. In the evenings the longest calls by elapsed time were 19.0 and 26.8 ms.
+The longest calls in the rest of that replay were for recipes, 13.6 and 12.9 ms. In the evenings the longest calls by elapsed time were 19.0 and 26.8 ms.
 Calcite limits processor time to 20 ms. No call hit that limit. In `small-packets.js` a common packet cost 176 and 179 turns on 1.8.9, 158 and 161 on 1.16.5 and 123 in both on 1.21.8.
 The measurements above predate the update to Calcite in #1027.
 
@@ -215,6 +212,52 @@ The server kicked bots on 26.4.1 for flying eight times here and twice on `main`
 After the changes to relative teleports and dropped items we repeated the two pairs with 20 players against the same `main` (run 52993981580, `0b92f2039`).
 For the mixed group the tick went from 51.21 to 49.35 ms and memory from 1,005 to 1,023 MiB. For the older games at every height it went from
 40.97 to 41.28 ms and from 975 to 1,056 MiB. The server reported no speed corrections in 19 shaft trips on `main` and 21 here. No player died or timed out.
+
+**After the fixes to flat worlds and spectating.** [Run 52998292681](https://github.com/TrygveDev/refract/actions/runs/52998292681) put `main` at `5546b7cdd` beside `52d60f973`, with the new default on this branch.
+Each pair played once on the same machine. With 20 players the differences in a tick still went both ways. With 20 older games going to every height
+the server used 64 MiB more. None of their 20 trips down the shaft had a speed warning, nor did any of 22 on `main`.
+
+| Players | Refract in a tick, ms | Whole tick, ms | Server memory, MiB |
+|---|---|---|---|
+| 20 mixed, usual evening | 9.85 / 10.44 | 48.17 / 49.31 | 1,005 / 1,018 |
+| 20 older, at every height | 13.10 / 12.53 | 48.18 / 47.49 | 995 / 1,059 |
+| 50 mixed, at every height | 44.90 / 46.54 | 155.03 / 149.85 | 1,408 / 1,286 |
+
+With 50 players, nobody died or timed out. The server warned about one of 25 shaft drops on `main` (13.3 blocks), none of 26 here.
+The same bot problem on 26.4.1 brought two kicks in one shaft trip on `main` and fifteen in two trips here.
+
+**Gliding on a slow server.** At y 300 on 1.12.2 the same run showed a difference. All six glides here had a speed warning, none of seven on `main`.
+The server refused moves of up to 25.8 blocks, mostly sideways. In run 52989201218 it had warned on four of six here and none of six on `main`.
+With 20 players there were no warnings in either run. We counted from the teleport to y 300 until the next teleport.
+
+We then counted slow ticks as soon as the view moved, even if the queue was empty. In [run 53001197269](https://github.com/TrygveDev/refract/actions/runs/53001197269)
+each pair played for two minutes on one machine. The first two pairs started with `main` at `5546b7cdd`. The third started with this branch before that change
+(`52d60f973`). The second build in all three was `acb9de797`.
+
+| Players at every height | Refract in a tick, ms | Whole tick, ms | Server memory, MiB | Glides with a warning on 1.12.2 |
+|---|---|---|---|---|
+| 20 older, against `main` | 9.93 / 10.50 | 35.82 / 37.61 | 999 / 1,029 | 0 of 2 / 0 of 2 |
+| 50 mixed, against `main` | 33.51 / 33.89 | 124.09 / 121.25 | 1,262 / 1,298 | 0 of 6 / 2 of 7 |
+| 50 mixed, against `52d60f973` | 43.72 / 42.37 | 146.30 / 145.37 | 1,307 / 1,365 | 5 of 6 / 2 of 6 |
+
+Nobody died or timed out. One bot on 26.4.1 was kicked for flying on `main`. No speed warning in any of the older games going down a shaft
+(17, 22 and 20 trips on the first build, 17, 24 and 20 on the second). In the last pair the server warned about fewer glides after the change.
+It could still put a player on 1.12.2 back 19 to 23 blocks when a tick took more than twice the usual 50 ms.
+These runs tell us little about how often a player would see that on a server keeping up.
+
+**One call during a shift.** In [run 52997946043](https://github.com/TrygveDev/refract/actions/runs/52997946043) we ran the same `slowest.js --ms --all` replay on both builds
+on one machine. A player goes down a shaft with 441 chunks and 400 cows, boats and minecarts in view. We turned on `whole_height` in both builds.
+The replay starts on the surface and checks that the game gets a new position and new chunks and loses the old ones.
+
+| Slowest call during the shift | 1.8.9 | 1.9.4 | 1.12.2 | 1.13.2 | 1.14.4 | 1.16.5 |
+|---|---|---|---|---|---|---|
+| `main` at `5546b7cdd` | 1.6 ms | 1.4 ms | 1.3 ms | 1.1 ms | 0.8 ms | 0.6 ms |
+| This branch at `049cade28` | 1.7 ms | 1.5 ms | 1.3 ms | 1.0 ms | 0.8 ms | 0.7 ms |
+
+For each packet we used the least processor time of three tries. The whole shift takes several ticks. On another machine (run 52995868440) the slowest call
+during a shift took 2.3 ms on 1.8.9 and 0.9 ms on 1.16.5. It used at most 339,000 loop turns. Calcite stops a call at 20 million turns or 20 ms.
+In the paired replay the longest call of all took 4.7 ms on both builds, for recipes on 1.13.2. A common packet took 175 and 178 turns on 1.8.9,
+156 and 160 on 1.16.5 and 120 in both on 1.21.8 (`small-packets.js`).
 
 **Why 26.4.1 bots were kicked.** None finished a shaft trip on either build. The evening waits for gravity to take the player down.
 The driver for 26.2 and newer moves only when told (`ModernDriver.tick`). The shaft test never calls its `fall`.
@@ -321,6 +364,18 @@ After putting the player on the glass at y 90, the server saw full health at y -
 (run 52994725481). On returning from y 301 the arrow, apple, diamond and orb were still there. With a teleport that kept the player's direction the view above
 the glass showed the land below. All six and 1.17.1 and 26.4.1 passed `return` and `spectator` without the pack in run 52996936417.
 
+**With the pack and the slow line.** In [run 52998579645](https://github.com/TrygveDev/refract/actions/runs/52998579645) all six games passed `glide`, `falls` and `return`
+on the slow line on `52d60f973`. The server saw open wings in the air and full health at home and after all three drops in each game. No speed warning.
+The median of the longest pauses in these 18 drops was 171 ms. The longest was 668 ms on 1.16.5.
+
+We played `glide` and `falls` again in the six games on `acb9de797` ([run 53001216213](https://github.com/TrygveDev/refract/actions/runs/53001216213)).
+All six came home and landed after each drop with full health. On 1.16.5 the server warned about a move of 22 blocks forward and four down during the glide.
+The view had stayed at the same height throughout that glide. The median pause in the 18 drops was 186 ms and the longest was 266 ms on 1.13.2.
+
+In the five runs of `falls` after #1053 above, the server gave no speed warning in 90 drops. The median pause was 183 ms and eight lasted over half a second,
+all on 1.13.2 or 1.16.5. These were repeated falls on the same route. A warning in the log tells us when the server noticed a move that was too fast.
+It cannot tell us about every change of position a player saw.
+
 **Spectating.** In 1.8.9 and 1.16.5 the player looked through the eyes of a cow while it went down in steps of five blocks. In run 52992668937 both games
 showed the void at y -24. After following the cow's movement, both showed the room and its lit floor with the pack on the slow line (52995868440).
 
@@ -354,6 +409,8 @@ The window went down at y 40 then and up at y 208. The rows of 29 December use t
 
 - **Bots.** The [survival suite](TESTING.md#survival-gameplay) on 31 December passed 926 stages with the window on by default (run 52969885481) and the same 926 with `whole_height = false` (run 52969892747).
   Both skipped the same 55. They played on 1.8.9, 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.15.2 and 1.16.5.
+  After the fixes to teleports, drops, spectating, editors and flat worlds we tried `pickup`, `drop`, `teleport`, `teleport-kinds`, `own-worlds`, `worlds`, `elytra` and `falls`
+  again on the six older games in the table and on 1.17.1. All 56 passed (52996936417).
 - **In portions.** `whole-height-far` in the five games before (run 51621138271) and after (run 51621133979) the land of a move went out 1 MiB a tick, and after it on the slow line (run 51621129598): the pictures are the same, with no gap in the land. A line in
   the chat waited 0.10 to 0.62 s behind a move before, and 0.10 to 0.51 s after. On 28 December the five games showed the same on the slow line (run 52193635994).
 - **How long everything else waits.** On the slow line, whatever the server said around a move came 0.2 to 1 s late at most, and usually 0.13 to 0.2 s. Before Refract waited for the line it was 2.4 s.
