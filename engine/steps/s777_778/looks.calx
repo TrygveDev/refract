@@ -133,6 +133,8 @@ pub struct Look {
     pub turns: bool = false
     // Where it dug or built, with the numbers of those actions, until the server has done them.
     waiting: List<(Position, i32)> = []
+    // Where the client changes more by itself than the block beside: how far from there, and until which tick the server tells of it.
+    stirred: List<(Position, i32, i64)> = []
     // The block states as they were before `dress`, to go back to.
     plain: List<(i32, i32)> = []
     // And as they were before `keep`.
@@ -149,14 +151,39 @@ const SHEARS_SNIP: i32 = 999
 // How many places wait for the server at most. It answers every tick.
 const WAITING: usize = 64
 
+/// How far off the other half of a door, a bed or a tall plant is, and how many ticks the server takes at most to say what became of it.
+const HALF: i32 = 1
+const ANSWERED: i64 = 2
+/// How far a piston reaches with the twelve blocks it can move, and how many ticks they take, with one to spare.
+const PUSHED: i32 = 13
+const PUSHES: i64 = 4
+/// How many of those places are remembered at most.
+const STIRRED: usize = 32
+
 impl Look {
-    /// The client did something to the block at `place`, as its action number `sequence`.
-    pub fn touched(mut self, place: Position, sequence: i32) {
+    /// The client did something to the block at `place` at tick `now`, as its action number `sequence`.
+    pub fn touched(mut self, place: Position, sequence: i32, now: i64) {
         if not self.turns {
             return
         }
+        self.stirs(place, HALF, now + ANSWERED)
         if self.waiting.len() == WAITING { _ = self.waiting.remove(0) }
         self.waiting.push((place, sequence))
+    }
+
+    /// The piston at `place` moves at tick `now`. The client moves what it pushes by itself, and changes the blocks beside that.
+    pub fn moved(mut self, place: Position, now: i64) { if self.turns { self.stirs(place, PUSHED, now + PUSHES) } }
+
+    fn stirs(mut self, place: Position, far: i32, until: i64) {
+        if self.stirred.len() == STIRRED { _ = self.stirred.remove(0) }
+        self.stirred.push((place, far, until))
+    }
+
+    /// Whether the client may have changed the blocks beside `place` by itself, where the server tells of another block at tick `now`.
+    pub fn stirs_at(mut self, place: Position, now: i64) -> bool {
+        if self.stirred.is_empty() { return false }
+        self.stirred.retain(|s| s.2 >= now)
+        return self.stirred.any(|s| (s.0.x - place.x).abs() <= s.1 and (s.0.y - place.y).abs() <= s.1 and (s.0.z - place.z).abs() <= s.1)
     }
 
     /// The server has done all up to number `sequence`: the places to look around now, each once.
