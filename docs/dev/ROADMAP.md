@@ -64,7 +64,8 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
 - **Who looks up at a wall of newer blocks sees a strip of stand-ins at the lower edge of the picture** on 1.16 to 1.19.3, and up to 1.19.3 who looks up at a ceiling of them, at the edges. The game draws an armor stand like ours only while the lower half of its place is in
   the picture, and there it can't be higher, or it would have the light of another place ([why](LEGACY_TEXTURES.md#displays-over-a-stand-in)). *Seen* in Mojang's own games (run 51573282376). Start: `feet` in `engine/steps/s777_778/coats.calx`.
 - **A shelf and a copper golem statue have another form than on 26.4.1**, up to 1.21.8, so the frame around them and where a player stops are a little off. No block of those games has the form of either. Nearest to a shelf is
-  the open trapdoor it goes as, which lacks the two ledges, 2/16 of a block deep. Nearest to a statue is a chorus plant 1/16 lower, which draws itself, so a statue lies over a cactus with the pack and is a block of copper without it. *Measured.*
+  the open trapdoor it goes as, which lacks the two ledges, 2/16 of a block deep. Nearest to a statue is a chorus plant 1/16 lower, which draws itself, so a statue lies over a cactus with the pack, up to 1.17.1 over a chorus flower, and is a block of copper without it. *Measured.*
+  An item on top of a statue sinks into it up to 1.19.3, and from 1.15 on into a dried ghast too: the server has it lie lower than the block the game knows there reaches, and the game lets it fall through that. *Seen* in 1.13.2 to 1.19.3 (runs 52488262301 and 52494343984). Nobody has looked at 1.19.4 and newer.
 - **Newer plants and crystals that are light in color are up to a quarter darker than on 26.4.1 on an armor stand**, from 1.9 to 1.16.5 with the pack. From 1.17 on [the pack says that they have no shade](LEGACY_TEXTURES.md#light-without-shade), and older games can't be told. What is worn has 0.74 of the light, so such a plant gets a picture that is brighter by as much. But no dot can be brighter than
   its strongest color lets it, so what is white or nearly so stays at three quarters, as most of an ice crystal and the tips of amethyst. By day amethyst has 83 to 84 % of its light up to 1.16.5. A plant in a pot has such a picture from 1.15 on only, 76 to 78 % of its light and 72 to 76 % before: up to 1.14.4 it is for what has
   one side of each leaf alone (`once`), and a pot has another plant's under it. A crystal on a wall keeps its picture, as its leaves look up and down, and one of the two is much darker: amethyst there has half its light on 1.14.4 and 1.16.5. *Measured* (runs 52371942594 and 52371947553). Start: `picked`, `once` and `leafy` in `tools/textures/coats.js`.
@@ -85,8 +86,9 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
 - **A pack of the server's own over 25 MB**, or over what the owner has set, 50 at most, goes to players on 1.20.2 and older without the newer textures. Why, and how smaller ones are joined, is in
   [LEGACY_TEXTURES](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours).
 - **The first player on 1.20.3 to 1.21.8 beside a server's own pack of an old format** plays that visit without the newer textures. Those games hold both packs, but
-  need a copy of the server's with a format they can read, and it is made when the first of them comes. Up to 1.20.2 they get it while they play. Begun on the
+  need a copy of the server's with a format they can read, and it is made when the first of them comes. On 1.14 to 1.20.2 they get it while they play, and up to 1.13.2 [the next time they join](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours). Begun on the
   branch `textures/copy-while-playing`.
+- **The first call that fetches the textures runs past 10 ms after a restart in place with 52 players**, once: 10.08 and 10.22 ms, and 10.03 ms with 0.4.0 (run 52499304221). It costs one of five faults, and the textures were ready 32 seconds later. *Measured.* Start: `plugin/textures.calx`.
 - **Cauldrons of lava and powder snow don't match the others** up to 1.12.2: the pack gives them today's sides, and the empty one and the one with water have that game's own. *Seen* on 1.10.2 and 1.11.2 (run 52277201871). The
   recipe could take the sides from the game's own cauldron there.
 - **Three items are lit a little differently in a slot** up to 1.16.5: `calibrated_sculk_sensor`, `shelf_mushroom` and `decorated_pot`.
@@ -190,7 +192,7 @@ packets. What is left:
 - **Most newer blocks that act otherwise have a shape no older game has.** On 1.13.2 241 blocks act otherwise with the pack, and for only 35 of them that game has a state of the very same shape for each of theirs. None of those can be lent (*measured* by `tools/blocks/shapes.bin`):
   - Flowers, mushrooms, grass, crops and vines would have to be real ones, as there is no state of them to spare, and a real one is seen.
   - Mud is as high as soul sand, which slows down, and as eight layers of snow, which sound like snow. A decorated pot is a dragon egg, which sparkles at each click. A heavy core is a skull, which the game draws by code.
-    From 1.19.4 to 1.20.4 a display lies over that skull with the pack. Older games have armor stands for that, and nobody has tried a skull under one: there it is a cactus with the core's look. A stonecutter is a bed, which one bounces on.
+    From 1.19.4 to 1.20.4 a display lies over that skull with the pack. Older games have armor stands for that. Up to 1.17.1 one stands over the skull too, and on 1.18 to 1.19.3 it is a cactus with the core's look. A stonecutter is a bed, which one bounces on.
     Powder snow is a cobweb or a vine: one holds the player, the other is climbed. A chain that lies is an end rod, which shines and sparkles.
 - **Some blocks vanish without a sound for who breaks them**, where the server is through at the first hit and the older game isn't: hanging pale moss on 1.21.2 and 1.21.3, vines of the Nether and of caves up to 1.15.2, and what grows under water up to 1.12.2.
   Refract plays that itself for seven other blocks, whose places it remembers (`SOFT` in `engine/gen/obstacles.calx`). There are too many of these to remember each. *Read in code.*
@@ -198,9 +200,10 @@ packets. What is left:
   to 1.9, and 1.8 last. Still missing from 1.19.3 down, newest first, and what each would take:
   - Golden dandelions, heavy cores, sulfur spikes and pale moss have a real block of their form there, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an item frame or an armor stand for each one near by. From 1.18.2 down so do mud and some ages
     of carrots, potatoes and nether wart, and from 1.16.5 down a moss carpet.
-  - A decorated pot could be a cactus, up to 1.19.2 a shelf mushroom a lightning rod, a pale moss block on 1.15 to 1.18.2 leaves, and a pale oak sapling up to 1.15.2 another sapling. All of these have states to spare.
+  - A decorated pot could be a cactus from 1.18 on (up to 1.17.1 items that touch one go out of sight), up to 1.19.2 a shelf mushroom a lightning rod, a pale moss block on 1.15 to 1.18.2 leaves, and a pale oak sapling up to 1.15.2 another sapling. All of these have states to spare.
   - A brush could be a shield with another look, as goat horns and bundles are since. But a shield goes up wherever you click, and slows the player down, where a brush does nothing in the air. *Not tried.*
-  - What is put down once could be a sapling at the click, as from 1.19.4 on. A spyglass, a bucket of powder snow and wolf armor could be something that goes one to a slot, or wears.
+  - Glow berries, dripleaves, amethyst, ice crystals and candles are there when the server has answered up to 1.16.5. The vines that plants go down as have states to spare, but no berries to eat and no side to turn to. Of 17 candles each needs a look for the second as well, and
+    of what takes another of its own in the same place only one kind of slab has states to spare, six of them. On 1.14 and 1.15 the same goes for all plants, as there are no such vines. A spyglass, a bucket of powder snow and wolf armor could be something that goes one to a slot, or wears.
   - A chorus plant in 2 of its 64 states up to 1.16.1, and a vine on all five sides up to 1.15.2, are states that are lent to others.
   A single wildflower lies over a pink petal for who is near, and pale moss over a moss carpet if it lies flat or has one low side. Under two to four wildflowers a third to a half of the petals' dots would show (*measured* in Mojang's models). Other pale moss that climbs is still a sugar cane, which breaks at one click: more than half of the clicks on it would go past a carpet.
   Of the blocks that are as near to aim at, only lichen, sculk veins and snow take about as long to dig, and a quarter of them or more would show (*measured* too).
@@ -246,8 +249,8 @@ packets. What is left:
   every block clicked with an empty hand and 29 items, does on 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.17.1, 1.19.4, 1.20.4 and 1.21.1 what it does on 26.4.1
   ([how](TESTING.md#placing-and-using-every-block)). *Verified end to end* with bots; on 1.12.2 and 1.16.5 also with 100 ms of
   latency, but for the clicks with something in the hand.
-- **Some of what lies on a shelf turns** up to 1.19.3, because it is shown as something dropped. From 1.9 on the hand of an armor stand nobody sees holds the rest still ([how](../steps/notes/s777_778.md#what-lies-on-a-shelf)).
-  A trident, a spyglass and, with the pack, a spear have another model in a hand than on a shelf, and a dragon head is held in two ways. Up to 1.15.2 a stand is as dark as the block its feet are in, which for most things is the one below the shelf.
+- **A dragon head on a shelf turns** up to 1.19.3, because it is shown as something dropped, and so do a trident, a spyglass and, with the pack, a spear up to 1.13.2. From 1.14 on those three are thrown ones, which hold still and are twice as large. From 1.9 on the hand of an armor stand nobody sees holds the rest still ([how](../steps/notes/s777_778.md#what-lies-on-a-shelf)).
+  Those three have another model in a hand than on a shelf, and a dragon head is held in two ways. Up to 1.15.2 a stand is as dark as the block its feet are in, which for most things is the one below the shelf.
   So nothing is held above a solid block, nor on a shelf that was just put down, as nothing is remembered of the blocks around it until its chunk comes again. A hand has its own size for each kind of item: a sword is 1.7 times as
   large as on 26.4.1, a flat item 1.1 times, a block three quarters and a bed half. A game draws a stand only while the half block around its feet is on the screen, so at the lower edge a flat item is gone a fifth of a block early and a head
   two fifths. Nothing was changed for 1.8. *Seen* in Mojang's own games. Start: `engine/steps/s777_778/hands.calx`.
@@ -337,9 +340,11 @@ out. All *read in the client's files* unless it says otherwise.
   - *A block in a sulfur cube* is smaller than the real one: a head wears it at 0.625 of its size, and the server's own item can't have another. And up to 1.13.2, a cube that jumps with one over the border between two parts of the world,
     16 blocks each way, may hide it until it comes down again, as its outside gets there first (*read in code*, not tried).
   - *What isn't a mob and has no look of its own there*, what is met most first: a glow item frame is a plain one up to 1.16.5, and an evoker's fangs and a llama's spit are something else up to 1.10.2. A stand could wear all three.
-  - *Displays*, the text, blocks and items that commands and plugins put up, are names and items on armor stands ([what of them is lost](../ENTITIES.md)). `left` in `tests/harness/lib/display-acts.js` has all that those games could still show of them.
+  - *Displays*, the text, blocks and items that commands and plugins put up, are names and items on armor stands ([what of them is lost](../ENTITIES.md)). `left` in `tests/harness/lib/display-acts.js` has all that those games could still show of them. [How the rest can be done](DISPLAYS_LEFT.md), with what is measured and decided.
     Text that hangs still instead of facing the player isn't built, and that is a choice: a name always faces the player, so each letter would need a stand and a model of the pack. A menu of 300 letters would be 300 stands to draw,
     which is worse for the player than text that turns. So text displays stay missing in the count of 1.9 to 1.19.3.
+    A flat picture from the server's own pack that hangs still is up to half a block too high from 1.16.2 on, and may show its back, as it is taken for a 3D model. Only the model in that pack tells the two apart. So if Refract ever has that file at hand,
+    it can read there which number has a `head` setting. Today it only knows which of its own files the server's pack covers (`textures.theirs`). Start: `by_number` in `engine/steps/s761_762/heads.calx`.
   Start: `engine/puppets.calx`.
 - **The boats of newer woods, and the chest in a boat up to 1.18.2**, are the real ones with the pack, on 1.9 and newer ([how](MOB_LOOKS.md#boats)). They don't rock when they are hit, because the game's own boat is hidden by that. A stand could lean over with them, if its
   head were turned for the half second it takes. Who sits on a bamboo raft up to 1.19.2 sits a third of a block too low, as those games only know boats. *Seen in Mojang's own game.* Start: `engine/boats.calx`.
@@ -382,10 +387,11 @@ out. All *read in the client's files* unless it says otherwise.
 ### Interface
 
 - **Some sounds have a poor stand-in**: [SOUNDS](../SOUNDS.md) has them all. Since [the pack has newer sounds](LEGACY_TEXTURES.md#the-newer-sounds) this is about
-  players who say no to it, about their first visit, about those on 1.8 who put the pack in themselves, and about newer music discs up to 1.21.5: two of them there, seven on 1.19.3 and all up to 1.18.2, which would be up to 19 MB more.
+  players who say no to it, about their first visit, about those on 1.8 who put the pack in themselves, and about newer music discs up to 1.20.2: five of them there, seven on 1.19.3 and all but Lava Chicken up to 1.18.2, which would be up to 18 MB more. From 1.20.3 to 1.21.5
+  the game fetches those [while its player goes on](LEGACY_TEXTURES.md#the-largest-discs). An older one holds one pack and stands still for each, so everybody would wait for the discs on the way in.
 - **Long music and the hum of the Nether aren't in the pack of 1.20.2 and older**, so a plugin or a command that plays them there gets a stand-in or nothing. No server sends them by itself: the newest game plays them for the biome one is in, and an older one plays its own music there.
   It is the music of cherry groves up to 1.19.4, of swamps and the deep dark up to 1.18.2, and of meadows, snowy slopes and lush caves up to 1.17.1, 2 to 4.3 MB each. Up to 1.15.2 it is also the hum of the five biomes of the Nether, 2.5 MB together, and up to 1.12.2 that under water and the music there, 3.8 MB. These games hold one pack, so
-  every player would download all of it before they come in, 15 MB more on 1.14.4 and 19 on 1.12.2. And it takes room from a server's own pack: with the hums alone the sounds would fit on every version beside one of 13 MB, not 13.6 (`has_room` in `engine/textures/gathering.calx`). *Measured.* Start: `SMALL` in `tools/textures/sounds.js`.
+  every player would download all of it before they come in, 15 MB more on 1.14.4 and 19 on 1.12.2. And it takes room from a server's own pack: with the hums alone the sounds would fit on every version beside one of 12 MB, not 12.5 (`has_room` in `engine/textures/gathering.calx`). *Measured.* Start: `SMALL` in `tools/textures/sounds.js`.
 - **What an older game still doesn't see of the world**: drops from dripstone up to 1.16.5, which are of what is above it, and the server only says where they fall. And up to 1.20.4 the dust under a mace farther away than the player
   could reach: the host names no block out there, since that could tell what is hidden.
   *Read in code.* Start: `LEFT` in `tests/harness/lib/world-events.js`, and `engine/world_events.calx`.
@@ -414,8 +420,8 @@ out. All *read in the client's files* unless it says otherwise.
   Which step takes most of it wasn't looked at. Start: `slowest.js --all 1.8.9`.
 - **A step's storage is moved for every packet one of its handlers gets**, and back after it. *Measured*: where it stays, a call takes 2 to 4 % less (run 51664751135, 20 and 50 players, branch `try/stores-stay`). It takes `unsafe` in our
   code, or a way in Calx to swap a field with a value. Start: `Live.run` in `engine/step.calx`.
-- **A build that has seen an evening** is a quarter faster: 8.7 to 6.5 ms of a tick, and 11.3 to 8.6 (run 51662491109, two evenings of 20). The compiler gets a profile of which paths are taken. Left: the job in `release-file.yml`, the same on
-  Windows and ARM64, and what the rare long calls take, since what the evening never does is made small. The trial had ellipog/calx#249, without which functions of one file only aren't in the profile on every system.
+- **Windows gains less from the profile** the plugin is compiled after, 8 to 18 % of a call against 14 to 28 on Linux ([numbers](TESTING.md#what-a-profile-gives)). It isn't for want of one of its own: with that it gained 1 to 2 % more, within the noise.
+  What else it is wasn't looked at.
 - **A chunk is translated once for each player**, also for two of the same version who stand beside each other, and it stays that way. *Measured* on 28 December 2026 with 20, 50 and 100 players of seven versions
   ([the evenings](TESTING.md#many-older-players-near-each-other-and-far-apart)): somebody of the same version had got the very same bytes before for 41 to 81 % of the chunks, but for at most 4 % within the last second and for at most
   30 % within the last ten. So a store for everybody has to be large. One of 64 MiB would have had 8 to 14 % of them in a usual evening, 28 to 34 % in a village and 1 to 9 % far apart. Chunks are 30 to 42 % of Refract's time in a usual evening and 2 to 5 % in

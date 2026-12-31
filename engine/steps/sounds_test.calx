@@ -10,9 +10,9 @@ import settings.{Settings}
 import state.{Bound, State}
 import std.nbt.{Tag}
 import steps.all.{step_between}
-import steps.s777_778.packs.{PACK, PAUSE, SOON, SOUNDS, wake_message}
+import steps.s777_778.packs.{PACK, PAUSE, SOON, SOUNDS, discs_message, wake_message}
 import textures.looks.{pack_for}
-import textures.sounds.{Served, newer_for}
+import textures.sounds.{Discs, Served, has_discs, newer_for}
 import wire.{MAX_STRING, Position, Reader, Uuid, Writer, to_hex}
 
 const SERVER: i32 = 779
@@ -20,10 +20,17 @@ const URL: str = "http://packs.example/textures.zip"
 const WITH_SOUNDS: str = "http://packs.example/sounds.zip"
 const SHA1: str = "00112233445566778899aabbccddeeff00112233"
 
+/// The largest discs, and where a client gets them that should have them already.
+const DISCS: Uuid = Uuid { most: 7, least: 8 }
+const NOWHERE: str = "http://packs.example/0000.zip"
+const WITH_DISCS: str = "http://packs.example/discs.zip"
+const DISCS_SHA1: str = "ffeeddccbbaa99887766554433221100ffeeddcc"
+
 const LOADED: i32 = 0
 const DECLINED: i32 = 1
 const FAILED: i32 = 2
 const ACCEPTED: i32 = 3
+const DOWNLOADED: i32 = 4
 const DISCARDED: i32 = 7
 
 /// The client's first protocol of each kind: one pack or several, sounds that follow an entity by number or by name.
@@ -39,7 +46,7 @@ struct Rig {
     out: Output
 }
 
-fn rig(client: i32, text: str = "", there: bool = true) -> Rig {
+fn rig(client: i32, text: str = "", there: bool = true, discs: bool = false) -> Rig {
     var atlas = Atlas.new(protocols(), packet_names, step_between)
     var t = match Translator.new(mut atlas, client, SERVER, Mode.Strict) {
         ok(made) => made,
@@ -48,6 +55,7 @@ fn rig(client: i32, text: str = "", there: bool = true) -> Rig {
     var settings = Settings.read(String(text))
     settings.pack_url = String(URL)
     if there { settings.sounds = some(Served { url: String(WITH_SOUNDS), sha1: String(SHA1) }) }
+    if discs { settings.discs = some(Discs { id: DISCS, url: String(NOWHERE), sha1: String(DISCS_SHA1) }) }
     t.configure(settings)
     t.set_state(State.Play)
     return Rig { t: t, client: client, out: Output.new() }
@@ -216,9 +224,9 @@ fn learns_songs(one: mut Rig, newer: str) -> List<String> ! Error {
 @test
 fn a_jukebox_plays_the_recording_to_who_has_the_pack() ! Error {
     // Each with a disc its game doesn't have and its pack does.
-    for (client, disc) in [(761, "creator_music_box"), (763, "creator_music_box"), (764, "creator_music_box"), (766, "creator_music_box"), (767, "lava_chicken"), (770, "lava_chicken"), (776, "flurry"), (777, "flurry")] {
+    for (client, disc) in [(47, "lava_chicken"), (107, "lava_chicken"), (340, "lava_chicken"), (404, "lava_chicken"), (754, "lava_chicken"), (760, "lava_chicken"), (761, "creator_music_box"), (763, "creator_music_box"), (764, "creator_music_box"), (766, "creator_music_box"), (767, "lava_chicken"), (770, "lava_chicken"), (776, "flurry"), (777, "flurry")] {
         for action in [LOADED, DECLINED] {
-            var one = rig(client)
+            var one = rig(client, text: "newer_textures_1_8 = true")
             let songs = try learns_songs(mut one, disc)
             // The server's own keep their numbers, and nobody knows yet who gets the pack.
             assert(client < 767 or songs == ["minecraft:cat", "minecraft:{disc}", "refract:song_1"], "{client}: {songs}")
@@ -238,8 +246,28 @@ fn a_jukebox_plays_the_recording_to_who_has_the_pack() ! Error {
                     assert(got.len() == 1usize and body.ends_with("000000{to_hex([if ours { 2u8 } else { song }])}00"), "{client}: {body}")
                 } else {
                     // Its own disc, or the recording by its name.
-                    assert((first == "sound_effect") == ours, "{client}: {first}")
+                    assert((first == if client < 761 { "named_sound_effect" } else { "sound_effect" }) == ours, "{client}: {first}")
                     assert(body.contains(to_hex("refract:music_disc.{disc}".to_bytes())) == ours, "{client}: {body}")
+                }
+                if not ours or client >= 767 { continue }
+                // It stops as the disc is taken out. A game that can't be told so has other songs begun until this one ends (`steps.s109_110`).
+                var stops = Writer.new()
+                stops.i32(1011)
+                stops.position(Position { x: 3, y: 64, z: -5 }, SERVER)
+                stops.i32(0)
+                stops.bool(false)
+                let after = one.server("world_event", stops)
+                assert(after.filter(|p| p.0 == "named_sound_effect").len() == (if client < 110 { 3usize } else { 0usize }), "{client}: {after}")
+                assert(client < 110 or after.any(|p| to_hex(p.1).contains(to_hex("refract:music_disc.{disc}".to_bytes()))), "{client}: {after}")
+                if client >= 110 { continue }
+                // The rest come one by one, for which the host comes back.
+                assert(one.out.wakes and one.out.wakes_each, "{client}")
+                for (tick, begun) in [(1i64, 0usize), (5i64, 1usize), (6i64, 0usize), (10i64, 1usize), (15i64, 1usize), (20i64, 0usize)] {
+                    one.t.clock(tick)
+                    var turn = Writer.new()
+                    turn.raw(wake_message(true))
+                    let more = one.server("custom_payload", turn)
+                    assert(more.len() == begun and more.all(|p| p.0 == "named_sound_effect"), "{client}: {tick}: {more}")
                 }
             }
         }
@@ -324,10 +352,10 @@ const HOLD_SEVERAL: [i32; 4] = [765, 767, 769, 772]
 const THEIRS: Uuid = Uuid { most: 1, least: 2 }
 const THEIR_URL: str = "http://theirs/a.zip"
 
-// A client with the textures and the sounds on their way to it, and with `beside` the server's own.
-fn on_their_way(client: i32, beside: bool) -> Rig ! Error {
-    var one = rig(client)
-    assert((try one.offers()).len() == 2usize)
+// A client with the textures and the sounds on their way to it, with `beside` the server's own, and with `discs` the largest discs.
+fn on_their_way(client: i32, beside: bool, discs: bool = false) -> Rig ! Error {
+    var one = rig(client, discs: discs)
+    assert((try one.offers()).len() == (if discs { 3usize } else { 2usize }))
     if beside {
         var w = Writer.new()
         w.uuid(THEIRS)
@@ -429,5 +457,191 @@ fn a_line_that_carries_nothing_has_an_end() ! Error {
         var two = try on_their_way(client, false)
         for _ in 0..4 { assert((try loses(mut two, [], both)).len() == 2usize and two.t.holding(), "{client}") }
         assert((try loses(mut two, [], both)).is_empty() and not two.t.holding(), "{client}")
+    }
+}
+
+// What a client that has several packs is told of them: the address of each it is offered, and "-" for one that is taken away.
+fn told_of(sent: List<(String, List<u8>)>) -> List<String> ! Error {
+    var out = List<String>()
+    for (name, body) in sent {
+        var r = Reader.new(body.copy())
+        if name == "remove_resource_pack" {
+            assert((try r.bool()) and (try r.uuid()) == DISCS)
+            out.push(String("-"))
+        } else if name == "add_resource_pack" {
+            _ = try r.uuid()
+            out.push(try r.string(MAX_STRING))
+        }
+    }
+    return out
+}
+
+// Whether a jukebox plays the disc with the recording of the last song of `learns_songs`.
+fn plays_it(one: mut Rig, disc: str) -> bool {
+    var w = Writer.new()
+    w.i32(1010)
+    w.position(Position { x: 3, y: 64, z: -5 }, SERVER)
+    w.i32(1)
+    w.bool(false)
+    let got = one.server("world_event", w)
+    let body = to_hex(got[0].1)
+    return if one.client >= 767 { body.ends_with("0000000200") } else { body.contains(to_hex("refract:music_disc.{disc}".to_bytes())) }
+}
+
+// Each client with one of the largest discs, and the clients of the others.
+const HAVE_THEM: [i32; 6] = [765, 766, 767, 768, 769, 770]
+const DISC: str = "flurry"
+
+@test
+fn the_largest_discs_are_fetched_while_the_player_goes_on() ! Error {
+    for client in HAVE_THEM {
+        assert(newer_for(client, sounds: false, discs: true)!.is_disc("minecraft:music_disc.{DISC}"), "{client}")
+        var one = rig(client)
+        let songs = try learns_songs(mut one, DISC)
+        assert(client < 767 or songs == ["minecraft:cat", "minecraft:{DISC}", "refract:song_1"], "{client}: {songs}")
+        // It is asked about what it was before, and let in as soon as it has that.
+        assert((try one.offers()) == [(String(URL), textures_of(client)), (String(WITH_SOUNDS), String(SHA1))], "{client}")
+        for id in [PACK, SOUNDS] { assert((try told_of(one.says(id, ACCEPTED))).is_empty() and one.out.discs == none) }
+        assert((try told_of(one.says(PACK, LOADED))).is_empty() and one.out.discs == some(false) and not one.t.holding(), "{client}")
+        assert((try told_of(one.says(SOUNDS, LOADED))).is_empty() and one.out.discs == none)
+        // The host picks the moment. Once the game has begun the pack is taken back, and nothing it says of it after that matters.
+        var w = Writer.new()
+        w.raw(discs_message(Discs { id: DISCS, url: String(WITH_DISCS), sha1: String(DISCS_SHA1) }))
+        assert((try told_of(one.server("custom_payload", w.copy()))) == [WITH_DISCS] and not one.t.holding(), "{client}")
+        assert((try told_of(one.says(DISCS, ACCEPTED))) == ["-"], "{client}")
+        for action in [DOWNLOADED, FAILED, DISCARDED] { assert(one.says(DISCS, action).is_empty() and one.out.discs == none) }
+        assert((try told_of(one.server("custom_payload", w))).is_empty())
+        assert(not plays_it(mut one, DISC), "{client}")
+    }
+}
+
+@test
+fn a_client_that_has_the_largest_discs_loads_them_with_the_others() ! Error {
+    for client in HAVE_THEM {
+        for (sounds, there) in [(true, true), (true, false), (false, true)] {
+            var one = rig(client, discs: true, there: there)
+            _ = try learns_songs(mut one, DISC)
+            var wanted = [(String(NOWHERE), String(DISCS_SHA1)), (String(URL), textures_of(client))].to_list()
+            if there { wanted.push((String(WITH_SOUNDS), String(SHA1))) }
+            assert((try one.offers()) == wanted, "{client}")
+            for id in [DISCS, PACK, SOUNDS] { if there or id != SOUNDS { assert((try told_of(one.says(id, ACCEPTED))).is_empty()) } }
+            for id in [DISCS, PACK, SOUNDS] {
+                if there or id != SOUNDS { assert((try told_of(one.says(id, if sounds { LOADED } else { DECLINED }))).is_empty() and one.out.discs == none) }
+            }
+            assert(not one.t.holding() and plays_it(mut one, DISC) == sounds, "{client}")
+        }
+        // After a restart under the player they keep what they have: a pack that is new to the game would have it load all anew.
+        for had in [false, true] {
+            var before = rig(client, discs: had)
+            _ = try before.offers()
+            for id in [DISCS, PACK, SOUNDS] { if had or id != DISCS { _ = before.says(id, LOADED) } }
+            var after = rig(client, discs: true)
+            after.t.keep_packs(before.t.packs_kept()!)
+            _ = try learns_songs(mut after, DISC)
+            assert((try after.offers()).is_empty() and not after.t.holding() and after.out.discs == (if had { none } else { some(false) }), "{client}")
+            assert(plays_it(mut after, DISC) == had, "{client}")
+        }
+    }
+}
+
+@test
+fn a_client_that_lost_the_largest_discs_on_the_way_in_has_the_others_at_once() ! Error {
+    let there = State.Configuration
+    for client in HAVE_THEM {
+        var one = rig(client, discs: true)
+        one.t.set_state(there)
+        var w = Writer.new()
+        w.uuid(THEIRS)
+        w.string(String(THEIR_URL), MAX_STRING)
+        w.string(String(), 40)
+        w.bool(false)
+        w.bool(false)
+        let push = packet_names(SERVER, there, Bound.Clientbound)[..].position(|n| n == "add_resource_pack")!
+        let answer = packet_names(client, there, Bound.Serverbound)[..].position(|n| n == "resource_pack_receive")!
+        let offer = packet_names(client, there, Bound.Clientbound)[..].position(|n| n == "add_resource_pack")!
+        _ = one.t.clientbound(i32.wrap(push), w.into_bytes(), mut one.out)
+        assert(one.out.to_client.len() == 4usize, "{client}: {one.out.to_client.len()}")
+        // The server waits for its own before it lets the player in, and the host can't come back to them yet.
+        for (at, id) in [DISCS, PACK, SOUNDS, THEIRS].enumerate() {
+            var says = Writer.new()
+            says.uuid(id)
+            says.varint(if at == 0 { FAILED } else { DISCARDED })
+            _ = one.t.serverbound(i32.wrap(answer), says.into_bytes(), mut one.out)
+            assert(one.out.problems.is_empty() and one.out.to_server.is_empty() and not one.out.wakes, "{client}: {at}")
+            assert(one.out.to_client.len() == (if at == 0 { 0usize } else { 1usize }), "{client}: {at}")
+            for sent in one.out.to_client {
+                var r = Reader.new(one.out.body(sent))
+                assert(sent.id == i32.wrap(offer) and (try r.uuid()) == id, "{client}: {at}")
+            }
+        }
+    }
+}
+
+@test
+fn a_client_that_lost_the_largest_discs_has_the_others_soon() ! Error {
+    for client in HAVE_THEM {
+        for beside in [false, true] {
+            var one = try on_their_way(client, beside, discs: true)
+            // What the client says once it couldn't fetch one of them. The server hears nothing of it.
+            assert(one.says(DISCS, FAILED).is_empty())
+            for (at, id) in [PACK, SOUNDS, THEIRS].enumerate() {
+                if id == THEIRS and not beside { continue }
+                assert(one.says(id, DISCARDED).is_empty() and one.out.to_server.is_empty() and one.out.wakes == (at == 0) and one.t.holding(), "{client}: {at}")
+            }
+            // They come once more in the same order, when the game is done with that.
+            var again: List<String> = [String(URL), String(WITH_SOUNDS)]
+            if beside { again.push(String(THEIR_URL)) }
+            assert((try comes_back(mut one)) == again and one.t.holding(), "{client}")
+            // It comes for those, and the host hears that the discs are gone.
+            for id in [PACK, SOUNDS] { assert(one.says(id, ACCEPTED).is_empty()) }
+            assert((try told_of(one.says(PACK, LOADED))).is_empty() and one.out.discs == some(true), "{client}")
+            assert(one.says(SOUNDS, LOADED).is_empty() and one.out.discs == none and one.t.holding() == beside, "{client}")
+            assert(beside or (try one.hears(newer_sound(client))) == some(String(OURS)), "{client}")
+        }
+    }
+}
+
+@test
+fn a_download_that_failed_doesnt_cost_the_largest_discs() ! Error {
+    let all = [DISCS, PACK, SOUNDS].to_list()
+    for client in HAVE_THEM {
+        for failed in [PACK, SOUNDS] {
+            var one = rig(client, discs: true)
+            _ = try learns_songs(mut one, DISC)
+            assert((try one.offers()).len() == 3usize)
+            assert((try loses(mut one, [failed], all)) == [NOWHERE, URL, WITH_SOUNDS] and one.t.holding(), "{client}")
+            for id in all { for action in [ACCEPTED, LOADED] { assert(one.says(id, action).is_empty() and one.out.discs == none, "{client}") } }
+            assert(not one.t.holding() and plays_it(mut one, DISC), "{client}")
+        }
+        // The client has lost them, and then the line breaks off. The server hears nothing of either.
+        var two = try on_their_way(client, true, discs: true)
+        assert((try loses(mut two, [DISCS], [DISCS, PACK, SOUNDS, THEIRS])) == [URL, WITH_SOUNDS, THEIR_URL], "{client}")
+        for id in [PACK, SOUNDS] { _ = two.says(id, ACCEPTED) }
+        assert((try loses(mut two, [SOUNDS], [PACK, SOUNDS, THEIRS])) == [URL, WITH_SOUNDS, THEIR_URL], "{client}")
+        for id in [PACK, SOUNDS] { _ = two.says(id, ACCEPTED) }
+        _ = two.says(PACK, LOADED)
+        assert(two.out.discs == some(true), "{client}")
+    }
+}
+
+@test
+fn nobody_else_hears_of_the_largest_discs() ! Error {
+    for client in CLIENTS {
+        if has_discs(client) { continue }
+        var one = rig(client)
+        _ = try one.offers()
+        for id in [PACK, SOUNDS] {
+            if id == PACK or client >= 765 {
+                _ = one.says(id, LOADED)
+                assert(one.out.discs == none, "{client}")
+            }
+        }
+    }
+    // Nor who said no, nor anybody on a server without the newer sounds.
+    for (text, action) in [("", DECLINED), ("newer_sounds = false", LOADED)] {
+        var one = rig(767, text: text, discs: action == LOADED)
+        assert((try one.offers()).len() == (if action == LOADED { 1usize } else { 2usize }))
+        assert(one.says(PACK, action).is_empty() or action == LOADED)
+        assert(one.out.discs == none, text)
     }
 }

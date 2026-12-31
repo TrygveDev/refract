@@ -10,10 +10,13 @@ All branches and workflows share 40 jobs at a time. Additional jobs queue. Run `
 | `nightly.yml` | Daily at 01:23 UTC, at 03:47 UTC if GitHub missed the first run, and by hand | Checks `main` across all 52 versions. See [`nightly-due.mjs` for the fallback schedule](../../.github/scripts/nightly-due.mjs) |
 | `reads.yml` | From `nightly.yml` and `release-file.yml`, or by hand for a branch | [Each game reads every value the server can send](TESTING.md#what-the-games-themselves-read). The server reads every value a player can send |
 | `made.yml` | From `merge-main.js --github` and `made.js --github` | [Regenerates files](TESTING.md#on-github) such as the pack recipe and returns them to your branch |
+| `profile.yml` | By hand, before a release | Plays an evening on Linux x64 and ARM64 and makes [the profiles](BUILDING.md#the-profile) the plugin is compiled after |
 | `release-file.yml` | By hand | Builds one release file and [tests it on both systems](#the-round-before-a-release) |
 
 **Check nightly failures the next morning.** A branch only tests [what its changes can affect](REAL_CLIENTS.md#only-what-a-change-reaches).
-The nightly run covers all of `ci` and these checks on `main`.
+The nightly run covers all of `ci` and these checks on `main`, on the Calcite that `plugin/get-sdk.sh` names.
+**If `main` hasn't changed since the last night**, it plays on Calcite's newest public nightly instead and leaves out `ci`. A red one then means that something in Calcite has changed for us.
+To choose a public Calcite yourself: `gh workflow run nightly.yml -f calcite=nightly-2026-12-31`.
 
 - Mojang's own game on all 52 versions, including [five on one server](REAL_CLIENTS.md#several-at-once).
 - [Every server value](TESTING.md#what-the-games-themselves-read) through the code of 51 older games and [online login](TESTING.md#online-login).
@@ -173,7 +176,7 @@ One run of `release-file.yml` ([BUILDING](BUILDING.md#a-release) has the command
 | Job | What | Machines |
 |---|---|---|
 | The compatibility pages are up to date | Stops the round when [they aren't](#the-compatibility-pages). The others begin after it | 1 |
-| Windows library, Linux ARM64 library, refract.calcite | All three libraries at the same time, the x64 ones starting from what `ci` compiled on `main`. The third job packs the file once the other two are done (`wait-for-artifact.sh`) | 3 |
+| Windows library, Linux ARM64 library, refract.calcite | All three libraries at the same time. The third job packs the file once the other two are done (`wait-for-artifact.sh`) | 3 |
 | Drag and drop | A server nobody has set up, a restart, and an update from the version before, at the same time, on Linux x64, Linux ARM64 and Windows. On ARM64 the update is left out while the version before has no library for it, as 0.2.0 hasn't | 3 |
 | Sessions 0 to 3 | A whole session of a bot on each of the 52 versions, four at a time | 8 |
 | Reads | The code of the 51 games before 26.4.1 reads every value a server can send, and 26.4.1's every value they can (`reads.yml`, [TESTING](TESTING.md#what-the-games-themselves-read)), beside the rest from the start | 5 |
@@ -183,11 +186,16 @@ One run of `release-file.yml` ([BUILDING](BUILDING.md#a-release) has the command
 After the build that is three more than the 40 machines there are, so the last three jobs start when the first are through. What else waits in line makes the round longer, so tell the others first. For a round that leaves them room:
 `-f visits=eras` plays 12 versions of Mojang's client instead of all, and `-f visits=none` none of them.
 
-**Linux ARM64** is only played in drag and drop, not in the 52 sessions and not with Mojang's own client. `ci` doesn't build that library, so it always starts from nothing: 35 seconds for the whole job (run 51318750872), of
+**Linux ARM64** is only played in drag and drop, not in the 52 sessions and not with Mojang's own client. `ci` doesn't build that library, so it always starts from nothing: a minute for the whole job (run 52205553226), of
 the ten minutes `wait-for-artifact.sh` waits.
 
-**Is a library still the same?** Two builds of one commit differ in what no server loads: debug information on Linux, the build's ID and time on Windows. In four builds of `bfd5940f`, two of them from nothing, everything a server loads
-was the same byte for byte on Linux x64, and on Windows all but those.
+**Is a library still the same?** The same commit has the same profiles in it, so it gives the same library:
+
+- On Linux x64 and ARM64 everything a server loads is the same byte for byte, in builds of `f657f6d0b` after the same profile on two machines each (runs 52241986923 and 52243410719), and in two release files of `3f9abbc32` (runs 52394415180 and 52394419338). Names and debug information differ, so the file does too.
+- On Windows the functions are the same, and the linker, which goes by the profile, puts some of them in another order: 243 of 8,454 between two builds on one machine, and 1,207 of 8,088 between two machines. Without that sorting (`-call-graph-profile-sort:no`) two builds were the same but for
+  their ID and time, as they are without a profile. [A pull request to Calx](https://github.com/ellipog/calx/pull/295) turns it off.
+
+So a release needn't be played anew because it was built anew on Linux. It is played whole anyway, as it is another commit than the last.
 
 **The last whole round** is run 51356695852 of 23 December, on `62ab9b55`, for 0.3.0. It took nine minutes. 103 of 104 sessions, drag and drop, restarts, the update from 0.2.0 and online login passed, and 42 of 52 visits were whole. Red were:
 

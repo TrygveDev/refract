@@ -3,7 +3,7 @@
 import { fillsWith, inside, isBundle } from '../bundles.js'
 import { at } from '../context.js'
 import { closeChecked, containerDiff, holdings, openBlock } from '../containers.js'
-import { clientStack, describe } from '../items.js'
+import { clientStack, describe, lookOf } from '../items.js'
 import { predictDrag, predictIn } from '../menu.js'
 
 /** Milliseconds between two clicks of somebody who sorts a chest. */
@@ -73,7 +73,10 @@ export default {
     const { server, client } = ctx
     const latency = ctx.options.latency ?? 0
     const pos = at(0, 0, 2)
-    const plain = raw => describe(clientStack(ctx.protocol, raw))
+    const plain = raw => {
+      const stack = clientStack(ctx.protocol, raw)
+      return describe(stack && { ...stack, name: lookOf(ctx.protocol, raw) })
+    }
     const show = raw => isBundle(ctx.protocol, raw) ? `${plain(raw)} with ${inside(ctx.protocol, raw).map(plain).join(' and ') || 'nothing'}` : plain(raw)
     const rows = []
     for (const { what, items, moves } of KINDS.filter(k => ctx.protocol >= (k.from ?? 0))) {

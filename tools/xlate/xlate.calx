@@ -83,7 +83,7 @@ struct Args {
     login: String?
     /// The plugin's settings, as in its config.toml: `true_heights = true`.
     settings: String?
-    /// The client has taken the pack with the newer sounds.
+    /// The client has taken the pack with the newer sounds, and the one with the largest discs where there is one.
     sounds: bool
     /// The address of the pack with the newer textures, which the client is offered then. It has to answer.
     pack: String?
@@ -316,7 +316,7 @@ fn started(args: Args, client: i32, state: State, join: bool) -> Translator? {
     let ok(made) = Translator.new(mut catalog, client, args.server, Mode.Lenient) else return none
     var t = made
     if let settings = settings_of(args) { t.configure(settings) }
-    if args.sounds { t.sounding(true) }
+    if args.sounds { t.sounding(true, discs: true) }
     if state != State.Handshake {
         t.set_state(state)
     }
@@ -443,7 +443,7 @@ fn main() {
         },
     }
     if let settings = settings_of(args) { translator.configure(settings) }
-    if args.sounds { translator.sounding(true) }
+    if args.sounds { translator.sounding(true, discs: true) }
     if state != State.Handshake {
         translator.set_state(state)
     }

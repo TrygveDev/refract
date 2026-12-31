@@ -1149,6 +1149,11 @@ fn a_clients_own_blocks_go_the_same_way_before_the_pack_comes_in_the_world() ! E
         assert(says_of_it(mut both, LOADED) == 1usize)
         both.t.set_state(State.Play)
         both.login()
+        if client <= 404 {
+            // It comes at the next join.
+            assert((try shown_for(mut both, states)) == plain, "{client}")
+            continue
+        }
         assert(not both.t.holding() and (try shown_for(mut both, states)) == before, "{client}")
         _ = both.server("custom_payload", left_of(some(Hidden { items: [], runs: [] })))
         _ = both.server("custom_payload", made_of())
@@ -1609,7 +1614,7 @@ fn offered_there(rig: Rig) -> List<String> ! Error {
 @test
 fn who_got_the_servers_alone_gets_the_joined_pack_once_it_is_made() ! Error {
     let (today, plain) = ("0123456789012345678901234567890123456789", "http://theirs/a.zip")
-    for client in [47, 109, 340, 404, 754, 763, 764] {
+    for client in [477, 754, 763, 764] {
         // It can be there before the client has the server's own.
         for sooner in [false, true] {
             var rig = offered(client, EITHER, false, sha1: today)
@@ -1682,6 +1687,101 @@ fn who_got_the_servers_alone_gets_the_joined_pack_once_it_is_made() ! Error {
     }
 }
 
+// `kept` as another Refract would have left it, whose pack has another SHA-1, and so has the one of both.
+fn of_another(client: i32, kept: List<u8>) -> List<u8> {
+    var out = kept.copy()
+    var found = 0
+    for sum in [pack_for(client)!.sha1, String(JOINED_SHA1)] {
+        let ours = sum.to_bytes()
+        for at in 0usize..=kept.len() - ours.len() {
+            if kept[at..at + ours.len()] != ours[..] { continue }
+            for i in 0usize..ours.len() { out[at + i] = 48 }
+            found += 1
+        }
+    }
+    assert(found > 0, "{client}")
+    return out
+}
+
+// A game with the old sound library can stand still for good when a pack is taken off in the world (`TAKES_ONE` in `packs.calx`).
+@test
+fn up_to_1_13_2_no_other_pack_comes_in_the_world() ! Error {
+    let (today, plain) = ("0123456789012345678901234567890123456789", "http://theirs/a.zip")
+    for client in [47, 109, 340, 404, 477, 754] {
+        let changes = client > 404
+        // Who has the server's own alone keeps it, and gets both at the next join.
+        var first = offered(client, EITHER, false, sha1: today)
+        assert(try asked_for(first) == (String(plain), false) and says_of_it(mut first, LOADED) == 1usize)
+        first.t.set_state(State.Play)
+        first.login()
+        _ = first.server("chunk_batch_start", Writer.new())
+        assert(first.out.packs == [String(plain)], "{client}: nobody makes the one of both")
+        _ = first.server("custom_payload", made_of())
+        assert((try offered_there(first)).is_empty() != changes, "{client}")
+        assert(try asked_for(offered(client, EITHER, true, sha1: today)) == (String(JOINED), true), "{client}")
+
+        // The server restarts in place with another Refract, and the client has one of both by the one before.
+        var before = offered(client, EITHER, true, sha1: today)
+        assert(says_of_it(mut before, LOADED) == 1usize)
+        let older = of_another(client, before.t.packs_kept()!)
+        for ready in [true, false] {
+            var rig = offered(client, EITHER, ready, kept: older, sha1: today)
+            assert(rig.out.to_client.is_empty() != changes and rig.out.packs == [String(plain)], "{client}: {rig.names()}")
+            if changes { continue }
+            // The server hears that they have its pack, and the world waits for nothing.
+            assert(rig.out.to_server.len() == 2usize, "{client}")
+            rig.t.set_state(State.Play)
+            rig.login()
+            assert(not rig.t.holding(), "{client}")
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert((try offered_there(rig)).is_empty(), "{client}")
+            _ = rig.server("custom_payload", made_of())
+            assert((try offered_there(rig)).is_empty() and rig.out.problems.is_empty(), "{client}")
+        }
+        // The server has changed its own meanwhile, and that is for the server to say.
+        let other = offered(client, EITHER, false, kept: older, sha1: "9876543210987654321098765432109876543210")
+        assert(try asked_for(other) == (String(plain), false), "{client}")
+    }
+}
+
+@test
+fn up_to_1_13_2_a_newer_refracts_pack_waits_for_the_next_join() ! Error {
+    for client in [47, 109, 340, 404, 477, 754] {
+        let changes = client > 404
+        let plain = below(client, Registry.BlockState)
+        var before = Rig.new(client, EITHER)
+        before.login()
+        _ = before.server("chunk_batch_start", Writer.new())
+        _ = before.answer(LOADED)
+        let kept = before.t.packs_kept()!
+        let older = of_another(client, kept)
+        // 0.3.0 wrote the same but for one byte in a pack of both, and one from before that may have written anything.
+        var first = older.copy()
+        first[0] = 80
+        for left in [older, first, [7, 1, 2]] {
+            for url in [URL, COMING] {
+                var rig = Rig.new(client, EITHER, url: url)
+                rig.t.keep_packs(left)
+                rig.login()
+                assert(rig.t.holding() == changes, "{client}")
+                let got = rig.server("chunk_batch_start", Writer.new())
+                assert(got.contains("resource_pack_send") == (changes and url == URL) and rig.out.awaits == (changes and url == COMING), "{client}: {got.join(" ")}")
+                if changes { continue }
+                assert(not rig.ready(URL).contains("resource_pack_send") and rig.out.problems.is_empty(), "{client}")
+                _ = rig.block(LITTER)
+                assert((try rig.shown()) == plain[usize.wrap(LITTER)], "{client}: shown with a look its pack may lack")
+            }
+        }
+        // The same Refract's is still good, even if it is only served a moment later.
+        var same = Rig.new(client, EITHER, url: COMING)
+        same.t.keep_packs(kept)
+        same.login()
+        assert(same.t.holding(), "{client}")
+        _ = same.server("chunk_batch_start", Writer.new())
+        assert(same.out.awaits and not same.ready(URL).contains("resource_pack_send") and not same.t.holding(), "{client}: {same.names()}")
+    }
+}
+
 // On a server's first start Refract's comes before the one made of both.
 @test
 fn the_joined_pack_is_asked_for_once_refracts_is_made() ! Error {
@@ -1700,6 +1800,11 @@ fn the_joined_pack_is_asked_for_once_refracts_is_made() ! Error {
         _ = rig.server("chunk_batch_start", Writer.new())
         assert(not rig.out.awaits and rig.out.packs.is_empty())
         _ = rig.server("custom_payload", made_of(THEIRS))
+        if client <= 404 {
+            // The next join has it.
+            assert((try offered_there(rig)).is_empty(), "{client}")
+            continue
+        }
         assert(try offered_there(rig) == [String(JOINED)], "{client}")
         _ = rig.answer(LOADED)
         assert(not rig.out.resend and rig.out.packs.is_empty())
@@ -3607,10 +3712,20 @@ fn a_cushion_goes_as_an_armor_stand_that_looks_like_one() ! Error {
 }
 
 // A newer item, the item it goes as with the pack, the first protocol that has it so, the last, and what it says of the block it puts down.
-const PUT_DOWN: [(i32, i32, i32, i32, str); 6] = [
+const PUT_DOWN: [(i32, i32, i32, i32, str); 16] = [
     (331, 933, 761, 776, "half=top,open=true,powered=true,waterlogged=false"),
-    (430, 429, 762, 769, "age=15"), (258, 429, 762, 769, "age=14"), (259, 429, 762, 769, "age=13"), (257, 93, 762, 769, "stage=1"), (347, 337, 762, 767, "age=25"),
+    (430, 429, 762, 769, "age=15"), (258, 429, 762, 769, "age=14"), (259, 429, 762, 769, "age=13"), (257, 93, 762, 769, "stage=1"), (347, 337, 735, 767, "age=25"),
+    (257, 97, 759, 761, "age=3,hanging=false,stage=1,waterlogged=false"), (257, 338, 735, 758, "age=25"), (258, 338, 735, 761, "age=24"), (259, 338, 735, 761, "age=23"), (430, 338, 735, 761, "age=22"),
+    (1599, 338, 735, 754, "age=21"), (1600, 338, 735, 754, "age=20"), (1598, 338, 735, 754, "age=19"), (328, 337, 735, 754, "age=24"), (349, 337, 735, 754, "age=23"),
 ]
+
+// Whether `item` goes as another one than `other` that says which state it puts down.
+fn put_down_otherwise(client: i32, item: i32, other: i32) -> bool {
+    for (one, as_item, first, last, _) in PUT_DOWN {
+        if one == item and as_item != other and client >= first and client <= last { return true }
+    }
+    return false
+}
 
 // A short text behind its length, as a stack has it on any version.
 fn with_length(text: String) -> String {
@@ -3635,12 +3750,13 @@ fn what_goes_as_another_block_says_which_state_of_it_that_is() ! Error {
                 let (stack, back) = try there_and_back(mut rig, item)
                 assert(((try item_in(stack, client)) == shown) == as_block, "{client}: {item} is {to_hex(stack)}")
                 for part in said.split(",") {
+                    if says == LOADED and put_down_otherwise(client, item, other) { continue }
                     let words = part.split("=")
                     assert((to_hex(stack).contains(with_length(words[0])) and to_hex(stack).contains(with_length(words[1]))) == as_block, "{client}: {item} without {part}, {to_hex(stack)}")
                 }
                 assert(back == untouched(item), "{client}: {item} came back as {back}")
                 // The real one says nothing of it, where there is one.
-                if client >= first {
+                if client >= first and shown != 0 {
                     let (real, same) = try there_and_back(mut rig, other)
                     assert((try item_in(real, client)) == shown and not to_hex(real).contains(with_length(said.split("=")[0])) and same == untouched(other), "{client}: {other} is {to_hex(real)}")
                 }

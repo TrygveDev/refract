@@ -34,10 +34,12 @@ export async function through (xlate, protocol, input, ...more) {
 /** The packs with the newer sounds, and the one for `protocol`, if there is one. */
 const packs = read()
 export const packOf = (protocol) => packs.find(p => p.protocols.includes(protocol))
+/** What a client hears out of them who has all there is: the pack's sounds, and the largest discs, which its game fetched at an earlier visit. */
+export const broughtTo = (protocol) => { const pack = packOf(protocol); return pack ? [...pack.sounds, ...pack.discs?.sounds ?? []] : [] }
 
 /**
  * By protocol, for each sound of the newest version: `{ sound, heard, same, taken, loud, takenLoud }`. `heard` is null for nothing, and
- * `taken` is what a player hears who took the pack. `loud` is what the client is told of its volume and pitch, for a server that says 1 and 1.
+ * `taken` is what a player hears who took the pack, and whose game has the largest discs by now. `loud` is what the client is told of its volume and pitch, for a server that says 1 and 1.
  */
 export const soundTable = (xlate, protocols = PROTOCOLS.slice(0, -1)) => eachClient(import.meta.url, 'clientSounds', xlate, protocols)
 
@@ -112,7 +114,7 @@ export function faults (protocol, rows) {
   const known = oldest ? OLDEST_SOUNDS : new Set([...soundsOf(protocol), ...filed(protocol).values()])
   // On 1.8 the click of a button is one of the names of a click there.
   const click = oldest ? 'gui.button.press' : 'ui.button.click'
-  const brought = new Set(packOf(protocol)?.sounds)
+  const brought = new Set(broughtTo(protocol))
   for (const { sound, heard, same, taken } of rows) {
     const own = sameAs(sound, protocol)
     const want = brought.has(sound) ? `refract:${sound}` : heard

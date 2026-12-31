@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
-import { CLICKS, clickedAs } from '../../../tools/textures/clicks.js'
+import { clicksOf } from '../../../tools/textures/clicks.js'
 import { load } from '../../../tools/registries/lists.mjs'
 import { beyond, looksAtTheClick, usedLike } from '../lib/item-acts.js'
 import { itemReport, leftIn } from '../lib/item-report.js'
@@ -9,10 +9,11 @@ import { itemReport, leftIn } from '../lib/item-report.js'
 const { again, spare } = JSON.parse(fs.readFileSync(new URL('../../../tools/blocks/again.json', import.meta.url), 'utf8'))
 
 test('what is put down as an item of an older game at the click is found by the program that says what can\'t be', () => {
-  for (const id of [762, 765, 767, 769]) {
-    for (const { name, as } of CLICKS) {
+  for (const id of [736, 754, 756, 758, 759, 761, 762, 765, 767, 769]) {
+    const plants = clicksOf(id)
+    assert.equal(new Set(plants.map(c => c.name)).size, plants.length)
+    for (const { name, as } of plants) {
       if (load('item').get(id).list.includes(name)) continue
-      assert.equal(clickedAs(name, id), as)
       assert.ok(usedLike(id, name).includes(as), `${name} on ${id}`)
     }
   }

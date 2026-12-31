@@ -17,7 +17,7 @@ import { lineOf, startGate } from '../lib/real-client/gate.js'
 import { asksWhatIsHeard, byMark, hears, judgeOf, playedIn } from '../lib/real-client/heard.js'
 import { errors, inScene, newTroubles, rawKeys, shape, troubles, withoutBroken, withoutUnread, inWords, withoutLateItems, withoutSoundEngine } from '../lib/real-client/logs.js'
 import { outcome, table } from '../lib/real-client/table.js'
-import { ANSWERS, afterFailures, breaker, expected, isAnswer, itemsOf, kindOf, ownPack, putPlayersIn, readsTrace } from '../lib/real-client/packs.js'
+import { ANSWERS, DISCS_FETCHED, afterFailures, breaker, expected, isAnswer, itemsOf, kindOf, ownPack, putPlayersIn, readsTrace } from '../lib/real-client/packs.js'
 import { aim, fromMiddle, makePlayer, slotPoint } from '../lib/real-client/player.js'
 import { byLabel, shotsOf } from '../lib/real-client/side-by-side.js'
 import { sceneFrom } from '../lib/real-client/scenarios.js'
@@ -153,6 +153,13 @@ test('a scene hears every error of the game but what it says of its sounds and a
   assert.equal(inScene(['[12:00:09] [Render thread/ERROR]: Item entity 7 has no item?!'], '1.9.4'), null)
 })
 
+test('an error that belongs to a scene is no fault, and one that didn\'t come is', () => {
+  const lost = '[12:00:09] [Download-2/ERROR]: Failed to download http://localhost:31001/0000.zip'
+  assert.equal(inScene([lost], '1.20.4', ['/0000.zip']), null)
+  assert.equal(inScene([lost, '[12:00:10] [Render thread/ERROR]: Could not read packet'], '1.20.4', ['/0000.zip']), 'Could not read packet')
+  assert.equal(inScene([], '1.20.4', ['/0000.zip']), 'not said, as the scene expects: /0000.zip')
+})
+
 test('what the sound engine says by itself at a change of world is let through, on the versions known for it', () => {
   const at = (h, m, s) => h * 3600 + m * 60 + s
   const line = '[13:59:49] [Sound engine/ERROR]: Stop: Invalid name parameter.'
@@ -185,6 +192,11 @@ test('what the sound engine says by itself at a change of world is let through, 
   for (const [lines, version] of [[[start(2), start(6), ...pair(2)], '1.13.1'], [pair(6), '1.13.1'], [[start(6), ...pair(6)], '1.12.2']]) {
     assert.deepEqual(withoutSoundEngine(lines, left, version).kept, lines)
   }
+  // And it says it right before it goes to a server, however long ago it left the last one. Two seconds before or a second after, it is an error.
+  const joins = (s) => `[13:08:0${s}] [Client thread/INFO]: Connecting to 127.0.0.1, 25570`
+  const said = pair(6).map(l => l.replace('13:07:59', '13:08:04'))
+  for (const s of [4, 5]) assert.deepEqual(withoutSoundEngine([start(6), ...said, joins(s)], left, '1.13.2').kept, [start(6), joins(s)])
+  for (const s of [3, 6]) assert.deepEqual(withoutSoundEngine([start(6), ...said, joins(s)], left, '1.13.2').kept, [start(6), ...said, joins(s)])
 })
 
 test('an item drawn a frame before the game knows what it is is let through, and one that waits longer is not', () => {
@@ -255,6 +267,16 @@ test('a server with a pack of its own hands out one of both where the game holds
   for (const version of ['1.20.4', '1.21.4']) assert.deepEqual(expected(version, 'own'), { early: 1, late: 0, unasked: 0, fetched: 1, own: 1 }, version)
 })
 
+test("a server's own pack is all there is where Refract makes none", () => {
+  for (const version of ['1.16.5', '1.21.4', '26.4.1']) assert.deepEqual(expected(version, 'own', { alone: true }), { early: 1, late: 0, unasked: 0, fetched: 0, own: 1 }, version)
+})
+
+test('the pack with the largest discs is told from the textures and the sounds by its name', () => {
+  const line = (id) => `[10:53:28] [Download-2/WARN]: Existing file /tmp/game/downloads/${id}/df8152f6380f2449c098f2c484d549256f444238 not found or had mismatched hash`
+  assert.match(line('dbe7c80f-e946-3407-2098-e052dcfa0f12'), DISCS_FETCHED)
+  for (const id of ['5e7a0c1b-6f2d-4e83-a4d3-82e1b0c59467', '5e7a0c1b-6f2d-4e83-a4d3-82e1b0c59468']) assert.doesNotMatch(line(id), DISCS_FETCHED)
+})
+
 test("who comes before Refract's pack is made gets it beneath the server's own without a second question", () => {
   assert.deepEqual(kindOf('own-early'), { answer: 'own', sounds: false, comes: 'early' })
   assert.deepEqual(kindOf('own-sounds'), { answer: 'own', sounds: true, comes: null })
@@ -268,6 +290,9 @@ test("who comes before Refract's pack is made gets it beneath the server's own w
   assert.deepEqual(expected('1.21.8', 'own', { comes: 'late' }), { early: 1, late: 0, unasked: 0, fetched: 0, own: 1 })
   // A game that holds one gets one of both in the place of the server's, and so does the first with such a game at any other time.
   for (const comes of ['early', 'first']) assert.deepEqual(expected('1.16.5', 'own', { comes }), { early: 1, late: 0, unasked: 1, fetched: 1, own: 1 }, comes)
+  // Up to 1.13.2 the next join is the one that gets it.
+  for (const version of ['1.8.9', '1.12.2', '1.13.2']) for (const comes of ['early', 'first', 'late']) assert.deepEqual(expected(version, 'own', { comes }), { early: 1, late: 0, unasked: 0, fetched: 0, own: 1 }, version)
+  assert.deepEqual(expected('1.14', 'own', { comes: 'first' }).unasked, 1)
   assert.deepEqual(expected('1.20.4', 'own', { comes: 'first' }), expected('1.20.4', 'own'))
 })
 
@@ -379,6 +404,20 @@ test('the gate holds the client until it opens, then passes bytes both ways', as
   const answer = new Promise(resolve => second.once('data', d => resolve(String(d))))
   second.write('again')
   assert.equal(await answer, '>again')
+  // What is kept of a game that doesn't get in.
+  client.destroy()
+  await until(() => gate.told()[0].endsWith('is gone, and 6 from the server, which is gone'))
+  const [first, later] = gate.told()
+  assert.match(first, /^\d{4}-\d\d-\d\dT[\d:.]+Z: 5 bytes from the game, which is gone/)
+  assert.match(later, /: 5 bytes from the game, which is there, and 6 from the server, which is there$/)
+  assert.deepEqual(gate.told(Date.now() + 1000), [])
+  // One that stands at the open door without a word, until it says one.
+  assert.equal(gate.silent(0, 0), false)
+  const third = net.connect({ port: gate.port, host: '127.0.0.1' })
+  await until(() => gate.silent(0, 50))
+  assert.equal(gate.silent(0, 60000), false)
+  third.write('hello')
+  await until(() => !gate.silent(0, 50))
 })
 
 test('a game that reads slowly gets a pack to its last byte, though the server has hung up', async (t) => {

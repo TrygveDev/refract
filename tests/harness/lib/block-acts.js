@@ -193,7 +193,9 @@ const DOUBLES = /^(waxed|infested|petrified)_/
 const unseen = (name, props) => /_rail$|^(lever|redstone_wire)$/.test(name) ? [] : Object.values(FREE).flatMap(({ free }) => free.every(k => k in props) ? free : [])
 /** What a game does by itself at a block, whatever is drawn there. */
 const DOES = { 'is climbed': /^(ladder|scaffolding|vine|\w+_vines(_plant)?)$/, 'holds who is in it': /^(cobweb|powder_snow|sweet_berry_bush)$/, 'shines and burns': /^((soul_)?fire)$/, 'answers a click by itself': /^(repeater|comparator|lever|(?!iron_)\w+_(button|door|trapdoor|fence_gate))$/, 'stands off its middle': /^(bamboo|pointed_dripstone|sulfur_spike)$/ }
-const does = name => Object.keys(DOES).find(what => DOES[what].test(name))
+// Up to 1.17.1 a cactus does so to dropped items and experience, which the server still has there (`takesItems` in tools/textures/carriers.js).
+const TAKES = 'takes items that touch it out of sight'
+const does = (name, protocol) => name === 'cactus' && protocol < 757 ? TAKES : Object.keys(DOES).find(what => DOES[what].test(name))
 const QUICK = 'breaks at one click'
 /**
  * A bed is there to be clicked, and the game leaves that to the server, as it does with a click on a daylight detector. On what isn't there for it the game at once puts down the block the player holds, so
@@ -258,7 +260,7 @@ const off = (ours, theirs) => volumes(ours, theirs).reduce((a, b) => a + b)
 const goesPast = (ours, theirs, now) => missed(ours, theirs) > Math.max(0.5, missed(ours, now)) + 1e-6
 
 /** Whether `protocol`'s game has a block that can be aimed at and does `what` by itself (`DOES`), or nothing if that is undefined. */
-const inReach = (protocol, what) => [...offers(protocol)].some(([kind, names]) => kind.aim.length && [...names.keys()].some(who => does(who) === what))
+const inReach = (protocol, what) => [...offers(protocol)].some(([kind, names]) => kind.aim.length && [...names.keys()].some(who => does(who, protocol) === what))
 
 /**
  * What `protocol`'s game has for the block `name` of 26.4.1 that is nearer than what it goes as: { nearer, where, other, unfit, bad, body, outline, both, of }. `nearer` has the blocks by name, and whether one of
@@ -278,7 +280,7 @@ export function nearerOnes (protocol, name, pack = protocol > 47) {
     const [ours, is, ticks] = [server[id], theirs[down[as.get(id) ?? id]], digs[id]]
     const [body, outline] = farOff(block, protocol, ours, is)
     const hasty = is.touch && is.aim.length > 0 && brief().has(id)
-    if (outline > 1 && (is.aim.length || inReach(protocol, does(name)))) out.bad = true
+    if (outline > 1 && (is.aim.length || inReach(protocol, does(name, protocol)))) out.bad = true
     out.hasty += hasty
     out.body += body > 0
     out.outline += outline > 0
@@ -305,8 +307,8 @@ export function nearerOnes (protocol, name, pack = protocol > 47) {
       for (const [who, { free, ticks: its }] of names) {
         if (same && (kind.touch || Math.abs(its - ticks) > ticks)) continue
         const unasked = asleep && !BED.test(who) ? TURNED : BED.test(name) && UNASKED.test(who) ? PASSED : null
-        if (soon || unasked || does(who) !== does(name)) {
-          if (!further) out.unfit.set(who, soon ? QUICK : unasked ?? does(who) ?? `never ${does(name)}`)
+        if (soon || unasked || does(who, protocol) !== does(name, protocol)) {
+          if (!further) out.unfit.set(who, soon ? QUICK : unasked ?? does(who, protocol) ?? `never ${does(name, protocol)}`)
         } else if (further) out.other.add(who)
         else {
           out.nearer.set(who, free || out.nearer.get(who) === true)
@@ -342,6 +344,12 @@ export function outOfReach (protocol, pack = protocol > 47) {
 const inOrder = [...blocks.values()].sort((a, b) => a.minStateId - b.minStateId)
 /** The name of the block that has the state `id` of 26.4.1. */
 const nameOf = id => inOrder.find(b => id <= b.maxStateId).name
+
+/** Every other block of 26.4.1 that a client of `protocol` has as `who` in some state or other, far off or near. */
+export function goingAs (protocol, who, pack = protocol > 47) {
+  const [down, up, as] = [below(protocol), above(protocol), shownInstead(protocol, pack)]
+  return [...blocks.values()].filter(b => b.name !== who && states(b).some(([id]) => nameOf(up[down[as.get(id) ?? id]]) === who)).map(b => b.name)
+}
 
 /** As which block a client of `protocol` has `name` in most of its states, and just `name` if its game knows the block. */
 export function goesAs (protocol, name, pack = protocol > 47) {

@@ -888,3 +888,20 @@ fn every_step_takes_what_is_sent() ! Error {
         }
     }
 }
+
+@test
+fn sheets_that_another_refract_left_show_the_stand_ins() {
+    // 0.4.0 had fewer, and the last ones are those of the boats. The pack can be there before them or after.
+    for first in [true, false] {
+        var c = waiting(765)
+        if first { c.m.wear(looks(765), How.Number, 8usize) }
+        c.m.hear(sheets_message([a_sheet(3)]))!
+        if not first { c.m.wear(looks(765), How.Number, 8usize) }
+        c.waits(3)
+        assert(c.wears.is_empty() and c.hidden.is_empty())
+        // The right ones can still come.
+        c.m.hear(sheets_message([a_sheet(3), a_sheet(1)]))!
+        c.waits(1)
+        assert(c.m.due(c.now + 1) == false)
+    }
+}

@@ -209,6 +209,8 @@ pub fn start(g: GlobalCtx, settings: Settings) ! AbiError {
     }
     making.start(mut s)
     if s.remembers {
+        // A restart in place hands on the task of the one before.
+        s.rest()
         // Over and over, not one at a time: a look can be skipped too.
         try remember(g.token, String(LOOKS), (try schedule(g, TaskOn.Global, LOOK_EVERY, LOOK_EVERY, WATCH, [])).raw)
     }
@@ -341,9 +343,9 @@ pub fn give_up(g: GlobalCtx, why: String) {
     }
 }
 
-// The name Calcite knows a pack by: the first protocol it is for.
+// The name Calcite knows a pack by: the first protocol it is for. Up to 0.4.0 it was that alone (`refract.swap`).
 fn name_of(pack: Pack) -> String {
-    return "{pack.protocols[0]}"
+    return "textures.{pack.protocols[0]}"
 }
 
 /// Has Calcite send the client what it has once more.

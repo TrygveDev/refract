@@ -9,6 +9,7 @@ import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_PERSISTENCE, Connection, FEATU
 import calcite.kit.{TaskOn, cancel_task, input, packs, recall as recall_number, remember as remember_number, result, schedule, u64_le}
 import joined
 import clouds
+import discs
 import kept.{keep_as, kept_as}
 import refract.settings.{Settings}
 import refract.steps.s777_778.packs.{setting_for}
@@ -77,6 +78,10 @@ impl Host for Server {
         return clouds.left(self.g)
     }
 
+    fn knows_players(self) -> bool {
+        return discs.able(self.g)
+    }
+
     fn withdraw(mut self, name: String) {
         if let err(_) = self.g.resource_pack_withdraw(name) { return }
     }
@@ -118,7 +123,8 @@ fn want_with(g: GlobalCtx, url: String, protocol: i32, theirs: Own) {
     gathering.want_with(mut s, protocol, url, theirs)
 }
 
-fn wanted_by(settings: Settings) -> bool {
+/// Whether the owner has them on.
+pub fn wanted_by(settings: Settings) -> bool {
     return settings.flag("newer_textures") and settings.flag("newer_sounds")
 }
 
@@ -169,8 +175,8 @@ pub fn behind(g: GlobalCtx, made: List<joined.Made>) ! AbiError {
     for one in made { want_with(g, one.url, one.protocol, one.theirs) }
 }
 
-/// Puts in `settings` where the client of `connection`, on `protocol`, gets its newer sounds. If there is no such pack yet, the global part hears
-/// that somebody could use it. `settings` has the packs with the server's own in them by then: a client that gets one of those needs no other.
+/// Puts in `settings` where the client of `connection`, on `protocol`, gets its newer sounds, and the largest music discs if its game has fetched those. If there is no such pack yet, the
+/// global part hears that somebody could use it. `settings` has the packs with the server's own in them by then: a client that gets one of those needs no other.
 pub fn find(net: NetCtx, connection: Connection, protocol: i32, settings: mut Settings) {
     if not wanted_by(settings) or not offered(settings, protocol) or newer_for(protocol) == none { return }
     let pack = pack_for(protocol) else return
@@ -181,7 +187,8 @@ pub fn find(net: NetCtx, connection: Connection, protocol: i32, settings: mut Se
         for p in all {
             if p.name == name { settings.sounds = some(Served { url: url.copy(), sha1: p.sha1.copy() }) }
         }
-        return
+        discs.find(net, connection, protocol, mut settings)
+        if not discs.is_missing(net, protocol) { return }
     }
     var w = Writer.new()
     w.varint(protocol)

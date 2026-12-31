@@ -135,6 +135,13 @@ fn recalled<H: Host>(h: H) -> Now {
 
 fn place_of(at: usize) -> String { return "{NOW} {at}" }
 
+/// Every name under which something is remembered.
+pub fn all_names() -> List<String> {
+    var out: List<String> = [String(NOW)]
+    for at in 0usize..KEPT { out.push(place_of(at)) }
+    return out
+}
+
 /// The connection wants to know whose skin that is, at `time` in milliseconds.
 pub fn wanted<H: Host>(h: mut H, whose: String, connection: u64, time: i64) {
     if not is_somebody(whose) { return }
