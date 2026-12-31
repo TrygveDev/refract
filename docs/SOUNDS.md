@@ -13,7 +13,7 @@ See [how to run the check](dev/TESTING.md#every-sound) and [how Refract picks a 
 - **From the pack** counts recordings you hear from your second visit if you accept [the resource pack](../plugin/README.md#newer-sounds).
   The server gets the recordings from Mojang. The last column shows how much you download once.
   On 1.20.3 to 1.21.5, the largest music discs have their own pack. Your game downloads it while you play, and you hear them from your next visit.
-  On 1.20.2 and older, the first of them you hear is still an old disc. The next time you join you get a larger pack with all of them.
+  On 1.20.2 and older, the first of them you hear is still an old disc. The next time you join you get a larger pack with all of them. On 1.19 to 1.19.4 the music of cherry groves is in it too.
 - **Stand-in** means you hear the closest suitable sound at about the same volume. We measured the volume in Mojang's recordings.
 - **Nothing** means there is no suitable sound. Without the pack, you also hear a stand-in or silence for the sounds in **From the pack**.
 
@@ -30,9 +30,9 @@ See [how to run the check](dev/TESTING.md#every-sound) and [how Refract picks a 
 | 1.16 to 1.16.5 | 1058 | 985 | 6 | 0 | 12.4 MB, or 28.2 MB once you have met a disc |
 | 1.17 to 1.17.1 | 1257 | 786 | 6 | 0 | 11.5 MB, or 27.3 MB once you have met a disc |
 | 1.18 to 1.18.2 | 1268 | 778 | 3 | 0 | 10.8 MB, or 24.8 MB once you have met a disc |
-| 1.19 to 1.19.2 | 1367 | 681 | 1 | 0 | 9.4 MB, or 21.8 MB once you have met a disc |
-| 1.19.3 | 1487 | 561 | 1 | 0 | 9.2 MB, or 20.9 MB once you have met a disc |
-| 1.19.4 | 1499 | 550 | 0 | 0 | 9.1 MB, or 20.8 MB once you have met a disc |
+| 1.19 to 1.19.2 | 1367 | 682 | 0 | 0 | 9.4 MB, or 23.9 MB once you have met a disc |
+| 1.19.3 | 1487 | 562 | 0 | 0 | 9.2 MB, or 23.1 MB once you have met a disc |
+| 1.19.4 | 1498 | 551 | 0 | 0 | 9.1 MB, or 23.0 MB once you have met a disc |
 | 1.20 to 1.20.1 | 1500 | 549 | 0 | 0 | 9.1 MB, or 18.9 MB once you have met a disc |
 | 1.20.2 | 1515 | 534 | 0 | 0 | 9.0 MB, or 18.8 MB once you have met a disc |
 | 1.20.3 to 1.20.4 | 1590 | 459 | 0 | 0 | 6.8 MB, and 11.2 MB while you play |

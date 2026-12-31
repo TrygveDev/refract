@@ -35,6 +35,8 @@ const FILLED = 8e6
 const APART = 765
 /** What comes along whatever else does, for a game that holds one pack: the newer song most players know, 1.4 MB. The other newer discs would be up to 18 MB more, before anybody is in the world. */
 const ALWAYS = ['music_disc.lava_chicken']
+/** What else a game lacks goes with the discs that come later if all of it is no more than this: 3 MB. On 1.19 to 1.19.4 that is the music of the cherry groves, 2.1 MB, and with it they have every sound. Older ones lack 11 to 19 MB of such music and hums. */
+const ALONG = 3e6
 /** A longer recording is fetched in parts of so many bytes, as engine/textures/sounds.calx has it. */
 const PART = 262144
 
@@ -167,8 +169,12 @@ export async function soundPacks (clients = CLIENTS) {
     if (protocols[0] < APART) for (const sound of ALWAYS) for (const { file } of entriesOf(newest, sound)) there.add(file)
     const heard = file => there.has(file) || own.has(newest.files.get(file).hash)
     const sounds = lacked.filter(sound => entriesOf(newest, sound).some(e => heard(e.file)))
-    const later = lacked.filter(sound => sound.startsWith('music_disc.') && !sounds.includes(sound))
-    return { version, protocols, lacked, own, there, sounds, discs: { sounds: later, there: new Set(later.flatMap(sound => entriesOf(newest, sound).map(e => e.file))) } }
+    const left = Object.groupBy(lacked.filter(sound => !sounds.includes(sound)), sound => sound.startsWith('music_disc.') ? 'discs' : 'others')
+    const later = new Map((left.discs ?? []).map(sound => [sound, entriesOf(newest, sound).map(e => e.file)]))
+    const size = file => newest.files.get(file).size
+    const others = (left.others ?? []).map(sound => [sound, [entriesOf(newest, sound).map(e => e.file).reduce((a, b) => size(b) < size(a) ? b : a)]])
+    if (others.reduce((sum, [, [file]]) => sum + size(file), 0) <= ALONG) for (const [sound, files] of others) later.set(sound, files)
+    return { version, protocols, lacked, own, there, sounds, discs: { sounds: [...later.keys()], there: new Set([...later.values()].flat()) } }
   }))
   const long = [...new Set(packs.flatMap(p => [...p.there, ...p.discs.there]))].filter(file => newest.files.get(file).size > PART)
   const parts = new Map(await Promise.all(long.map(async file => [file, await partsOf(newest.files.get(file))])))
@@ -310,7 +316,7 @@ async function main (only) {
     if (only && version !== only) continue
     const mb = [...there].reduce((sum, file) => sum + newest.files.get(file).size, 0) / 1e6
     const right = soundsOf(NEWEST).filter(s => protocols.every(p => sameAs(s, p) !== null)).length
-    console.log(`${version.padEnd(8)} ${String(there.size).padStart(4)} recordings, ${mb.toFixed(1)} MB: ${Math.round(right / all * 100)} % of the sounds are right without them and ${Math.round((right + sounds.length) / all * 100)} % with them${discs.there.size ? `, and later ${discs.sounds.length} discs, ${([...discs.there].reduce((sum, file) => sum + newest.files.get(file).size, 0) / 1e6).toFixed(1)} MB` : ''}`)
+    console.log(`${version.padEnd(8)} ${String(there.size).padStart(4)} recordings, ${mb.toFixed(1)} MB: ${Math.round(right / all * 100)} % of the sounds are right without them and ${Math.round((right + sounds.length) / all * 100)} % with them${discs.there.size ? `, and later ${discs.sounds.length} more, ${([...discs.there].reduce((sum, file) => sum + newest.files.get(file).size, 0) / 1e6).toFixed(1)} MB` : ''}`)
     if (!only) continue
     for (const sound of lacked) {
       const files = [...new Set(entriesOf(newest, sound).map(e => e.file))]

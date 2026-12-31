@@ -1631,7 +1631,8 @@ the same on all six, on a server without a network at its first start too (run 5
 #### Up to 1.20.2: a larger pack from the next visit on
 
 Such a game holds one pack, and the next one takes its place. It loads each as soon as it is there, and shows a screen over the whole game while it fetches. So the discs have to be in the one pack, and if everybody had that, everybody would wait for 10 to 17 MB more on the way in, for five
-to ten discs that most players never hear. So only those get it who have met one of them:
+to ten discs that most players never hear. So only those get it who have met one of them.
+The music of cherry groves goes the same way on 1.19 to 1.19.4. It is all those games lack besides, and 2.1 MB (`ALONG` in `tools/textures/sounds.js`). What older games lack besides is 10 to 22 MB, so it stays out.
 
 | | What happens |
 |---|---|

@@ -80,7 +80,7 @@ See [how to run the check](dev/TESTING.md#every-sound) and [how Refract picks a 
 - **From the pack** counts recordings you hear from your second visit if you accept [the resource pack](../plugin/README.md#newer-sounds).
   The server gets the recordings from Mojang. The last column shows how much you download once.
   On 1.20.3 to 1.21.5, the largest music discs have their own pack. Your game downloads it while you play, and you hear them from your next visit.
-  On 1.20.2 and older, the first of them you hear is still an old disc. The next time you join you get a larger pack with all of them.
+  On 1.20.2 and older, the first of them you hear is still an old disc. The next time you join you get a larger pack with all of them. On 1.19 to 1.19.4 the music of cherry groves is in it too.
 - **Stand-in** means you hear the closest suitable sound at about the same volume. We measured the volume in Mojang's recordings.
 - **Nothing** means there is no suitable sound. Without the pack, you also hear a stand-in or silence for the sounds in **From the pack**.
 
