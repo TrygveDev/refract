@@ -215,7 +215,7 @@ pub struct Doings {
     sneaking: bool = false
     /// The next use on a block is one the client's own game made nothing of (`second_hand`).
     pub skipped: bool = false
-    // The block whose click the client's game took last, and the one beside it.
+    // The block of the last click that the server got the rest of, and the one beside it.
     lent: (Position, Position)? = none
 }
 
@@ -225,9 +225,11 @@ impl Doings {
         for i in 0usize..self.uses.len() {
             if self.uses[i].at != at or self.uses[i].sneaking { continue }
             self.uses[i].taken = true
-            self.lent = some((at, self.uses[i].beside))
         }
     }
+
+    /// The rest of a click that the client's game took goes to the server: `on` is its block, and the one beside it.
+    pub fn goes_on_from(mut self, on: (Position, Position)) { self.lent = some(on) }
 
     /// The block at `at` had wax on it until now.
     pub fn unwaxed(mut self, at: Position) {

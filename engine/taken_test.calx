@@ -7,6 +7,7 @@ import pipeline.{Atlas, Mode, Output, Translator}
 import settings.{Settings}
 import state.{Bound, State}
 import steps.all.{step_between}
+import steps.s777_778.packs.{PACK}
 import taken.{opens_with}
 import wire.{Position, Reader, Writer}
 
@@ -15,6 +16,8 @@ const SERVER: i32 = 779
 const FROM: i32 = 107
 /// The last protocol (1.19.3) where the pack lends a block that takes every click to one that takes none.
 const LENT_TO: i32 = 761
+/// The last (1.21.8) that has no shelves.
+const SHELVES_TO: i32 = 772
 
 /// Block states of 26.4.1: cherry wood and chiseled soulshale, which go as a note block or a dispenser with the pack, the one up to 1.19.2 and the other on 1.19.3. A sculk sensor goes as a daylight detector without the pack on 1.9 to 1.16.5.
 const WOOD: i32 = 226
@@ -22,6 +25,8 @@ const STRIPPED: i32 = 253
 const SOULSHALE: i32 = 33215
 const STONE: i32 = 1
 const TUNED: i32 = 681
+/// The first shelf there is, which faces north, and 16 on it faces south.
+const FIRST_SHELF: i32 = 4092
 /// A bookshelf that faces north, and a respawn anchor without a charge and with one.
 const SHELF: i32 = 3899
 const ANCHOR: i32 = 26007
@@ -57,6 +62,10 @@ struct Player {
     // What the client was told last.
     told: List<String> = []
     at: Position
+    // Where the player looks.
+    look: (f32, f32) = (0.0f32, 0.0f32)
+    // Whether the end of a tick is told of. From 1.21.2 on the game says so by itself.
+    ends: bool = true
 }
 
 impl Player {
@@ -91,6 +100,7 @@ impl Player {
         if pack {
             var loaded = Writer.new()
             if client < 210 { loaded.string("", 32767) }
+            if client >= 765 { loaded.uuid(PACK) }
             loaded.varint(0)
             _ = p.send("resource_pack_receive", loaded)
         }
@@ -116,10 +126,10 @@ impl Player {
                 "use_item" => {
                     let hand = try r.varint()
                     self.number = try r.varint()
-                    _ = (try r.f32(), try r.f32())
+                    assert((try r.f32(), try r.f32()) == self.look, "{self.client}")
                     all.push("air {hand}")
                 },
-                "tick_end" => all.push("end"),
+                "tick_end" => { if self.ends { all.push("end") } },
                 _ => {},
             }
             // Nothing is left over in one.
@@ -165,6 +175,16 @@ impl Player {
         return self.send("arm_animation", arm)
     }
 
+    // The player turns.
+    fn looks(mut self, yaw: f32, pitch: f32) {
+        self.look = (yaw, pitch)
+        var w = Writer.new()
+        w.f32(yaw)
+        w.f32(pitch)
+        w.u8(1)
+        _ = self.send("look", w)
+    }
+
     // The player clicks the side `side` of the block with hand `hand`.
     fn on(mut self, hand: i32 = 0, side: i32 = 1) -> String {
         self.clicks += 1
@@ -180,6 +200,7 @@ impl Player {
             w.varint(side)
             for _ in 0..3 { w.f32(0.5) }
             w.bool(false)
+            if self.client >= 768 { w.bool(false) }
             if self.client >= 759 { w.varint(self.clicks) }
         }
         return self.send("block_place", w)
@@ -189,6 +210,7 @@ impl Player {
         var w = Writer.new()
         w.varint(hand)
         if self.client >= 759 { w.varint(self.clicks) }
+        if self.client >= 767 { for one in [self.look.0, self.look.1] { w.f32(one) } }
         return self.send("use_item", w)
     }
 
@@ -220,7 +242,7 @@ impl Player {
 
     // A click that the game takes, on a block that is `state` and stays so. What the server gets behind it.
     fn click(mut self, state: i32, side: i32 = 1) -> String {
-        assert(self.on(side: side) == "on 0" and self.swings() == "end", "{self.client}")
+        assert(self.on(side: side) == "on 0" and self.swings() == (if self.ends { "end" } else { "" }), "{self.client}")
         assert(self.block(state) == "" and self.block(AIR, 1) == "", "{self.client}")
         return self.through()
     }
@@ -366,5 +388,58 @@ fn a_packet_says_whose_it_is_without_a_copy() {
             if other != number { assert(not opens_with(body, other), "{number} isn't {other}") }
         }
         assert(not opens_with(bare[..bare.len() - 1], number), "{number}, cut short")
+    }
+}
+
+// The front of a shelf that faces north is side 2, and at its others the server's leaves a click alone.
+@test
+fn a_click_at_the_side_of_a_shelf_goes_on() ! Error {
+    var tried = 0
+    for client in protocols() {
+        if client < FROM or client > SHELVES_TO { continue }
+        for pack in [true, false] {
+            tried += 1
+            var p = try Player.new(client, pack: pack)
+            p.looks(-30.0f32, 55.0f32)
+            p.ends = false
+            p.holds(PEARL, TORCH)
+            for side in [1, 3, 4, 5] { assert(p.click(FIRST_SHELF, side: side) == "air 0" and p.through() == "", "{client}, {pack}: a pearl at side {side}") }
+            assert(p.click(FIRST_SHELF, side: 2) == "" and p.click(FIRST_SHELF + 16, side: 3) == "", "{client}, {pack}: the front")
+            // By where the player looks when the server gets it.
+            p.holds(BREAD, SHIELD)
+            assert(p.click(FIRST_SHELF) == "air 0", "{client}, {pack}: bread")
+            p.looks(170.0f32, -5.5f32)
+            assert(p.through() == "on 1, air 1", "{client}, {pack}: a shield for somebody who is full")
+            p.holds(-1, TORCH)
+            assert(p.click(FIRST_SHELF) == "on 1", "{client}, {pack}: a torch")
+            // The iron trapdoor was there in time, so the game goes on by itself. It is never used twice.
+            p.holds(PEARL, TORCH)
+            assert(p.on() == "on 0" and p.in_air(0) == "air 0" and p.swings() == "", "{client}, {pack}")
+            assert(p.block(FIRST_SHELF) == "" and p.block(AIR, 1) == "" and p.through() == "" and p.through() == "", "{client}, {pack}: its own pearl")
+            assert(p.on() == "on 0" and p.block(FIRST_SHELF) == "" and p.block(AIR, 1) == "" and p.in_air(0) == "air 0" and p.through() == "" and p.swings() == "", "{client}, {pack}: its own, behind the answer")
+            p.holds(-1, TORCH)
+            assert(p.on() == "on 0" and p.on(1) == "on 1" and p.swings() == "" and p.block(FIRST_SHELF) == "" and p.block(AIR, 1) == "" and p.through() == "", "{client}, {pack}: its own torch")
+        }
+    }
+    assert(tried > 60)
+}
+
+@test
+fn a_block_put_on_a_shelf_is_heard_where_its_game_took_the_click() ! Error {
+    for client in protocols() {
+        if client < FROM or client > SHELVES_TO { continue }
+        for pack in [true, false] {
+            var p = try Player.new(client, pack: pack)
+            let heard = |told: List<String>| told.contains(String("sound_effect")) or told.contains(String("named_sound_effect"))
+            p.ends = false
+            p.holds(TORCH, -1)
+            assert(p.on() == "on 0" and p.swings() == "" and p.block(FIRST_SHELF) == "" and p.block(TORCH_STATE, 1) == "" and p.block(TORCH_STATE, 1) == "", "{client}")
+            // With the pack nobody can tell from 1.14 on whether the game has put it there and played that.
+            assert(heard(p.told) == (client < 477 or not pack), "{client}, {pack}: a torch")
+            assert(p.through() == "", "{client}")
+            p.holds(PICKAXE, TORCH)
+            assert(p.click(FIRST_SHELF) == "air 0, on 1", "{client}")
+            assert(p.block(FIRST_SHELF) == "" and p.block(TORCH_STATE, 1) == "" and p.block(TORCH_STATE, 1) == "" and heard(p.told), "{client}, {pack}: a torch in the other hand")
+        }
     }
 }
