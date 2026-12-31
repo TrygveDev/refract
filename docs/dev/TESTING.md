@@ -214,7 +214,7 @@ Register new generators in `lib/made.js`. A test flags files marked "GENERATED b
 
 ### On GitHub
 
-Building packs uses all processors and up to 7 GB of memory. The measured reports can take minutes.
+Building packs uses all processors and 7 to 10 GB of memory. The measured reports can take minutes.
 Use `--github` to run these jobs on GitHub while you work. Multiple branches can build at once.
 
 ```sh
@@ -1757,7 +1757,7 @@ themselves are found on Linux is 7% of it at most, so there is little to win in 
 
 **What no step changes shouldn't be taken apart.** A chest with 27 books of 50 Chinese pages took 12.7 ms on 1.8.9, the longest of all (*timed*, run 51612770307), and nearly all of it went to
 reading each page into a text and writing it again, five times on its way down. Now a step first asks whether the text or the tag has any of the keys it does something about (`nbt.tag.skip_without`,
-`types.text.copy_down`), and copies it whole if not: 2.82 million turns became 0.51. Where something does change, it can change where it stands: `steps/s340_393/tags.calx` goes through a tool's tag once, writes its name and its enchantments anew and copies all between them.
+`types.text.copy_down`), and copies it whole if not: 2.82 million turns became 0.51. Where something does change, it can change where it stands: `steps/s340_393/tags.calx` goes through a tool's tag once, writes its name and its enchantments anew and copies all between them. And of a page in colors `copy_down` takes apart only the part with the color: nine books of 20 such pages went from 5.0 to 3.4 ms on 1.8.9 and from 5.4 to 3.5 on 1.16.5 (*timed*, run 52973823165).
 
 **A slice of a constant is a copy**, unlike one of a list. `find_byte(KEYS[..], …)` copied the 390 KB of translation keys each time, 1,500 times for a chest of enchanted gear, and cost
 20 ms with hardly a turn counted. Take a small piece (`words.lookup.line_of`), and look at milliseconds too (`--ms`) after a change that is meant to save turns.
