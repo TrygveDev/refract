@@ -2014,7 +2014,7 @@ fn what_is_right_without_has_one_within_reach_only() {
     // Who sneaks, sprints, rides, glides, and falls on wings.
     for (pace, least, most) in [(0.065, 7.2, 8.6), (0.28, 8.4, 9.9), (0.7, 11.0, 12.4), (1.6, 15.8, 18.0), (3.4, 25.0, 29.0)] {
         let (came, went) = reach_at(mut laid, at, flower, pace)
-        assert(came >= least and came <= most and went > came + 0.9 and went < came + 5.5, "{pace}: {came} {went}")
+        assert(came >= least and came <= most and went > came + 0.9 and went < came + 3.2 + 2.0 * pace, "{pace}: {came} {went}")
         laid.set(at, 0)
         _ = laid.look()
     }

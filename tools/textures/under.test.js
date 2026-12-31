@@ -5,7 +5,7 @@ import { deflateSync } from 'node:zlib'
 import { dressBlocks, stateFile } from './blocks.js'
 import { blocks, stateOf, states, statesOf } from './data.js'
 import { Files } from './files.js'
-import { beneath, emptied, lain, owners, setAside, under, undrawn } from './under.js'
+import { beneath, emptied, lain, owners, reached, setAside, under, undrawn } from './under.js'
 import { oldStrangers, strangers } from './verify.js'
 
 const SLAB = [[0, 0, 0, 16, 8, 16]]
@@ -168,6 +168,22 @@ test('a crystal of ice lies over a cluster of amethyst that lies the same way, a
   const drawn = emptied([{ unders: new Map(lent(777).map(({ carrier: c, bits }) => [{}, { as: c.as, carrier: c, bits }])) }], jar).map(({ looks: [{ look }] }) => look)
   assert.deepEqual(drawn.map(l => [l.parts, l.turn, l.cracks.map(c => JSON.parse(c))]), [{}, {}, { x: 90 }].map(turn => [[], turn, [{ ...planes[0], faces: ['north', 'south'] }]]))
   assert.equal(drawn[0].cracks, drawn[2].cracks)
+})
+
+test('up close a newer flower lies on the blue orchid and so does the orchid, and farther off each is what it was', () => {
+  const orchid = { ...carrier(1, 'FlowerBlock'), block: 'blue_orchid' }
+  const lent = protocol => setAside([], [undefined, orchid], id => id + 100, protocol).empty
+  assert.deepEqual([393, 401, 404, 477].map(p => lent(p).map(({ carrier: c, near }) => [c.id, c.as, near])), [[], [[1, 101, true]], [[1, 101, true]], []])
+  const block = (name, ...states) => ({ block: { name, looks: states.map(state => ({ states: [state], props: {}, is: { moved: true, outline: [[1, 0, 1, 11, 10, 11]] } })) } })
+  const shown = [block('cornflower', 7), block('blue_orchid', 101), block('poppy', 9)]
+  const coats = reached({ shown, empty: lent(404) })
+  assert.deepEqual(coats.map(({ block, near, bare, unders }) => [block.name, near, bare, [...unders.values()].map(u => [u.as, u.own])]), [['cornflower', true, [], [[101, false]]], ['blue_orchid', true, [], [[101, true]]]])
+  // Nothing else goes on it, and one that has a look nothing is lent for stays what it is everywhere.
+  const find = beneath({ client: {}, chosen: { states: [undefined, orchid], empty: lent(404), spare: [], free: [] }, protocol: 404, down: [1] })
+  assert.equal(find({ name: 'cornflower', facts: { class: 'New' } }, { is: {}, states: [0], wet: false, props: {} }, {})?.as, undefined)
+  const wet = block('cornflower', 7, 8)
+  wet.block.looks[1].wet = true
+  assert.deepEqual(reached({ shown: [wet], empty: lent(404) }), [])
 })
 
 test('on 1.13 all spikes share the post of one wall, and a grindstone lies over an anvil that lies the same way', () => {

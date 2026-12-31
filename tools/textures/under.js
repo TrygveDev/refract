@@ -424,7 +424,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   }
   return (block, look, coat, open = false, twin = null) => {
     const real = look.is
-    const meant = empty.find(one => one.of?.test(block.name) && (one.skull ? onSkull(one, block, look) : one.each ? agree(one.carrier.props, look.props) : one.ways || one.wets || !!one.carrier.wet === !!look.wet) && (!one.axis || look.props.axis === one.axis) && (!one.face || look.props.face === one.face) && (!one.ways || one.ways.includes(look.props.facing)))
+    const meant = empty.find(one => !one.near && one.of?.test(block.name) && (one.skull ? onSkull(one, block, look) : one.each ? agree(one.carrier.props, look.props) : one.ways || one.wets || !!one.carrier.wet === !!look.wet) && (!one.axis || look.props.axis === one.axis) && (!one.face || look.props.face === one.face) && (!one.ways || one.ways.includes(look.props.facing)))
     if (meant) return { as: meant.carrier.as, carrier: meant.carrier, bits: meant.bits, own: !meant.its || meant.its.test(block.name), meant: true, ...meant.skull && { skull: true } }
     const skull = SKULLS.some(one => onSkull(one, block, look)) && skullOf(states, '0')
     if (skull) return { as: reach.get(skull.id), skull: true }
