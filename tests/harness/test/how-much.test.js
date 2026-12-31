@@ -279,17 +279,17 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   left([761], 27, 17, always)
   left([759, 760], 41, 30, [...always, 'shelf_mushroom'])
   const crops = ['carrots', 'potatoes', 'nether_wart', 'mud']
-  left([757, 758], 41, 34, [...always, 'shelf_mushroom', ...crops, 'pale_moss_block'])
+  left([757, 758], 41, 34, [...always, 'shelf_mushroom', ...crops])
   // Up to 1.17.1 no cactus is lent, so a heavy core lies over a skull, which has its very form.
   const older = always.filter(name => name !== 'heavy_core')
-  left([755, 756], 41, 35, [...older, 'shelf_mushroom', ...crops, 'pale_moss_block'])
+  left([755, 756], 41, 35, [...older, 'shelf_mushroom', ...crops])
   // No older game has a block of the form of a shelf mushroom to spare, nor dripstone.
-  const nether = [...older.filter(name => name !== 'sulfur_spike'), ...crops, 'pale_moss_block', 'moss_carpet']
+  const nether = [...older.filter(name => name !== 'sulfur_spike'), ...crops, 'moss_carpet']
   left([751, 753, 754], 83, 45, nether)
   left([735, 736], 83, 54, [...nether, 'chorus_plant'])
   const vines = [...nether, 'chorus_plant', 'pale_oak_sapling', 'vine']
   left([573, 575, 578], 83, 103, vines)
-  left([477, 480, 485, 490, 498], 83, 104, vines.filter(name => name !== 'pale_moss_block'))
+  left([477, 480, 485, 490, 498], 83, 104, vines)
   for (const [id, { blocks: some, gone }] of except) {
     if (id < SINCE) assert.equal(some.size, 0, `protocol ${id}`)
     // No block of that game has the form of any of them, which another program says too, or it is said which.

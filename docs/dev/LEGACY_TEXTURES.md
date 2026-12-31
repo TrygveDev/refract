@@ -223,8 +223,8 @@ little and is there as far as one sees. On 1.9 to 1.19.3 those blocks stay on th
 **A crop that lends an age** is aimed at like a younger one from then on. From 1.19 on that counts too (`KEEPS` in `match.js`), so carrots, potatoes and nether wart keep their ages from 1.19.4 on, and what lay on them lies on a tripwire, kelp or a sapling.
 1.19 to 1.19.3 have too few of those, so two ages of carrots are lent there. Older games have so little to lend that something else would only take them.
 
-**What takes a moment to dig** goes on what breaks at a touch only if there is nothing else, from 1.19 on. Such a block is gone at the first click, and stays gone if the server is through with it within half a second. So a block of pale moss is a target
-there and no longer TNT, which a block of resin has now, as that breaks at a touch itself.
+**What takes a moment to dig** goes on what breaks at a touch only if there is nothing else, from 1.19 on. Such a block is gone at the first click, and stays gone if the server is through with it within half a second. So a block of pale moss is leaves
+there and no longer TNT. A block of resin, which breaks at a touch itself, is a mushroom block there, as TNT is gone at a flint and steel (`strays`, below).
 
 The order is a rule too (`wanted.js`): first what the ground is made of, then what stands on it or lies in it, both by the newest game's own files for making worlds,
 then what is crafted, then the rest. Within each, the more of those files name a block for each state it takes, the earlier it comes: a crystal that needs twelve states waits for twelve plants
