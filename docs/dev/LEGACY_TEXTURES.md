@@ -1670,7 +1670,9 @@ The first visit takes as long as before, within a second, and so does the way in
 of 1.2 and 1.6 GB, and on the newer ones less or more by turns. The server holds 21 MB with both. The slowest call was 5.6 ms at 20 Mbit/s and 8.0 ms at 100, and with `main` 16.7 and 5.4 (runs 52973581556, 52980316523 and 52980312451). No more than about 6 MB a second came through at 100 Mbit/s, with
 `main` too, so a faster line saves nothing more.
 
-**Seen** in Mojang's own games (`larger-pack.json`): the old disc at the first visit and the real ones from the next on, on 1.8.9, 1.12.2, 1.14.4 and 1.20.1. A download that breaks off twice (`larger-pack-lost.json`) leaves the player with the usual pack and a clear screen on 1.8.9, 1.12.2, 1.14.4, 1.16.5, 1.17.1,
+**With a slow line** nobody is thrown out: at 10 Mbit/s the larger pack takes 27.5 s on 1.8.9 and 35.5 s on 1.12.2, and both stay on the server (run 52983816832). The [30 seconds](#2-other-packs-refusals-and-failures) such a game may say nothing for are those in which it loads the pack, three or four here, and not the download.
+
+**Seen** in Mojang's own games (`larger-pack.json`): the old disc at the first visit and the real ones from the next on, on 1.8.9, 1.12.2, 1.14.4, 1.16.5, 1.19.3 and 1.20.1. A download that breaks off twice (`larger-pack-lost.json`) leaves the player with the usual pack and a clear screen on 1.8.9, 1.12.2, 1.14.4, 1.16.5, 1.17.1,
 1.19.3, 1.20.1 and 1.20.2, and so does a no (`larger-pack-refused.json`) on 1.8.9, 1.12.2 and 1.20.1. Neither is asked again.
 
 ### One disc for every version
