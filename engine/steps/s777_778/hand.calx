@@ -19,7 +19,7 @@
 ///
 /// **A brush** is a shield at hand too, up to 1.19.3. It works on a block alone, and a shield goes up wherever the player clicks. Nobody can know where they aim before they click, but such a click says no block
 /// (`UseItem` without `UseItemOn`). So the client hears at once that it uses nothing, and the brush goes down. If it clicks again while the button is down, which it does every four ticks, the brush is its usual
-/// stand-in until those clicks are over, or one is at a block (`begin`, `aim`, `passes`).
+/// stand-in until those clicks are over, or one is at a block (`begin`, `aim`, `passes`). The click at a block ends there, where a shield goes on to the use in the air: the server never hears of that one (`ended`).
 ///
 /// Somebody else's horn is never a shield, as they would seem to have one up.
 ///
@@ -244,6 +244,14 @@ impl Hand {
     /// The server says that a goat horn has to rest, or no longer.
     pub fn cool(mut self, on: bool) { self.cools = on }
 
+    /// Whether the player uses in the air, at tick `now`, what 26.4.1's game has begun to use at a block and nothing more (`BrushItem.useOn`). The server takes such a use back and sends the whole inventory. 1.14 to
+    /// 1.15.2 then have the brush at rest, as they show only the very stack up that the use began with.
+    pub fn ended(self, other: bool, now: i64) -> bool {
+        let (hand, then) = self.aimed else return false
+        let item = item_of(self.stacks[if other { OTHER } else { self.selected }]) else return false
+        return hand == other and now - then <= SAME_CLICK and turns(item) == Turns.Aimed
+    }
+
     /// The player uses what is in a hand, at tick `now`. Gives whether it is a brush that their game holds up though they aim at nothing.
     pub fn begin(mut self, other: bool, now: i64) -> bool {
         let at = if other { OTHER } else { self.selected }
@@ -252,7 +260,7 @@ impl Hand {
         let held = self.look(0, BAR + i32.wrap(at), how) == GUARD
         if how == Turns.Rested and held { self.up = true }
         if how != Turns.Aimed { return false }
-        if let (hand, then) = self.aimed { if hand == other and now - then <= SAME_CLICK { return false } }
+        if self.ended(other, now) { return false }
         _ = self.passes(now)
         if self.missed != none { self.again = true }
         self.missed = some(now)
@@ -626,6 +634,7 @@ fn a_brush_is_held_up_at_a_block_and_not_in_the_air() {
     // At a block, by either hand, and at another a second later.
     for (other, now) in [(false, 100i64), (true, 100), (false, 120)] {
         h.aim(other, now)
+        assert(h.ended(other, now) and h.ended(other, now + 1) and not h.ended(not other, now) and not h.ended(other, now + 3))
         assert(not h.begin(other, now) and not h.begin(other, now + 1) and h.settle().is_empty() and up(h))
     }
     // One click at nothing only lowers it. Behind one more, as while the button is down, it is another item until the clicks are over, and nothing else is sent.
@@ -642,11 +651,10 @@ fn a_brush_is_held_up_at_a_block_and_not_in_the_air() {
     // The one in the first hand waits for a shield in the other.
     h.keep(0, 45, [1, 0xBF, 0x0B, 0, 0])
     assert(h.settle().len() == 2 and h.look(0, 36, Turns.Aimed) == 0)
-    // Nothing of that for one who has a brush, or no look for it.
+    // Whether the client has a look for that, or a brush of its own, isn't known here (`Items.points`).
     for client in [340, 762] {
         h.serve(client)
         h.keep(0, 36, a_brush())
-        assert((client < 404) == (h.look(0, 36, Turns.Aimed) == 0))
-        assert(h.begin(false, 10) == (client > 404))
+        assert(h.look(0, 36, Turns.Aimed) == GUARD and h.begin(false, 10) and not h.ended(false, 10))
     }
 }

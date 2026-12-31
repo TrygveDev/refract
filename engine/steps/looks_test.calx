@@ -6316,6 +6316,9 @@ fn a_brush_is_a_shield_at_hand_but_for_clicks_at_nothing() ! Error {
                 if client >= 759 { click.varint(1) }
                 let heard = rig.does("use_item", click)
                 assert(rig.out.problems.is_empty(), "{client}, {tick}: {rig.out.problems}")
+                // The click ends at the block.
+                let server = rig.out.to_server.filter(|p| p.id == id_of(778, Bound.Serverbound, "use_item")).len()
+                assert((server == 0) == at_a_block, "{client}, {answer}, {tick}: {server}")
                 assert(rig.out.to_client.any(|p| p.id == id_of(client, Bound.Clientbound, "entity_metadata")) == (lowers and lacks), "{client}, {answer}, {tick}: {heard}")
                 let want: List<(i32, i32)> = if lacks and now > 0 { [(HELD, now)] } else { [] }
                 for one in try sent_at_hand(rig) { got.push(one) }
@@ -6339,11 +6342,13 @@ fn a_brush_is_a_shield_at_hand_but_for_clicks_at_nothing() ! Error {
 // A click with the first hand at the top of a block, as `client` sends it.
 fn at_block(client: i32) -> Writer {
     var w = Writer.new()
-    w.varint(0)
+    // The hand comes first from 1.14 on, and behind the side before.
+    if client >= 477 { w.varint(0) }
     w.position(Position { x: 1, y: 64, z: 1 }, client)
     w.varint(1)
+    if client < 477 { w.varint(0) }
     for _ in 0..3 { w.f32(0.5) }
-    w.bool(false)
+    if client >= 477 { w.bool(false) }
     if client >= 759 { w.varint(1) }
     return w
 }

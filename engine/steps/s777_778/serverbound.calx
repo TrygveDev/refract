@@ -154,8 +154,9 @@ pub struct UseItem {}
 
 impl Handler<Store> for UseItem {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.pass()
         let hand = try ctx.r.varint()
+        if ctx.store.hand.wanted and ctx.store.hand.ended(hand == 1, ctx.now()) { return }
+        ctx.pass()
         if ctx.store.hand.wanted {
             if ctx.store.hand.begin(hand == 1, ctx.now()) and ctx.store.down.points(BRUSH, GUARD) { lower(mut ctx) }
             try settle(mut ctx)
