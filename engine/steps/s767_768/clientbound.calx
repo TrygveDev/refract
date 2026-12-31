@@ -113,7 +113,10 @@ impl Handler<Store> for Login {
         ctx.store.put.clear()
         ctx.store.sizes.clear()
         ctx.store.lines.clear()
-        try ctx.r.copy_to(mut ctx.w, 5usize)
+        let me = try ctx.r.i32()
+        ctx.store.seats.joins(me)
+        ctx.w.i32(me)
+        try ctx.r.copy_to(mut ctx.w, 1usize)
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(n))
         for _ in 0usize..n {
@@ -137,6 +140,7 @@ impl Handler<Store> for Respawn {
         ctx.store.entities.clear()
         ctx.store.put.clear()
         ctx.store.sizes.clear()
+        ctx.store.seats.leave()
         ctx.store.lectern.forget()
         try spawn_info(mut ctx.r, mut ctx.w)
         let kept = try ctx.r.u8()
@@ -209,7 +213,14 @@ impl Handler<Store> for PlayerRotation {
 // Sets the position and rotation of entity `id` (relative where `flags` says) and returns it.
 fn moved(s: mut Store, id: i32, x: f64, y: f64, z: f64, yaw: f32, pitch: f32, flags: u32) -> Mob {
     let was = s.entities.get(id) ?? Mob { kind: -1, x: 0.0, y: 0.0, z: 0.0, yaw: 0.0, pitch: 0.0 }
-    let m = Mob {
+    let m = from(was, x, y, z, yaw, pitch, flags)
+    s.entities.insert(id, m)
+    return m
+}
+
+// That place and rotation for an entity, relative to `was` where `flags` says.
+fn from(was: Mob, x: f64, y: f64, z: f64, yaw: f32, pitch: f32, flags: u32) -> Mob {
+    return Mob {
         kind: was.kind,
         x: if (flags & REL_X) != 0 { was.x + x } else { x },
         y: if (flags & REL_Y) != 0 { was.y + y } else { y },
@@ -217,8 +228,6 @@ fn moved(s: mut Store, id: i32, x: f64, y: f64, z: f64, yaw: f32, pitch: f32, fl
         yaw: if (flags & REL_YAW) != 0 { was.yaw + yaw } else { yaw },
         pitch: if (flags & REL_PITCH) != 0 { was.pitch + pitch } else { pitch },
     }
-    s.entities.insert(id, m)
-    return m
 }
 
 /// `entity_teleport` (vanilla `teleport_entity`): 1.21.2 added the velocity, made the rotation
@@ -254,6 +263,28 @@ impl Handler<Store> for EntityTeleport {
             if m.x != b.x or m.y != b.y or m.z != b.z { ctx.store.put.insert(id, (m.x, m.y, m.z)) }
         }
         ctx.to_client("entity_teleport", teleport(id, m, ground))
+        if ctx.store.seats.mine() != some(id) { return }
+        // The player is on it (`mounts`).
+        var there = m
+        if let (wx, wy, wz, turned, tipped) = ctx.store.seats.wheel(id) { there = from(Mob { kind: -1, x: wx, y: wy, z: wz, yaw: turned, pitch: tipped }, x, y, z, yaw, pitch, flags) }
+        var w = Writer.new()
+        for along in [there.x, there.y, there.z] { w.f64(along) }
+        w.f32(there.yaw)
+        w.f32(there.pitch)
+        ctx.to_client("vehicle_move", w)
+    }
+}
+
+/// `set_passengers`: only watched.
+pub struct Passengers {}
+
+impl Handler<Store> for Passengers {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let mount = try ctx.r.varint()
+        var riders = List<i32>()
+        for _ in 0usize..(try ctx.r.count(MAX_LIST)) { riders.push(try ctx.r.varint()) }
+        ctx.store.seats.seat(mount, riders)
+        ctx.pass()
     }
 }
 
@@ -453,6 +484,7 @@ impl Handler<Store> for RemoveEntities {
             _ = ctx.store.entities.remove(id)
             _ = ctx.store.put.remove(id)
             _ = ctx.store.sizes.remove(id)
+            ctx.store.seats.goes(id)
         }
         ctx.pass()
     }
