@@ -114,8 +114,9 @@ function lentAlone (states, newest, protocol) {
 }
 
 /**
- * Blocks players meet that lend every one of their states to a newer block with the very same body, in the games `from` to `until`: `block` is drawn as nothing and lies under `of`, the way it lies. Near the player a real one has a coat of its
- * own over that. Farther off, and where there is no room for more coats, it goes as `like`, the same way, which has to look much like it from there. `like` is another block of the client's own, and stays what it is.
+ * Blocks players meet that lend every one of their states to a newer block with the very same body, in the games `from` to `until`: `block` is drawn as nothing and lies under `of`, the way it lies. A real one has a coat of its own over that.
+ * Where there is no room for more coats, and farther off than they go, it is `like`, the same way, which has to look much like it from there. `like` is another block of the client's own, and stays what it is. With `close` it takes its turn after
+ * all others from 16 blocks on, and has none beyond 32 (`CLOSE` in laid.calx): for what there are hundreds of.
  *
  * One line here is all a block takes. It is only for what is better off so: a real one that the player puts down can't be seen until the server has answered, and one they break is there that much longer.
  */
@@ -125,11 +126,11 @@ const MET = [
 ]
 const agree = (props, others) => Object.entries(props).every(([key, v]) => others[key] === undefined || others[key] === v)
 export function lentMet (states, newest, protocol) {
-  return MET.filter(({ from, until }) => protocol >= from && protocol <= until).flatMap(({ of, block, like, bits }) => {
+  return MET.filter(({ from, until }) => protocol >= from && protocol <= until).flatMap(({ of, block, like, bits, close }) => {
     const twins = states.filter(s => s?.block === like)
     return states.filter(s => s?.block === block).flatMap(own => {
       const twin = twins.find(s => agree(s.props, own.props))
-      return twin ? [{ carrier: { ...own, to: twin.id, as: newest(own.id), by: 'met' }, bits, of, each: true, close: true }] : []
+      return twin ? [{ carrier: { ...own, to: twin.id, as: newest(own.id), by: 'met' }, bits, of, each: true, ...close && { close } }] : []
     })
   })
 }

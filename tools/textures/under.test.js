@@ -147,12 +147,12 @@ test('a wall and a pane that stand alone are lent while a game has nothing else 
   assert.deepEqual([real('red_nether_brick_wall', 103), real('red_nether_brick_wall', 101), real('nether_brick_wall', 103), real('red_sandstone_wall', 107, 108)], [103, undefined, undefined, 108])
 })
 
-test('a crystal of ice lies over a cluster of amethyst that lies the same way, and a real cluster near the player over itself', () => {
+test('a crystal of ice lies over a cluster of amethyst that lies the same way, and a real cluster over itself', () => {
   const grows = (id, block, facing, waterlogged = 'false') => ({ ...carrier(id, 'AmethystClusterBlock', { facing, waterlogged }), block, wet: waterlogged === 'true' })
   const all = [undefined, grows(1, 'amethyst_cluster', 'up'), grows(2, 'amethyst_cluster', 'up', 'true'), grows(3, 'amethyst_cluster', 'north'), grows(4, 'large_amethyst_bud', 'north'),
     grows(5, 'large_amethyst_bud', 'up', 'true'), grows(6, 'large_amethyst_bud', 'up'), grows(7, 'medium_amethyst_bud', 'up')]
   const lent = protocol => setAside([], all, id => id + 100, protocol).empty
-  assert.deepEqual([754, 755, 777, 778].map(p => lent(p).map(({ carrier: c, close }) => [c.id, c.to, c.as, close])), [[], [[1, 6, 101, true], [2, 5, 102, true], [3, 4, 103, true]], [[1, 6, 101, true], [2, 5, 102, true], [3, 4, 103, true]], []])
+  assert.deepEqual([754, 755, 777, 778].map(p => lent(p).map(({ carrier: c }) => [c.id, c.to, c.as])), [[], [[1, 6, 101], [2, 5, 102], [3, 4, 103]], [[1, 6, 101], [2, 5, 102], [3, 4, 103]], []])
   const find = beneath({ client: {}, chosen: { states: all, empty: lent(777), spare: [], free: [] }, protocol: 777, down: [1] })
   const lies = (facing, waterlogged) => find({ name: 'ice_crystal', facts: { class: 'New' } }, { is: {}, states: [0], wet: waterlogged === 'true', props: { facing, waterlogged } }, {}).as
   assert.deepEqual([lies('up', 'false'), lies('up', 'true'), lies('north', 'false')], [101, 102, 103])
