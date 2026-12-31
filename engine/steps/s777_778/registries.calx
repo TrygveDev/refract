@@ -129,7 +129,7 @@ impl Handler<Store> for RegistryData {
         for (name, song) in recorded {
             out.string(name, MAX_STRING)
             out.present(true)
-            write(mut out, Form.Nameless, some(if client >= NEW_FORM_FROM { newest(song, mut ctx.words) } else { song.copy() }))
+            write(mut out, Form.Nameless, some(if client >= NEW_FORM_FROM { newest(song.copy(), mut ctx.words) } else { song.copy() }))
         }
         if listed { ctx.store.shelves.listed.learn(registry, keys) }
         ctx.to_client("registry_data", out)

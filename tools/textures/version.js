@@ -19,6 +19,7 @@ import { SHADERS } from './shaders.js'
 import { dressArmor } from './armor.js'
 import { HANGS, dressSigns, fewer, real, thinned, under } from './signs.js'
 import { partsOf } from './states.js'
+import { dressTexts } from './texts.js'
 import { SHOWS, beneath, emptied, lain, overSkulls, owners, undrawn, under as lying } from './under.js'
 
 // The first protocol (1.17) whose client learns from the server which tools dig a block.
@@ -164,6 +165,7 @@ export async function make (entry, world, minecraftData) {
     chosen.pairs = [...chosen.pairs, ...hangs.pairs].sort((a, b) => a[0] - b[0])
     dressSigns(files)
   }
+  dressTexts(files)
   // What newer games have a display for, 1.8 has as pictures on the heads of armor stands, and only whole blocks.
   const plates = protocol < COATS && chosen ? dressPlates(files, chosen.left.filter(one => one.why !== 'same')) : null
   let laid = plates ?? (coats.length && !wearing ? dressCoats(files, coats) : null)
