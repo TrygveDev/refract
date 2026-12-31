@@ -45,7 +45,7 @@ From 1.9 that also includes leaves and flowers.
 | 1.21.11 | 42 of 145 |
 | 26.3 | 17 of 25 |
 
-**Up close**, 1.8 can show 101 more blocks, including planks, concrete, bricks and logs, using [pictures on armor stands](#whole-blocks-on-18).
+**Up close**, 1.8 can show 141 more blocks, including planks, concrete, bricks and logs, using [pictures on armor stands](#whole-blocks-on-18).
 
 From 1.9, Refract can [draw more blocks over their stand-ins](#displays-over-a-stand-in). These include stairs, slabs, walls, fences and, through 1.19.3, whole blocks.
 That brings the totals up close to 874 of 933 on 1.9.4, 805 of 863 on 1.12.2 and 673 of 713 on 1.13.2.
@@ -575,12 +575,16 @@ from 1.11 to 1.12.2 the **shulker box without a color**, whose tooltip says what
 ### Whole blocks on 1.8
 
 1.8 has no display, and can't pick a model by an item's number or wear. But it draws whatever block an armor stand wears on its head as that block's item model, and a pack can say what that is. So the
-pack takes 100 items of 1.8's own blocks and gives each two or three pictures to carry *for the head only*. Over each side of a stand-in that a player can come to see stands an armor stand nobody sees or
+pack takes 141 items of 1.8's own blocks and gives each one picture to carry *for the head only*. Over each side of a stand-in that a player can come to see stands an armor stand nobody sees or
 can touch, whose head holds up one such picture as a thin plate (`tools/textures/plates.js` makes them, `engine/steps/s777_778/plates.calx` says where a stand is). That shows whole blocks with a
 picture for each side: planks, concrete, deepslate and its bricks, blackstone, tuff, copper, logs. [BLOCK_LOOKS](../BLOCK_LOOKS.md) lists those that have their own look on 1.8, and those that don't, with the reason.
 
-**Which blocks.** A picture takes a third of an item, and there are only so many items a head draws as a block. So the blocks go by how much of them a player meets for each picture they
-need (`plates.js`, `WORTH`): first what whole walls and floors are built of, then what the world is made of. Glazed terracotta, corals and workbenches with four different sides wait.
+**Which blocks.** A picture takes an item, and there are only so many items a head draws as a block. All whole blocks that lack a look would need some 310. So the blocks go by how much of them a player meets for each picture they
+need (`plates.js`, `WORTH`): first what whole walls and floors are built of, then what the world is made of. That is judged, not counted: Mojang's own structures and worlds name only what is found, not what
+players build. Glazed terracotta, concrete powder and workbenches with four different sides wait.
+
+**Which items.** Every item 1.8 draws as a block on a head and whose one side a picture can cover: whole blocks, stairs, slabs, carpets, pressure plates, a layer of snow and the daylight detector. The rest of a player's
+blocks are left out for what others wear in their place (`HATS`): what teams, snow golems, shops and minigames put on heads most keeps its own look.
 
 | | What Refract does about it |
 |---|---|
@@ -590,9 +594,11 @@ need (`plates.js`, `WORTH`): first what whole walls and floors are built of, the
 | **Two faces in one place flicker** | Each plate leans by up to half a degree, the farther off the more, so it comes out of the block a little. It leans around the edge that its stand is nearest to, and that one is always a thousandth of a block out (`MIDDLE` in `plates.js`) |
 | **The item shines through its picture.** Pressed flat, it lies in the same place as the picture, and 1.8 draws the backs of what is worn too. A game works a depth out from the corners of what it draws, with 32 bits for each number, so the item's front, its back and the picture each came out a step nearer or farther: specks and stripes on 1 to 2 % of what one sees (run 51603466065) | For each side of the item there is a picture with the very same corners, drawn after it, so the item is never nearer than all of them. The thinner the plate, the seldomer their numbers come out unlike; but the picture for the item's back is lit from the wrong side, which a wall doesn't show and a floor would, and a plate that is too thin has it in sight. So there are 16 smaller pictures besides (`COPIES` in `plates.js`), the plate is just thick enough for the back to stay behind them (`THICK`), and each picture is carried by the item whose color is most like it (`alike`), so that a speck hardly shows. Drawn by a graphics card, 0.02 % of what one sees of a room was the item and nothing the back. GitHub's machines have none, and there a few specks one dot wide are left on light floors (run 51613476495) |
 | **An item that is lower than a block** (the end portal frame, the enchanting table) stood out on both sides of its picture | Its picture is as low as the item, and on the head both are stretched |
+| **What lies flat has no side to cover but the lower one**, and 1.8 lights an item on a head right only if it is pressed flat from north to south: `GL_RESCALE_NORMAL` goes by the size along that way alone (*read in the 1.8.9 jar*) | The models of stairs, slabs, carpets, pressure plates, snow and the daylight detector stand on their edge in the pack, with the lower side to the north. For the hand, the window, the ground and a frame they say that they are turned back (`upright` in `plates.js`), so they look as ever there. The build compares every corner of them with Mojang's |
+| **1.8 and 1.8.1 have no word for how an item lies on the ground or in a frame.** `ground` and `fixed` came in 1.8.2 (*read in the jars*), and all of 1.8 speaks one protocol, so it has one pack | There those items stand on their edge when they are dropped or in a frame. In the hand and in a window they are right |
+| **A carpet is thinner than the picture is deep in it** | Its picture is a third as far inside (`inset` of `SHAPES`), and the pictures with the corners of its two sides keep its back out of sight as those of a block do |
 | **The picture is hidden in the hand only while it is far smaller than a dot.** Everywhere but on a head it lies inside the item, by one to six hundredths of a dot of its texture | From some 12 blocks on a dot of it can show on an item in another player's hand, and from 16 on one in a frame. Up close, in the own hand, in a window, on the ground, in a minecart and with an enderman the item is as ever (run 51613482093, every picture read) |
 | **A lantern is no cube**, and pressed flat inside one it would never be seen. Only blocks are drawn on a head, so an item that is none can't be worn (`LayerCustomHead`, *read in the 1.8.9 jar*) | A stand has it in its hand, where any item is drawn: a large stand with its arm straight down, and the model says for a hand how it is turned (`LAMP` in `plates.js`). The item is the minecart with a command block, which only operators get, and who has the pack sees a plain minecart for it. There is one such item, so all ten kinds are the iron lantern as it hangs. The torch it stands in for stays under it and gives the light |
-| **A carpet can't carry one.** It is so thin that its back comes as near as its front | It isn't among the items |
 | **A piston moves a block three ticks before the server says where it is**, and what was shown over it stood in the air for as long | What a piston pushes loses it as soon as the piston moves, and so does what a sticky one pulls (`Laid.pushed`). It is there again when the block has arrived. Blocks beside the row that hang on slime or honey keep theirs for those three ticks |
 | **A new stand is drawn looking south until its game's next tick**, with its head straight | It gets its hat three ticks of the client later (`Waiting` in `plates.calx`). A block that changes to another with the same turns keeps its stands |
 | **A stand that goes is drawn until the next tick**, like on every version up to 1.13.2 | It takes its hat off before it goes |
