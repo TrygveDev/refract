@@ -571,18 +571,7 @@ pub fn smoke(ctx: mut Ctx<Store>) {
         w.varint(0)
         ctx.to_client("world_particles", w)
     }
-    for one in ctx.store.coats.crackles() {
-        var w = Writer.new()
-        w.varint(0)
-        w.string(String(one.sound), MAX_STRING)
-        w.bool(false)
-        w.varint(BLOCKS)
-        for v in [one.at.0, one.at.1, one.at.2] { w.i32(i32.saturate((v * 8.0).floor())) }
-        w.f32(one.volume)
-        w.f32(one.pitch)
-        w.i64(0)
-        ctx.to_client("sound_effect", w)
-    }
+    for one in ctx.store.coats.crackles() { ctx.hears(one.sound, BLOCKS, one.at, one.volume, one.pitch) }
 }
 
 /// A tick of the client is over: the stands that have been there long enough get their plates.

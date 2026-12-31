@@ -4562,6 +4562,40 @@ fn before_1_14_a_stand_has_the_mark_of_a_light_block() ! Error {
     }
 }
 
+@test
+fn what_burns_is_heard_by_the_name_the_pack_has_for_it() ! Error {
+    // A campfire whose smoke stays low and four candles, lit and dry, and the first game that has the sound by itself.
+    for (state, sound, until) in [(25066, "block.campfire.crackle", 477), (27295, "block.candle.ambient", 755)] {
+        for client in [107, 340, 404, 477, 754, 755] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            _ = rig.answer(LOADED)
+            rig.t.sounding(true)
+            var heard = 0
+            for tick in 0..4000 {
+                rig.t.clock(i64(tick))
+                var at = Writer.new()
+                for v in [2.5, 70.0, 1.5] { at.f64(v) }
+                at.u8(1)
+                _ = rig.does("position", at)
+                // Before that it doesn't know where the player is.
+                if tick == 0 { _ = rig.block(state) }
+                for (i, name) in rig.names().enumerate() {
+                    if name != "named_sound_effect" { continue }
+                    var r = Reader.new(rig.out.body(rig.out.to_client[i]))
+                    let named = try r.string(MAX_STRING)
+                    _ = try r.varint()
+                    let there = (try r.i32(), try r.i32(), try r.i32())
+                    assert(named == "refract:{sound}" and there == (12, 564, 12), "{client}: {named} at {there.0} {there.1} {there.2}")
+                    heard += 1
+                }
+            }
+            assert((heard > 0) == (client < until), "{client} {sound}: {heard}")
+        }
+    }
+}
+
 // The first state of a copper chest, whose number as a block is 1222.
 const COPPER_CHEST: i32 = 35002
 

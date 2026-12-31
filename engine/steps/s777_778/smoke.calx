@@ -69,9 +69,9 @@ struct Noise {
     pitch: f32
     higher: f32
 }
-const FIRE: Noise = Noise { sound: "minecraft:block.fire.ambient", odds: 1.0 / 24.0, volume: 1.0, pitch: 0.3, higher: 0.7 }
-const CAMP: Noise = Noise { sound: "minecraft:block.campfire.crackle", odds: 0.1, volume: 0.5, pitch: 0.6, higher: 0.7 }
-const WICK: Noise = Noise { sound: "minecraft:block.candle.ambient", odds: 0.17, volume: 1.0, pitch: 0.3, higher: 0.7 }
+const FIRE: Noise = Noise { sound: "block.fire.ambient", odds: 1.0 / 24.0, volume: 1.0, pitch: 0.3, higher: 0.7 }
+const CAMP: Noise = Noise { sound: "block.campfire.crackle", odds: 0.1, volume: 0.5, pitch: 0.6, higher: 0.7 }
+const WICK: Noise = Noise { sound: "block.candle.ambient", odds: 0.17, volume: 1.0, pitch: 0.3, higher: 0.7 }
 
 /// Where the wicks are in the block, in sixteenths (`CandleBlock.PARTICLE_OFFSETS`): of one candle, two, three and four, and of the one on a cake.
 const WICKS: [[(f64, f64, f64); 4]; 5] = [
