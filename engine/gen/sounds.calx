@@ -4,7 +4,7 @@
 /// (`textures/sounds.calx`).
 module gen.sounds
 
-pub const SOUNDS: [u8; 395779] = embed("sounds.bin")
+pub const SOUNDS: [u8; 396315] = embed("sounds.bin")
 
 /// Another one as soon as any of the discs is that a larger pack up to 1.20.2 has besides the usual one (`textures.sounds.has_larger`).
 pub const LARGER_MARK: str = "f790da88449b298820ffb39f4f1fdcb627ebefb1"

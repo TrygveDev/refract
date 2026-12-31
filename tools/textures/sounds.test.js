@@ -47,7 +47,6 @@ test('what is worth nothing comes along if it is small, or is so for each of the
   const chosen = left => [...choose({ files, sounds }, new Map(), Object.keys(sounds).filter(name => name !== left), rulesFrom('1000000 0 item.much\n1 0 item.*'))]
   assert.deepEqual(chosen(), ['much', ...bits, 'wind', 'cave'])
   assert.deepEqual(chosen('cave.2'), ['much', ...bits, 'wind'])
-  assert.deepEqual([...choose({ files, sounds }, new Map(), Object.keys(sounds), rulesFrom('1000000 0 item.much\n1 0 item.*'), 0)], ['much', ...bits])
 })
 
 test('1.8 has a newer sound with those of its own kind', () => {

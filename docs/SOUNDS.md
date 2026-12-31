@@ -19,7 +19,7 @@ See [how to run the check](dev/TESTING.md#every-sound) and [how Refract picks a 
 
 | Client | The same recordings | From the pack | Stand-in | Nothing | The pack's sounds |
 |---|---|---|---|---|---|
-| 1.8 to 1.8.9 | 459 | 1510 | 21 | 59 | 14.6 MB, or 31.9 MB once you have met a disc |
+| 1.8 to 1.8.9 | 459 | 1575 | 9 | 6 | 16.8 MB, or 34.0 MB once you have met a disc |
 | 1.9 to 1.9.4 | 541 | 1495 | 7 | 6 | 16.8 MB, or 34.1 MB once you have met a disc |
 | 1.10 to 1.10.2 | 558 | 1478 | 7 | 6 | 16.7 MB, or 34.0 MB once you have met a disc |
 | 1.11 to 1.11.2 | 590 | 1446 | 7 | 6 | 16.4 MB, or 33.7 MB once you have met a disc |
