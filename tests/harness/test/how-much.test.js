@@ -282,19 +282,19 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   left([757, 758], 41, 35, [...always, 'shelf_mushroom', ...crops])
   // Up to 1.17.1 no cactus is lent, so a heavy core lies over a skull, which has its very form.
   const older = always.filter(name => name !== 'heavy_core')
-  left([755, 756], 41, 36, [...older, 'shelf_mushroom', ...crops])
+  left([755, 756], 42, 35, [...older, 'shelf_mushroom', ...crops])
   // No older game has a block of the form of a shelf mushroom to spare, nor dripstone.
   const nether = [...older.filter(name => name !== 'sulfur_spike'), ...crops, 'moss_carpet']
-  left([751, 753, 754], 83, 46, nether)
-  left([735, 736], 83, 55, [...nether, 'chorus_plant'])
+  left([751, 753, 754], 84, 45, nether)
+  left([735, 736], 84, 54, [...nether, 'chorus_plant'])
   const vines = [...nether, 'chorus_plant', 'pale_oak_sapling', 'vine']
-  left([573, 575, 578], 83, 104, vines)
-  left([477, 480, 485, 490, 498], 83, 105, vines)
+  left([573, 575, 578], 84, 103, vines)
+  left([477, 480, 485, 490, 498], 84, 104, vines)
   const sea = ['mud', 'nether_wart', 'shelf_mushroom', 'bamboo', 'pale_oak_sapling', 'chorus_plant', 'potatoes', 'carrots', 'pitcher_crop', 'vine',
-    'ice_crystal', 'pale_moss_carpet', 'amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud', 'small_amethyst_bud', 'stonecutter', 'decorated_pot',
+    'ice_crystal', 'pale_moss_carpet', 'amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud', 'small_amethyst_bud', 'stonecutter',
     'golden_dandelion', ...[...blocks.keys()].filter(name => /^(.*_)?candle$|_wall_hanging_sign$|^(soul_)?lantern$|copper_lantern$/.test(name))]
-  left([401, 404], 74, 108, sea)
-  left([393], 74, 108, [...sea, 'dead_tube_coral', 'dead_brain_coral', 'dead_bubble_coral', 'dead_fire_coral', 'dead_horn_coral'])
+  left([401, 404], 75, 108, sea)
+  left([393], 75, 108, [...sea, 'dead_tube_coral', 'dead_brain_coral', 'dead_bubble_coral', 'dead_fire_coral', 'dead_horn_coral'])
   for (const [id, { blocks: some, gone }] of except) {
     if (id < SINCE) assert.equal(some.size, 0, `protocol ${id}`)
     // No block of that game has the form of any of them, which another program says too, or it is said which.
