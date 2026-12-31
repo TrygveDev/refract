@@ -1516,7 +1516,7 @@ they lack, which recordings those need, and under which SHA-1 Mojang hands each 
 
 **Which ones.** First the 5 MB that are worth most. What a recording is worth is how often its sound is heard (`tools/textures/sounds.txt`: steps, digging and a mob's own
 noise first), and a second recording of the same sound is worth less than the first. Then one recording for every other sound that a server or Refract can play, unless it is larger than 100 KB, as only discs are. From 1.9 on every other sound comes along too that takes no more than 256 KB, or no more than that for each of those that share it. Those are what a newer game plays by itself, such as the hum of a trial
-spawner, so on an older one a player hears them from a plugin or a command only. And if there are less than 8 MB by then, one for each sound that is left, the smallest first, discs and what a game plays by itself too, until there are 8 MB. So a game from 1.21.6 on has them all, and an older one from 1.19.3 on lacks two to seven discs, which 1.20.3 to 1.21.5 get [in a pack of their own](#the-largest-discs). Up to 1.20.2 one disc comes along whatever else does, [Lava Chicken](#one-disc-for-every-version), 1.4 MB. What a game has itself is named in the list and not brought. Nothing else of
+spawner, so on an older one a player hears them from a plugin or a command only. And if there are less than 8 MB by then, one for each sound that is left, the smallest first, discs and what a game plays by itself too, until there are 8 MB. So a game from 1.21.6 on has them all, and an older one from 1.19.3 on lacks two to ten discs. 1.20.3 to 1.21.5 get those [in a pack of their own](#the-largest-discs), and an older one [in a larger pack once its player has met one](#up-to-1202-a-larger-pack-from-the-next-visit-on). Up to 1.20.2 one disc comes along whatever else does, [Lava Chicken](#one-disc-for-every-version), 1.4 MB. What a game has itself is named in the list and not brought. Nothing else of
 `sounds.json` is changed: the pack has a namespace of its own, `refract`, so it stands in the way of no game's sound and no other pack's.
 
 How much that should be was weighed on 24 December 2026, without the 8 MB, which came on the 28th, and without the small sounds a game plays by itself, which came on the 29th and are 0.2 MB on 1.19 to 1.19.2, 0.9 to 1.6 on 1.16 to 1.18.2, 2.1 on 1.13 to 1.15.2 and 2.5 to 2.7 on 1.9 to 1.12.2. They change nothing up to 1.18.2, where there is more already. The time is that of the sounds alone on a line of 10 Mbit/s, which a player waits for once:
@@ -1610,8 +1610,27 @@ has lost its files gets them again the same way (`largest-discs-lost.json`, all 
 1.20.4 and 1.21.4 on a server with a pack of its own (run 52377032001), and on 1.20.4 and 1.21.5 for a player who says no (run 52374075514). Bots have done
 the same on all six, on a server without a network at its first start too (run 52377009990).
 
-**Up to 1.20.2 there is no good way.** Such a game holds one pack, and the next one takes its place. It loads each as soon as it is there, and shows a screen over the whole game while it fetches. So the discs would have to be in the one pack, and everybody would wait for them on the way in:
-9.8 MB more on 1.20 to 1.20.2 and 11.8 MB on 1.19.4, which is 8 to 9 seconds with 10 Mbit/s, for five or six discs. They stay as they were.
+#### Up to 1.20.2: a larger pack from the next visit on
+
+Such a game holds one pack, and the next one takes its place. It loads each as soon as it is there, and shows a screen over the whole game while it fetches. So the discs have to be in the one pack, and if everybody had that, everybody would wait for 10 to 17 MB more on the way in, for five
+to ten discs that most players never hear. So only those get it who have met one of them:
+
+| | What happens |
+|---|---|
+| Nobody has met one | The pack everybody gets is the same as before, to the byte, and no larger one is made |
+| A player hears one of these discs for the first time, out of a jukebox, from a plugin or from a command | It is the closest old disc. The server writes down who it was and makes the larger pack for that version, with all that is in the usual one and all of these discs, unless it is there |
+| Their next visit | They are offered the larger pack in place of the usual one. Their game fetches it once, on the way in, and keeps it |
+| They say no, the download fails twice, or their game ends before it is there | They have the usual pack, in that same visit where its download failed, and from the next one on. The larger one isn't offered to them again until it is another, as after an update with other sounds |
+
+**Who has met one** (`engine/textures/met.calx`, `plugin/larger.calx`) stands in `plugins/refract/discs/met`, in 256 files by the last byte of the player's UUID. A player takes 57 bytes: the UUID, the SHA-1 of the larger pack they were offered last, and whether their game had it.
+Each file has room for 40, so there are some 10,000 in all, and one more takes the place of who was written down first. A connection reads one file as it begins, which is 2 KB at most, and only the plugin's global part writes. The pack is written down as offered before
+it is known how that ends, and as taken only once the game says so. So a game that goes down over it isn't given it again.
+
+**A server's own pack goes first.** The larger one is made with [the server's files](#one-pack-out-of-the-servers-and-ours) in it as well. Where that would be more than the game takes, or more than Calcite hands out for one plugin (`has_room`), there is none, and all is as it was. Up to 1.14.4 the game takes 50 MB,
+so a server's own pack can have 10 MB there on 1.9 to 1.12.2, 14 on 1.13, 16 on 1.14 and 19 on 1.8.
+
+**Never in the middle of play.** The larger pack is offered on the way in only, as a game up to 1.13.2 would [take the one it has off](#one-pack-out-of-the-servers-and-ours) while its player walks. After a restart in place a player keeps what their game has. When the server's own pack changes, or Refract is updated, the first
+visit after that can be with a stand-in once more, until the larger pack is made anew.
 
 ### One disc for every version
 

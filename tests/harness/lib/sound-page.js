@@ -3,6 +3,7 @@
 import path from 'node:path'
 import { clients } from './entity-page.js'
 import { repoRoot } from './paths.js'
+import { SEVERAL_PACKS } from './real-client/packs.js'
 import { NEWEST, packOf } from './sound-table.js'
 import { PROTOCOLS, RELEASES } from './versions.js'
 
@@ -54,7 +55,7 @@ export function standIns (table) {
 }
 
 const mb = (bytes) => `${(bytes / 1e6).toFixed(1)} MB`
-const weight = ({ bytes, discs }) => discs ? `${mb(bytes)}, and ${mb(discs.bytes)} while you play` : mb(bytes)
+const weight = ({ protocols, bytes, discs }) => !discs ? mb(bytes) : protocols[0] < SEVERAL_PACKS ? `${mb(bytes)}, or ${mb(bytes + discs.bytes)} once you have met a disc` : `${mb(bytes)}, and ${mb(discs.bytes)} while you play`
 
 export function page (table) {
   const total = [...table.values()][0].length
@@ -79,6 +80,7 @@ See [how to run the check](dev/TESTING.md#every-sound) and [how Refract picks a 
 - **From the pack** counts recordings you hear from your second visit if you accept [the resource pack](../plugin/README.md#newer-sounds).
   The server gets the recordings from Mojang. The last column shows how much you download once.
   On 1.20.3 to 1.21.5, the largest music discs have their own pack. Your game downloads it while you play, and you hear them from your next visit.
+  On 1.20.2 and older, the first of them you hear is still an old disc. The next time you join you get a larger pack with all of them.
 - **Stand-in** means you hear the closest suitable sound at about the same volume. We measured the volume in Mojang's recordings.
 - **Nothing** means there is no suitable sound. Without the pack, you also hear a stand-in or silence for the sounds in **From the pack**.
 
