@@ -227,7 +227,12 @@ impl Taken {
     /// Looks at the server's packet `id`, one of `watched`, at tick `now`. Returns the place of a block whose click the client's game took and the server's block leaves alone. A packet that can't be read is reported by the step that
     /// reads it.
     pub fn watch(self, t: mut Taking, dressed: Dressed, id: i32, body: List<u8>, now: i64) -> Position? {
-        if id != self.metadata and id != self.login and id != self.respawn and not t.waits() { return none }
+        if id == self.metadata {
+            // Everybody's comes here, many times a second in a village. Whose it is stands first, so another's isn't copied.
+            if not opens_with(body, t.player) { return none }
+        } else if id != self.login and id != self.respawn and not t.waits() {
+            return none
+        }
         var r = Reader.new(body.copy())
         return match self.read(mut t, dressed, id, mut r, now) {
             ok(at) => at,
@@ -237,7 +242,8 @@ impl Taken {
 
     fn read(self, t: mut Taking, dressed: Dressed, id: i32, r: mut Reader, now: i64) -> Position? ! Error {
         if id == self.metadata {
-            if (try r.varint()) != t.player { return none }
+            // The player's own, as `watch` has seen.
+            _ = try r.varint()
             loop {
                 let entry = try next(mut r) else return none
                 if entry.index == FLAGS and entry.serializer == BYTE {
@@ -349,6 +355,18 @@ impl Taken {
         }
         return (self.air, w.into_bytes())
     }
+}
+
+/// Whether `body` starts with the VarInt `number`, as the server writes one.
+pub fn opens_with(body: List<u8>, number: i32) -> bool {
+    var left = u32.wrap(number)
+    for one in body {
+        let low = u8.wrap(left & 0x7F)
+        left = left >> 7
+        if left == 0 { return one == low }
+        if one != low | 0x80 { return false }
+    }
+    return false
 }
 
 // Whether the server's block `state` does something by itself when it is clicked at `side`. A chiseled bookshelf only does at its front, and a respawn anchor only with a charge.

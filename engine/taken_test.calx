@@ -7,6 +7,7 @@ import pipeline.{Atlas, Mode, Output, Translator}
 import settings.{Settings}
 import state.{Bound, State}
 import steps.all.{step_between}
+import taken.{opens_with}
 import wire.{Position, Reader, Writer}
 
 const SERVER: i32 = 779
@@ -204,10 +205,10 @@ impl Player {
         return self.server("acknowledge_player_digging", w)
     }
 
-    // The server says whether the player uses something.
-    fn uses(mut self, on: bool) {
+    // The server says whether the player uses something, or somebody else.
+    fn uses(mut self, on: bool, who: i32 = ME) {
         var w = Writer.new()
-        w.varint(ME)
+        w.varint(who)
         w.u8(8)
         w.varint(0)
         w.u8(if on { 1u8 } else { 0u8 })
@@ -250,7 +251,8 @@ fn a_click_on_a_lent_block_goes_on() ! Error {
         // Bread, which may be eaten or not.
         p.holds(BREAD, TORCH)
         assert(p.click(block) == "air 0" and p.through() == "on 1, end", "{client}: bread for somebody who is full")
-        assert(p.click(block) == "air 0", "{client}: bread")
+        p.uses(true, who: 135)
+        assert(p.click(block) == "air 0", "{client}: bread, while somebody else eats")
         p.uses(true)
         assert(p.through() == "" and p.click(block) == "", "{client}: somebody who eats")
         p.uses(false)
@@ -344,5 +346,21 @@ fn others_are_left_as_they_are() ! Error {
         var p = try Player.new(client, pack: client < 765)
         p.holds(PICKAXE, SHIELD)
         assert(p.click(STONE) == "", "{client}")
+    }
+}
+
+@test
+fn a_packet_says_whose_it_is_without_a_copy() {
+    for number in [0, 1, 127, 128, 300, 16383, 16384, 2097151, 2097152, 0x7FFFFFFF, -1] {
+        var w = Writer.new()
+        w.varint(number)
+        let bare = w.copy().into_bytes()
+        w.u8(8)
+        let body = w.into_bytes()
+        assert(opens_with(body, number) and opens_with(bare, number), "{number}")
+        for other in [0, 1, 8, 127, 128, 300, 16383, 16384, 2097151, 2097152, 0x7FFFFFFF, -1] {
+            if other != number { assert(not opens_with(body, other), "{number} isn't {other}") }
+        }
+        assert(not opens_with(bare[..bare.len() - 1], number), "{number}, cut short")
     }
 }
