@@ -80,8 +80,8 @@ impl Asking {
     pub fn hear(mut self, out: Output) {
         add(mut self.waiting.asks, out.asks)
         add(mut self.waiting.around, out.around)
-        // There can be many, so the region sees which of them are there twice.
-        self.waiting.beside.extend(out.beside)
+        // There can be many, so the region sees which of them are there twice. Of its answers nothing is asked: they change nothing beside them.
+        if not self.answering { self.waiting.beside.extend(out.beside) }
         self.waiting.beside.truncate(BESIDE)
         add(mut self.waiting.digs, out.digs)
         add(mut self.waiting.picks, out.picks)
@@ -236,6 +236,12 @@ fn what_a_machine_changes_is_asked_beside_the_players_own_questions() {
     a.hear(out)
     assert(a.takes(0, heard()) and a.next(6) == none)
     assert(a.takes(0, heard()) and a.next(6)!.beside.len() == BESIDE)
+    // What the region answers is a change too, and would be asked for again.
+    assert(a.takes(0, answers()))
+    a.hear(out)
+    assert(a.waiting.beside.is_empty() and a.takes(0, heard()))
+    a.hear(out)
+    assert(a.waiting.beside.len() == BESIDE)
 }
 
 @test

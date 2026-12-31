@@ -209,11 +209,11 @@ impl Look {
         return self.stirred.any(|s| (s.0.x - place.x).abs() <= s.1 and (s.0.y - place.y).abs() <= s.1 and (s.0.z - place.z).abs() <= s.1) and self.turning.near(place)
     }
 
-    /// The server has done all up to number `sequence`: the places to look around now, each once.
+    /// The server has done all up to number `sequence`: the places to look around now, each once. Those with no block near that the client changes are left out.
     pub fn done(mut self, sequence: i32) -> List<Position> {
         var out = List<Position>()
         for (place, number) in self.waiting {
-            if number <= sequence and not out.contains(place) { out.push(place) }
+            if number <= sequence and not out.contains(place) and self.turning.near(place) { out.push(place) }
         }
         self.waiting.retain(|w| w.1 > sequence)
         return out

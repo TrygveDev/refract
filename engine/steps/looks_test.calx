@@ -32,7 +32,7 @@ import std.nbt.{Tag}
 import std.zlib.{crc32}
 import textures.alike.{sent_as}
 import textures.joined.{Joined, mark_of}
-import textures.looks.{Coats, FULLER, GUARD, How, Item, LYING, MODEL_BASE, OWN, OWN_FULL, looks_for, pack_for, packs, states_for}
+import textures.looks.{all_turns, Coats, FULLER, GUARD, How, Item, LYING, MODEL_BASE, OWN, OWN_FULL, looks_for, pack_for, packs, states_for}
 import textures.met.{Larger}
 import textures.recipe.{recipe}
 import textures.theirs.{Hidden, left_message}
@@ -2892,6 +2892,50 @@ fn the_blocks_beside_what_the_client_moves_by_itself_are_asked_for() {
             let at = Position { x: from.x + by.0, y: from.y + by.1, z: from.z + by.2 }
             assert(told_beside(mut rig, at, state) == (if wants and turns { 2 } else { 0 }), "{client}, {by} at {tick}, {state}, after {does}")
         }
+    }
+}
+
+// Most machines and digs have no block near them that the client changes, and then nobody is asked.
+@test
+fn nothing_is_asked_where_a_chunk_has_no_such_block() {
+    for client in [498, 754, 758] {
+        var rig = rig_in_a_world(client)
+        _ = rig.server("chunk_batch_start", Writer.new())
+        _ = rig.answer(LOADED)
+        let lent = all_turns(client)[0].0
+        // Three sections of stone, of which the highest has one of those blocks at its south east end.
+        var data = Writer.new()
+        for palette in [[1].to_list(), [1].to_list(), [1, lent].to_list()] {
+            data.i16(4096)
+            data.i16(0)
+            data.u8(if palette.len() == 1 { 0 } else { 4 })
+            if palette.len() > 1 { data.varint(2) }
+            for state in palette { data.varint(state) }
+            if palette.len() > 1 { for i in 0..256 { data.i64(if i == 255 { 0x1000000000000000 } else { 0 }) } }
+            data.u8(0)
+            data.varint(1)
+        }
+        var w = Writer.new()
+        for _ in 0..2 { w.i32(0) }
+        w.varint(0)
+        w.byte_array(data.into_bytes())
+        for _ in 0..7 { w.varint(0) }
+        _ = rig.server("map_chunk", w)
+        for (number, y, asked) in [(1, 4, 0usize), (2, 31, 1), (3, 40, 1)] {
+            let at = Position { x: 8, y: y, z: 8 }
+            act(mut rig, "block_dig", 2, at, [1])
+            var done = Writer.new()
+            done.varint(number)
+            _ = rig.server("acknowledge_player_digging", done)
+            assert(rig.out.around.len() == asked, "{client}: {rig.out.around.len()} at {y}")
+        }
+        // One more is put into the lowest section.
+        _ = told_beside(mut rig, Position { x: 1, y: 1, z: 1 }, lent)
+        act(mut rig, "block_dig", 2, Position { x: 8, y: 4, z: 8 }, [1])
+        var done = Writer.new()
+        done.varint(4)
+        _ = rig.server("acknowledge_player_digging", done)
+        assert(rig.out.around.len() == 1, "{client}")
     }
 }
 
