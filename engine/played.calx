@@ -155,6 +155,8 @@ pub struct Lately {
     waxed: bool = false
     // The slot of a horn that was used and hasn't been heard, or -1.
     horn: i32 = -1
+    // The last sound at a block that the client's game was thought to have played, and the block that was clicked.
+    kept: (Position, List<u8>)? = none
 }
 
 /// The server's horns, in its order, and which of them is `USUAL`, or -1.
@@ -230,8 +232,15 @@ impl Played {
         return w.into_bytes()
     }
 
-    /// Looks at packet `id` on its way to the server, which `r` is at the start of.
-    pub fn follow(self, l: mut Lately, hands: Hands, id: i32, r: mut Reader) ! Error {
+    /// The client's game took the click on the block at `at` for its own (`taken`), so it has played nothing there. Returns the sound that was kept from it for that.
+    pub fn took(self, l: mut Lately, at: Position) -> Sent? {
+        l.uses.retain(|u| if let (on, _) = u.on { on != at } else { true })
+        let (on, body) = l.kept.take() else return none
+        return if on == at { some(Sent { id: self.sound, body }) } else { none }
+    }
+
+    /// Looks at packet `id` on its way to the server, which `r` is at the start of. The game plays nothing for one that isn't its own (`itself`).
+    pub fn follow(self, l: mut Lately, hands: Hands, id: i32, r: mut Reader, itself: bool = true) ! Error {
         if id == self.interact {
             _ = try r.varint()
             let slot = slot_of(hands, try r.varint())
@@ -242,14 +251,16 @@ impl Played {
             l.slot = slot_of(hands, hand)
             // A game that has no horns takes one for something without a use, and goes on to the other hand right away. The horn is blown all the same.
             if item_in(hands, l.slot) == GOAT_HORN { l.horn = l.slot } else if hand == 0 { l.horn = -1 }
-            if self.client >= DRESSES_UNTIL { return }
+            if self.client >= DRESSES_UNTIL or not itself { return }
             // The game leaves armor in the hand if there is some on already. The server changes them, and only it says so.
             let piece = worn_at(item_in(hands, l.slot)) else return
             if hands.wears(piece) { return }
             l.add(Use { sound: FIRST_ARMOR, sequence: try r.varint() })
         } else if id == self.use_on {
             l.saddles = false
+            l.kept = none
             let item = item_in(hands, slot_of(hands, try r.varint()))
+            if not itself { return }
             if item != FLINT_AND_STEEL and (item != SHEARS or self.client < SHEARS_FROM or self.client >= SHEARS_UNTIL) { return }
             let at = try r.position(NEWEST)
             let face = try r.varint()
@@ -265,7 +276,7 @@ impl Played {
     pub fn hears(self, l: mut Lately, hands: Hands, horns: Horns, id: i32, body: List<u8>, chance: mut Chance) -> (bool, List<Sent>) {
         var r = Reader.new(body.copy())
         if id == self.sound and self.client >= PLAYS_FROM {
-            let ok(mine) = self.has_played(mut l, mut r) else return (true, [])
+            let ok(mine) = self.has_played(mut l, mut r, body) else return (true, [])
             return (not mine, [])
         }
         if id == self.login {
@@ -303,8 +314,8 @@ impl Played {
         return (true, [])
     }
 
-    // Whether the game has played the sound that `r` is at the start of by itself.
-    fn has_played(self, l: mut Lately, r: mut Reader) -> bool ! Error {
+    // Whether the game has played the sound that `r` is at the start of `body` for by itself.
+    fn has_played(self, l: mut Lately, r: mut Reader, body: List<u8>) -> bool ! Error {
         // One that is sent with its name is a plugin's or a command's.
         let sound = (try r.varint()) - 1
         if sound < 0 { return false }
@@ -333,6 +344,7 @@ impl Played {
         }
         let kind = if sound >= FIRST_ARMOR and sound <= LAST_ARMOR { FIRST_ARMOR } else { sound }
         let which = l.uses.position(|u| u.sound == kind and (kind != LIGHT or u.is_at(at))) else return false
+        if let (on, _) = l.uses[which].on { l.kept = some((on, body.copy())) }
         _ = l.uses.remove(which)
         return true
     }
