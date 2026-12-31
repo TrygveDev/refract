@@ -654,7 +654,8 @@ impl Around {
             all += near.count
             if last { at_hand += near.count }
         }
-        self.crowded = at_hand > AT_HAND
+        let share = if eye.0 < 30.0 { 6usize } else if eye.0 < 70.0 { 10usize } else if eye.0 < 110.0 { 16usize } else { 24usize }
+        self.crowded = at_hand > share
         if self.crowded {
             var there = List<(f64, usize)>()
             for (i, near) in self.blocks.enumerate() { if near.counts >= 0 and self.kinds[near.kind].last { there.push((beside_line(near.at, eye, ahead), i)) } }
@@ -663,7 +664,7 @@ impl Around {
             for (_, i) in there {
                 let near = self.blocks[i]
                 sum += near.count
-                if sum <= AT_HAND { continue }
+                if sum <= share { continue }
                 counts[usize.wrap(near.counts)] -= near.count
                 all -= near.count
                 self.blocks[i].counts = NOT_NEAR
