@@ -18,7 +18,7 @@ All branches and workflows share 40 jobs at a time. Additional jobs queue. Run `
 The nightly run covers all of `ci` and these checks on `main`, on the Calcite that `plugin/get-sdk.sh` names.
 **If `main` hasn't changed since the last night**, it plays on Calcite's newest public nightly instead and leaves out `ci`. A red one then means that something in Calcite has changed for us.
 To choose a public Calcite yourself: `gh workflow run nightly.yml -f calcite=nightly-2026-12-31`.
-**Started by hand it takes about twelve machines at a time**, so that others get some too, and the jobs of `ci` when the rest is done. It checks the same as at night, in about 40 minutes.
+**Started by hand it takes about twelve machines at a time**, so that others get some too, and the jobs of `ci` when the rest is done. It checks the same as at night, in about 40 minutes by the times of its jobs.
 
 - Mojang's own game on all 52 versions, including [five on one server](REAL_CLIENTS.md#several-at-once).
 - [Every server value](TESTING.md#what-the-games-themselves-read) through the code of 51 older games and [online login](TESTING.md#online-login).
