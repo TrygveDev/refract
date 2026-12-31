@@ -1,11 +1,15 @@
 // What a server process takes: its memory and processor time, and what its own `/profile plugins` says of Refract.
-import { execFileSync, spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import readline from 'node:readline'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { promisify } from 'node:util'
 
 const MB = 1048576
+const done = child => new Promise((resolve, reject) => { child.on('error', reject); child.on('close', resolve) })
+const said = async (...args) => (await promisify(execFile)('sudo', args, { encoding: 'utf8', maxBuffer: 256 * MB })).stdout
 
 // On Linux Calcite runs the server as a process of the one that was started, so with those.
 const family = id => [id, ...fs.readFileSync(`/proc/${id}/task/${id}/children`, 'utf8').split(' ').filter(Boolean).flatMap(family)]
@@ -14,28 +18,29 @@ const family = id => [id, ...fs.readFileSync(`/proc/${id}/task/${id}/children`, 
  * Looks a thousand times a second at what a process is doing, for `seconds`, with Linux's `perf`. Leaves `perf.txt` in `dir`: the
  * share of each function, thread by thread. Then it looks for half of that at who called whom on the server's thread, for
  * `perf-callers.txt`, by the frame pointers. The plugin's library keeps them, and Calcite's own program doesn't, so there only the function itself is seen.
+ * The players are in this process, so nothing here may hold it up: they would stand still while their server is looked at.
  * `perf-lines.txt` has the dearest functions of the plugin's library, one instruction a line, with where in them the time went. Gives the lines of the largest shares.
  */
 export async function sampleProcess (pid, seconds, dir) {
   const data = path.join(dir, 'perf.data')
-  const child = spawn('sudo', ['perf', 'record', '-q', '-e', 'cpu-clock', '-F', '997', '-p', family(pid).join(','), '-o', data, '--', 'sleep', String(seconds)], { stdio: ['ignore', 'ignore', 'inherit'] })
-  await new Promise((resolve, reject) => { child.on('error', reject); child.on('close', resolve) })
-  const report = by => execFileSync('sudo', ['perf', 'report', '-i', data, '--stdio', '--no-children', '-s', by, '--percent-limit', '0.03'], { encoding: 'utf8', maxBuffer: 64 * MB, stdio: ['ignore', 'pipe', 'ignore'] })
-  const [parts, functions] = [report('comm,dso'), report('comm,dso,symbol')]
+  const look = (...how) => done(spawn('sudo', ['perf', 'record', '-q', '-e', 'cpu-clock', '-F', '997', ...how], { stdio: ['ignore', 'ignore', 'inherit'] }))
+  await look('-p', family(pid).join(','), '-o', data, '--', 'sleep', String(seconds))
+  const report = by => said('perf', 'report', '-i', data, '--stdio', '--no-children', '-s', by, '--percent-limit', '0.03')
+  const [parts, functions] = [await report('comm,dso'), await report('comm,dso,symbol')]
   fs.writeFileSync(path.join(dir, 'perf.txt'), `${parts}\n${functions}`)
-  const dearest = pluginsOwn(functions).slice(0, 6).map(name => {
-    try { return execFileSync('sudo', ['perf', 'annotate', '-i', data, '--stdio', '--stdio-color', 'never', '--no-source', '-s', name], { encoding: 'utf8', maxBuffer: 256 * MB, stdio: ['ignore', 'pipe', 'ignore'] }) } catch (e) { return `${name}: ${e.message}` }
-  })
+  const dearest = []
+  for (const name of pluginsOwn(functions).slice(0, 6)) {
+    dearest.push(await said('perf', 'annotate', '-i', data, '--stdio', '--stdio-color', 'never', '--no-source', '-s', name).catch(e => `${name}: ${e.message}`))
+  }
   fs.writeFileSync(path.join(dir, 'perf-lines.txt'), dearest.join('\n\n'))
-  execFileSync('sudo', ['rm', '-f', data])
+  await said('rm', '-f', data)
   const named = (id, task) => { try { return fs.readFileSync(`/proc/${id}/task/${task}/comm`, 'utf8').trim() } catch { return '' } }
   const server = family(pid).flatMap(id => fs.readdirSync(`/proc/${id}/task`).filter(task => named(id, task) === 'Server thread'))[0]
   if (server) {
-    execFileSync('sudo', ['perf', 'record', '-q', '-e', 'cpu-clock', '-F', '997', '--call-graph', 'fp', '-t', server, '-o', data, '--', 'sleep', String(Math.ceil(seconds / 2))], { stdio: ['ignore', 'ignore', 'inherit'] })
-    const script = path.join(dir, 'perf.script')
-    execFileSync('sudo', ['sh', '-c', 'perf script -i "$1" --no-inline -F ip,sym,dso 2>/dev/null | head -c 900000000 > "$2"', 'sh', data, script])
-    fs.writeFileSync(path.join(dir, 'perf-callers.txt'), callersIn(fs.readFileSync(script, 'latin1')))
-    execFileSync('sudo', ['rm', '-f', data, script])
+    await look('--call-graph', 'fp', '-t', server, '-o', data, '--', 'sleep', String(Math.ceil(seconds / 2)))
+    const script = spawn('sudo', ['perf', 'script', '-i', data, '--no-inline', '-F', 'ip,sym,dso'], { stdio: ['ignore', 'pipe', 'ignore'] })
+    fs.writeFileSync(path.join(dir, 'perf-callers.txt'), await callersIn(readline.createInterface({ input: script.stdout })))
+    await said('rm', '-f', data)
   }
   const rows = (text, n) => text.split('\n').filter(l => /^\s+[\d.]+%/.test(l)).slice(0, n).map(l => l.trimEnd())
   return [...rows(parts, 12), '', ...rows(functions, 70)]
@@ -45,22 +50,28 @@ export async function sampleProcess (pid, seconds, dir) {
 export const pluginsOwn = text => [...text.matchAll(/^\s+[\d.]+%\s+Server thread\s+linux-x64\.so\s+\[\.\] (\S+)/gm)].map(([, name]) => name)
 
 /**
- * From what `perf script -F ip,sym,dso` writes, a stack for each time it looked: the share of the time in which each function was running or
+ * From the lines `perf script -F ip,sym,dso` writes, a stack for each time it looked: the share of the time in which each function was running or
  * waited for one it had called, and who had libc, the system or what Calx puts in every program copy, clear, allocate, give back or read a
  * clock, by the three functions that led there.
  */
-export function callersIn (text, top = 200) {
+export async function callersIn (lines, top = 200) {
   const [within, asked] = [new Map(), new Map()]
   const more = (map, key) => map.set(key, (map.get(key) ?? 0) + 1)
   let samples = 0
-  for (const sample of text.split('\n\n')) {
+  const count = sample => {
     const frames = [...sample.matchAll(/^\s*[0-9a-f]+ (.+?) \((.+?)\)$/gm)].map(([, name, file]) => ({ name: name.replace(/\+0x[0-9a-f]+$/, ''), libc: /\/libc[.-]/.test(file), system: /\/(libc|ld-linux[^/]*)[.-]|^\[/.test(file) || /^(cx_(alloc|free|realloc|copy|drop)|ph_)/.test(name) }))
-    if (!frames.length) continue
+    if (!frames.length) return
     samples++
     for (const name of new Set(frames.map(f => f.libc ? `libc ${f.name}` : f.name))) more(within, name)
     const caller = frames.findIndex(f => !f.system)
     if (caller > 0) more(asked, `${frames[caller - 1].name} for ${frames.slice(caller, caller + 3).map(f => f.name).join(' < ')}`)
   }
+  let sample = ''
+  for await (const line of lines) {
+    if (line) sample += `${line}\n`
+    else { count(sample); sample = '' }
+  }
+  count(sample)
   const listed = map => [...map].sort((a, b) => b[1] - a[1]).slice(0, top).map(([name, n]) => `${(100 * n / samples).toFixed(2).padStart(6)} %  ${name}`).join('\n')
   return `${samples} looks at the server's thread\n\nRunning, or waiting for what it called:\n${listed(within)}\n\nIn libc, the system or what Calx puts in:\n${listed(asked)}\n`
 }

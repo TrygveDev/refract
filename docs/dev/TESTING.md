@@ -1661,7 +1661,7 @@ has Mojang's own games play one of each.
 
 [docs/SOUNDS.md](../SOUNDS.md) is the result. The check fails when the page is out of date, when a client hears something else, or
 nothing, for a sound whose recordings it has, when it is told a sound it doesn't know, and when it hears the click of a button for
-anything else. It fails too when a client with the pack isn't told to play a sound the pack has by its name there. Which recordings are the same comes from the rules ([MAPPINGS.md](MAPPINGS.md#sounds)), not from the engine's tables.
+anything else. Seven sounds have no recording in today's game either, such as a cod's idle one (`SILENT` in `tools/registries/same.mjs`): for those silence is right, and counts as the same. It fails too when a client with the pack isn't told to play a sound the pack has by its name there. Which recordings are the same comes from the rules ([MAPPINGS.md](MAPPINGS.md#sounds)), not from the engine's tables.
 
 It also fails if a client isn't told to play a sound as loud and as high as `engine/gen/loudness.calx` says. That table has what the games' own lists of sounds differ by (`tools/textures/loudness.js`),
 and how loud a stand-in is beside the real sound, measured in Mojang's recordings (`tools/textures/measure.js`). `packs.yml` compares it with Mojang's lists on `main` and every night. How loud a game really is nobody has measured: it says in its log what it plays, not how loud.

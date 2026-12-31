@@ -1,7 +1,7 @@
 # Compatibility boundaries
 
 Refract runs inside Calcite 26.4.1 (protocol 779). Unless noted, these limits also apply to stable Calcite 1.0.
-We pin the release SDK and test server to [bd5fdfe1](https://github.com/ellipog/calcite/commit/bd5fdfe1bb2bf31b344ecb5d0e022de4b952d4bc), Calcite's `main` on 27 December 2026.
+We pin the release SDK and test server to [a26b892e](https://github.com/ellipog/calcite/commit/a26b892eb2532cc2b9cd740ab25a3682e0e39f85), Calcite's `main` on 31 December 2026.
 See [Building Refract](BUILDING.md) for the builds.
 
 [Calcite #1296](https://github.com/ellipog/calcite/pull/1296) fixed the original login wait.

@@ -75,6 +75,7 @@ See [how to run the check](dev/TESTING.md#every-sound) and [how Refract picks a 
 ## How many
 
 - **The same recordings** includes sounds your game knows by another name. If it has the recording but no number for it, Refract plays it by name.
+  Seven sounds, such as a cod's idle one, are silent in ${newest} itself. If you hear nothing for those either, they count here too.
 - **From the pack** counts recordings you hear from your second visit if you accept [the resource pack](../plugin/README.md#newer-sounds).
   The server gets the recordings from Mojang. The last column shows how much you download once.
   On 1.20.3 to 1.21.5, the largest music discs have their own pack. Your game downloads it while you play, and you hear them from your next visit.
