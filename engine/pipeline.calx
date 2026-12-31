@@ -552,10 +552,11 @@ struct Loaded {
 }
 
 // How much of a chain is built once a call of the login is over, in percent (`Atlas.prepare_login`): the one with the
-// compression, the one with the success, and that one where nothing came before it.
+// compression, the one with the success, and that one where nothing came before it. The call after them also sets up
+// all that the engine looks at beside the steps, and that grows, so it gets the least of them.
 const FIRST_SHARE: i32 = 36
-const SECOND_SHARE: i32 = 70
-const ONLY_SHARE: i32 = 60
+const SECOND_SHARE: i32 = 85
+const ONLY_SHARE: i32 = 72
 
 // What building the step from `protocol` on costs, next to the others: the newer games have far more in their registries,
 // and more packets. In loop turns it is 30,000 for a step before 1.18.2 and 110,000 for one after.
