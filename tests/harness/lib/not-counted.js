@@ -17,16 +17,35 @@ import { allItCan, hiddenBest } from './block-acts.js'
 import { grouped } from './block-acts-page.js'
 import { allTheyCan } from './display-acts.js'
 import { beyond, looksAtTheClick } from './item-acts.js'
+import { kind, use } from './item-kinds.js'
 import { leftIn, versions } from './item-report.js'
 import { repoRoot } from './paths.js'
+import { layout } from './survival/containers.js'
+import { menuNames } from './survival/menu.js'
 import { PROTOCOLS, RELEASES } from './versions.js'
 
 /** The oldest version that has been gone through. Everything of the newest version still counts on those before it. */
-export const SINCE = 477
+export const SINCE = 393
 
 // What was measured there on ten versions from 1.9.4 to 1.21.10 (run 52429815566): 8.6 to 9.1 blocks in two seconds, 1.7 to 1.8 with something held up, and 6.2 to 9.3 in the half
 // second after letting go at five times the speed.
 const WALKED = { free: 'about 9', slowed: 'less than 2', delay: 100, shot: '6 to 9' }
+
+// Only the native controls are out. Check the same layout the bots use to put things in and take them out.
+// The games played both furnaces and the book, including changing the shared page and taking the book (run 52968949141).
+function windowsByUse (protocol) {
+  const out = new Map()
+  if (protocol < SINCE || protocol >= 477) return out
+  for (const name of menuNames(779)) {
+    const { kind, of } = layout({ protocol, options: { packs: true } }, name)
+    if (name !== kind && kind === 'furnace' && [0, 1, 2].every(n => of(n) === n)) {
+      out.set(name, ['A separate furnace type', 'Your game has one furnace screen. The title, slots, flames and progress arrow count. The recipe book is the regular furnace book.'])
+    } else if (name === 'lectern' && kind === null) {
+      out.set(name, ['Buttons beside the book', 'Only the book screen can show the pages. Its arrows turn your own pages and its only other button closes the book. Reading, changing the shared page and taking the book all count. Use the extra page at the end.'])
+    }
+  }
+  return out
+}
 
 /**
  * For each protocol what isn't counted under "Use: blocks": `blocks` has by name what its game can't have of each (`allItCan`), and `gone` the names of those of which nothing is
@@ -37,7 +56,7 @@ export function notCounted (acts, used = leftIn(fs.readFileSync(path.join(repoRo
   return new Map(PROTOCOLS.map(id => {
     const blocks = id >= SINCE && acts.has(id) ? allItCan(id, acts.get(id).keys()) : new Map()
     const left = id >= SINCE && used.get(id) || new Map()
-    return [id, { blocks, gone: [...blocks].filter(([, lacks]) => lacks.both === lacks.of).map(([name]) => name), items: { left, ...beyond(id, left) }, displays: allTheyCan(id) }]
+    return [id, { blocks, gone: [...blocks].filter(([, lacks]) => lacks.both === lacks.of).map(([name]) => name), items: { left, ...beyond(id, left) }, windows: windowsByUse(id), displays: allTheyCan(id) }]
   }))
 }
 
@@ -67,7 +86,12 @@ function said (protocol, name, { body, outline, both, hasty, of, nearer, other, 
 
 const COUNTED = { stack: 'How many go in a slot', wear: 'The bar that shows how worn it is' }
 /** The same of an item: `what` differs with the pack, and it counts by its use if it is in `part`. */
-function saidOf (name, what, part) {
+function saidOf (name, what, part, protocol) {
+  if (protocol < 477 && part) {
+    if (use(name) === 'drink') return [COUNTED.stack, 'Your game can drink milk and potions. Both take a slot each. Drinking counts.']
+    if (kind(name) === 'bed') return [COUNTED.stack, 'Only a bed puts down both halves at once. Each bed takes a slot. Placing it counts.']
+    return [COUNTED.stack, 'Only items that wear out can show a different model for each stack in this game. They take a slot each. Its use counts.']
+  }
   if (part) return [what.map(w => COUNTED[w]).join('. '), 'In this version that belongs to the item your game shows, and no item that works the same has it right. Its use counts.']
   const looks = looksAtTheClick(name)
   if (looks === 1) return ['All of it', 'What goes down the same way in this version has no look to spare, and nothing else does the same when you click.']
@@ -79,8 +103,8 @@ export function listOf (all) {
   const line = cells => `| ${cells.join(' | ')} |`
   const some = [...all].filter(([id]) => id >= SINCE && id < 778).reverse()
   const counts = []
-  for (const [id, { blocks, gone, items }] of some) {
-    const cells = [gone.length, blocks.size - gone.length, items.gone.length, items.part.length]
+  for (const [id, { blocks, gone, items, windows }] of some) {
+    const cells = [gone.length, blocks.size - gone.length, items.gone.length, items.part.length, windows.size]
     if (counts.at(-1)?.cells.join() === cells.join()) counts.at(-1).ids.push(id)
     else counts.push({ ids: [id], cells })
   }
@@ -117,9 +141,9 @@ export function listOf (all) {
     '- One that breaks too soon, if another block is as near and takes about as long to dig as the real one.',
     '- Missing music discs. Adding them would make it take longer to join.', '',
     ...PROTOCOLS[0] < SINCE ? [`We check versions from newest to oldest. We still count everything before ${oldest}${displays.length ? ', but for [displays](#displays)' : ''}.`, ''] : [],
-    line(['Version', 'Blocks not counted', 'Blocks counted by a part', 'Items not counted', 'Items counted by a part']), '|---|---:|---:|---:|---:|',
+    line(['Version', 'Blocks not counted', 'Blocks counted by a part', 'Items not counted', 'Items counted by a part', 'Windows counted by a part']), '|---|---:|---:|---:|---:|---:|',
     ...counts.map(({ ids, cells }) => line([versions(ids), ...cells])), '',
-    'The blocks leave "Use: blocks", and the items leave "Use: items". So does a spear\'s charge on foot. Every other column still counts everything' + (displays.length ? ', but for displays in "Mobs".' : '.'), '',
+    'These limits apply to the three "Use" columns. A spear\'s charge on foot also leaves "Use: items". The other columns still count everything' + (displays.length ? ', but for displays in "Mobs".' : '.'), '',
     '### Spears on foot', '',
     'Up to 1.21.10, a game slows you to a fifth of your walking speed while you hold an item up. A spear needs speed to hurt, so Refract doesn\'t let your game raise it by itself on foot.',
     'The charge still hurts. Your own arm hangs down meanwhile, and letting go counts about 0.3 seconds late.', '',
@@ -132,9 +156,14 @@ export function listOf (all) {
     'These you can use, and the server gets it right. Your game does something else until the server answers.',
     'A resource pack changes how an item looks, not what it does. So Refract sends you an item your game has, one that does the same when you click.',
     'What it puts down at the click must look right too. A pack can only change the look of a block your game has twice.', '',
-    'We ask every item in your version (`tests/harness/lib/item-acts.js`), and [the games themselves](dev/TESTING.md#what-isnt-counted) which of their blocks go several times in one place.',
+    'On 1.13 to 1.13.2 a pack can tell two stacks of the same item apart by wear. The hand you use, the time, the compass direction and a cooldown cannot give each stack its own picture.',
+    'We still count a missing action, such as placing a block, even when the stack size cannot match.', '',
+    'From 1.14 on we ask every item in your version (`tests/harness/lib/item-acts.js`), and [the games themselves](dev/TESTING.md#what-isnt-counted) which of their blocks go several times in one place.',
     'Pink petals go down like wildflowers and leaf litter, but every one of their looks is a petal you can meet. You would see petals after each click.', '',
-    ...table('Items', ({ items: { left, gone, part } }) => [...left].filter(([name]) => gone.includes(name) || part.includes(name)).map(([name, what]) => [name, ...saidOf(name, what, part.includes(name))])),
+    ...table('Items', ({ items: { left, gone, part } }, id) => [...left].filter(([name]) => gone.includes(name) || part.includes(name)).map(([name, what]) => [name, ...saidOf(name, what, part.includes(name), id)])),
+    '### Windows', '',
+    'We count the parts you can use. A resource pack cannot add a window type or change what a button does.', '',
+    ...table('Windows', ({ windows }) => [...windows].map(([name, why]) => [name, ...why])),
     ...displays.length ? ['### Displays', '',
       'A display is text, a block or an item that a plugin or a command puts up. No game before 1.19.4 has them, so Refract shows them with entities that game does have.',
       'We went through all of those entities (`tests/harness/lib/display-acts.js`). A display counts once we show everything that one of them can.', '',

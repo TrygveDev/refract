@@ -72,7 +72,8 @@ export const PARTS = [
   { part: 'where it is', values: ['translation'], left: () => null },
   {
     part: 'its size', values: ['scale'], why: 'A size is one of a stand\'s, or one that a model or a font of the pack was made in.',
-    left: (kind, p) => kind !== 'text' ? 'more than two sizes, by models of the pack' : `sizes in steps, by ${p >= FONTS ? 'fonts of the pack' : 'a stand for each letter'}`
+    // From 1.16 on there are sixteen, from three eighths of the usual one to eight times it.
+    left: (kind, p) => kind !== 'text' ? 'more than two sizes, by models of the pack' : p < FONTS ? 'sizes in steps, by a stand for each letter' : 'other letters than the pack has, such as Chinese ones, by a stand for each'
   },
   {
     part: 'how it is turned', values: ['left_rotation', 'right_rotation', 'billboard_render_constraints'],
@@ -92,11 +93,11 @@ export const PARTS = [
   { part: 'its outline', values: ['glow_color_override'], of: ['item', 'block'], why: 'It has one of the 16 colors of a team.', left: () => null },
   {
     part: 'the box behind it', values: ['background_color'], of: ['text'], why: 'Every name has the same box, and another takes a model or a font of the pack.',
-    left: (_, p) => `a box of another color, or none, by ${p >= FONTS ? 'a font of the pack' : 'a stand for each letter'}`
+    left: (_, p) => p < FONTS ? 'a box of another color, or none, by a stand for each letter' : null
   },
   {
     part: 'its letters', values: ['text_opacity', 'style_flags'], of: ['text'], why: 'Every name shows through walls.',
-    left: (_, p) => p >= FONTS ? 'shadows and faint letters, by fonts of the pack' : null
+    left: (_, p) => p >= FONTS ? 'faint letters, by fonts of the pack' : null
   },
   // The newest game draws no outline around a text either.
   { part: 'nothing', values: ['glow_color_override'], of: ['text'], left: () => null },
