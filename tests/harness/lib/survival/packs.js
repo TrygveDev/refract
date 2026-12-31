@@ -70,7 +70,8 @@ export function takePacks (client, { no = false, after = 0 } = {}) {
       }
       const response = await fetch(offer.url)
       const sha1 = crypto.createHash('sha1').update(Buffer.from(await response.arrayBuffer())).digest('hex')
-      const good = response.status === 200 && sha1 === offer.hash
+      // One without a sum is taken as it is, as another plugin on the server may offer one.
+      const good = response.status === 200 && (!offer.hash || sha1 === offer.hash)
       if (good) row.loaded = true
       else row.error = `the download gave ${response.status} and ${sha1}, not ${offer.hash}`
       reply(offer, good ? 0 : 2)

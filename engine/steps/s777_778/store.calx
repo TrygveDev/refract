@@ -3,6 +3,7 @@ module steps.s777_778.store
 
 import steps.s777_778.hand.{Hand}
 import steps.s777_778.hanging.{Boards}
+import steps.s777_778.heads.{Heads}
 import steps.s777_778.items.{Items, Tools}
 import steps.s777_778.jukebox.{Jukebox}
 import steps.s777_778.laid.{Laid}
@@ -55,6 +56,8 @@ pub struct Store {
     pub punched: List<Position>
     /// The blocks the client walks into and the server doesn't let it.
     pub obstacles: Obstacles
+    /// The shelf mushrooms the client has as heads.
+    pub heads: Heads = Heads {}
     /// Whether the player is in a game mode that takes its time to break a block.
     pub digs: bool = false
     /// Whether a block is there still after the first hit, whatever it is: in adventure mode, where the player's item has to be made for it.
