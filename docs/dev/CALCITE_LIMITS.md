@@ -1,7 +1,7 @@
 # Compatibility boundaries
 
 Refract runs inside Calcite 26.4.1 (protocol 779). Unless noted, these limits also apply to stable Calcite 1.0.
-We pin the release SDK and test server to [b4b0c85c](https://github.com/ellipog/calcite/commit/b4b0c85ce43b5238791873c847488e8aaccbc121), Calcite's `main` on 31 December 2026.
+We pin the release SDK and test server to [37222ffe](https://github.com/ellipog/calcite/commit/37222ffe140c1466df9a27ceafc8b2c84c66ba4a), Calcite's `main` on 31 December 2026.
 See [Building Refract](BUILDING.md) for the builds.
 
 [Calcite #1296](https://github.com/ellipog/calcite/pull/1296) fixed the original login wait.
@@ -13,6 +13,7 @@ See [Building Refract](BUILDING.md) for the builds.
   grants the bundle in `plugins/` its requested `raw_packets` access unless denied.
   See [the guide](../../plugin/README.md#servers-with-strict-trust) for strict mode.
 - Calcite allows **256 connection heaps** at once (`MAX_CONNECTION_HEAPS`). At that limit it refuses further connections from versions other than 26.4.1 and logs the reason.
+  With [Calcite #2714](https://github.com/ellipog/calcite/pull/2714), which isn't merged yet, it is `max-players` and 256 more, up to 768 ([measured](TESTING.md#a-crowd)). Refract needs no change for it.
   Calcite creates a native instance on demand for each claimed connection. The plugin heap limit bounds memory per connection.
   Calcite releases the heap on close, failure or disable. Only native plugins have this feature.
   See [how much memory an older player uses](TESTING.md#what-older-players-cost).
@@ -32,6 +33,10 @@ See [Building Refract](BUILDING.md) for the builds.
   better, so Refract calls `connection_use_once` ([Calcite #1457](https://github.com/ellipog/calcite/pull/1457)) for every
   client it translates. What takes time, such as eating or drawing a bow, the client starts to show until the server stops it.
   From a boat it holds for 1.17 to 1.20.1 since [Calcite #1487](https://github.com/ellipog/calcite/pull/1487).
+  - The rest of the click has to come in the same tick or the next. If the line loses that packet and sends it again, it comes later and is a click of its own: now and then from 90 ms
+    late on, and nearly always from 120 ms (*measured* with bots on 1.8.9, 1.12.2 and 1.16.5, run 52982362068). [Calcite #2698](https://github.com/ellipog/calcite/pull/2698) makes it half a
+    second, if nothing came between, and isn't merged yet. Refract can't do that itself, as only the server knows whether the block took the click.
+    It says when the game itself took one: such a game swings its arm at once, and the newest server gets no swing, so a `tick_end` goes there in its place (`steps/s767_768`). Stage `late-click` checks both.
 - **Calcite sends a client its chunks and items once more** when Refract calls `connection_resend` ([Calcite #1517](https://github.com/ellipog/calcite/pull/1517), plugin API 1.16), for one that got
   the newer textures while it was in the world ([LEGACY_TEXTURES](LEGACY_TEXTURES.md#how-it-works)). Two small things are left there: with a view distance over 32 the near chunks wait for all the
   far ones, and a torch placed in the tick its chunk goes again can come with the light from before.
@@ -59,7 +64,7 @@ See [Building Refract](BUILDING.md) for the builds.
 - **When the server crashes, older players are out and have to join again.** On Linux and macOS Calcite keeps the connections in a process of its own, which holds its players on 26.4.1 until the server is back. On Windows a crash ends the server for everyone. That process writes to them itself and knows only the packets of 26.4.1, so it closes the
   connection of everyone a plugin translates for ([D2641](https://github.com/ellipog/calcite/blob/main/docs/decisions/D2641.md)). To hold them, Calcite would need the bytes for each version from Refract beforehand, a keep-alive among them.
 - **Older players can't go from one server of a Calcite network to another.** From Calcite 1.2 on, one Calcite on Linux or macOS can run several servers behind one port (`network.toml`), and a plugin sends players from one to the next. The same process does that by asking the game back to
-  configuration, which it can't do for a game that a plugin translates for ([D2758](https://github.com/ellipog/calcite/blob/main/docs/decisions/D2758.md)). So it says no: they play on where they are, on the server that takes new players, and read "Can't connect to server" in chat. *Read in code and docs*, not played.
+  configuration, which it can't do for a game that a plugin translates for ([D2758](https://github.com/ellipog/calcite/blob/main/docs/decisions/D2758.md)). So it says no: they play on where they are, on the server that takes new players, and since [Calcite #2692](https://github.com/ellipog/calcite/pull/2692) they read "Incompatible client! Please use 26.4.1" in chat, where it said "Can't connect to server" before. *Read in code and docs*, not played.
 - **Messages to a region or the plugin's global instance can arrive late.** Calcite delivers them while the plugin has time left in the tick.
   With many older clients, translating packets can use that time every tick. When a tick starts late, stable Calcite 1.0 delivers no messages.
   Newer builds allow a tenth of a tick ([Calcite #1949](https://github.com/ellipog/calcite/pull/1949)).
@@ -86,9 +91,11 @@ See [Building Refract](BUILDING.md) for the builds.
   unsigned chat message and every command with a signed argument (`/msg`, `/me`, `/say` and the like). Games through 1.18.2 sign nothing, and what 1.19 to
   1.19.2 sign is made another way than 26.4.1 checks, so [step 760_761](../../engine/steps/s760_761/chat.calx) drops it. Those players get in
   and play, but nobody hears them. Nobody can sign for them, and Refract doesn't go around the owner's setting: the
-  log says once what to set (`plugin/unsigned.calx`). Chat of 1.19.3 through 1.21.11 keeps its signature through every step.
-  `check-online.mjs --secure-chat` tests both, and `--any-chat` the same with the setting off: Calcite still takes the chat sessions of newer players then
-  and passes their signatures on. Servers with `online-mode=false` aren't affected. One behind Velocity that kept `online-mode=true` is: Calcite
+  log says once what to set (`plugin/unsigned.calx`). With `unsigned-chat-for-older-versions=true` in `calcite.properties` Calcite takes theirs unsigned
+  and still wants everyone else's signed ([Calcite #2710](https://github.com/ellipog/calcite/pull/2710)). It then tells their connection that
+  chat isn't enforced, so the log says nothing and Refract has nothing to do for it. Chat of 1.19.3 through 1.21.11 keeps its signature through every step.
+  `check-online.mjs --secure-chat` tests both, and `--any-chat` the same with `enforce-secure-profile=false`: Calcite still takes the chat sessions of newer players then
+  and passes their signatures on. `--older-unsigned` tests the new setting. Servers with `online-mode=false` aren't affected. One behind Velocity that kept `online-mode=true` is: Calcite
   leaves the accounts to the proxy then, and still asks for signed chat.
 - [Calcite #1340](https://github.com/ellipog/calcite/pull/1340) adds an opt-in notification
   for translators that own login. Refract still uses host authentication. The callback
