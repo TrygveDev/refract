@@ -445,23 +445,23 @@ fn a_text_display_is_an_invisible_stand_for_each_line() {
     // The next line's UUID: the display's with its number in it, the other half turned over.
     let second = "1111111111111110eeeeeeeeeeeeeeee"
     // While it has no text the stand is where the display is, for who may sit on it. Then one line: the
-    // middle of a display's letters is 0.15 up, a name's 0.4.
+    // middle of a display's letters is 0.125 up, a name's 0.4.
     assert(down(mut t, "spawn_entity", spawned(8, same, "64", 70.0)) == [stand(8, same, 70.0), named(8, String(), true)])
-    var shop_is = again(10.0, 69.75, 5.0)
+    var shop_is = again(10.0, 69.725, 5.0)
     shop_is.push(named(8, words("Shop"), false))
     assert(down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\""))) == shop_is)
     // Two: the first moves up, the second gets a stand where the first was. Its scale and its width
     // don't change a line that has room.
     let two = down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\\nOpen\"")))
-    assert(two == [moved_to(8, 70.0), stand(FURTHER, second, 69.75), named(FURTHER, words("Open"), true)], "{two}")
+    assert(two == [moved_to(8, 69.975), stand(FURTHER, second, 69.725), named(FURTHER, words("Open"), true)], "{two}")
     // Both move, turn or go somewhere else.
-    assert(down(mut t, "rel_entity_move", String("0810000000000000")) == [went(8, 11.0, 70.0, 5.0), went(FURTHER, 11.0, 69.75, 5.0)])
+    assert(down(mut t, "rel_entity_move", String("0810000000000000")) == [went(8, 11.0, 69.975, 5.0), went(FURTHER, 11.0, 69.725, 5.0)])
     assert(down(mut t, "entity_look", String("08404000")).len() == 0usize)
     var there = Writer.new()
     there.f64(10.0)
     there.f64(80.0)
     there.f64(5.0)
-    assert(down(mut t, "entity_teleport", "08{hex_of(there)}000000") == [moved_to(8, 80.0), moved_to(FURTHER, 79.75)])
+    assert(down(mut t, "entity_teleport", "08{hex_of(there)}000000") == [moved_to(8, 79.975), moved_to(FURTHER, 79.725)])
     // It gets on something: both lines ride on a pile of things nobody sees, and its own stand has no name. The second is the name of a stand on a cloud, and the first that of one on fangs.
     let on = down(mut t, "set_passengers", String("07020908"))
     let (cloud, fangs, shop, open) = (varint(FURTHER + 1), varint(FURTHER + 2), varint(FURTHER + 3), varint(FURTHER + 4))
@@ -485,7 +485,7 @@ fn a_text_display_is_an_invisible_stand_for_each_line() {
     _ = down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\\nOpen\"")))
     // Off again it is two stands.
     let off = down(mut t, "set_passengers", String("070109"))
-    assert(off == [cb("entity_destroy", "04{cloud}{fangs}{shop}{open}"), cb("set_passengers", String("0800")), moved_to(8, 80.0), named(8, words("Shop"), false), stand(FURTHER + 5, second, 79.75), named(FURTHER + 5, words("Open"), true), cb("set_passengers", String("070109"))], "{off}")
+    assert(off == [cb("entity_destroy", "04{cloud}{fangs}{shop}{open}"), cb("set_passengers", String("0800")), moved_to(8, 79.975), named(8, words("Shop"), false), stand(FURTHER + 5, second, 79.725), named(FURTHER + 5, words("Open"), true), cb("set_passengers", String("070109"))], "{off}")
     // Removed, with both its stands, and nothing of it left.
     assert(down(mut t, "entity_destroy", String("020809")) == [cb("entity_destroy", "0308{varint(FURTHER + 5)}09")])
     assert(down(mut t, "rel_entity_move", String("0810000000000000")) == [cb("rel_entity_move", String("0810000000000000"))])
@@ -658,6 +658,20 @@ fn a_text_over_somebody_goes_down_with_them_and_shines_on_stands_alone() {
 }
 
 @test
+fn a_text_over_somebody_that_changes_unseen_comes_back_with_its_new_words() {
+    var t = translator()
+    let says = |all: List<String>, what: str| all.any(|p| p.contains(to_hex(what.to_bytes().copy())))
+    _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "64", 70.0))
+    _ = down(mut t, "entity_metadata", data_of(8, text_entry("\"Twenty\"")))
+    assert(says(down(mut t, "set_passengers", String("070108")), "Twenty"))
+    // As large as nothing, and as before again.
+    _ = down(mut t, "entity_metadata", data_of(8, "0b1a{"00".repeat(12usize)}"))
+    assert(not says(down(mut t, "entity_metadata", data_of(8, text_entry("\"Nineteen\""))), "Nineteen"))
+    let back = down(mut t, "entity_metadata", data_of(8, "0b1a{"3f800000".repeat(3usize)}"))
+    assert(says(back, "Nineteen") and not says(back, "Twenty"), "{back}")
+}
+
+@test
 fn a_text_that_shines_burns_in_every_line() {
     var t = translator()
     _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "64", 70.0))
@@ -676,10 +690,10 @@ fn displays_on_a_display_are_where_it_is() {
     _ = down(mut t, "spawn_entity", spawned(9, same, "64", 75.0))
     _ = down(mut t, "entity_metadata", data_of(9, text_entry("\"One\\nTwo\"")))
     let on = down(mut t, "set_passengers", String("080109"))
-    assert(on == [moved_to(9, 70.0), moved_to(FURTHER, 69.75)], "{on}")
+    assert(on == [moved_to(9, 69.975), moved_to(FURTHER, 69.725)], "{on}")
     // Where the first goes the others go, each to its own place. Nobody rides for the client.
     let moved = down(mut t, "rel_entity_move", String("0810000000000000"))
-    assert(moved == [went(8, 11.0, 70.0, 5.0), went(9, 11.0, 70.0, 5.0), went(FURTHER, 11.0, 69.75, 5.0)], "{moved}")
+    assert(moved == [went(8, 11.0, 70.0, 5.0), went(9, 11.0, 69.975, 5.0), went(FURTHER, 11.0, 69.725, 5.0)], "{moved}")
     // On a cow (7) a block is on another stand, which rides along.
     _ = down(mut t, "entity_metadata", data_of(8, "160e{varint(4272)}"))
     let cow = down(mut t, "set_passengers", String("070108"))
@@ -692,7 +706,7 @@ fn displays_on_a_display_are_where_it_is() {
     let off = down(mut t, "set_passengers", String("0700"))
     assert(off.contains(worn(8, 73)) and off.contains(cb("entity_destroy", "01{varint(HAT_IDS.0)}")) and off.contains(cb("set_passengers", String("0800"))), "{off}")
     assert(off.contains(cb("entity_destroy", "04{cloud}{fangs}{one}{two}")) and off.contains(cb("set_passengers", String("0900"))), "{off}")
-    assert(off.contains(went(9, 11.0, 70.0, 5.0)) and off.contains(named(9, words("One"), false)) and off.contains(named(FURTHER + 5, words("Two"), true)), "{off}")
+    assert(off.contains(went(9, 11.0, 69.975, 5.0)) and off.contains(named(9, words("One"), false)) and off.contains(named(FURTHER + 5, words("Two"), true)), "{off}")
 }
 
 @test
@@ -718,7 +732,7 @@ fn a_text_display_goes_where_its_transformation_puts_it() {
     let same = "11".repeat(16usize)
     _ = down(mut t, "spawn_entity", spawned(8, same, "64", 70.0))
     _ = down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\"")))
-    // Twice the size (entry 11, a vector): its middle is 0.15 higher.
+    // Twice the size (entry 11, a vector): its middle is 0.125 higher.
     let scale = "40000000".repeat(3usize)
     let grown = down(mut t, "entity_metadata", data_of(8, "0b1a{scale}"))
     assert(grown.len() == 1usize and grown[0].starts_with("c {id_of(761, Bound.Clientbound, "entity_teleport")}:"), "{grown}")
@@ -727,7 +741,9 @@ fn a_text_display_goes_where_its_transformation_puts_it() {
     assert(down(mut t, "entity_metadata", data_of(8, "0b1a{nothing}")).contains(named(8, String(), false)))
     assert(down(mut t, "entity_metadata", data_of(8, "0b1a{scale}")).contains(named(8, words("Shop"), false)))
     assert(down(mut t, "entity_metadata", data_of(8, "190005")) == [moved_to(8, 70.0), named(8, String(), false)])
-    assert(down(mut t, "entity_metadata", data_of(8, "1900ff")) == [moved_to(8, 69.9), named(8, words("Shop"), false)])
+    let back = down(mut t, "entity_metadata", data_of(8, "1900ff"))
+    // It comes anew, as it would be seen on its way otherwise.
+    assert(back == [cb("entity_destroy", String("0108")), stand(8, same, 70.0 + (0.25 - 0.4)), named(8, String(), true), named(8, words("Shop"), false)], "{back}")
 }
 
 // A falling block nobody sees, the first of a click area, on the stand it rides.

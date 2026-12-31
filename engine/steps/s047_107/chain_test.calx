@@ -9,7 +9,7 @@ import steps.s047_107.entry as legacy
 import steps.s107_108.entry as dimension
 import steps.s108_109.entry as passengers
 import steps.s109_110.entry as chunks
-import wire.{Reader, Writer, from_hex, to_hex}
+import wire.{Position, Reader, Writer, from_hex, to_hex}
 
 fn between(lo: i32, hi: i32) -> Step? {
     return match (lo, hi) {
@@ -125,6 +125,51 @@ fn a_shulkers_cell_is_solid_for_as_long_as_it_sits_there() ! Error {
     _ = t.clientbound(3, come(8, 69, 0.5, 64.0, 0.5), mut out)
     _ = t.clientbound(0x30, from_hex("020708"), mut out)
     assert(try blocks(out) == ["0 64 0 0"], "{try blocks(out)}")
+}
+
+@test
+fn a_shulker_stays_solid_when_the_server_says_that_its_cell_is_air() ! Error {
+    var t = try translator(110)
+    var out = Output.new()
+    var come = Writer.new()
+    come.varint(7)
+    come.raw([0; 16])
+    come.u8(69)
+    for n in [-1.5, 64.0, 2.5] { come.f64(n) }
+    come.raw([0; 9])
+    come.u8(255)
+    let now = |x: i32, state: i32| {
+        var w = Writer.new()
+        w.position(Position { x: x, y: 64, z: 2 }, 107)
+        w.varint(state)
+        w.into_bytes()
+    }
+    // Two blocks of the chunk at -1, 0: the shulker's, and one beside it.
+    let both = from_hex("ffffffff 00000000 02 e240 00 d240 00")
+    var chunk = Writer.new()
+    chunk.raw(from_hex("ffffffff 00000000 01 00 8002"))
+    chunk.raw([1; 256])
+    chunk.varint(0)
+    _ = t.clientbound(0x0b, now(-2, 0), mut out)
+    assert(try blocks(out) == ["-2 64 2 0"], "{try blocks(out)}")
+    _ = t.clientbound(3, come.into_bytes(), mut out)
+    assert(try blocks(out) == ["-2 64 2 2656"], "{try blocks(out)}")
+    // The server tells who stands there of the air under them.
+    _ = t.clientbound(0x0b, now(-2, 0), mut out)
+    assert(try blocks(out) == ["-2 64 2 2656"], "{try blocks(out)}")
+    _ = t.clientbound(0x0b, now(-3, 0), mut out)
+    assert(try blocks(out) == ["-3 64 2 0"], "{try blocks(out)}")
+    _ = t.clientbound(0x10, both.copy(), mut out)
+    client(out, 0x22, "ffffffff0000000002e240e014d24000")
+    // The chunk comes again, and the barrier behind it.
+    _ = t.clientbound(0x20, chunk.into_bytes(), mut out)
+    assert(out.to_client.len() == 2usize and out.to_client[0].id == 0x21)
+    assert(try blocks(out) == ["-2 64 2 2656"], "{try blocks(out)}")
+    // Without the shulker it is air like any other.
+    _ = t.clientbound(0x30, from_hex("0107"), mut out)
+    assert(try blocks(out) == ["-2 64 2 0"], "{try blocks(out)}")
+    _ = t.clientbound(0x0b, now(-2, 0), mut out)
+    assert(try blocks(out) == ["-2 64 2 0"], "{try blocks(out)}")
 }
 
 @test

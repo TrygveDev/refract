@@ -7,7 +7,7 @@ import { makes } from './made.js'
 import { startProcess } from './proc.js'
 import { takeTurn } from './queue.js'
 import { readSources } from './reach.js'
-import { calx } from './shared.js'
+import { calx, pathWith } from './shared.js'
 import { gameVersionOf, PROTOCOLS } from './versions.js'
 
 const FACTS = 'tools/textures/facts/all.mjs'
@@ -34,7 +34,7 @@ async function make (maker, { root, exe, env, xlate }) {
   const turn = long ? await takeTurn(undefined, { job: 'made', log: console.log }) : null
   const one = by.endsWith('.calx')
     ? startProcess(exe, ['run', '--release', '--no-line', by, '--', ...given], { cwd: root, env })
-    : startProcess(process.execPath, [by, ...given], { cwd: root, env: process.env })
+    : startProcess(process.execPath, [by, ...given], { cwd: root, env: exe ? { ...process.env, PATH: pathWith(exe) } : process.env })
   const { code } = await one.exited
   turn?.giveBack()
   console.log(`${code === 0 ? 'made again by' : 'FAILED'} ${by} in ${Math.round((Date.now() - began) / 1000)} s`)
@@ -48,7 +48,7 @@ async function make (maker, { root, exe, env, xlate }) {
 
 /** Runs `makers`, as `stale` or `named` of lib/made.js give them, and gives the names of those that couldn't, or that wait for one that couldn't. Those that read nothing another one makes run side by side. */
 export async function makeHere (root, makers) {
-  const { exe, env } = makers.some(m => m.measured || m.by.endsWith('.calx')) ? calx(root) : {}
+  const { exe, env } = makers.some(m => m.measured || [m.by, ...m.also ?? []].some(file => file.endsWith('.calx'))) ? calx(root) : {}
   const tools = { root, exe, env: { ...env, CALX_LTO: '0' }, xlate: path.join(root, 'build', 'check', process.platform === 'win32' ? 'xlate.exe' : 'xlate') }
   const done = new Map()
   let translator

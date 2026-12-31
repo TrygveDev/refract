@@ -214,7 +214,7 @@ pub fn value(items: Items, id: i32, r: mut Reader, w: mut Writer) ! Error {
         1 | 12 | 19 | 20 | 21..=24 | 26..=32 | 35..=38 | 42 | 43 => w.varint(try r.varint()),
         2 => w.varlong(try r.varlong()),
         3 => try r.copy_to(mut w, 4usize),
-        4 => w.string(try r.string(MAX_STRING), MAX_STRING),
+        4 => try r.pass_string(mut w, MAX_STRING),
         // component, optional component and NBT: going from 1.21.5 to 1.21.4 the text gets
         // 1.21.4's form, on the wire or stored as JSON in NBT (`types.text`). The only components are the name of an
         // entity and the text of a text display, which 1.12.2 sees as names.
@@ -289,7 +289,7 @@ pub fn value(items: Items, id: i32, r: mut Reader, w: mut Writer) ! Error {
             let has = try r.present()
             w.present(has)
             if has {
-                w.string(try r.string(MAX_STRING), MAX_STRING)
+                try r.pass_string(mut w, MAX_STRING)
                 try r.copy_to(mut w, 8usize)
             }
         },

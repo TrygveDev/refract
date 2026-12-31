@@ -132,9 +132,12 @@ export function howMuch (acts, except = notCounted(acts)) {
     const right = lent ? lent.shown + lent.coats + (lent.left.same ?? 0) : id < FLAT ? missing.filter(b => toldOf(b.name, id) || unseen.includes(b.name)).length : 0
     if (lent && lent.missing !== lacks) throw new Error(`Protocol ${id} lacks ${lacks} blocks, and ${lent.missing} by the pack`)
     const lacked = own ? 0 : lacksItems.get(id)
-    const { blocks: part, gone, items: apart, displays } = except.get(id)
+    const { blocks: part, gone, items: apart, windows: byUse, displays } = except.get(id)
     const some = pack && id >= SINCE // what its game can't have has left its count
     if (some && usedWith.get(id) + riding.get(id) + apart.left.size !== kinds) throw new Error(`docs/ITEMS.md names ${apart.left.size} items that protocol ${id} uses another way, and counts others`)
+    for (const name of byUse.keys()) {
+      if (!other.get(id).has(name.replaceAll('_', ' '))) throw new Error(`docs/WINDOWS.md no longer has ${name} as another window on ${id}`)
+    }
     const row = {
       blocks: { count: blocks.size - lacks + right, of: blocks.size },
       items: { count: kinds - lacked + (pack?.items ?? 0) + (id === pack?.protocols[0] ? pack.early ?? 0 : 0), of: kinds },
@@ -144,7 +147,7 @@ export function howMuch (acts, except = notCounted(acts)) {
         blocks: { count: blocks.size - (own ? 0 : acts.get(id).size) + part.size - gone.length, of: blocks.size - gone.length },
         // What no such game can use on foot counts by how it is used on a mount (`not-counted.js`).
         items: some ? { count: usedWith.get(id) + riding.get(id) + apart.part.length, of: kinds - apart.gone.length } : counted(pack ? usedWith : usedAlike, kinds),
-        windows: { count: of - (own ? 0 : other.get(id).size), of, played: RELEASES.get(id).find(v => played.has(v)) }
+        windows: { count: of - (own ? 0 : other.get(id).size) + byUse.size, of, played: RELEASES.get(id).find(v => played.has(v)) }
       }
     }
     for (const n of [row.blocks, row.items, row.mobs, row.sounds, ...Object.values(row.use)]) {
