@@ -598,6 +598,25 @@ fn a_name_the_stack_has_stays_and_an_item_frame_gets_none() ! Error {
 }
 
 @test
+fn a_mark_inside_a_stack_stays_there() ! Error {
+    let up = try Ids.between(404, 477)
+    var inner = LinkedMap<String, Tag>()
+    mark(mut inner, 477, IDS[newer_items(477).0], String())
+    var outer = LinkedMap<String, Tag>()
+    outer.insert(String("BlockEntityTag"), Tag.Compound(inner))
+    var stack = Writer.new()
+    stack.i8(3)
+    write(mut stack, Form.Named, tag_of(outer))
+    let bytes = stack.into_bytes()
+    var r = Reader.new(bytes.copy())
+    var w = Writer.new()
+    try copy_stack(up, 9, Shape { hi: 477 }, mut r, mut w)
+    var out = Reader.new(w.into_bytes())
+    assert((try out.varint()) == (try up.item(9)))
+    assert(out.rest() == bytes and r.left() == 0usize)
+}
+
+@test
 fn a_made_up_mark_changes_no_item() ! Error {
     let up = try Ids.between(404, 477)
     // A mark that names stone (1), which 1.13.2 has.
