@@ -1,6 +1,6 @@
 # What is left of displays before 1.19.4
 
-What the text, block and item displays of commands and plugins still lack before 1.19.4, and how it can be done. The sizes of texts with the pack are done ([#1011](https://github.com/TrygveDev/refract/pull/1011)). **None of the rest is written in code yet.**
+What the text, block and item displays of commands and plugins still lack before 1.19.4, and how it can be done. The sizes of texts with the pack are done ([#1011](https://github.com/TrygveDev/refract/pull/1011)), and so are blocks at their full size (part 2).
 
 What can be seen of displays there today is in [ENTITIES](../ENTITIES.md), and how it works in [the notes of the step](../steps/notes/s761_762.md).
 
@@ -48,20 +48,20 @@ A model of eight or more items and blocks with offsets on a mob that walks, turn
 
 ## 2. Blocks at their full size
 
-A stand's head has a block at 5/8 or 7/16 of its size. The pack can have it larger: a model of the same block with a `display.head` for the full size, chosen by `custom_model_data`. Measured with trial packs on the branch `check/pack-loads` (`tests/harness/bin/pack-loads.js`, run 52487110805, three rounds, the middle one). "One" is 1,500 models: blocks alone at full size. "Three" is 4,500, for three sizes. "All" is 7,400, with 2,900 exact states.
+Done with the pack on 1.14 to 1.19.3 ([#1042](https://github.com/TrygveDev/refract/pull/1042)). A stand's head has a block at 5/8 or 7/16 of its size. The pack has a second model of each block (`tools/textures/full.js`), chosen by `custom_model_data`, which is as large on a head as the block is in the world, and 7/10 of that on a small stand. So there are four sizes. A newer block is itself there too.
 
-Seconds until the game reads again, the first time after its start and later:
+What it cost, six rounds of the pack just before and of this one in Mojang's own games (`tests/harness/bin/pack-loads.js`, run 52975060000), the middle of each. Seconds until the game reads again:
 
-| | Today | One | Three | All |
-|---|---|---|---|---|
-| 1.14.4 | 5.74, 6.39 | 5.73, 6.35 | 6.02, 6.48 | 6.30, 6.81 |
-| 1.16.5 | 7.22, 4.43 | 7.78, 4.67 | 7.92, 4.67 | 8.12, 4.80 |
-| 1.18.2 | 7.62, 7.61 | 7.65, 7.46 | 7.84, 7.40 | 7.42, 7.56 |
-| 1.19.3 | 3.03, 3.22 | 3.69, 3.30 | 3.56, 3.66 | 4.50, 4.04 |
+| | First time, before | After | Later, before | After | MB more to download |
+|---|---|---|---|---|---|
+| 1.14.4 | 7.25 | 7.29 | 7.76 | 7.85 | 0.32 |
+| 1.16.5 | 14.46 | 14.09 | 8.80 | 9.12 | 0.34 |
+| 1.18.2 | 9.54 | 9.89 | 9.88 | 9.75 | 0.37 |
+| 1.19.3 | 2.55 | 2.64 | 2.46 | 2.56 | 0.38 |
 
-The pack is 0.56 to 0.68 MB larger with "one", 1.34 to 1.47 with "three" and 2.11 to 2.24 with "all".
+The rounds of one pack lie up to 1.8 s apart. The most it may take was half a second.
 
-Decided: "one" on 1.14 to 1.19.3, after #1011, if the middle of the real pack's rounds isn't more than half a second slower on 1.14.4, 1.16.5, 1.18.2 or 1.19.3. Six rounds on 1.16.5 and 1.19.3, which lie up to 0.7 s apart, and against the pack just before. "Three" and the exact states: no. They stay counted as missing, with this table in the ROADMAP as the reason. 1.9 to 1.13.2: not now. Nothing of the real pack is made yet.
+**Not done, by choice:** models for three sizes, and for the 2,900 exact states a block can have that its item doesn't show, such as lit or open. Trial packs with them were 1.34 to 1.47 and 2.11 to 2.24 MB larger, and took up to 1.5 s longer on 1.19.3 (run 52487110805, three rounds). They stay counted as missing. 1.9 to 1.13.2 have the two sizes of a head: a model there takes a number that says how worn a tool is, and a block has none.
 
 ## 3. Also left
 

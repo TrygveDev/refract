@@ -36,7 +36,7 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
   Only one item can carry a picture for a shape other than a full block. Of the 360 lanterns in the game's structures, 308 hang.
   The torch underneath still shows a flame on top, as it does through 1.13.2.
   *Seen* in Mojang's own 1.8.9 and 1.8.3 beside 26.4.1 (runs 52236907234 and 52236883773).
-- **On 1.8 a campfire's flames stand still** with the pack, and it doesn't smoke: that game moves a picture only if all of it has the same holes.
+- **On 1.8 a campfire's flames stand still** with the pack, and it doesn't smoke: that game moves a picture only if all of it has the same holes. It doesn't crackle either, and nor does a lit candle, though the pack has both recordings. Refract does that for the blocks it lays over others (`engine/steps/s777_778/laid.calx`), and on 1.8 these two are blocks of the game itself. *Seen* in Mojang's own 1.8.9.
 - **On 1.8 a solid block comes a round trip late right under a block with such a stand, and beside a log that lies.** The game puts nothing there by itself and doesn't say what was clicked, so [Refract works it out](LEGACY_TEXTURES.md#whole-blocks-on-18).
   On top of all of them and beside all others it is there at once. Against a brewing stand nothing goes down there, as that game gives it one of two boxes by what was asked for last. Start: `engine/in_the_way.calx`.
 - **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 903 of 933 newer blocks as
@@ -74,8 +74,6 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
   Lichen, veins and vines take longer than one touch, and vines are climbed. `how-much.test.js` goes through them by name, and turns red when a version of the game or a change of ours makes one possible. *Measured* in the tables.
 - **A copper golem statue shows no cracks in water** on 1.20.3 to 1.21.8, and as a star that faces east or west also on land from 1.19.4 to 1.21.4. It needs twelve states that a player can walk around and the pack can empty. A cactus has them, but three of those are plants from 1.19.4 to 1.21.4
   ([why](LEGACY_TEXTURES.md#how-it-works)), which leaves eleven. In water there are only three or four grates of copper. Leaves would do there, as they do up to 1.20.2, but they sound like grass, stairs would let one see through the world beside them, and doors and gates open by themselves at a click. *Measured* in the tables.
-- **Two changes within a twentieth of a second can leave a string slack on the player's screen**, up to 1.18.2. What the plugin reads of the blocks around a placed one (`Ctx.ask_around`) goes out a tick later, behind
-  what the server has said since. *Seen* once with a bot on 1.13.2 that put down three pieces within 0.1 s. A held button takes 0.2 s for each. Start: `answer` in `plugin/blocks.calx`, the channel `AROUND`.
 - **In survival a middle click on a newer block takes nothing in hand** on 1.21.3 and older, even if the player has that block. The game looks through the inventory for the stand-in's own
   item, without the name and the look Refract gives a newer one, and tells the server only when it finds that (`Minecraft.pickBlock` and `Inventory.findSlotMatchingItem`, 1.16.5, 1.19.4, 1.20.4 and 1.21.3 jars). *Read in code.* So nobody hears of the click, and there is nothing to put right. In creative it says what it took, and there `engine/picks.calx` puts it
   right. Still a stand-in there: a block picked with the control key held, which comes with what is in it, and one picked while swimming or gliding, when
@@ -189,7 +187,7 @@ packets. What is left:
   - Scaffolding is a ladder up to 1.13.2. No block there can be both climbed and stood on, so one slides down from the top and holds on by sneaking.
   - Without the pack cave vines go as the lower half of a large fern up to 1.16.5, and with berries as that of a rose bush. Both can be aimed at from all sides, but not climbed. With it they lie over [a vine nobody sees](LEGACY_TEXTURES.md#something-else-under-a-coat) from 1.9 to 1.15.2. Weeping and twisting vines are a vine, with the pack too, and up to 1.13.2 a game climbs one only while it walks
     against something solid, which hanging vines have not.
-  - A column of bubbles carries the player up to 1.12.2 too, and from 1.9 on it is seen and heard, with the pack (`engine/steps/s340_393/fizz.calx`). On 1.8 it is only seen, as [its pack](LEGACY_TEXTURES.md#the-newer-sounds) has none of its sounds. A boat over one floats as on still water,
+  - A column of bubbles carries the player up to 1.12.2 too, is seen, and is heard with the pack (`engine/steps/s340_393/fizz.calx`). A boat over one floats as on still water,
     as it is the player's own game's to move. *Read in code*. Start: `engine/steps/s340_393/bubbles.calx`, which has the columns.
 - **Slow Falling begins late** up to 1.12.2. The player is told of it once they fall, which is there two moves later on a line of 100 ms: from a ledge five blocks high they come down about two thirds of a
   second sooner than on 26.4.1, and from 25 blocks as late (*its own game*, scene `falls.json`). 1.8 begins only 2.3 blocks down, since what is told then could take the next jump from who has just landed. To begin
@@ -207,7 +205,7 @@ packets. What is left:
 - **What a game can't have leaves its count**, so that 100 % is everything that game can do. We have checked 1.13 and newer ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)).
   Next are 1.12.2 to 1.9, and 1.8 last. All 26 hanging signs still count as missing in Blocks through 1.13.2. An item that cannot stack still counts as missing if using it differs too.
   Still missing from 1.19.3 down, newest first, and what each would take:
-  - Golden dandelions, heavy cores, sulfur spikes and pale moss have a real block of their form there, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an item frame or an armor stand for each one near by. The same goes for mud and some ages
+  - Golden dandelions, heavy cores and pale moss have a real block of their form there, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an item frame or an armor stand for each one near by. The same goes for mud and some ages
     of carrots, potatoes and nether wart on 1.14 to 1.18.2, and from 1.16.5 down a moss carpet.
   - On 1.9 to 1.13.2 the pack leaves carrots, potatoes and nether wart all their heights. A few more plants need a stand nearby.
     With the pack, mud has the height of eight layers of snow. The game can take the layers away when their support changes, so the engine sends them again. Footsteps still sound like snow.
@@ -236,6 +234,8 @@ packets. What is left:
 - **1.8 puts nothing down where its own rules have no place for it**: a chest beside a double one that looks the same, a gate or a pumpkin over nothing, a sapling on moss. It only says that the item was used in the air. From 1.9 to 1.12.2 the
   other hand's click says where it was ([how](../steps/notes/s340_393.md#blocks-the-game-turns-down)), unless that hand holds a block the game turns down too. On 1.8 Refract would have to find the block that was meant, as it does where a stand is in the way.
   Start: `engine/in_the_way.calx`.
+- **Kelp is often something else for a moment on 1.13 to 1.13.2 with the pack**, until the server has answered. The game gives it one of 25 ages by chance when it is put down, and the pack has other blocks on 17 to 22 of those. From 1.14 on
+  the item says which age it is ([how](LEGACY_TEXTURES.md#how-it-works)). A stack can't say that on 1.13 (no `BlockStateTag` in the 1.13.2 jar), so the pack would have to keep those ages free.
 - **Without the pack a poplar boat is one of oak on every older version**, with a chest or without. The game draws a boat by its kind and has no other picture to lend. With the pack it is the real one from 1.9 on.
 - **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on (*measured* with bots), and who stands on it freezes all the same. So it is white glass there and not
   snow, which nobody would step off. A cauldron of lava is a burning furnace there, and who stands on it burns as in the lava (*measured*, scene `what-hides-a-danger.json`). A cobweb is the one block 1.8 has that lets a player in as slowly, but it holds them at a quarter of their speed, which the snow doesn't, and nobody would take it for snow. [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
@@ -274,8 +274,8 @@ packets. What is left:
 
 - **One click can use two things when the line loses half of it**, on every version older than the block that took the click. A snowball goes in a decorated pot up to 1.19.4, and another is thrown. An older game sends both halves in the same tick,
   and Calcite takes the second for a click of its own when it comes more than a tick later: now and then from 90 ms late on, nearly always from 120 ms. *Measured* with bots on 1.8.9, 1.12.2 and 1.16.5 (run 52982362068).
-  [Calcite #2698](https://github.com/ellipog/calcite/pull/2698) mends it for up to half a second. It isn't merged yet, so every Calcite there is has it for now, 1.0 and the branch for 1.1 too. Nothing to do in Refract, but for the stage `late-click`, which
-  can be played each time from then on.
+  [Calcite #2698](https://github.com/ellipog/calcite/pull/2698) mends it for up to half a second. It isn't merged yet, so every Calcite there is has it for now, 1.0 and the branch for 1.1 too. Refract's part is done: it says
+  which clicks an older game took itself, or a snowball thrown right behind a door would be taken for the rest of the click that opened it. The stage `late-click` can be played each time from then on.
 
 ### Movement
 
@@ -359,7 +359,7 @@ out. All *read in the client's files* unless it says otherwise.
   - *A block in a sulfur cube* is smaller than the real one: a head wears it at 0.625 of its size, and the server's own item can't have another. And up to 1.13.2, a cube that jumps with one over the border between two parts of the world,
     16 blocks each way, may hide it until it comes down again, as its outside gets there first (*read in code*, not tried).
   - *What isn't a mob and has no look of its own there*, what is met most first: a glow item frame is a plain one up to 1.16.5, and an evoker's fangs and a llama's spit are something else up to 1.10.2. A stand could wear all three.
-  - *Displays*, the text, blocks and items that commands and plugins put up, are names and items on armor stands ([what of them is lost](../ENTITIES.md)). `left` in `tests/harness/lib/display-acts.js` has all that those games could still show of them. [How the rest can be done](DISPLAYS_LEFT.md), with what is measured and decided.
+  - *Displays*, the text, blocks and items that commands and plugins put up, are names and items on armor stands ([what of them is lost](../ENTITIES.md)). `left` in `tests/harness/lib/display-acts.js` has all that those games could still show of them. [How the rest can be done](DISPLAYS_LEFT.md), with what is measured and decided. With the pack a text has its own size from 1.16 on, and a block from 1.14 on.
     Text that hangs still instead of facing the player isn't built, and that is a choice: a name always faces the player, so each letter would need a stand and a model of the pack. A menu of 300 letters would be 300 stands to draw,
     which is worse for the player than text that turns. So text displays stay missing in the count of 1.9 to 1.19.3.
     Where a server's own pack changes the game's letters, only text of the usual size without a shadow has those on 1.16 to 1.19.3. Other sizes and shadows have the letters of the game itself. If the server's letters are wider or narrower than those, the box of a text ends too soon or too late,
@@ -420,10 +420,10 @@ out. All *read in the client's files* unless it says otherwise.
   *Read in code*, with [the ways around it that don't work](LEGACY_TEXTURES.md#the-newer-sounds). What could help is a stand-in that sounds alike for more blocks. Start: `tools/textures/match.js`.
 - **Wax that comes off copper sounds like scraping** up to 1.16.5, unless the copper is oxidized: the server doesn't say which it was, only what the block is afterwards. Calcite's event `player_interact_block` comes before the
   change and could tell, but it would call the plugin for every click of every player. Since plugin API 1.43 a plugin can say which entities an event is for (`event_subscribe_filtered`), but not for this one, and not which item or block. *Read in code.* Start: `rubs` in `engine/own_hands.calx`.
-- **A sound that Refract plays for a mob stays where it began**, on the versions whose game can't have it go along: a bee's hum up to 1.14.4, for the four seconds of its recording. The wind on a happy ghast and the water around a nautilus are told to stop when they do, but 1.9 to 1.9.2
-  know no such word, and go on for up to 12 and 6 seconds. On 1.8 bees and mounts are silent, as its pack hasn't their recordings, and up to 1.16.5 a minecart rolls under water as it does on land. *Read in code.* Start: `engine/voices.calx`.
+- **A sound that Refract plays for a mob stays where it began**, on the versions whose game can't have it go along: a bee's hum up to 1.14.4, for the four seconds of its recording. The wind on a happy ghast and the water around a nautilus are told to stop when they do, but 1.8 to 1.9.2
+  know no such word, and go on for up to 12 and 6 seconds. Up to 1.16.5 a minecart rolls under water as it does on land. *Read in code.* Start: `engine/voices.calx`.
 - **Newer blocks that make a sound by themselves are silent**, as the newest game does that by chance for the blocks around the player, and no server sends it: a beehive that drips up to 1.14.4, a respawn anchor up to 1.15.2, dripstone that drips up to 1.16.5,
-  a trial spawner up to 1.20.2, a vault up to 1.20.4, a creaking heart, hanging moss, an eyeblossom, fireflies, sand, dead bushes and dry grass up to 1.21.1 to 1.21.5, and poplar leaves and ice after that. The packs have these recordings from 1.9 on. *Read in code.* Start: `engine/steps/s777_778/smoke.calx`, which does this for campfires, candles and soul fire, with the pack.
+  a trial spawner up to 1.20.2, a vault up to 1.20.4, a creaking heart, hanging moss, an eyeblossom, fireflies, sand, dead bushes and dry grass up to 1.21.1 to 1.21.5, and poplar leaves and ice after that. The packs have these recordings. *Read in code.* Start: `engine/steps/s777_778/smoke.calx`, which does this for campfires, candles and soul fire, with the pack.
 - **What a player reads and sees, played but not mended.** *Seen in Mojang's own games* on 24 December 2026, with the `read-*` and `see-*` scenes in `tests/harness/scenes`:
   - Honey looks like a bottle of water on 1.9 to 1.10.2, in the player's own hand, and everywhere without the pack. *Seen* on 1.9.4 and 1.10.2 (runs 52259143587 and 52259147057). A stack there only has a color by an effect, and with one it shines purple, which turns honey pink (run 52255794195).
   - A copper torch burns orange up to 1.21.8, and green in 26.4 and from 1.21.9 on. The game makes the flame by itself, for the torch it shows there. *Seen* on 1.21.3 to 1.21.8 (run 52182758217). The torch of the soul burns blue, so it is no nearer.
@@ -462,9 +462,10 @@ out. All *read in the client's files* unless it says otherwise.
   don't make a general implementation.
 - **Many players at once** are *measured* with bots: 20 to 100 for some minutes and 100 for an hour ([what they cost](TESTING.md#many-older-players-near-each-other-and-far-apart)), and 100 who
   [join in the same second](TESTING.md#everybody-joins-in-the-same-second). Left: 100 on a machine that is large enough, with the players on another one.
-- **What Calcite does around each packet** is the next largest cost with many players. After [Calcite #2136](https://github.com/ellipog/calcite/pull/2136) each call still makes, moves and drops a value of 3 KB for all that a plugin may have asked for
-  (`Effects`, *read in its code*), and a packet's bytes are still copied some times on the way. It is 11 to 12 % of the server's thread with 50 in a village (*measured*, [by part](TESTING.md#where-the-time-goes-by-version-and-by-part)).
-  [Calcite #2694](https://github.com/ellipog/calcite/pull/2694) makes it cheaper, and isn't merged yet.
+- **What Calcite does around each packet** was the next largest cost with many players, 17 % of the server's thread with 50 in a village (*measured*, run 52967588701). [Calcite #2694](https://github.com/ellipog/calcite/pull/2694) made each call cheaper and is merged.
+  With [Calcite #2712](https://github.com/ellipog/calcite/pull/2712) one call answers all the packets a player is sent in a tick. *Measured* with both halves (run 52995582593): a whole tick with 50 in a village takes 47.2 to 36.2 ms and 54.2 to 46.2, and beside Calcite b4b0c85c, which has neither, 33.1 to 24.5.
+  With 20 in a usual evening it is within the noise. Once a Calcite with it is pinned in `plugin/get-sdk.sh`: call the SDK's `connection_frames` in place of `connection_frame` in `plugin/refract_plugin.calx`. An older Calcite answers that it doesn't know it, and gets one packet a call as before.
+- **A function looks each of the compiler's thread variables up by itself** with the Calx we build with since #1027: 27,929 lookups in the plugin, and 8,586 with the one 0.5.0 is built with. [Calx #371](https://github.com/ellipog/calx/pull/371) mends it, and a call takes 7 and 8 % less with 50 in a village and 3 % less with 20 (*measured*, run 52988802636). It needs no change here but a Calx that has it.
 - **A chunk that took more than 20 ms now and then** is probably gone, which more evenings have to show. It was *seen* 13 times in 86 evenings of bots on GitHub's
   machines, among 268 million calls: chunks of 27 to 37 KB to players on 1.16.5, 1.20.1, 1.21.1 and 1.21.8 that took 25 to 53 ms, though a
   chunk in flight is at most 74,000 loop turns, far below a millisecond ([how](TESTING.md#the-slowest-call)). Until 24 December 2026 Calcite also counted the time in which the machine let something else run on that processor.

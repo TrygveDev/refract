@@ -6,6 +6,7 @@ module steps.s777_778.clientbound
 import geysers.{MYSELF}
 import mappings.mobs.{MOBS}
 import nbt.tag.{Form, read, write}
+import picks.{given}
 import session.{Seen}
 import std.nbt.{Tag}
 import step.{Ctx, Handler, Quick, Through}
@@ -34,6 +35,7 @@ import textures.looks.{GUARD, MOB_IDS, OWN}
 import types.column.{Column}
 import types.cutting.{Cuts, item_set}
 import types.fires.{Burning}
+import types.full.{FIRST as NUMBERED, LAST as WITHOUT_DISPLAYS}
 import types.lecterns.{CHANNEL, has_book}
 import types.lpvec
 import types.sound.{sound_held}
@@ -267,6 +269,9 @@ pub struct EntityMetadata {}
 const LIVING_FLAGS: u8 = 8
 const BYTE: i32 = 0
 const ITEM_STACK: i32 = 7
+const BLOCK_STATE: i32 = 14
+/// In 26.4's registry.
+const BLOCK_DISPLAY: i32 = 15
 
 // Whether the entity type is a frame, which hangs on a block and shows an item.
 fn framed(kind: i32) -> bool {
@@ -279,6 +284,23 @@ fn drawn(r: mut Reader) -> bool ! Error {
     let item = if (try r.varint()) > 0 { try r.varint() } else { 0 }
     r.seek(start)
     return item >= FIRST_MAP and item <= LAST_MAP
+}
+
+// The block of a display, for a game that has none and shows an item. The state a newer block borrows with the pack is another block's there. So it is the block's usual stand-in, and behind that,
+// as an entry of its own at the same `index`, the item of the block if the pack has that (`metadata` in steps/s761_762/displays.calx).
+fn shows(ctx: mut Ctx<Store>, entity: i32, index: u8) ! Error {
+    let state = try ctx.r.varint()
+    ctx.w.varint(ctx.store.look.plain_of(ctx.store.down.maps.ids.maps.value.states, state))
+    let item = given(state)
+    let there = if let looks = ctx.store.down.looks { item != 0 and looks.draws(item) } else { false }
+    if ctx.words.client < NUMBERED or not there { return }
+    ctx.w.u8(u8.wrap(ctx.store.metadata_index(entity, index)))
+    ctx.w.varint(ITEM_STACK)
+    // One of it, which says nothing of itself.
+    var one = Writer.new()
+    for n in [1, item, 0, 0] { one.varint(n) }
+    var r = Reader.new(one.into_bytes())
+    try ctx.store.down.slot(mut r, mut ctx.w, false)
 }
 
 impl Handler<Store> for EntityMetadata {
@@ -295,7 +317,9 @@ impl Handler<Store> for EntityMetadata {
             }
             ctx.w.u8(u8.wrap(ctx.store.metadata_index(entity, entry.index)))
             ctx.w.varint(entry.serializer)
-            if entry.serializer == ITEM_STACK and framed(ctx.store.entities.get(entity) ?? -1) and (try drawn(mut ctx.r)) {
+            if entry.serializer == BLOCK_STATE and ctx.words.client <= WITHOUT_DISPLAYS and ctx.store.entities.get(entity) == some(BLOCK_DISPLAY) {
+                try shows(mut ctx, entity, entry.index)
+            } else if entry.serializer == ITEM_STACK and framed(ctx.store.entities.get(entity) ?? -1) and (try drawn(mut ctx.r)) {
                 try ctx.store.down.slot(mut ctx.r, mut ctx.w, false, usual: true)
             } else {
                 try value(ctx.store.down, entry.serializer, mut ctx.r, mut ctx.w)
