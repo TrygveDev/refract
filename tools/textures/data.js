@@ -64,18 +64,22 @@ export const dataFile = (...which) => load(dataPath(...which))
 
 const valuesOf = p => p.type === 'bool' ? ['true', 'false'] : (p.values ?? Array.from({ length: p.num_values }, (_, i) => i)).map(String)
 
+// The properties of each block with what they can be, the one that changes from one state to the next first.
+const known = new WeakMap()
+function propsOf (block, id) {
+  if (!known.has(block)) known.set(block, block.states.map(p => [p.name, valuesOf(p)]).reverse())
+  let rest = id - block.minStateId
+  const props = {}
+  for (const [name, values] of known.get(block)) {
+    props[name] = values[rest % values.length]
+    rest = Math.floor(rest / values.length)
+  }
+  return props
+}
+
 /** Every state of a block of 1.13 or newer, as [ID, properties]. */
 export function * states (block) {
-  for (let id = block.minStateId; id <= block.maxStateId; id++) {
-    let rest = id - block.minStateId
-    const props = {}
-    for (const p of [...block.states].reverse()) {
-      const values = valuesOf(p)
-      props[p.name] = values[rest % values.length]
-      rest = Math.floor(rest / values.length)
-    }
-    yield [id, props]
-  }
+  for (let id = block.minStateId; id <= block.maxStateId; id++) yield [id, propsOf(block, id)]
 }
 
 /** The states of a block of 26.4 that have `wanted`, as [ID, properties]. */
@@ -89,11 +93,12 @@ export function statesOf (name, wanted) {
   return [...states(block)].filter(([, props]) => Object.entries(wanted).every(([k, v]) => props[k] === v))
 }
 
+const owners = []
+for (const b of blocks.values()) for (let id = b.minStateId; id <= b.maxStateId; id++) owners[id] = b
+
 /** What state `id` of 26.4 is: [name, properties]. */
 export function stateOf (id) {
-  for (const b of blocks.values()) {
-    if (id < b.minStateId || id > b.maxStateId) continue
-    for (const [n, props] of states(b)) if (n === id) return [b.name, props]
-  }
-  throw new Error(`26.4 has no state ${id}`)
+  const block = owners[id]
+  if (!block) throw new Error(`26.4 has no state ${id}`)
+  return [block.name, propsOf(block, id)]
 }

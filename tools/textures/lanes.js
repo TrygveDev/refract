@@ -2,8 +2,8 @@
 import os from 'node:os'
 import { Worker } from 'node:worker_threads'
 
-// What the clients, the shapes and the choices of the version in hand take, and what stays free for others.
-const EACH = 1.2 * 2 ** 30
+// What a lane takes with the choices of the versions it has made, which it keeps to read their packs back, and what stays free for others.
+const EACH = 2 * 2 ** 30
 const SPARE = 4 * 2 ** 30
 
 export class Lanes {
