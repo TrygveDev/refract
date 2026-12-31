@@ -182,6 +182,8 @@ Run `wait.js` in the background. Give it several pull requests or runs at once t
 Checking for an unchanged result does not count against that quota. Do not write a polling loop.
 
 - By default, it stops at the first failed job for each request or run and prints the end of the failed step. Use `--all` to wait for every job.
+- When you mark a draft as ready, GitHub starts a new run on the same commit and cancels the one that is still going. The command follows the new one.
+- For a run of `real-client.yml` it does not wait for the last job, `Table`. That one gets a machine after everybody else in line, and what each version has to show is stored before it. The sheets of pictures come with `Table`, so use `--all` for those.
 - On success, it prints one line and exits with status 0. On failure, it exits with status 1.
 - If you have not pushed the branch or it conflicts with `main`, GitHub runs no checks. The command tells you immediately.
 - Just after a push, GitHub can still show passing checks from the previous commit. The command reads the branch's current commit directly.

@@ -2,25 +2,26 @@
 // Waits for GitHub and says what came of it. docs/dev/TESTING.md, "Waiting for GitHub".
 import { execFileSync } from 'node:child_process'
 import { cli, run } from '../lib/cli.js'
-import { api, fault, follow, gh, isRed, minutes, pushed } from '../lib/github.js'
+import { api, fault, follow, gh, isRed, minutes, newestRuns, onlyTable, pushed } from '../lib/github.js'
 import { repoRoot } from '../lib/paths.js'
 
 const USAGE = `usage: node tests/harness/bin/wait.js [<pull request> | <run>]... [options]
 
 Waits for the checks of this branch's newest commit, or for pull requests and runs, each by its number or address, several side by side.
 Each ends at its first red job, with only what failed. When all is well it prints one line for each and exits 0, else 1.
+Of a run of real-client.yml it doesn't wait for the last job, Table: what each version has to show is stored before that.
 
   --now        say at once how they stand, with why for what is red, and wait for nothing. Exits 0 unless something is red
-  --all        go on to the end after a red job`
+  --all        go on to the end after a red job, and wait for Table, which also makes the sheets of pictures`
 
 const pause = (ms) => new Promise(resolve => setTimeout(resolve, ms))
 const git = (...args) => execFileSync('git', args, { cwd: repoRoot(), encoding: 'utf8' }).trim()
 
-/** The runs a commit of a pull request started, once there are some. */
+/** The runs that count of those a commit of a pull request started, once there are some. */
 async function runsOf (sha, number, now) {
   for (const until = Date.now() + (now ? 0 : 120000); ; await pause(5000)) {
     const { workflow_runs: runs } = await api(`actions/runs?head_sha=${sha}&event=pull_request&per_page=50`)
-    if (runs.length) return runs.map(r => r.id)
+    if (runs.length) return newestRuns(runs)
     const pull = number && JSON.parse(await gh('pr', 'view', String(number), '--json', 'headRefOid,mergeable,state'))
     // GitHub starts nothing for one it can't merge, and says so nowhere.
     if (pull?.mergeable === 'CONFLICTING' && pull.headRefOid === sha) throw new Error(`#${number} conflicts with main, so GitHub runs no checks. Merge main into it.`)
@@ -48,18 +49,27 @@ async function one (said, { all, now }) {
   }
   const began = Date.now()
   const red = []
-  const show = async job => { if (isRed(job) && (all || !red.length)) { red.push(job); console.log(await fault(job)) } }
-  const runs = await Promise.all(ids.map(id => follow(id, { onJob: show, enough: jobs => now || (!all && (red.length > 0 || jobs.some(isRed))) })))
+  // What was cancelled because the pull request was marked as ready isn't red: another run took its place.
+  const replaced = async () => number !== undefined && (await runsOf(head, number, true)).some(id => !ids.includes(id))
+  const show = async job => { if (isRed(job) && (all || !red.length) && !(job.conclusion === 'cancelled' && await replaced())) { red.push(job); console.log(await fault(job)) } }
+  const play = async () => await Promise.all(ids.map(id => follow(id, { onJob: show, enough: jobs => now || (!all && (red.length > 0 || jobs.some(isRed) || onlyTable(jobs))) })))
+  let runs = await play()
+  while (!red.length && runs.some(r => r.jobs.some(j => j.conclusion === 'cancelled')) && await replaced()) {
+    ids = await runsOf(head, number, true)
+    runs = await play()
+  }
   const jobs = runs.flatMap(r => r.jobs)
   const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
   const took = !ids.length ? 0 : Math.max(...runs.map(r => Date.parse(r.state.updated_at))) - Math.min(...runs.map(r => Date.parse(r.state.run_started_at)))
   const left = jobs.filter(j => j.status !== 'completed').length
-  const over = runs.length > 0 && runs.every(r => r.over)
+  const table = !now && runs.some(r => !r.over && onlyTable(r.jobs))
+  const over = runs.length > 0 && runs.every(r => r.over || !now && onlyTable(r.jobs))
   const bad = red.length || runs.some(r => r.over && !['success', 'skipped', 'neutral'].includes(r.state.conclusion))
   if (!bad && !over) console.log(`running: ${what}, ${ids.length ? `${jobs.length - left} of ${count(jobs.length, 'job')} done` : 'nothing has begun'}`)
   else console.log(bad
     ? `RED: ${what}, ${red.map(j => j.name).join(', ') || runs.map(r => r.state.conclusion).join(', ')}${left ? `; ${count(left, 'job')} ${now ? 'still to come' : 'not waited for'}` : ''}`
     : `ok: ${what}, ${count(jobs.filter(j => j.conclusion === 'success').length, 'job')} in ${minutes(took)}, waited ${minutes(Date.now() - began)}`)
+  if (table) console.log('Its table is still in line and says nothing new. From what is stored: gh run download <run> -p "client-*" -D <folder>, and node tests/harness/bin/real-client-table.js <folder>')
   if (bad || !number) return !bad
   // Green is not in main yet, and one that conflicts stays open whatever it was told.
   const { mergeable, state, autoMergeRequest: auto, head: newest, headRefOid: named } = await pushed(String(number), { now: true })

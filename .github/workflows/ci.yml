@@ -7,7 +7,6 @@
 #   sweeps and items: every packet and every item on every version
 #   harness the Node harness's unit tests (not `npm run selftest`, which starts Calcite)
 #   packs   every resource pack made from nothing, and compared with what the engine has of them
-#   tidy, on main only: throws away old caches (docs/dev/CI.md)
 #
 # Nothing here uses a secret or deploys anything.
 name: ci
@@ -369,19 +368,3 @@ jobs:
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
           jq -e '.reach.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<< "$RESULTS" > /dev/null
-
-  tidy:
-    name: Throw away old caches
-    needs: [test, plugin, sweeps]
-    # Also after a red run: what it left behind takes the same room.
-    if: github.event_name == 'push' && !cancelled()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: write
-    steps:
-      - uses: actions/checkout@v4
-      - run: node .github/scripts/tidy-caches.mjs
-        env:
-          GH_TOKEN: ${{ github.token }}
