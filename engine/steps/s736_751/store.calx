@@ -18,6 +18,9 @@ pub const FALLING_BLOCK: i32 = 26
 /// burns would be in flames until then.
 pub const THIN_AT_ONCE: i32 = 315
 
+/// The first client that can be told to stop a sound (1.9.3, `steps.s109_110`).
+pub const STOPS_SOUNDS: i32 = 110
+
 /// The item 1.16.2 added (registry reports): `piglin_brute_spawn_egg`.
 pub const BRUTE_EGG: i32 = 791
 

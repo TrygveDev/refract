@@ -439,7 +439,7 @@ const LINES_OF_SOUNDS: usize = 1000000
 const LINES_OF_DISCS: usize = 10000
 
 /// A server's own pack that is no larger leaves room for the sounds on every version.
-const FITS: usize = 13000000
+const FITS: usize = 12000000
 
 // Whether one more pack of `size` bytes with `theirs` in it leaves room for all that matters more: Refract's own packs, and for every version that holds one pack
 // each of the others, the server's own and the plugins', with the textures.
@@ -1436,7 +1436,7 @@ fn the_packs_with_the_servers_own_leave_room_for_those_without_the_sounds() {
         theirs.size = size
         for pack in packs() { want_with(mut h, pack.protocols[0], String(joining.URL), theirs) }
         // Whose players go without is said, and what the owner can do.
-        assert(h.log.all(|l| l.ends_with("Up to 13 MB fits on every version") or l.contains("game limit")), "{h.log}")
+        assert(h.log.all(|l| l.ends_with("Up to 12 MB fits on every version") or l.contains("game limit")), "{h.log}")
         fit.push(recalled(h).jobs.len())
     }
     // The largest discs make room for them.

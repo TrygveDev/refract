@@ -107,13 +107,13 @@ export async function tour (t) {
     expect(notes.blocks >= 3 && notes.blocks < HALF, `the server has the player ${notes.blocks} blocks on`)
   })
 
-  await t.check('say something', async () => {
+  await t.check('say something', async (notes) => {
     const from = server.lines.length
-    await client.say('hello from a real client')
+    notes.openedMs = await client.say('hello from a real client')
     await server.waitFor(/hello from a real client/, 5000, from)
   })
 
-  await t.check('run a command as an operator', async () => {
+  await t.check('run a command as an operator', async (notes) => {
     // The hotbar lets the ground through, and every walk ends somewhere else.
     await t.stand(PLAYER, [2.5, 0, 0.5])
     const from = server.lines.length
@@ -121,7 +121,7 @@ export async function tour (t) {
     t.operator = true
     await t.tell(`op ${t.name}`, 'Made', 1000)
     await server.waitFor(/Made .* a server operator/, 5000, from)
-    await client.say('/give @s minecraft:copper_ingot 3')
+    notes.openedMs = await client.say('/give @s minecraft:copper_ingot 3')
     await t.until('the ingots coming', async () => await t.count('copper_ingot') === 3, 5000)
     // New items hop in the hotbar.
     await t.judge('chat and a command', { 'hotbar 1': inHotbar(0) }, { settles: 1200 })
