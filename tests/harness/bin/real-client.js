@@ -757,7 +757,7 @@ run(async () => {
   // The server's own pack without one of Refract's.
   if (pack?.answer === 'own') pack.alone = /^newer_textures = false\s*$/m.test(settings)
 
-  const startServer = (o) => untouched ? freshServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), feet: FEET, budgetMs: values.budget }) : calciteServer({ ...o, calcite: values.calcite, plugin: path.resolve(updates ? values.against : values.plugin), beside, dataPacks, settings: o.source ? `${settings}\nnewer_textures_source = "${o.source}"\n` : settings, operator, args: account?.server.args, properties: { ...world, ...account?.server.properties, ...(account ? { 'enforce-secure-profile': enforced } : {}), ...o.properties } })
+  const startServer = (o) => untouched ? freshServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), feet: FEET, budgetMs: values.budget }) : calciteServer({ ...o, soon: pack && !pack.alone && !['early', 'late'].includes(pack.comes), calcite: values.calcite, plugin: path.resolve(updates ? values.against : values.plugin), beside, dataPacks, settings: o.source ? `${settings}\nnewer_textures_source = "${o.source}"\n` : settings, operator, args: account?.server.args, properties: { ...world, ...account?.server.properties, ...(account ? { 'enforce-secure-profile': enforced } : {}), ...o.properties } })
   const startBoth = (o) => serversBehindVelocity({ ...o, account, calcite: values.calcite, plugin: path.resolve(values.plugin), settings })
   // The server takes 20 seconds until it has its packs, and the game is downloaded meanwhile. Not when another server
   // comes first, or when it has to be told of a pack that isn't made yet. The session waits for it and says what went wrong.

@@ -6,7 +6,9 @@ import path from 'node:path'
 import { onCleanup, startProcess, waitForLine } from '../proc.js'
 import { assertFree, waitForPort } from '../ports.js'
 import { startCalcite } from '../backend.js'
+import { packsSoon } from '../packs-soon.js'
 import { offlineUuid } from './mojang.js'
+import { READY } from './packs.js'
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -50,15 +52,18 @@ export function worldOf (name) {
   return { 'level-type': 'minecraft:normal', 'generator-settings': '{}', 'generate-structures': true, 'view-distance': 8, 'simulation-distance': 4 }
 }
 
-/** `beside` are other plugins on the server, as .calcite files. With a `forwardingSecret` only Velocity gets in. */
-export async function calciteServer ({ port, dir, calcite, plugin, beside, dataPacks, settings, operator, logFile, properties, args, forwardingSecret, calciteProperties }) {
+/** `beside` are other plugins on the server, as .calcite files. With a `forwardingSecret` only Velocity gets in. With `soon` it hurries until its packs are made. */
+export async function calciteServer ({ port, dir, calcite, plugin, beside, dataPacks, settings, operator, logFile, properties, args, forwardingSecret, calciteProperties, soon }) {
   // Not with `op`: a server that has never seen the name takes it for another player's, in lower case.
   if (operator) {
     fs.mkdirSync(dir, { recursive: true })
     fs.writeFileSync(path.join(dir, 'ops.json'), JSON.stringify([{ uuid: offlineUuid(operator), name: operator, level: 4, bypassesPlayerLimit: false }]))
   }
   const backend = await startCalcite({ port, calcite, plugin, pluginConfig: settings, beside, dataPacks, dir, gamemode: 'survival', copyLogTo: logFile, properties, args, forwardingSecret, calciteProperties })
-  return translating(backend, { port, dir, feet: -60 })
+  const server = await translating(backend, { port, dir, feet: -60 })
+  // Whoever waits for them says so if they don't come.
+  if (soon) packsSoon(server.command, () => server.waitFor(READY, 60000)).catch(() => {})
+  return server
 }
 
 /**
