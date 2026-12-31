@@ -28,6 +28,12 @@ import wire.{MAX_STRING, Reader, Uuid, WireError, Writer}
 
 /// 1.20.2, the first game with configuration.
 const FORGETS: i32 = 764
+/// 1.13, the first game that goes on reading while it loads a pack (`steps.s340_393.standstill`).
+const GOES_ON: i32 = 393
+/// What an older game says 20 times a second as long as it plays. Not a `keep_alive`, which another thread of it answers.
+const PLAYS: [str; 4] = ["flying", "position", "look", "position_look"]
+/// The game takes up the pack a moment after its word, so what it says in the first second doesn't mean that it is done.
+const BEGINS_WITHIN: i64 = 20
 /// The last protocol (1.9.4) whose answer starts with the SHA-1 of the pack.
 const SAYS_WHICH: i32 = 110
 
@@ -53,6 +59,8 @@ pub struct PackPackets {
     configuration: Places
     // What the server offers one with, in the game and in configuration.
     server: (i32, i32)
+    // Those of `PLAYS`, for a game that stands still while it loads one.
+    plays: List<i32> = []
 }
 
 // The IDs in one state, or -1.
@@ -79,7 +87,7 @@ fn places(sent: List<str>, said: List<str>) -> Places {
 /// server sends in both. None if it doesn't keep its packs.
 pub fn pack_packets(client: i32, sent: List<str>, said: List<str>, set_up: List<str>, setting_up: List<str>, server: List<str>, server_sets_up: List<str>) -> PackPackets? {
     if client == FORGETS { return none }
-    return some(PackPackets { client: client, game: places(sent, said), configuration: places(set_up, setting_up), server: (place(server, OFFERS[0]), place(server_sets_up, OFFERS[0])) })
+    return some(PackPackets { client: client, game: places(sent, said), configuration: places(set_up, setting_up), server: (place(server, OFFERS[0]), place(server_sets_up, OFFERS[0])), plays: if client < GOES_ON { [place(said, PLAYS[0]), place(said, PLAYS[1]), place(said, PLAYS[2]), place(said, PLAYS[3])] } else { [] } })
 }
 
 impl PackPackets {
@@ -130,6 +138,8 @@ struct Pack {
     of: Own? = none
     // Whether the client has it from before the restart, and the server hasn't offered it since.
     before: bool = false
+    // Whether the client has said that it takes it.
+    taken: bool = false
 }
 
 // A pack of the server's own.
@@ -161,6 +171,8 @@ pub struct Packs {
     // Two were offered at once to a client whose answers don't say which they are about.
     unsure: bool = false
     changed: bool = false
+    // The tick from which on it may read nothing, until it shows that it plays.
+    still: i64? = none
 }
 
 impl Packs {
@@ -234,17 +246,38 @@ impl Packs {
         return none
     }
 
-    /// The client's answer to an offer.
-    pub fn answered(mut self, packets: PackPackets, body: List<u8>) {
-        let ok((id, action)) = answer_in(packets, body) else return
-        if action == ACCEPTED or action == DOWNLOADED { return }
+    /// The client's answer to an offer. Gives whether the client may read nothing from now on until it has loaded the pack: a game up to 1.12.2 that
+    /// takes it may have it already, and one that has fetched it says that it is loaded and only then begins. Each counts once for an offer.
+    pub fn answered(mut self, packets: PackPackets, body: List<u8>) -> bool {
+        let ok((id, action)) = answer_in(packets, body) else return false
         // One that made room for another with the same name, which is the last of those that were asked about.
-        if action == DISCARDED and self.asked.filter(|p| p.id == id).len() < 2usize { return }
-        let at = self.asked.position(|p| p.id == id) else return
+        if action == DISCARDED and self.asked.filter(|p| p.id == id).len() < 2usize { return false }
+        let at = self.asked.position(|p| p.id == id) else return false
+        let stands_still = packets.client < GOES_ON
+        if action == ACCEPTED or action == DOWNLOADED {
+            let first = action == ACCEPTED and not self.asked[at].taken
+            self.asked[at].taken = true
+            return first and stands_still
+        }
         let pack = self.asked.remove(at)
-        if action != LOADED or self.unsure or pack.sha1.is_empty() or self.has.len() >= MOST { return }
+        if action != LOADED { return false }
+        if self.unsure or pack.sha1.is_empty() or self.has.len() >= MOST { return stands_still }
         self.has.push(pack)
         self.changed = true
+        return stands_still
+    }
+
+    /// The client reads nothing from tick `now` on, as `answered` says.
+    pub fn stands_still(mut self, now: i64) {
+        self.still = some(now)
+    }
+
+    /// Whether the client's packet `id` in tick `now` shows that it plays again after that. True once each time.
+    pub fn plays_again(mut self, packets: PackPackets, id: i32, now: i64) -> bool {
+        let since = self.still else return false
+        if now < since + BEGINS_WITHIN or not packets.plays.contains(id) { return false }
+        self.still = none
+        return true
     }
 
     // The client no longer has the pack `which`, or any.
@@ -358,9 +391,9 @@ fn a_client_with_one_pack_at_a_time_keeps_it() {
         assert(packets.follows(true, 1) and not packets.follows(true, 2) and not packets.follows(false, -1) and packets.answers(true, 2))
         var p = Packs {}
         assert(p.sent(packets, true, 1, test_offer(none, "ab")) == none and p.news() == none)
-        p.answered(packets, test_answer(client, none, ACCEPTED))
+        _ = p.answered(packets, test_answer(client, none, ACCEPTED))
         assert(p.news() == none)
-        p.answered(packets, test_answer(client, none, LOADED))
+        _ = p.answered(packets, test_answer(client, none, LOADED))
         let kept = p.news()!
         assert(not kept.is_empty() and p.news() == none)
         // Sent again without a restart, it is for the client to load anew.
@@ -375,18 +408,18 @@ fn a_client_with_one_pack_at_a_time_keeps_it() {
         var other = Packs {}
         other.go_on(kept)
         assert(other.sent(packets, true, 1, test_offer(none, "cd")) == none)
-        other.answered(packets, test_answer(client, none, 1))
+        _ = other.answered(packets, test_answer(client, none, 1))
         assert(other.news()!.is_empty())
         // One without a SHA-1 may be another by then.
         var plain = Packs {}
         assert(plain.sent(packets, true, 1, test_offer(none, "")) == none)
-        plain.answered(packets, test_answer(client, none, LOADED))
+        _ = plain.answered(packets, test_answer(client, none, LOADED))
         assert(plain.news() == none)
         // With two at once nobody knows which was loaded.
         var two = Packs {}
         assert(two.sent(packets, true, 1, test_offer(none, "ab")) == none and two.sent(packets, true, 1, test_offer(none, "cd")) == none)
-        two.answered(packets, test_answer(client, none, LOADED))
-        two.answered(packets, test_answer(client, none, LOADED))
+        _ = two.answered(packets, test_answer(client, none, LOADED))
+        _ = two.answered(packets, test_answer(client, none, LOADED))
         assert(two.news() == none)
     }
 }
@@ -397,15 +430,15 @@ fn a_client_with_several_packs_keeps_each() {
     let (a, b) = (some(Uuid { most: 1, least: 2 }), some(Uuid { most: 3, least: 4 }))
     var p = Packs {}
     assert(p.sent(packets, false, 7, test_offer(a, "ab")) == none and p.sent(packets, false, 7, test_offer(b, "cd")) == none)
-    p.answered(packets, test_answer(765, b, LOADED))
-    p.answered(packets, test_answer(765, a, LOADED))
+    _ = p.answered(packets, test_answer(765, b, LOADED))
+    _ = p.answered(packets, test_answer(765, a, LOADED))
     let kept = p.news()!
     var here = Packs {}
     here.go_on(kept)
     assert(here.sent(packets, false, 7, test_offer(a, "ab")) == some([test_answer(765, a, ACCEPTED), test_answer(765, a, DOWNLOADED), test_answer(765, a, LOADED)]))
     // The other one is new by now, and is loaded as ever.
     assert(here.sent(packets, true, 1, test_offer(b, "ef")) == none)
-    here.answered(packets, test_answer(765, b, LOADED))
+    _ = here.answered(packets, test_answer(765, b, LOADED))
     var again = Packs {}
     again.go_on(here.news()!)
     assert(again.sent(packets, false, 7, test_offer(b, "ef")) != none and again.sent(packets, false, 7, test_offer(a, "ab")) != none)
@@ -435,11 +468,11 @@ fn a_pack_that_comes_once_more_lies_on_top_after_a_restart_too() {
     for loaded in [true, false] {
         var p = Packs {}
         assert(p.sent(packets, false, 7, test_offer(its, "cd")) == none)
-        if loaded { p.answered(packets, test_answer(765, its, LOADED)) }
+        if loaded { _ = p.answered(packets, test_answer(765, its, LOADED)) }
         assert(p.sent(packets, true, 1, test_offer(ours, "ab")) == none and p.sent(packets, true, 1, test_offer(its, "cd")) == none)
-        p.answered(packets, test_answer(765, its, DISCARDED))
+        _ = p.answered(packets, test_answer(765, its, DISCARDED))
         for id in [ours, its] {
-            for action in [ACCEPTED, DOWNLOADED, LOADED] { p.answered(packets, test_answer(765, id, action)) }
+            for action in [ACCEPTED, DOWNLOADED, LOADED] { _ = p.answered(packets, test_answer(765, id, action)) }
         }
         var here = Packs {}
         here.go_on(p.news()!)
@@ -462,7 +495,7 @@ fn a_pack_made_of_the_servers_own_says_so_after_a_restart() {
         p.comes(packets, false, false, 2, [])
         assert(p.sent(packets, true, 1, test_offer(none, sha1)) == none)
         p.comes(packets, false, false, 2, test_answer(340, none, LOADED))
-        p.answered(packets, test_answer(340, none, LOADED))
+        _ = p.answered(packets, test_answer(340, none, LOADED))
         var here = Packs {}
         here.go_on(p.news()!)
         let all = here.joined(packets)

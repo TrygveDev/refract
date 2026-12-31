@@ -123,7 +123,8 @@ If it fails, the log says why. The server tries again on its next start.
   If a tunnel or proxy gives all your players the same address, raise `plugin-resource-pack-downloads-per-address` in `calcite.properties`,
   or set it to `0` for no limit.
 - On 1.13.2 and older, the game pauses for a few seconds while it loads the pack. A slow computer can take 20 seconds or more.
-  **On 1.12.2 and older, players lose the connection if loading takes more than 30 seconds.**
+  **On 1.12.2 and older, players lose the connection if loading takes more than 30 seconds.** A Calcite that has `resource-pack-load-seconds` in
+  `calcite.properties` waits two minutes, or as long as you set there.
 
 ### Which blocks change
 

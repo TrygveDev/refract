@@ -15,9 +15,12 @@
 /// | that it has loaded it | One it had is loaded by now. One it has just fetched it starts to load: it says so when the download is done (`downloadResourcePack`, same jars). The 30 seconds start anew |
 /// | no, or that it couldn't fetch it | It plays |
 ///
-/// More would change nothing: Calcite also lets go whoever it has read nothing from for 30 seconds, whatever a plugin answers (`READ_TIMEOUT_NS` in its
-/// `src/server/network.calx`, 1.0.0 to 1.0.2 and the newest). So a game may stand still for 30 seconds, where it was 15 to 30 by when the last question came,
-/// and a player whose connection is gone without a word is let go after those 30.
+/// More would change nothing: a Calcite that can't be asked for more time also lets go whoever it has read nothing from for 30 seconds, whatever a plugin
+/// answers (`READ_TIMEOUT_NS` in its `src/server/network.calx`, 1.0.0 to 1.0.2). So a game may stand still for 30 seconds there, where it was 15 to 30 by when
+/// the last question came, and a player whose connection is gone without a word is let go after those 30.
+///
+/// A Calcite with `connection_loads_pack` (ellipog/calcite#2715) is told of both words too (`Packs.answered`), and waits for `resource-pack-load-seconds` from
+/// each, 120 unless its owner changed it. It is told too when the client plays again (`Packs.plays_again`). After the 30 seconds here the server's question then stays open until the client answers it by itself.
 /// The server believes meanwhile that the client answers within no time, which the list of players shows as a fast connection.
 ///
 /// From 1.13 on that list has no lock, and the client answers while it loads (1.13, 1.13.1 and 1.13.2 jars).
