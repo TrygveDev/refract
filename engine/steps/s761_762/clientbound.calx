@@ -11,6 +11,8 @@ import steps.s736_751.store.{THIN_AT_ONCE}
 import steps.s761_762.displays.{board, camera, displayed, enlarges, go_on, is_put, leads, metadata, mounted, remove, sits, spawn, step_by, teleport, turned_over}
 import steps.s761_762.mounts.{Mount, PLAYER}
 import steps.s761_762.names.{DROWN, FIRE, FREEZE, SWEET_BERRY_BUSH, THORNS}
+import steps.s761_762.printed.{NAMED}
+import steps.s761_762.stands.{RED_CROSS, UNSEEN_MARK}
 import steps.s761_762.store.{BOAT_WOOD, FALLING_BLOCK, KIND_BOAT, KIND_HORSE, KIND_SNIFFER, Store, kind_of, old_menu, old_wood}
 import types.changed.{pass_records}
 import types.json_text.{MAX_JSON}
@@ -477,6 +479,45 @@ impl Handler<Store> for Camera {
         let entity = try ctx.r.varint()
         try camera(mut ctx, entity)
         ctx.pass()
+    }
+}
+
+/// `map` (vanilla `map_item_data`): the same in both. The pack has nothing in the picture of one mark, which shows texts that hang still (`frames`). So where the server has that mark, a red point no map of the game itself has, it is a red cross.
+pub struct MapData {}
+
+impl Handler<Store> for MapData {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if ctx.words.client < NAMED or not ctx.has_pack() {
+            ctx.pass()
+            return
+        }
+        var w = Writer.new()
+        w.varint(try ctx.r.varint())
+        // Its scale, and whether it is locked.
+        try ctx.r.copy_to(mut w, 2usize)
+        let marks = try ctx.r.present()
+        w.present(marks)
+        var other = false
+        if marks {
+            let n = try ctx.r.count(MAX_LIST)
+            w.count(n)
+            for _ in 0usize..n {
+                let kind = try ctx.r.varint()
+                other = other or kind == UNSEEN_MARK
+                w.varint(if kind == UNSEEN_MARK { RED_CROSS } else { kind })
+                // Where it is and how it is turned.
+                try ctx.r.copy_to(mut w, 3usize)
+                let named = try ctx.r.present()
+                w.present(named)
+                if named { w.string(try ctx.r.string(MAX_STRING), MAX_STRING) }
+            }
+        }
+        if not other {
+            ctx.pass()
+            return
+        }
+        ctx.r.copy_rest_to(mut w)
+        ctx.to_client("map", w)
     }
 }
 

@@ -1,0 +1,166 @@
+/// A text that hangs still, as most do that a map or a plugin puts on a wall, for a game from 1.16 to 1.19.3 that has the pack.
+///
+/// The name of a stand turns with the player. What a mark on a map says under it doesn't, and shows on a map in an item frame. So each piece of a line is what such a mark says, in the pack's fonts (`printed`), on an empty map in a frame
+/// nobody sees (`hung`). The mark's own picture is one of the pack too, with nothing in it.
+///
+/// - A game makes the words of a mark smaller until they are 25 dots wide, and never larger than two thirds of a dot of the map each. A line that leads back to where it began is no dot wide, so it always has that size.
+/// - It has a bar behind them, half black, from a dot before them to one behind, 10 high. That is two dots wide then, a hundredth of a block, and is drawn last, a hair behind them. So the words begin where a letter has an upright stroke
+///   that goes down to its foot, and nobody sees the bar.
+/// - A frame has the light of its block, as a display has. From 1.17 on one that glows shows its map as bright as can be, for a text that shines.
+/// - Clicks on such a frame end here (`serverbound.UseEntity`).
+///
+/// What can't be shown so is a name as before: a text that no frame can be turned to, one inside a block, one with letters the pack doesn't have, one on its way, one that something carries, and one that is somewhere else all the time.
+module steps.s761_762.frames
+
+import step.{Ctx}
+import steps.s761_762.display.{Displays, FIXED, Hung, Sheet, Shown}
+import steps.s761_762.hung.{Block, DOTS, mark, plane}
+import steps.s761_762.lines.{Layout, rows}
+import steps.s761_762.printed.{NAMED, Print, dot_of, has_shadow, line, nearest_on_map, scaled, stroke}
+import steps.s761_762.slides.{Vec3}
+import steps.s761_762.stands.{destroy, framed, mapped, put, teleported}
+import steps.s761_762.store.{Store}
+import types.json_text.{parsing_work}
+import wire.{Uuid}
+
+/// 1.19.4's entity types (registry reports), and the first client that has the second.
+const ITEM_FRAME: i32 = 56
+const GLOW_ITEM_FRAME: i32 = 43
+const HAS_GLOWING: i32 = 755
+
+/// How many blocks wide a piece of a line is at most. A frame out of sight isn't drawn, and nor is what it shows.
+const WIDEST: f64 = 2.5
+/// How many maps one text may have, and all of them together. Each is a picture of 64 KB on the player's computer.
+const MOST: usize = 24
+const MOST_OF_ALL: i32 = 256
+/// The number of the first map. A server counts its own up from 0.
+const FIRST_MAP: i32 = -1000000
+/// A text that is somewhere else within so many ticks, and so often in a row, is a name until it has been still for so long.
+const CALM: i64 = 20
+const STILL: i64 = 100
+const RESTLESS: i32 = 4
+
+/// A mark on a map and what it says.
+pub struct Mark {
+    pub x: i8
+    pub y: i8
+    pub words: String
+}
+
+/// Hangs `shown` up, or leaves it as it hangs if its text is no other (`changed`). Whether it hangs then. If not, none of it is left.
+pub fn hangs(ctx: mut Ctx<Store>, shown: mut Shown, wants: bool, changed: bool, layout: Layout) -> bool ! Error {
+    let hung = if wants and may(ctx, mut shown) { try hang(mut ctx, mut shown, changed, layout) } else { false }
+    if not hung and not shown.sheets.is_empty() {
+        let gone = taken(mut ctx.store.displays, mut shown, 0usize)
+        destroy(mut ctx, gone)
+    }
+    if not hung { shown.hung = none }
+    return hung
+}
+
+/// Takes the maps of `shown` from number `from` on away. These are their frames.
+pub fn taken(displays: mut Displays, shown: mut Shown, from: usize) -> List<i32> {
+    var gone = List<i32>()
+    while shown.sheets.len() > from {
+        let last = shown.sheets.remove(shown.sheets.len() - 1usize)
+        gone.push(last.id)
+        displays.spare.push(last.map)
+    }
+    return gone
+}
+
+// Whether it may hang at all, whatever it says. It is asked each time something about the text is another.
+fn may(ctx: Ctx<Store>, shown: mut Shown) -> bool {
+    if shown.client < NAMED or shown.billboard != FIXED or not ctx.has_pack() { return false }
+    let (x, y, _) = shown.scale
+    if x <= 0.0 or y <= 0.0 or shown.vehicle != none or shown.is_moving() { return false }
+    let lies = (shown.spot(), shown.look())
+    if shown.lay != some(lies) {
+        let since = ctx.now() - shown.since
+        // It may be told where it belongs in some packets right after it came.
+        if shown.lay != none and since < CALM and ctx.now() != shown.since { shown.restless += 1 } else if since >= STILL { shown.restless = 0 }
+        shown.lay = some(lies)
+        shown.since = ctx.now()
+    }
+    return shown.restless < RESTLESS
+}
+
+// The number of a map that shows nothing now, or none if there are too many.
+fn blank(displays: mut Displays) -> i32? {
+    if not displays.spare.is_empty() { return some(displays.spare.remove(displays.spare.len() - 1usize)) }
+    if displays.maps >= MOST_OF_ALL { return none }
+    displays.maps += 1
+    return some(FIRST_MAP - displays.maps)
+}
+
+fn hang(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool, layout: Layout) -> bool ! Error {
+    let (up, out) = shown.lies()
+    let wall = plane(up, out) else return false
+    let next = Hung { how: layout, spot: shown.spot(), look: shown.look(), bright: shown.bright, wall: wall }
+    if not changed and shown.hung == some(next) { return true }
+    let (x, y, _) = shown.scale
+    let size = nearest_on_map((x * y).sqrt())
+    let dot = dot_of(size)
+    try ctx.r.work(parsing_work(shown.text))
+    let all = rows(shown.text, shown.width, layout.side, i32.saturate(WIDEST * DOTS / dot)) else return false
+    let how = Print { size: size, shaded: layout.print.shaded and has_shadow(size), box: layout.print.box }
+    var maps = List<(Block, List<Mark>)>()
+    for row in all.rows {
+        // The letters of the last line stand two dots above the display's place, and each line is as high as its box.
+        let high = f64(i32.wrap(all.lines - 1usize - row.nth) * scaled(10, size)) + 2.0 * dot
+        let middle = (row.box.0 + row.box.1) / 2.0
+        let at = shown.on_it(middle * dot / DOTS, high / DOTS)
+        let nth = if let i = maps[..].position(|map| wall.has(map.0, at)) { i } else {
+            if maps.len() == MOST { return false }
+            let block = wall.block(at) else return false
+            maps.push((block, []))
+            maps.len() - 1usize
+        }
+        let (right, top, _) = wall.seen(maps[nth].0, at)
+        let begins = (row.from + stroke(all.letters, row.span) - middle) * dot
+        let ((to_right, down), is_at) = mark(right * DOTS + begins, top * DOTS)
+        // Where the middle of this piece is from where the words begin, in dots of the usual size.
+        let off = (right * DOTS - is_at) / dot - middle
+        let words = line(all.letters, row.span, row.look, how, row.from + off, (row.box.0 + off, row.box.1 + off))
+        if words != "" { maps[nth].1.push(Mark { x: to_right, y: down, words: words }) }
+    }
+    maps.retain(|map| not map.1.is_empty())
+    let kind = if shown.bright and shown.client >= HAS_GLOWING { GLOW_ITEM_FRAME } else { ITEM_FRAME }
+    let had = if let old = shown.hung { old.wall == wall and (old.bright == next.bright or shown.client < HAS_GLOWING) } else { false }
+    // Those that hang where one is to are kept, up to the first that doesn't.
+    var kept = 0usize
+    if had { while kept < maps.len() and kept < shown.sheets.len() and shown.sheets[kept].block == maps[kept].0 { kept += 1usize } }
+    if kept < shown.sheets.len() {
+        let gone = taken(mut ctx.store.displays, mut shown, kept)
+        destroy(mut ctx, gone)
+    }
+    for (i, (block, marks)) in maps.enumerate() {
+        let its = marked(marks)
+        if i < kept {
+            if shown.sheets[i].mark != its { mapped(mut ctx, shown.sheets[i].map, marks.map(|one| (one.x, one.y, one.words.copy()))) }
+            shown.sheets[i].mark = its
+            continue
+        }
+        let map = blank(mut ctx.store.displays) else return false
+        mapped(mut ctx, map, marks.map(|one| (one.x, one.y, one.words.copy())))
+        let id = ctx.store.displays.id()
+        let middle: Vec3 = (f64(block.0) + 0.5, f64(block.1) + 0.5, f64(block.2) + 0.5)
+        try put(mut ctx, id, Uuid { most: shown.uuid.most ^ i64.wrap(i + 1usize), least: ~shown.uuid.least }, kind, middle, wall.side())
+        // It looks the way it says until it is told another.
+        teleported(mut ctx, id, middle, wall.yaw, wall.pitch)
+        try framed(mut ctx, id, map, wall.quarters)
+        shown.sheets.push(Sheet { id: id, map: map, block: block, mark: its })
+    }
+    shown.hung = some(next)
+    return true
+}
+
+// A number that goes with just these marks (FNV-1a).
+fn marked(marks: List<Mark>) -> u64 {
+    var out = 0xCBF29CE484222325u64
+    for one in marks {
+        for part in [one.x, one.y] { out = (out ^ u64(u8.wrap(part))) * 0x100000001B3u64 }
+        for byte in one.words.to_bytes() { out = (out ^ u64(byte)) * 0x100000001B3u64 }
+    }
+    return out
+}

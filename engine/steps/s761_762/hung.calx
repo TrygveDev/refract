@@ -6,6 +6,7 @@
 module steps.s761_762.hung
 
 import std.math
+import steps.s761_762.printed.{LOWER}
 import steps.s761_762.slides.{Vec3}
 import wire.{angle_to_degrees}
 
@@ -14,9 +15,14 @@ const BEFORE: f64 = 0.13
 const BEHIND: f64 = 0.5
 /// How little of a wrong turn shows: the cosine of about eight degrees.
 const LEANS: f64 = 0.99
-/// How far above the middle of its block, and below it, a line can stand on a map, and to the sides. A place on a map is a byte for half a dot of it, and there are 256 to a block.
-const HIGHEST: f64 = 0.432
-const LOWEST: f64 = 0.563
+/// Dots of a mark's words to a block, and to each half dot of the map, of which the place of a mark is so many to the right of the middle and below it, as a byte. The words begin four dots of the map below their mark, and their letters
+/// stand on the seventh of their own dots (`MapRenderer.MapInstance.draw`, 1.16.5 jar), and as much lower as the pack has them.
+pub const DOTS: f64 = 192.0
+const EACH: f64 = 0.75
+const FOOT: f64 = 13.0 + f64(LOWER)
+/// How far above the middle of its block, and below it, a line can stand so. Between a map and the one above it is less than half a dot.
+const HIGHEST: f64 = 0.419
+const LOWEST: f64 = 0.5815
 /// How far to the side of its map a line may have its middle. A frame out of sight isn't drawn, and nor is what it shows.
 const ASIDE: f64 = 0.8
 
@@ -124,8 +130,16 @@ impl Plane {
         return best
     }
 
-    /// The side of its block the frame says it hangs on, by its number (`Direction`). That is all a click can hit of it, a plate of three quarters of a block. So it is the one that lies the least across what one looks at.
-    pub fn side(self) -> i32 { return if self.out.1.abs() < 0.8 { 0 } else { 2 } }
+    /// The way the frame says it looks, by its number (`Direction`), which only counts for the plate a click can hit, three quarters of a block wide at the other side of its block. That of a text on a wall is up at the top, as one looks past
+    /// that at the wall. That of one on the floor or under a ceiling lies there.
+    pub fn side(self) -> i32 { return if self.out.1 > 0.8 { 1 } else { 0 } }
+}
+
+/// Where a mark on a map has to be for its words to begin nearest to `right` dots to the right of the middle and to stand `up` dots above it, and where they begin then.
+pub fn mark(right: f64, up: f64) -> ((i8, i8), f64) {
+    let nearest = |at: f64| i8.wrap(i32.saturate((at / EACH + 0.5).floor()).max(-128).min(127))
+    let x = nearest(right)
+    return ((x, nearest(0.0 - up - FOOT)), f64(x) * EACH)
 }
 
 fn near(a: Vec3, b: Vec3) -> bool { return (a.0 - b.0).abs() < 0.02 and (a.1 - b.1).abs() < 0.02 and (a.2 - b.2).abs() < 0.02 }
@@ -153,7 +167,7 @@ fn a_text_on_the_floor_has_its_top_wherever_it_belongs() {
     for (up, right) in [((0.0, 0.0, -1.0), (1.0, 0.0, 0.0)), ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0)), ((0.0, 0.0, 1.0), (-1.0, 0.0, 0.0)), ((-1.0, 0.0, 0.0), (0.0, 0.0, -1.0))] {
         let floor = plane(up, (0.0, 1.0, 0.0))!
         assert(near(floor.up, up) and near(floor.right, right) and near(floor.out, (0.0, 1.0, 0.0)), "{up}: {floor.right} {floor.up}")
-        assert(floor.block((0.5, 64.02, 0.5))! == (0, 64, 0) and floor.side() == 2)
+        assert(floor.block((0.5, 64.02, 0.5))! == (0, 64, 0) and floor.side() == 1)
     }
     // And under a ceiling.
     assert(plane((0.0, 0.0, -1.0), (0.0, -1.0, 0.0))!.block((0.5, 66.98, 0.5))! == (0, 66, 0))
@@ -184,4 +198,16 @@ fn every_height_on_a_wall_has_a_map() {
         let block = south.block(at) else panic("{at}")
         assert(south.has(block, at) and block.2 == 0)
     }
+}
+
+@test
+fn a_mark_is_where_its_words_are_to_be() {
+    // In the middle, and as far as it goes.
+    assert(mark(0.0, 0.0 - FOOT) == ((0i8, 0i8), 0.0) and mark(1000.0, 1000.0).0 == (127i8, -128i8) and mark(-1000.0, -1000.0).0 == (-128i8, 127i8))
+    for up in -111..80 {
+        let ((_, y), _) = mark(0.0, f64(up))
+        assert((0.0 - f64(y) * EACH - FOOT - f64(up)).abs() <= 0.5, "{up}: {y}")
+    }
+    // No line falls between a map and the next.
+    assert((HIGHEST + LOWEST) >= 1.0 and (0.0 - -128.0 * EACH - FOOT) / DOTS > HIGHEST - 0.003 and (127.0 * EACH + FOOT) / DOTS > LOWEST - 0.003)
 }

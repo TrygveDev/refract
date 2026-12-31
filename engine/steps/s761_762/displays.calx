@@ -39,6 +39,7 @@ import steps.s761_762.areas.{INTERACTION, area, cleared}
 import steps.s761_762.captions.{CLOUDS, all_shine, along, captions, parts, uncaptioned}
 import steps.s761_762.display.{Form, Kind, MOST_DEEP, MOST_PILES, NORTH, Shown, Stance, add, quarters}
 import steps.s761_762.hats.{ITEM, SNOWBALL, hat, unhat}
+import steps.s761_762.frames.{hangs, taken}
 import steps.s761_762.heads.{by_number, larger, on_head}
 import steps.s761_762.lines.{Layout, Side, laid}
 import steps.s761_762.slides.{EVERY, GLIDES, Glide, Slide, Spot, Vec3}
@@ -598,6 +599,7 @@ pub fn remove(ctx: mut Ctx<Store>, entity: i32) -> List<i32> ! Error {
         uncolored(mut ctx, last)
         gone.extend(last.others.copy())
         if let id = last.dropped { gone.push(id) }
+        gone.extend(taken(mut ctx.store.displays, mut last, 0usize))
         gone.extend(cleared(mut ctx, mut last))
         gone.extend(uncaptioned(mut last))
     }
@@ -707,9 +709,10 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
         shown.loose = false
         along(mut ctx, entity, mut shown)
     }
-    let drawn = wants and not rides
     let before = shown.perch()
     let how = layout(ctx, shown)
+    let hung = try hangs(mut ctx, mut shown, wants and not rides, changed, how)
+    let drawn = wants and not rides and not hung
     let other = how != shown.laid
     if rides {
         if wants and (changed or other or shown.words.is_empty()) {
