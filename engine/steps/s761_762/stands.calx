@@ -34,6 +34,8 @@ const SEEN: f32 = 0.625f32
 const HEAD_POSE: u8 = 16
 /// The first client whose heads are told to turn that way (1.9), and the number of that kind of packet (`Ctx.to_client_alike`).
 const PASSES: i32 = 107
+/// The client right below this step (1.19.3), which has none to go past.
+const NEXT: i32 = 761
 const NODS: i32 = 1
 pub const INVISIBLE: u8 = 0x20
 pub const GLOWING: u8 = 0x40
@@ -206,7 +208,7 @@ fn nods(ctx: mut Ctx<Store>, entity: i32, head: Quat) {
     for angle in [x, y, z] { w.f32(f32.nearest(angle)) }
     w.u8(v120.END)
     // 1.8 has the data of a stand otherwise than that of others, and the steps don't know that this is one.
-    if ctx.words.client < PASSES { ctx.to_client("entity_metadata", w) } else { ctx.to_client_alike(NODS, "entity_metadata", w, [any_stand(0usize), floats(at + 2), NONE]) }
+    if ctx.words.client < PASSES or ctx.words.client == NEXT { ctx.to_client("entity_metadata", w) } else { ctx.to_client_alike(NODS, "entity_metadata", w, [any_stand(0usize), floats(at + 2), NONE]) }
 }
 
 /// A potion cloud nobody sees. If there are `words` they are its name, which shows. It can't burn, so the name has the light of its place.
