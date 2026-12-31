@@ -1026,7 +1026,7 @@ fn a_mob_from_before_a_late_pack_looks_like_itself_once_it_is_there() {
 }
 
 // A text twice as large as usual comes to the player, with no box behind it.
-fn text_comes(rig: mut Rig) {
+fn text_comes(rig: mut Rig, words: str = "Shop") {
     var w = Writer.new()
     w.varint(6)
     w.raw([9; 16])
@@ -1038,8 +1038,8 @@ fn text_comes(rig: mut Rig) {
     // Its scale, its text and its box in 26.4.1 (`Display`, `EntityDataSerializers`).
     w.raw([6, 12, 39])
     for _ in 0..3 { w.f32(2.0) }
-    w.raw([23, 5, 8, 0, 4])
-    w.raw("Shop".to_bytes())
+    w.raw([23, 5, 8, 0, u8.wrap(words.len())])
+    w.raw(words.to_bytes())
     w.raw([25, 1, 0, 0xFF])
     _ = rig.server("entity_metadata", w)
 }
@@ -1072,6 +1072,24 @@ fn a_text_from_before_a_late_pack_gets_its_size_once_the_player_moves() {
         rig.t.clock(20)
         text_comes(mut rig)
         assert(fonts_told(rig).is_empty() != (client >= 735 and client <= 761), "{client}: later")
+    }
+}
+
+// It is written anew where it stands then, as none of its lines there is one it had on the mob.
+@test
+fn a_text_stays_whole_when_the_mob_it_is_on_goes_away() {
+    for client in [735, 754, 758, 761] {
+        for words in ["Shop", "Shop\nOpen"] {
+            for leaves in [false, true] {
+                var rig = rig_beside_a_golem(client)
+                text_comes(mut rig, words)
+                _ = rig.server("set_passengers", Writer.on([5, 1, 6]))
+                let on = fonts_told(rig).len()
+                _ = if leaves { rig.server("entity_destroy", Writer.on([1, 5])) } else { rig.server("set_passengers", Writer.on([5, 0])) }
+                let off = fonts_told(rig).len()
+                assert(on > 0usize and off == on, "{client}, {words}, {leaves}: {on} and {off}")
+            }
+        }
     }
 }
 

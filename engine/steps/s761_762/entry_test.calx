@@ -658,6 +658,20 @@ fn a_text_over_somebody_goes_down_with_them_and_shines_on_stands_alone() {
 }
 
 @test
+fn a_text_over_somebody_that_changes_unseen_comes_back_with_its_new_words() {
+    var t = translator()
+    let says = |all: List<String>, what: str| all.any(|p| p.contains(to_hex(what.to_bytes().copy())))
+    _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "64", 70.0))
+    _ = down(mut t, "entity_metadata", data_of(8, text_entry("\"Twenty\"")))
+    assert(says(down(mut t, "set_passengers", String("070108")), "Twenty"))
+    // As large as nothing, and as before again.
+    _ = down(mut t, "entity_metadata", data_of(8, "0b1a{"00".repeat(12usize)}"))
+    assert(not says(down(mut t, "entity_metadata", data_of(8, text_entry("\"Nineteen\""))), "Nineteen"))
+    let back = down(mut t, "entity_metadata", data_of(8, "0b1a{"3f800000".repeat(3usize)}"))
+    assert(says(back, "Nineteen") and not says(back, "Twenty"), "{back}")
+}
+
+@test
 fn a_text_that_shines_burns_in_every_line() {
     var t = translator()
     _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "64", 70.0))

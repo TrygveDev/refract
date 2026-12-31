@@ -5,9 +5,9 @@
 module steps.s761_762.lines
 
 import std.json.{Json, parse}
-import steps.s761_762.printed.{Ink, Print, USUAL, has_shadow, line as print_line, mark_of, width_of as width_in_ink}
+import steps.s761_762.printed.{Ink, Print, USUAL, has_shadow, line as print_line, look_of, mark_of}
 import types.json_text.{add_string}
-import types.letters.{WORD_WIDTH, advance_of, exact_advance_of}
+import types.letters.{WORD_WIDTH, advance_of}
 import types.named_colors.{NAMES, nearest, rgb_of}
 
 /// How the lines of a text stand together (`Display.TextDisplay.getAlign` and `TextDisplayRenderer.submitInner`, 26.4.1 jar): in the middle, all from the left or all up to the right, and whether there is a box behind them.
@@ -73,6 +73,8 @@ pub struct Written {
 /// A game gives each name a box of its own and has it in the middle. So where there are more lines, they get spaces beside them until all are as wide as each other (`beside`).
 pub fn laid(text: String, width: i32, joined: bool, layout: Layout, had: List<u64> = []) -> Written {
     var all = Text {}
+    // It has hardly ever more letters than it has bytes as JSON.
+    all.letters.reserve(text.len())
     match parse(text) {
         ok(tree) => flatten(tree, Style {}, mut all),
         err(_) => add(text, Style {}, mut all),
@@ -104,20 +106,11 @@ pub fn laid(text: String, width: i32, joined: bool, layout: Layout, had: List<u6
 
 // The lines in the fonts of the pack. None if there is no need for them.
 fn in_print(all: Text, parts: List<(usize, usize)>, layout: Layout, had: List<u64>) -> Written? {
-    var there = true
+    let looks = parts.map(|part| look_of(all.letters, part))
     var most = 0
-    var lengths = List<i32>()
-    for (start, end) in parts {
-        var sum = 0
-        for i in start..end {
-            let (ch, ink) = all.letters[i]
-            sum += width_in_ink(ch, ink)
-            // Letters that the pack doesn't have are only in the game's own font.
-            there = there and exact_advance_of(ch) != none
-        }
-        lengths.push(sum)
-        most = most.max(sum)
-    }
+    for look in looks { most = most.max(look.wide) }
+    // Letters that the pack doesn't have are only in the game's own font.
+    let there = not looks.any(|look| look.strange > 0)
     let how = if there { Print { size: layout.print.size, shaded: layout.print.shaded and has_shadow(layout.print.size), box: layout.print.box } } else { Print { box: layout.print.box } }
     if how.is_usual() { return none }
     // The box begins a dot before the letters and ends where the longest line does, which has one behind its last letter (`TextDisplayRenderer.submitInner`, 26.4.1 jar).
@@ -126,12 +119,12 @@ fn in_print(all: Text, parts: List<(usize, usize)>, layout: Layout, had: List<u6
     for (i, span) in parts.enumerate() {
         let aside = match layout.side {
             Side.Left => 0.0,
-            Side.Right => f64(most - lengths[i]),
-            Side.Middle => f64(most) / 2.0 - f64(lengths[i]) / 2.0,
+            Side.Right => f64(most - looks[i].wide),
+            Side.Middle => f64(most) / 2.0 - f64(looks[i].wide) / 2.0,
         }
-        let mark = mark_of(all.letters, span, how, left + aside, most)
+        let mark = mark_of(looks[i], how, left + aside, most)
         out.marks.push(mark)
-        out.lines.push(if i < had.len() and had[i] == mark { none } else { some(print_line(all.letters, span, how, left + 1.0 + aside, (left, left + f64(most) + 1.0))) })
+        out.lines.push(if i < had.len() and had[i] == mark { none } else { some(print_line(all.letters, span, looks[i], how, left + 1.0 + aside, (left, left + f64(most) + 1.0))) })
     }
     return some(out)
 }

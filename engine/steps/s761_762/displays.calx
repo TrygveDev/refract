@@ -671,11 +671,16 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
             shown.printed = its.size
             shown.marks = its.marks
             shown.laid = how
+        } else if changed {
+            // Nobody sees it now. It is read once somebody does.
+            shown.words = []
         }
         let all = if wants { shown.words.copy() } else { [] }
         try captions(mut ctx, mut shown, all)
     } else if not shown.words.is_empty() {
         shown.words = []
+        // Those were of what it had on who carried it. Its own stands have said nothing of it.
+        shown.marks = []
         let gone = uncaptioned(mut shown)
         if not gone.is_empty() { destroy(mut ctx, gone) }
     }
