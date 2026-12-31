@@ -10,6 +10,7 @@ set -euo pipefail
 folder="$(mkdir -p "${1:?usage: library.sh <folder>}" && cd "$1" && pwd)"
 cd "$(dirname "$0")"
 bash get-sdk.sh
+. ./calx.sh
 
 case "$(uname -s)" in
   Linux*) os=linux; ext=so ;;

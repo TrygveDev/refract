@@ -76,6 +76,9 @@ export function calx (root = repoRoot()) {
   return { exe, env, release }
 }
 
+/** The PATH for a program that calls `calx` by its name, so that it finds the one `calx()` gave as `exe`. */
+export const pathWith = (exe) => path.isAbsolute(exe) ? `${path.dirname(exe)}${path.delimiter}${process.env.PATH}` : process.env.PATH
+
 /**
  * The environment for tests that are to pass. On Windows a link makes 10 MB of line numbers beside each program, which is a third of
  * its time and half of the cache, and takes as many threads as there are processors: sixteen links at once took eight times what
@@ -164,8 +167,7 @@ export async function builtPlugin (calcite, { log = () => {}, turn = async () =>
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-built-'))
   try {
     const began = Date.now()
-    const PATH = path.isAbsolute(exe) ? `${path.dirname(exe)}${path.delimiter}${process.env.PATH}` : process.env.PATH
-    await promisify(execFile)(bash(), ['plugin/build.sh'], { cwd: root, env: { ...env, CALX_LTO: '0', PATH, CALCITE: calcite.replaceAll('\\', '/'), REFRACT_OUT: out.replaceAll('\\', '/') }, maxBuffer: 2 ** 26 })
+    await promisify(execFile)(bash(), ['plugin/build.sh'], { cwd: root, env: { ...env, CALX_LTO: '0', PATH: pathWith(exe), CALCITE: calcite.replaceAll('\\', '/'), REFRACT_OUT: out.replaceAll('\\', '/') }, maxBuffer: 2 ** 26 })
       .catch(e => { throw new Error(`the plugin doesn't build:\n${`${e.stdout}\n${e.stderr}`.trim().split('\n').slice(-40).join('\n')}`) })
     if (!unchanged(root, files)) throw new Error('a source was edited while the plugin was built, so it is neither the old one nor the new one: start again')
     writeWhole(kept, fs.readFileSync(path.join(out, 'refract.calcite')))
