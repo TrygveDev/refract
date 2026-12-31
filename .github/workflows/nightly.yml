@@ -8,7 +8,7 @@
 #
 # And it plays two evenings, one of them in a town of newer blocks, that fail if the server's memory keeps growing (docs/dev/TESTING.md, "An evening with many players").
 #
-# And it plays with `whole_height = true`, which isn't the default yet: an evening of players who go down shafts and glide from the sky, and the survival suite on three versions (docs/dev/WHOLE_HEIGHT.md).
+# Players go down shafts and glide from the sky with the view moving. The survival suite on three versions uses the fixed view (docs/dev/WHOLE_HEIGHT.md).
 #
 # And it plays the stages of the survival suite that go another way with the resource packs, on nine versions. Nothing else plays them with the packs by itself.
 #
@@ -60,21 +60,19 @@ jobs:
       ref: ""
       calcite: ${{ needs.due.outputs.calcite }}
       file_run: ""
-      at_once: "27"
+      # Started by hand it takes about twelve machines, as others wait for the same 40: four with games, four with bots, and three for the rest.
+      at_once: ${{ github.event_name == 'schedule' && '27' || '4' }}
       per_machine: "2"
       several: 1.8.9,1.12.2,1.16.5,1.20.1,26.4.1
-      bots: online.js --every-way; refract-e2e.js --at-once 6 --part 1/2; refract-e2e.js --at-once 6 --part 2/2; textures.js --standstill 1.9.4,1.12.2 --sounds 1.8.9,1.9.4,1.12.2,1.16.5,1.20.4,26.3 --fresh none --clients none --no-asked; evening.js --players 20 --minutes 4 --rest 10 --steady 8; evening.js --players 4 --clients 1.16.5,1.19.3,1.19.4,1.20.1 --town --minutes 4 --rest 10 --steady 8; evening.js --players 5 --clients 1.8.9,1.12.2,1.13.2,1.14.4,1.16.5 --only shaft,sky --view 10 --stay 600 --minutes 4 --rest 10; survival.js --clients 1.8.9,1.12.2,1.16.5 --settings whole_height=false --jobs 8 --part 1/2; survival.js --clients 1.8.9,1.12.2,1.16.5 --settings whole_height=false --jobs 8 --part 2/2; survival.js --clients 1.8.9,1.9.4,1.12.2,1.13.2,1.16.5,1.18.2,1.20.1,1.21.11,26.2 --packs --stages block-looks,block-displays,light-marks,whole-blocks,build-on,mob-looks,tripwire,water-plants,newer-lights,lectern,pick-block --jobs 8; mobs-beside.js --clients 1.9.4,1.13.2,1.16.5,1.19.4,1.20.1,1.20.4,1.21.1,1.21.8 --rounds 1; first-player.js --clients 1.9.4,1.21.8
+      bots: online.js --every-way; refract-e2e.js --at-once 6 --part 1/2; refract-e2e.js --at-once 6 --part 2/2; textures.js --standstill 1.9.4,1.12.2 --sounds 1.8.9,1.9.4,1.12.2,1.16.5,1.20.4,26.3 --fresh none --clients none --no-asked; evening.js --players 20 --minutes 4 --rest 10 --steady 8; evening.js --players 4 --clients 1.16.5,1.19.3,1.19.4,1.20.1 --town --minutes 4 --rest 10 --steady 8; evening.js --players 5 --clients 1.8.9,1.12.2,1.13.2,1.14.4,1.16.5 --only shaft,sky --view 10 --stay 600 --minutes 4 --rest 10; survival.js --clients 1.8.9,1.12.2,1.16.5 --settings whole_height=false --jobs 16; survival.js --clients 1.8.9,1.9.4,1.12.2,1.13.2,1.16.5,1.18.2,1.20.1,1.21.11,26.2 --packs --stages block-looks,block-displays,light-marks,whole-blocks,build-on,mob-looks,tripwire,water-plants,newer-lights,lectern,pick-block --jobs 16; mobs-beside.js --clients 1.9.4,1.13.2,1.16.5,1.19.4,1.20.1,1.20.4,1.21.1,1.21.8 --rounds 1; first-player.js --clients 1.9.4,1.21.8
 
   checks:
     name: Checks
-    needs: due
+    # Sixteen jobs that start together, so they come when the others are done, whatever came of those.
+    needs: [due, visits, reads, stable]
     # Nothing in it goes another way on another Calcite.
-    if: needs.due.outputs.due == 'true' && needs.due.outputs.calcite == ''
+    if: ${{ !cancelled() && needs.due.outputs.due == 'true' && needs.due.outputs.calcite == '' }}
     uses: ./.github/workflows/ci.yml
-    # Its job for old caches asks for this, and only runs on a push.
-    permissions:
-      contents: read
-      actions: write
 
   reads:
     name: Reads
@@ -84,6 +82,7 @@ jobs:
     with:
       ref: ""
       calcite: ${{ needs.due.outputs.calcite }}
+      at_once: ${{ github.event_name == 'schedule' && '5' || '2' }}
 
   stable:
     name: Sessions on stable Calcite

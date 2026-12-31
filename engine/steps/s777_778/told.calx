@@ -55,7 +55,7 @@ fn listed(of: i32, head: str, blocks: List<i32>, maps: Maps, known: mut List<Lis
     var made: List<List<u8>> = []
     for one in lines {
         var body = Writer.new()
-        let as_letters = if words.client < FALLBACK_FROM { words.adapt(one) } else { one.copy() }
+        let as_letters = if words.client < FALLBACK_FROM { words.adapt(one.copy()) } else { one.copy() }
         try put(mut body, if has_key(as_letters) { one.copy() } else { as_letters }, maps)
         made.push(body.into_bytes())
     }

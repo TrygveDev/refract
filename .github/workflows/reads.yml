@@ -20,6 +20,7 @@ on:
     inputs:
       ref: { type: string, required: true }
       calcite: { type: string, required: true }
+      at_once: { type: string, default: "5" }
 
 permissions:
   contents: read
@@ -38,6 +39,8 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      # By hand there is no such input, and all five go side by side.
+      max-parallel: ${{ fromJSON(inputs.at_once || '5') }}
       matrix:
         part: [1, 2, 3, 4, 5]
     steps:
