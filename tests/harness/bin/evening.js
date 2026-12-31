@@ -136,7 +136,9 @@ run(async () => {
   const backend = await startCalcite({
     port: portsFor(taskFrom(values)).backend, calcite: values.calcite, plugin: values['no-plugin'] ? undefined : values.plugin || path.join(repoRoot(), 'build/plugin/refract.calcite'), copyLogTo: path.join(dir, 'backend.log'),
     viewDistance: Number(values.view), pluginConfig: values['no-plugin'] ? undefined : `${packs ? PACKS_ON : PACKS_OFF}${values.settings.replaceAll('\\n', '\n')}\n`,
-    properties: { 'level-type': 'minecraft:normal', 'generator-settings': '{}', difficulty: 'normal', 'max-players': players + 1, 'allow-flight': false }
+    properties: { 'level-type': 'minecraft:normal', 'generator-settings': '{}', difficulty: 'normal', 'max-players': players + 1, 'allow-flight': false },
+    // All players come from one address here, and Calcite gives one address no more than 16 packs at a time.
+    calciteProperties: { 'plugin-resource-pack-downloads-per-address': 0 }
   })
   const report = { machine: `${os.cpus().length} x ${os.cpus()[0]?.model.trim()}`, players, protocols, minutes: Number(values.minutes), samples: [], profiles: [], marks: {}, people: [], stray: [], late: [] }
   const mark = name => { report.marks[name] = Date.now(); log(name) }

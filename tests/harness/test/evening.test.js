@@ -267,7 +267,7 @@ test('the time of an evening by the kind of packet, the dearest first', () => {
   ])
 })
 
-test('who had libc copy or the system read a clock, and how long a function and all it called took', () => {
+test('who had libc copy or the system read a clock, and how long a function and all it called took', async () => {
   const text = `    7f01 __memmove (/usr/lib/x86_64-linux-gnu/libc.so.6)
     5501 bytes_of+0x10 (/calcite)
     5502 send+0x20 (/calcite)
@@ -291,7 +291,7 @@ test('who had libc copy or the system read a clock, and how long a function and 
     5509 settle+0x4 (/calcite)
     5503 tick+0x1 (/calcite)
 `
-  const said = callersIn(text)
+  const said = await callersIn(text.split('\n'))
   assert.match(said, /^5 looks/)
   assert.match(said, / 40\.00 % {2}send\n/)
   assert.match(said, / 80\.00 % {2}tick\n/)
