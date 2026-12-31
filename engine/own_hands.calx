@@ -14,7 +14,7 @@
 /// A game can also know the block and think that it can't go there, such as a torch on what is a trapdoor to that game and a shelf to the server. Then it does nothing at all with the click, plays nothing and
 /// leaves the arm still (`BlockItem.place`, `InteractionResult.FAIL`). The swing leaves right behind a use that did something, so one that hasn't come `BEHIND` ticks after the server put the block down never
 /// will, and the client hears the block and moves its arm then (`Unsaid`). A swing of the other arm says that the game went on to that hand. All of a click leaves at once, but the server can be
-/// through with the first use before the rest comes.
+/// through with the first use before the rest comes. A block that the game only has a picture of is heard at once then, and its arm waits the same way.
 ///
 /// The server never says who did what, but it answers each use of an item on a block: with the block and the one beside it as they are now
 /// (`ServerGamePacketListenerImpl.handleUseItemOn`), and at the end of the tick once more with what has changed, before it says that it is
@@ -170,6 +170,8 @@ struct Use {
     told_beside: bool = false
     item: i32
     other: i32 = -1
+    /// Whether there is something in the other hand, so that a game that does nothing with this one goes on to that.
+    both: bool = false
     idle: bool = false
     idle_other: bool = false
     passed: bool = false
@@ -325,7 +327,7 @@ fn used(d: mut Doings, hands: Hands, r: mut Reader) ! Error {
         }
     }
     if d.uses.len() >= MOST { _ = d.uses.remove(0usize) }
-    d.uses.push(Use { at, beside, item, sneaking: d.sneaking, sequence })
+    d.uses.push(Use { at, beside, item, both: not off and hands.stack(OFF_HAND) != none, sneaking: d.sneaking, sequence })
 }
 
 /// The server gets `click`, a use on a block that the client's own game made nothing of (`in_the_way`).
@@ -536,7 +538,12 @@ impl OwnHands {
             let (number, volume, pitch) = made else continue
             var told: List<Sent> = [self.heard(number, BLOCKS, at, volume, pitch, mut chance)]
             // Powder snow comes out of what is a boat to the game, which moves the arm for that in the air.
-            if (idle or still) and d.uses[i].arm != hand and d.player >= 0 { told.push(self.swing_of(d.player, hand)) }
+            let swings = (idle or still) and d.uses[i].arm != hand and d.player >= 0
+            // The rest of the click hasn't come yet. If the other arm moves for it, this one waits until that is through.
+            let early = swings and not still and hand == 0 and d.uses[i].both and d.uses[i].other < 0 and not d.uses[i].moved and self.client >= PLAYS_FROM
+            if early {
+                d.unsaid = some(Unsaid { told: [self.swing_of(d.player, hand)], hand, until: now + BEHIND })
+            } else if swings { told.push(self.swing_of(d.player, hand)) }
             if still {
                 d.unsaid = some(Unsaid { told, hand, until: now + BEHIND })
                 _ = d.uses.remove(i)
@@ -791,6 +798,26 @@ fn a_block_is_heard_when_the_rest_of_the_click_comes_later() ! Error {
             assert(told.id == 4 and told.body == [9, 0, 1, 6] and not d.holds())
             // The client answers for that one alone.
             assert(old.stops(mut d, 0, [0], at + 5) and not old.stops(mut d, 0, [0], at + 6))
+        }
+    }
+    // A block the game only has a picture of. It is heard at once, and its arm waits for the other.
+    for client in [47, 107, 768, 776] {
+        for both in [false, true] {
+            let old = own_hands(client, NEWEST, ["block_change", "sound_effect", "login", "respawn", "swing_animation"], ["block_place", "use_item"], ["arm_animation"])!
+            var chance = Chance {}
+            var d = Doings { player: 9 }
+            d.uses.push(Use { at: Position { x: 20, y: -61, z: -5 }, beside: on, item: given(PLANKS), both, idle: true, sequence: 1 })
+            d.fresh = true
+            assert(old.hears(mut d, 0, block.copy(), mut chance, now: 40).is_empty())
+            let heard = old.hears(mut d, 0, block.copy(), mut chance, now: 40)
+            let waits = both and client > 47
+            assert(heard.len() == (if waits { 1 } else { 2 }) and heard[0].id == 1 and d.holds() == waits, "{client} {both}")
+            if not waits { continue }
+            var quiet = Doings { player: 9, unsaid: d.unsaid.copy() }
+            assert(not old.stops(mut d, 0, [1], 41) and d.says_now(42).is_empty() and old.swings_now(mut d, 44) == none)
+            assert(old.swings_now(mut d, 45)!.body == [9, 0, 1, 6] and not d.holds())
+            // The game did nothing with the other hand either.
+            assert(quiet.says_now(42).is_empty() and quiet.says_now(43).len() == 1 and quiet.echoes == 1 and not quiet.holds())
         }
     }
     // The other arm answers for what it was told of, which says nothing of the block.
