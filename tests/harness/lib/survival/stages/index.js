@@ -95,6 +95,7 @@ import pockets from './pockets.js'
 import wearing from './wearing.js'
 import bundle from './bundle.js'
 import shelves from './shelves.js'
+import shelfSides from './shelf-sides.js'
 import usedOnce from './used-once.js'
 import stacks from './stacks.js'
 import hidden from './hidden.js'
@@ -188,7 +189,7 @@ export const STAGES = [
   pockets,
   wearing,
   bundle,
-  shelves,
+  shelves, shelfSides,
   usedOnce,
   lateClick,
   lentClicks,

@@ -213,6 +213,28 @@ export function hung (found, spare, now, protocol) {
   return { ...found, free: [...new Set([...free, ...taken, ...back])].filter(c => !gone.has(c) && !others.has(c)) }
 }
 
+/**
+ * Gives a shelf mushroom in `found`, which `match` gave, those of `heads` that come closer to one of its looks than what it has, where they gain the most first. None where more clicks would go past.
+ * What it had before stays its own, as `shown` has it (`besides`): a game draws the face of a head that isn't in the world whatever its pack says, as in a block display.
+ */
+export function closer (found, heads, now, protocol) {
+  const last = found.shown.find(s => s.block.name === LAST)
+  if (!last) return found
+  const past = ({ look, carrier }) => missed(atRest(look.is), atRest(carrier.is))
+  const ways = last.looks.flatMap(l => heads.map(carrier => ({ was: l, look: l.look, carrier, cost: cost(last.block, l.look, carrier, now(l.look), protocol) })))
+    .filter(o => o.cost < o.was.cost && past(o) <= past(o.was)).sort((a, b) => (b.was.cost - b.cost) - (a.was.cost - a.cost))
+  const [goes, taken] = [new Map(), new Set()]
+  for (const { was, look, carrier, cost } of ways) {
+    if (goes.has(was) || taken.has(carrier)) continue
+    goes.set(was, { look, carrier, cost, how: way(look, carrier, protocol) })
+    taken.add(carrier)
+  }
+  if (!goes.size) return found
+  const looks = last.looks.map(l => goes.get(l) ?? l)
+  Object.assign(last, { looks, cost: looks.reduce((n, l) => n + l.cost, 0) / looks.length })
+  return { ...found, besides: [...goes.keys()].map(l => ({ block: last.block, looks: [{ ...l, look: { ...l.look, states: [] } }] })) }
+}
+
 /** How often a click on a look may go past its carrier. */
 export const PAST = 0.5
 // A button is there to be clicked, and the wall beside it opens no door.
@@ -276,7 +298,8 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   if (facts.sound !== block.facts.sound) sum += mine.sound === its.sound ? 0.2 : 1
   // A player grows saplings and aims at them more than at any flower, so before 1.13 those of the game are for them first.
   if (protocol < FLAT && mine.type === 'SaplingBlock' && its.type !== 'SaplingBlock') sum += 0.5
-  if (carrier.clicks && !mine.clicked) sum += 1.5
+  if (protocol < TAKES) sum += carrier.clicks && !mine.clicked ? CLICK : 0
+  else if (!out && (!!carrier.clicks || (!!carrier.only && its.clicked && carrier.block !== 'iron_door')) !== (mine.clicked && !/^test_/.test(block.name))) sum += carrier.only ? 2 * CLICK : CLICK
   if (carrier.by === 'two slabs') sum += 0.25
   if (carrier.turns) sum += 0.1
   if (is.moved) sum += real.moved ? 0 : 3
@@ -293,6 +316,12 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   if (!is.solid && look.opaque) sum += 2.5
   return sum > MOST ? 'shape' : sum
 }
+
+// One that takes a click for its own keeps the player from using what they hold, and one that takes none has them use it as well, where the newest game does the other. What is only for its own kind has a kind that does right:
+// a door of iron opens for no hand. Neither does a trapdoor of iron, but `hung` has the newer ones off those, and off what a shelf needs. A test block opens for operators in creative mode alone (`TestBlock.useWithoutItem`, 26.4.1 jar), so it counts as one that takes none.
+const CLICK = 1.5
+// From 1.19.4 on. Before, only the first of the two counts.
+const TAKES = 762
 
 // From here on what a player feels and aims at has little to do with what they see.
 const MOST = 14
