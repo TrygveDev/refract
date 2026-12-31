@@ -1719,7 +1719,7 @@ impl Translator {
         self.keep_steady(way, heard, mut out)
         if self.digger.now >= self.moves_at { self.go_on_moving(mut out) }
         self.go_on_digging(mut out)
-        if self.taking.waits() { self.go_on_clicking(mut out) }
+        if self.taking.click != none or self.taking.turn != none { self.go_on_clicking(mut out) }
         self.note_checksums(out)
         if self.portioned { self.portion(mut out) }
     }

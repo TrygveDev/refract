@@ -94,7 +94,7 @@ pub struct Taken {
 }
 
 /// A click of the main hand on a block.
-struct Click {
+pub struct Click {
     // As the client sent it.
     body: List<u8>
     at: Position
@@ -116,7 +116,7 @@ struct Click {
 }
 
 /// The other hand of a click whose main hand uses something, until the server is through with `sequence`.
-struct Turn {
+pub struct Turn {
     click: Click
     sequence: i32
 }
@@ -125,10 +125,11 @@ struct Turn {
 pub struct Taking {
     // The client's last `block_place`, as it came.
     body: List<u8> = []
-    click: Click? = none
+    /// The click itself, and its other hand. Only while there is one of them can the server or the client have something to say of it, and `Translator` asks that behind every packet without a call.
+    pub click: Click? = none
     // Nothing has come behind it.
     fresh: bool = false
-    turn: Turn? = none
+    pub turn: Turn? = none
     player: i32 = -1
     sneaking: bool = false
     // The server says that the player uses something.
@@ -144,9 +145,6 @@ pub struct Rest {
 }
 
 impl Taking {
-    /// Whether the server or the client may have something to say of a click.
-    pub fn waits(self) -> bool { return self.click != none or self.turn != none }
-
     fn forget(mut self) {
         self.click = none
         self.turn = none
@@ -230,7 +228,7 @@ impl Taken {
         if id == self.metadata {
             // Everybody's comes here, many times a second in a village. Whose it is stands first, so another's isn't copied.
             if not opens_with(body, t.player) { return none }
-        } else if id != self.login and id != self.respawn and not t.waits() {
+        } else if id != self.login and id != self.respawn and t.click == none and t.turn == none {
             return none
         }
         var r = Reader.new(body.copy())
