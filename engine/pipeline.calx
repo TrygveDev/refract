@@ -116,7 +116,7 @@ import unheard.{Ear, Unheard, unheard}
 import voices.{Heard as Voiced, Voices, voices}
 import weight.{Body, WEIGHED, Weights, weights}
 import whereabouts.{Follow, Followed, OWN_MOVES, follow}
-import world_events.{Chance, Smash, WorldEvents, sound_body, sound_named, world_events}
+import world_events.{Chance, Smash, WorldEvents, world_events}
 
 /// A tick that doesn't come.
 const NEVER: i64 = 0x7FFFFFFFFFFFFFFF
@@ -2364,7 +2364,7 @@ impl Translator {
 
     // What the steps have the player hear, and what the mobs with a voice near them are heard doing by now (`voices`).
     fn speak(mut self, out: mut Output) {
-        if not self.voiced.ticks() { return }
+        if not self.voiced.is_due(self.digger.now) { return }
         let calls = self.voiced.called()
         if self.held != none or self.server_state(Bound.Clientbound) != State.Play { return }
         if not calls.is_empty() {
@@ -3637,7 +3637,7 @@ impl Translator {
                 Effect.Pictured(on) => self.picture(on),
                 Effect.Sounding(on, discs) => self.sounding(on, discs: discs),
                 Effect.WantDiscs(lost) => out.discs = some(lost),
-                Effect.Hears { name, source, at, volume, pitch } => self.voiced.call(sound_body(sound_named(name), source, at, volume, pitch, self.chance.next())),
+                Effect.Hears { start, end } => self.voiced.call(bytes[start..end]),
                 Effect.Close(reason) => {
                     if out.close == none {
                         out.close = some(reason.copy())

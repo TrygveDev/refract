@@ -128,6 +128,9 @@ const ANGRY: i32 = 80
 const MIRRORS: i64 = 1200
 const AFTER_A_HIT: i64 = 9
 
+/// The tick at which there is anything to do when there is nothing.
+const NEVER: i64 = 9223372036854775807
+
 /// How often it is looked at how fast a bee flies, in ticks, and the least that is heard, in blocks per tick (`BeeSoundInstance.tick`).
 const LOOKS: i64 = 10
 const FLIES: f64 = 0.01
@@ -197,8 +200,8 @@ pub struct Heard {
     voices: List<Voice> = List<Voice>()
     /// What the steps have the player hear (`Ctx.hears`), as the server's own packets, until the one at hand is done.
     calls: List<List<u8>> = []
-    /// Whether there is anything here to look at. It is asked for every packet, so all of it is in one flag.
-    awake: bool = false
+    /// From which tick on there is something here to look at. It is asked for every packet, so all of it is in one number.
+    due: i64 = NEVER
     /// The player, and how much air they had.
     me: i32 = -1
     air: i32 = 0
@@ -215,18 +218,22 @@ impl Heard {
         self.voices.clear()
         self.air = 0
         self.mount = -1
-        self.settle()
+        self.settle(0)
     }
 
-    /// Whether any of them goes by the clock, which `sounds` then has to be told, something is heard that has to stop, or a step has called.
-    pub fn ticks(self) -> bool { return self.awake }
+    /// Whether any of them goes by the clock, something is heard that has to stop, or a step has called.
+    pub fn ticks(self) -> bool { return self.due != NEVER }
 
-    fn settle(mut self) { self.awake = not self.voices.is_empty() or self.rides or not self.calls.is_empty() }
+    /// Whether `sounds` has anything to do at the tick `now`: once in each, and whenever something new came.
+    pub fn is_due(self, now: i64) -> bool { return now >= self.due }
+
+    // There is nothing more to look at before the tick `from`.
+    fn settle(mut self, from: i64) { self.due = if self.voices.is_empty() and not self.rides and self.calls.is_empty() { NEVER } else { from } }
 
     /// Has the player hear the sound in that packet.
     pub fn call(mut self, body: own List<u8>) {
         self.calls.push(body)
-        self.awake = true
+        self.due = 0
     }
 
     /// Those that have been called, which are gone from here then.
@@ -234,7 +241,7 @@ impl Heard {
         if self.calls.is_empty() { return [] }
         let all = self.calls.copy()
         self.calls.clear()
-        self.settle()
+        self.settle(0)
         return all
     }
 }
@@ -280,7 +287,7 @@ impl Voices {
             ok(sound) => sound,
             err(_) => none,
         }
-        h.settle()
+        h.settle(0)
         let (mob, sound) = made else return []
         return self.played(near, mob, sound, mut chance, newer)
     }
@@ -387,7 +394,10 @@ impl Voices {
     /// What the client hears by the clock, which is at `now`. `shown` are the mobs it sees as they are: a golem's head is heard when it turns.
     pub fn sounds(self, h: mut Heard, near: Followed, shown: Likeness, now: i64, chance: mut Chance, newer: Newer? = none) -> List<Sent> {
         var out = List<Sent>()
-        if now == h.looked { return out }
+        if now == h.looked {
+            h.settle(now + 1)
+            return out
+        }
         // They got off, or it is gone.
         if h.rides and not h.voices.any(|v| v.mob == h.mount) { out.push(self.stops(mut h)) }
         let before = h.looked
@@ -409,7 +419,7 @@ impl Voices {
             }
             for sound in due(mut h.voices[i], near, now, mut chance) { out.extend(self.played(near, mob, sound, mut chance, newer)) }
         }
-        h.settle()
+        h.settle(now + 1)
         return out
     }
 
