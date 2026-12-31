@@ -284,6 +284,10 @@ during a shift took 2.3 ms on 1.8.9 and 0.9 ms on 1.16.5. It used at most 339,00
 In the paired replay the longest call of all took 4.7 ms on both builds, for recipes on 1.13.2. A common packet took 175 and 178 turns on 1.8.9,
 156 and 160 on 1.16.5 and 120 in both on 1.21.8 (`small-packets.js`).
 
+With `main` at `2a5b0a9e4` the same test took 176 and 180 turns on 1.8.9, 158 and 162 on 1.16.5 and 120 in both on 1.21.8.
+The four extra turns keep track of where mobs and other players are so the game can put them back when the view moves.
+With `whole_height = false` all three games cost the same as on `main`.
+
 **Why 26.4.1 bots were kicked.** None finished a shaft trip on either build. The evening waits for gravity to take the player down.
 The driver for 26.2 and newer moves only when told (`ModernDriver.tick`). The shaft test never calls its `fall`.
 In 300 ticks on its own the driver sent 15 positions, all at y 141. On rejoining in the air a bot could be kicked again.

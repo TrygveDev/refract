@@ -58,6 +58,7 @@
     { "shot": "on the ground" },
     { "command": "tp {player} 132.5 50 120.5 90 80" },
     { "wait": 4000 },
+    { "command": "item replace entity {player} weapon.mainhand with minecraft:air" },
     { "command": "gamemode survival {player}" },
     { "press": "shift" },
     { "command": "tp {player} 132.5 41 121.4 114 36" },
