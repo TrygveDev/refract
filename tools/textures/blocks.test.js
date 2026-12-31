@@ -8,13 +8,14 @@ import path from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { aims } from './aims.js'
 import { pairUp, partsLeft } from './blocks.js'
-import { carriers, strays } from './carriers.js'
+import { carriers, FREE, strays } from './carriers.js'
 import { keptForClicks, putDown } from './clicks.js'
 import { CLIENTS } from './clients.js'
 import { atRest, besideMiddle, factsOf, held, leans, missed } from './facts.js'
 import { nearest } from './far.js'
 import { fewer, least } from './fewer.js'
 import { PAST, hung, match, onRods, posts, rodUnder, way } from './match.js'
+import { OF } from './report.js'
 import { shownOn } from './shown.js'
 import { dots, locks, partsOf, reach, shapeOf, still } from './states.js'
 import { strangers } from './verify.js'
@@ -58,6 +59,10 @@ const TARGET = { class: 'TargetBlock', states: { power: ['0', '1', '2', '3'] } }
 test('a state that looks and acts like another is spare, and real blocks go as the idle one', () => {
   const { spare } = spareOf(game({ stone: {}, target: TARGET }))
   assert.deepEqual(spare.map(s => [s.id, s.to]), [[2, 1], [3, 1], [4, 1]])
+})
+
+test('the page about the packs can say of each kind of spare state what it is', () => {
+  assert.deepEqual(Object.keys(FREE).filter(by => (FREE[by].free.length || FREE[by].never) && !OF[by]), [])
 })
 
 test('a state is not spare if anything about it shows', () => {

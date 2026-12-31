@@ -128,7 +128,7 @@ test('an icicle breaks as ice, over one of its own if what is lent breaks as pla
   assert.equal(under('icicle', free.slice(0, 2)), null)
 })
 
-test('a vine on all four sides and the ceiling keeps its ceiling up close on 1.13 to 1.13.2', () => {
+test('a vine on all four sides and the ceiling keeps its ceiling up close from 1.13 on', () => {
   const vine = (id, up, sides = 'true') => ({ ...carrier(id, 'VineBlock', { north: sides, east: 'true', south: 'true', west: 'true', up }), block: 'vine' })
   const all = [undefined, vine(1, 'false'), vine(2, 'true', 'false'), vine(3, 'true')]
   const [{ carrier: lent }, ...more] = setAside([], all, id => id + 100).empty
@@ -137,7 +137,7 @@ test('a vine on all four sides and the ceiling keeps its ceiling up close on 1.1
     const empty = setAside([], all, id => id + 100, protocol).empty
     const near = id => under(empty, { name: 'vine' }, { states: [id] })?.carrier
     assert.equal(near(101), undefined)
-    assert.deepEqual(near(103) && [near(103).id, near(103).turns], protocol < 477 ? [3, true] : undefined)
+    assert.deepEqual([near(103).id, near(103).turns], [3, true])
   }
   assert.deepEqual(setAside([], [...all, { ...carrier(4, 'WeepingVinesBlock'), block: 'weeping_vines' }]).empty, [])
 })
@@ -234,10 +234,10 @@ test('a plant of chorus with two arms is lent for a chain that lies, up to 1.16.
   assert.deepEqual([340, 393, 736, 751].map(said), [[], ...[0, 0].map(() => [['x', 5, 1, 105, true], ['z', 3, 2, 103, true]]), []])
   assert.ok(['iron_chain', 'waxed_oxidized_copper_chain'].every(name => lent(404)[0].of.test(name)))
   const real = (protocol, id) => under(lent(protocol), { name: 'chorus_plant' }, { states: [id] })
-  for (const protocol of [393, 401, 404]) {
+  for (const protocol of [393, 404, 477, 736]) {
     assert.deepEqual([101, 102, 103, 105].map(id => real(protocol, id)?.carrier.id), [undefined, undefined, 3, 5])
   }
-  assert.deepEqual([owners(lent(477)), real(477, 105)], [[], null])
+  assert.deepEqual(lent(751), [])
 })
 
 // What 1.9 to 1.12.2 have of what is lent there by name, with their numbers for the states.

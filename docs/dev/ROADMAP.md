@@ -210,15 +210,12 @@ packets. What is left:
 - **What a game can't have leaves its count**, so that 100 % is everything that game can do. We have checked 1.13 and newer ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)).
   Next are 1.12.2 to 1.9, and 1.8 last. All 26 hanging signs still count as missing in Blocks through 1.13.2. An item that cannot stack still counts as missing if using it differs too.
   Still missing from 1.19.3 down, newest first, and what each would take:
-  - On 1.16 to 1.16.5 five ages of carrots, potatoes and nether wart are lent, as those games have five thin states too few.
   - A golden dandelion up to 1.16.5 would be a quarter darker on a stand than it is from afar (*measured*). A stand for each of its two planes from corner to corner, turned so that the game takes both for sides that look up, may have all the light. *Not tried.*
   - On 1.9 to 1.13.2 the pack leaves carrots, potatoes and nether wart all their heights. A few more plants need a stand nearby.
   - Up to 1.18.2 mud has the height of eight layers of snow with the pack. The game can take the layers away when their support changes, so the engine sends them again. Footsteps still sound like snow.
   - A shelf mushroom on 1.13 to 1.13.2 has nothing left to go on but a tripwire on the ground. Newer trapdoors have every state of a trapdoor there.
-  - A pale oak sapling up to 1.15.2 would need a state of another sapling. Six are to spare, for seven newer plants (*counted*).
   - Glow berries, dripleaves, amethyst, ice crystals and candles are there when the server has answered up to 1.16.5. The vines that plants go down as have states to spare, but no berries to eat and no side to turn to. Of 17 candles each needs a look for the second as well, and
     of what takes another of its own in the same place only one kind of slab has states to spare, six of them. On 1.14 and 1.15 the same goes for all plants, as there are no such vines.
-  - From 1.14, a straight chorus branch has a stalk underneath up to 1.16.1, and a vine on all four walls loses its top up to 1.15.2. On 1.13 to 1.13.2 both keep their shape within reach with the pack.
   A single wildflower lies over a pink petal for who is near, and pale moss over a carpet if it lies flat or has one low side. Up to 1.19.3 a picture is an armor stand, so of more than 24 carpets of moss within 8 blocks only those have one that are nearest to where the player looks ([how](LEGACY_TEXTURES.md#at-hand)). Under two to four wildflowers a third to a half of the petals' dots would show (*measured* in Mojang's models). Other pale moss that climbs is still a sugar cane, which breaks at one click: more than half of the clicks on it would go past a carpet.
   Of the blocks that are as near to aim at, only lichen, sculk veins and snow take about as long to dig, and a quarter of them or more would show (*measured* too).
 - **No block of 26.3 has the form of an icicle's tip**, none of 26.2 that of a straw bed's pillow or a shelf mushroom, and so on down. A game goes by the form of the block it is shown

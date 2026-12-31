@@ -53,7 +53,7 @@ const BARE = {
 }
 
 // By `by` of carriers.js, what a state says that shows nowhere.
-const OF = {
+export const OF = {
   NoteBlock: 'A note block\'s instrument and signal, for each of its 25 notes',
   DoorBlock: 'Whether a door has a redstone signal (for doors only)',
   WeatheringCopperDoorBlock: 'Whether a copper door has a redstone signal (for doors only)',
@@ -68,6 +68,7 @@ const OF = {
   UntintedParticleLeavesBlock: 'How far cherry and pale oak leaves are from a log, and that a player placed them',
   BeehiveBlock: 'Honey level in a hive or nest, except when full',
   WeightedPressurePlateBlock: 'Weight on a gold or iron pressure plate',
+  RedStoneWireBlock: 'Redstone dust that runs to one side only, which never happens in the game',
   DaylightDetectorBlock: 'Signal strength of a daylight detector',
   TargetBlock: 'Signal strength of a target',
   LecternBlock: 'Signal from a lectern',
