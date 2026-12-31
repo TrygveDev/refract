@@ -946,6 +946,10 @@ From 1.16 to 1.19.3 all cacti and saplings are lent to others. There the same pl
 weeping one, as those stand on and hang from any whole side. On 1.19 to 1.19.3 a firefly bush is a propagule, which stands where the bush does. A twisting vine doesn't ask for sand or dirt, so dry grass and the bush of older games show for a moment on a stone too. A spike goes down on a floor at once, and hangs from a ceiling when the
 server has answered. 1.17 has dripstone of its own, which the other two spikes still go down as there, so those are brown for a moment.
 
+**A plant whose age is chance** says its age too. The game puts kelp, twisting vines and weeping vines down with one of 25 ages that all look the same to it (`KelpBlock` and `GrowingPlantHeadBlock.getStateForPlacement`, 1.14.4 to 1.21.3 jars), and the pack has other blocks on many of those. On 1.14 to 1.16.5
+kelp was a dripleaf or a propagule in more than 20 of 25 cases until the server had answered, on 1.21.2 resin, and a twisting vine on 1.16 a cave vine in 4 of 25. So the item says `age=0`, which is always the plant itself, on the versions where one of the other ages is lent (`BY_CHANCE` in
+[`items.calx`](../../engine/steps/s777_778/items.calx)). `placed-as.test.js` goes red when a pack takes an age that chance can give and the item says none. What this costs: a game up to 1.21.3 compares all that a stack says when the player middle clicks a block, so it no longer finds that plant in the inventory in survival.
+
 From 1.9 to 1.13.2 a model can only go by how worn a stack is, and only for an item that wears out. So an item
 goes as another that does wear out, its *base*, with a number of its own
 ([`worn.js`](../../tools/textures/worn.js), [`worn.calx`](../../engine/textures/worn.calx)):
@@ -1575,11 +1579,11 @@ beside the looks: `engine/gen/sounds.bin`, written by `tools/textures/sounds.js`
 they lack, which recordings those need, and under which SHA-1 Mojang hands each one out. Names, sizes and sums are all that is in Refract.
 
 **Which ones.** First the 5 MB that are worth most. What a recording is worth is how often its sound is heard (`tools/textures/sounds.txt`: steps, digging and a mob's own
-noise first), and a second recording of the same sound is worth less than the first. Then one recording for every other sound that a server or Refract can play, unless it is larger than 100 KB, as only discs are. From 1.9 on every other sound comes along too that takes no more than 256 KB, or no more than that for each of those that share it. Those are what a newer game plays by itself, such as the hum of a trial
+noise first), and a second recording of the same sound is worth less than the first. Then one recording for every other sound that a server or Refract can play, unless it is larger than 100 KB, as only discs are. Every other sound comes along too that takes no more than 256 KB, or no more than that for each of those that share it. Those are what a newer game plays by itself, such as the hum of a trial
 spawner, so on an older one a player hears them from a plugin or a command only. And if there are less than 8 MB by then, one for each sound that is left, the smallest first, discs and what a game plays by itself too, until there are 8 MB. So a game from 1.21.6 on has them all, and an older one from 1.19.3 on lacks two to seven discs, which 1.20.3 to 1.21.5 get [in a pack of their own](#the-largest-discs). Up to 1.20.2 one disc comes along whatever else does, [Lava Chicken](#one-disc-for-every-version), 1.4 MB. What a game has itself is named in the list and not brought. Nothing else of
 `sounds.json` is changed: the pack has a namespace of its own, `refract`, so it stands in the way of no game's sound and no other pack's.
 
-How much that should be was weighed on 24 December 2026, without the 8 MB, which came on the 28th, and without the small sounds a game plays by itself, which came on the 29th and are 0.2 MB on 1.19 to 1.19.2, 0.9 to 1.6 on 1.16 to 1.18.2, 2.1 on 1.13 to 1.15.2 and 2.5 to 2.7 on 1.9 to 1.12.2. They change nothing up to 1.18.2, where there is more already. The time is that of the sounds alone on a line of 10 Mbit/s, which a player waits for once:
+How much that should be was weighed on 24 December 2026, without the 8 MB, which came on the 28th, and without the small sounds a game plays by itself, which came on the 29th and are 0.2 MB on 1.19 to 1.19.2, 0.9 to 1.6 on 1.16 to 1.18.2, 2.1 on 1.13 to 1.15.2 and 2.5 to 2.7 on 1.9 to 1.12.2, and on the 31st 2.2 on 1.8. They change nothing up to 1.18.2, where there is more already. The time is that of the sounds alone on a line of 10 Mbit/s, which a player waits for once:
 
 | What comes along | 1.9.4 | 1.16.5 | 1.20.4 | 26.3 | What is still wrong |
 |---|---:|---:|---:|---:|---|
