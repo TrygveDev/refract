@@ -33,6 +33,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.14 to 1.16.5, only one spyglass and one bucket of powder snow go in a slot, with the pack**, as it should be. They seemed to stack until the server took them apart again.
 - **On 1.14 to 1.15.2, wolf armor shows how worn it is, with the pack.** The bar hides while you ride.
 - **On 1.8 you can turn the pack on with one click**, if you have used a server's pack in that game before. The chat message has a new button for it, and still tells everybody else to make the folder first.
+- **Up to 1.18.2, no hole stays behind when you are teleported while you dig.** The block was still there for the server, and now you see it again after a second or two. A block you put down at that moment no longer stays as a ghost either.
 - **On 1.8 you can stay on top of a shulker.** After at most ten seconds you used to sink into it and be put back again and again, until it moved.
 - **On 1.14 to 1.21.4, some newer blocks no longer change when an arrow hits them, with the pack.** From 1.16 on planks and logs such as cherry and mangrove could turn into another kind, and up to 1.16.5 a copper grate could vanish, each until you came back to the place.
 - **On 1.14 to 1.21.3, kelp, twisting vines and weeping vines are themselves as soon as you place them, with the pack.** Kelp in particular looked like a dripleaf or another newer plant for a moment.
@@ -42,6 +43,7 @@ Before the next release, move those details into its release files. Remove each 
   *For whoever makes the release:* only say this once Calcite is out with that setting ([Calcite #2710](https://github.com/ellipog/calcite/pull/2710)), and name the version.
   Then turn the two ways around in "Chat on a server in online mode" in `plugin/README.md` and in the log (`plugin/unsigned.calx`): `enforce-secure-profile=false` comes first there as long as no released Calcite has the setting.
 - **On 1.17 to 1.19.3, you can click and bump into a sulfur spike where it is, with the pack.** The outline was thinner than the spike.
+- **On 1.9 to 26.2, a block your game doesn't know is heard and moves your arm even when your machine or line stutters in the middle of the click.** That was seldom, and only with something in the other hand. The block was put down all the same.
 - **On 1.13 to 1.16.5, no piece of an icicle stays in the air when you dig what it hung on, with the pack.** It could stay there until you came back to the place, on 0.5.0 too.
 
 ### Out with 0.5.0, but not in its texts
