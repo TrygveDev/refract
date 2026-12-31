@@ -39,7 +39,7 @@ export const named = id => (names ??= new Map([...newest].map(([name, i]) => [i.
  * names of the items that go as another one because of the pack, name => name. `coats` are the newer blocks that stay their stand-in and
  * have displays over it (coats.js): for each block which models each of its states has, { first, model, states: [[`packed`]], pattern }, where blocks
  * with the same `pattern` have the same. `under` has for each state the one the client gets in place of its stand-in while the displays are there, as a state of 26.4, or 0, and `near` whether
- * they are only shown to who is near (under.js). `marks` are those blocks that are drawn as nothing and have a mark for who holds one (marks.js), in the same form.
+ * they are only shown to who is near (under.js). `asides` has for each state of a shelf the one that is there while the player looks at another side than its front. `marks` are those blocks that are drawn as nothing and have a mark for who holds one (marks.js), in the same form.
  * From 1.9 to 1.13.2 a model is an item and how worn it is. There `wears` are those items, by 26.4's IDs, and the
  * `model` of a block is `MOST_USES` times the place of its item among them, plus the wear less 1. On 1.8 a model is a picture that an item carries, times 4, plus how
  * far it is turned (plates.js). There `carriers` are those items, and behind them, as many again, what is worn on a head in place of each.
@@ -97,10 +97,17 @@ export function shownOn (protocol, table = fs.readFileSync(TABLE)) {
     })
     const { marks = [], coats = [] } = Object.groupBy(laid, c => c.states.some(models => models.some(n => wayOf(n) >= MARK)) ? 'marks' : 'coats')
     const under = coats.flatMap(c => c.under.map((as, i) => [c.first + i, as])).filter(p => p[1])
-    return { looks: pairs.filter(p => lent.has(p[1])), real: pairs.filter(p => !lent.has(p[1])), items, coats, marks, under, wears: worn ? wears : [], carriers: how === SWAP ? wears : [] }
+    // The table has those among the rest that lies under something, and the engine finds each by the way the shelf faces (`iron_under` in engine/steps/s777_778/aside.calx).
+    const spare = new Map(unders.filter(as => !under.some(p => p[1] === as)).map(as => [stands(as), as]))
+    const shelves = coats.flatMap(c => stateOf(c.first)[0].endsWith('_shelf') ? c.states.map((_, i) => c.first + i) : [])
+    const asides = shelves.flatMap(id => spare.has(stands(id)) ? [[id, spare.get(stands(id))]] : [])
+    return { looks: pairs.filter(p => lent.has(p[1])), real: pairs.filter(p => !lent.has(p[1])), items, coats, marks, under, asides, wears: worn ? wears : [], carriers: how === SWAP ? wears : [] }
   }
-  return { looks: [], real: [], items: new Map(), coats: [], marks: [], under: [], wears: [], carriers: [] }
+  return { looks: [], real: [], items: new Map(), coats: [], marks: [], under: [], asides: [], wears: [], carriers: [] }
 }
+
+/** The way state `id` of 26.4 faces, and whether it is in water. */
+const stands = id => { const [, { facing, waterlogged }] = stateOf(id); return `${facing} ${waterlogged}` }
 
 /** State `id` of 26.4 as a command has it: `oak_log[axis=x]`. */
 export function stateText (id) {

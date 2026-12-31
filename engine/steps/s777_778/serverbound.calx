@@ -5,7 +5,7 @@ module steps.s777_778.serverbound
 
 import step.{Ctx, Handler}
 import steps.s777_778.clientbound.{settle, show}
-import steps.s777_778.coats.{hand_out, lay, shut, smoke, touches, writes_again}
+import steps.s777_778.coats.{dig, hand_out, lay, look_aside, shut, smoke, touches, writes_again}
 import steps.s777_778.hand.{SHIELD, as_sent, item_of}
 import steps.s777_778.items.{Turns, turns}
 import steps.s777_778.looks.{ItemLooks}
@@ -22,6 +22,7 @@ import wire.{MAX_STRING, Position, Reader, Writer}
 
 /// Actions as 26.3 numbers them (`steps.player_action_test`): 1 is another side of the block and 2 a dig broken off.
 const START_DESTROY_BLOCK: i32 = 0
+const ABORT_DESTROY_BLOCK: i32 = 2
 const STOP_DESTROY_BLOCK: i32 = 3
 const DROP_ALL_ITEMS: i32 = 4
 const DROP_ITEM: i32 = 5
@@ -60,7 +61,12 @@ impl Handler<Store> for PlayerAction {
             ctx.store.punch(at)
             _ = ctx.store.reaching.acts(ctx.now())
             pick(mut ctx, some(at))
-            if ctx.store.digs { if let state = ctx.store.obstacles.soft(at) { ctx.breaks(at, state) } }
+            if ctx.store.digs {
+                if let state = ctx.store.obstacles.soft(at) { ctx.breaks(at, state) }
+                try dig(mut ctx, at)
+            }
+        } else if action == ABORT_DESTROY_BLOCK or action == STOP_DESTROY_BLOCK {
+            ctx.store.coats.aside.dug()
         } else if (action == DROP_ALL_ITEMS or action == DROP_ITEM) and ctx.store.hand.wanted {
             ctx.store.hand.toss(action == DROP_ALL_ITEMS)
         } else if (action == RELEASE_USE_ITEM or action == SWAP_HANDS) and ctx.store.hand.wanted {
@@ -102,7 +108,7 @@ pub struct Keys {}
 
 impl Handler<Store> for Keys {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.store.coats.sneaks = (try ctx.r.u8()) & SHIFT != 0
+        ctx.store.coats.sneaking((try ctx.r.u8()) & SHIFT != 0)
         ctx.pass()
     }
 }
@@ -161,7 +167,7 @@ impl Handler<Store> for UseItem {
 
 // The client says where it looks, if there is more to read than a byte of flags.
 fn turned(ctx: mut Ctx<Store>) ! Error {
-    if (not ctx.store.coats.plates and not looks_through(ctx.words.client)) or ctx.r.left() <= 1usize { return }
+    if (not ctx.store.coats.follows() and not looks_through(ctx.words.client)) or ctx.r.left() <= 1usize { return }
     let start = ctx.r.mark()
     ctx.store.coats.turned(try ctx.r.f32(), try ctx.r.f32())
     ctx.r.seek(start)
@@ -304,13 +310,14 @@ impl Handler<Store> for Arrived {
 }
 
 /// `tick_end` (vanilla `client_tick_end`), only watched: chests that shut are the client's own again, campfires smoke and candles burn (`steps.s777_778.smoke`), stands that came some ticks ago get what they hold up now
-/// (`steps.s777_778.plates`), and a click that a stand may have been in the way of is asked about (`in_the_way`). A client before 1.21.2 sends none, and step s767_768 one behind each of its moves.
+/// (`steps.s777_778.plates`), a click that a stand may have been in the way of is asked about (`in_the_way`), and a shelf is made ready for a click at its side (`steps.s777_778.aside`). A client before 1.21.2 sends none, and step s767_768 one behind each of its moves.
 pub struct TickEnd {}
 
 impl Handler<Store> for TickEnd {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.pass()
         try shut(mut ctx)
+        try look_aside(mut ctx, true)
         if ctx.store.coats.smoke.is_wanted() { smoke(mut ctx) }
         if not ctx.store.coats.plates { return }
         try hand_out(mut ctx)
