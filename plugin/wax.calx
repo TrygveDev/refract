@@ -4,7 +4,7 @@
 /// of ours, which its translator takes and no client sees. Everything else is left at the first look: another item, another block or a game that has copper itself.
 module wax
 
-import calcite.{BlockPos, EVENT_PLAYER_INTERACT_BLOCK, GlobalCtx, PRIORITY_OBSERVE, PROTOCOL_STATE_PLAY, Player, RegionCtx, World}
+import calcite.{BlockPos, EVENT_PLAYER_INTERACT_BLOCK, GlobalCtx, PRIORITY_OBSERVE, PROTOCOL_STATE_PLAY, RegionCtx, World}
 import calcite.kit.{Event, from_bytes, input}
 import memory.{custom_payload}
 import refract.own_hands.{CHANNEL, has_wax, knows_no_copper}
