@@ -2,6 +2,7 @@
 // still goes through them. So a player who clicks on one digs the ground behind it, or swings at nothing, and the plant is picked for them all the same. Not without the
 // pack, and not with a click beside it.
 import { at, sleep, spot } from '../context.js'
+import { listen } from '../entities.js'
 
 /** The last versions without a pack that has blocks (1.8.9), and without plants in water (1.12.2). */
 const [NO_BLOCKS, NO_PLANTS] = [47, 340]
@@ -23,11 +24,12 @@ export default {
     const slack = SLACK + 2 * (ctx.options.latency ?? 0)
     const sees = Boolean(ctx.options.packs) && protocol > NO_BLOCKS
     const rows = []
-    const evidence = start => ctx.packets(/block_dig|arm_animation|look|block_change|world_event/, start, 12)
+    const evidence = start => ctx.packets(/block_dig|arm_animation|look|block_change/, start, 12)
+    const heard = listen(client)
     /** What the bot was told that broke where the plant stands, since `start`. */
     const broke = start => {
       const own = client.toClient ? client.toClient(PLANT) : PLANT
-      return client.packets.filter(p => p.at >= start && p.name === 'world_event' && p.data.effectId === 2001 && spot(p.data.location) === spot(own)).map(p => p.data.data)
+      return heard.since(start, /^world_event$/).filter(p => p.data.effectId === 2001 && spot(p.data.location) === spot(own)).map(p => p.data.data)
     }
     const grow = async plant => {
       await server.order(`kill @e[type=minecraft:item]`).catch(() => {})
@@ -73,6 +75,7 @@ export default {
       const { start } = await picked(() => client.dig(GROUND, { ms: client.digMs(GROUND) }))
       if (!await ctx.until(async () => !await server.hasBlock(GROUND, 'sand'), slack)) ctx.problem('the ground behind the kelp is dug, and still there', evidence(start))
     } finally {
+      heard.stop()
       await server.order(`fill ${spot(EDGE)} ${spot(PLANT)} minecraft:grass_block`)
       await server.setBlock(GROUND, 'dirt')
     }
