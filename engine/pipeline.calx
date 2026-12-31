@@ -82,6 +82,7 @@ import kept_packs.{ANSWER, OFFERS, PackPackets, Packs, pack_packets}
 import in_the_way.{Aim, InTheWay, in_the_way}
 import later.{FORGET, Late, Later, WORK}
 import likeness.{Likeness, Likenesses, clicked, likenesses, stands_message}
+import long_load.{Loading, LongLoads, Said, long_loads}
 import mob_clicks.{FOLLOWED, Hands, MobClicks, mob_clicks}
 import mappings.mobs.{MOBS}
 import moods.{Moods, moods}
@@ -319,6 +320,8 @@ struct Routes {
     steady: Steady?
     // The packets about resource packs, or none if the client doesn't keep them (`kept_packs`).
     packs: PackPackets?
+    // What `long_load` looks at.
+    long_loads: LongLoads?
     // Those that say where the player is, for a client whose `position` is kept back (`hold`).
     moves: Moves
     // What a click says of a stack's data, or none if the client makes no checksums (`checksums`).
@@ -552,10 +555,11 @@ struct Loaded {
 }
 
 // How much of a chain is built once a call of the login is over, in percent (`Atlas.prepare_login`): the one with the
-// compression, the one with the success, and that one where nothing came before it.
+// compression, the one with the success, and that one where nothing came before it. The call after them also sets up
+// all that the engine looks at beside the steps, and that grows, so it gets the least of them.
 const FIRST_SHARE: i32 = 36
-const SECOND_SHARE: i32 = 70
-const ONLY_SHARE: i32 = 60
+const SECOND_SHARE: i32 = 85
+const ONLY_SHARE: i32 = 72
 
 // What building the step from `protocol` on costs, next to the others: the newer games have far more in their registries,
 // and more packets. In loop turns it is 30,000 for a step before 1.18.2 and 110,000 for one after.
@@ -944,6 +948,11 @@ impl Atlas {
                 if let at = nodes[0].value.names[table].position(|n| n == ANSWER) { fast[table][at] = -1 }
             }
         }
+        let slow_loads = long_loads(client, nodes[top].value.names[play], nodes[0].value.names[play], nodes[0].value.names[back])
+        if let l = slow_loads {
+            fast[play][usize.wrap(l.login)] = -1
+            fast[back][usize.wrap(l.word)] = -1
+        }
         let ridden = mounts(client, nodes[nodes.len() - 1usize].value.names[play])
         if let m = ridden {
             for id in [m.login, m.passengers] {
@@ -1019,6 +1028,7 @@ impl Atlas {
             riptide: carried,
             steady: steadied,
             packs: packed,
+            long_loads: slow_loads,
             moves: placing,
             checksums: summed,
             sounds: sounds,
@@ -1456,6 +1466,9 @@ pub struct Translator {
     summed: Summed
     // The resource packs the client has, for `kept_packs`.
     packs: Packs = Packs {}
+    // Whether the client may be loading one, and whether it is in the world, for `long_loads`.
+    loading: Loading? = none
+    entered: bool = false
 }
 
 impl Translator {
@@ -1499,6 +1512,9 @@ impl Translator {
             self.diagnosing = true
         }
     }
+
+    /// Has every packet go through the steps, also of those that are alike (`alike.calx`).
+    pub fn goes_step_by_step(mut self) { self.alike.off = true }
 
     /// Gives the connection its settings, which handlers read with `ctx.flag` and the like.
     /// A translator nobody configures has the catalog's defaults.
@@ -1624,7 +1640,7 @@ impl Translator {
         if self.likeness.due(self.digger.now) or (way == Bound.Clientbound and self.likens(id)) {
             return none
         }
-        if way == Bound.Serverbound and self.placed != Placed.Yes { return none }
+        if way == Bound.Serverbound and (self.placed != Placed.Yes or self.loading != none) { return none }
         if let h = self.held {
             // A kept packet waits for `translate_body`, and so does one that can let others go.
             if way == Bound.Clientbound or h.is_open() {
@@ -1652,7 +1668,8 @@ impl Translator {
         self.hops_left = MAX_HOPS
         self.work_left = CLIENT_WORK
         self.busy = 0
-        let heard = if way == Bound.Serverbound { self.hear(id, body) } else { Heard.Other }
+        let heard = if way != Bound.Serverbound { Heard.Other } else if self.has_loaded(id, body) { Heard.Ours } else { self.hear(id, body) }
+        let loads = way == Bound.Serverbound and self.may_load(id, body)
         let skipped = way == Bound.Serverbound and self.skips(id, body)
         if way == Bound.Serverbound and self.session.state(0usize, way) == State.Handshake {
             self.handshake(id, body, mut out)
@@ -1669,7 +1686,8 @@ impl Translator {
             self.hear_packs(way, id, body)
             let told = if way == Bound.Serverbound { self.read_checksums(id, body) } else { body }
             self.enter(way, id, told, mut out)
-            if way == Bound.Serverbound {
+            if way == Bound.Clientbound { self.asks_loading(id, mut out) } else {
+                if loads { self.halt(mut out) }
                 if skipped { self.click_first(mut out) }
                 self.follow_digs(id, mut out)
                 self.pick_plants(mut out)
@@ -2165,7 +2183,7 @@ impl Translator {
 
     // Sends the client one of the many packets that are alike (`alike.calx`).
     fn send_alike(mut self, late: own Late, out: mut Output) {
-        if self.session.aligned(Bound.Clientbound) {
+        if self.session.aligned(Bound.Clientbound) and not self.alike.off {
             let kind = kind_of(late)
             if not self.alike.knows(kind) { self.learn(kind, late) }
             var start = out.bytes.len()
@@ -3136,12 +3154,20 @@ impl Translator {
         if let h = mut self.held {
             h.clock(tick)
         }
+        if let l = self.loading { if l.is_over(tick) { self.go_on() } }
     }
 
     // Whether the clientbound packet `id` stays here for now.
     fn keeps(self, id: i32) -> bool {
         let h = self.held else return false
-        return self.server_state(Bound.Clientbound) == State.Play and not h.lets_through(id)
+        if self.server_state(Bound.Clientbound) != State.Play { return false }
+        if h.is_halted() {
+            if let packets = self.routes.value.long_loads {
+                let enters = if let l = self.loading { l.enters and id == packets.login } else { false }
+                return not enters and not packets.lets_through(id)
+            }
+        }
+        return not h.lets_through(id)
     }
 
     // Whether packet `id` of the client's is a move from before it knows where its player is.
@@ -3150,15 +3176,56 @@ impl Translator {
     }
 
     fn hold(mut self, through: String) {
-        if self.held != none {
-            return
-        }
+        if let h = self.held { if not h.is_halted() { return } }
         let last = self.session.nodes() - 1usize
         var ids = List<i32>()
         for name in through.split(" ") {
             ids.push(id_of(self.routes.value, last, table_index(State.Play, Bound.Clientbound), name))
         }
-        self.held = some(Held.new(ids))
+        if let h = mut self.held { h.also(ids) } else { self.held = some(Held.new(ids)) }
+    }
+
+    // Whether the client says that it has loaded a pack, and may only now begin to (`long_load`).
+    fn may_load(self, id: i32, body: List<u8>) -> bool {
+        let packets = self.routes.value.long_loads else return false
+        return self.client_state(Bound.Serverbound) == State.Play and packets.begins(id, body)
+    }
+
+    // Keeps back what the server sends until the client has.
+    fn halt(mut self, out: mut Output) {
+        if let l = mut self.loading { l.again(self.digger.now) } else { self.loading = some(Loading.new(self.digger.now, not self.entered)) }
+        if let h = mut self.held { h.halt() } else { self.held = some(Held.halt_now()) }
+        if self.entered { self.ask_loading(mut out) }
+    }
+
+    // The server's packet `id` went to the client.
+    fn asks_loading(mut self, id: i32, out: mut Output) {
+        let packets = self.routes.value.long_loads else return
+        if id != packets.login or self.server_state(Bound.Clientbound) != State.Play { return }
+        self.entered = true
+        let enters = if let l = self.loading { l.enters } else { false }
+        if enters { self.ask_loading(mut out) }
+    }
+
+    fn ask_loading(mut self, out: mut Output) {
+        let routes = self.routes.copy()
+        let packets = routes.value.long_loads else return
+        for (id, body) in packets.question() { out.push(Bound.Clientbound, id, body) }
+        if let l = mut self.loading { l.asked() }
+    }
+
+    // What the client says of it, if it was asked. Whether that is for nobody else.
+    fn has_loaded(mut self, id: i32, body: List<u8>) -> bool {
+        let routes = self.routes.copy()
+        let packets = routes.value.long_loads else return false
+        let said = if let l = mut self.loading { l.hears(packets, id, body, self.digger.now) } else { Said.Other }
+        if said == Said.Done or said == Said.Answer { self.go_on() }
+        return said == Said.Answer or said == Said.More
+    }
+
+    fn go_on(mut self) {
+        self.loading = none
+        if let h = mut self.held { h.resume() }
     }
 
     // Once the queue is open: translates the next few of the packets kept back.

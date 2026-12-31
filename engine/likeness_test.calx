@@ -48,7 +48,7 @@ fn a_harness() -> List<u8> { return a_sheet_of([(0, 0, 0.0, 0.0, 4.0), (0, 6, 2.
 fn a_squid() -> List<u8> { return a_sheet_of([(0, 0, 0.0, 0.0, 0.0), (0, 0, 1.0, -0.5, 0.5), (0, 8, 0.5, -1.1, 0.0)], Walk {}) }
 
 // By its bones: which it hangs on, what it does, how high up it is joined, and from where to where it goes from there.
-fn a_sheet_of(bones: List<(u8, u8, f32, f32, f32)>, walk: Walk, acts: List<Walk> = []) -> List<u8> {
+pub fn a_sheet_of(bones: List<(u8, u8, f32, f32, f32)>, walk: Walk, acts: List<Walk> = []) -> List<u8> {
     var w = Writer.new()
     w.u8(u8.wrap(bones.len()))
     for (on, role, up, low, high) in bones {

@@ -1,0 +1,33 @@
+{
+  "commands": [
+    "time set noon",
+    "weather clear",
+    "gamerule advance_time false",
+    "gamerule random_tick_speed 0",
+    "gamerule spawn_mobs false",
+    "gamemode survival {player}",
+    "clear {player}",
+    "fill -1 -60 1 9 -60 2 dirt",
+    "setblock 0 -59 1 azalea",
+    "setblock 0 -59 2 slime_block",
+    "setblock 2 -59 1 flowering_azalea",
+    "setblock 2 -59 2 slime_block",
+    "setblock 4 -59 1 petrified_oak_slab[type=top] strict",
+    "setblock 5 -59 1 oak_slab[type=top] strict",
+    "setblock 6 -59 1 petrified_oak_slab[type=bottom] strict",
+    "setblock 7 -59 1 big_dripleaf strict"
+  ],
+  "steps": [
+    {"stand": [3.6, 0, -5.5], "look": [3.5, 1.4, 1.5]}, {"wait": 1800}, {"shot": "two azaleas then three real slabs and a leaf"},
+    {"stand": [0.2, 0, -1.9], "look": [0.2, 1.23, 1.5]}, {"wait": 850}, {"shot": "under azalea"},
+    {"left": 90}, {"wait": 220}, {"shot": "past azalea"}, {"expect": "block 0 -59 2 air"}, {"expect": "block 0 -59 1 azalea"},
+    {"stand": [0.2, 0, -1.9], "look": [0.2, 1.77, 1.5]}, {"wait": 850}, {"shot": "at the crown of azalea"},
+    {"left": 90}, {"wait": 220}, {"shot": "a tap on azalea"}, {"expect": "block 0 -59 1 air"}, {"wait": 1200}, {"expect": "block 0 -59 1 air"},
+    {"stand": [2.2, 0, -1.9], "look": [2.2, 1.23, 1.5]}, {"wait": 850}, {"shot": "under flowering_azalea"},
+    {"left": 90}, {"wait": 220}, {"shot": "past flowering_azalea"}, {"expect": "block 2 -59 2 air"}, {"expect": "block 2 -59 1 flowering_azalea"},
+    {"stand": [2.2, 0, -1.9], "look": [2.2, 1.77, 1.5]}, {"wait": 850}, {"shot": "at the crown of flowering_azalea"},
+    {"left": 90}, {"wait": 220}, {"shot": "a tap on flowering_azalea"}, {"expect": "block 2 -59 1 air"}, {"wait": 1200},
+    {"expect": "block 2 -59 1 air"},
+    {"stand": [5.6, 0, -2.9], "look": [5.5, 1.37, 1.5]}, {"wait": 700}, {"shot": "the slabs and leaf left alone"}
+  ]
+}

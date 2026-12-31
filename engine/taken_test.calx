@@ -13,8 +13,10 @@ import wire.{Position, Reader, Writer}
 const SERVER: i32 = 779
 /// The first whose click can go on.
 const FROM: i32 = 107
+/// The last protocol (1.19.3) where the pack lends a block that takes every click to one that takes none.
+const LENT_TO: i32 = 761
 
-/// Block states of 26.4.1: cherry wood and chiseled soulshale, which go as a note block or a dispenser with the pack, the one up to 1.19.2 and the other from 1.19.3 to 1.20.4. A sculk sensor goes as a daylight detector without the pack on 1.9 to 1.16.5.
+/// Block states of 26.4.1: cherry wood and chiseled soulshale, which go as a note block or a dispenser with the pack, the one up to 1.19.2 and the other on 1.19.3. A sculk sensor goes as a daylight detector without the pack on 1.9 to 1.16.5.
 const WOOD: i32 = 226
 const STRIPPED: i32 = 253
 const SOULSHALE: i32 = 33215
@@ -231,7 +233,7 @@ fn lent(client: i32) -> i32 { return if client < 761 { WOOD } else { SOULSHALE }
 fn a_click_on_a_lent_block_goes_on() ! Error {
     var tried = 0
     for client in protocols() {
-        if client < 393 or client > 764 { continue }
+        if client < 393 or client > LENT_TO { continue }
         tried += 1
         var p = try Player.new(client)
         let block = lent(client)
@@ -264,13 +266,13 @@ fn a_click_on_a_lent_block_goes_on() ! Error {
             assert(p.click(block) == "", "{client}: {item}")
         }
     }
-    assert(tried > 25)
+    assert(tried > 22)
 }
 
 @test
 fn it_goes_on_only_where_the_game_took_it_and_nothing_came_of_it() ! Error {
     for client in protocols() {
-        if client < 393 or client > 764 { continue }
+        if client < 393 or client > LENT_TO { continue }
         var p = try Player.new(client)
         let block = lent(client)
         p.holds(PICKAXE, SHIELD)
@@ -312,7 +314,7 @@ fn some_blocks_answer_only_in_part() ! Error {
 @test
 fn the_player_hears_what_the_game_did_nothing_of() ! Error {
     for client in protocols() {
-        if client < 393 or client > 764 { continue }
+        if client < 393 or client > LENT_TO { continue }
         var p = try Player.new(client)
         let block = lent(client)
         let heard = |told: List<String>| told.contains(String("sound_effect")) or told.contains(String("named_sound_effect"))
@@ -342,10 +344,12 @@ fn the_player_hears_what_the_game_did_nothing_of() ! Error {
 @test
 fn others_are_left_as_they_are() ! Error {
     for client in protocols() {
-        if client < FROM or (client >= 393 and client <= 764) or client > 766 { continue }
+        if client < FROM or (client >= 393 and client <= LENT_TO) or client > 766 { continue }
         var p = try Player.new(client, pack: client < 765)
         p.holds(PICKAXE, SHIELD)
         assert(p.click(STONE) == "", "{client}")
+        // It goes as bricks of deepslate there, which leave a click to the game.
+        if client > LENT_TO { assert(p.click(SOULSHALE) == "", "{client}: chiseled soulshale") }
     }
 }
 

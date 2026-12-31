@@ -1,0 +1,202 @@
+/// A game up to 1.11.2 that needs more than half a minute to load a server's resource pack.
+///
+/// While it loads one, the thread that reads the connection stops at the first packet the game itself has to handle (`steps.s340_393.standstill`).
+/// Up to 1.11.2 (Netty 4.0) that thread also closes the connection when more than 30 seconds have passed since it began to read, and it looks at the
+/// clock as soon as it is free again. So the player was told "Timed out" the moment the pack was loaded, however long the server would have waited: on
+/// 1.8.9 after 40 seconds (run 53048155637), and on 1.11.2 after 64 (run 53049480097). From 1.12 on (Netty 4.1) the clock starts when a read has ended,
+/// and 1.12.2 stayed after 67 seconds (same run).
+///
+/// If what it read has filled its buffer, that thread reads once more before it looks, and the clock starts anew. 1.8.9 got a large piece as the first
+/// after its word, and stayed after 55 seconds (same run). So from the client's word that it has loaded a pack:
+///
+/// | | |
+/// |---|---|
+/// | What the server sends | It stays here (`hold`), but for `keep_alive`, which that thread answers by itself |
+/// | What the client gets | A `transaction`, which only the game can answer, and behind it more than a read holds |
+/// | When it goes on | With the answer to that. The game says its word when it has the loading on its list, so the answer comes after it. One that had the pack is done by its word, and answers at once |
+///
+/// Before `login` a game has no player, and can't answer. Then the server's `login` goes to it first, and the question right behind.
+///
+/// If all that comes before the game begins to load, the thread never stops: it answers each `keep_alive` meanwhile. If it comes later the server hears
+/// nothing until the pack is loaded, and has to wait for as long (`standstill`). What was already on its way when the client said its word can stop the
+/// thread first. That goes for a pack in the world, not for one before it.
+module long_load
+
+import wire.{MAX_STRING, Reader, WireError, Writer}
+
+/// 1.11.2, the last game with that clock.
+pub const LAST: i32 = 316
+
+/// The last protocol (1.9.4) whose answer starts with the SHA-1 of the pack.
+const SAYS_WHICH: i32 = 110
+
+// The client's word that it has loaded a pack.
+const LOADED: i32 = 0
+
+/// The number of the `transaction`. The others of Refract's are elsewhere: from 0 up (`steady`), from -1 down (`steps.s047_107.teleports`), and
+/// from -32000 to -30000 (`steps.s340_393.bubbles`, `steps.s315_316.flight`).
+pub const NUMBER: i16 = -29999
+
+/// How long the client may take for its answer, in ticks: 90 seconds. Then it gets what there is, and has 30 seconds more by its own clock. That is as long
+/// as Calcite waits (`resource-pack-load-seconds`).
+pub const WAITS: i64 = 1800
+
+/// The game begins within a moment of its word. What it says a second later, it says because it is done. Not a `keep_alive`, which that thread answers.
+const BEGINS_WITHIN: i64 = 20
+
+/// What goes behind the question, in packets and bytes in each. A read has room for 1,024 bytes at first. Each packet is too small to be compressed, and
+/// has nothing in it that could be.
+const FILLERS: i32 = 32
+const FILLER: i32 = 230
+const CHANNEL: str = "refract:full"
+
+/// The packets in play this looks at. Made once and shared by its route's connections.
+pub struct LongLoads {
+    client: i32
+    // The server's.
+    pub login: i32
+    keep_alive: i32
+    bye: i32
+    // What the client gets.
+    pub asks: i32
+    pub fills: i32
+    // And what it says.
+    pub word: i32
+    answer: i32
+    alive: i32
+}
+
+fn place(names: List<str>, name: str) -> i32 {
+    return if let at = names.position(|n| n == name) { i32.wrap(at) } else { -1 }
+}
+
+/// `from` are the names of what the server sends, `sent` of what the client gets and `said` of what it says. None for a client without that clock.
+pub fn long_loads(client: i32, from: List<str>, sent: List<str>, said: List<str>) -> LongLoads? {
+    if client > LAST { return none }
+    return some(LongLoads {
+        client: client, login: place(from, "login"), keep_alive: place(from, "keep_alive"), bye: place(from, "kick_disconnect"),
+        asks: place(sent, "transaction"), fills: place(sent, "custom_payload"),
+        word: place(said, "resource_pack_receive"), answer: place(said, "transaction"), alive: place(said, "keep_alive"),
+    })
+}
+
+impl LongLoads {
+    /// Whether the client's packet says that it has loaded a pack.
+    pub fn begins(self, id: i32, body: List<u8>) -> bool {
+        if id != self.word { return false }
+        let ok(word) = word_in(self.client, body) else return false
+        return word == LOADED
+    }
+
+    /// Whether the server's packet `id` goes to the client meanwhile.
+    pub fn lets_through(self, id: i32) -> bool { return id == self.keep_alive or id == self.bye }
+
+    /// What the client is asked, and what goes behind that: packets for it by ID.
+    pub fn question(self) -> List<(i32, List<u8>)> {
+        var asks = Writer.new()
+        asks.i8(0)
+        asks.i16(NUMBER)
+        asks.bool(false)
+        var out: List<(i32, List<u8>)> = [(self.asks, asks.into_bytes())]
+        var dice: u32 = 1
+        for _ in 0..FILLERS {
+            var w = Writer.new()
+            w.string(CHANNEL, MAX_STRING)
+            for _ in 0..FILLER {
+                dice = u32.wrap(u64(dice) * 1103515245 + 12345)
+                w.u8(u8.wrap(dice >> 16))
+            }
+            out.push((self.fills, w.into_bytes()))
+        }
+        return out
+    }
+}
+
+fn word_in(client: i32, body: List<u8>) -> i32 ! WireError {
+    var r = Reader.new(body.copy())
+    if client <= SAYS_WHICH { _ = try r.string(MAX_STRING) }
+    return try r.varint()
+}
+
+/// A client that may be loading a pack.
+pub struct Loading {
+    since: i64
+    // How many questions it hasn't answered, one for each pack.
+    open: i32 = 0
+    /// Whether it is asked as soon as it is in the world.
+    pub enters: bool
+}
+
+/// What a packet of the client's says about it.
+pub enum Said {
+    /// Nothing.
+    Other
+    /// That it has loaded the pack.
+    Done
+    /// The same, and nobody else gets it.
+    Answer
+    /// It is an answer, and there is another pack.
+    More
+}
+
+impl Loading {
+    /// The client says its word in tick `now`.
+    pub fn new(now: i64, enters: bool) -> Loading { return Loading { since: now, enters: enters } }
+
+    /// It says so of one more pack.
+    pub fn again(mut self, now: i64) { self.since = now }
+
+    pub fn asked(mut self) {
+        self.open += 1
+        self.enters = false
+    }
+
+    /// What the client's packet `id` says in tick `now`.
+    pub fn hears(mut self, packets: LongLoads, id: i32, body: List<u8>, now: i64) -> Said {
+        if id == packets.alive or id == packets.word { return Said.Other }
+        if id == packets.answer and body.len() == 4usize and body[0] == 0 and i16.wrap(i32(body[1]) << 8 | i32(body[2])) == NUMBER {
+            self.open -= 1
+            return if self.open > 0 { Said.More } else { Said.Answer }
+        }
+        // Some that aren't Mojang's never answer the question.
+        return if now >= self.since + BEGINS_WITHIN { Said.Done } else { Said.Other }
+    }
+
+    pub fn is_over(self, now: i64) -> bool { return now >= self.since + WAITS }
+}
+
+@test
+fn what_goes_behind_the_question_fills_a_read_and_stays_as_large() {
+    let packets = long_loads(47, ["login"], ["transaction", "custom_payload"], ["transaction"])!
+    let all = packets.question()
+    assert(all[0].0 == 0 and all[0].1.len() == 4usize)
+    var bytes = 0usize
+    for (id, body) in all[1..] {
+        assert(id == 1 and body.len() < 256usize)
+        bytes += body.len()
+    }
+    assert(bytes >= 4096usize, "{bytes}")
+    // No two alike, so there is nothing to compress.
+    assert(all[1].1 != all[2].1)
+    assert(long_loads(335, [], [], []) == none)
+}
+
+@test
+fn it_is_done_with_its_last_answer_or_when_it_plays() {
+    let packets = LongLoads { client: 47, login: 1, keep_alive: 2, bye: 3, asks: 4, fills: 5, word: 6, answer: 7, alive: 8 }
+    let answer: List<u8> = [0, u8.wrap(i32(NUMBER) >> 8), u8.wrap(NUMBER), 1]
+    var one = Loading.new(100, false)
+    one.asked()
+    assert(one.hears(packets, 8, [1], 500) == Said.Other)
+    assert(one.hears(packets, 7, [0, 0, 5, 1], 101) == Said.Other)
+    assert(one.hears(packets, 7, answer, 101) == Said.Answer)
+    var two = Loading.new(100, false)
+    two.asked()
+    two.again(105)
+    two.asked()
+    assert(two.hears(packets, 7, answer, 110) == Said.More)
+    assert(two.hears(packets, 7, answer, 110) == Said.Answer)
+    var silent = Loading.new(100, true)
+    assert(silent.hears(packets, 9, [], 119) == Said.Other and silent.hears(packets, 9, [], 120) == Said.Done)
+    assert(not silent.is_over(99 + WAITS) and silent.is_over(100 + WAITS))
+}

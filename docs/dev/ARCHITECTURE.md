@@ -359,7 +359,9 @@ place of their own, and a model, of which there are some dozens. A step sends th
 are (`engine/alike.calx`). The first of a kind goes down the chain with marks there. What comes out at the client's end is kept, and the places
 of all others are filled in there, so 16 steps cost no more than one. If a mark comes out changed or not at all, that kind goes through the steps
 like any packet. A kind is the packet and a number. All that is the same in each packet of it has to follow from those two: a packet that is filled into another's form is one the
-client can't read. Two tests make every kind there is, with all models of every pack (`no_two_forms_are_the_same` and `no_two_kinds_are_the_same`).
+client can't read. Two tests make every kind there is, with all models of every pack (`no_two_forms_are_the_same` and `no_two_kinds_are_the_same`). The steps remember what they
+know of a number, so the mark of one sort of entity can't be that of another. `what_is_alike_comes_out_as_if_each_went_through_the_steps` lets displays, blocks and mobs come and go in any
+order, once this way and once with every packet through the steps, and the client has to get the same.
 
 A step can set packets aside at the client's end, for a change the client has to get as a whole (`Ctx.to_client_aside`, `Ctx.fetch_aside`): all the land around a
 player whose [window](WHOLE_HEIGHT.md) moves, a few MiB. Calcite takes 8 MiB from one call, and all players share one thread. So it leaves in portions of 1 MiB a tick, and everything
@@ -621,7 +623,7 @@ Status requests use the announced protocol without constructing a chain; the ser
 adapted on its own. A refusal at login gets a chain for that one text. For logins,
 Calcite checks the profile. The plugin adapts the hello, compression, success and
 acknowledgement where needed. Every player has a chain of their own, built while they join, and each call has 20 ms.
-So it is shared out: a third with the compression, a third with the login's success and the rest with the first
+So it is shared out: a third with the compression, half with the login's success and the rest with the first
 configuration frame, which drops the temporary catalog (`Atlas.prepare_login`). Without compression there are two calls to
 share it. What a chain needs only for one block or one item, such as its digging speed, is looked up when the player comes to it
 and not here. `slowest.js` counts these calls on every version ([TESTING.md](TESTING.md#the-slowest-call)).

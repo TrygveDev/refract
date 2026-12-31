@@ -96,6 +96,8 @@ pub struct Held {
     kept: Deque<Kept>
     bytes: usize
     opened: bool
+    // Whether it stays shut whatever `open` says, as the client may be loading a pack (`long_load`).
+    halted: bool = false
     patience: i64
     until: i64?
 }
@@ -104,6 +106,29 @@ impl Held {
     pub fn new(through: own List<i32>) -> Held {
         return Held { through: through, kept: Deque<Kept>(), bytes: 0usize, opened: false, patience: HOLD_TICKS, until: none }
     }
+
+    /// One for a client that may be loading a pack, and nothing else to wait for.
+    pub fn halt_now() -> Held {
+        var h = Held.new([])
+        h.opened = true
+        h.halted = true
+        return h
+    }
+
+    /// A step has it kept back too, but for the packets `through`, if none did yet.
+    pub fn also(mut self, through: own List<i32>) {
+        if not self.halted or not self.opened { return }
+        self.through = through
+        self.opened = false
+        self.wait(HOLD_TICKS)
+    }
+
+    /// Keeps everything back until `resume`.
+    pub fn halt(mut self) { self.halted = true }
+
+    pub fn resume(mut self) { self.halted = false }
+
+    pub fn is_halted(self) -> bool { return self.halted }
 
     pub fn lets_through(self, id: i32) -> bool {
         return self.through.contains(id)
@@ -114,6 +139,7 @@ impl Held {
         self.kept.push_last(Kept { id: id, body: body })
         if self.bytes > MAX_KEPT {
             self.opened = true
+            self.halted = false
         }
     }
 
@@ -122,12 +148,12 @@ impl Held {
     }
 
     pub fn is_open(self) -> bool {
-        return self.opened
+        return self.opened and not self.halted
     }
 
     /// Whether it is open and empty, so there is nothing more to do.
     pub fn done(self) -> bool {
-        return self.opened and self.kept.is_empty()
+        return self.is_open() and self.kept.is_empty()
     }
 
     /// Waits `ticks` from here on.

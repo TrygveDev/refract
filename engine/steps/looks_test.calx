@@ -9,7 +9,7 @@ import gen.versions.{protocols}
 import geysers.{DRY}
 import hold.{ANSWER_TICKS, HOLD_TICKS}
 import in_the_way
-import likeness_test.{a_sheet}
+import likeness_test.{a_sheet, a_sheet_of}
 import mappings.lookup.{Registry, load}
 import mappings.mobs.{MOBS}
 import nbt.tag.{Form, read, write}
@@ -31,7 +31,7 @@ import std.nbt.{Tag}
 import std.zlib.{crc32}
 import textures.alike.{sent_as}
 import textures.joined.{Joined, mark_of}
-import textures.looks.{Coats, FULLER, GUARD, How, Item, LYING, MODEL_BASE, OWN, OWN_FULL, looks_for, pack_for, packs, states_for}
+import textures.looks.{COAT_IDS, Coats, FULLER, GUARD, How, Item, LYING, MOB_IDS, MODEL_BASE, OWN, OWN_FULL, looks_for, pack_for, packs, states_for}
 import textures.met.{Larger}
 import textures.recipe.{recipe}
 import textures.theirs.{Hidden, left_message}
@@ -982,12 +982,22 @@ fn golem_comes(rig: mut Rig) -> List<(String, List<u8>)> {
 }
 
 // The pack comes, and the sheets of its mobs.
-fn with_sheets(rig: mut Rig) {
+// Those in `parts` have so many, and no walk.
+fn with_sheets(rig: mut Rig, parts: List<(usize, usize)> = []) {
     _ = rig.ready(URL)
     _ = rig.answer(LOADED)
     assert(rig.out.sheets)
     var sheets = List<List<u8>>()
-    for _ in recipe().sheets() { sheets.push(a_sheet(Walk {})) }
+    for (i, _) in recipe().sheets().enumerate() {
+        if let part = parts.position(|p| p.0 == i) {
+            let many = parts[part].1
+            var bones = List<(u8, u8, f32, f32, f32)>()
+            for _ in 0usize..many { bones.push((0, 0, 0.0f32, 0.0f32, 0.0f32)) }
+            sheets.push(a_sheet_of(bones, Walk {}))
+        } else {
+            sheets.push(a_sheet(Walk {}))
+        }
+    }
     var w = Writer.new()
     w.raw(sheets_answer(sheets))
     _ = rig.server("custom_payload", w)
@@ -1023,6 +1033,51 @@ fn a_mob_from_before_a_late_pack_looks_like_itself_once_it_is_there() {
         rig.t.clock(20)
         got.extend(rig.server("chunk_batch_start", Writer.new()))
         assert(got.any(|name| name.starts_with("spawn_entity")), "{client}: {got.join(" ")}")
+    }
+}
+
+// What the client is told of the parts of a golem that walks: with `turning`, a display has turned its head since the golem came.
+fn walked(client: i32, turning: bool) -> List<List<u8>> {
+    var rig = rig_late(client)
+    ground_comes(mut rig)
+    with_sheets(mut rig)
+    rig.t.clock(500)
+    _ = golem_comes(mut rig)
+    if turning {
+        block_comes(mut rig, 1)
+        for turn in 1..4 {
+            var w = Writer.new()
+            // Its turn from the left, around what is up.
+            w.raw([6, 13, 40])
+            for v in [0.0f32, f32.nearest(turn) * 0.1, 0.0, 1.0] { w.f32(v) }
+            w.u8(0xFF)
+            _ = rig.server("entity_metadata", w)
+        }
+    }
+    var out = List<List<u8>>()
+    for tick in 1i64..12 {
+        rig.t.clock(500 + tick)
+        var w = Writer.new()
+        w.varint(5)
+        w.varint(0)
+        for by in [1024i16, 0, 0] { w.i16(by) }
+        w.bool(true)
+        _ = rig.server("rel_entity_move", w)
+        for (i, name) in rig.names().enumerate() {
+            if name != "entity_metadata" { continue }
+            let said = rig.out.body(rig.out.to_client[i])
+            if said[0] & 0x80 != 0 { out.push(said) }
+        }
+    }
+    return out
+}
+
+// The turns of displays' heads and those of mobs' parts go past the steps in the same way. A head once took from them what they knew of the parts, and an older game fails on a number where it has a turn.
+@test
+fn a_mob_walks_the_same_after_a_display_has_turned() {
+    for client in [107, 210, 340, 404, 477, 498, 573, 754, 758, 761] {
+        let (alone, beside) = (walked(client, false), walked(client, true))
+        assert(alone.len() > 4usize and alone == beside, "{client}: {alone.len()}, {alone[0]} and {beside[0]}")
     }
 }
 
@@ -1425,6 +1480,235 @@ fn nothing_that_displays_do_in_any_order_throws_a_player_out() {
             }
             for one in rig.out.problems { panic("{client}, {one.name}: {one.message}") }
         }
+    }
+}
+
+// What the server says of its worlds before a player is in one: an overworld of 256 blocks, which lies at the same height for every client.
+fn has_worlds(rig: mut Rig) {
+    rig.t.set_state(State.Configuration)
+    var light = LinkedMap<String, Tag>()
+    light.insert(String("type"), Tag.String("minecraft:uniform"))
+    light.insert(String("min_inclusive"), Tag.Int(0))
+    light.insert(String("max_inclusive"), Tag.Int(7))
+    var world = LinkedMap<String, Tag>()
+    world.insert(String("min_y"), Tag.Int(0))
+    world.insert(String("height"), Tag.Int(256))
+    world.insert(String("monster_spawn_light_level"), Tag.Compound(light))
+    var w = Writer.new()
+    w.string(String("minecraft:dimension_type"), MAX_STRING)
+    w.varint(1)
+    w.string(String("minecraft:overworld"), MAX_STRING)
+    w.bool(true)
+    write(mut w, Form.Nameless, some(Tag.Compound(world)))
+    _ = rig.setup("registry_data", w)
+    for one in rig.out.problems { panic("{rig.client}, {one.name}: {one.message}") }
+    _ = rig.setup("finish_configuration", Writer.new())
+    for one in rig.out.problems { panic("{rig.client}, {one.name}: {one.message}") }
+    rig.t.set_state(State.Play)
+}
+
+// An evening on a server with everything of ours beside each other, in any order: a plugin's displays, newer blocks with displays over them, and all that the pack has a look for, which comes, walks, turns,
+// gets in a boat and goes, while the player walks and now and then changes worlds. What the client was told about each entity, by its ID. With `each` every packet goes through all the steps.
+fn an_evening(client: i32, seed: u64, each: bool) -> Map<i32, List<String>> {
+    let looks = looks_for(client)
+    // 1.8 has no mobs of the pack and takes no pack in the middle of play.
+    let late = client > 47
+    var rig = Rig.new(client, ON, url: if late { COMING } else { URL })
+    if each { rig.t.goes_step_by_step() }
+    has_worlds(mut rig)
+    rig.login()
+    for one in rig.out.problems { panic("{client}, {one.name}: {one.message}") }
+    _ = rig.server("chunk_batch_start", Writer.new())
+    if late { _ = rig.ready("") } else { _ = rig.answer(LOADED) }
+    ground_comes(mut rig)
+    if late {
+        // A boat has a hull and two oars, and the chest in it is of one piece.
+        var afloat = List<(usize, usize)>()
+        for m in looks.mobs {
+            if not MOBS[usize.wrap(m.kind)].0.ends_with("boat") and not MOBS[usize.wrap(m.kind)].0.ends_with("raft") { continue }
+            for (i, l) in m.layers.enumerate() { afloat.push((l.shape, if i == 0 { 3 } else { 1 })) }
+        }
+        with_sheets(mut rig, afloat)
+    }
+    let names = packet_names(client, State.Play, Bound.Clientbound)
+    let displays = ["text_display", "block_display", "item_display", "interaction"].map(|name| i32.wrap(MOBS[..].position(|mob| mob.0 == name)!)).to_list()
+    let kinds = looks.mobs.map(|m| m.kind)
+    var blocks = List<i32>()
+    for (first, count) in looks.coats.runs() { for state in first..first + count { if looks.coats.count(state) > 0 { blocks.push(state) } } }
+    var dice = Dice { now: seed }
+    // The displays have the first eight numbers, and the others are of the pack.
+    var there: [i32; 20] = [-1; 20]
+    var now = 500i64
+    var got = Map<i32, List<String>>()
+    for turn in 0..1500 {
+        let what = dice.below(16)
+        var i = dice.below(20)
+        // Most of what is done is done by somebody who is there.
+        for _ in 0..8 { if (there[usize.wrap(i)] == -1) != (what < 3) { i = dice.below(20) } }
+        let id = 20 + i
+        let at = usize.wrap(i)
+        var w = Writer.new()
+        match what {
+            0 | 1 | 2 => {
+                if there[at] != -1 or (i >= 8 and kinds.is_empty()) { continue }
+                there[at] = if i < 8 { displays[usize.wrap(i % 4)] } else { kinds[usize.wrap(dice.below(i32.wrap(kinds.len())))] }
+                w.varint(id)
+                w.raw([u8.wrap(id); 16])
+                w.varint(there[at])
+                for v in [8.5 + f64(i % 5), 22.0, 8.5 - f64(i % 3)] { w.f64(v) }
+                w.raw([0; 5])
+                _ = rig.server("spawn_entity", w)
+                if i >= 8 {
+                    _ = rig.server("entity_metadata", Writer.on([u8.wrap(id), 0, 0, 0, 0xFF]))
+                } else if i % 4 == 1 {
+                    _ = rig.server("entity_metadata", Writer.on([u8.wrap(id), 23, 14, u8.wrap(1 + i), 0xFF]))
+                } else if i % 4 == 2 {
+                    _ = rig.server("entity_metadata", Writer.on([u8.wrap(id), 23, 7, 1, u8.wrap(1 + i), 0, 0, 0xFF]))
+                }
+            },
+            3 | 4 | 5 => {
+                if there[at] == -1 { continue }
+                if i < 8 {
+                    _ = rig.server("entity_metadata", told_another(mut dice, id, i % 4))
+                } else {
+                    // It burns, or is unseen, and has a name.
+                    w.raw([u8.wrap(id), 0, 0, u8.wrap([0, 0, 1, 0x20][usize.wrap(dice.below(4))])])
+                    if dice.below(3) == 0 { w.raw([2, 6, 1, 8, 0, 3, 66, 111, 98, 3, 8, u8.wrap(dice.below(2))]) }
+                    w.u8(0xFF)
+                    _ = rig.server("entity_metadata", w)
+                }
+            },
+            6 => {
+                if there[at] == -1 { continue }
+                var riders = List<i32>()
+                for j in i + 1..20 { if there[usize.wrap(j)] != -1 and dice.below(6) == 0 { riders.push(20 + j) } }
+                for j in 0..8 { if i >= 8 and there[usize.wrap(j)] != -1 and dice.below(4) == 0 { riders.push(20 + j) } }
+                w.varint(id)
+                w.varint(i32.wrap(riders.len()))
+                for one in riders { w.varint(one) }
+                _ = rig.server("set_passengers", w)
+            },
+            7 => {
+                if there[at] == -1 { continue }
+                there[at] = -1
+                _ = rig.server("entity_destroy", Writer.on([1, u8.wrap(id)]))
+            },
+            8 | 9 | 10 => {
+                if there[at] == -1 { continue }
+                w.varint(id)
+                w.varint(0)
+                for _ in 0..3 { w.i16(i16.wrap((dice.below(9) - 4) * 200)) }
+                if what == 8 {
+                    w.bool(true)
+                    _ = rig.server("rel_entity_move", w)
+                } else {
+                    for _ in 0..2 { w.u8(u8.wrap(dice.below(8) * 32)) }
+                    w.bool(true)
+                    _ = rig.server("entity_move_look", w)
+                }
+            },
+            11 => {
+                // A block beside the player, or none any longer.
+                if blocks.is_empty() { continue }
+                w.position(Position { x: 5 + dice.below(4), y: 22, z: 5 }, SERVER)
+                w.varint(if dice.below(3) == 0 { 1 } else { blocks[usize.wrap(dice.below(i32.wrap(blocks.len())))] })
+                _ = rig.server("block_change", w)
+            },
+            12 => rig.moves("position", 0.0f32, 0.0f32),
+            13 => {
+                if turn % 6 != 0 { continue }
+                // Another world of the same kind.
+                w.varint(0)
+                w.string(String("minecraft:overworld"), MAX_STRING)
+                w.raw([0; 8])
+                w.raw([0, 0, 0, 0, 0, 0])
+                w.varint(63)
+                w.u8(0)
+                _ = rig.server("respawn", w)
+                there = [-1; 20]
+                for one in rig.out.problems { panic("{client}, {one.name}: {one.message}") }
+                told_of_each(rig, names, mut got)
+                // The steps have no use for so short a chunk, and say so.
+                ground_comes(mut rig)
+                told_of_each(rig, names, mut got)
+                continue
+            },
+            14 => {
+                // A block or an item turns.
+                let block = usize.wrap(1 + dice.below(2) + 4 * dice.below(2))
+                if there[block] == -1 { continue }
+                w.raw([u8.wrap(20 + block), 13, 40])
+                for v in [0.0f32, dice.part(), 0.0, 1.0] { w.f32(v) }
+                w.u8(0xFF)
+                _ = rig.server("entity_metadata", w)
+            },
+            _ => _ = rig.wake(dice.below(2) == 0),
+        }
+        for one in rig.out.problems { panic("{client}, {one.name}: {one.message}") }
+        now += i64(dice.below(2))
+        rig.t.clock(now)
+        told_of_each(rig, names, mut got)
+        // The stands over blocks come with the player's own ticks on 1.8.
+        if client == 47 {
+            _ = rig.does("flying", Writer.on([1]))
+            told_of_each(rig, names, mut got)
+        }
+    }
+    for _ in 0..200 {
+        var alive = Writer.new()
+        alive.i64(5)
+        _ = rig.server("keep_alive", alive)
+        told_of_each(rig, names, mut got)
+    }
+    return got
+}
+
+// Adds what the client gets about each entity to `got`.
+fn told_of_each(rig: Rig, names: List<str>, got: mut Map<i32, List<String>>) {
+    for p in rig.out.to_client {
+        let name = names[usize.wrap(p.id)]
+        let body = rig.out.body(p)
+        var r = Reader.new(body.copy())
+        if name.starts_with("spawn_entity") or name.starts_with("entity_") or name == "rel_entity_move" or name == "set_passengers" or name == "sync_entity_position" {
+            var ids = List<i32>()
+            if name == "entity_destroy" {
+                if rig.client < 755 or rig.client > 755 { for _ in 0..r.varint()! { ids.push(r.varint()!) } } else { ids.push(r.varint()!) }
+            } else {
+                ids.push(r.varint()!)
+            }
+            for id in ids {
+                let said = if name == "entity_destroy" { String("gone") } else { "{name} {to_hex(body)}" }
+                var list = got.remove(id) ?? List<String>()
+                list.push(said)
+                got.insert(id, list)
+            }
+        }
+    }
+}
+
+// How many times something was told of those with an ID from `ids.0` to `ids.1`.
+fn told_within(got: Map<i32, List<String>>, ids: (i32, i32)) -> usize {
+    var many = 0usize
+    for (id, told) in got { if id >= ids.0 and id <= ids.1 { many += told.len() } }
+    return many
+}
+
+// One packet of a kind goes through the steps for all of them (`alike.calx`), with numbers and places that nothing has. What the steps know of those has to be what they know of the real ones, also with all kinds there
+// at once: they once forgot the stand of mobs' parts when a display turned its head, and players were thrown out.
+@test
+fn what_is_alike_comes_out_as_if_each_went_through_the_steps() {
+    for (n, client) in [47, 107, 110, 210, 316, 340, 393, 404, 477, 498, 573, 735, 754, 756, 758, 759, 761, 762, 764, 766, 769, 773].enumerate() {
+        let seed = 0x9E3779B97F4A7C15 + u64(n)
+        let (alike, each) = (an_evening(client, seed, false), an_evening(client, seed, true))
+        // Of a mob as it is and of a block's displays the client has to have heard at all.
+        let (mobs, coats) = (told_within(each, MOB_IDS), told_within(each, COAT_IDS))
+        assert((mobs > 20 or looks_for(client).mobs.is_empty()) and (coats > 20 or looks_for(client).coats.is_empty()), "{client}: {mobs} and {coats}")
+        for (id, told) in each {
+            let same = alike.find(id) else panic("{client}: nothing about {id}")
+            for i in 0..told.len().min(same.len()) { assert(told[i] == same[i], "{client}: {id}, {i} of {told.len()}, {told[i]} and not {same[i]}") }
+            assert(told.len() == same.len(), "{client}: {id}, {told.len()} and not {same.len()}")
+        }
+        assert(alike.len() == each.len(), "{client}: {alike.len()} and {each.len()}")
     }
 }
 
@@ -2869,7 +3153,7 @@ fn pairs_of(client: i32) -> (List<(i32, i32)>, List<(i32, i32)>) {
 
 @test
 fn a_stone_with_a_silverfish_is_sent_as_the_plain_stone_where_one_click_breaks_it() ! Error {
-    let stones = sent_as(393).filter(|pair| pair.0 < 10000 or pair.0 >= 37540)
+    let stones = sent_as(754).filter(|pair| pair.0 < 10000 or pair.0 >= 37540)
     for client in protocols() {
         // 26.4 gets every block as it is.
         if client >= 778 { continue }
@@ -2877,7 +3161,8 @@ fn a_stone_with_a_silverfish_is_sent_as_the_plain_stone_where_one_click_breaks_i
         var rig = Rig.new(client, "newer_textures = false\nnewer_textures_1_8 = false\nnewer_textures_1_8_message = false")
         rig.login()
         let instead = client >= 393 and client < 755
-        assert(sent_as(client).len() == (if instead { 9usize } else { 0usize }) + (if client >= 107 and client < 735 { 54usize } else { 0usize }) + (if client >= 477 and client < 755 { 80usize } else { 0usize }))
+        assert(sent_as(client).len() == (if client >= 107 and client <= 404 { 104usize } else { 0usize }) + (if instead { 10usize } else { 0usize }) + (if client >= 107 and client < 735 { 54usize } else { 0usize }) + (if client >= 477 and client < 755 { 80usize } else { 0usize }))
+        assert(rig.block(10536) == ["block_change"] and (try rig.shown()) == plain[if instead { 10532usize } else { 10536usize }], "bare vine on {client}")
         for (stone, same) in stones {
             assert(rig.block(stone) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(if instead { same } else { stone })], "{client}: {stone}")
         }
@@ -2904,6 +3189,19 @@ fn a_chain_is_iron_bars_where_a_lone_one_is_as_thin() ! Error {
                 let shown = if client >= 107 and client < 735 { bars } else { state }
                 assert(rig.block(state) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(shown)], "{client}: {state}")
             }
+        }
+    }
+}
+
+@test
+fn the_words_on_a_wall_hanging_sign_stand_in_the_middle_from_1_9_to_1_13_2() ! Error {
+    for client in [47, 107, 110, 210, 315, 340, 393, 401, 404, 477] {
+        let plain = below(client, Registry.BlockState)
+        var rig = Rig.new(client, "newer_textures = false\nnewer_textures_1_8 = false\nnewer_textures_1_8_message = false")
+        rig.login()
+        for (wall, post) in [(8336, 6908), (8337, 6891), (8435, 6899), (8438, 6916)] {
+            let shown = if client >= 107 and client <= 404 { post } else { wall }
+            assert(rig.block(wall) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(shown)], "{client}: {wall}")
         }
     }
 }
@@ -3169,7 +3467,8 @@ fn every_item_there_and_back(client: i32) ! Error {
             assert(looks.how == How.Worn and held == usual, "{client}: {item} is {to_hex(held)} in the hand, and {to_hex(usual)} without the pack")
         } else if (item == GOAT_HORN or (item >= BUNDLE and item <= LAST_BUNDLE)) and looks.items.any(|i| i.id == item + GUARD) {
             // What is held up there is a shield.
-            assert((try item_in(held, client)) == plain[usize.wrap(SHIELD)], "{client}: {item} is {to_hex(held)} in the hand")
+            let mark = if client < 393 { looks.items[looks.items.position(|i| i.id == item + GUARD)!].look } else { 0 }
+            assert((try item_in(held, client)) == plain[usize.wrap(SHIELD)] + mark, "{client}: {item} is {to_hex(held)} in the hand")
         } else {
             assert(held == stack, "{client}: {item} is {to_hex(held)} in the hand and {sent} beside it")
         }
@@ -3932,6 +4231,8 @@ const BESIDE: i32 = 20
 const COPPER_PICKAXE: i32 = 1055
 const IRON_PICKAXE: i32 = 1070
 const COPPER_SPEAR: i32 = 1474
+const STONE_SWORD: i32 = 1058
+const GOLDEN_SWORD: i32 = 1063
 const IRON_SWORD: i32 = 1068
 const RED_BOX: i32 = 693
 
@@ -6148,12 +6449,13 @@ fn sent_at_hand(rig: Rig) -> List<(i32, i32)> ! Error {
 // what its cooldown is sent for, and nobody else seems to hold a shield up.
 @test
 fn a_horn_and_a_bundle_are_a_shield_in_the_players_own_hands() ! Error {
-    for client in [477, 573, 735, 754, 757, 758, 759, 762] {
+    for client in [393, 404, 477, 573, 735, 754, 757, 758, 759, 762] {
         let plain = below(client, Registry.Item)
-        let (guard, armor, horn, red) = (plain[usize.wrap(SHIELD)], plain[usize.wrap(GOLDEN_HORSE_ARMOR)], plain[usize.wrap(GOAT_HORN)], plain[usize.wrap(RED_BUNDLE)])
+        let guard = plain[usize.wrap(SHIELD)]
         for answer in [LOADED, DECLINED] {
             let (blows, empties) = (client < 759 and answer == LOADED, client < 755 and answer == LOADED)
-            let resting = if blows { armor } else { horn }
+            let resting = plain[usize.wrap(if not blows { GOAT_HORN } else if client < 477 { GOLDEN_SWORD } else { GOLDEN_HORSE_ARMOR })]
+            let red = plain[usize.wrap(if empties and client < 477 { STONE_SWORD } else { RED_BUNDLE })]
             var rig = Rig.new(client, ON)
             rig.login()
             _ = rig.server("chunk_batch_start", Writer.new())
@@ -6163,7 +6465,7 @@ fn a_horn_and_a_bundle_are_a_shield_in_the_players_own_hands() ! Error {
                     let (stack, back) = try there_and_back(mut rig, item, "0000", slot)
                     assert((try item_in(stack, client)) == (if up and in_hand { guard } else { usual }), "{client}, {answer}, {slot}: {item} is {to_hex(stack)}")
                     assert(back == untouched(item, "0000", slot), "{client}, {answer}, {slot}: {item} came back as {back}")
-                    assert(not (up and in_hand) or to_hex(stack).contains("{hex_text("CustomModelData")}{to_hex(number_of(item + GUARD))}"), "{client}: {to_hex(stack)}")
+                    assert(client < 477 or not (up and in_hand) or to_hex(stack).contains("{hex_text("CustomModelData")}{to_hex(number_of(item + GUARD))}"), "{client}: {to_hex(stack)}")
                 }
                 // Somebody else's.
                 var w = Writer.new()
