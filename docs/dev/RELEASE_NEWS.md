@@ -10,6 +10,8 @@ Record later changes here when the pull request title alone would miss something
 Before the next release, move those details into its release files. Remove each line once you have covered it.
 
 - **On 1.14 to 1.21.4, some newer blocks no longer change when an arrow hits them, with the pack.** From 1.16 on planks and logs such as cherry and mangrove could turn into another kind, and up to 1.16.5 a copper grate could vanish, each until you came back to the place.
+- **On 1.15 to 1.18.2, pale moss blocks take a moment to dig with the pack**, instead of breaking in one click.
+- **On 1.18 to 1.19.3, the outline of a decorated pot is the size of the pot, with the pack.** It used to be a whole block.
 
 ### Out with 0.5.0, but not in its texts
 
