@@ -22,6 +22,7 @@ Players stand around a pen in which mobs walk about. Prints how long Refract wor
   --clients <a,b>   which versions, each measured by itself. Default 1.19.4,1.20.1,1.21.1,1.21.4,1.21.8
   --players <n>     how many of a version stand there, default 10
   --walk            they walk up and down along the pen meanwhile, for what depends on where they are
+  --carries <nbt>   what a text display says that each of them has over their head, such as text:"One\nTwo",billboard:"center"
   --mob <type>      which, default copper_golem
   --wears <item>    what each has on its body, such as red_harness
   --data <nbt>      what else is said of each, such as item:{id:arrow},spawn_item_after_ticks:99999L for an ominous_item_spawner
@@ -104,7 +105,7 @@ function keepMoving (server, mob, how, every) {
 run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, clients: { type: 'string', default: '1.19.4,1.20.1,1.21.1,1.21.4,1.21.8' }, players: { type: 'string', default: '10' },
-    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, data: { type: 'string' }, moves: { type: 'string' }, config: { type: 'string', default: '' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, walk: { type: 'boolean' }, later: { type: 'boolean' }, water: { type: 'boolean' }, chests: { type: 'boolean', default: false }, before: { type: 'string' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' }, every: { type: 'string', default: '20' }, perf: { type: 'string' },
+    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, data: { type: 'string' }, moves: { type: 'string' }, config: { type: 'string', default: '' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, walk: { type: 'boolean' }, carries: { type: 'string' }, later: { type: 'boolean' }, water: { type: 'boolean' }, chests: { type: 'boolean', default: false }, before: { type: 'string' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' }, every: { type: 'string', default: '20' }, perf: { type: 'string' },
     plugin: { type: 'string' }, calcite: { type: 'string' }, out: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const [players, mobs, seconds] = [values.players, values.rows ? values.players : values.mobs, values.seconds].map(Number)
@@ -156,6 +157,10 @@ run(async () => {
           if (values.later) {
             await server.order('kill @e[type=!player]')
             await summon()
+          }
+          for (let n = 0; values.carries && n < players; n++) {
+            await server.order(`summon minecraft:text_display 0 -60 ${WIDE + 4} {Tags:["over${n}"],${values.carries}}`)
+            await server.order(`ride @e[tag=over${n},limit=1] mount Sees${n}`)
           }
           if (values.rows) {
             await server.order('kill @e[type=!player]')
