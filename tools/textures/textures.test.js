@@ -8,13 +8,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { deflateSync } from 'node:zlib'
 import { embedded, stale } from './build.js'
 import { CLIENTS, meta } from './clients.js'
-import { GUARD, LYING, OWN, blocks, items, states, statesOf } from './data.js'
+import { GUARD, LYING, OWN, blocks, items, stateOf, states, statesOf } from './data.js'
 import { Files, PATTERNS, SINCE, bare, resolve } from './files.js'
 import { NUMBERS, dressItems, dressWorn, looksRight, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
-import { below } from './mappings.js'
+import { above, below } from './mappings.js'
 import { placed as places, shape, SPEAR, TRIDENT } from './shapes.js'
-import { shownOn } from './shown.js'
+import { shownOn, stateText } from './shown.js'
 import { clouds, faults } from './verify.js'
 import { lackedWorn, runs } from './version.js'
 import { wornModel } from './worn.js'
@@ -421,6 +421,8 @@ const spearIn = protocol => {
     ...shared,
     'item/shield': { gui_light: 'front', textures: { particle: 'block/dark_oak_planks' }, display: { gui: higher, on_shelf: held, ground: held } },
     'item/spear_in_hand': { parent: 'item/generated', display: Object.fromEntries(['first', 'third'].flatMap(p => ['right', 'left'].map(h => [`${p}person_${h}hand`, held]))) },
+    'item/trident': { parent: 'item/generated', textures: { layer0: 'item/trident' } },
+    'items/trident': { model: { type: 'minecraft:select', fallback: { type: 'minecraft:condition', on_true: { model: { type: 'minecraft:trident' } } } } },
     'item/iron_spear': { parent: 'item/generated', textures: { layer0: 'item/iron_spear' } },
     'item/iron_spear_in_hand': { parent: 'item/spear_in_hand', textures: { layer0: 'item/iron_spear_in_hand' } },
     'items/iron_spear': { model: { type: 'minecraft:select', property: 'minecraft:display_context', cases: [{ when: ['gui'], model: model('iron_spear') }], fallback: model('iron_spear_in_hand') } }
@@ -556,6 +558,21 @@ test('up to 1.21.3 a spear has another look where it lies and while the player c
     const raised = n => by('shield', start + n, { damaged: 1, blocking: 1 })
     assert.deepEqual([raised(0), raised(1), raised(2)], ['item/shield_blocking', charged, 'item/shield_blocking'])
     assert.deepEqual([1, 2].map(n => by('shield', start + n, { damaged: 1 })), [both, 'item/shield'])
+  }
+})
+
+test('the trident keeps its bar when the player aims it on 1.9 to 1.12.2', () => {
+  const { id, maxDurability } = items.get('trident')
+  for (const protocol of [107, 210, 316, 340]) {
+    const files = spearIn(protocol)
+    const { looks, bases } = dressWorn(files, [{ name: 'trident', id, base: 'iron_sword' }], name => name, name => items.get(name).maxDurability, items)
+    const blade = bases.find(b => b.name === 'diamond_sword')
+    assert.equal(blade.worn, 2)
+    for (const [offset, picture] of [[0, 'trident'], [OWN, 'trident_own']]) {
+      const item = looks.find(i => i.id === id + offset)
+      assert.deepEqual([item.as, item.uses, blade.models[item.look - 1]], [blade.name, maxDurability, 'refract:item/' + picture])
+    }
+    for (const offset of [GUARD, LYING]) assert.equal(looks.find(i => i.id === id + offset).uses, 0)
   }
 })
 
@@ -778,6 +795,22 @@ test('the upper half of a small pitcher crop is nothing, up to 1.21.4', () => {
     const [down, { looks, under }] = [below(protocol), shownOn(protocol)]
     const on = new Map([...looks, ...under])
     for (const [id, { half, age }] of states(blocks.get('pitcher_crop'))) if (half === 'upper' && age < 3) assert.equal(down[on.get(id) ?? id], 0, `protocol ${protocol}`)
+  }
+})
+
+// Else a click would shut the trapdoor of its own wood that the player's game has there. The one of iron has the form of the other.
+test('each state of every shelf has a trapdoor for its front and one for its other sides, from 1.14 to 1.21.8, and the first is lent from 1.19 on', () => {
+  const shelves = [...blocks.values()].filter(b => b.name.endsWith('_shelf')).flatMap(b => [...states(b)].map(([id]) => id))
+  // An open trapdoor has one form, whichever half it hangs in.
+  const formOf = id => { const [name, { facing, open, waterlogged }] = stateOf(id); assert.match(name, /_trapdoor$/); assert.equal(open, 'true'); return `${facing} ${waterlogged}` }
+  for (const protocol of CLIENTS.flatMap(c => c.protocols).filter(p => p >= 477 && p < 773)) {
+    const { under, asides } = shownOn(protocol)
+    const [down, up] = [below(protocol), above(protocol)]
+    const [at, aside] = [under, asides].map(pairs => new Map(pairs))
+    for (const id of shelves) {
+      assert.ok(aside.has(id) && at.has(id) === protocol >= 759, `${stateText(id)}, protocol ${protocol}`)
+      assert.equal(...[at.get(id) ?? id, aside.get(id)].map(as => formOf(up[down[as]])), `${stateText(id)}, protocol ${protocol}`)
+    }
   }
 })
 
