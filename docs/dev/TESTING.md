@@ -1298,8 +1298,8 @@ fetch it the one without the sounds, and then the server's own. After the restar
 must be told to fetch them while they play, and to put them away before they are there. At the next visit they must be offered them with the others, and fetch nothing. Then they say no, lose the files their game had, stay through a `restart`, and come back after the server was stopped and started. Last the owner denies `data_folder`.
 With `--offline` that server has no network when it is first started, and one from its second start on. It takes Linux and a user who may use `sudo`, as on GitHub: Mojang's names lead nowhere, for that one process only. With `--velocity` all of them come through one.
 
-`--update-from <refract.calcite>` starts a server with an older Refract, waits until that one has made its packs, stops it, puts the new file in its place and starts it again. The bots must get
-their packs, and the report says how many files were kept, made and deleted. A pack that is still right must be kept as it is, none may be missing, and none that nothing uses may be left. It does so a second time with
+`--update-from <refract.calcite>`, or a release such as `v0.5.0`, starts a server with an older Refract, waits until that one has made its packs, stops it, puts the new file in its place and starts it again. The bots must get
+their packs, and the report says how many files were kept, made and deleted. The log may warn of nothing that it didn't with the older one, so the owner has nothing to do. A pack that is still right must be kept as it is, none may be missing, and none that nothing uses may be left. It does so a second time with
 what the owner allowed the older version written down in `capabilities.toml`, and that time it doesn't wait for the older version's packs.
 From 0.2.0 to `main` of 22 December, where #348 had changed every pack, 30 were made and the 30 old ones deleted. From a file to the same one all 30 were kept (both run 51075412340, on Linux).
 

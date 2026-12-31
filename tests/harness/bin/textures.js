@@ -3,6 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { cli, run, writeJson } from '../lib/cli.js'
+import { buildFrom } from '../lib/evening/builds.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { slotFor, taskFrom } from '../lib/ports.js'
 import { runFetching } from '../lib/texture-fetch.js'
@@ -26,7 +27,8 @@ keeps, and with 1.8 bots that are asked in the chat. One server runs at a time.
   --fresh <a,b>      which join the server nobody has set up, default "all", or "none"
   --restarts <a,b>   also join a server that is restarted, hot where the system can, and then stopped
                      and started (default "none")
-  --update-from <file>  also put this older refract.calcite on a server, play on it, and put the new one in its place
+  --update-from <file>  also put this older refract.calcite on a server, play on it, and put the new one in its place. A release
+                     such as v0.5.0 is fetched with gh
   --ended-from <file>  also end servers by force while they make their packs, with this older refract.calcite or after it,
                      and see that the next start makes the rest, whole and once
   --slow-answer <a,b>  also join a server with a resource pack of its own and take 35 seconds to answer,
@@ -109,7 +111,7 @@ run(async () => {
   const updates = []
   // Without and with a grant its owner wrote down for the version before.
   for (const grant of values['update-from'] ? [false, true] : []) {
-    const update = await runUpdate({ protocols: ['1.8.9', '1.12.2', '1.16.5', '1.20.1', '1.21.4', '26.4.1'].map(toProtocol), before: path.resolve(values['update-from']), plugin, grant, task: slot, calcite: values.calcite, logDir: path.join(logDir, grant ? 'update-with-grant' : 'update'), log })
+    const update = await runUpdate({ protocols: ['1.8.9', '1.12.2', '1.16.5', '1.20.1', '1.21.4', '26.4.1'].map(toProtocol), before: buildFrom(values['update-from'], path.join(cacheRoot(), 'builds', values['update-from'].replace(/\W/g, ''))), plugin, grant, task: slot, calcite: values.calcite, logDir: path.join(logDir, grant ? 'update-with-grant' : 'update'), log })
     updates.push(update)
     log(`an update${grant ? ' with a grant in capabilities.toml' : ''}: ${update.ok ? 'PASS' : 'FAIL'} ${update.problems.join(' | ')} ${update.before} -> ${update.after}, packs ${JSON.stringify(update.packs)}`)
     for (const r of update.runs) log(`  ${r.answer}: ${r.problems.length ? r.problems.slice(0, 6).join(' | ') : 'ok'}`)
