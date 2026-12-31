@@ -38,7 +38,9 @@ export default {
     const place = async block => {
       await server.order(`setblock ${spot(ground)} minecraft:air`)
       await server.setBlock(ground, block)
-      return (await ctx.until(() => { const b = client.block(ground); return b && !b.air ? b : null }, 3000))?.name
+      await ctx.until(() => { const b = client.block(ground); return b && !b.air }, 3000)
+      // What lies under a display comes once that is there.
+      return (await ctx.until(() => TAKING.includes(client.block(ground)?.name), 400), client.block(ground)?.name)
     }
     const lent = new Map()
     for (const block of LENT) {
@@ -128,6 +130,9 @@ export default {
         await ctx.idle(answered)
         await left('a bucket', { water_bucket: 0, bucket: 1, torch: HAD })
         await stands('a bucket', 'water')
+        // It runs seven blocks far, and would wash the next torch away.
+        await server.order(`fill ${spot(at(-7, 0, -9))} ${spot(at(11, 0, 9))} minecraft:air`)
+        await ctx.idle(300 + latency)
 
         for (const main of [null, 'iron_pickaxe', 'raw_copper']) {
           await ready(main, 'torch')
