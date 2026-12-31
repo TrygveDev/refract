@@ -713,6 +713,14 @@ function dress (files, part) {
       files.put(`assets/refract/models/${own}.json`, text({ parent: `refract:${shape}`, textures: { all: textures.all } }))
       return [[`refract:${own}`, 0]]
     }
+    // It is dark inside the crafting table under a shulker box. Show each face from the block beside it, as on a barrel.
+    if (files.protocol >= COATS && files.protocol < 315 && part.model.startsWith('refract:code/shulker_')) {
+      return SIDES.map((side, i) => {
+        const elements = grown.map(e => ({ ...e, faces: { [side]: e.faces[side] } }))
+        files.put(`assets/refract/models/${name}_${side}.json`, text({ textures, elements, ...onHead(files, i + 1) }))
+        return [`refract:${name}_${side}`, i + 1]
+      })
+    }
     const hinge = files.protocol >= DISPLAYS && hingeOf(newest, part)
     files.put(`assets/refract/models/${name}.json`, text({ textures, elements: hinge ? grown.slice(0, 1) : grown, ...onHead(files, 0, spun?.by) }))
     if (!hinge) return [[`refract:${name}`, 0]]
