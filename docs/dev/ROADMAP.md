@@ -82,7 +82,7 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
   the eyes are lower than the plugin takes them to be.
 - **Minecraft 1.16.5 takes 15 seconds to load the pack the first time, and 9 to 10 later**, where the other versions take 2 to 5 ([numbers](LEGACY_TEXTURES.md#a-join-from-the-click)). It shows its loading screen meanwhile.
   Why it takes twice to four times as long as 1.19.3, whose pack has three quarters as many models, isn't known. The size of its large picture isn't the reason.
-- **A game from 1.9 to 1.13.2 still stands still longer than with 0.3.0 while it loads the pack** ([numbers](LEGACY_TEXTURES.md#how-long-a-game-loads)). A game up to 1.12.2 that needs more than 30 seconds loses the connection, as Calcite waits no longer for a sign of life. One with [Calcite #NNNN](https://github.com/ellipog/calcite/pull/NNNN) waits two minutes. *Measured.* The pictures of mobs
+- **A game from 1.9 to 1.13.2 still stands still longer than with 0.3.0 while it loads the pack** ([numbers](LEGACY_TEXTURES.md#how-long-a-game-loads)). A game up to 1.12.2 that needs more than 30 seconds loses the connection, as Calcite waits no longer for a sign of life. One with [Calcite #2715](https://github.com/ellipog/calcite/pull/2715) waits two minutes. *Measured.* The pictures of mobs
   are laid out close now. What is left is how many models and pictures there are, 12,000 and 1,800 on 1.12.2, and that is nearly all of it on 1.13.2. About 3,000 of the models are parts of mobs, and 1,342 of them are there once more in red for a mob that is hurt, with 330 pictures. 7,000 are coats for displays. Nothing can be left out just like that: 43 of them are there twice and 14 are named by nobody.
   Without the red ones a hurt mob would need a film of red over it, as one of newer blocks has a coat, and that has to be looked at beside the real one. A model for two parts that are never apart would save some too. A game has to open a file for each, so on 1.13.2 only fewer files help.
   Start: `redder` and `drawn` in `tools/textures/mobs.js`, `onHead` in `tools/textures/coats.js`.
@@ -112,6 +112,7 @@ packets. What is left:
   A server that makes them five times as fast doesn't help: their game is back to normal when the button is up and hears of its speed later, so they shoot 6 to 9 blocks ahead at 100 ms (*tried in Mojang's own games*, `slowed-by-what-is-held-up.json`, run 52429815566).
   On a mount the spear goes up as in the newest game. Only the charge on foot leaves the count ([what isn't counted](../COMPATIBILITY.md#what-isnt-counted)).
 - **A spear on a mount without the pack** goes up as a sword from 1.21.2 to 1.21.10, and up to 1.21.1 it stays down, since that game has nothing to hold up that looks like a weapon.
+- **The durability bar of copper and netherite armor can be one pixel off** on 1.9 to 1.13.2 with the pack. The game picks the picture by the wear of leather armor. The server alone wears it, so one use per picture is enough.
 - **A rider's spear has no durability bar while it is held up** up to 1.13.2, as its look is in the wear there. It has one again when the button is up.
 - **Wolf armor doesn't show how worn it is while the player rides** from 1.14 to 1.20.4, and never up to 1.13.2. What shows it is a warped fungus on a stick, which steers a strider, and on 1.14 and 1.15 a carrot on one, which steers a pig.
 - **A rider's raised spear points 18 degrees too high from outside** up to 1.21.10, since those games lift the arms of who rides (`HumanoidModel`: 0.63 on a mount, half of it is left in `poseBlockingArm`, *read in the 1.20.4 and 1.21.10 jars*, *seen* in third person).
@@ -206,15 +207,17 @@ packets. What is left:
 - **What a game can't have leaves its count**, so that 100 % is everything that game can do. We have checked 1.13 and newer ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)).
   Next are 1.12.2 to 1.9, and 1.8 last. All 26 hanging signs still count as missing in Blocks through 1.13.2. An item that cannot stack still counts as missing if using it differs too.
   Still missing from 1.19.3 down, newest first, and what each would take:
-  - Golden dandelions, heavy cores, sulfur spikes and pale moss have a real block of their form there, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an item frame or an armor stand for each one near by. From 1.18.2 down so do mud and some ages
-    of carrots, potatoes and nether wart, and from 1.16.5 down a moss carpet.
+  - Golden dandelions, heavy cores and pale moss have a real block of their form there, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an item frame or an armor stand for each one near by. The same goes for mud and some ages
+    of carrots, potatoes and nether wart on 1.14 to 1.18.2, and from 1.16.5 down a moss carpet.
+  - On 1.9 to 1.13.2 the pack leaves carrots, potatoes and nether wart all their heights. A few more plants need a stand nearby.
+    With the pack, mud has the height of eight layers of snow. The game can take the layers away when their support changes, so the engine sends them again. Footsteps still sound like snow.
   - A shelf mushroom up to 1.19.2 has nothing left to go on. Newer trapdoors have every state of a trapdoor there. A lightning rod has four dry states to spare that lie, and a mushroom eight looks. It also reaches through its
     whole place, where most of a mushroom's is empty (*counted*, 1.17 to 1.19.2).
   - A pale oak sapling up to 1.15.2 would need a state of another sapling. Six are to spare, for seven newer plants (*counted*).
   - A brush could be a shield with another look, as goat horns and bundles are since. But a shield goes up wherever you click, and slows the player down, where a brush does nothing in the air. *Not tried.*
   - Glow berries, dripleaves, amethyst, ice crystals and candles are there when the server has answered up to 1.16.5. The vines that plants go down as have states to spare, but no berries to eat and no side to turn to. Of 17 candles each needs a look for the second as well, and
     of what takes another of its own in the same place only one kind of slab has states to spare, six of them. On 1.14 and 1.15 the same goes for all plants, as there are no such vines.
-  - A chorus plant in 2 of its 64 states up to 1.16.1, and a vine on all five sides up to 1.15.2, are states that are lent to others.
+  - From 1.14, a straight chorus branch has a stalk underneath up to 1.16.1, and a vine on all four walls loses its top up to 1.15.2. On 1.13 to 1.13.2 both keep their shape within reach with the pack.
   A single wildflower lies over a pink petal for who is near, and pale moss over a moss carpet if it lies flat or has one low side. Under two to four wildflowers a third to a half of the petals' dots would show (*measured* in Mojang's models). Other pale moss that climbs is still a sugar cane, which breaks at one click: more than half of the clicks on it would go past a carpet.
   Of the blocks that are as near to aim at, only lichen, sculk veins and snow take about as long to dig, and a quarter of them or more would show (*measured* too).
 - **No block of 26.3 has the form of an icicle's tip**, none of 26.2 that of a straw bed's pillow or a shelf mushroom, and so on down. A game goes by the form of the block it is shown
@@ -233,6 +236,8 @@ packets. What is left:
 - **1.8 puts nothing down where its own rules have no place for it**: a chest beside a double one that looks the same, a gate or a pumpkin over nothing, a sapling on moss. It only says that the item was used in the air. From 1.9 to 1.12.2 the
   other hand's click says where it was ([how](../steps/notes/s340_393.md#blocks-the-game-turns-down)), unless that hand holds a block the game turns down too. On 1.8 Refract would have to find the block that was meant, as it does where a stand is in the way.
   Start: `engine/in_the_way.calx`.
+- **Kelp is often something else for a moment on 1.13 to 1.13.2 with the pack**, until the server has answered. The game gives it one of 25 ages by chance when it is put down, and the pack has other blocks on 17 to 22 of those. From 1.14 on
+  the item says which age it is ([how](LEGACY_TEXTURES.md#how-it-works)). A stack can't say that on 1.13 (no `BlockStateTag` in the 1.13.2 jar), so the pack would have to keep those ages free.
 - **Without the pack a poplar boat is one of oak on every older version**, with a chest or without. The game draws a boat by its kind and has no other picture to lend. With the pack it is the real one from 1.9 on.
 - **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on (*measured* with bots), and who stands on it freezes all the same. So it is white glass there and not
   snow, which nobody would step off. A cauldron of lava is a burning furnace there, and who stands on it burns as in the lava (*measured*, scene `what-hides-a-danger.json`). A cobweb is the one block 1.8 has that lets a player in as slowly, but it holds them at a quarter of their speed, which the snow doesn't, and nobody would take it for snow. [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
@@ -271,8 +276,8 @@ packets. What is left:
 
 - **One click can use two things when the line loses half of it**, on every version older than the block that took the click. A snowball goes in a decorated pot up to 1.19.4, and another is thrown. An older game sends both halves in the same tick,
   and Calcite takes the second for a click of its own when it comes more than a tick later: now and then from 90 ms late on, nearly always from 120 ms. *Measured* with bots on 1.8.9, 1.12.2 and 1.16.5 (run 52982362068).
-  [Calcite #2698](https://github.com/ellipog/calcite/pull/2698) mends it for up to half a second. It isn't merged yet, so every Calcite there is has it for now, 1.0 and the branch for 1.1 too. Nothing to do in Refract, but for the stage `late-click`, which
-  can be played each time from then on.
+  [Calcite #2698](https://github.com/ellipog/calcite/pull/2698) mends it for up to half a second. It isn't merged yet, so every Calcite there is has it for now, 1.0 and the branch for 1.1 too. Refract's part is done: it says
+  which clicks an older game took itself, or a snowball thrown right behind a door would be taken for the rest of the click that opened it. The stage `late-click` can be played each time from then on.
 
 ### Movement
 
@@ -459,9 +464,10 @@ out. All *read in the client's files* unless it says otherwise.
   don't make a general implementation.
 - **Many players at once** are *measured* with bots: 20 to 100 for some minutes and 100 for an hour ([what they cost](TESTING.md#many-older-players-near-each-other-and-far-apart)), and 100 who
   [join in the same second](TESTING.md#everybody-joins-in-the-same-second). Left: 100 on a machine that is large enough, with the players on another one.
-- **What Calcite does around each packet** is the next largest cost with many players. After [Calcite #2136](https://github.com/ellipog/calcite/pull/2136) each call still makes, moves and drops a value of 3 KB for all that a plugin may have asked for
-  (`Effects`, *read in its code*), and a packet's bytes are still copied some times on the way. It is 11 to 12 % of the server's thread with 50 in a village (*measured*, [by part](TESTING.md#where-the-time-goes-by-version-and-by-part)).
-  [Calcite #2694](https://github.com/ellipog/calcite/pull/2694) makes it cheaper, and isn't merged yet.
+- **What Calcite does around each packet** was the next largest cost with many players, 17 % of the server's thread with 50 in a village (*measured*, run 52967588701). [Calcite #2694](https://github.com/ellipog/calcite/pull/2694) made each call cheaper and is merged.
+  With [Calcite #2712](https://github.com/ellipog/calcite/pull/2712) one call answers all the packets a player is sent in a tick. *Measured* with both halves (run 52995582593): a whole tick with 50 in a village takes 47.2 to 36.2 ms and 54.2 to 46.2, and beside the Calcite we build with now 33.1 to 24.5.
+  With 20 in a usual evening it is within the noise. Once a Calcite with it is pinned in `plugin/get-sdk.sh`: call the SDK's `connection_frames` in place of `connection_frame` in `plugin/refract_plugin.calx`. An older Calcite answers that it doesn't know it, and gets one packet a call as before.
+- **A function looks each of the compiler's thread variables up by itself** with the Calx we build with since #1027: 27,929 lookups in the plugin, and 8,586 with the one 0.5.0 is built with. [Calx #371](https://github.com/ellipog/calx/pull/371) mends it, and a call takes 7 and 8 % less with 50 in a village and 3 % less with 20 (*measured*, run 52988802636). It needs no change here but a Calx that has it.
 - **A chunk that took more than 20 ms now and then** is probably gone, which more evenings have to show. It was *seen* 13 times in 86 evenings of bots on GitHub's
   machines, among 268 million calls: chunks of 27 to 37 KB to players on 1.16.5, 1.20.1, 1.21.1 and 1.21.8 that took 25 to 53 ms, though a
   chunk in flight is at most 74,000 loop turns, far below a millisecond ([how](TESTING.md#the-slowest-call)). Until 24 December 2026 Calcite also counted the time in which the machine let something else run on that processor.

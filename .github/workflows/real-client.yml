@@ -16,7 +16,7 @@ on:
         description: Game versions, separated by commas, or eras for one of each kind, all for the newest of each protocol, reached for those the branch can have changed, or none
         default: 1.8.9
       scenario:
-        description: "join, survival (or both: join,survival), the path of a scene file, tour: a visit to a server with nothing set up, or online-chat (or online-chat-any): chat on a server in online mode, 1.16.5 to 1.21.11"
+        description: "join, survival (or both: join,survival), the path of a scene file, tour: a visit to a server with nothing set up, or online-chat (or online-chat-any or online-chat-older): chat on a server in online mode, 1.16.5 to 1.21.11"
         default: join,survival
       scene:
         description: A scene as JSON, played instead of the scenario
@@ -54,13 +54,13 @@ on:
         description: "Play the refract.calcite of this run of release-file.yml instead of building one (its number)"
         default: ""
       calcite:
-        description: A public Calcite release to play on, such as v1.0.2, or stable for the newest that isn't a nightly (empty for the commit the SDK comes from)
+        description: "A public Calcite release to play on, such as v1.0.2, or stable for the newest that isn't a nightly, or a commit as <owner>/calcite@<commit> (empty for the commit the SDK comes from)"
         default: ""
       bots:
         description: "Also run this program of tests/harness/bin on Linux, with its options, such as: textures.js --restarts 1.16.5. More than one: a semicolon between them, and each has a machine of its own"
         default: ""
       against:
-        description: "With the scenario waits: the number of a run of this workflow whose build is played too, in turns, such as one of main. With a scene that has the step update: the run with the older build its server begins with"
+        description: "With the scenario waits: the number of a run of this workflow whose build is played too, in turns, such as one of main. With a scene that has the step update: the run with the older build its server begins with, or release for the newest that is out"
         default: ""
       others:
         description: "With the scenario waits: how many bots come in at the same moment as the game, over the same line"
@@ -83,6 +83,11 @@ on:
       bots: { type: string, required: true }
       # Versions that play on one server besides, on a machine of their own, as `together` has them.
       several: { type: string, default: "" }
+      # As those of the same names above.
+      pack: { type: string, default: "" }
+      against: { type: string, default: "" }
+      # What the names of its artifacts begin with, for a run that calls this more than once.
+      label: { type: string, default: "" }
 
 permissions:
   contents: read
@@ -176,15 +181,26 @@ jobs:
 
       # The server the plugin is built and tested against, from the same line the SDK comes from.
       - name: Read the Calcite commit
-        run: echo "COMMIT=$(sed -n 's/^COMMIT=//p' refract/plugin/get-sdk.sh)" >> "$GITHUB_ENV"
+        id: server
+        env:
+          CALCITE: ${{ inputs.calcite }}
+        run: |
+          if [[ "$CALCITE" =~ ^([A-Za-z0-9-]+/[A-Za-z0-9._-]+)@([0-9a-f]{40})$ ]]; then
+            echo "from=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+            echo "COMMIT=${BASH_REMATCH[2]}" >> "$GITHUB_ENV"
+          else
+            echo "release=$CALCITE" >> "$GITHUB_OUTPUT"
+            echo "COMMIT=$(sed -n 's/^COMMIT=//p' refract/plugin/get-sdk.sh)" >> "$GITHUB_ENV"
+          fi
 
       # The client jobs take it from the cache.
       - name: Get Calcite
         id: calcite
         uses: ./harness/.github/actions/calcite
         with:
-          release: ${{ inputs.calcite }}
+          release: ${{ steps.server.outputs.release }}
           commit: ${{ env.COMMIT }}
+          from: ${{ steps.server.outputs.from }}
 
       # The same sources make the same file, so nobody builds it a second time: docs/dev/CI.md, "Caches".
       - name: Name the file after its sources
@@ -262,7 +278,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: refract-plugin
+          name: ${{ inputs.label }}refract-plugin
           path: bundle
           retention-days: 3
 
@@ -286,7 +302,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: refract-plugin
+          name: ${{ inputs.label }}refract-plugin
           path: ${{ runner.temp }}/bundle
 
       - uses: actions/cache/restore@v4
@@ -340,7 +356,11 @@ jobs:
           if [ -n "$BUDGET" ]; then args+=(--budget "$BUDGET"); fi
           if [ "$SCENARIO" = waits ]; then args+=(--others "$OTHERS"); fi
           if [ -n "$AGAINST" ]; then
-            gh run download "$AGAINST" -n refract-plugin -D "$RUNNER_TEMP/other"
+            if [ "$AGAINST" = release ]; then
+              gh release download --repo "$GITHUB_REPOSITORY" -p refract.calcite -D "$RUNNER_TEMP/other"
+            else
+              gh run download "$AGAINST" -n refract-plugin -D "$RUNNER_TEMP/other"
+            fi
             args+=(--against "$RUNNER_TEMP/other/refract.calcite")
           fi
           if [ "$FOLDER" = together ]; then
@@ -366,7 +386,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ env.FOLDER }}
+          name: ${{ inputs.label }}${{ env.FOLDER }}
           path: |
             ${{ runner.temp }}/out/${{ env.FOLDER }}/**/*.log
             ${{ runner.temp }}/out/${{ env.FOLDER }}/**/*.txt
@@ -379,7 +399,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && matrix.versions[1] && env.FOLDER != 'together'
         with:
-          name: client-${{ matrix.versions[1] }}
+          name: ${{ inputs.label }}client-${{ matrix.versions[1] }}
           path: |
             ${{ runner.temp }}/out/client-${{ matrix.versions[1] }}/**/*.log
             ${{ runner.temp }}/out/client-${{ matrix.versions[1] }}/**/*.txt
@@ -394,6 +414,7 @@ jobs:
         with:
           runs: ${{ runner.temp }}/out
           sheets: ${{ inputs.sheets }}
+          label: ${{ inputs.label }}
 
   # Not the game but the harness's bots, for what only Linux shows, such as a hot restart.
   bots:
@@ -413,7 +434,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: refract-plugin
+          name: ${{ inputs.label }}refract-plugin
           path: ${{ runner.temp }}/bundle
 
       - uses: actions/cache/restore@v4
@@ -488,7 +509,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: bots-${{ matrix.number }}
+          name: ${{ inputs.label }}bots-${{ matrix.number }}
           # Reports only, as for the clients: a program may also keep a world or what a server sent.
           path: |
             ${{ runner.temp }}/bots/**/*.log
@@ -509,9 +530,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: '{client-*,together}'
+          pattern: '${{ inputs.label }}{client-*,together}'
           path: ${{ runner.temp }}/runs
       - uses: ./.github/actions/table
         with:
           runs: ${{ runner.temp }}/runs
           sheets: ${{ inputs.sheets }}
+          label: ${{ inputs.label }}

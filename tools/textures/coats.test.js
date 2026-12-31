@@ -107,6 +107,9 @@ test('a coat goes along with a stand-in that the game draws as far off its place
   assert.deepEqual([over(true, SLAB), over(false, SLAB)], [[7, 32 + 4 + 2], [7, 32 + 2]])
   const goes = { moved: () => true, along: () => 1 }
   assert.deepEqual([over(true, POST, { ...goes, stands: true }), over(true, POST, goes)], [[7, 32 + 4 + 2], [4]])
+  // But not where that is one bumps into and just as large, as dripstone is under a sulfur spike.
+  const as = (x1, x2) => ({ is: { collision: [[x1, 0, x1, x2, 16, x2]], outline: [[x1, 0, x1, x2, 16, x2]] } })
+  assert.deepEqual([[0, 12], [6, 10]].map(its => over(true, POST, { ...goes, stands: true, at: () => as(...its) })), [[4], [7, 32 + 4 + 2]])
 })
 
 test('a stand-in that would show may have another state in its place, but not under a sign', () => {

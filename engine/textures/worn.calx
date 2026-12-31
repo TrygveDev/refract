@@ -24,9 +24,15 @@ pub struct Base {
 }
 
 impl Base {
+    // A hit wears armor on the server only. Leather armor (1091 through 1094 in 26.4)
+    // can use one number per look, enough for even the bar of a cap with only 55 uses.
+    fn width(self) -> i32 {
+        return if self.id >= 1091 and self.id <= 1094 { 1 } else { WIDE }
+    }
+
     // How many stretches its uses are cut in, and how long one is.
     fn stretches(self) -> (i32, i32) {
-        let count = MOST.min(self.uses / (WIDE * (self.worn + 1) + 1))
+        let count = MOST.min(self.uses / (self.width() * (self.worn + 1) + 1))
         return if count < 1 { (1, self.uses) } else { (count, self.uses / count) }
     }
 
@@ -34,7 +40,7 @@ impl Base {
     pub fn shown(self, look: i32, wear: i32, uses: i32) -> i32 {
         let (count, long) = self.stretches()
         let at = i64(wear.max(0)) * i64(count) / i64(uses.max(1))
-        return i32.wrap(at.min(i64(count - 1))) * long + WIDE * look
+        return i32.wrap(at.min(i64(count - 1))) * long + self.width() * look
     }
 
     /// What to send for a real one that is worn by `wear`, so that it shows as itself and stays so if
@@ -48,7 +54,7 @@ impl Base {
         }
         let (count, long) = self.stretches()
         let (at, rest) = (wear / long, wear % long)
-        let free = WIDE * (self.worn + 1)
+        let free = self.width() * (self.worn + 1)
         if at >= count or rest == 0 or rest >= free {
             return wear
         }
@@ -88,6 +94,27 @@ fn every_look_keeps_its_numbers() {
             assert(n > 0 and (n - wear).max(wear - n) <= WIDE * (worn + 1), "{uses}: {wear} is {n}")
             for more in 0..3 {
                 assert(shows[usize.wrap(n + more)] == 0, "{uses}: a real one worn by {wear} shows {shows[usize.wrap(n + more)]}")
+            }
+        }
+    }
+}
+
+@test
+fn the_bar_of_each_piece_is_within_one_pixel_of_its_own() {
+    // Leather, copper and netherite uses for each of the four slots.
+    for (id, uses, copper, netherite) in [(1091, 55, 121, 407), (1092, 80, 176, 592), (1093, 75, 165, 555), (1094, 65, 143, 481)] {
+        let base = Base { id: id, uses: uses, looks: 2, worn: 2 }
+        let (count, long) = base.stretches()
+        for (look, lasts) in [(0, uses), (1, copper), (2, netherite)] {
+            for wear in 1..lasts {
+                let n = if look == 0 { base.itself(wear, false) } else { base.shown(look, wear, lasts) }
+                assert(n > 0 and n < uses)
+                let pos = n % long
+                let seen = if n / long >= count or pos > 2 { 0 } else { pos }
+                assert(seen == look, "{id}: {wear} of {lasts} shows {seen}")
+                let want = ((lasts - wear) * 26 + lasts) / (2 * lasts)
+                let got = ((uses - n) * 26 + uses) / (2 * uses)
+                assert((got - want).max(want - got) <= 1, "{id}: {wear} of {lasts} shows {got} pixels")
             }
         }
     }

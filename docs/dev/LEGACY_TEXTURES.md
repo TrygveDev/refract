@@ -145,7 +145,7 @@ there, and a newer item would look like the owner's number 50. So the plugin rea
   thread dump until the pack was loaded, run 52264278827). The server asks every 15 seconds whether the player is there and removes one who hasn't answered when it is time to ask again. So a slow computer was thrown out for the pack: 1.11 on
   a machine of GitHub's that needed over 20 seconds (run 52255659682). Now Refract gives the server its answer from the player's yes until 30 seconds after the game says that it has the pack
   (`engine/steps/s340_393/standstill.calx`). A game that fetches the pack for the first time says so when the download is done, which is when it begins to load it. **More than 30 seconds are too many for a Calcite
-  that can't be asked to wait:** it also lets go whoever it has read nothing from for that long, whatever a plugin answers (`READ_TIMEOUT_NS` in its `src/server/network.calx`, 1.0.0 to 1.0.2). One with [Calcite #NNNN](https://github.com/ellipog/calcite/pull/NNNN)
+  that can't be asked to wait:** it also lets go whoever it has read nothing from for that long, whatever a plugin answers (`READ_TIMEOUT_NS` in its `src/server/network.calx`, 1.0.0 to 1.0.2). One with [Calcite #2715](https://github.com/ellipog/calcite/pull/2715)
   gives the game 120 seconds, or as many as the owner puts in `resource-pack-load-seconds`: Refract tells it when the game takes the pack and when it begins to load it (`connection_loads_pack`). On an older one a game has 30 seconds, where it had 15 to 30
   by when the last question came. The server's own pack comes before the player is in, so there the first question that goes unanswered comes 15 seconds into the load, and it was 30 before. A player whose connection is gone without a word
   is let go after those 30 seconds (`textures.js --standstill`, on Calcite 1.0.2). A Velocity in front, which lets these versions in only if it forwards nothing, has the same 30 seconds of its own: `read-timeout` under `[advanced]` in its `velocity.toml`, 30000 as it comes.
@@ -222,7 +222,12 @@ aims at it now, and was a gold plate, a sapling or sugar cane. So it is with the
 little and is there as far as one sees. On 1.9 to 1.19.3 those blocks stay on their carriers: an armor stand costs more, and they reach 64 blocks at most.
 
 **A crop that lends an age** is aimed at like a younger one from then on. From 1.19 on that counts too (`KEEPS` in `match.js`), so carrots, potatoes and nether wart keep their ages from 1.19.4 on, and what lay on them lies on a tripwire, kelp or a sapling.
-1.19 to 1.19.3 have too few of those, so two ages of carrots are lent there. Older games have so little to lend that something else would only take them.
+1.19 to 1.19.3 have too few of those, so two ages of carrots are lent there.
+
+On 1.9 to 1.13.2 `chooseBlocks` keeps the ages before it sets aside blocks for stands. Some plants then need a stand of their own.
+In the 1.13, 1.13.1 and 1.13.2 client jars the wire (`bie`, `bim`, `bin`) checks for an entity or shears only on the server. The game itself can change its connections.
+Sugar cane (`bhw`, `bie`, `bif`) can vanish when the player puts down a block next to it away from water. The server sends both kinds again as it does for saplings.
+Up to 1.12.2 the world checks for a change next door only on the server. In the client jars, follow the method that takes a position, a state and flags in `aht` on 1.9 and `amu` on 1.12.2.
 
 **What takes a moment to dig** goes on what breaks at a touch only if there is nothing else, from 1.19 on. Such a block is gone at the first click, and stays gone if the server is through with it within half a second. So a block of pale moss is leaves
 there and no longer TNT. A block of resin, which breaks at a touch itself, is a mushroom block there, as TNT is gone at a flint and steel (`strays`, below).
@@ -316,12 +321,16 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
   there is over leaves with water on 1.19 to 1.19.3, and dry on 1.18 to 1.18.2.
 - **One of the client's own that the coat hides**, if no empty one fits: a block may have it as well as any stand-in.
 - **Water**, where that is the stand-in already: seagrass and kelp stand in it, as in their own game.
+- **Eight layers of snow under mud** on 1.9 to 1.13.2. The game takes a click at 16 pixels and stops the feet at 14. A full pile takes no more snow.
+  Soul sand slows a player to 40% on each axis. Snow leaves movement alone, though a step sounds like snow. A neighbor change can take unsupported snow away, so the engine sends it again (`turns`).
+  The client classes are `aon` in 1.9, `atw` in 1.12.2 and `bho` in 1.13.2. Mud itself needs no stands. A real eighth layer has a coat nearby. Farther off the pile looks like a snow block.
 - **A vine that hangs on nothing**, up to 1.12.2, for weeping, twisting and cave vines: it draws nothing in the open, and can be climbed. Right under a ceiling the game hangs it there by itself: it
   adds a tuft of green at the top, and only that can be aimed at, so nobody could pick the berries there. No player has their feet in that place, so the vine there has the sapling that isn't drawn, as flowers do
   (`below_a_ceiling` in `laid.calx`). Glow lichen lies flat against the ceiling and keeps the vine.
   *Seen* in Mojang's own 1.9.4, 1.11.2 and 1.12.2 at 100 ms (scene `berries-under-a-ceiling.json`, run 52250381885, and 52252152107 beside 26.4.1), where the server says that the berries are picked and the vines gone. On `main` it said no (run 52248274100).
-- **A vine on all four sides and the ceiling, that is lent**, from 1.13 to 1.15.2 (`lentVine`). Those games know from the server which sides a vine is on, and can't aim at one that is on none. A real one like it goes as the one
-  without the ceiling, so what it loses is the sheet of leaves above it. Over it lie the vines of the Nether, cave vines, resin, sculk veins and glow lichen in the states nothing is left for. All can be climbed as far as that game lets one climb a vine: up to 1.13.2 only against something solid.
+- **A vine on all four sides and the ceiling, that is lent**, from 1.13 to 1.15.2 (`lentVine`). Those games know from the server which sides a vine is on, and can't aim at one that is on none.
+  The real vine loses the leaves overhead except within reach on 1.13 to 1.13.2. There it keeps all five sides under its own coat. The game can take leaves off when a neighbor changes, so the engine sends the vine again (`turns`).
+  Over it lie the vines of the Nether, cave vines, resin, sculk veins and glow lichen in the states nothing is left for. All can be climbed as far as that game lets one climb a vine: up to 1.13.2 only against something solid.
 - **Bamboo that is lent**, from 1.14 to 1.16.5, for dry dripstone and sulfur spikes (`lentStalks`): the two forms of a stalk that won't grow any more, whose real ones go as those that will and look the same.
   It is the only post those games have, and they put it off its place by a quarter of a block at most, where the real one is off by an eighth (`posts` in `match.js` says how much a body may differ). It is thinner than a thick spike by up to 4.5 pixels on each side. A sword cuts bamboo at one hit (`BambooBlock.getDestroyProgress`, 1.14.4 to 1.16.5 jars), and Calcite would dig on at the spike by itself then: it was gone after 2.25 seconds (*seen*, run 52274075594). So the server hears of that hit as of one that takes as long as it takes there (`cut` in `engine/dig_speed.calx`). In water there is none, and the walls stay.
   From 1.17 on dripstone itself lies under the sulfur spikes.
@@ -333,7 +342,8 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
 - **An anvil that is about to break, that is lent**, from 1.9 to 1.13.2, for a grindstone (`lentAnvils`). A grindstone goes as an anvil there, which the player walks into, aims at and clicks as before. Of the four ways one can lie in, two are lent, and a
   real one of those goes as the one turned half round, which has the same body and nearly the same looks. It has a coat of its own too, so near the player it lies as it should.
 - **A plant of chorus with an arm to each side**, from 1.13 to 1.16.1, for a chain that lies (`lentBeams`). It is as long as the block and 3.5 pixels thicker than the chain on each side, so one stands a quarter of a block too high on it. No
-  plant grows like that. In water there is none, so there the pane stands under the chain, and the server is told that who walks into the ends of the chain stands beside it.
+  plant grows like that. Put one there with a command and it has a stalk underneath except within reach on 1.13 to 1.13.2, where each of the two directions gets its own coat.
+  In water there is none, so there the pane stands under the chain, and the server is told that who walks into the ends of the chain stands beside it.
 - **What 1.9 to 1.12.2 lend by name** (`lentOld`). Those games work out by themselves what a wall, a pane or a plant of chorus is joined to, so a post that stands alone can't be lent: beside a whole block it grows an arm.
   - *The wall of mossy cobblestone, however it is joined*, for icicles, dripstone and sulfur spikes. A real one goes as a wall of cobblestone, which joins the same, and near the player it has a coat of its own over the lent one. So farther off than 32 blocks,
     or past the nearest 512, it has no moss. A spike was such a wall to who touches it before.
@@ -937,6 +947,10 @@ From 1.16 to 1.19.3 all cacti and saplings are lent to others. There the same pl
 weeping one, as those stand on and hang from any whole side. On 1.19 to 1.19.3 a firefly bush is a propagule, which stands where the bush does. A twisting vine doesn't ask for sand or dirt, so dry grass and the bush of older games show for a moment on a stone too. A spike goes down on a floor at once, and hangs from a ceiling when the
 server has answered. 1.17 has dripstone of its own, which the other two spikes still go down as there, so those are brown for a moment.
 
+**A plant whose age is chance** says its age too. The game puts kelp, twisting vines and weeping vines down with one of 25 ages that all look the same to it (`KelpBlock` and `GrowingPlantHeadBlock.getStateForPlacement`, 1.14.4 to 1.21.3 jars), and the pack has other blocks on many of those. On 1.14 to 1.16.5
+kelp was a dripleaf or a propagule in more than 20 of 25 cases until the server had answered, on 1.21.2 resin, and a twisting vine on 1.16 a cave vine in 4 of 25. So the item says `age=0`, which is always the plant itself, on the versions where one of the other ages is lent (`BY_CHANCE` in
+[`items.calx`](../../engine/steps/s777_778/items.calx)). `placed-as.test.js` goes red when a pack takes an age that chance can give and the item says none. What this costs: a game up to 1.21.3 compares all that a stack says when the player middle clicks a block, so it no longer finds that plant in the inventory in survival.
+
 From 1.9 to 1.13.2 a model can only go by how worn a stack is, and only for an item that wears out. So an item
 goes as another that does wear out, its *base*, with a number of its own
 ([`worn.js`](../../tools/textures/worn.js), [`worn.calx`](../../engine/textures/worn.calx)):
@@ -947,8 +961,9 @@ goes as another that does wear out, its *base*, with a number of its own
   a diamond tool. An empty list of attributes takes a sword's strength and speed away, and a weapon has [its own](MAPPINGS.md) there.
 - **It is worn:** the base is the stand-in it has without the pack, such as an iron pickaxe for a copper one. The base's
   uses are cut in up to 24 stretches, more than the bar has pixels. Which stretch says how worn the item is, and where
-  in the stretch says which item it is. Each has three uses there, because the game itself takes up to two off before the server
-  says so.
+  in the stretch says which item it is. A tool gets three uses there, because the game itself takes up to two off before the server answers.
+  Leather armor gets one. In all 17 clients from 1.9 to 1.13.2 a hit returns before it can wear armor in the player's own game
+  (`sa` in 1.9, `vp` in 1.12.2, `afa` in 1.13.2). A cap with 55 uses has room for 13 stretches. In each, copper takes the second number and netherite the third.
 - **It is a real one of that base:** it goes as it is, but for a wear that would show it as another item. That is moved
   by a few uses, for this client only.
 
