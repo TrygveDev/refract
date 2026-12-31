@@ -158,6 +158,16 @@ fn flag(tag: Tag?, default: bool) -> bool {
     }
 }
 
+// A share of 1. All of it for nothing, and for a form that isn't a plain number.
+fn share(tag: Tag?) -> f64 {
+    return match tag {
+        some(Tag.Float(f)) => f64(f),
+        some(Tag.Double(d)) => d,
+        some(Tag.Int(i)) => f64(i),
+        _ => 1.0,
+    }
+}
+
 fn byte(on: bool) -> Tag {
     return Tag.Byte(if on { 1 } else { 0 })
 }
@@ -172,7 +182,9 @@ fn byte(on: bool) -> Tag {
 ///   `has_raids` its opposite;
 /// - `piglin_safe`: `gameplay/piglins_zombify` false (it defaults to true);
 /// - `fixed_time`: with `has_fixed_time`, 6000 for the end skybox, else 18000 (the End's and the
-///   nether's times);
+///   nether's times). Under the overworld's sky, which no type of the game's own with a fixed time
+///   has, it is noon or midnight by `visual/sky_light_factor`: 1.21.11 takes the light of the sky
+///   from that, and it is full without one;
 /// - `cloud_height`: `visual/cloud_height`, without its fraction.
 ///
 /// `attributes`, `timelines`, `skybox`, `cardinal_light` and `has_fixed_time` go.
@@ -186,6 +198,7 @@ fn dimension(tag: own Tag) -> Tag {
     _ = top.remove("timelines")
     let ultrawarm = flag(attributes.remove("minecraft:gameplay/water_evaporates"), false)
     let zombify = flag(attributes.remove("minecraft:gameplay/piglins_zombify"), true)
+    let bright = share(attributes.remove("minecraft:visual/sky_light_factor")) >= 0.5
     let natural = skybox == "overworld"
     top.insert(String("piglin_safe"), byte(not zombify))
     top.insert(String("natural"), byte(natural))
@@ -196,7 +209,7 @@ fn dimension(tag: own Tag) -> Tag {
     let effects = if skybox == "end" { "minecraft:the_end" } else if skybox == "none" or cardinal == "nether" { "minecraft:the_nether" } else { "minecraft:overworld" }
     top.insert(String("effects"), Tag.String(String(effects)))
     if fixed {
-        top.insert(String("fixed_time"), Tag.Long(if skybox == "end" { 6000 } else { 18000 }))
+        top.insert(String("fixed_time"), Tag.Long(if skybox == "end" or (natural and bright) { 6000 } else { 18000 }))
     }
     if let Tag.Float(h) = attributes.remove("minecraft:visual/cloud_height") {
         top.insert(String("cloud_height"), Tag.Int(i32.saturate(h)))
@@ -468,6 +481,18 @@ fn the_overworld_keeps_its_clouds() {
     assert(field(m, "cloud_height") == some(Tag.Int(192)) and field(m, "fixed_time") == none)
     assert(field(m, "natural") == some(Tag.Byte(1)) and field(m, "piglin_safe") == some(Tag.Byte(0)))
     assert(field(m, "effects") == some(Tag.String(String("minecraft:overworld"))))
+}
+
+@test
+fn a_world_whose_time_stands_still_is_as_light_as_its_sky() {
+    let worlds: List<(f32?, i64)> = [(none, 6000), (some(1.0), 6000), (some(0.24), 18000)]
+    for (factor, time) in worlds {
+        var attributes = LinkedMap<String, Tag>()
+        if let f = factor { attributes.insert(String("minecraft:visual/sky_light_factor"), Tag.Float(f)) }
+        let out = dimension(compound([("has_fixed_time", Tag.Byte(1)), ("attributes", Tag.Compound(attributes))]))
+        let Tag.Compound(m) = out else panic("not a compound")
+        assert(field(m, "fixed_time") == some(Tag.Long(time)), "{factor}")
+    }
 }
 
 @test
