@@ -4,7 +4,7 @@ import { meta } from './clients.js'
 import { putDown } from './clicks.js'
 import { DRAWN, bookOn, hasShape, reshaped, withShapes } from './code.js'
 import { COATS, DISPLAYS, NUMBERED, betterUnder, closeUp, coated, dressCoats } from './coats.js'
-import { dataFile, itemId, items, stateOf } from './data.js'
+import { blocks, dataFile, itemId, items, stateOf } from './data.js'
 import { FACTS } from './facts/all.mjs'
 import { factsOf, leans } from './facts.js'
 import { Files, SINCE, text } from './files.js'
@@ -154,6 +154,9 @@ export async function make (entry, world, minecraftData) {
   const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same' && !marks.some(({ block }) => block === one.block)), ...hangs?.left ?? [], ...owners(chosen.empty, newest, world.facts).map(({ block }) => ({ block: flat ? drawnHere(block) : block })), ...lain(newest, world.facts, protocol)]) : { coats: [], not: [] }
   coats.push(...marks)
   if (chosen && !flat && wearing) {
+    // A single egg takes a click one pixel farther out on two sides of a piglin head.
+    const head = coats.find(({ block }) => block.name === 'piglin_head')
+    if (head) for (const look of head.block.looks) head.unders.set(look, { as: blocks.get('turtle_egg').minStateId })
     // Keep the bush on leaves in the distance. Up close, leave the space below the crown open.
     const bushes = chosen.shown.filter(({ block }) => block.name === 'azalea' || block.name === 'flowering_azalea')
     coats.push(...lay(bushes).coats, ...bookOn(chosen.shown, newest))
