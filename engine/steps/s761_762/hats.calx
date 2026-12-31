@@ -30,8 +30,8 @@ const SPINS: f64 = 0.8
 const STAYS: f64 = 0.25
 /// How much a thing below counts for that, so that of two places as near as each other the one with less below it is taken.
 const A_THING: f64 = 0.002
-/// The same for a stand that goes along with who carries it. It is where it belongs, but takes a packet for each of their moves, so what is about right on a pile stays on one.
-const GOES_ALONG: f64 = 0.3
+/// The same for a stand that goes along with who carries it. It is where it belongs, but takes a packet for each of their moves, so what is right on a pile stays on one.
+const GOES_ALONG: f64 = 0.1
 
 // How far off its place a thing is whose feet are to be `high` above the display's own stand.
 fn off_by(rung: Rung, high: f64) -> f64 { return (high - f64(rung.fangs) * FANGS_LIFT - f64(rung.clouds) * CLOUD_LIFTS).abs() + f64(rung.clouds + rung.fangs) * A_THING }
@@ -59,7 +59,7 @@ fn looks_best(shown: Shown, higher: f64, fangs: bool, piles: bool = true, loose:
     let free = shown.form()
     if free == Form.Nothing { return (free, Rung {}) }
     let goes = Rung { loose: true }
-    if loose and (not piles or shown.aside() > SPINS) { return (free, goes) }
+    if loose and (not piles or shown.aside() > GOES_ALONG or shown.hat.map(|had| had.rung) == some(goes)) { return (free, goes) }
     var ways: List<(Form, f64)> = [(free, 0.0)]
     if let Form.Worn(false, full) = free { ways.push((Form.Worn(true, full), OTHER_SIZE)) }
     if free != Form.Thrown and shown.may_be_thrown() { ways.push((Form.Thrown, FACES)) }
@@ -68,7 +68,7 @@ fn looks_best(shown: Shown, higher: f64, fangs: bool, piles: bool = true, loose:
     var least = f64.INFINITY
     if loose {
         out = (free, goes)
-        least = GOES_ALONG - (if let had = shown.hat { if had.rung == goes { STAYS } else { 0.0 } } else { 0.0 })
+        least = GOES_ALONG
     }
     let aside = shown.aside()
     for (form, much) in ways {

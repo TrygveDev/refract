@@ -133,6 +133,13 @@ pub struct Rung {
     pub loose: bool = false
 }
 
+/// Lines as the client has them, what each was written from (`printed.mark_of`) if they are in the pack's fonts, and in which size they are. A mark says that a line is still as it was, so it goes wherever its line goes.
+pub struct Said {
+    pub lines: List<String> = []
+    pub marks: List<u64> = []
+    pub size: i32 = USUAL
+}
+
 /// A line the client has there, and who has it for a name. One that goes along is at `at`.
 pub struct Caption {
     pub id: i32
@@ -246,12 +253,11 @@ pub struct Shown {
     // What the client has: where the first stand is if it doesn't ride, the lines from the top as components in JSON (an empty one
     // isn't shown), the stands after the first, the dropped or thrown item, what the first wears with its stance, and whether they burn.
     pub stood: Vec3? = none
-    pub lines: List<String> = [String()]
+    pub lines: Said = Said { lines: [String()] }
     /// How those lines stand together and in which size they are, by `printed.USUAL`.
     pub laid: Layout = Layout {}
     pub printed: i32 = USUAL
-    /// What each of those lines or of the words below was written from (`printed.mark_of`), and whether the text has changed since.
-    pub marks: List<u64> = []
+    /// Whether the text has changed since those lines were written.
     pub behind: bool = false
     pub others: List<i32> = []
     pub dropped: i32? = none
@@ -266,10 +272,10 @@ pub struct Shown {
     pub carrier: i32? = none
     pub clouds: List<i32> = []
     /// Over who carries it: the lines there are, those the client has, all things they are made of, and which of these are on the display's own stand.
-    pub words: List<String> = []
+    pub words: Said = Said {}
     pub captions: List<Caption> = []
-    /// How high they were to be when their places were sought, and whether they burned.
-    pub sought: (List<f64>, bool) = ([], false)
+    /// How high they were to be when their places on a pile were sought, whether they burned, and those places.
+    pub sought: (List<f64>, bool, List<Rung>) = ([], false, [])
     pub hat: Hat? = none
     /// The maps with its text if it hangs still, and how it hangs. And where it was when that was last asked, since when, and how often it was somewhere else soon after.
     pub sheets: List<Sheet> = []
@@ -456,6 +462,9 @@ impl Displays {
     }
 }
 
+/// How far apart the lines of a text are that is written in `size`. Those of another size than the usual one are as far apart as their boxes are high (`printed`).
+pub fn spacing_of(size: i32) -> f64 { return if size == USUAL { SPACING } else { f64(scaled(10, size)) * DOT } }
+
 impl Shown {
     /// Where the things are that ride it: on top of a click area, and in the place of a display, which has no size.
     pub fn top(self) -> Vec3 {
@@ -568,8 +577,8 @@ impl Shown {
         return add(self.moved(self.translation), (0.0, middle + (last / 2.0 - f64(i32.wrap(i))) * self.spacing() - self.name_at(), 0.0))
     }
 
-    // From one line to the next. Those of another size are as far apart as their boxes are high (`printed`).
-    pub fn spacing(self) -> f64 { return if self.printed == USUAL { SPACING } else { f64(scaled(10, self.printed)) * DOT } }
+    // From one line to the next.
+    pub fn spacing(self) -> f64 { return spacing_of(self.printed) }
 
     // The middle of the letters of a name above a marker's feet. All sizes stand on the same line, and grow up from there.
     fn name_at(self) -> f64 { return NAME_AT + 3.0 * DOT * (f64(self.printed) / f64(USUAL) - 1.0) }

@@ -4,6 +4,8 @@
 /// a block a second and are there for four seconds, and one that whirls down in one that pulls down. A bubble of the older games hardly rises, and is gone after 8 to 40 ticks (`ParticleBubble`, 1.12.2 jar).
 /// So there are as many more here as they are there for less time, and those that go down are sent off that way.
 ///
+/// The newest game also makes the sounds of a column by itself, each time it comes by one of its blocks with a chance of one in 200. These games lack them, so they have to be played.
+///
 /// It is told with the moves of the player. 1.8 says in every tick where they are, and 1.9 and newer once a second for one who stands still, so this makes up for the ticks between.
 module steps.s340_393.fizz
 
@@ -31,6 +33,9 @@ const SINKING: f64 = 3.75
 const MOST: f64 = 40.0
 const FULL: i32 = 60
 
+/// One of how many times that the game comes by a block it is heard.
+const QUIET: f64 = 200.0
+
 /// How far to the side and up and down from the middle of their block they are, about two times in three.
 const ASIDE: f32 = 0.2
 const SPREAD: f32 = 0.3
@@ -50,6 +55,12 @@ pub struct Puff {
     pub up: f32 = 0.0
     pub speed: f32 = 0.0
     pub count: i32 = 0
+}
+
+/// What a round has for a chunk: its bubbles, and the block that is heard in it, if one is, and whether that one lifts.
+pub struct Turn {
+    pub puffs: List<Puff> = List<Puff>()
+    pub heard: ((f64, f64, f64), bool)? = none
 }
 
 /// When the player has seen the last bubbles, and which chunk had its turn then.
@@ -73,25 +84,41 @@ impl Fizz {
         return out
     }
 
-    /// The bubbles of a round in the blocks `there` of a chunk, each with its state, for a player whose feet are at `feet`.
-    pub fn puffs(mut self, there: List<((i32, i32, i32), i32)>, feet: Way) -> List<Puff> {
+    /// The round of a chunk with the blocks `there`, each with its state, for a player whose feet are at `feet`.
+    pub fn round(mut self, there: List<((i32, i32, i32), i32)>, feet: Way) -> Turn {
         var near = List<((f64, f64, f64), bool, f64)>()
+        var all = 0.0
         for ((x, y, z), id) in there {
             let at = (f64(x) + 0.5, f64(y) + 0.5, f64(z) + 0.5)
             var often = NEAR * f64.nearest(ROUND) / 20.0
             for off in [at.0 - feet.x, at.1 - feet.y - EYES, at.2 - feet.z] { often = often * (1.0 - off.abs() / FAR).max(0.0) }
-            if often > 0.0 { near.push((at, lifts(id), often)) }
+            if often > 0.0 {
+                near.push((at, lifts(id), often))
+                all += often
+            }
         }
-        var out = List<Puff>()
+        var turn = Turn {}
+        // The more often the game comes by a block the likelier it is that one. In a wide field there would be more than one, but the older games have few voices.
+        var at_most = f64(self.chance.roll()) * QUIET.max(all)
+        for (at, rises, often) in near {
+            if at_most < often {
+                turn.heard = some((at, rises))
+                break
+            }
+            at_most -= often
+        }
         let share = (f64.nearest(near.len()) / MOST).max(1.0)
         for (at, rises, often) in near {
             if f64(self.chance.roll()) * share >= 1.0 { continue }
             let count = i32.saturate((often * share * (if rises { RISING } else { SINKING }) + f64(self.chance.roll())).floor()).min(FULL)
-            if count > 0 { out.push(Puff { at: at, aside: ASIDE, up: SPREAD, speed: if rises { 0.0 } else { WHIRLS }, count: count }) }
-            if not rises and self.chance.roll() < SENT { out.push(Puff { at: (at.0 + self.beside(), at.1 + 0.3, at.2 + self.beside()), up: SINKS, speed: 1.0 }) }
+            if count > 0 { turn.puffs.push(Puff { at: at, aside: ASIDE, up: SPREAD, speed: if rises { 0.0 } else { WHIRLS }, count: count }) }
+            if not rises and self.chance.roll() < SENT { turn.puffs.push(Puff { at: (at.0 + self.beside(), at.1 + 0.3, at.2 + self.beside()), up: SINKS, speed: 1.0 }) }
         }
-        return out
+        return turn
     }
+
+    /// How loud and how high the next one is.
+    pub fn voice(mut self) -> (f32, f32) { return (self.chance.around(0.2, 0.2, false), self.chance.around(0.9, 0.15, false)) }
 
     fn beside(mut self) -> f64 { return f64(self.chance.roll() - 0.5) * 0.7 }
 }
@@ -117,7 +144,7 @@ fn a_column_beside_the_player_has_as_many_bubbles_as_in_the_newest_game() {
         var fizz = Fizz {}
         var (all, sent) = (0, 0)
         for _ in 0..200 {
-            for puff in fizz.puffs([((x, 65, 0), id)], FEET) {
+            for puff in fizz.round([((x, 65, 0), id)], FEET).puffs {
                 all += puff.count
                 if puff.count == 0 { sent += 1 }
                 assert(puff.at.1 > 65.0 and puff.at.1 < 66.0 and (puff.at.0 - f64(x) - 0.5).abs() < 0.4 and (puff.count > 0 or puff.up == SINKS), "{puff.at}")
@@ -129,13 +156,32 @@ fn a_column_beside_the_player_has_as_many_bubbles_as_in_the_newest_game() {
 }
 
 @test
+fn a_column_is_heard_as_often_as_in_the_newest_game() {
+    // In an hour of 4000 rounds beside a column of 11 blocks, of whose blocks the ones up and down are less often, and 8 and 17 blocks off.
+    for (x, least, most) in [(0, 470, 600), (8, 230, 310), (17, 0, 0)] {
+        for id in [UP, DOWN] {
+            var column = List<((i32, i32, i32), i32)>()
+            for y in 60..71 { column.push(((x, y, 0), id)) }
+            var fizz = Fizz {}
+            var times = 0
+            for _ in 0..4000 {
+                let (at, rises) = fizz.round(column, FEET).heard else continue
+                times += 1
+                assert(rises == (id == UP) and at.0 == f64(x) + 0.5 and at.1 > 60.0 and at.1 < 71.0, "{at}")
+            }
+            assert(times >= least and times <= most, "{id} {x}: {times}")
+        }
+    }
+}
+
+@test
 fn a_wide_field_of_columns_takes_no_more_packets_than_a_narrow_one() {
     var fizz = Fizz {}
     var field = List<((i32, i32, i32), i32)>()
     for x in 0..16 { for z in 0..16 { for y in 56..76 { field.push(((x, y, z), UP)) } } }
     var (most, all) = (0usize, 0)
     for _ in 0..20 {
-        let puffs = fizz.puffs(field, FEET)
+        let puffs = fizz.round(field, FEET).puffs
         most = most.max(puffs.len())
         for puff in puffs {
             all += puff.count

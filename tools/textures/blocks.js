@@ -1,5 +1,5 @@
 // The blocks of one version's pack: which states they go on, and the files that give those their looks.
-import { carriers, idle, takesItems } from './carriers.js'
+import { carriers, idle, strays } from './carriers.js'
 import { keptForClicks } from './clicks.js'
 import { stateOf } from './data.js'
 import { apartBy, colorOf, nearest } from './far.js'
@@ -32,7 +32,7 @@ const SINCE = {
 export function chooseBlocks ({ newest, client, list, old, protocol, down, up, often, coats = false }) {
   const { spare, states } = old ? { spare: oldCarriers(client.jar, old, down), states: old } : carriers(client.jar, client.facts, list)
   // A state the mappings never give, or give as another, is no use.
-  const usable = (old ? spare : spare.filter(s => down[up[s.id]] === s.id && down[up[s.to]] === s.to)).filter(s => !takesItems(s.facts, protocol))
+  const usable = (old ? spare : spare.filter(s => down[up[s.id]] === s.id && down[up[s.to]] === s.to)).filter(s => !strays(s.facts, protocol, coats))
   const now = look => states[down[look.states[0]]]
   const lacks = wanted(newest.jar, newest.facts, down, up, idle, protocol < SINCE.z ? halved : undefined).map(prepare)
   const unlike = block => {
@@ -52,7 +52,7 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   }
   const { spare: rest, empty } = coats ? setAside(usable, states, id => up[id], protocol) : { spare: usable, empty: [] }
   const clicks = keptForClicks(rest, missing, protocol)
-  const lend = rest.filter(c => !clicks.some(({ carrier }) => carrier === c))
+  const lend = rest.filter(c => !strays(c.facts, protocol) && !clicks.some(({ carrier }) => carrier === c))
   // The upper half of a small pitcher crop is nothing, and goes as air. Any other block would have a frame around it, with nothing in it.
   const whole = new Map(missing.map(b => [b, b.looks]))
   const seen = l => l.shape.shape !== 'none' || l.is.outline.length || now(l)?.block !== 'air'

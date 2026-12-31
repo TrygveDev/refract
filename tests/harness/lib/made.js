@@ -21,6 +21,7 @@ export const MAKERS = [
   { by: 'tools/textures/sounds.js', args: ['--write'], makes: /^engine\/gen\/sounds\.(bin|calx)$/ },
   { by: 'tools/blocks/breaks.mjs', facts: 'newest', makes: /^engine\/gen\/(breaks|places)\.calx$/ },
   { by: 'tools/blocks/again.mjs', long: true, makes: /^tools\/blocks\/again\.json$/ },
+  { by: 'tools/blocks/does.mjs', long: true, makes: /^tools\/blocks\/does\.json$/ },
   { by: 'tools/textures/build.js', also: ['tools/textures/pack.calx'], long: true, makes: /^engine\/gen\/(looks\.(bin|calx)|textures\.bin)$|^docs\/BLOCK_LOOKS\.md$|^tools\/textures\/(made|aims)\.json$/ },
   { by: 'tools/blocks/obstacles.mjs', makes: /^engine\/gen\/obstacles\.calx$/ },
   { by: 'tools/blocks/lights.mjs', makes: /^engine\/gen\/lights\.calx$/ },

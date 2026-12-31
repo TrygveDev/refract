@@ -5,7 +5,7 @@
 module steps.s761_762.lines
 
 import std.json.{Json, parse}
-import steps.s761_762.printed.{Ink, Look, Print, USUAL, has_shadow, line as print_line, look_of, mark_of}
+import steps.s761_762.printed.{Ink, Look, Print, USUAL, has_shadow, line as print_line, look_of, mark_of, unmeasured}
 import types.json_text.{add_string}
 import types.letters.{WORD_WIDTH, advance_of}
 import types.named_colors.{NAMES, nearest, rgb_of}
@@ -32,6 +32,11 @@ const MOST_WIDER: i32 = 24
 
 /// More lines than a display anyone reads has. The rest is left out.
 pub const MAX_LINES: usize = 64
+
+/// The longest component one line may be, in bytes. A game takes 32767 letters for a name, and a step further down may say a little more than is said here.
+const LONGEST: usize = 32000
+/// How many letters are left of a line whose looks take more than that.
+const LEFT: usize = 1024
 
 /// The keys of contents the client fills in itself, so that their length isn't known here.
 const FILLED_IN: [str; 5] = ["translate", "keybind", "score", "selector", "nbt"]
@@ -78,12 +83,13 @@ pub fn laid(text: String, width: i32, joined: bool, layout: Layout, had: List<u6
         return Written { lines: [some(line(all, 0usize, all.letters.len()))] }
     }
     let parts = broken(all, width)
-    if not layout.print.is_usual() and not all.unknown { if let done = in_print(all, parts, layout, had) { return done } }
+    if not layout.print.is_usual() { if let done = in_print(all, parts, layout, had) { return done } }
     let pads = if parts.len() > 1usize and (layout.boxed or layout.side != Side.Middle) { beside(all, parts, layout) } else { none }
     var out = List<String?>()
     for i in 0usize..parts.len() {
         let (from, to) = parts[i]
-        out.push(some(line(all, from, to, if let of = pads { of[i] } else { (0, 0) }, layout.boxed)))
+        let one = line(all, from, to, if let of = pads { of[i] } else { (0, 0) }, layout.boxed)
+        out.push(some(if one.len() > LONGEST { in_one_look(all, from, to) } else { one }))
     }
     return Written { lines: out }
 }
@@ -177,23 +183,52 @@ pub fn rows(text: String, width: i32, side: Side, longest: i32) -> Rows? {
     return some(out)
 }
 
-// The lines in the fonts of the pack. None if there is no need for them.
+// Letters `from` to `to` as the first of them looks, for a line that says so often that its look changes that no game takes it as a name.
+fn in_one_look(all: Text, from: usize, to: usize) -> String {
+    var words = String()
+    for i in from..to.min(from + LEFT) { if all.letters[i].0 != FILLED { words.push(all.letters[i].0) } }
+    var out = String("\{\"text\":")
+    add_string(mut out, words)
+    say_style(mut out, Style {}, all.letters[from].1)
+    out.push('}')
+    return out
+}
+
+// The lines in the fonts of the pack. None if there is no need for them, or if one of them would be too long for a name.
 fn in_print(all: Text, parts: List<(usize, usize)>, layout: Layout, had: List<u64>) -> Written? {
     let looks = parts.map(|part| look_of(all.letters, part))
+    let unknown = parts.map(|part| all.unknown and is_unknown(all, part))
     var most = 0
-    for look in looks { most = most.max(look.wide) }
-    // Letters that the pack doesn't have are only in the game's own font.
-    let there = not looks.any(|look| look.strange > 0)
+    for (i, look) in looks.enumerate() { if not unknown[i] { most = most.max(look.wide) } }
+    // Letters that the pack doesn't have are only in the game's own font, and so is what the client fills in.
+    let there = not all.unknown and not looks.any(|look| look.strange > 0)
     let how = if there { Print { size: layout.print.size, shaded: layout.print.shaded and has_shadow(layout.print.size), box: layout.print.box } } else { Print { box: layout.print.box } }
     if how.is_usual() { return none }
     // The box begins a dot before the letters and ends where the longest line does, which has one behind its last letter (`TextDisplayRenderer.submitInner`, 26.4.1 jar).
     let left = -f64(most) / 2.0
     var out = Written { lines: [], size: how.size }
     for (i, span) in parts.enumerate() {
+        if unknown[i] {
+            // A box of its own would have to be as wide as that is. Where there is none to see, that doesn't matter.
+            let half = f64(most - width_of(all, span)) / 2.0
+            let aside = if layout.side == Side.Left { -half } else if layout.side == Side.Right { half } else { 0.0 }
+            let plain_one = line(all, span.0, span.1, (0, 0), how.is_boxed())
+            let one = if how.is_boxed() { plain_one } else { unmeasured(plain_one, aside) }
+            if one.len() > LONGEST { return none }
+            out.marks.push(0u64)
+            out.lines.push(some(one))
+            continue
+        }
         let aside = aside_of(layout.side, most, looks[i].wide)
         let mark = mark_of(looks[i], how, left + aside, most)
         out.marks.push(mark)
-        out.lines.push(if i < had.len() and had[i] == mark { none } else { some(print_line(all.letters, span, looks[i], how, left + 1.0 + aside, (left, left + f64(most) + 1.0))) })
+        if i < had.len() and had[i] == mark {
+            out.lines.push(none)
+            continue
+        }
+        let one = print_line(all.letters, span, looks[i], how, left + 1.0 + aside, (left, left + f64(most) + 1.0))
+        if one.len() > LONGEST { return none }
+        out.lines.push(some(one))
     }
     return some(out)
 }
@@ -350,7 +385,8 @@ fn says(style: mut Style, key: String, value: Json) -> bool {
         "underlined" => style.ink.underlined = on,
         "strikethrough" => style.ink.strikethrough = on,
         "obfuscated" => style.ink.obfuscated = on,
-        "font" => style.font = some(value.copy()),
+        // A text that says it has the usual one has none of its own.
+        "font" => style.font = if value == Json.Str(String("minecraft:default")) or value == Json.Str(String("default")) { none } else { some(value.copy()) },
         _ => return false,
     }
     return true
@@ -576,12 +612,18 @@ fn a_text_the_pack_has_fonts_for_is_written_in_them() {
     assert(twice[0] != twice[1])
     let (free, usual) = told("\"Shop\"", 200, false, how(Print { box: 0 }))
     assert(usual == USUAL and free[0].contains("\"text\":\"Shop\"") and not free[0].contains("text_"), "{free}")
-    // As any name is, it stays as it was, and so it does where the client fills something in or a plugin has a font of its own.
+    // As any name is, it stays as it was.
     assert(told("\"Shop\"", 200, false, how(Print {})).0 == [plain("Shop")])
+    // What the client fills in and what is in a font of a plugin's has the usual size, and so have the lines beside it. Where no box is to be seen there is none, and the others get their own if there is one.
     for text in ["\{\"translate\":\"item.minecraft.apple\"\}", "\{\"text\":\"a\",\"font\":\"minecraft:alt\"\}"] {
-        let (same, its) = told(String(text), 200, false, how(Print { size: 16, box: 0 }))
-        assert(its == USUAL and not same[0].contains("refract"), "{same}")
+        let two = "[\"\",\"Shop\\n\",{text}]"
+        let (bare_two, its) = told(two.copy(), 200, false, how(Print { size: 16, box: 0 }))
+        assert(its == USUAL and bare_two.len() == 2usize and not bare_two.any(|one| not one.contains("\"refract:text\"") or one.contains("text_")) and bare_two[1].contains(text), "{bare_two}")
+        let (blue, _) = told(two, 200, false, how(Print { size: 16, box: 0x7F0000FF }))
+        assert(blue[0].contains("#0000FF") and blue[1] == text, "{blue}")
     }
+    // The usual font by its name is no other one.
+    assert(told("\{\"text\":\"Shop\",\"font\":\"minecraft:default\"\}", 200, false, how(Print { size: 16 })) == told("\"Shop\"", 200, false, how(Print { size: 16 })))
     // Letters the pack doesn't have keep their size, and get the box.
     let (far, its) = told("\"商店\"", 200, false, how(Print { size: 16, shaded: true, box: 0x7F0000FF }))
     assert(its == USUAL and far[0].contains("refract:text") and not far[0].contains("text_") and not far[0].contains("shadow_") and far[0].contains("#0000FF"), "{far}")
@@ -597,6 +639,21 @@ fn letters_keep_how_they_look_in_those_fonts() {
     // A code goes on behind a newline, and what a font can't tell apart is in one piece.
     let two = told("\"§aOne\\nTwo\"", 200, false, how).0
     assert(two.len() == 2usize and two[1].contains("#55FF55"), "{two}")
+}
+
+// A game drops a name that is longer than it reads, and with it all that is told of the stand.
+@test
+fn no_line_is_too_long_for_a_name() {
+    let one = |i: i32| "\{\"text\":\"A\",\"color\":\"{if i % 2 == 0 { "#ff0000" } else { "#0000ff" }}\"\}"
+    var parts = List<String>()
+    for i in 0..320 { parts.push(one(i)) }
+    let large = laid("[\"\",{parts.join(",")},\"\\nEnd\"]", 2000, false, Layout { print: Print { size: 16, shaded: true } })
+    // All of it is as any name is then.
+    assert(large.size == USUAL and large.lines.len() == 2usize and large.marks.is_empty(), "{large.size}")
+    for line_of_it in large.lines { assert(line_of_it!.len() <= LONGEST and not line_of_it!.contains("refract")) }
+    // One that is too long even so keeps its letters.
+    let many = laid("\"{"§aA§cA".repeat(600usize)}\\nEnd\"", 8000, false, Layout {})
+    assert(many.lines.len() == 2usize and many.lines[0]! == "\{\"text\":\"{"A".repeat(LEFT)}\",\"color\":\"green\"\}", "{many.lines[0]!.len()}")
 }
 
 // Whether what is written of `all` is what a client that knows nothing gets.
@@ -617,6 +674,13 @@ fn only_the_lines_that_changed_are_written_anew() {
     // Another number, as wide as the one before.
     let number = laid(text(18, "gold"), 200, false, how(Side.Middle, 12), first.marks)
     assert(anew(number) == [false, true, false] and as_new(number, laid(text(18, "gold"), 200, false, how(Side.Middle, 12))))
+    // And one that ends with other letters, where three of them were a number before.
+    let hundreds = laid(text(100, "gold"), 200, false, how(Side.Middle, 12))
+    for points in [200, 300, 101] { assert(anew(laid(text(points, "gold"), 200, false, how(Side.Middle, 12), hundreds.marks)) == [false, true, false], "{points}") }
+    for (was, now) in [("100", "200"), ("100", "300"), ("abc", "bbc"), ("aaa", "aa"), ("aaa", "caa")] {
+        let had = laid("\"{was}\"", 200, false, Layout { print: Print { box: 0 } })
+        assert(anew(laid("\"{now}\"", 200, false, Layout { print: Print { box: 0 } }, had.marks)) == [true], "{was} and {now}")
+    }
     // Another color, and a line that makes all of it wider: the box goes farther then, and the letters begin elsewhere.
     let color = laid(text(17, "red"), 200, false, how(Side.Middle, 12), first.marks)
     assert(anew(color) == [true, false, false])

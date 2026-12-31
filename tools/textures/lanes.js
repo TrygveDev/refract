@@ -1,15 +1,15 @@
 // The threads build.js works in: as many versions at once as there are processors and memory for.
-import os from 'node:os'
 import { Worker } from 'node:worker_threads'
+import { alone, atOnce } from './room.js'
 
-// What the clients, the shapes and the choices of the version in hand take, and what stays free for others.
-const EACH = 1.2 * 2 ** 30
-const SPARE = 4 * 2 ** 30
+// The gigabytes all versions take together however many lanes make them, and what each lane takes beside that. With two lanes the most was 7.1, with
+// three 8.5 and with four 10.1 (31 December 2026, all versions on GitHub's machines). Where nobody works, the 4 that room.js leaves are those of the first.
+const [ALL, EACH] = [4, 1.5]
 
 export class Lanes {
   /** For `count` versions. `data` gives what lane.js is told at its start, and is only asked when a lane is. */
   constructor (count, data) {
-    const most = Math.max(1, Math.min(os.availableParallelism(), Math.max(1, count), Math.floor((os.freemem() - SPARE) / EACH)))
+    const most = alone() ? atOnce(2, { most: count }) : atOnce(EACH, { most: count, held: ALL })
     Object.assign(this, { most, data, all: [], waiting: [], done: 0, has: new Map() })
   }
 

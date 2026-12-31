@@ -37,7 +37,7 @@ module steps.s761_762.displays
 import step.{Ctx}
 import steps.s761_762.areas.{INTERACTION, area, cleared}
 import steps.s761_762.captions.{CLOUDS, all_shine, along, captions, parts, uncaptioned}
-import steps.s761_762.display.{Form, Kind, MOST_DEEP, MOST_PILES, NORTH, Shown, Stance, add, quarters}
+import steps.s761_762.display.{Form, Kind, MOST_DEEP, MOST_PILES, NORTH, Said, Shown, Stance, add, quarters, spacing_of}
 import steps.s761_762.hats.{ITEM, SNOWBALL, hat, unhat}
 import steps.s761_762.frames.{hangs, taken}
 import steps.s761_762.heads.{by_number, larger, on_head}
@@ -47,9 +47,9 @@ import steps.s761_762.outlines.{colored, nearest, uncolored}
 import steps.s761_762.printed.{NAMED, Print, USUAL_BOX as BOX, nearest as nearest_size}
 import steps.s761_762.stands.{FLAGS, GLOWING, TEXT_DISPLAY, contents, destroy, goes, goes_on, line, looks, posture, put, ride, shines, stand, teleported, wear}
 import steps.s761_762.store.{Store}
-import types.json_text.{parsing_work}
+import types.json_text.{MAX_JSON, parsing_work}
 import types.v120
-import wire.{MAX_STRING, Reader, Uuid, Writer}
+import wire.{NO_LIMIT, Reader, Uuid, Writer}
 
 /// The displays in 1.19.4's registry.
 const BLOCK_DISPLAY: i32 = 8
@@ -167,13 +167,38 @@ pub fn spawn(ctx: mut Ctx<Store>, entity: i32, uuid: Uuid, kind: Kind) ! Error {
 /// `entity_metadata` of display `entity`, read up to its entries.
 pub fn metadata(ctx: mut Ctx<Store>, entity: i32) ! Error {
     var shown = ctx.store.displays.known.remove(entity) else return
-    var changed = false
     let size = shown.size
     let now = ctx.now()
     // How it looks right now, and what the server knows of it.
     let was = if let s = shown.slide { s.at(f64.nearest(now)) } else { shown.look() }
     if let s = shown.slide { shown.looks_like(s.to) }
     let before = shown.look()
+    let changed = match hears(mut ctx, mut shown, now) {
+        ok(its) => its,
+        err(e) => {
+            // What can't be read is no reason to forget it, or its stands would stay for good.
+            ctx.store.displays.known.insert(entity, shown)
+            fail e
+        },
+    }
+    if shown.size != size {
+        try settle(mut ctx, entity, shown, true)
+        return
+    }
+    let look = shown.look()
+    if look != before {
+        shown.slide = none
+        let way = Slide { from: was, to: look, starts: shown.starts, takes: shown.takes }
+        if way.takes > 0 and now > shown.came and not way.ended(now) and may_move(ctx, shown) { shown.slide = some(way) }
+    }
+    sets_out(mut ctx, entity, mut shown)
+    try show(mut ctx, entity, mut shown, changed)
+    ctx.store.displays.known.insert(entity, shown)
+}
+
+// Has `shown` be as the entries say. Whether what it shows may be another now.
+fn hears(ctx: mut Ctx<Store>, shown: mut Shown, now: i64) -> bool ! Error {
+    var changed = false
     loop {
         let entry = try v120.next(mut ctx.r) else break
         let (i, s) = (entry.index, entry.serializer)
@@ -206,7 +231,7 @@ pub fn metadata(ctx: mut Ctx<Store>, entity: i32) ! Error {
             shown.glow_color = nearest(try ctx.r.varint())
             changed = true
         } else if shown.kind == Kind.Text and i == CONTENT and s == v120.S_COMPONENT {
-            shown.text = try ctx.r.string(MAX_STRING)
+            shown.text = try ctx.r.string(MAX_JSON)
             changed = true
         } else if shown.kind == Kind.Text and i == LINE_WIDTH and s == v120.S_INT {
             shown.width = try ctx.r.varint()
@@ -239,19 +264,7 @@ pub fn metadata(ctx: mut Ctx<Store>, entity: i32) ! Error {
             try v120.value(ctx.store.down, s, mut ctx.r, mut gone)
         }
     }
-    if shown.size != size {
-        try settle(mut ctx, entity, shown, true)
-        return
-    }
-    let look = shown.look()
-    if look != before {
-        shown.slide = none
-        let way = Slide { from: was, to: look, starts: shown.starts, takes: shown.takes }
-        if way.takes > 0 and now > shown.came and not way.ended(now) and may_move(ctx, shown) { shown.slide = some(way) }
-    }
-    sets_out(mut ctx, entity, mut shown)
-    try show(mut ctx, entity, mut shown, changed)
-    ctx.store.displays.known.insert(entity, shown)
+    return changed
 }
 
 /// The pack has these blocks at full size from now on (`types.full`).
@@ -297,6 +310,8 @@ fn sets_out(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown) {
 
 // The server has it at `to` from now on, and it is on its way there or is there.
 fn goes_to(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, to: Spot) {
+    // Calcite says of every new one that it has moved by nothing.
+    if shown.glide == none and to == shown.spot() { return }
     let now = ctx.now()
     let from = if let g = shown.glide { g.at(f64.nearest(now)) } else { shown.spot() }
     shown.glide = none
@@ -318,17 +333,18 @@ fn away(a: Vec3, b: Vec3) -> f64 {
 pub fn go_on(ctx: mut Ctx<Store>, last: bool) ! Error {
     if ctx.store.displays.moving.is_empty() { return }
     let now = ctx.now()
-    ranks(mut ctx, now)
+    let anew = ranks(mut ctx, now)
     var still = List<i32>()
     for id in ctx.store.displays.moving.copy() {
-        let due = if let it = ctx.store.displays.known.find(id) { it.is_due(now) } else { continue }
-        if not due {
+        // The far ones only stop when that was just found out: many that go away from the player together would all be farther off a moment later.
+        let (due, out) = if let it = ctx.store.displays.known.find(id) { (it.is_due(now), anew and away(ctx.store.displays.eye, it.at) > ctx.store.displays.reach) } else { continue }
+        if not due and not out {
             still.push(id)
             continue
         }
         var shown = ctx.store.displays.known.remove(id) else continue
         let (carries, spun) = (shown.glide != none, shown.spins)
-        if away(ctx.store.displays.eye, shown.at) > ctx.store.displays.reach { ends(mut shown) }
+        if out { ends(mut shown) }
         shown.goes_ahead(now)
         if shown.is_over(now) {
             if let s = shown.slide {
@@ -364,19 +380,21 @@ fn ends(shown: mut Shown) {
     shown.sets_out(0)
 }
 
-// Finds out how far off the farthest is that may go in steps, now and then.
-fn ranks(ctx: mut Ctx<Store>, now: i64) {
+// Finds out how far off the farthest is that may go in steps, now and then. Whether it did now.
+fn ranks(ctx: mut Ctx<Store>, now: i64) -> bool {
     let most = usize.wrap(i32.wrap(ctx.number(SETTING)))
     if ctx.store.displays.moving.len() <= most {
         ctx.store.displays.reach = f64.INFINITY
-        return
+        return false
     }
-    if ctx.store.displays.reach != f64.INFINITY and now - ctx.store.displays.ranked < RANKED_EVERY { return }
+    if ctx.store.displays.reach != f64.INFINITY and now - ctx.store.displays.ranked < RANKED_EVERY { return false }
     var all = List<f64>()
     for id in ctx.store.displays.moving { if let it = ctx.store.displays.known.find(id) { all.push(away(ctx.store.displays.eye, it.at)) } }
     all.sort_by(|a, b| a.total_cmp(b))
-    ctx.store.displays.reach = if most == 0usize { -1.0 } else { all[most.min(all.len()) - 1usize] }
+    // Those the server has just removed are still in the list, so there may be fewer than so many, or none.
+    ctx.store.displays.reach = if all.len() <= most { f64.INFINITY } else if most == 0usize { -1.0 } else { all[most - 1usize] }
     ctx.store.displays.ranked = now
+    return true
 }
 
 fn item(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
@@ -514,8 +532,11 @@ pub fn board(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool ! Err
         try settle(mut ctx, rider, off, true)
     }
     for rider in on {
-        if before.contains(rider) and crowded == (before.len() > MOST_PILES) { continue }
         var up = ctx.store.displays.known.remove(rider) else continue
+        if before.contains(rider) and up.crowded == crowded {
+            ctx.store.displays.known.insert(rider, up)
+            continue
+        }
         up.crowded = crowded
         up.vehicle = mount
         up.on = if known { some(vehicle) } else { none }
@@ -596,6 +617,11 @@ pub fn remove(ctx: mut Ctx<Store>, entity: i32) -> List<i32> ! Error {
     if let it = shown {
         var last = it
         if let mount = last.with { parts(mut ctx.store.displays, entity, mount) }
+        // It may come back while who it rides stays: the server shows a mob from farther off than a text. Then it gets on anew.
+        if let under = last.on ?? last.vehicle { if let left = ctx.store.displays.carried.remove(under) {
+            let others = left.filter(|rider| rider != entity)
+            if not others.is_empty() { ctx.store.displays.carried.insert(under, others) }
+        } }
         uncolored(mut ctx, last)
         gone.extend(last.others.copy())
         if let id = last.dropped { gone.push(id) }
@@ -715,54 +741,48 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
     let drawn = wants and not rides and not hung
     let other = how != shown.laid
     if rides {
-        if wants and (changed or other or shown.words.is_empty()) {
-            try ctx.r.work(parsing_work(shown.text))
-            if shown.words.is_empty() { shown.marks = [] }
-            let its = laid(shown.text, shown.width, false, how, shown.marks)
-            shown.words = filled(its.lines, shown.words)
-            shown.printed = its.size
-            shown.marks = its.marks
+        if wants and (changed or other or shown.words.lines.is_empty()) {
+            try costs(mut ctx, shown.text)
+            shown.words = written(shown, how, shown.words)
+            shown.printed = shown.words.size
             shown.laid = how
         } else if changed {
             // Nobody sees it now. It is read once somebody does.
-            shown.words = []
+            shown.words = Said {}
         }
-        let all = if wants { shown.words.copy() } else { [] }
+        let all = if wants { shown.words.lines.copy() } else { [] }
         let piles = ctx.words.client >= CLOUDS
         try captions(mut ctx, entity, mut shown, all, piles, over)
-    } else if not shown.words.is_empty() {
-        shown.words = []
+    } else if not shown.words.lines.is_empty() {
         // Those were of what it had on who carried it. Its own stands have said nothing of it.
-        shown.marks = []
+        shown.words = Said {}
         let gone = uncaptioned(mut shown)
         if not gone.is_empty() { destroy(mut ctx, gone) }
     }
     if shown.perch() != before { seats(mut ctx, entity, shown) }
-    let had = shown.lines.len()
-    let blank = had == 1usize and shown.lines[0] == ""
-    var wanted: List<String> = [String()]
+    let had = shown.lines.lines.len()
+    let blank = had == 1usize and shown.lines.lines[0] == ""
+    // What it says from now on, or none if that is what it said before.
+    var wanted: Said? = none
     let had_size = shown.printed
-    var marks = List<u64>()
-    if drawn and (changed or other or blank or shown.behind) {
-        try ctx.r.work(parsing_work(shown.text))
-        let its = laid(shown.text, shown.width, shown.vehicle != none, how, shown.marks)
-        wanted = filled(its.lines, shown.lines)
-        marks = its.marks
+    if not drawn { wanted = some(Said { lines: [String()] }) } else if changed or other or blank or shown.behind {
+        try costs(mut ctx, shown.text)
+        let its = written(shown, how, shown.lines)
         shown.printed = its.size
-    } else if drawn {
-        wanted = shown.lines.copy()
-        marks = shown.marks.copy()
+        wanted = some(its)
     }
-    let n = wanted.len()
+    let n = if let its = wanted { its.lines.len() } else { had }
     if n < had {
         var gone = List<i32>()
         while shown.others.len() >= n { gone.push(shown.others.remove(n - 1usize)) }
         destroy(mut ctx, gone)
     }
-    let seat = n == 1usize and wanted[0] == ""
+    let seat = if let its = wanted { n == 1usize and its.lines[0] == "" } else { blank }
     let first = if seat { shown.at } else { shown.line(0usize, n) }
     if blank and not seat and shown.vehicle == none and shown.riders.is_empty() and is_off(shown, first) { try another(mut ctx, entity, mut shown, first) }
-    let moved = shown.vehicle == none and ((n != had and not blank) or shown.stood != some(first))
+    // Lines of another size are farther apart, or less far.
+    let (apart, were_apart) = (shown.spacing(), spacing_of(had_size))
+    let moved = shown.vehicle == none and ((n != had and not blank) or shown.stood != some(first) or (n > 1usize and apart != were_apart))
     let from = if shown.is_moving() and n == had { shown.stood } else { none }
     if from != none and moved and ctx.now() - shown.went < EVERY {
         // It isn't written that way yet.
@@ -771,7 +791,6 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
         return
     }
     shown.behind = false
-    if not rides { shown.marks = marks }
     if drawn { shown.laid = how }
     if from != none { shown.went = ctx.now() }
     for i in 0usize..n {
@@ -782,21 +801,23 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
             shown.others.push(next)
             try stand(mut ctx, next, Uuid { most: shown.uuid.most ^ i64.wrap(i), least: ~shown.uuid.least }, at)
         } else if moved {
-            // Every line goes as far as the first.
-            if let old = from { goes_on(mut ctx, shown.id(entity, i), (old.0 + at.0 - first.0, old.1 + at.1 - first.1, old.2 + at.2 - first.2), at, none) } else { teleported(mut ctx, shown.id(entity, i), at) }
+            // Every line stands straight under the first.
+            if let old = from { goes_on(mut ctx, shown.id(entity, i), (old.0, old.1 - f64(i32.wrap(i)) * were_apart, old.2), at, none) } else { teleported(mut ctx, shown.id(entity, i), at) }
         }
-        if fresh or shown.lines[i] != wanted[i] {
-            line(mut ctx, shown.id(entity, i), wanted[i], fresh, shown.burns)
-        }
+        if let its = wanted { if fresh or shown.lines.lines[i] != its.lines[i] { line(mut ctx, shown.id(entity, i), its.lines[i], fresh, shown.burns) } }
     }
     if shown.vehicle == none { shown.stood = some(first) }
-    shown.lines = wanted
+    if let its = wanted { shown.lines = its }
 }
 
-// The lines there are to be, by what was written of them: those that weren't are as the client `had` them.
-fn filled(written: List<String?>, had: List<String>) -> List<String> {
-    var out = List<String>()
-    for (i, one) in written.enumerate() { out.push(if let words = one { words.copy() } else { had[i].copy() }) }
+// Counts what it takes to read `text`, where a client may ask for too much. What the server says has no limit, and then there is nothing to count.
+fn costs(ctx: mut Ctx<Store>, words: String) ! Error { if ctx.r.work_left() < NO_LIMIT / 2 { try ctx.r.work(parsing_work(words)) } }
+
+// What the text of `shown` says in lines that stand together as `how` says, where the client has `had`. Only those that aren't as they were there are written anew.
+fn written(shown: Shown, how: Layout, had: Said) -> Said {
+    let its = laid(shown.text, shown.width, shown.vehicle != none and shown.client < CLOUDS, how, if had.marks.len() == had.lines.len() { had.marks.copy() } else { [] })
+    var out = Said { lines: [], marks: its.marks.copy(), size: its.size }
+    for (i, one) in its.lines.enumerate() { out.lines.push(if let words = one { words.copy() } else { had.lines[i].copy() }) }
     return out
 }
 

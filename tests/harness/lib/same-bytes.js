@@ -9,6 +9,8 @@ import { largeClient } from './large-client.js'
 import { largeServer } from './large-server.js'
 import { packetTable, parsePacket, serializePacket } from './protocol.js'
 import { rng, synthAll } from './synth.js'
+import { tag } from './text-cases.js'
+import { SENT, everyText } from './text-places.js'
 import { town } from './town.js'
 import { loadVersion } from './versions.js'
 
@@ -55,6 +57,14 @@ export function everyPacket (protocol, each, seed) {
   return packets
 }
 
+/** Every text in the chat and in every other place, and each once more as a part of others: in a list, in a text, as what a sentence is about, and deep in several. */
+function texts () {
+  const newest = loadVersion(NEWEST)
+  const inside = text => [['a', text, 'b'], { text: '', extra: ['a', text], bold: true }, { translate: 'chat.type.text', with: ['a', text] }, Array.from({ length: 6 }).reduce(of => ({ extra: [of, { text: 'c' }], text: '' }), text)]
+  const parts = SENT.flatMap(([, text]) => inside(text)).map(content => serializePacket(newest, 'play', 'toClient', 'system_chat', { content: tag(content), isActionBar: false }))
+  return [...everyText(newest).map(p => p.payload), ...parts].map(payload => [CLIENT, payload])
+}
+
 let big
 /** What is sent through both for a player on `protocol`: `[{ name, input, args }]`, each a whole conversation for `xlate --bound both`. */
 export function conversations (xlate, protocol, { each = 12, seed = 1, record, sweeps = true } = {}) {
@@ -62,6 +72,7 @@ export function conversations (xlate, protocol, { each = 12, seed = 1, record, s
   const all = [
     { name: 'a large server and a walk', input: conversation(protocol, [...down(big.cases.flatMap(c => c.frames)), ...down(big.stay(12)), ...down(big.crowd)]), args: [] },
     { name: 'large stacks handed back', input: largeClient(xlate, protocol).input, args: [] },
+    { name: 'every text', input: conversation(protocol, texts()), args: [] },
     { name: 'every packet there is', input: conversation(protocol, everyPacket(protocol, each, seed)), args: ['--clock', '20'] }
   ]
   const there = town(protocol, { ticks: 60, radius: 2 })
@@ -78,7 +89,7 @@ export function conversations (xlate, protocol, { each = 12, seed = 1, record, s
   return all
 }
 
-/** What `xlate` makes of a conversation: `{ out, said }`. */
+/** What `xlate` makes of a conversation: `{ out, said, stopped }`. `stopped` is true when it didn't come to the end. A player would lose the connection there. */
 export function translated (xlate, protocol, { input, args = [], bound = 'both', state = 'join' }) {
   return new Promise((resolve, reject) => {
     const child = spawn(xlate, ['--server', String(NEWEST), '--client', String(protocol), '--state', state, '--bound', bound, ...args], { stdio: ['pipe', 'pipe', 'pipe'] })
@@ -91,7 +102,7 @@ export function translated (xlate, protocol, { input, args = [], bound = 'both',
     child.on('close', code => {
       const text = Buffer.concat(said).toString()
       if (code !== 0 && code !== 1 && !said.length) return reject(new Error(`${protocol}: xlate ended with ${code}: ${text.slice(0, 400)}`))
-      resolve({ out: Buffer.concat(out), said: text })
+      resolve({ out: Buffer.concat(out), said: text, stopped: code !== 0 && code !== 1 })
     })
     child.stdin.end(input)
   })
@@ -104,8 +115,9 @@ const nameOf = (protocol, way, id) => {
   return NAMES.get(key).get(id) ?? `packet ${id}`
 }
 
-/** Where two answers to `input` part, in words, or null when they are the same. `labelled` answers say of which packet each came. */
+/** Where two answers to `input` part, in words, or null when they are the same. Two that both stop are never the same. `labelled` answers say of which packet each came. */
 export function parting (protocol, input, before, after, labelled = true) {
+  if (after.stopped) return `it stops: ${after.said.slice(Math.max(0, after.said.search(/^panic /m))).slice(0, 600)}`
   if (before.out.equals(after.out) && before.said === after.said) return null
   const [a, b] = [splitFrames(before.out), splitFrames(after.out)]
   const at = a.findIndex((f, i) => !b[i]?.payload.equals(f.payload))

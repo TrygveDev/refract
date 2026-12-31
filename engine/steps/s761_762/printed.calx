@@ -72,7 +72,10 @@ pub struct Ink {
 }
 
 /// The size there is that is nearest to `scale` times the usual one.
-pub fn nearest(scale: f64) -> i32 { return nearest_of(SIZES.to_list(), scale) }
+pub fn nearest(scale: f64) -> i32 {
+    // Most have none of their own.
+    return if scale == 1.0 { USUAL } else { nearest_of(SIZES.to_list(), scale) }
+}
 
 /// The same for letters on a map that are to look `scale` times as large as a display's.
 pub fn nearest_on_map(scale: f64) -> i32 { return nearest_of(ON_MAPS.to_list(), scale * DISPLAYS_DOT) }
@@ -132,7 +135,7 @@ pub fn look_of(letters: List<(rune, Ink)>, span: (usize, usize)) -> Look {
     var out = Look {}
     var ink = Ink {}
     var more = 0
-    // Three letters have room in one number, and what is left over says how many it has.
+    // Three letters fill one number, so how many the last of a stretch has is one of its own.
     var (three, n) = (0u64, 0u64)
     for i in span.0..span.1 {
         let (ch, its) = letters[i]
@@ -144,7 +147,7 @@ pub fn look_of(letters: List<(rune, Ink)>, span: (usize, usize)) -> Look {
             out.hidden = out.hidden or its.obfuscated
             var looks = 1u64
             for is in [its.bold, its.italic, its.underlined, its.strikethrough, its.obfuscated] { looks = looks * 2u64 + (if is { 1u64 } else { 0u64 }) }
-            out.mark = mixed(mixed(out.mark, 1u64 << 63 | n << 42 | three), looks << 32 | u64(u32.wrap(its.color)))
+            out.mark = mixed(mixed(mixed(out.mark, three), n), looks << 32 | u64(u32.wrap(its.color)))
             three = 0u64
             n = 0u64
         } else if n == 3u64 {
@@ -160,7 +163,7 @@ pub fn look_of(letters: List<(rune, Ink)>, span: (usize, usize)) -> Look {
             out.wide += advance_of(ch, false) + more
         }
     }
-    out.mark = mixed(out.mark, 1u64 << 63 | n << 42 | three)
+    out.mark = mixed(mixed(out.mark, three), n)
     return out
 }
 
@@ -388,6 +391,8 @@ fn darker(ink: Ink) -> Ink {
 
 // Which boxes to put on each other for one that is `alpha` of 255 opaque, three at most, and -1 for none.
 fn layers(alpha: i32) -> [i32; 3] {
+    // The usual one is a letter by itself.
+    if alpha == OPAQUE[1] { return [1, -1, -1] }
     var best = [-1, -1, -1]
     var least = i32.MAX
     for a in 0..i32.wrap(OPAQUE.len()) {
@@ -465,6 +470,22 @@ pub fn line(letters: List<(rune, Ink)>, span: (usize, usize), look: Look, how: P
     return finished(press, end)
 }
 
+/// `words`, a component of which only the client knows how wide it is, without a box behind it and with its middle `aside` dots to the right of the display.
+///
+/// The name begins half as far to the left as all of it leads. So what leads back as far behind the words as before them leaves them where they are, however wide they are.
+pub fn unmeasured(words: String, aside: f64) -> String {
+    if words == "" { return String() }
+    var press = Press { out: String(), font: Font.Own }
+    press.out.push_str("\{\"text\":\"\",\"extra\":[")
+    press.leads(whole(aside) - FARTHEST, Ink {})
+    press.ends()
+    press.out.push_str(words)
+    press.out.push(',')
+    press.begun = false
+    press.at = 0
+    return finished(press, -FARTHEST - whole(aside))
+}
+
 // What a game before 1.19.4 draws of a name: the letters of each font with where they begin and their color, the boxes, the lines by their size and kind, and how wide it takes the name to be.
 struct Drawn {
     letters: List<(rune, String, i32, i32)> = []
@@ -520,6 +541,20 @@ fn drawn(component: String) -> Drawn {
     // `-width / 2` in whole numbers.
     out.from = -at / 2
     return out
+}
+
+@test
+fn words_nobody_can_measure_stay_in_the_middle_without_a_box() {
+    for aside in [-40.0f64, 0.0, 12.5] {
+        for words in ["|", "Apple", "An apple of gold"] {
+            let got = drawn(unmeasured("\{\"text\":\"{words}\"\}", aside))
+            // The letters begin half as far to the left as they are wide.
+            let wide = got.all + 2 * FARTHEST
+            assert(got.all < 0 and wide > 0, "{words}: {got.all}")
+            assert((2 * (got.from + got.letters[0].2) + wide - 2 * whole(aside)).abs() <= 1, "{words}, {aside}: {got.from} and {got.letters[0].2}")
+        }
+    }
+    assert(unmeasured("", 0.0) == "")
 }
 
 fn all_of(letters: List<(rune, Ink)>, how: Print, from: f64, box: (f64, f64)) -> String { return line(letters, (0usize, letters.len()), look_of(letters, (0usize, letters.len())), how, from, box) }

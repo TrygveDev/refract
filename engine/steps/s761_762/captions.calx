@@ -8,7 +8,7 @@
 ///
 /// A name is half a block above the top of who has it. That is a marker, which has no height, or a cloud. So the lines of a text ride on a pile of clouds, some by way of fangs, each where it is as near as can be to where 1.19.4 draws it.
 /// That is within a sixth of a block, and for the lowest places within three tenths. Without the fangs there is room for a line in every three eighths of a block, and not in every quarter, so that many lines are farther apart.
-/// Lines that would be more than a quarter of a block off, such as those beside somebody, and all of them on 1.8, are names of stands that ride nothing and go along with them (`mounts`).
+/// If one would be more than a tenth of a block off, or if they belong beside somebody, all are names of stands that ride nothing and go along with who carries them (`mounts`). So are all on 1.8.
 ///
 /// No game lets a cloud burn, and up to 1.14.4 the name of a stand is as bright as can be wherever it is. So a text that shines is on stands alone, and one that doesn't is on clouds alone there, unless it is lower than any.
 module steps.s761_762.captions
@@ -155,8 +155,8 @@ fn rungs(wanted: List<f64>, apart: f64, fangs: bool, names: Named) -> List<Rung>
     return out
 }
 
-/// How far beside who carries it a text may be, or how much lower than the lowest name on a pile, before its lines go along on stands of their own. Half of that is enough to stay so.
-const ASTRAY: f64 = 0.25
+/// How far off its place a line may be on a pile, before all of the text goes along on stands of its own. Half of that is enough to stay so.
+const ASTRAY: f64 = 0.1
 /// Two places nearer to each other than this, squared, are one.
 const SAME: f64 = 0.0000001
 
@@ -231,19 +231,24 @@ pub fn captions(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, words: List<
         wanted.push(its_at.1 - shown.at.1 + NAME_OVER + higher)
         spots.push(add(from, (its_at.0 - shown.at.0, its_at.1 - shown.at.1, its_at.2 - shown.at.2)))
     }
-    // The lowest name is half a block above the display's own stand.
-    let astray = if wanted.is_empty() { 0.0 } else { shown.aside().max(NAME_OVER - wanted[wanted.len() - 1usize]) }
-    shown.loose = over != none and not its.is_empty() and (not piles or astray > (if shown.loose { ASTRAY / 2.0 } else { ASTRAY }))
+    let most = if shown.loose { ASTRAY / 2.0 } else { ASTRAY }
+    var astray = shown.aside()
+    var where = List<Rung>()
+    if piles and (over == none or astray <= most) {
+        if shown.sought.0 != wanted or shown.sought.1 != shown.burns {
+            let lowest = if wanted.is_empty() { 0.0 } else { wanted[wanted.len() - 1usize] }
+            shown.sought = (wanted.copy(), shown.burns, rungs(wanted, shown.spacing() * APART, ctx.words.client >= FANGS, named(ctx.words.client, shown.burns, lowest)))
+        }
+        where = shown.sought.2.copy()
+        for (i, one) in where.enumerate() { astray = astray.max((up(one) - wanted[i]).abs()) }
+    }
+    shown.loose = over != none and not its.is_empty() and (not piles or astray > most)
     along(mut ctx, entity, mut shown)
     if shown.loose or not piles {
         try beside(mut ctx, mut shown, its, spots)
         return
     }
-    let had = shown.captions.map(|c| c.rung)
-    let same = shown.sought.0 == wanted and shown.sought.1 == shown.burns
-    let where = if same { had.copy() } else { rungs(wanted, shown.spacing() * APART, ctx.words.client >= FANGS, named(ctx.words.client, shown.burns, if wanted.is_empty() { 0.0 } else { wanted[wanted.len() - 1usize] })) }
-    if where == had {
-        shown.sought = (wanted, shown.burns)
+    if where == shown.captions.map(|c| c.rung) {
         for i in 0usize..its.len() {
             if shown.captions[i].words == its[i] { continue }
             line(mut ctx, shown.captions[i].id, its[i], false)
@@ -253,7 +258,7 @@ pub fn captions(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, words: List<
     }
     let gone = uncaptioned(mut shown)
     if not gone.is_empty() { destroy(mut ctx, gone) }
-    shown.sought = (wanted, shown.burns)
+    shown.sought = (wanted, shown.burns, where.copy())
     // The pile, and what is on each of its clouds. The first of these is what is on the display's own stand.
     var high = 0
     for one in where { high = high.max(one.clouds + (if one.on_a_cloud and one.fangs == 0 { 1 } else { 0 })) }
@@ -302,7 +307,7 @@ pub fn uncaptioned(shown: mut Shown) -> List<i32> {
     shown.pile = []
     shown.captions = []
     shown.perched = []
-    shown.sought = ([], false)
+    shown.sought = ([], false, [])
     shown.hat = none
     return gone
 }

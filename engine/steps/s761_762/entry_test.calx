@@ -491,6 +491,34 @@ fn a_text_display_is_an_invisible_stand_for_each_line() {
     assert(down(mut t, "rel_entity_move", String("0810000000000000")) == [cb("rel_entity_move", String("0810000000000000"))])
 }
 
+// A text of two lines comes and gets on entity 7: the kinds of packets that takes.
+fn gets_on(t: mut Translator) -> List<String> {
+    var all = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "64", 70.0))
+    all.extend(down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\\nOpen\""))))
+    all.extend(down(mut t, "set_passengers", String("070108")))
+    return all.map(|p| "{p[..p.find(":")!]}")
+}
+
+// The server shows a mob from farther off than a text. So the text on it goes away before it does and comes back while it is there, and the riders are the same as before.
+@test
+fn a_text_that_comes_back_to_its_mob_rides_it_again() {
+    var t = translator()
+    let first = gets_on(mut t)
+    _ = down(mut t, "entity_destroy", String("0108"))
+    let second = gets_on(mut t)
+    assert(first == second and second.contains(cb("set_passengers", "")[..cb("set_passengers", "").len() - 1usize]), "{first} and {second}")
+    // One of two on another display, which is told who rides it when it gets on something.
+    _ = down(mut t, "spawn_entity", spawned(20, "22".repeat(16usize), "08", 70.0))
+    for id in [21, 22] { _ = down(mut t, "spawn_entity", spawned(id, "33".repeat(16usize), "08", 70.0)) }
+    _ = down(mut t, "set_passengers", String("14021516"))
+    _ = down(mut t, "set_passengers", String("090114"))
+    _ = down(mut t, "entity_destroy", String("0115"))
+    let on = down(mut t, "set_passengers", String("0900"))
+    let anew = down(mut t, "set_passengers", String("090114"))
+    for p in on { assert(not p.starts_with(cb("set_passengers", String("14"))) or not p[cb("set_passengers", "").len()..].contains("15"), "{on}") }
+    for p in anew { assert(not p.starts_with(cb("set_passengers", String("14"))) or not p[cb("set_passengers", "").len()..].contains("15"), "{anew}") }
+}
+
 @test
 fn a_line_never_takes_the_place_of_what_a_plugin_shows() {
     // Calcite counts what only a plugin shows from the lowest number but one, here a hologram of three lines and one more.
@@ -570,16 +598,16 @@ fn a_block_display_is_a_block_on_the_head_of_an_invisible_stand() {
 @test
 fn stairs_and_chests_face_the_right_way_on_1_8() ! Error {
     // Oak stairs to the east and a chest to the south (states 2941 and 2957), as their models are drawn. The game turns a
-    // chest on a head by half, and stairs by a quarter from 1.9 on. The pose undoes that.
+    // chest on a head by half, and stairs by a quarter from 1.9 on. The pose undoes that. A chest to the north (2951) needs no more than the game's half.
     let (straight, quarter, half) = ("0000000000000000", "c3340000c2b40000", "c334000000000000")
-    for (state, client, pose) in [(2941, 47, straight), (2941, 107, quarter), (2957, 47, half), (2957, 107, half)] {
+    for (state, client, pose) in [(2941, 47, straight), (2941, 107, quarter), (2957, 47, half), (2957, 107, half), (2951, 47, half), (2951, 107, half)] {
         var atlas = Atlas.new(protocols(), packet_names, step_between)
         var t = try Translator.new(mut atlas, client, 762, Mode.Strict)
         t.set_state(State.Play)
         _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "08", 70.0))
         let shown = down(mut t, "entity_metadata", data_of(8, "160e{varint(state)}"))
         // The head's turn about x and y: entry 11, whose number and type 1.8 has in one byte.
-        assert(shown.any(|p| p.contains("{if client == 47 { "10eb" } else { "100b07" }}{pose}")), "{state} {client}: {shown}")
+        assert(shown.any(|p| p.contains("{if client == 47 { "10eb" } else { "100b07" }}{pose}")) == (state != 2951), "{state} {client}: {shown}")
     }
 }
 
