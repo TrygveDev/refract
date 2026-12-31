@@ -1056,6 +1056,7 @@ impl Handler<Store> for Told {
                 paused(mut ctx)
             }
             if ctx.store.coats.signs_left { try coats.lay(mut ctx) }
+            try coats.look_aside(mut ctx, false)
             // Step s773_774 has something due too, and takes it.
             if ctx.words.client < SPEARS_FROM { ctx.pass() }
         } else if channel == UNLIT {
