@@ -9,10 +9,17 @@ Check each claim against the release notes or [compatibility report](../COMPATIB
 Record later changes here when the pull request title alone would miss something important.
 Before the next release, move those details into its release files. Remove each line once you have covered it.
 
+- On 1.9 to 1.13.2 with the pack you can hold the button to blow a goat horn or empty a bundle. You can use a shield while the horn cools down.
+
+- On 1.9 to 1.12.2 with the pack you can see a vine that a plugin puts down without setting any sides. On 1.13 to 1.16.5 you can cut it.
+- On 1.9 to 1.13.2 with the pack you can see how worn your spear is while you charge, on foot and on a mount.
+- On 1.9 to 1.12.2 with the pack you can see how worn your trident is while you aim.
+- On 1.9 to 1.13.2 you can read and hit a wall hanging sign in the middle of its block, even from the side.
+
 - On 1.9 to 1.13.2 with the pack, a brush and a warped fungus on a stick show how many uses they have left to within one pixel on the bar.
 - On 1.17 to 1.21.8 with the pack, the middle of a tall icicle is as thick to aim at and bump into as it looks, and fewer clicks go past the thin piece next to its tip.
 - On 1.9 to 1.13.2 with the pack, the durability bar of copper and netherite armor is now within one pixel of the right length.
-- On 1.13 to 1.13.2 with the pack, you can now aim under the leaves of both kinds of azalea.
+- On 1.9 to 1.13.2 with the pack, you can now aim under the leaves of both kinds of azalea.
 - On 1.13 to 1.13.2 with the pack, you can aim at the ceiling of a vine on all four walls and reach under a straight chorus branch.
 - On 1.9 to 1.13.2 with the pack, you stand two pixels down in mud and can aim at its full height.
 - On 1.13 to 1.13.2 with the pack, you can see whether a lectern has a book on it.
@@ -42,6 +49,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.8 you can stay on top of a shulker.** After at most ten seconds you used to sink into it and be put back again and again, until it moved.
 - **On 1.14 to 1.21.4, some newer blocks no longer change when an arrow hits them, with the pack.** From 1.16 on planks and logs such as cherry and mangrove could turn into another kind, and up to 1.16.5 a copper grate could vanish, each until you came back to the place.
 - **On 1.14 to 1.21.3, kelp, twisting vines and weeping vines are themselves as soon as you place them, with the pack.** Kelp in particular looked like a dripleaf or another newer plant for a moment.
+- **On 1.13 to 1.19.3 with the pack, what you hold works again while you look at newer blocks.** You couldn't eat, draw a bow, throw a pearl, raise a shield, empty a bucket or place a torch from your other hand on many of them, such as cherry wood and, up to 1.16.5, deepslate. On 0.5.0 too.
 - **On 1.15 to 1.18.2, pale moss blocks take a moment to dig with the pack**, instead of breaking in one click.
 - **On 1.18 to 1.19.3, the outline of a decorated pot is the size of the pot, with the pack.** It used to be a whole block.
 - **In online mode, players on 1.19.2 and older can chat while everyone else still signs**, with `unsigned-chat-for-older-versions=true` in `calcite.properties`. Until now secure chat had to be off for everybody.

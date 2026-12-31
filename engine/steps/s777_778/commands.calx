@@ -54,6 +54,7 @@ module steps.s777_778.commands
 import nbt.tag.{Form, copy}
 import step.{Ctx, Handler}
 import steps.s777_778.store.{Store}
+import version.{TOLD_TAGS_FROM}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
 const MAX_NODES: usize = 1048576
@@ -383,12 +384,15 @@ fn argument(p: Parsers, suggests: bool, one: mut Node, r: mut Reader) ! Error {
     }
 }
 
-/// `declare_commands` in play.
+/// `declare_commands` in play. A game from before 1.13 never gets it, and with many plugins it is a long way down for nothing.
 pub struct Commands {}
 
 impl Handler<Store> for Commands {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try tree(Parsers.new(), mut ctx.r, mut ctx.w)
+        if ctx.words.client < TOLD_TAGS_FROM { return }
+        var out = Writer.new()
+        try tree(Parsers.new(), mut ctx.r, mut out)
+        ctx.to_client("declare_commands", out)
     }
 }
 
