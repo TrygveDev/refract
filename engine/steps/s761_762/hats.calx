@@ -11,7 +11,7 @@ import step.{Ctx}
 import steps.s761_762.captions.{CLOUD_LIFTS, CLOUD_TYPE, FANGS, FANGS_LIFT, FANGS_TYPE, MOST_CLOUDS, MOST_FANGS, comes, rise, uncaptioned, uuid}
 import steps.s761_762.display.{Form, Hat, Kind, NORTH, Rung, Shown, Stance}
 import steps.s761_762.outlines.{colored}
-import steps.s761_762.stands.{cloud, contents, destroy, line, posture, ride, shines, stand, turned, wear}
+import steps.s761_762.stands.{cloud, contents, destroy, line, poses, posture, ride, shines, stand, turned, wear}
 import steps.s761_762.store.{Store}
 import wire.{Uuid}
 
@@ -87,7 +87,7 @@ pub fn hat(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool) ! Error {
     if let had = shown.hat {
         // A stand becomes a small one where it is.
         if had.rung == rung and (had.form == form or (had.form.is_worn() and form.is_worn())) {
-            if had.stance.small != stance.small or had.stance.head != stance.head { posture(mut ctx, had.id, stance) }
+            poses(mut ctx, had.id, had.stance, stance)
             if had.stance.faces != stance.faces { turned(mut ctx, had.id, stance.faces) }
             let whose = above(shown)
             colored(mut ctx, mut shown, whose)

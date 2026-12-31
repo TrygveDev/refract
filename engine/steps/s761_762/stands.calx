@@ -2,9 +2,10 @@
 /// (`displays`, `areas`).
 module steps.s761_762.stands
 
+import alike.{NONE, any_stand, floats}
 import step.{Ctx}
 import steps.s761_762.display.{NORTH, Stance, pose}
-import steps.s761_762.slides.{Vec3}
+import steps.s761_762.slides.{Quat, Vec3}
 import steps.s761_762.store.{Store}
 import types.v120
 import wire.{MAX_STRING, Uuid, Writer}
@@ -31,6 +32,9 @@ const AIR: i32 = 0
 /// far as any name is.
 const SEEN: f32 = 0.625f32
 const HEAD_POSE: u8 = 16
+/// The first client whose heads are told to turn that way (1.9), and the number of that kind of packet (`Ctx.to_client_alike`).
+const PASSES: i32 = 107
+const NODS: i32 = 1
 pub const INVISIBLE: u8 = 0x20
 pub const GLOWING: u8 = 0x40
 const BURNS: u8 = 0x01
@@ -182,6 +186,27 @@ pub fn posture(ctx: mut Ctx<Store>, entity: i32, how: Stance) {
     w.f32(f32.nearest(z))
     w.u8(v120.END)
     ctx.to_client("entity_metadata", w)
+}
+
+/// Stand `entity` stood like `had` and stands like `how` from now on.
+pub fn poses(ctx: mut Ctx<Store>, entity: i32, had: Stance, how: Stance) {
+    if had.small != how.small { posture(mut ctx, entity, how) } else if had.head == how.head { return }
+    // One that was told before that and waits for its turn would come later than what is told at once.
+    nods(mut ctx, entity, how.head)
+}
+
+// The head of stand `entity` is turned to `head`, and nothing else of the stand is another way. There may be hundreds of these in a tick, so they go past the steps below. Those a stand gets go on in one queue, and the last of them is right.
+fn nods(ctx: mut Ctx<Store>, entity: i32, head: Quat) {
+    let (x, y, z) = pose(head)
+    var w = Writer.new()
+    w.varint(entity)
+    let at = w.len()
+    w.u8(HEAD_POSE)
+    w.varint(v120.S_ROTATIONS)
+    for angle in [x, y, z] { w.f32(f32.nearest(angle)) }
+    w.u8(v120.END)
+    // 1.8 has the data of a stand otherwise than that of others, and the steps don't know that this is one.
+    if ctx.words.client < PASSES { ctx.to_client("entity_metadata", w) } else { ctx.to_client_alike(NODS, "entity_metadata", w, [any_stand(0usize), floats(at + 2), NONE]) }
 }
 
 /// A potion cloud nobody sees. If there are `words` they are its name, which shows. It can't burn, so the name has the light of its place.
