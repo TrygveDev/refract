@@ -168,7 +168,7 @@ function evenLight (files, model) {
   const pictures = { particle: texture(textures, '#particle') }
   for (const [side, face] of Object.entries(elements[0].faces)) {
     pictures[side] = texture(textures, face.texture)
-    faces[side] = { texture: `#${side}`, cullface: side, ...face.rotation && { rotation: face.rotation } }
+    faces[side] = { ...face, texture: `#${side}` }
   }
   for (const name of Object.values(pictures)) files.texture(name)
   const path = `${bare(model)}_even`
