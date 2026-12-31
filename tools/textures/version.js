@@ -19,13 +19,15 @@ import { SHADERS } from './shaders.js'
 import { dressArmor } from './armor.js'
 import { HANGS, dressSigns, fewer, real, thinned, under } from './signs.js'
 import { partsOf } from './states.js'
+import { dressTexts } from './texts.js'
 import { SHOWS, beneath, emptied, lain, overSkulls, owners, undrawn, under as lying } from './under.js'
 
 // The first protocol (1.17) whose client learns from the server which tools dig a block.
 const TAGGED = 755
 // What has a look without a picture over it too, and lies over a block of its own form for who can reach it, on an armor stand. The first two are only where players put them. Of moss there can be a whole
-// floor, so only the nearest have one (`AT_HAND` in engine/steps/s777_778/laid.calx).
-const FEW = /^(golden_dandelion|heavy_core|(pale_)?moss_carpet)$/
+// floor, so only the nearest have one (`AT_HAND` in engine/steps/s777_778/laid.calx). Up to 1.16.5 a flower on a stand has three quarters of the light it has in the ground, and one would see it change 8 blocks
+// away, so there the dandelion keeps its look alone.
+const few = protocol => protocol < SHADERS ? /^(heavy_core|(pale_)?moss_carpet)$/ : /^(golden_dandelion|heavy_core|(pale_)?moss_carpet)$/
 
 /** The first protocol whose models can go by how worn an item is. */
 export const WORN = 107
@@ -160,7 +162,7 @@ export async function make (entry, world, minecraftData) {
   if (chosen && protocol >= FLAT) {
     const find = beneath({ newest, client, chosen, protocol, down: below(protocol) })
     // An armor stand costs a game more than a display. So there it is only for these.
-    const near = stands ? chosen.shown.filter(({ block }) => FEW.test(block.name)) : chosen.shown
+    const near = stands ? chosen.shown.filter(({ block }) => few(protocol).test(block.name)) : chosen.shown
     coats.push(...closeUp(newest, near, (block, look, coat, now) => stands ? alike(look, coat) || over(look, coat, find(block, look, coat, false, now)) : find(block, look, coat, false, now), stands ? along : undefined))
   }
   const empty = [...emptied(coats), ...putDown(chosen?.clicks ?? [], protocol)]
@@ -172,6 +174,7 @@ export async function make (entry, world, minecraftData) {
     chosen.pairs = [...chosen.pairs, ...hangs.pairs].sort((a, b) => a[0] - b[0])
     dressSigns(files)
   }
+  dressTexts(files)
   // What newer games have a display for, 1.8 has as pictures on the heads of armor stands, and only whole blocks.
   const plates = protocol < COATS && chosen ? dressPlates(files, chosen.left.filter(one => one.why !== 'same')) : null
   let laid = plates ?? (coats.length && !wearing ? dressCoats(files, coats) : null)

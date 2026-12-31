@@ -1924,7 +1924,7 @@ fn what_has_a_look_without_a_stand_gets_one_last_and_within_reach() {
     var tried = 0usize
     for client in [498, 578, 754, 756, 758, 761] {
         let looks = looks_for(client)
-        // A golden dandelion, over one of the game's own.
+        // A golden dandelion over one of the game's own, or a moss carpet.
         var flower = -1
         for (first, count) in looks.coats.runs() { for state in first..first + count { if flower == -1 and lies_last(looks.coats.under(state)) and looks.coats.count(state) == 1 { flower = state } } }
         if flower == -1 { continue }
