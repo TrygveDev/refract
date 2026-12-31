@@ -3,7 +3,7 @@
   "commands": [
     "gamerule spawn_mobs false",
     "gamerule advance_time false",
-    "time set noon",
+    "time set midnight",
     "gamemode survival {player}",
     "clear {player}"
   ],
@@ -20,7 +20,7 @@
     {"command": "execute in halls:level run tp {player} 8.5 101 8.5 0 40"},
     {"wait": 6000},
     {"shot": "a hall"},
-    {"expect": "entity @a[name={player},x=8,y=101,z=8,dx=1,dy=1,dz=1,nbt={Dimension:\"halls:level\"}]"},
+    {"expect": "entity {player} in halls:level if entity @a[name={player},x=8,y=101,z=8,dx=1,dy=1,dz=1]"},
     {"left": 1600},
     {"wait": 500},
     {"expect": "entity {player} in halls:level if block 8 100 10 minecraft:air"},
