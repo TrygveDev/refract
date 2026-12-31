@@ -111,10 +111,12 @@ export default {
         if (pos) {
           client.press(hand, pos, side)
           sent.push(`${name} on the block`)
+          const does = !doubts && name && (puts(name) || works(name, on, protocol))
+          // The game takes it from the hand right away, before the server says so.
+          if (does && puts(name)) client.takeOne(slot)
           if (parted && !hand) await standStill(client, PARTED_MS)
           if (doubts) break
-          if (name && (puts(name) || works(name, on, protocol))) {
-            if (puts(name)) client.takeOne(slot)
+          if (does) {
             // It moves the arm that did it, so with a torch in the other hand that one, also when the server uses the main one.
             if (protocol < SERVER_SWINGS) { swing(client, hand); own = Date.now() }
             break
