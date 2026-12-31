@@ -46,11 +46,14 @@ pub struct Listed {
     pub rarity: i32 = 0
 }
 
+const PETRIFIED_OAK_SLAB: i32 = 120
+
 // The stand-ins a step picks in its code, because `minecraft-data` doesn't tell the variants of a
 // numeric item apart: the newer protocol, the item, and what it is shown as. 1.8 has no dragon
-// head, and the one bed before 1.12 is red, which is 14 from there on.
+// head, and the one bed before 1.12 is red, which is 14 from there on. The petrified oak slab of 1.13 is
+// the wooden slab from before 1.3, which goes by that word.
 fn picked_by_hand() -> List<(i32, i32, i32)> {
-    var out: List<(i32, i32, i32)> = [(107, 397 * 16 + 5, 397 * 16 + 1)]
+    var out: List<(i32, i32, i32)> = [(107, 397 * 16 + 5, 397 * 16 + 1), (FLATTENING, PETRIFIED_OAK_SLAB, 44 * 16 + 2)]
     for color in 0..16 {
         if color != 14 {
             out.push((335, 355 * 16 + color, 355 * 16))
@@ -214,7 +217,7 @@ pub fn collect(steps: List<ItemStep>, newest: List<String>, uses: List<i32>, sta
             found.push(Listed { id: id, shown: shown, name: if same { String() } else { name }, wear: wear(uses, item, other), limit: if value_at(stacks, item) == value_at(stacks, other) { 0 } else { value_at(stacks, item) }, rarity: how_rare(rarities, item, other) })
         }
         for (hi, id, shown) in picked_by_hand() {
-            if hi == s.hi {
+            if hi == s.hi and usize.wrap(id) < s.down.len() {
                 let name = name_at(newest, climb(id, steps, at + 1usize))
                 if name.is_empty() {
                     fail "item {id} of protocol {hi} has no name in the newest version"
