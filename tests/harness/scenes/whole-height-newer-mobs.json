@@ -64,6 +64,7 @@
     { "command": "gamemode creative {player}" },
     { "command": "tp {player} 0.5 247 0.5 0 8" },
     { "wait": 3000 },
+    { "expect": "entity @a[name={player},x=-2,y=244,z=-2,dx=4,dy=4,dz=4,nbt={Health:20.0f}]" },
     { "shot": "after a teleport up" }
   ]
 }
