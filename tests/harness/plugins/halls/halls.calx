@@ -1,0 +1,62 @@
+/// Another plugin on the server, for the survival stage `plugin-worlds`: a kind of world and a biome of its own, which no data
+/// pack has, and `/halls`, which makes a world of that kind while people play. "Worlds of other plugins" in docs/dev/TESTING.md.
+import calcite.{AbiError, CALL_KIND_COMMAND, GlobalCtx, REGISTRY_BIOME, REGISTRY_DIMENSION_TYPE, STATUS_OK}
+import calcite.kit.{command_spec, to_bytes}
+import std.nbt.{Tag}
+
+fn map(fields: List<(str, Tag)>) -> Tag {
+    var m = LinkedMap<String, Tag>()
+    for (key, value) in fields { m.insert(String(key), value.copy()) }
+    return Tag.Compound(m)
+}
+
+fn text(s: str) -> Tag {
+    return Tag.String(String(s))
+}
+
+/// What Calcite's guide gives such a biome, and no more.
+fn maze() -> Tag {
+    return map([
+        ("temperature", Tag.Float(0.8)), ("downfall", Tag.Float(0.4)), ("has_precipitation", Tag.Byte(0)),
+        ("effects", map([("water_color", Tag.Int(4159204))])),
+        ("attributes", map([("minecraft:visual/fog_color", text("#c8b45a"))])),
+    ])
+}
+
+/// Lower than y 0 and 192 blocks high, as no world of the game is.
+fn level() -> Tag {
+    return map([
+        ("min_y", Tag.Int(-32)), ("height", Tag.Int(192)), ("logical_height", Tag.Int(192)),
+        ("has_skylight", Tag.Byte(1)), ("has_ceiling", Tag.Byte(0)), ("has_fixed_time", Tag.Byte(1)), ("has_ender_dragon_fight", Tag.Byte(0)),
+        ("ambient_light", Tag.Float(0.5)), ("coordinate_scale", Tag.Double(1.0)), ("infiniburn", text("#minecraft:infiniburn_overworld")),
+        ("monster_spawn_light_level", Tag.Int(0)), ("monster_spawn_block_light_limit", Tag.Int(0)), ("attributes", map([])),
+    ])
+}
+
+fn register(g: GlobalCtx) ! AbiError {
+    _ = try g.registry_register(REGISTRY_BIOME, "maze", to_bytes(maze()))
+    _ = try g.registry_register(REGISTRY_DIMENSION_TYPE, "level", to_bytes(level()))
+    _ = try g.command_register(command_spec([String("halls")], List<Tag>(), 0, String(), "global"))
+}
+
+fn make(g: GlobalCtx) ! AbiError {
+    let settings = map([("dimension_type", text("halls:level")), ("generator", text("minecraft:overworld")), ("seed", Tag.Long(7))])
+    _ = try g.world_create("halls:level", to_bytes(settings))
+}
+
+@export_c("calcite_v1_on_load")
+fn load(ctx: u64) -> i32 {
+    match register(GlobalCtx { token: ctx }) {
+        ok => return STATUS_OK,
+        err(e) => return e.code,
+    }
+}
+
+@export_c("calcite_v1_on_call")
+fn call(ctx: u64, kind: u32, _target: u64, _len: u32) -> i32 {
+    if kind != CALL_KIND_COMMAND { return STATUS_OK }
+    match make(GlobalCtx { token: ctx }) {
+        ok => return STATUS_OK,
+        err(e) => return e.code,
+    }
+}
