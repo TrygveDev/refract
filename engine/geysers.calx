@@ -20,7 +20,7 @@ import mappings.mobs.{NEWEST}
 import std.math.{PI, cos, sin}
 import types.lpvec
 import wire.{MAX_STRING, Position, Reader, Writer}
-import world_events.{Chance, cloud_body, place, sound_body}
+import world_events.{Chance, cloud_body, place, sound_body, sound_named}
 
 /// The last protocol (26.1) without geysers.
 pub const LAST_WITHOUT: i32 = 775
@@ -139,11 +139,7 @@ impl Spring {
                 out.push(("world_particles", cloud_body(kind(BUBBLES), true, at, (0.0, 0.0, 0.0), 0.0, 1)))
             }
             if chance.roll() < 0.1 {
-                var name = Writer.new()
-                name.varint(0)
-                name.string(String(GAS_HEARD), MAX_STRING)
-                name.bool(false)
-                out.push(("sound_effect", sound_body(name.into_bytes(), AMBIENT, (x, f64(self.at.y), z), 1.0, 1.0, chance.next())))
+                out.push(("sound_effect", sound_body(sound_named(GAS_HEARD), AMBIENT, (x, f64(self.at.y), z), 1.0, 1.0, chance.next())))
             }
         }
         if not erupts(state) {
