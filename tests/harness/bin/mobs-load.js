@@ -36,7 +36,7 @@ Players stand around a pen in which mobs walk about. Prints how long Refract wor
   --config <line>   one more line of this build's settings, such as "smooth_displays = 128"
   --seconds <n>     how long each is measured, default 30
   --perf <seconds>  then look with Linux's perf at what the server spends its time on. A folder for each version, beside the logs
-  --before <build>  play with that one too, in the order before, after, after, before, all with their looks. A refract.calcite, or the number of a run of real-client.yml
+  --before <build>  play with that one too, in the order before, after, after, before, all with their looks. A refract.calcite, a release such as v0.5.0, or the number of a run of real-client.yml
   --plugin <path>   default build/plugin/refract.calcite
   --calcite <exe>   default as in the survival suite
   --log-dir <dir>   the servers' logs

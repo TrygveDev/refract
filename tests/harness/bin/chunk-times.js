@@ -19,7 +19,7 @@ const mc = createRequire(import.meta.url)('minecraft-protocol')
 
 const USAGE = `usage: node bin/chunk-times.js --slot <n> --builds <a,b,..> [options]
 
-  A build is a refract.calcite, or the number of a run of real-client.yml, whose build is fetched with gh.
+  A build is a refract.calcite, a release such as v0.5.0, or the number of a run of real-client.yml. The last two are fetched with gh.
 
   --clients <a,b,..>  their versions, default 1.8.9,1.12.2,1.16.5,1.20.1
   --lines <a,b,..>    the lines they have, default 0,100/10: 100 ms late each way, and 10 Mbit/s to the game
