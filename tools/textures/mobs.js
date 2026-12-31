@@ -1018,9 +1018,9 @@ function hangOver (pack, entries, protocol) {
 export const TILTS = Array.from({ length: 19 }, (_, n) => n * 10 - 90)
 const NECK = 0.72575 * 16
 const FULL = 1 / ON_SMALL
-// The spit is seven cubes, each two sixteenths large and with these places in the model of 1.11 and newer (`LlamaSpitModel`, 26.4.1 jar).
+// The spit is seven cubes, each two sixteenths large and with these places in the model of 1.11 and newer (`LlamaSpitModel`, 26.4.1 jar). All of their picture has one colour, but its corner, which is clear.
 const SPAT = [[-4, 0, 0], [0, -4, 0], [0, 0, -4], [0, 0, 0], [2, 0, 0], [0, 2, 0], [0, 0, 2]]
-const spat = ([x, y, z]) => ({ from: [8 + z, 8 + y, 6 - x], to: [10 + z, 10 + y, 8 - x], faces: Object.fromEntries(['down', 'up', 'north', 'south', 'west', 'east'].map(side => [side, { uv: [0, 0, 2, 2], texture: '#0' }])) })
+const spat = ([x, y, z]) => ({ from: [8 + z, 8 + y, 6 - x], to: [10 + z, 10 + y, 8 - x], faces: Object.fromEntries(['down', 'up', 'north', 'south', 'west', 'east'].map(side => [side, { uv: [2, 2, 4, 4], texture: '#0' }])) })
 export const FLUNG = [
   // Its boxes are nine times as thick as they are (`TRIDENT` in shapes.js), with the place it is at in their row 20. The tips of a model that stands upright are up.
   { type: 'trident', until: 340, turn: up => [up - 90, -90, 0], scale: [FULL / 9, FULL, FULL / 9], from: up => [-12 * Math.sin(up), 12 * Math.cos(up)], model: () => ({ parent: 'refract:item/trident_held' }) },
