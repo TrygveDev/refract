@@ -652,8 +652,8 @@ fn a_stone_with_a_silverfish_takes_time_to_dig() ! Error {
             var p = try Player.join(client)
             try p.dig(0)
             try p.answer(state, "minecraft:iron_pickaxe")
-            // So do chains as the bars they are up to 1.15.2.
-            if state > 9912 {
+            // A standing sign takes as long as a hanging sign. So do chains as the bars they are up to 1.15.2.
+            if state < 9907 or state > 9912 {
                 assert(p.plain(), "{client} digs {state} at {p.pace()}")
                 continue
             }

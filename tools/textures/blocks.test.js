@@ -224,6 +224,22 @@ test('what juts out from a wall goes on an iron trapdoor that is open there, and
   assert.notEqual(on(match([lamp], spare, stand, 763)).shelf_mushroom, 'iron_trapdoor')
 })
 
+test('what takes a click goes on what takes one, from 1.19.4 on, and what takes none on what takes none', () => {
+  const does = { does: { useWithoutItem: 'its' } }
+  const { spare } = spareOf(game({ target: TARGET, note_block: { class: 'NoteBlock', states: { powered: ['true', 'false'] }, ...does } }))
+  const on = (name, own, protocol) => match([block(name, [look()], own)], spare, () => now, protocol).shown[0].looks[0].carrier.block
+  assert.deepEqual([762, 761].map(p => on('crafter', does, p)), ['note_block', 'target'])
+  assert.equal(on('chiseled_soulshale', {}, 762), 'target')
+  // One opens for operators in creative mode alone.
+  assert.equal(on('test_block', does, 762), 'target')
+  // A door goes on a door, but not on one of iron, which no hand opens.
+  const door = own => ({ class: 'DoorBlock', states: { open: ['true', 'false'], powered: ['true', 'false'] }, look: p => `${own}_${p.open}`, is: p => is({ open: p.open, solid: false }), ...does })
+  const doors = spareOf(game({ iron_door: { ...door('iron'), sound: 'copper' }, oak_door: { ...door('oak'), sound: 'wood' } })).spare
+  const newer = block('oxidized_copper_door', ['true', 'false'].map(open => ({ ...look({ is: is({ open, solid: false }), opaque: false }), drawn: `copper_${open}`, props: { open, powered: 'false' } })), { class: 'DoorBlock', sound: 'copper', ...does })
+  const goes = protocol => [...new Set(match([newer], doors, l => ({ ...now, is: l.is }), protocol).shown[0].looks.map(l => l.carrier.block))]
+  assert.deepEqual([goes(761), goes(762)], [['iron_door'], ['oak_door']])
+})
+
 test('what is as low and as wide as a bed goes on a daylight detector, and the pillow somebody sleeps on stays a bed', () => {
   const low = (high, more = {}) => is({ collision: [[0, 0, 0, 16, high, 16]], outline: [[0, 0, 0, 16, high, 16]], solid: false, hides: false, ...more })
   const straw = high => block('straw_bed', [look({ is: low(high), opaque: false, shape: { shape: 'model', veil: 0 } })], { class: 'StrawBedBlock' })
