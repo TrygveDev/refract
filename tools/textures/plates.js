@@ -173,7 +173,7 @@ export function upright (display) {
 // is the same for a wall, but not for a floor. So that it is seldom seen there, the front has the picture `COPIES` times more, each a little smaller than the one before, by so much of a sixteenth of a
 // block on each side in turn: one of so many is nearly always nearest. How often something else than the picture was seen, worked out for floors and walls 2 to 16 blocks away: 1 to 2 % of it with
 // the smaller ones alone, as it was in Mojang's 1.8.9 too, and hardly any like this, drawn by a graphics card the way 1.8 does (`THICK`, and docs/dev/LEGACY_TEXTURES.md).
-const COPIES = 16
+const COPIES = 8
 const LESS = 0.05
 const SHRINKS = [[1, 0.3, 0.6, 0.1], [0.1, 1, 0.3, 0.6], [0.6, 0.1, 1, 0.3], [0.3, 0.6, 0.1, 1]]
 // How far inside the item's own faces, in sixteenths of a block, so that they are what one sees of it in a hand, in a frame or on the ground, up to some twelve blocks away: that of the pictures with the
