@@ -22,6 +22,7 @@ node tools/blocks/breaks.mjs <folder>             # engine/gen/breaks.calx, or w
 node tools/blocks/shelved.mjs                     # engine/gen/shelved.calx, or with --check whether it is up to date
 node tools/blocks/met.mjs                         # met.json, how often players meet each block, or with --check whether it is up to date
 node tools/blocks/again.mjs                       # again.json, from the games of 1.14.4 to 1.21.11, or with --check whether it is up to date
+node tools/blocks/does.mjs                        # does.json, from the games of 1.14.4 and newer, or with --check whether it is up to date
 node tools/blocks/colors.mjs                      # how far the color of each stand-in is off, and which would be closer
 ```
 
@@ -73,6 +74,13 @@ itself, without the help.
 `again.mjs` asks the games themselves (`PlacedAgain.java`) which of their blocks take another of the same where they stand, as a candle or pink petals do, and which block each item puts down. Beside that `again.json` has how
 many states of each block a pack could draw something else on. `tests/harness/lib/item-acts.js` works out from it which newer items no older game can put down as they are, such as wildflowers, and those leave the count of
 [COMPATIBILITY](../../docs/COMPATIBILITY.md#what-isnt-counted). Run it again for a new version of the game and after a change of `tools/textures/carriers.js`. It takes about 20 seconds.
+
+## What a block does by itself
+
+`does.mjs` asks the games themselves (`Does.java`) which of their blocks do something by themselves, whatever the server says: to who touches one, steps on it or lands on it, at a click or a hit, when something is shot at it, as it breaks, or just while
+somebody is near. A newer block that goes as such a one does all of that too. `tests/harness/test/does.test.js` goes red when it is something the real block doesn't do and nobody has looked at. Then read in that game's jar what it is. If a player notices,
+keep that block from being lent (`strays` in `tools/textures/carriers.js`), or say in the test why it may stay. `does.json` knows only which class has a method of its own, so what a new version of the game does otherwise in the same method isn't found.
+1.8.9 to 1.13.2 aren't in it, as their jars have no names. Run it again for a new version of the game. It takes about 30 seconds.
 
 ## What a middle click gives
 

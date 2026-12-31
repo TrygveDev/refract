@@ -129,6 +129,13 @@ pub struct Rung {
     pub on_a_cloud: bool = false
 }
 
+/// Lines as the client has them, what each was written from (`printed.mark_of`) if they are in the pack's fonts, and in which size they are. A mark says that a line is still as it was, so it goes wherever its line goes.
+pub struct Said {
+    pub lines: List<String> = []
+    pub marks: List<u64> = []
+    pub size: i32 = USUAL
+}
+
 /// A line the client has there, and who has it for a name.
 pub struct Caption {
     pub id: i32
@@ -217,12 +224,11 @@ pub struct Shown {
     // What the client has: where the first stand is if it doesn't ride, the lines from the top as components in JSON (an empty one
     // isn't shown), the stands after the first, the dropped or thrown item, what the first wears with its stance, and whether they burn.
     pub stood: Vec3? = none
-    pub lines: List<String> = [String()]
+    pub lines: Said = Said { lines: [String()] }
     /// How those lines stand together and in which size they are, by `printed.USUAL`.
     pub laid: Layout = Layout {}
     pub printed: i32 = USUAL
-    /// What each of those lines or of the words below was written from (`printed.mark_of`), and whether the text has changed since.
-    pub marks: List<u64> = []
+    /// Whether the text has changed since those lines were written.
     pub behind: bool = false
     pub others: List<i32> = []
     pub dropped: i32? = none
@@ -236,7 +242,7 @@ pub struct Shown {
     pub carrier: i32? = none
     pub clouds: List<i32> = []
     /// Over who carries it: the lines there are, those the client has, all things they are made of, and which of these are on the display's own stand.
-    pub words: List<String> = []
+    pub words: Said = Said {}
     pub captions: List<Caption> = []
     /// How high they were to be when their places were sought, and whether they burned.
     pub sought: (List<f64>, bool) = ([], false)

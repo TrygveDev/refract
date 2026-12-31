@@ -1075,6 +1075,49 @@ fn a_text_from_before_a_late_pack_gets_its_size_once_the_player_moves() {
     }
 }
 
+// What the text looks like from now on, as entries of its data in 26.4.1.
+fn text_data(rig: mut Rig, entries: List<u8>) -> List<String> {
+    var w = Writer.new()
+    w.varint(6)
+    w.raw(entries)
+    w.u8(0xFF)
+    return rig.server("entity_metadata", w)
+}
+
+// The text is told to say `words`.
+fn text_says(rig: mut Rig, words: str) -> List<String> {
+    var entry: List<u8> = [23, 5, 8, 0, u8.wrap(words.len())]
+    entry.extend(words.to_bytes())
+    return text_data(mut rig, entry)
+}
+
+// It fades on its own stands, and what rides doesn't fade, so it is gone at once on the mob. What it says there is forgotten when it changes unseen, with all that is known of it.
+@test
+fn a_text_that_fades_comes_off_a_mob_with_all_its_lines() {
+    for client in [735, 754, 758, 761] {
+        for words in ["One\nTwo", "One\nTwo\nThree", "One"] {
+            for now in ["Six\nTwo", "Six\nTwo\nThree", "One", ""] {
+                for leaves in [false, true] {
+                    var rig = rig_beside_a_golem(client)
+                    text_comes(mut rig, words)
+                    _ = text_data(mut rig, [26, 0, 100])
+                    rig.t.clock(500)
+                    // Two seconds from here to where nothing of it is drawn.
+                    _ = text_data(mut rig, [8, 1, 0, 9, 1, 40, 26, 0, 5])
+                    rig.t.clock(503)
+                    _ = rig.server("set_passengers", Writer.on([5, 1, 6]))
+                    _ = text_says(mut rig, now)
+                    rig.t.clock(506)
+                    _ = if leaves { rig.server("entity_destroy", Writer.on([1, 5])) } else { rig.server("set_passengers", Writer.on([5, 0])) }
+                    // Every line of it is written once more, as its stands have said nothing of it since.
+                    let lines = if now == "" { 0usize } else { now.split("\n").len() }
+                    assert(fonts_told(rig).len() >= lines, "{client}, {words}, {now}, {leaves}: {fonts_told(rig).len()}")
+                }
+            }
+        }
+    }
+}
+
 // It is written anew where it stands then, as none of its lines there is one it had on the mob.
 @test
 fn a_text_stays_whole_when_the_mob_it_is_on_goes_away() {
@@ -1089,6 +1132,174 @@ fn a_text_stays_whole_when_the_mob_it_is_on_goes_away() {
                 let off = fonts_told(rig).len()
                 assert(on > 0usize and off == on, "{client}, {words}, {leaves}: {on} and {off}")
             }
+        }
+    }
+}
+
+// Numbers that look like any, the same ones each time (xorshift).
+struct Dice {
+    now: u64
+}
+
+impl Dice {
+    // One from 0 to `n` - 1.
+    fn below(mut self, n: i32) -> i32 {
+        self.now = self.now ^ (self.now << 13)
+        self.now = self.now ^ (self.now >> 7)
+        self.now = self.now ^ (self.now << 17)
+        return i32.wrap(self.now % u64(u32.wrap(n)))
+    }
+
+    fn part(mut self) -> f32 { return f32.nearest(self.below(9) - 4) / 2.0 }
+}
+
+// Something else about display `id`, which is a text, a block, an item or a click area by `kind`, as a plugin or a command says it.
+fn told_another(dice: mut Dice, id: i32, kind: i32) -> Writer {
+    var w = Writer.new()
+    w.varint(id)
+    if kind == 3 {
+        for i in [8u8, 9u8] {
+            w.raw([i, 3])
+            w.f32(f32.nearest(dice.below(5)))
+        }
+        w.u8(0xFF)
+        return w
+    }
+    if dice.below(3) != 0 {
+        // It goes there over some ticks.
+        w.raw([8, 1])
+        w.varint(dice.below(3))
+        w.raw([9, 1, u8.wrap(dice.below(4) * 13), 10, 1, u8.wrap(dice.below(3) * 6)])
+    }
+    for (index, sort, n) in [(11u8, 39u8, 3), (12u8, 39u8, 3), (13u8, 40u8, 4)] {
+        if dice.below(4) != 0 { continue }
+        w.raw([index, sort])
+        for _ in 0..n { w.f32(dice.part()) }
+    }
+    if dice.below(6) == 0 { w.raw([0, 0, u8.wrap(dice.below(2) * 0x40)]) }
+    if dice.below(5) == 0 { w.raw([15, 0, u8.wrap(dice.below(4))]) }
+    if dice.below(6) == 0 {
+        w.raw([16, 1])
+        w.varint(if dice.below(2) == 0 { -1 } else { 0xF000F0 })
+    }
+    if dice.below(6) == 0 {
+        w.raw([17, 3])
+        w.f32(f32.nearest(dice.below(3)))
+    }
+    if kind == 0 {
+        if dice.below(2) == 0 {
+            let all = ["", "One", "One\nTwo", "Six\nTwo", "One\nTwo", "Six\nTwo\nThree", "One\nTwo\nThree", "\n\nTwo", "a line that is so long that it takes more than one line of a text", "商店\nTwo"]
+            let words = all[usize.wrap(dice.below(i32.wrap(all.len())))].to_bytes().copy()
+            w.raw([23, 5, 8, 0, u8.wrap(words.len())])
+            w.raw(words)
+        }
+        if dice.below(6) == 0 { w.raw([24, 1, u8.wrap(dice.below(4) * 40)]) }
+        if dice.below(5) == 0 { w.raw([25, 1, u8.wrap(dice.below(2))]) }
+        if dice.below(2) == 0 { w.raw([26, 0, [5u8, 5, 26, 100, 255][usize.wrap(dice.below(5))]]) }
+        if dice.below(5) == 0 { w.raw([27, 0, u8.wrap(dice.below(32))]) }
+    } else if kind == 1 {
+        if dice.below(3) == 0 {
+            w.raw([23, 14])
+            w.varint(dice.below(2) * LITTER + dice.below(9))
+        }
+    } else {
+        if dice.below(3) == 0 { if dice.below(4) == 0 { w.raw([23, 7, 0]) } else { w.raw([23, 7, 1, u8.wrap(1 + dice.below(100)), 0, 0]) } }
+        if dice.below(5) == 0 { w.raw([24, 0, u8.wrap(dice.below(9))]) }
+    }
+    w.u8(0xFF)
+    return w
+}
+
+// Which kind the display of number `i` is. Half of them are texts, which have the most to remember.
+fn sort_of(i: i32) -> i32 { return if i < 6 { 0 } else { i % 4 } }
+
+// What plugins do with displays, in any order: they come, change, slide, get on a mob and on each other, get off and go away, while the player walks. A list that is shorter than something remembers would throw the player out.
+@test
+fn nothing_that_displays_do_in_any_order_throws_a_player_out() {
+    let kinds = ["text_display", "block_display", "item_display", "interaction"].map(|name| i32.wrap(MOBS[..].position(|mob| mob.0 == name)!)).to_list()
+    for (n, client) in [47, 107, 340, 477, 735, 754, 758, 761].enumerate() {
+        var rig = if client < 340 { Rig.new(client, "") } else { rig_beside_a_golem(client) }
+        if client < 340 {
+            rig.login()
+            _ = golem_comes(mut rig)
+        }
+        var dice = Dice { now: 0x9E3779B97F4A7C15 + u64(n) }
+        var there: [bool; 12] = [false; 12]
+        var now = 500i64
+        var golem = true
+        for _ in 0..6000 {
+            let i = dice.below(12)
+            let id = 20 + i
+            let at = usize.wrap(i)
+            var w = Writer.new()
+            let what = dice.below(12)
+            match what {
+                0 | 1 => {
+                    if there[at] { continue }
+                    there[at] = true
+                    w.varint(id)
+                    w.raw([u8.wrap(id); 16])
+                    w.varint(kinds[usize.wrap(sort_of(i))])
+                    for v in [8.5, 64.0 + f64(i), 8.5] { w.f64(v) }
+                    w.raw([0; 5])
+                    _ = rig.server("spawn_entity", w)
+                },
+                2 | 3 | 4 | 5 => {
+                    if not there[at] { continue }
+                    _ = rig.server("entity_metadata", told_another(mut dice, id, sort_of(i)))
+                },
+                6 | 7 => {
+                    // On the golem or on another display, or off it.
+                    let mount = if dice.below(4) == 0 { id } else { 5 }
+                    if (mount == id and not there[at]) or (mount == 5 and not golem) { continue }
+                    var riders = List<i32>()
+                    // Never in a circle, which no server has.
+                    for j in 0..12 { if there[usize.wrap(j)] and 20 + j > mount and dice.below(3) == 0 { riders.push(20 + j) } }
+                    w.varint(mount)
+                    w.varint(i32.wrap(riders.len()))
+                    for one in riders { w.varint(one) }
+                    _ = rig.server("set_passengers", w)
+                },
+                8 => {
+                    if dice.below(3) == 0 {
+                        // All of them at once, and sometimes the golem.
+                        var gone = List<i32>()
+                        for j in 0..12 {
+                            if there[usize.wrap(j)] { gone.push(20 + j) }
+                            there[usize.wrap(j)] = false
+                        }
+                        if golem and dice.below(2) == 0 {
+                            golem = false
+                            gone.push(5)
+                        }
+                        w.varint(i32.wrap(gone.len()))
+                        for one in gone { w.varint(one) }
+                        _ = rig.server("entity_destroy", w)
+                    } else if not golem {
+                        golem = true
+                        _ = golem_comes(mut rig)
+                    } else if there[at] {
+                        there[at] = false
+                        _ = rig.server("entity_destroy", Writer.on([1, u8.wrap(id)]))
+                    }
+                },
+                9 => {
+                    if not there[at] { continue }
+                    w.varint(id)
+                    w.varint(0)
+                    for v in [8.5 + f64(dice.part()), 64.0, 8.5] { w.f64(v) }
+                    for _ in 0..3 { w.f32(dice.part() * 40.0) }
+                    w.bool(false)
+                    _ = rig.server("sync_entity_position", w)
+                },
+                10 => rig.moves("position", 0.0f32, 0.0f32),
+                _ => {
+                    now += i64(1 + dice.below(4))
+                    rig.t.clock(now)
+                    _ = rig.wake(dice.below(2) == 0)
+                },
+            }
+            for one in rig.out.problems { panic("{client}, {one.name}: {one.message}") }
         }
     }
 }

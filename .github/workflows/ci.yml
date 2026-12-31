@@ -7,7 +7,6 @@
 #   sweeps and items: every packet and every item on every version
 #   harness the Node harness's unit tests (not `npm run selftest`, which starts Calcite)
 #   packs   every resource pack made from nothing, and compared with what the engine has of them
-#   calcite and tidy, on main only: the caches every other run reads (docs/dev/CI.md)
 #
 # Nothing here uses a secret or deploys anything.
 name: ci
@@ -15,7 +14,9 @@ name: ci
 on:
   push:
     branches: [main]
+  # Also when a draft is marked as ready, as it leaves Windows and the packs to then (docs/dev/CI.md, "While it is a draft").
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   # Everything, whatever has changed: the nightly, and the round before a release.
   workflow_call:
   workflow_dispatch:
@@ -44,7 +45,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      # To find the last commit of main where all was green.
+      # To find the last commit of main where all was green, and whether a draft was.
       actions: read
     outputs:
       check: ${{ steps.plan.outputs.check }}
@@ -68,18 +69,25 @@ jobs:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          ACTION: ${{ github.event.action }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
         run: |
-          base="" since=()
+          base="" part=()
           case "$GITHUB_EVENT_NAME" in
-            pull_request) base="HEAD^1" ;;
+            pull_request)
+              base="HEAD^1"
+              if [ "$DRAFT" = true ]; then part=(--draft)
+              # What was green on this very commit while it was a draft isn't run again. No answer, and everything is.
+              elif [ "$ACTION" = ready_for_review ] && [[ "$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$COMMIT&event=pull_request&status=success&per_page=1" -q .total_count)" =~ ^[1-9] ]]; then part=(--rest); fi ;;
             push)
               # Whoever is green there has seen everything, itself or by the green commit before it. No answer, and everything runs.
               green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" -q '.workflow_runs[0].head_sha')" || green=""
-              if [[ "$green" =~ ^[0-9a-f]{40}$ ]] && git fetch -q --depth=1 origin "$green"; then base="$green" since=(--since "$green"); fi ;;
+              if [[ "$green" =~ ^[0-9a-f]{40}$ ]] && git fetch -q --depth=1 origin "$green"; then base="$green" part=(--since "$green"); fi ;;
           esac
           reached=()
           if [ -n "$base" ]; then
-            reached=("$RUNNER_TEMP/reach.json" "${since[@]}")
+            reached=("$RUNNER_TEMP/reach.json" "${part[@]}")
             node tests/harness/bin/reach.js --base "$base" --head HEAD > "${reached[0]}" || echo "reach.js failed" > "${reached[0]}"
           fi
           node .github/scripts/ci-plan.mjs "${reached[@]}" >> "$GITHUB_OUTPUT"
@@ -347,9 +355,9 @@ jobs:
     uses: ./.github/workflows/packs.yml
 
   # One answer for all of it, as the jobs above have other names from one change to the next: red when one of them is red or was
-  # stopped, green when each passed or wasn't reached.
+  # stopped, green when each passed or wasn't reached. `main` takes nothing without a green `ci`, so a draft's has another name.
   answer:
-    name: ci
+    name: ${{ github.event.pull_request.draft && 'ci for a draft' || 'ci' }}
     needs: [reach, check, test, plugin, sweeps, items, harness, packs]
     if: always()
     runs-on: ubuntu-latest
@@ -360,58 +368,3 @@ jobs:
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
           jq -e '.reach.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<< "$RESULTS" > /dev/null
-
-  # A branch can read what main has in the cache and nothing of another branch's. So the server at the commit
-  # plugin/get-sdk.sh pins is built here, once for each new commit, and every run of real-client.yml finds it. So is
-  # refract.calcite itself, for the branches that change nothing in it.
-  calcite:
-    name: Calcite, Refract and a display for the other workflows
-    if: github.event_name == 'push'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Read the Calcite commit
-        run: echo "COMMIT=$(sed -n 's/^COMMIT=//p' plugin/get-sdk.sh)" >> "$GITHUB_ENV"
-      - uses: ./.github/actions/calcite
-        id: calcite
-        with:
-          commit: ${{ env.COMMIT }}
-      - uses: ./.github/actions/display
-        with:
-          store: true
-      - id: built
-        run: echo "key=$(bash .github/scripts/built-key.sh plugin "${{ steps.calcite.outputs.key }}")" >> "$GITHUB_OUTPUT"
-      - id: file
-        uses: actions/cache/restore@v4
-        with:
-          path: bundle/refract.calcite
-          key: ${{ steps.built.outputs.key }}
-          lookup-only: true
-      - if: steps.file.outputs.cache-hit != 'true'
-        uses: ./.github/actions/calx
-        with:
-          builds: plugin
-      - if: steps.file.outputs.cache-hit != 'true'
-        run: CALCITE="$GITHUB_WORKSPACE/calcite-bin/calcite" REFRACT_OUT="$GITHUB_WORKSPACE/bundle" bash plugin/build.sh
-      - if: steps.file.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: bundle/refract.calcite
-          key: ${{ steps.built.outputs.key }}
-
-  tidy:
-    name: Throw away old caches
-    needs: [test, plugin, sweeps, calcite]
-    # Also after a red run: what it left behind takes the same room.
-    if: github.event_name == 'push' && !cancelled()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: write
-    steps:
-      - uses: actions/checkout@v4
-      - run: node .github/scripts/tidy-caches.mjs
-        env:
-          GH_TOKEN: ${{ github.token }}

@@ -4,11 +4,11 @@ import { CLIENTS, joined, servers } from './survival/parts.js'
 import { overview } from './survival/overview.js'
 
 /**
- * Servers on one of GitHub's machines at the same time. It has four processors, and a bot in survival mostly waits: eight play
- * every stage as fast as four do. With twelve or sixteen the first stage gets slow answers while all of them start.
+ * Servers on one of GitHub's machines at the same time. It has four processors, and a bot in survival mostly waits: sixteen play
+ * every stage as fast as four do, as long as they don't all start at once (`--starting` of survival.js).
  * docs/dev/TESTING.md, "A round of bots".
  */
-const atOnce = (program) => program === 'survival.js' ? 8 : 4
+const atOnce = (program) => program === 'survival.js' ? 16 : 4
 /** What a machine is given to do, in seconds of all its servers together. Survival's servers take two minutes each, and two go one after the other. */
 const share = (program) => atOnce(program) * (program === 'survival.js' ? 240 : 180)
 /** Played here when it takes no longer than this, all servers together. GitHub needs a minute and a half before it plays. */

@@ -23,6 +23,7 @@ import dig, { digList } from '../lib/survival/stages/dig.js'
 import { hitsFire } from '../lib/survival/stages/fire.js'
 import { hit, listen } from '../lib/survival/entities.js'
 import { StageContext } from '../lib/survival/context.js'
+import { hurried, packsMade } from '../lib/survival/packs.js'
 import { isSwing, moves } from '../lib/survival/stages/swing.js'
 import { nameOf, says } from '../lib/survival/stages/mob-names.js'
 import { bow, woodOf, woods } from '../lib/survival/stages/mob-looks.js'
@@ -738,10 +739,12 @@ test('a click that goes on leaves in one go without a swing, also when the bot s
     while (got.join('') !== text.join('')) await new Promise(resolve => setTimeout(resolve, 5))
     assert.deepEqual(got.splice(0), text)
   }
-  const client = { client: { socket }, wave: () => socket.write('swing ') }
   // The library's packets go through a pipe, which takes them a moment later.
-  const says = text => process.nextTick(() => socket.write(text))
-  const use = async () => { says('click '); client.wave(); await new Promise(resolve => setTimeout(resolve, 60)) }
+  const wire = { socket, write: text => process.nextTick(() => socket.write(text)) }
+  const says = text => wire.write(text)
+  const client = { client: wire, wave: () => socket.write('swing ') }
+  // Its clock goes on meanwhile.
+  const use = async () => { says('click '); client.wave(); await new Promise(resolve => setTimeout(resolve, 60)); says('flying'); says('position') }
   await goesOn(client, use, () => says('use'))
   await arrived('click use')
   // The line has lost the second half.
@@ -752,4 +755,19 @@ test('a click that goes on leaves in one go without a swing, also when the bot s
   await arrived('click ')
   client.wave()
   await arrived('swing ')
+  says('flying')
+  await arrived('flying')
+})
+
+test('a server hurries only until its packs are made, also when they never are', async () => {
+  const said = []
+  const lines = []
+  const end = Date.now() + 5000
+  const backend = { command: line => { said.push(line); if (line === 'tick rate 100') setTimeout(() => lines.push('[refract] Newer textures are ready for players on older versions'), 20) }, proc: { lines, alive: () => Date.now() < end } }
+  await packsMade(backend)
+  assert.equal(lines.length, 1)
+  assert.deepEqual(said.splice(0), ['tick rate 100', 'tick rate 20'])
+  await assert.rejects(packsMade({ ...backend, command: line => said.push(line), proc: { lines: [], alive: () => false } }), /made no packs/)
+  assert.deepEqual(said.splice(0), ['tick rate 100', 'tick rate 20'])
+  assert.equal(await hurried(line => said.push(line), async () => said.length), 1)
 })

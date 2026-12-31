@@ -154,9 +154,10 @@ node tests/harness/bin/bots.js --run 51184347770                          # what
 plays a round, [survival](#survival-gameplay) unless you name another program, and says in a few lines what came of it: each fault once, with the versions that have it, and one line in the end. Options it doesn't know are the program's.
 
 - **Several servers at a time.** Every stage starts clean, so the stages of a version are shared out over servers of about two minutes each (`lib/survival/parts.js`), and a round takes as long as its machines need, not as long as its stages do one after another.
-- **Eight servers on a machine** of GitHub's. A bot mostly waits, so four of them left it nine tenths idle. *Measured* on 28 December 2026, each stage against the same one in ordinary rounds of four: with eight servers half of the stages take no longer
-  and nine of ten at most 1 % longer, or 6 % with the pack, where two rounds of four differ by 2 % (runs 52267720881 and 52274425534, 13 and 16 % busy). With twelve and sixteen the stages are as quick, but a server took over half a second to answer in up to 10 of 206 stages, nearly always
-  the first one, while all of them started (runs 52271265798, 52274425534 and 52274768394). With four that is one in 700, and with eight it was one in 387. So five versions with all stages are 7 machines and not 12, and all 32 take half the time. `refract-e2e.js` stays at four. What measures time, such as `evening.js` and
+- **Sixteen servers on a machine** of GitHub's. A bot mostly waits, so four of them left it nine tenths idle. *Measured* on 31 December 2026, 308 stages with `whole_height = true` and 72 with the pack, against the same ones with eight servers the same afternoon: half of them take no longer,
+  and nine of ten at most 1.1 % longer, or 1.6 % with the pack (runs 52979016294 and 52974222364). All stages of three versions took one machine 409 s, where two machines took 422 and 408 s. The round with the pack took 166 s and not 258 (run 52980924133), as its servers also have their packs sooner now. What fills a machine is a server that starts, so two start at a time and the others wait for them (`--starting`).
+  When all of them started at once, a server took over half a second to answer in up to 10 of 206 stages, nearly always the first one (runs 52271265798, 52274425534 and 52274768394). Now that is 2 of 654, just as with one start at a time (runs 52973208780 and 52977299825), and with eight servers it was 1 in 387.
+  So five versions with all stages are 4 machines, where they were 12 with four servers each. `refract-e2e.js` stays at four. What measures time, such as `evening.js` and
   `slowest.js --ms`, has a machine to itself, and a time that a stage of survival tells, such as the longest call of `hoard`, is from a machine that others use too.
 - **Here** a round is played when all servers together need twenty minutes at most, which is four or five in all. It builds the plugin from the worktree, once for the same sources, on the Calcite `plugin/get-sdk.sh` names, which it builds once as well, or on
   `REFRACT_CALCITE`. Where the machine has a queue, each server takes its own turn. `--here` plays any round here.
@@ -181,6 +182,8 @@ Run `wait.js` in the background. Give it several pull requests or runs at once t
 Checking for an unchanged result does not count against that quota. Do not write a polling loop.
 
 - By default, it stops at the first failed job for each request or run and prints the end of the failed step. Use `--all` to wait for every job.
+- When you mark a draft as ready, GitHub starts a new run on the same commit and cancels the one that is still going. The command follows the new one.
+- For a run of `real-client.yml` it does not wait for the last job, `Table`. That one gets a machine after everybody else in line, and what each version has to show is stored before it. The sheets of pictures come with `Table`, so use `--all` for those.
 - On success, it prints one line and exits with status 0. On failure, it exits with status 1.
 - If you have not pushed the branch or it conflicts with `main`, GitHub runs no checks. The command tells you immediately.
 - Just after a push, GitHub can still show passing checks from the previous commit. The command reads the branch's current commit directly.
@@ -960,7 +963,7 @@ npm run survival -- --task <name> --jobs 4 --out survival.json  # every client t
 [`bots.js`](#a-round-of-bots) builds the plugin, plays a round of it here or on GitHub, and sums it up. Use that unless you want the program itself.
 
 Each client gets its own server with the plugin installed as in "Direct plugin sessions".
-`--jobs` runs several servers at once on neighbouring port slots, each with a process of its own, and shares the stages of a version out over them. `--part 2/6` plays one of six machines' share. Mineflayer plays 47 to 775, and the scripted
+`--jobs` runs several servers at once on neighbouring port slots, each with a process of its own, and shares the stages of a version out over them. `--starting` says how many of them start at the same time, two unless told. `--part 2/6` plays one of six machines' share. Mineflayer plays 47 to 775, and the scripted
 client of [modern-gameplay.md](../../tests/harness/modern-gameplay.md) plays 776 to 779. This suite is not
 part of CI: it needs a Calcite executable and takes about two minutes per client, and six
 with the thirteen stages from `storage` on.
@@ -1126,6 +1129,10 @@ printed as `STALE`, also when the stage still fails for another reason. Never wi
 `--packs` turns Refract's resource packs on for every version that has one. The player says yes, and
 the stages start once the pack is loaded: the blocks and items with a look of their own are then
 other ones to the game, so digging, placing and moving them is worth a second run. `block-looks` goes through the blocks.
+
+**The packs are there after 6 seconds and not 30** for bots, `mobs-beside.js`, `mobs-load.js`, `evening.js` and the visits of Mojang's game. The plugin makes them in some 600 small steps, one a tick, which takes 30 seconds on every machine. So these
+have the server tick five times as fast until the packs are made, and at its own pace before anybody joins (`hurried` in `lib/survival/packs.js`). What makes the packs, starts in the middle of that or looks at what goes wrong meanwhile does no such thing: `textures.js`,
+`pack-loads.js`, `restart.js`, and a visit in which the player comes early or late, or to a server nobody has set up.
 
 The nightly plays the eleven stages that go another way with the packs, on nine versions from 1.8.9 to 26.2. That is one machine for
 six and a half minutes with seven of them (run 52200525765). No other round does it by itself, so `block-displays` was red on `main` from 24 to 28 December 2026
@@ -1766,7 +1773,7 @@ On some versions it also watches the memory. A player's heap gives nothing back 
 bit leaves holes behind that nothing else fits in. The player gets 160 new chunks and a cow with each, and loses what lies 40 chunks behind, inside a heap like the one Calcite gives
 (`xlate --memory`), and the heap may not take more than 1 MiB from the 40th chunk to the 160th. `KEEPS GROWING` means that something large is
 made without the room it needs: use `Writer.room` for it.
-The same walk says what a chunk takes: at most 234,000 turns up to 1.15.2 and 49,000 from 1.16 on, with a limit a little above. With many
+The same walk says what a chunk takes: at most 127,000 turns up to 1.15.2 and 37,000 from 1.16 on, with a limit a little above. With many
 players on a server most of the time goes there ([how to write such a loop](STEPS.md#what-comes-many-times)).
 
 ## What a small packet costs
