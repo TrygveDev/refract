@@ -9,6 +9,7 @@ import { runFetching } from '../lib/texture-fetch.js'
 import { runAsked } from '../lib/textures-asked.js'
 import { runDiscs } from '../lib/textures-discs.js'
 import { runEnded } from '../lib/textures-ended.js'
+import { runLarger } from '../lib/textures-larger.js'
 import { runSounds, runSoundsWithOwn } from '../lib/textures-sounds.js'
 import { runEarly, runFirstStart, runFresh, runRestarts, runSlowAnswer, runStandstill, runTextures, runUpdate } from '../lib/textures.js'
 import { SEVERAL_PACKS } from '../lib/real-client/packs.js'
@@ -48,6 +49,8 @@ keeps, and with 1.8 bots that are asked in the chat. One server runs at a time.
                      each version and server (default "none")
   --discs <a,b>      also join one with games that fetch the largest music discs while their players go on, from 1.20.3 to 1.21.5,
                      and come back with them (default "none")
+  --larger <a,b>     also join one with games that hold one pack, up to 1.20.2, whose players meet one of the largest music discs and get
+                     a larger pack from the next visit on, on a server without a resource pack of its own and on one with it (default "none")
   --offline          with --discs, the server has no network when it is first started. On Linux, for a user who may use sudo
   --fetch <a,b>      only these fetches, or "none" (default all)
   --no-asked         leave out the message on 1.8
@@ -76,6 +79,7 @@ run(async () => {
     early: { type: 'string', default: 'none' },
     sounds: { type: 'string', default: 'none' },
     discs: { type: 'string', default: 'none' },
+    larger: { type: 'string', default: 'none' },
     offline: { type: 'boolean', default: false },
     fetch: { type: 'string' },
     'no-asked': { type: 'boolean' },
@@ -162,6 +166,12 @@ run(async () => {
     discs = await runDiscs({ protocols: values.discs.split(',').map(v => toProtocol(v.trim())), task: slot, plugin, calcite: values.calcite, offline: values.offline, velocity: values.velocity, logDir: path.join(logDir, 'discs'), log })
     log(`the largest discs: ${discs.ok ? 'PASS' : 'FAIL'} ${discs.problems.join(' | ')}`)
   }
+  const larger = []
+  for (const own of values.larger === 'none' ? [] : [false, true]) {
+    const one = await runLarger({ protocols: values.larger.split(',').map(v => toProtocol(v.trim())), own, task: slot, plugin, calcite: values.calcite, logDir: path.join(logDir, own ? 'larger-own' : 'larger'), log })
+    larger.push(one)
+    log(`a larger pack for who has met a disc${own ? ", beside a pack of the server's own" : ''}: ${one.ok ? 'PASS' : 'FAIL'} ${one.dropped} calls dropped ${one.problems.join(' | ')}`)
+  }
   const fetching = values.fetch === 'none' ? { ok: true, cases: [] } : await runFetching({ task: slot, plugin, calcite: values.calcite, logDir: path.join(logDir, 'fetch'), log, only })
   const clients = []
   for (const client of values.clients.split(',').filter(c => c !== 'none')) {
@@ -177,7 +187,7 @@ run(async () => {
     log(`${c.protocol}: ${c.ok ? 'PASS' : 'FAIL'}${c.error ? ` ${c.error}` : ''}`)
     for (const r of c.runs) log(`  ${r.answer}: ${r.problems.length ? r.problems.slice(0, 6).join(' | ') : 'ok'} ${JSON.stringify(r.times)}`)
   }
-  const summary = { ok: fresh.ok && restarts.ok && updates.every(u => u.ok) && ended.every(e => e.ok) && slow.ok && still.ok && firstStarts.every(f => f.ok) && sounds.ok && soundsWithOwn.ok && discs.ok && fetching.ok && clients.every(c => c.ok), logDir, fresh, restarts, updates, ended, slow, still, firstStarts, sounds, soundsWithOwn, discs, fetching, clients }
+  const summary = { ok: fresh.ok && restarts.ok && updates.every(u => u.ok) && ended.every(e => e.ok) && slow.ok && still.ok && firstStarts.every(f => f.ok) && sounds.ok && soundsWithOwn.ok && discs.ok && larger.every(l => l.ok) && fetching.ok && clients.every(c => c.ok), logDir, fresh, restarts, updates, ended, slow, still, firstStarts, sounds, soundsWithOwn, discs, larger, fetching, clients }
   writeJson(values.out, summary)
   return summary.ok ? 0 : 1
 })

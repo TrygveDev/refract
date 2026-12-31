@@ -20,23 +20,23 @@ import { read } from '../../../tools/textures/sounds.js'
 /** What the plugin says when it couldn't make a pack with sounds. */
 const NOT_MADE = /hear older sounds because (.*)/
 /** What it says after a start, when the packs from before are up again. */
-const UP = /Newer sounds are ready for players on/
+export const UP = /Newer sounds are ready for players on/
 /** A call that took too long, so nothing it did has happened. Making a pack goes on after one, but late. */
-const DROPPED = /Plugin refract ran over its time budget/
+export const DROPPED = /Plugin refract ran over its time budget/
 /** A game that has no folder for packs crashes at the question, so by itself 1.8 isn't asked. A bot has none to lack. */
-const ON_1_8 = 'newer_textures_1_8 = true\n'
+export const ON_1_8 = 'newer_textures_1_8 = true\n'
 /** How long making one may take on a slow line. */
 export const MADE_WITHIN = 240000
 
-const FAILED = 1 + 1
-const DECLINED = 1
-const LOADED = 0
+export const FAILED = 1 + 1
+export const DECLINED = 1
+export const LOADED = 0
 
 /**
- * Joins as a game of `protocol` that says `answers(offer)` about each pack it is offered, and hears it as the server plays the sound `newer`.
+ * Joins as a game of `protocol` that says `answers(offer)` about each pack it is offered, and hears it as the server plays the sound `newer`, or all of a list.
  * Gives the offers, each with its pack, and `heard`, the names of the sounds.
  */
-async function visit ({ protocol, port, backend, logDir, log, username, newer, answers = () => LOADED, stays = async () => {} }) {
+export async function visit ({ protocol, port, backend, logDir, log, username, newer, answers = () => LOADED, stays = async () => {} }) {
   const report = { protocol, parseErrors: [], handlerErrors: [] }
   const modern = protocol > 775
   const client = new (modern ? ModernDriver : MineflayerDriver)({ port, protocol, username, trace: path.join(logDir, `${username}.txt`), report, log })
@@ -68,8 +68,11 @@ async function visit ({ protocol, port, backend, logDir, log, username, newer, a
     await sleep(1000)
     const packs = await Promise.all(offers)
     await sleep(500)
-    backend.command(`playsound minecraft:${newer} master ${username} ~ ~ ~`)
-    await sleep(700)
+    for (const sound of [newer].flat()) {
+      backend.command(`playsound minecraft:${sound} master ${username} ~ ~ ~`)
+      await sleep(100)
+    }
+    await sleep(600)
     await stays()
     client.alive()
     return { packs: offers.length === packs.length ? packs : await Promise.all(offers), heard, faults: [...faultLines(backend.proc.lines, username), ...report.parseErrors.map(e => JSON.stringify(e)), ...report.handlerErrors.map(e => JSON.stringify(e))] }
@@ -79,10 +82,10 @@ async function visit ({ protocol, port, backend, logDir, log, username, newer, a
 }
 
 // What stands in a pack's name for what is in it, for one that no Refract makes.
-const AGED = '0011223344556677'
+export const AGED = '0011223344556677'
 
 /** Makes the packs in `folder` those of an older Refract, which had other sounds. */
-function ageSounds (folder) {
+export function ageSounds (folder) {
   const aged = text => text.replace(/-[0-9a-f]{16}\.zip/g, `-${AGED}.zip`)
   for (const name of fs.readdirSync(folder)) if (name !== aged(name)) fs.renameSync(path.join(folder, name), path.join(folder, aged(name)))
   const known = path.join(folder, 'known.txt')

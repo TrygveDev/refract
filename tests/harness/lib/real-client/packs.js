@@ -28,6 +28,9 @@ export const DROPPED = /Invalid pack metadata in .*ignoring all/
 export const SOUNDS_MADE = /(?:get newer sounds when they join\. The pack includes|who join from now on hear newer sounds as they are:) (\d+) recordings/
 /** What it logs when it has made the pack with the largest music discs, which a game fetches while its player goes on. */
 export const DISCS_MADE = /also download the largest music discs while their players play\. The pack includes (\d+) recordings/
+/** What it logs when it has made the larger pack with them, for who has met one of them on a game that holds one pack, and with the server's own in it too. */
+export const LARGER_MADE = /largest music discs get those discs when they join\. The pack includes (\d+) recordings/
+export const LARGER_WITH_OWN = /largest music discs get those discs when they join\. .* with the (?:server's own resource pack|resource pack of a plugin)/
 /** What a game from 1.20.3 on says as it begins to fetch that one, whose name is another than those of the textures and the sounds (`PACK` and `SOUNDS` in engine/steps/s777_778/packs.calx). Not where the server has a pack of its own too. */
 export const DISCS_FETCHED = /Existing file \S*\/downloads\/(?!5e7a0c1b-6f2d-4e83-a4d3-82e1b0c5946[78]\/)[0-9a-f-]{36}\/\S+ not found/
 /** The same, if the server's own pack is in it too. */
