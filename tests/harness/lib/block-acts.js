@@ -95,6 +95,8 @@ function * counted (block, protocol) {
     if (protocol >= 107 && protocol < 393 && props.in_wall === 'true') continue
     // On no side at all it can't stay, and is gone at the next change beside it (`canSurvive` of `VineBlock` and `MultifaceBlock`, 26.4.1 jar).
     if (HANGS.test(block.name) && !Object.values(props).includes('true')) continue
+    // Nor can a plant of chorus with no arm down and none to a side: it stays only on another plant or on the ground, and has an arm to that (`ChorusPlantBlock.canSurvive` and `updateShape`, 26.4.1 jar).
+    if (block.name === 'chorus_plant' && ['down', 'north', 'east', 'south', 'west'].every(side => props[side] === 'false')) continue
     yield id
   }
 }
