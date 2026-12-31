@@ -373,6 +373,9 @@ impl Displays {
     }
 }
 
+/// How far apart the lines of a text are that is written in `size`. Those of another size than the usual one are as far apart as their boxes are high (`printed`).
+pub fn spacing_of(size: i32) -> f64 { return if size == USUAL { SPACING } else { f64(scaled(10, size)) * DOT } }
+
 impl Shown {
     /// Where the things are that ride it: on top of a click area, and in the place of a display, which has no size.
     pub fn top(self) -> Vec3 {
@@ -476,8 +479,8 @@ impl Shown {
         return add(self.moved(self.translation), (0.0, middle + (last / 2.0 - f64(i32.wrap(i))) * self.spacing() - self.name_at(), 0.0))
     }
 
-    // From one line to the next. Those of another size are as far apart as their boxes are high (`printed`).
-    pub fn spacing(self) -> f64 { return if self.printed == USUAL { SPACING } else { f64(scaled(10, self.printed)) * DOT } }
+    // From one line to the next.
+    pub fn spacing(self) -> f64 { return spacing_of(self.printed) }
 
     // The middle of the letters of a name above a marker's feet. All sizes stand on the same line, and grow up from there.
     fn name_at(self) -> f64 { return NAME_AT + 3.0 * DOT * (f64(self.printed) / f64(USUAL) - 1.0) }
