@@ -77,10 +77,13 @@ export function lasts (version, count) {
 export const waits = ({ version, crowd, larger = false }) => async (t) => {
   const holdsOne = toProtocol(version) < SEVERAL_PACKS
   const out = t.waits = { others: await crowd.waited(), first: t.loadedMs[0], back: [], memory: {} }
+  // The longest call of each part, with the handler it was in.
+  const slowest = async (when) => { (out.slowest ??= {})[when] = (await t.server.handlers()).slice(0, 3) }
   const memory = (when) => { out.memory[when] = { game: memoryOf(t.client.proc.child.pid, true), server: memoryOf(t.server.pid) } }
   await t.check('goes on playing', async (notes) => {
     memory('in')
     await sleep(3000)
+    await slowest('in')
     const late = howLate(t, 200)
     // The player meets such a disc with every build, and has the larger pack from the next visit on.
     if (holdsOne) t.command(`playsound minecraft:music_disc.flurry master ${t.name} ~ ~ ~`)
@@ -91,6 +94,7 @@ export const waits = ({ version, crowd, larger = false }) => async (t) => {
     out.late = { usual: sorted[sorted.length >> 1], '99 of 100': sorted[Math.floor(sorted.length * 0.99)], most: sorted.at(-1), over500: all.filter(ms => ms > 500).length, of: all.length }
     out.packs = t.packs()
     memory('later')
+    await slowest('later')
     Object.assign(notes, out.late, { packs: out.packs })
   })
   for (let n = 0; n < TIMES; n++) {
@@ -102,6 +106,7 @@ export const waits = ({ version, crowd, larger = false }) => async (t) => {
       await t.enter({ ready: () => { at.clicked = Date.now() }, joined: () => { at.joined = Date.now() }, seen: () => { at.seen = Date.now() } })
       out.back.push(Object.assign(notes, { in: at.joined - at.clicked, packs: t.loadedMs.at(-1), plays: at.seen - at.clicked }))
       await sleep(3000)
+      await slowest(`back ${n + 1}`)
     })
   }
   memory('back')
@@ -128,5 +133,7 @@ export function besideEachOther (rows) {
     ['packs fetched in all', w => w.fetched],
     ...['in', 'later', 'back'].flatMap(when => [[`the game uses, MB (${when})`, w => w.memory[when]?.game?.used], [`the game holds, MB (${when})`, w => w.memory[when]?.game?.held], [`the server holds, MB (${when})`, w => w.memory[when]?.server?.held]])
   ]
-  return ['', `| | ${names.join(' | ')} |`, `|---|${names.map(() => '---:|').join('')}`, ...lines.map(([title, what]) => `| ${title} | ${names.map(n => of(n, what)).join(' | ')} |`), ''].join('\n')
+  const longest = [['in', 'at the first visit'], ['later', 'while they play'], ['back 1', 'coming back the first time'], ['back 2', 'the second time'], ['back 3', 'the third time']].map(([when, title]) =>
+    `| the longest call in ms, and its handler, ${title} | ${names.map(n => rows.filter(r => r.name === n && r.waits?.slowest?.[when]?.length).map(r => `${r.waits.slowest[when][0].slowestMs} ${r.waits.slowest[when][0].handler}`).join(', ') || '-').join(' | ')} |`)
+  return ['', `| | ${names.join(' | ')} |`, `|---|${names.map(() => '---:|').join('')}`, ...lines.map(([title, what]) => `| ${title} | ${names.map(n => of(n, what)).join(' | ')} |`), ...longest, ''].join('\n')
 }

@@ -184,6 +184,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     }
     // A game up to 1.19.4 that is told its server at start forgets the yes to a pack, and asks again when another comes in the world.
     // One that joins by its menu keeps it, as a player's does.
+    if (crowd) await server.handlers()
     start({ byMenu: Boolean(pack && (pack.answer === 'own' && pack.comes || pack.answer === 'broken' || pack.breaks || pack.byMenu) && toProtocol(version) < 763) })
     await client.joinByMenu()
     const picture = (name) => { display.shot(path.join(out, 'shots', name)); report.shots.push(name) }
