@@ -13,6 +13,7 @@
   ],
   "steps": [
     { "wait": 3000 },
+    { "command": "fill 96 0 96 143 0 143 minecraft:stone" },
     { "command": "fill 119 -60 119 123 90 123 minecraft:glass outline" },
     { "command": "fill 120 -60 120 122 90 122 minecraft:air" },
     { "command": "fill 119 -56 119 123 -56 123 minecraft:red_wool outline" },

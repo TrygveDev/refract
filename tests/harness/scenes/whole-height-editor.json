@@ -1,0 +1,38 @@
+{
+  "operator": true,
+  "view": 8,
+  "max_fps": 60,
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "time set 6000",
+    "weather clear",
+    "gamemode creative {player}"
+  ],
+  "steps": [
+    { "wait": 5000 },
+    { "command": "fill -16 10 -16 31 10 31 minecraft:stone" },
+    { "command": "fill -2 33 -2 2 33 2 minecraft:glass" },
+    { "command": "fill -2 29 -2 2 29 2 minecraft:glass" },
+    { "command": "fill -2 59 -2 2 59 2 minecraft:glass" },
+    { "command": "setblock 0 35 3 minecraft:command_block" },
+    { "wait": 500 },
+    { "command": "tp {player} 0.5 60 0.5 0 0" },
+    { "wait": 7000 },
+    { "command": "tp {player} 0.5 34 0.5 0 0" },
+    { "wait": 5000 },
+    { "right": 80 },
+    { "wait": 1000 },
+    { "type": "/say from here" },
+    { "wait": 500 },
+    { "shot": "the command at y 34" },
+    { "command": "tp {player} 0.5 30 0.5 0 0" },
+    { "wait": 6000 },
+    { "shot": "the editor after the view moved" },
+    { "key": "Return" },
+    { "wait": 1500 },
+    { "expect": "entity @a[name={player},x=0,y=30,z=0,dx=0,dy=1,dz=0]" },
+    { "expect": "block 0 35 3 minecraft:command_block{Command:\"/say from here\"}" }
+  ]
+}
