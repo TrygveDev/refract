@@ -279,6 +279,7 @@ packets. What is left:
 ### Movement
 
 - **On 1.8 to 1.16.5 the picture can pause when the [height window](WHOLE_HEIGHT.md) moves.** The game has to read the land again because it only knows y 0 to 255.
+  Over a deep quarry you can see sky below y 0. On a flat world the low view can stay until y 160 so the ground stays in sight.
   If you fall fast, the server can put you back part of the way. On a slow server it can happen twice in one fall. See `engine/strides.calx` for how we spread out moves after a pause, and `engine/steps/s754_755/window.calx` for when to move the view.
 
 - **Small blocks an older game has less of, in another pose.** Players who crouch, swim or glide are taken to stand

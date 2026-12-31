@@ -162,6 +162,8 @@ Those sums leave out joins, waits between activities and unfinished trips.
 
 **Slow calls.** The replay of a shift in this run stopped at a temporary teleport on this branch. Its times for that case only measured setting chunks aside.
 The replay now starts on the surface and checks for a change of position, new chunks and the old ones going away.
+With 400 cows, boats and minecarts in view, the slowest call during a shift took 339, 267, 235, 199, 139 and 78 thousand loop turns
+on 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4 and 1.16.5 respectively (run 52995868440). Calcite stops a call at 20 million.
 
 The longest calls in the whole replay were for recipes, 13.6 and 12.9 ms. In the evenings the longest calls by elapsed time were 19.0 and 26.8 ms.
 Calcite limits processor time to 20 ms. No call hit that limit. In `small-packets.js` a common packet cost 176 and 179 turns on 1.8.9, 158 and 161 on 1.16.5 and 123 in both on 1.21.8.
@@ -209,6 +211,10 @@ With 20 older players there were no speed warnings in 20 trips down a shaft here
 With 50 players there were warnings on two trips in 24 here (13.7 and 20.0 blocks) and two in 25 on `main` (10.0 and 16.6 blocks).
 This Calcite leaves repeated warnings out of the log for 30 seconds. Keep the counts separate from the earlier ones.
 The server kicked bots on 26.4.1 for flying eight times here and twice on `main`.
+
+After the changes to relative teleports and dropped items we repeated the two pairs with 20 players against the same `main` (run 52993981580, `0b92f2039`).
+For the mixed group the tick went from 51.21 to 49.35 ms and memory from 1,005 to 1,023 MiB. For the older games at every height it went from
+40.97 to 41.28 ms and from 975 to 1,056 MiB. The server reported no speed corrections in 19 shaft trips on `main` and 21 here. No player died or timed out.
 
 **Why 26.4.1 bots were kicked.** None finished a shaft trip on either build. The evening waits for gravity to take the player down.
 The driver for 26.2 and newer moves only when told (`ModernDriver.tick`). The shaft test never calls its `fall`.
@@ -313,7 +319,18 @@ Both runs failed two later checks in `return`. The player had fallen to y 74 bef
 
 After putting the player on the glass at y 90, the server saw full health at y -24 and back in all six games with movement checks off, the pack and the slow line
 (run 52994725481). On returning from y 301 the arrow, apple, diamond and orb were still there. With a teleport that kept the player's direction the view above
-the glass showed the land below.
+the glass showed the land below. All six and 1.17.1 and 26.4.1 passed `return` and `spectator` without the pack in run 52996936417.
+
+**Spectating.** In 1.8.9 and 1.16.5 the player looked through the eyes of a cow while it went down in steps of five blocks. In run 52992668937 both games
+showed the void at y -24. After following the cow's movement, both showed the room and its lit floor with the pack on the slow line (52995868440).
+
+**Editing.** In 1.8.9 and 1.16.5 we opened a command block at y 35, typed a command and teleported from y 34 to 30 with the editor open.
+After saving, the server found the command in the block at y 35 (`whole-height-editor`). All six versions passed that check, the rides and the dig
+with the pack on the slow line (52996940876). The step tests also cover structure and jigsaw blocks.
+
+**Flat worlds.** In run 52993439936 the ground disappeared when looking down from y 60 and 100 on 1.12.2 and 1.16.5.
+With the low window kept for flat ground (52996217512), 1.8.9, 1.12.2, 1.16.5 and 26.4.1 showed the brick and gold columns and the grass below the glass at y 100.
+On 1.8.9 the grass reached only part of the way to the horizon. Repeating the same scene on another machine, the plain reached the fog with either setting.
 
 ### Earlier visits
 
