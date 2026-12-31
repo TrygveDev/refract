@@ -159,6 +159,23 @@ const needs = block => fewer(block).length ? least(block) : block.looks.length
 
 const keyOf = props => Object.entries(props).map(p => p.join('=')).join(',')
 
+// A slab uses the light one block farther down where an ordinary cube gets none.
+// Try a single light level on each face of a cube drawn on a double slab.
+function evenLight (files, model) {
+  const { textures, elements = [] } = resolve(files.newest, model)
+  if (elements.length !== 1 || elements[0].from.join() !== '0,0,0' || elements[0].to.join() !== '16,16,16') return files.named(model)
+  const faces = {}
+  const pictures = { particle: texture(textures, '#particle') }
+  for (const [side, face] of Object.entries(elements[0].faces)) {
+    pictures[side] = texture(textures, face.texture)
+    faces[side] = { texture: `#${side}`, cullface: side, ...face.rotation && { rotation: face.rotation } }
+  }
+  for (const name of Object.values(pictures)) files.texture(name)
+  const path = `${bare(model)}_even`
+  files.put(`assets/refract/models/${path}.json`, text({ ambientocclusion: false, textures: pictures, elements: [{ from: [0, 0, 0], to: [16, 16, 16], faces }] }))
+  return `refract:${path}`
+}
+
 /** Puts the files for `shown` in the pack: the models, and for each block with carriers what they show. */
 export function dressBlocks (files, shown) {
   const own = new Map()
@@ -168,7 +185,8 @@ export function dressBlocks (files, shown) {
       const color = look.shape.tinted && tintOf(block.name, block.facts)
       const colored = color && !carrier.facts.tinted && color
       const bleached = look.shape.tinted && !color && carrier.facts.tinted
-      const dress = model => !look.parts.length ? model : colored ? painted(files, model, colored) : bleached ? files.untinted(model) : files.named(model)
+      const two = files.protocol >= 107 && files.protocol <= 404 && carrier.facts.class === 'SlabBlock' && carrier.props.type === 'double'
+      const dress = model => !look.parts.length ? model : colored ? painted(files, model, colored) : bleached ? files.untinted(model) : two ? evenLight(files, model) : files.named(model)
       const one = carrier.line && parts.length > 1
       const drawn = one ? [together(files, parts, colored, bleached)] : parts.map(p => {
         const all = [p].flat().map(({ model, ...turned }) => {
