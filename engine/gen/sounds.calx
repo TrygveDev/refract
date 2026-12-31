@@ -4,9 +4,7 @@
 /// (`textures/sounds.calx`).
 module gen.sounds
 
-pub const SOUNDS: [u8; 395531] = embed("sounds.bin")
+pub const SOUNDS: [u8; 395779] = embed("sounds.bin")
 
-/// What tells this table from another one, for the larger packs of games up to 1.20.2 (`textures.sounds.has_larger`): the SHA-1 of these bytes.
-pub const LARGER_MARK: str = "0151b1aa616f9a54cbb69c89a70786ecc8646119"
-/// And for all other packs: the SHA-1 it would have without those.
-pub const MARK: str = "fd4fdf306e8e6f98eec860ac05bdd61bcec98678"
+/// Another one as soon as any of the discs is that a larger pack up to 1.20.2 has besides the usual one (`textures.sounds.has_larger`).
+pub const LARGER_MARK: str = "cc8f08a66344b43ba461ba957cfd11cfb4fc1b53"

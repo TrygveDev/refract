@@ -6,7 +6,7 @@
 /// It needs the `data_folder` capability, as `discs` does. Without it no larger pack is made, and players hear the closest old disc.
 module larger
 
-import calcite.{AbiError, Connection, GlobalCtx, MESSAGE_TARGET_GLOBAL, NetCtx, RegionCtx}
+import calcite.{AbiError, Connection, GlobalCtx, MESSAGE_TARGET_GLOBAL, NetCtx, RegionCtx, STATUS_NOT_FOUND}
 import calcite.kit.{packs}
 import discs
 import refract.settings.{Settings}
@@ -31,8 +31,10 @@ fn path_of(player: Uuid) -> String { return "{FOLDER}/{file_of(player)}" }
 fn file_at(folder: RegionCtx, path: String) -> List<u8> ! AbiError {
     match folder.data_folder_stat(path) {
         ok(its) => return if its.size > LARGEST { [] } else { try folder.data_folder_read(path) },
-        err(AbiError.NotFound) => return [],
-        err(e) => fail e,
+        err(e) => {
+            if e.code != STATUS_NOT_FOUND { fail e }
+            return []
+        },
     }
 }
 

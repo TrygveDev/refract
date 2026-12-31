@@ -35,7 +35,7 @@ const FILLED = 8e6
 const APART = 765
 /** What comes along whatever else does, for a game that holds one pack: the newer song most players know, 1.4 MB. The other newer discs would be up to 18 MB more, before anybody is in the world. */
 const ALWAYS = ['music_disc.lava_chicken']
-/** What else a game lacks goes with the discs that come later if all of it is no more than this: 3 MB. On 1.19 to 1.19.4 that is the music of the cherry groves, 2.1 MB, and with it they have every sound. Older ones lack 11 to 19 MB of such music and hums. */
+/** What else such a game lacks but the discs comes along too if all of it is no more than this: 3 MB. On 1.19 to 1.19.4 that is the music of the cherry groves, 2.1 MB, and with it they have every sound but the discs. Older ones lack 11 to 19 MB of such music and hums. */
 const ALONG = 3e6
 /** A longer recording is fetched in parts of so many bytes, as engine/textures/sounds.calx has it. */
 const PART = 262144
@@ -173,7 +173,9 @@ export async function soundPacks (clients = CLIENTS) {
     const later = new Map((left.discs ?? []).map(sound => [sound, entriesOf(newest, sound).map(e => e.file)]))
     const size = file => newest.files.get(file).size
     const others = (left.others ?? []).map(sound => [sound, [entriesOf(newest, sound).map(e => e.file).reduce((a, b) => size(b) < size(a) ? b : a)]])
-    if (others.reduce((sum, [, [file]]) => sum + size(file), 0) <= ALONG) for (const [sound, files] of others) later.set(sound, files)
+    if (protocols[0] < APART && others.reduce((sum, [, [file]]) => sum + size(file), 0) <= ALONG) {
+      for (const [sound, [file]] of others) { sounds.push(sound); there.add(file) }
+    }
     return { version, protocols, lacked, own, there, sounds, discs: { sounds: [...later.keys()], there: new Set([...later.values()].flat()) } }
   }))
   const long = [...new Set(packs.flatMap(p => [...p.there, ...p.discs.there]))].filter(file => newest.files.get(file).size > PART)
@@ -183,7 +185,9 @@ export async function soundPacks (clients = CLIENTS) {
 
 /** How a recording is played, in the bits that go with it: what isn't there is 1, or no. */
 const VOLUME = 1; const PITCH = 2; const WEIGHT = 4; const STREAM = 8
-const FORMAT = 5
+const FORMAT = 6
+/** How many bytes tell a pack from another one. */
+const MARK = 8
 const PREFIX = 'subtitles.'
 
 const bits = (list, chosen) => {
@@ -199,6 +203,7 @@ const indexed = bodies => {
   for (const body of bodies) out.raw(body)
   return out.done()
 }
+const sha1 = what => crypto.createHash('sha1').update(what).digest('hex')
 const u16 = n => { const b = Buffer.alloc(2); b.writeUInt16BE(n); return b }
 const byBytes = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b))
 
@@ -227,9 +232,15 @@ export function table ({ newest, packs, parts }) {
     }
     return out.done()
   })
+  // What a pack has, whatever the others have and wherever it stands here.
+  const markOf = ({ protocols, own, there, sounds }) => sha1(JSON.stringify([protocols, [...sounds].sort(byBytes).map(name => [name, newest.sounds[name].subtitle, groupOf(name), entriesOf(newest, name).map(({ file, ...how }) => {
+    const hash = hashOf(file)
+    return there.has(file) ? [hash, file, how] : own.has(hash) ? [own.get(hash), how] : null
+  })])]))
   const list = new Bytes().varint(made.length)
-  for (const { protocols, own, there, sounds, discs } of made) {
-    const one = new Bytes().varint(protocols.length)
+  for (const pack of made) {
+    const { protocols, own, there, sounds, discs } = pack
+    const one = new Bytes().raw(Buffer.from(markOf(pack).slice(0, 2 * MARK), 'hex')).varint(protocols.length)
     for (const p of protocols) one.varint(p)
     const its = new Set(recordings.filter(file => own.has(hashOf(file))))
     one.raw(bits(names, new Set(sounds))).raw(bits(recordings, there)).raw(bits(recordings, its))
@@ -254,7 +265,7 @@ export function table ({ newest, packs, parts }) {
   return out.done()
 }
 
-/** What the engine's table says: for each pack `{ protocols, sounds, files, bytes, discs }`, with the names of its sounds and recordings, and `discs` the same of the pack that comes later, or null. */
+/** What the engine's table says: for each pack `{ mark, protocols, sounds, files, bytes, discs }`, with what tells it from another one, the names of its sounds and recordings, and `discs` the same of the pack that comes later, or null. */
 export function read (bytes = fs.readFileSync(TABLE)) {
   let at = 0
   const varint = () => { let n = 0; for (let k = 1; ; k *= 128) { const b = bytes[at++]; n += (b & 127) * k; if (b < 128) return n } }
@@ -274,6 +285,7 @@ export function read (bytes = fs.readFileSync(TABLE)) {
   at = start(2)
   return many(varint(), () => {
     const next = varint() + at
+    const mark = bytes.toString('hex', at, at += MARK)
     const protocols = many(varint(), varint)
     const sounds = chosen(names)
     const there = chosen(files)
@@ -281,15 +293,14 @@ export function read (bytes = fs.readFileSync(TABLE)) {
     chosen(files)
     many(varint(), () => [varint(), text()])
     const later = at < next ? { sounds: chosen(names), files: chosen(files) } : null
-    return { protocols, sounds, files: there, bytes: heavy(there), discs: later && { ...later, bytes: heavy(later.files) } }
+    return { mark, protocols, sounds, files: there, bytes: heavy(there), discs: later && { ...later, bytes: heavy(later.files) } }
   })
 }
 
 const TABLE = path.join(ROOT, 'engine/gen/sounds.bin')
-const sha1 = bytes => crypto.createHash('sha1').update(bytes).digest('hex')
-/** The table without what only the larger packs of games up to 1.20.2 have: as long as that is the same, so are all other packs. */
-const usual = found => table({ ...found, packs: found.packs.map(p => p.protocols[0] < APART ? { ...p, discs: { sounds: [], there: new Set() } } : p) })
-const moduleOf = (bytes, mark) => `// GENERATED by tools/textures from Mojang's lists of recordings. Do not edit: run \`node tools/textures/sounds.js --write\` again.
+/** The discs of all the larger packs up to 1.20.2 (`textures.sounds.has_larger`), as `textures.met` tells them from those of another Refract. */
+const discsOf = bytes => sha1(JSON.stringify(read(bytes).filter(p => p.protocols[0] < APART).map(p => [p.protocols, p.discs?.sounds, p.discs?.files.map(f => f.sha1)])))
+const moduleOf = bytes => `// GENERATED by tools/textures from Mojang's lists of recordings. Do not edit: run \`node tools/textures/sounds.js --write\` again.
 
 /// The newer sounds an older client gets with its pack: which recordings, by their SHA-1, and under which names
 /// (\`textures/sounds.calx\`).
@@ -297,10 +308,8 @@ module gen.sounds
 
 pub const SOUNDS: [u8; ${bytes.length}] = embed("sounds.bin")
 
-/// What tells this table from another one, for the larger packs of games up to 1.20.2 (\`textures.sounds.has_larger\`): the SHA-1 of these bytes.
-pub const LARGER_MARK: str = "${sha1(bytes)}"
-/// And for all other packs: the SHA-1 it would have without those.
-pub const MARK: str = "${mark}"
+/// Another one as soon as any of the discs is that a larger pack up to 1.20.2 has besides the usual one (\`textures.sounds.has_larger\`).
+pub const LARGER_MARK: str = "${discsOf(bytes)}"
 `
 
 async function main (only) {
@@ -309,7 +318,7 @@ async function main (only) {
   const all = soundsOf(NEWEST).length
   if (only === '--write' || only === '--check') {
     const bytes = table(found)
-    const files = [[TABLE, bytes], [TABLE.replace(/bin$/, 'calx'), Buffer.from(moduleOf(bytes, sha1(usual(found))))]]
+    const files = [[TABLE, bytes], [TABLE.replace(/bin$/, 'calx'), Buffer.from(moduleOf(bytes))]]
     for (const [file, now] of files) {
       if (only === '--write') fs.writeFileSync(file, now)
       else if (!fs.existsSync(file) || !fs.readFileSync(file).equals(now)) throw new Error(`${path.relative(ROOT, file)} is out of date: run node tools/textures/sounds.js --write`)

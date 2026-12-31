@@ -31,7 +31,7 @@
 /// If it can't be done, the log says why, players get the pack without the sounds, and it is tried again for one who comes later.
 module textures.gathering
 
-import gen.sounds.{LARGER_MARK, MARK}
+import gen.sounds.{LARGER_MARK}
 import std.bytes.{hex}
 import std.hash.{sha1}
 import std.zip.{Zip as Reading}
@@ -43,7 +43,7 @@ import textures.listing.{Listing}
 import textures.looks.{Pack, pack_for, packs, place_of}
 import textures.making.{piece_file as ours_file}
 import textures.recipe.{ROOM, all_pretended, is_pretended, pretended, recipe}
-import textures.sounds.{LIST as SOUNDS_FILE, PART, Recording, count_for, files_for, has_discs, has_larger, list_for, newer_for, recordings_for, size_for, whole_list}
+import textures.sounds.{LIST as SOUNDS_FILE, PART, Recording, count_for, files_for, has_discs, has_larger, list_for, mark_for, newer_for, recordings_for, size_for, whole_list}
 import textures.turns.{TURNS, Turns, most_in_a_minute}
 import textures.zip.{FULL_16, File, central, end, local}
 import wire.{MAX_STRING, Reader, WireError, Writer}
@@ -347,7 +347,11 @@ fn number_of(step: u32, job: usize, which: usize) -> u32 {
 
 // The file of the pack with the sounds for the clients of `pack`. Its name says what is in it.
 fn file_for(pack: Pack) -> String {
-    return "{pack.protocols[0]}-{hex(sha1("{pack.sha1} {MARK}".to_bytes()))[..16]}.zip"
+    let first = pack.protocols[0]
+    var what = mark_for(first).to_bytes()
+    // One with nothing but sounds stays the same when the textures are others.
+    if holds_one(first) { what.extend(pack.sha1.to_bytes()) } else if let ok(e) = about(place_of(first) ?? 0) { recipe().file(e, 0, [], mut what) }
+    return "{first}-{hex(sha1(what))[..16]}.zip"
 }
 
 // The file of the one with the largest discs for the clients whose first protocol is `protocol`.
