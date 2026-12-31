@@ -78,3 +78,11 @@ test('no client has more to download than was said, and nobody takes the recordi
   }
   assert.equal(fs.readFileSync(new URL('../../engine/gen/sounds.bin', import.meta.url)).indexOf('OggS'), -1)
 })
+
+test('a sound that goes on and on has the one recording whose length the engine knows', () => {
+  // `HUMS`, `HUMS_ANGRILY`, `RIDES_GHAST` and `RIDES_NAUTILUS` in engine/voices.calx.
+  const lasts = { 'entity.bee.loop': [/bee\/loop/, 'mob/bee/loop5'], 'entity.bee.loop_aggressive': [/bee\/aggressive/, 'mob/bee/aggressive1'], 'entity.happy_ghast.riding': [/ghast_ride/, 'mob/happy_ghast/ghast_ride'], 'entity.nautilus.riding': [/\/nautilus\/ride/, 'mob/nautilus/ride'] }
+  for (const { protocols, sounds, files } of read()) {
+    for (const [sound, [like, file]] of Object.entries(lasts)) assert.deepEqual(files.map(f => f.file).filter(f => like.test(f)), sounds.includes(sound) ? [file] : [], `${protocols}: ${sound}`)
+  }
+})
