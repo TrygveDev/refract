@@ -99,7 +99,8 @@ export function shownOn (protocol, table = fs.readFileSync(TABLE)) {
     const under = coats.flatMap(c => c.under.map((as, i) => [c.first + i, as])).filter(p => p[1])
     // The table has those among the rest that lies under something, and the engine finds each by the way the shelf faces (`iron_under` in engine/steps/s777_778/aside.calx).
     const spare = new Map(unders.filter(as => !under.some(p => p[1] === as)).map(as => [stands(as), as]))
-    const asides = under.flatMap(([id]) => stateOf(id)[0].endsWith('_shelf') && spare.has(stands(id)) ? [[id, spare.get(stands(id))]] : [])
+    const shelves = coats.flatMap(c => stateOf(c.first)[0].endsWith('_shelf') ? c.states.map((_, i) => c.first + i) : [])
+    const asides = shelves.flatMap(id => spare.has(stands(id)) ? [[id, spare.get(stands(id))]] : [])
     return { looks: pairs.filter(p => lent.has(p[1])), real: pairs.filter(p => !lent.has(p[1])), items, coats, marks, under, asides, wears: worn ? wears : [], carriers: how === SWAP ? wears : [] }
   }
   return { looks: [], real: [], items: new Map(), coats: [], marks: [], under: [], asides: [], wears: [], carriers: [] }

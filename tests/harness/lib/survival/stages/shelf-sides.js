@@ -21,7 +21,9 @@ export default {
     // It stands along the south of its block, so the player sees its front and its top from here.
     const pos = at(0, 0, 1)
     const [front, top] = [{ x: pos.x + 0.5, y: pos.y + 0.5, z: pos.z + 0.8125 }, { x: pos.x + 0.5, y: pos.y + 1, z: pos.z + 0.95 }]
-    const [wood, iron] = [under, asides].map(pairs => own[pairs.find(([state]) => stateText(state) === SHELF)?.[1]])
+    const [shelf, aside] = asides.find(([state]) => stateText(state) === SHELF)
+    // Up to 1.18.2 there is none to lend for the front, and it is the shelf's stand-in.
+    const [wood, iron] = [own[new Map(under).get(shelf) ?? shelf], own[aside]]
     const has = () => client.block(pos)?.state
     const named = state => state === wood ? 'the one of wood' : state === iron ? 'the one of iron' : `${client.block(pos)?.name} (state ${state})`
     /** How often the client was told of a block since `since`. */

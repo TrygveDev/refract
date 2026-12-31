@@ -5,7 +5,7 @@ import { deflateSync } from 'node:zlib'
 import { dressBlocks, stateFile } from './blocks.js'
 import { blocks, stateOf, states, statesOf } from './data.js'
 import { Files } from './files.js'
-import { beneath, emptied, lain, owners, setAside, under, undrawn } from './under.js'
+import { asides, beneath, emptied, lain, owners, setAside, under, undrawn } from './under.js'
 import { oldStrangers, strangers } from './verify.js'
 
 const SLAB = [[0, 0, 0, 16, 8, 16]]
@@ -365,9 +365,9 @@ test('a shelf lies over a trapdoor that is lent, and so is what a click makes of
   const outline = [[0, 0, 13, 16, 16, 16], [0, 0, 11, 16, 4, 13]]
   const planks = { oak: [160, 130, 80], birch: [190, 175, 120], poplar: [200, 190, 130], spruce: [145, 115, 70] }
   const newest = { has: () => true, read: name => picture(planks[name.match(/block\/(\w+)_planks/)[1]]) }
-  const lie = (free, names = ['oak_shelf'], protocol = 772, empty = []) => {
+  const lie = (free, names = ['oak_shelf'], protocol = 772) => {
     const left = names.map(name => ({ block: { name, facts: { class: 'ShelfBlock' }, looks: [{ is: { outline }, states: [1] }] } }))
-    const lies = beneath({ newest, client: {}, chosen: { states: [usual], empty, spare: [], free, left: [...new Map(left.map(l => [l.block.name, l])).values()] }, protocol, down: [0, 0, ...Array.from({ length: 32 }, (_, i) => i + 1)] })
+    const lies = beneath({ newest, client: {}, chosen: { states: [usual], empty: [], spare: [], free, left: [...new Map(left.map(l => [l.block.name, l])).values()] }, protocol, down: [0, 0, ...Array.from({ length: 32 }, (_, i) => i + 1)] })
     return left.map(({ block }) => lies(block, block.looks[0]))
   }
   const find = (...asked) => lie(...asked).map(one => one && [one.carrier.id, one.shut.id, one.as, one.bits])
@@ -388,12 +388,6 @@ test('a shelf lies over a trapdoor that is lent, and so is what a click makes of
     assert.deepEqual(lie([...below, ...above], shelves).map(one => one.own), names.map(name => its.get(name)[3] === `block/${name}_planks`))
   }
   assert.deepEqual(emptied([{ unders: new Map([[1, { carrier: below[0], shut: below[1] }]]) }]).map(e => e.looks[0].carrier.id), [1, 2])
-  // The one of iron is the same for all shelves that face one way.
-  const iron = door(99, 'iron_trapdoor', 'true', { half: 'top', powered: 'false' }, 'iron')
-  const empty = [{ carrier: { ...iron, id: 98, props: { ...iron.props, waterlogged: 'true' } }, of: /^$/, aside: true }, { carrier: iron, of: /^$/, aside: true }]
-  const asides = lie([...below, ...above], ['oak_shelf', 'poplar_shelf'], 772, empty)
-  assert.deepEqual(asides.map(one => one.aside.id), [99, 99])
-  assert.deepEqual(emptied([{ unders: new Map(asides.map((one, i) => [i, one])) }]).map(e => e.looks[0].carrier.id), [1, 2, 17, 18, 99])
   // The cracks of a dig are drawn on the shelf's own boxes, once for each wood and way it looks. Up to 1.14.4 they would show nothing.
   const [first, again, other] = lie([...below, ...above], ['oak_shelf', 'oak_shelf', 'poplar_shelf']).map(one => one.cracks)
   assert.deepEqual(first.map(b => JSON.parse(b)), [{ from: [0, 0, 13], to: [16, 16, 16] }, { from: [0, 0, 11], to: [16, 4, 13] }])
@@ -422,7 +416,17 @@ test('a shelf has an open trapdoor of iron too, for a click at its side', () => 
   assert.equal(left.length, 32)
   assert.ok(all.filter(c => c.props.open === 'false').every(c => c.to === at({ ...c.props, powered: 'false' }).id))
   assert.deepEqual(owners(empty.filter(e => e.aside)), [])
-  // A game with shelves of its own needs none.
+  // The same for all shelves that face one way, with their boxes for the cracks somebody else makes. Up to 1.14.4 those would show nothing.
+  const outline = [[0, 0, 13, 16, 16, 16]]
+  const shelf = kind => ({ block: { facts: { class: kind }, looks: iron.map(({ carrier: { props, wet } }) => ({ props: { ...props }, wet, is: { outline } })) } })
+  const under = asides([shelf('ShelfBlock'), shelf('ShelfBlock')], empty, 772)
+  assert.deepEqual([...under.values()].map(one => one.as), iron.map(e => e.carrier.as))
+  assert.deepEqual([...under.values()][0].cracks.map(b => JSON.parse(b)), [{ from: [0, 0, 13], to: [16, 16, 16] }])
+  assert.equal([...asides([shelf('ShelfBlock')], empty, 498).values()][0].cracks, undefined)
+  assert.equal(emptied([{ unders: under }]).length, 8)
+  assert.deepEqual([asides([shelf('ChestBlock')], empty, 772).size, asides([], [], 772).size], [0, 0])
+  // Before 1.14 there is so little to spare that nothing is lent, and a game with shelves of its own needs none.
+  assert.deepEqual([set(404).empty.filter(e => e.aside), set(477).empty.filter(e => e.aside).length], [[], 8])
   assert.deepEqual(set(773, [{ block: 'oak_shelf', props: {}, facts: { class: 'ShelfBlock' }, is: {} }]).empty.filter(e => e.aside), [])
 })
 

@@ -7,7 +7,7 @@ import { blocks, statesOf } from './data.js'
 import { apart, atRest, missed } from './facts.js'
 import { apartBy, meanOf } from './far.js'
 import { resolve } from './files.js'
-import { opened, posts } from './match.js'
+import { OWN, opened, posts } from './match.js'
 import { FLAT, partsOfLine, PARTS } from './old.js'
 import { partsOf } from './states.js'
 import { looked } from './wanted.js'
@@ -68,9 +68,8 @@ function struckRod (states, newest) {
  * (`TrapDoorBlock.useWithoutItem`, read from 1.14.4 to 1.21.8). A shelf takes one at its front only, so the engine puts this one there while the player looks at another side
  * (engine/steps/s777_778/aside.calx). An open one is the same whether it hangs from above or from below, so a real one from above goes as one from below.
  */
-const LENDS_IRON = 762
 function lentIron (states, newest, protocol) {
-  if (protocol < LENDS_IRON || states.some(s => s?.facts.class === 'ShelfBlock')) return []
+  if (protocol < OWN || states.some(s => s?.facts.class === 'ShelfBlock')) return []
   const open = half => states.filter(s => s?.block === 'iron_trapdoor' && s.props.open === 'true' && s.props.powered === 'false' && s.props.half === half)
   const below = open('bottom')
   return open('top').flatMap(s => {
@@ -291,6 +290,8 @@ export const SHOWS = 0.03
 /** From 1.15 on the game lays the cracks on a side by where that is. Before, it goes by the dots the side has of its picture, and these have a single one, with nothing in it. */
 const DECALS = 573
 
+const boxesOf = is => is.outline.map(box => JSON.stringify({ from: box.slice(0, 3), to: box.slice(3) }))
+
 /** How much of the ground may show beside a coat, of 256 dots, over a state that has a floor drawn. */
 const STRIP = 48
 // The same for a coat, from straight above: where it has nothing that looks up.
@@ -373,14 +374,12 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   const swinging = (shelf, now, real) => {
     const { those, bits, own } = lending(now.facts).get(shelf) ?? {}
     if (!those) return null
-    const lies = ({ props }) => props.facing === now.props.facing && props.waterlogged === now.props.waterlogged
-    const [carrier, shut] = ['true', 'false'].map(open => those.find(c => c.props.open === open && lies(c)))
-    const aside = empty.find(e => e.aside && lies(e.carrier))?.carrier
-    if (protocol < DECALS) return { as: reach.get(carrier.id), carrier, shut, aside, bits, own }
-    const cracks = real.outline.map(box => JSON.stringify({ from: box.slice(0, 3), to: box.slice(3) }))
+    const [carrier, shut] = ['true', 'false'].map(open => those.find(({ props }) => props.open === open && props.facing === now.props.facing && props.waterlogged === now.props.waterlogged))
+    if (protocol < DECALS) return { as: reach.get(carrier.id), carrier, shut, bits, own }
+    const cracks = boxesOf(real)
     const key = [bits, ...cracks].join()
     if (!boxed.has(key)) boxed.set(key, cracks)
-    return { as: reach.get(carrier.id), carrier, shut, aside, bits, own, cracks: boxed.get(key) }
+    return { as: reach.get(carrier.id), carrier, shut, bits, own, cracks: boxed.get(key) }
   }
   const lineOf = c => c.line ?? c.id
   // Another of the client's own that is as `s` is and `fits`, for what has to be drawn or to break in a way of its own.
@@ -482,13 +481,19 @@ export function undrawn ({ left, empty }) {
   return wire && block ? [{ block, looks: block.looks.map(look => ({ look: { ...look, parts: [], bits: wire.bits }, carrier: wire.carrier, how: 'whole' })) }] : []
 }
 
-/** The empty states that lie under `coats`, those a click makes of them and those that are there while a player looks at their side, as blocks.js has what it shows: each with a look that has no parts. */
+/** What of `empty` lies under a shelf of `coats` while the player looks at another side than its front, by the look it is there for: the same for all shelves that face one way. */
+export function asides (coats, empty, protocol) {
+  const { looks = [] } = coats.find(({ block }) => block.facts.class === 'ShelfBlock')?.block ?? {}
+  return new Map(empty.filter(e => e.aside).flatMap(({ carrier, bits }) => {
+    const look = looks.find(l => l.props.facing === carrier.props.facing && l.wet === carrier.wet)
+    return look ? [[look, { as: carrier.as, carrier, bits, ...protocol >= DECALS && { cracks: boxesOf(look.is) } }]] : []
+  }))
+}
+
+/** The empty states that lie under `coats` and those a click makes of them, as blocks.js has what it shows: each with a look that has no parts. */
 export function emptied (coats) {
-  const unders = coats.flatMap(c => [...c.unders.values()]).filter(u => u.carrier)
-  const used = new Map(unders.map(u => [u.carrier, u]))
-  // All shelves that face one way share the one of iron.
-  const asides = new Map(unders.filter(u => u.aside).map(u => [u.aside, { ...u, carrier: u.aside, shut: null }]))
-  return [...used.values(), ...asides.values()].flatMap(({ carrier, shut, bits, floor, cracks }) => [carrier, shut].filter(Boolean).map(one => ({
+  const used = new Map(coats.flatMap(c => [...c.unders.values()]).filter(u => u.carrier).map(u => [u.carrier, u]))
+  return [...used.values()].flatMap(({ carrier, shut, bits, floor, cracks }) => [carrier, shut].filter(Boolean).map(one => ({
     block: { name: 'air', facts: one.facts },
     looks: [{ look: { parts: [], states: [], shape: {}, props: {}, bits, floor, cracks }, carrier: one, how: 'whole' }]
   })))
