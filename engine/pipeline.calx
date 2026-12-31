@@ -1501,6 +1501,9 @@ impl Translator {
         }
     }
 
+    /// Has every packet go through the steps, also of those that are alike (`alike.calx`).
+    pub fn goes_step_by_step(mut self) { self.alike.off = true }
+
     /// Gives the connection its settings, which handlers read with `ctx.flag` and the like.
     /// A translator nobody configures has the catalog's defaults.
     pub fn configure(mut self, settings: own Settings) {
@@ -2166,7 +2169,7 @@ impl Translator {
 
     // Sends the client one of the many packets that are alike (`alike.calx`).
     fn send_alike(mut self, late: own Late, out: mut Output) {
-        if self.session.aligned(Bound.Clientbound) {
+        if self.session.aligned(Bound.Clientbound) and not self.alike.off {
             let kind = kind_of(late)
             if not self.alike.knows(kind) { self.learn(kind, late) }
             var start = out.bytes.len()
