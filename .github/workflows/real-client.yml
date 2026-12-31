@@ -458,18 +458,18 @@ jobs:
       - name: npm ci
         run: npm ci --prefix tests/harness --no-audit --no-fund
 
-      # same-bytes.js builds the earlier engine too.
+      # For evening.js, which weighs what an older player costs, and for slowest.js.
       - name: Name the compiler
-        if: contains(matrix.run, '--weigh') || startsWith(matrix.run, 'slowest.js') || matrix.program == 'same-bytes.js'
+        if: contains(matrix.run, '--weigh') || startsWith(matrix.run, 'slowest.js')
         run: |
           echo "CALX_RELEASE=$(sed -n 's/^  CALX_RELEASE: //p' .github/workflows/ci.yml)" >> "$GITHUB_ENV"
-      - if: contains(matrix.run, '--weigh') || startsWith(matrix.run, 'slowest.js') || matrix.program == 'same-bytes.js'
+      - if: contains(matrix.run, '--weigh') || startsWith(matrix.run, 'slowest.js')
         uses: ./.github/actions/calx
         with:
           builds: xlate
           xlate: ${{ runner.temp }}/xlate
           # With --against it builds another one itself.
-          only-xlate: ${{ !contains(matrix.run, '--against') && matrix.program != 'same-bytes.js' }}
+          only-xlate: ${{ !contains(matrix.run, '--against') }}
 
       - if: contains(matrix.run, '--count')
         run: sudo apt-get update -qq && sudo apt-get install -qq -y valgrind > /dev/null
@@ -492,10 +492,6 @@ jobs:
           [[ "${args[0]}" =~ ^[a-z0-9-]+\.js$ ]] || { echo "::error::bots starts with the name of a program in tests/harness/bin"; exit 1; }
           out="$RUNNER_TEMP/bots"
           mkdir -p "$out"
-          if [[ "${args[0]}" == same-bytes.js ]]; then
-            node tests/harness/bin/same-bytes.js "${args[@]:1}" --after "$REFRACT_XLATE" --out "$out/report.json"
-            exit
-          fi
           # Ports from 31000 on. Linux hands out those from 32768 on to whoever connects, so a server may find one of them taken.
           node "tests/harness/bin/${args[0]}" --slot 100 "${args[@]:1}" --log-dir "$out" --out "$out/report.json" || { echo "::error::${args[*]} failed"; exit 1; }
 
