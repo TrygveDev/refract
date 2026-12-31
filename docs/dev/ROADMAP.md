@@ -444,6 +444,8 @@ out. All *read in the client's files* unless it says otherwise.
   more than 0.6 million (*counted*), or 1.7 ms there (*timed*, run 51252868890). What takes longest now comes right after it, the biomes: 1.4 to
   4.5 ms on GitHub's machines with 120 of a data pack (*timed*, run 51629282152). Three steps still take each
   biome apart (`s777_778`, `s773_774`, `s768_769`). The aim is 1 ms a frame.
+  Without a data pack the longest are the server's tags, 1.6 to 1.7 ms, and up to 1.20.1 the play `login`, 1.7 to 1.9, which takes the tags the rest of the way (*timed* in 180 joins on 1.8.9, 1.12.2 and 1.16.5, run 53021301553, in processor time).
+  Each step takes little of that. A game up to 1.12.2 gets neither tags nor commands, so both end early for it and its `login` takes 0.8 to 1.0 ms. By the clock, with Mojang's game drawing on the same machine, the tags took 1.8 to 5.7 ms (run 53019032997).
 - **A full box of enchanted gear put down in creative mode** is the one packet of a player's that takes a little longer than it should: 2.2 to 2.7 ms on 1.8.9 to 1.12.2 (*timed*, run 51629282152), where `slowest.js` allows 2 and Calcite 20.
   No single step does it: it takes 77,000 loop turns on 1.21.8 and more with every step down, up to 409,000 on 1.12.2 (*counted*). Start: `slowest.js --all 1.8.9`.
 - **A step's storage is moved for every packet one of its handlers gets**, and back after it. *Measured*: where it stays, a call takes 2 to 4 % less (run 51664751135, 20 and 50 players, branch `try/stores-stay`). It takes `unsafe` in our
