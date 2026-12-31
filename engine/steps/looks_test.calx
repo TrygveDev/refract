@@ -24,6 +24,7 @@ import steps.s316_335.store.{make}
 import steps.s777_778.armor.{own_leather}
 import steps.s777_778.coats.{BARRIER}
 import steps.s777_778.hand.{in_own}
+import steps.s777_778.heads.{no_signal_sum}
 import steps.s777_778.maps.{FALLING_BLOCK}
 import steps.s777_778.numbers.{go_past_numbers, numbers_of}
 import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, PAUSE, joined_message, ready_message, sheets_answer, wake_message}
@@ -4746,6 +4747,230 @@ fn what_goes_as_another_block_says_which_state_of_it_that_is() ! Error {
 
 // `block_state` with { age: "1" }.
 const OLDER: str = "01004f01036167650131"
+
+// The first grown shelf mushroom, the first young one, and a player's head on a wall with a signal and without.
+const GROWN: i32 = 11644
+const YOUNG_ONE: i32 = 11640
+const SIGNALED: i32 = 13247
+const HEAD_ITEM: i32 = 1411
+// The clients whose grown shelf mushrooms are heads.
+fn has_heads(client: i32) -> bool { return client >= 773 and client <= 776 }
+
+// The body of a head's picture behind its position: its kind, and { profile: { texture: "refract:clear" } }.
+fn clear_face() -> String { return "100a0a{nbt_text("profile")}08{nbt_text("texture")}{nbt_text("refract:clear")}0000" }
+
+// A short text as NBT has it.
+fn nbt_text(text: str) -> String {
+    var w = Writer.new()
+    w.u16(u16.wrap(text.len()))
+    w.raw(String(text).to_bytes())
+    return to_hex(w.into_bytes())
+}
+
+// The data of a real head that somebody has given a name.
+fn named_head() -> String { return "0a08{nbt_text("custom_name")}{nbt_text("Alex")}00" }
+
+fn many_blocks(rig: mut Rig, states: List<i32>) -> List<String> {
+    var w = Writer.new()
+    // The section at 0, 4 and 0, whose first blocks these are.
+    w.i64(4)
+    w.varint(i32.wrap(states.len()))
+    for (i, state) in states.enumerate() { w.varlong((i64(state) << 12) | (i64.wrap(i) << 8)) }
+    return rig.server("multi_block_change", w)
+}
+
+fn server_done(rig: mut Rig, sequence: i32) -> List<String> {
+    var w = Writer.new()
+    w.varint(sequence)
+    return rig.server("acknowledge_player_digging", w)
+}
+
+fn hits_one(rig: mut Rig, sequence: i32) {
+    var w = Writer.new()
+    w.varint(0)
+    w.position(Position { x: 1, y: 70, z: 1 }, rig.client)
+    w.u8(1)
+    w.varint(sequence)
+    _ = rig.does("block_dig", w)
+}
+
+// A game draws the face of a player it makes up on a head without a picture, so both come at once.
+@test
+fn a_grown_shelf_mushroom_comes_with_its_clear_picture() ! Error {
+    let (alone, beside, both): (List<String>, List<String>, List<String>) = (["block_change"], ["block_change", "tile_entity_data"], ["bundle_delimiter", "block_change", "tile_entity_data", "bundle_delimiter"])
+    for client in [772, 773, 774, 775, 776] {
+        for says in [LOADED, DECLINED] {
+            var rig = rig_in_a_world(client)
+            _ = rig.server("chunk_batch_start", Writer.new())
+            _ = rig.answer(says)
+            let on = has_heads(client) and says == LOADED
+            let states = below(client, Registry.BlockState)
+            for side in 0..4 {
+                assert(rig.block(YOUNG_ONE + side) == alone and rig.out.problems.is_empty(), "{client}: {rig.names()}")
+                assert(rig.block(GROWN + side) == (if on { both.copy() } else { alone.copy() }), "{client}: {rig.names()}")
+                let shown = try rig.shown()
+                assert((shown == states[usize.wrap(SIGNALED + side * 2)]) == on, "{client}: {shown}")
+                if on { assert(to_hex(rig.out.body(rig.out.to_client[2]))[16..] == clear_face(), to_hex(rig.out.body(rig.out.to_client[2]))) }
+                // A real head has no signal beside those, and nothing is said of its picture.
+                for signal in [0, 1] {
+                    assert(rig.block(SIGNALED + side * 2 + signal) == alone)
+                    assert((try rig.shown()) == states[usize.wrap(SIGNALED + side * 2 + (if on { 1 } else { signal }))], "{client}: {side} {signal} with {says}")
+                }
+            }
+            if not has_heads(client) { continue }
+            // Many at once, of which two are heads.
+            let several = many_blocks(mut rig, [GROWN, 1, YOUNG_ONE, GROWN + 3])
+            assert(several == (if on { ["bundle_delimiter", "multi_block_change", "tile_entity_data", "tile_entity_data", "bundle_delimiter"].to_list().map(|n| String(n)) } else { [String("multi_block_change")] }), "{several}")
+            // Within a bundle of the server's own it only goes behind the block.
+            assert(rig.server("bundle_delimiter", Writer.new()).len() == 1usize)
+            assert(rig.block(GROWN) == (if on { beside.copy() } else { alone.copy() }), "{rig.names()}")
+            assert(rig.server("bundle_delimiter", Writer.new()).len() == 1usize)
+            assert(rig.block(GROWN) == (if on { both.copy() } else { alone.copy() }))
+            // A creative player hits it, and it stays. Their game puts back a head without its picture.
+            let (known, again): (List<String>, List<String>) = (["acknowledge_player_digging"], ["bundle_delimiter", "acknowledge_player_digging", "tile_entity_data", "bundle_delimiter"])
+            hits_one(mut rig, 5)
+            assert(server_done(mut rig, 4) == known)
+            assert(server_done(mut rig, 5) == (if on { again.copy() } else { known.copy() }), "{rig.names()}")
+            assert(server_done(mut rig, 6) == known)
+            // It is gone, or is something else.
+            for other in [0, YOUNG_ONE, SIGNALED] {
+                _ = rig.block(GROWN)
+                hits_one(mut rig, 7)
+                _ = rig.block(other)
+                assert(server_done(mut rig, 7) == known, "{other}: {rig.names()}")
+            }
+        }
+    }
+}
+
+// A chunk with grown shelf mushrooms and a real head: the numbers of its blocks' data, and that data.
+fn chunk_with_heads(client: i32, says: i32, step_by_step: bool) -> List<String> {
+    var rig = rig_in_a_world(client, step_by_step)
+    _ = rig.server("chunk_batch_start", Writer.new())
+    _ = rig.answer(says)
+    var data = Writer.new()
+    for palette in [[0, GROWN].to_list(), [0, YOUNG_ONE].to_list(), [0, GROWN + 1].to_list()] {
+        data.i16(4096)
+        data.i16(0)
+        data.u8(4)
+        data.varint(2)
+        for state in palette { data.varint(state) }
+        // The third block of the first row and the last one of all.
+        for i in 0..256 { data.i64(if i == 0 { 0x100 } else if i == 255 { 0x1000000000000000 } else { 0 }) }
+        data.u8(0)
+        data.varint(1)
+    }
+    var w = Writer.new()
+    for n in [2, -3] { w.i32(n) }
+    w.varint(0)
+    let bytes = data.into_bytes()
+    w.byte_array(bytes)
+    // A real head with a name.
+    w.varint(1)
+    w.u8(0x55)
+    w.i16(3)
+    w.varint(16)
+    w.raw(from_hex(named_head()))
+    for _ in 0..6 { w.varint(0) }
+    rig.out = Output.new()
+    _ = rig.server("map_chunk", w)
+    assert(rig.out.problems.is_empty() and rig.names().len() >= 1usize)
+    return rig.out.to_client.map(|p| to_hex(rig.out.body(p)))
+}
+
+@test
+fn a_chunk_has_the_clear_pictures_of_its_shelf_mushrooms() {
+    for client in [772, 773, 774, 775, 776] {
+        for says in [LOADED, DECLINED] {
+            let (whole, steps) = (chunk_with_heads(client, says, false), chunk_with_heads(client, says, true))
+            assert(whole == steps, "{client}")
+            let real = "55000310{named_head()}"
+            let on = has_heads(client) and says == LOADED
+            // X and z in the chunk, and y: 2 and 0 at 0, 15 and 15 at 15, and the same two sections up.
+            var wanted = "{if on { "05" } else { "01" }}{real}"
+            if on { for place in ["200000", "ff000f", "200020", "ff002f"] { wanted = "{wanted}{place}{clear_face()}" } }
+            assert(whole[0].contains(wanted), "{client}: {whole[0][whole[0].len() - 700..]}")
+            assert(whole[0].contains(hex_text("refract:clear")) == on)
+        }
+    }
+}
+
+// Or a real head beside redstone would be a shelf mushroom until the server has answered.
+@test
+fn a_players_head_says_that_it_has_no_signal() ! Error {
+    for client in protocols() {
+        if client < 768 or client >= 777 { continue }
+        for says in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(says).is_empty())
+            let (stack, back) = try there_and_back(mut rig, HEAD_ITEM)
+            assert(to_hex(stack).contains("{with_length("powered")}{with_length("false")}") == (has_heads(client) and says == LOADED), "{client}: {to_hex(stack)}")
+            assert(back == untouched(HEAD_ITEM), "{client}: it came back as {back}")
+            // One that says itself what it puts down still says so.
+            let (_, older) = try there_and_back(mut rig, HEAD_ITEM, OLDER)
+            assert(older == untouched(HEAD_ITEM, "01004f0701036167650131"), "{client}: {older}")
+            // Another head has nothing to do with it.
+            let (skull, _) = try there_and_back(mut rig, HEAD_ITEM - 2)
+            assert(not to_hex(skull).contains(with_length("powered")), "{client}")
+        }
+    }
+}
+
+// A plugin's head has data of its own, and then a click has a checksum of all it says. The server hears nothing of what it doesn't know, or it would send the head again each time.
+@test
+fn a_click_on_a_plugins_head_says_what_the_server_knows() ! Error {
+    for client in [773, 774, 775, 776] {
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        assert(rig.answer(LOADED).is_empty())
+        var r = Reader.new((try there_and_back(mut rig, HEAD_ITEM)).0)
+        assert((try r.varint()) == 1)
+        let item = try r.varint()
+        assert((try r.varint()) == 1 and (try r.varint()) == 0)
+        let kind = try r.varint()
+        for (sum, stays) in [(no_signal_sum(), false), (no_signal_sum() + 1, true)] {
+            var click = Writer.new()
+            for v in [0, 0] { click.varint(v) }
+            click.i16(i16.wrap(HELD))
+            click.u8(0)
+            for v in [0, 0] { click.varint(v) }
+            click.bool(true)
+            for v in [item, 1, 2, 0] { click.varint(v) }
+            click.i32(0x01020304)
+            click.varint(kind)
+            click.i32(sum)
+            click.varint(0)
+            rig.out = Output.new()
+            _ = rig.does("window_click", click)
+            assert(rig.out.to_server.len() == 1usize and rig.out.problems.is_empty(), "{client}: {rig.out.problems}")
+            let body = to_hex(rig.out.body(rig.out.to_server[0]))
+            assert(body.ends_with("01830b0101000102030400") == not stays, "{client}: {body}")
+        }
+    }
+}
+
+// A game shows the face of a head that is no block, whatever its pack has on it.
+@test
+fn a_grown_shelf_mushroom_in_a_display_is_no_head() {
+    for client in [773, 774, 775, 776] {
+        let states = below(client, Registry.BlockState)
+        for says in [LOADED, DECLINED] {
+            var rig = rig_in_a_world(client)
+            _ = rig.server("chunk_batch_start", Writer.new())
+            _ = rig.answer(says)
+            for side in 0..4 {
+                block_comes(mut rig, GROWN + side)
+                let body = to_hex(rig.out.body(rig.out.to_client[rig.out.to_client.len() - 1]))
+                var door = Writer.new()
+                door.varint(states[usize.wrap(14836 + side * 16)])
+                assert(body.ends_with("{to_hex(door.into_bytes())}ff") == (says == LOADED), "{client}: {body}")
+            }
+        }
+    }
+}
 
 // The host sends every stack once more then (`Ctx.resend`).
 @test

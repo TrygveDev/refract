@@ -18,6 +18,7 @@ Before the next release, move those details into its release files. Remove each 
 - On 1.9 to 1.12.2 with the pack you can see how worn your trident is while you aim.
 - On 1.9 to 1.13.2 you can read and hit a wall hanging sign in the middle of its block, even from the side.
 - On 1.9 to 1.13.2 with the pack, a brush and a warped fungus on a stick show how many uses they have left to within one pixel on the bar.
+- On 1.21.9 to 26.2 with the pack, a grown shelf mushroom stops you, holds you and is hit about where you see it. You used to walk through most of it.
 - On 1.17 to 1.21.8 with the pack, the middle of a tall icicle is as thick to aim at and bump into as it looks, and fewer clicks go past the thin piece next to its tip.
 - On 1.9 to 1.13.2 with the pack, the durability bar of copper and netherite armor is now within one pixel of the right length.
 - On 1.9 to 1.13.2 with the pack, you can now aim under the leaves of both kinds of azalea.
@@ -30,7 +31,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.9 to 1.13.2 with the pack, you can aim at carrots, potatoes and nether wart at their full height as they grow.** A click near the top could hit the block behind them.
 - **On 1.16 to 1.19.3, floating text from plugins has its own size with the pack, with its own box and its shadow.** It used to look like a name tag, however large the plugin made it. On 1.19.3 and older, floating text also stands a pixel lower, as on 26.4.
 - **On 1.14 to 1.19.3, blocks that a plugin or a map puts up as displays are as large as they should be, with the pack.** They used to be five eighths of that. Newer blocks look like themselves there now too, such as resin bricks. Those players download 0.3 to 0.4 MB more.
-- **On 1.19.3 and older, blocks, items and texts that a plugin puts beside, behind or low on a mob or a player are where they belong, and go along with them.** They used to be over the middle, up to a third of a block too high or too low, and more than eight on one mob were small and spun. On 1.8 a text over somebody was one line inside their head.
+- **On 1.19.3 and older, blocks, items and texts that a plugin puts beside, behind or low on a mob or a player are where they belong, and go along with them.** So are they on a minecart or a boat, on 1.9 and newer. They used to be over the middle, up to a third of a block too high or too low, and more than eight on one mob were small and spun. On 1.8 a text over somebody was one line inside their head.
 - **On 1.9 to 1.19.3, players are no longer thrown out when a plugin takes away more than 64 moving blocks, items or texts at once.** That could happen on 0.5.0 too.
   *For whoever makes the release:* then take the two sentences about 0.5.0 and the next release out of "Keep Refract running" in `plugin/README.md`.
 - **Many turning blocks and items from plugins cost the server far less with players on 1.9 to 1.12.2.** With 200 of them and 20 players, the longest ticks went from 56 to 24 ms on 1.9.4.
