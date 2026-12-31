@@ -1,0 +1,319 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule random_tick_speed 0",
+    "kill @e[type=!player]",
+    "fill -2 -61 -6 22 -61 3 smooth_stone",
+    "fill -2 -60 3 22 -57 3 stripped_birch_log",
+    "setblock 2 -59 2 shelf_mushroom[age=0,facing=north]",
+    "setblock 4 -59 2 tripwire_hook[facing=north]",
+    "setblock 6 -59 2 tripwire_hook[facing=north,powered=true]",
+    "setblock 8 -59 2 tripwire_hook[facing=north,powered=true,attached=true]",
+    "setblock 9 -60 1 stripped_birch_log",
+    "setblock 15 -60 1 stripped_birch_log",
+    "setblock 10 -60 1 tripwire_hook[facing=east]",
+    "setblock 14 -60 1 tripwire_hook[facing=west]",
+    "setblock 11 -60 1 tripwire",
+    "setblock 12 -60 1 tripwire",
+    "setblock 13 -60 1 tripwire",
+    "setblock 18 -59 -2 stripped_birch_log",
+    "setblock 18 -59 -3 shelf_mushroom[age=0,facing=north]",
+    "setblock 18 -59 -1 shelf_mushroom[age=0,facing=south]",
+    "setblock 17 -59 -2 shelf_mushroom[age=0,facing=west]",
+    "setblock 19 -59 -2 shelf_mushroom[age=0,facing=east]"
+  ],
+  "steps": [
+    {
+      "command": "gamemode survival {player}"
+    },
+    {
+      "command": "clear {player}"
+    },
+    {
+      "command": "item replace entity {player} hotbar.0 with dirt 16"
+    },
+    {
+      "command": "item replace entity {player} hotbar.1 with shelf_mushroom 4"
+    },
+    {
+      "key": "1"
+    },
+    {
+      "stand": [
+        5.5,
+        0,
+        -1.8
+      ],
+      "look": [
+        5.5,
+        1.4,
+        3.0
+      ]
+    },
+    {
+      "wait": 3000
+    },
+    {
+      "shot": "from the right, a hook that is pulled and tied, one that is only pulled, an idle one and a young mushroom"
+    },
+    {
+      "stand": [
+        2.5,
+        0,
+        0.9
+      ],
+      "look": [
+        2.5,
+        1.58,
+        2.7
+      ]
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "shot": "aims at the young mushroom"
+    },
+    {
+      "right": 80
+    },
+    {
+      "wait": 700
+    },
+    {
+      "expect": "block 2 -59 1 dirt"
+    },
+    {
+      "command": "setblock 2 -59 1 air"
+    },
+    {
+      "wait": 400
+    },
+    {
+      "stand": [
+        2.5,
+        0,
+        0.9
+      ],
+      "look": [
+        3.5,
+        1.5,
+        3.0
+      ]
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "record": "dirt put down beside the young mushroom"
+    },
+    {
+      "wait": 400
+    },
+    {
+      "right": 80
+    },
+    {
+      "wait": 900
+    },
+    {
+      "cut": 1
+    },
+    {
+      "expect": "block 3 -59 2 dirt"
+    },
+    {
+      "stand": [
+        2.5,
+        0,
+        0.4
+      ],
+      "look": [
+        2.5,
+        1.4,
+        3.0
+      ]
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "shot": "dirt beside the young mushroom"
+    },
+    {
+      "command": "setblock 3 -59 2 air"
+    },
+    {
+      "stand": [
+        2.5,
+        0,
+        0.9
+      ],
+      "look": [
+        2.5,
+        1.58,
+        2.7
+      ]
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "record": "the young mushroom is dug"
+    },
+    {
+      "wait": 400
+    },
+    {
+      "left": 300
+    },
+    {
+      "hears": "block.shelf_mushroom.break",
+      "times": 1
+    },
+    {
+      "cut": 1
+    },
+    {
+      "expect": "block 2 -59 2 air"
+    },
+    {
+      "shot": "the young mushroom is gone"
+    },
+    {
+      "key": "2"
+    },
+    {
+      "wait": 500
+    },
+    {
+      "stand": [
+        2.5,
+        0,
+        0.9
+      ],
+      "look": [
+        2.5,
+        1.5,
+        3.0
+      ]
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "record": "a young mushroom put down by hand"
+    },
+    {
+      "wait": 400
+    },
+    {
+      "right": 80
+    },
+    {
+      "wait": 900
+    },
+    {
+      "cut": 1
+    },
+    {
+      "expect": "block 2 -59 2 shelf_mushroom[facing=north]"
+    },
+    {
+      "shot": "a mushroom put down by hand"
+    },
+    {
+      "stand": [
+        12.5,
+        0,
+        -1.2
+      ],
+      "look": [
+        12.5,
+        0.3,
+        2.5
+      ]
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "shot": "a string between two hooks"
+    },
+    {
+      "expect": "block 10 -60 1 tripwire_hook[attached=true,powered=false]"
+    },
+    {
+      "hold": "w",
+      "ms": 700
+    },
+    {
+      "wait": 600
+    },
+    {
+      "expect": "block 10 -60 1 tripwire_hook[attached=true,powered=true]"
+    },
+    {
+      "shot": "in the string"
+    },
+    {
+      "stand": [
+        12.5,
+        0,
+        -1.2
+      ],
+      "look": [
+        12.5,
+        0.3,
+        2.5
+      ]
+    },
+    {
+      "wait": 1800
+    },
+    {
+      "expect": "block 14 -60 1 tripwire_hook[attached=true,powered=false]"
+    },
+    {
+      "shot": "out of the string again"
+    },
+    {
+      "stand": [
+        20.3,
+        0,
+        -4.3
+      ],
+      "look": [
+        18.5,
+        1.4,
+        -1.5
+      ]
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "shot": "young ones to the east and the north"
+    },
+    {
+      "stand": [
+        16.7,
+        0,
+        0.3
+      ],
+      "look": [
+        18.5,
+        1.4,
+        -1.5
+      ]
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "shot": "young ones to the west and the south"
+    }
+  ]
+}
