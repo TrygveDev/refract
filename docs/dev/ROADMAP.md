@@ -207,7 +207,9 @@ packets. What is left:
   Next are 1.12.2 to 1.9, and 1.8 last. All 26 hanging signs still count as missing in Blocks through 1.13.2. An item that cannot stack still counts as missing if using it differs too.
   Still missing from 1.19.3 down, newest first, and what each would take:
   - Golden dandelions, heavy cores, sulfur spikes and pale moss have a real block of their form there, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an item frame or an armor stand for each one near by. From 1.18.2 down so do mud and some ages
-    of carrots, potatoes and nether wart, and from 1.16.5 down a moss carpet.
+    of carrots, potatoes and nether wart on 1.14 to 1.18.2, and from 1.16.5 down a moss carpet.
+  - On 1.9 to 1.13.2 the pack leaves carrots, potatoes and nether wart all their heights. A few more plants need a stand nearby.
+    Mud still counts as missing. On 1.13.2 soul sand slows you down and eight layers of snow can vanish if their support changes. Both have a closer shape than farmland. *Read in the client jar.*
   - A shelf mushroom up to 1.19.2 has nothing left to go on. Newer trapdoors have every state of a trapdoor there. A lightning rod has four dry states to spare that lie, and a mushroom eight looks. It also reaches through its
     whole place, where most of a mushroom's is empty (*counted*, 1.17 to 1.19.2).
   - A pale oak sapling up to 1.15.2 would need a state of another sapling. Six are to spare, for seven newer plants (*counted*).
