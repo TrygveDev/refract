@@ -87,16 +87,20 @@ Players on **1.19.2 and older** can read chat, but nobody sees what they send. T
 Their game cannot sign messages the way 26.4 requires, and Refract cannot sign for them.
 Refract tells the player why and writes one notice in the server log.
 
-To let these players chat, keep `online-mode=true`, set the following in `server.properties` and restart the server.
+To let these players chat, keep `online-mode=true`, set the following in `calcite.properties` and restart the server.
 
 ```properties
-enforce-secure-profile=false
+unsigned-chat-for-older-versions=true
 ```
 
-**This changes chat for everyone.** Calcite still checks each account with Mojang at login.
+Calcite still checks each account with Mojang at login, and everyone on 1.19.3 and newer still has to sign. What you give up:
 
-- Messages from 1.19.2 and older are unsigned. The log marks them `[Not Secure]`. Players cannot report them to Mojang.
-- Games on 1.19.3 and newer still sign messages, but the server accepts unsigned messages from modified games too.
+- Messages from 1.19.2 and older are unsigned, so only the login shows who wrote them. The log marks them `[Not Secure]`.
+- Players cannot report those messages to Mojang or hide them in the game's Social Interactions screen. Bans, `/msg` and chat plugins work as usual.
+
+**If your Calcite does not have that setting yet**, set `enforce-secure-profile=false` in `server.properties` instead. That changes chat for everyone:
+
+- The server also accepts unsigned messages from modified games on 1.19.3 and newer.
 - Newer games warn players when they join that chat messages cannot be verified.
 
 ## Newer textures
