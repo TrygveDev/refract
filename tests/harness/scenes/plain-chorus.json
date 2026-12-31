@@ -118,14 +118,14 @@
   },
   {
    "stand": [
-    2.5,
+    1.5,
     0,
-    5.6
+    4.0
    ],
    "look": [
-    2.05,
-    0.5,
-    6.5
+    1.5,
+    0.45,
+    6.2
    ]
   },
   {
@@ -138,7 +138,10 @@
    "wait": 900
   },
   {
-   "shot": "dirt beside the foot of the column"
+   "shot": "dirt before the foot of the column"
+  },
+  {
+   "expect": "block 1 -60 5 dirt"
   },
   {
    "command": "item replace entity {player} hotbar.0 with iron_axe"

@@ -137,6 +137,24 @@
     },
     {
       "stand": [
+        0.5,
+        0,
+        3.6
+      ],
+      "look": [
+        0.5,
+        2.5,
+        6.2
+      ]
+    },
+    {
+      "wait": 700
+    },
+    {
+      "shot": "aims at the thin piece that hangs"
+    },
+    {
+      "stand": [
         4.5,
         0,
         3.6
@@ -152,6 +170,24 @@
     },
     {
       "shot": "aims at a middle piece that stands"
+    },
+    {
+      "stand": [
+        4.5,
+        0,
+        3.6
+      ],
+      "look": [
+        4.5,
+        4.5,
+        6.2
+      ]
+    },
+    {
+      "wait": 700
+    },
+    {
+      "shot": "aims at the thin piece that stands"
     },
     {
       "command": "fill -1 -59 2 6 -59 4 glass"

@@ -248,10 +248,13 @@ From 1.17 to 1.21.8 there is no rod with wax to lend, so displays or armor stand
 The thick parts have a cactus, a chorus flower or leaves under them. What flies off an icicle is ice there too, so where such a block is lent to others it gets one of its own (`freezing`).
 
 **The middle and the thin piece of an icicle lie on plants of chorus** (`lentStumps` in `under.js`) from 1.17 to 1.21.8. One with an arm up and no other is as thick as the middle piece, 10 pixels, and only its lowest 3 pixels are open, so 5 % of what is aimed at one
-goes past, where 41 % went past the lightning rod. One with no arm at all is under the thin piece of one that hangs: 10 % go past, where 31 % did.
+goes past. It was the lightning rod up to 1.21.4, where 41 % went past, and a cactus from 1.21.5 on, which is two pixels thicker on each side. One with no arm at all is under the thin piece: 10 % go past, where 31 % did. The tip stays on its rod: no click goes past the plant, but it is two pixels thicker on each side.
 The game makes neither, and `/setblock` and `/fill` look at the blocks around and don't either (`ChorusPlantBlock.canSurvive`, `updateShape` and `getStateWithConnections`, *read in the 26.4.1 jar*). But a plugin that sets the block as it comes leaves one with no arm, and one with an
 arm up at the foot of a column (*seen* on Calcite, scene `plain-chorus.json`, run 53020371788). So a real one keeps its value near the player and has a coat of its own. Its body and outline are its own, and it is gone from sight about as late as the server's answer when somebody digs it.
 From 1.21.9 on the game draws icicles in the chunk, where one state has one picture. A real plant would have to go as another there, so the icicle lies on rods and a cactus as before.
+
+**Two more that look free and are not.** A pale moss carpet that is only sides is broken after three ticks by hand, where a dry bush, eyeblossoms and resin on a wall break at the first hit, and the game itself makes it air as soon as something beside it changes (`MossyCarpetBlock.updateShape`).
+Redstone dust to one side only is worked out anew by the game when the block above it changes (`RedStoneWireBlock.updateShape`, both *read in the jars*). So neither is lent.
 
 **What is dark doesn't go on what shines.** The game works out light by itself when a block changes, so two potted plants on copper lanterns lit up the room they were put in.
 
