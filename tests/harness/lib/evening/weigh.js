@@ -183,10 +183,13 @@ export function countInstructions ({ xlate, record, clients, packets = 20000, to
   const input = once.subarray(0, frames[Math.min(packets, frames.length) - 1].offset)
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-count-'))
   const all = {}
+  // Valgrind gives no function its name when it can't read a program's notes for debuggers. Without those it takes the names of the program itself.
+  const lean = path.join(dir, 'xlate')
   try {
+    execFileSync('strip', ['--strip-debug', '-o', lean, path.resolve(xlate)])
     for (const protocol of clients) {
       const file = path.join(dir, String(protocol))
-      const run = spawnSync('valgrind', ['--tool=callgrind', `--callgrind-out-file=${file}`, path.resolve(xlate), '--server', '779', '--client', String(protocol), '--state', 'join', '--bound', 'clientbound'], { input, maxBuffer: 2 ** 31 - 1, env: { ...process.env, GLIBC_TUNABLES: LOOPS } })
+      const run = spawnSync('valgrind', ['--tool=callgrind', `--callgrind-out-file=${file}`, lean, '--server', '779', '--client', String(protocol), '--state', 'join', '--bound', 'clientbound'], { input, maxBuffer: 2 ** 31 - 1, env: { ...process.env, GLIBC_TUNABLES: LOOPS } })
       const total = Number(/Collected : (\d+)/.exec(String(run.stderr))?.[1])
       if (!total) throw new Error(`valgrind said: ${String(run.error ?? run.stderr).slice(-600)}`)
       const annotate = (...options) => execFileSync('callgrind_annotate', ['--auto=no', '--threshold=100', ...options, file], { encoding: 'utf8', maxBuffer: 2 ** 30 }).split('\n')
