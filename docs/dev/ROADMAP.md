@@ -205,6 +205,9 @@ packets. What is left:
     Powder snow is a cobweb or a vine: one holds the player, the other is climbed. A chain that lies is an end rod, which shines and sparkles.
 - **Some blocks vanish without a sound for who breaks them**, where the server is through at the first hit and the older game isn't: hanging pale moss on 1.21.2 and 1.21.3, vines of the Nether and of caves up to 1.15.2, and nether sprouts, leaf litter, frogspawn, pitcher crops and fans of coral up to 1.12.2.
   Refract plays that itself for seven other blocks, whose places it remembers (`SOFT` in `engine/gen/obstacles.calx`). There are too many of these to remember each. *Read in code.*
+- **On 1.13 to 1.20.2, what a player holds works a moment late on some newer blocks**, with the pack: those that go as a note block, a dispenser or a dropper, whose click the older game keeps for itself. The engine goes on with it when the server has answered (`engine/taken.calx`), and the arm swings before that, up to every
+  fifth of a second while the button is held. Next: the blocks players build with most, such as deepslate, tuff and the newer woods, go on states that take no click, and rare ones on these. *Counted*: 123 blocks go as one of the three on 1.13.2, 134 on 1.14.4, 73 on 1.16.5, 19 on 1.18.2 and 7 on 1.19.3, a few of which take a click themselves, such as a loom.
+  On 1.8 none of it works on an observer, a campfire or a sculk sensor, as nobody tells that game that it uses an item.
 - **What a game can't have leaves its count**, so that 100 % is everything that game can do. We have checked 1.13 and newer ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)).
   Next are 1.12.2 to 1.9, and 1.8 last. All 26 hanging signs still count as missing in Blocks through 1.13.2. An item that cannot stack still counts as missing if using it differs too.
   Still missing from 1.19.3 down, newest first, and what each would take:

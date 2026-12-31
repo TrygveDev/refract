@@ -70,6 +70,7 @@
   {"up_to": "1.19.4", "from": "1.19.3", "what": "you can fit less text on each line of a hanging sign. Without the pack, nearly full lines can lose their last word", "how": "its own game"},
   {"up_to": "1.19.4", "from": "1.19.3", "what": "with the pack, hanging signs made of newer wood look like oak or birch while you edit them", "how": "its own game"},
   {"up_to": "1.19.4", "from": "1.19.3", "what": "with the pack, jungle hanging signs look like oak beyond display range. When you place one, it appears only after the server responds", "how": "its own game"},
+  {"up_to": "1.19.3", "from": "1.13", "what": "with the pack, what you hold works a moment late while you look at some newer blocks, such as stripped pale oak wood and, through 1.16.5, deepslate bricks. Your arm swings first", "how": "its own game"},
   {"up_to": "1.19.3", "from": "1.16", "what": "with the pack, cactus flowers, dry grass, firefly bushes and hanging moss sound like other plants when you place them. If you click a block they can't grow on, you see them for a moment before the server takes them away. A cactus flower on a cactus appears only after the server responds", "how": "its own game"},
   {"up_to": "1.19.3", "from": "1.17", "what": "with the pack, a sulfur spike or icicle looks like dripstone for a moment when you place it. On another one it appears only after the server responds", "how": "its own game"},
   {"up_to": "1.19.3", "from": "1.16", "what": "with the pack, middle clicking twisting vines in survival does not put them in your hand", "how": "read in code"},
