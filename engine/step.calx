@@ -43,6 +43,7 @@ import settings.{Settings}
 import state.{Bound, Dir, Side, State, bound_name, dir_name, source_side, state_name, states, table_index}
 import textures.joined.{Joined, mark_of}
 import textures.looks.{How, Mob}
+import textures.met.{Larger}
 import textures.sounds.{Discs, Served}
 import types.column.{Column}
 import version.{CONFIGURATION_FROM, step_name}
@@ -288,6 +289,11 @@ impl<S> Ctx<S> {
         self.effects.push(Effect.WantDiscs(lost))
     }
 
+    /// Tells the host that a client which holds one pack met a disc that is only in the larger one, or what came of that pack (`textures.met`).
+    pub fn larger(mut self, news: Larger) {
+        self.effects.push(Effect.Larger(news))
+    }
+
     /// Asks the host to close the connection. Packets sent before and after this call in the
     /// same handler are still delivered.
     pub fn close(mut self, reason: String) {
@@ -524,6 +530,12 @@ impl<S> Ctx<S> {
         return if s.value.flag("newer_sounds") { s.value.sounds.copy() } else { none }
     }
 
+    /// The larger pack with those and the largest music discs, if this client should have it and the operator wants it.
+    pub fn larger_pack(self) -> Served? {
+        let s = self.settings else return none
+        return if s.value.flag("newer_sounds") { s.value.larger.copy() } else { none }
+    }
+
     /// The pack with the largest music discs, if the client should have it from a visit before and the operator wants it.
     pub fn disc_pack(self) -> Discs? {
         let s = self.settings else return none
@@ -536,15 +548,16 @@ impl<S> Ctx<S> {
     }
 
     /// The pack made of the server's own at `url` with the SHA-1 `sha1` and Refract's for this client, if the host has it, or
-    /// the client from before a restart (`kept_packs`). One that has the newer `sounds` too goes before one without, unless none of those is wanted.
-    pub fn joined_pack(self, url: String, sha1: String, sounds: bool = true) -> Joined? {
+    /// the client from before a restart (`kept_packs`). One that has the newer `sounds` too goes before one without, and a `larger` one before that, unless none of those is wanted.
+    pub fn joined_pack(self, url: String, sha1: String, sounds: bool = true, larger: bool = false) -> Joined? {
         var out: Joined? = none
         if let s = self.settings {
             let mark = mark_of(url)
             for j in s.value.joined {
                 if j.mark != mark or not (j.of.is_empty() or j.of == sha1) { continue }
-                if j.sounds and sounds and s.value.flag("newer_sounds") { return some(j.copy()) }
-                if not j.sounds and out == none { out = some(j.copy()) }
+                if (j.sounds and not (sounds and s.value.flag("newer_sounds"))) or (j.larger and not larger) { continue }
+                let better = if let one = out { (j.larger and not one.larger) or (j.sounds and not one.sounds) } else { true }
+                if better { out = some(j.copy()) }
             }
         }
         return out

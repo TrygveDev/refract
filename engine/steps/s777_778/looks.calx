@@ -81,8 +81,6 @@ pub struct Other {
     pub waits: bool = false
     /// Whether it has said that it has this one.
     pub loaded: bool = false
-    /// Whether the game couldn't fetch one with both and may ask about that until it has this one.
-    pub asks: bool = false
 }
 
 /// The pack of one connection.
@@ -96,8 +94,9 @@ pub struct Look {
     pub refused: bool = false
     /// Those the server was told the client has, also before the client was asked (`packs.vouch`).
     pub vouched: List<Uuid> = []
-    /// Whether the client has had its first `login`.
+    /// Whether the client has had its first `login`, and whether the player has been in the world since.
     pub entered: bool = false
+    pub inside: bool = false
     /// Where Refract's is, if it was made after the client came.
     pub at: String = ""
     /// Whether the host was asked for it since the last `login` (`Ctx.await_pack`).
@@ -106,6 +105,12 @@ pub struct Look {
     pub late: bool = false
     /// Whether the pack the client was offered has the newer sounds in it (`textures.sounds`).
     pub sounds: bool = false
+    /// The SHA-1 of the one it was offered if that is the larger one, with the largest music discs in it, that of the last larger one it had, and whether it gets the usual one whatever there is.
+    pub larger: String = ""
+    pub has_larger: String = ""
+    pub smaller: bool = false
+    /// Whether the game couldn't fetch a pack its player was never asked about, and may ask about that until it has the one it is offered in its place.
+    pub asks: bool = false
     /// The pack with the largest music discs, and which one that is once it was offered.
     pub songs: Songs = Songs.Unsaid
     pub discs: Uuid? = none

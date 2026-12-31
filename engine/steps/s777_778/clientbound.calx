@@ -22,7 +22,7 @@ import steps.s777_778.laid.{Coated}
 import steps.s777_778.learned.{Learned}
 import steps.s777_778.lights.{ALONE, CHECKED, Glow, WITH_CHUNKS}
 import steps.s777_778.obstacles.{Found, set_in, waxed_in}
-import steps.s777_778.packs.{joined, keeps_recipes}
+import steps.s777_778.packs.{SEVERAL_PACKS, joined, keeps_recipes}
 import steps.s777_778.particles.{particle_for, piece_for, piece_of}
 import steps.s777_778.shelved.{SHELF, states_at}
 import steps.s777_778.shelves.{lay_out}
@@ -32,6 +32,7 @@ import steps.s777_778.store.{Store}
 import steps.s777_778.values.{END, Made, next, particle, recipe_display, slot_display, value}
 import textures.alike.{sent_as}
 import textures.looks.{GUARD, MOB_IDS, OWN}
+import textures.met.{Larger}
 import types.column.{Column}
 import types.cutting.{Cuts, item_set}
 import types.copper.{has_wax}
@@ -1079,6 +1080,7 @@ impl Handler<Store> for LevelEvent {
             EVENT_JUKEBOX => ctx.store.song(data),
             _ => data,
         })
+        if event == EVENT_JUKEBOX and ctx.words.client < SEVERAL_PACKS and ctx.store.lacks_song(data) { ctx.larger(Larger.Met) }
         try ctx.r.copy_to(mut ctx.w, 1usize)
     }
 }

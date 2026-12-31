@@ -8,13 +8,16 @@
 ///
 /// A name is half a block above the top of who has it. That is a marker, which has no height, or a cloud. So the lines of a text ride on a pile of clouds, some by way of fangs, each where it is as near as can be to where 1.19.4 draws it.
 /// That is within a sixth of a block, and for the lowest places within three tenths. Without the fangs there is room for a line in every three eighths of a block, and not in every quarter, so that many lines are farther apart.
+/// If one would be more than a tenth of a block off or a twentieth too far from the next, or if they belong beside somebody, all are names of stands that ride nothing and go along with who carries them (`mounts`). So are all on 1.8.
 ///
 /// No game lets a cloud burn, and up to 1.14.4 the name of a stand is as bright as can be wherever it is. So a text that shines is on stands alone, and one that doesn't is on clouds alone there, unless it is lower than any.
 module steps.s761_762.captions
 
 import step.{Ctx}
-import steps.s761_762.display.{Caption, Displays, NAME_OVER, PLAYER, Rung, SLEEPS, SWIMS, Shown}
-import steps.s761_762.stands.{cloud, destroy, line, put, ride, shines, stand}
+import steps.s761_762.display.{Caption, Displays, NAME_OVER, Rung, Shown, add}
+import steps.s761_762.mounts.{Mount, PLAYER, SLEEPS, SPINS, SWIMS}
+import steps.s761_762.slides.{Vec3}
+import steps.s761_762.stands.{cloud, destroy, goes_on, line, put, ride, shines, stand}
 import steps.s761_762.store.{Store}
 import wire.{Uuid}
 
@@ -74,10 +77,10 @@ fn named(client: i32, burns: bool, lowest: f64) -> Named {
 pub fn rise(displays: Displays, client: i32, mount: i32?) -> f64 {
     var kind = PLAYER
     if let id = mount {
-        kind = displays.mounts.get(id) ?? PLAYER
+        if let it = displays.mounts.find(id) { kind = it.kind }
         if let pose = displays.lying.get(id) {
             if i32(pose) == SLEEPS { return SLEEPING }
-            if i32(pose) < SWIMS or client >= SWIMMERS { return LYING }
+            if i32(pose) < SWIMS or (i32(pose) <= SPINS and client >= SWIMMERS) { return LYING }
         }
     }
     let all = RISES.to_bytes()
@@ -152,21 +155,108 @@ fn rungs(wanted: List<f64>, apart: f64, fangs: bool, names: Named) -> List<Rung>
     return out
 }
 
-/// Brings what the client has over who carries `shown` in line with `words`, its lines from the top. Empty ones aren't shown.
-pub fn captions(ctx: mut Ctx<Store>, shown: mut Shown, words: List<String>) ! Error {
+/// How far off its place a line may be on a pile, before all of the text goes along on stands of its own. Two that belong next to each other may be half as much too far apart. Half of that is enough to stay so.
+const ASTRAY: f64 = 0.1
+/// Two places nearer to each other than this, squared, are one.
+const SAME: f64 = 0.0000001
+
+/// Whether two places are apart.
+pub fn elsewhere(a: Vec3, b: Vec3) -> bool { return (a.0 - b.0) * (a.0 - b.0) + (a.1 - b.1) * (a.1 - b.1) + (a.2 - b.2) * (a.2 - b.2) > SAME }
+
+/// Notes with whom display `entity` goes along, or that it does with nobody.
+pub fn along(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown) {
+    let root = if shown.loose { ctx.store.displays.root(shown) } else { none }
+    if root == shown.with { return }
+    if let old = shown.with { parts(mut ctx.store.displays, entity, old) }
+    shown.with = root
+    let now = root else return
+    if let all = mut ctx.store.displays.along.find(now) { all.push(entity) } else { ctx.store.displays.along.insert(now, [entity]) }
+    if let it = mut ctx.store.displays.mounts.find(now) { it.leads = true }
+}
+
+/// Display `entity` no longer goes along with `mount`.
+pub fn parts(displays: mut Displays, entity: i32, mount: i32) {
+    var empty = false
+    if let all = mut displays.along.find(mount) {
+        all.retain(|it| it != entity)
+        empty = all.is_empty()
+    }
+    if not empty { return }
+    _ = displays.along.remove(mount)
+    if let it = mut displays.mounts.find(mount) { it.leads = false }
+}
+
+/// The ID of a stand at `at` that goes along with who carries `shown`. One in the air has the light of its place, and one that is lower than its mount may be in the ground. There it burns up to 1.16.1, as any other marker does.
+pub fn loose_id(ctx: mut Ctx<Store>, shown: Shown, at: Vec3) -> i32 {
+    var ground = at.1
+    if let root = ctx.store.displays.root(shown) { if let it = ctx.store.displays.mounts.find(root) { ground = it.at.1 } }
+    return if at.1 < ground { ctx.store.displays.id() } else { ctx.store.displays.hat_id() }
+}
+
+// The lines `its` on stands that go along, each where `at` says.
+fn beside(ctx: mut Ctx<Store>, shown: mut Shown, its: List<String>, at: List<Vec3>) ! Error {
+    if shown.captions.len() != its.len() or (not shown.captions.is_empty() and not shown.captions[0].rung.loose) {
+        let gone = uncaptioned(mut shown)
+        if not gone.is_empty() { destroy(mut ctx, gone) }
+        for (i, one) in its.enumerate() {
+            let id = loose_id(mut ctx, shown, at[i])
+            try stand(mut ctx, id, uuid(shown, i), at[i])
+            line(mut ctx, id, one, true, shown.burns)
+            shown.pile.push(id)
+            shown.captions.push(Caption { id: id, words: one.copy(), rung: Rung { loose: true }, at: at[i] })
+        }
+        return
+    }
+    for i in 0usize..its.len() {
+        if elsewhere(shown.captions[i].at, at[i]) {
+            goes_on(mut ctx, shown.captions[i].id, shown.captions[i].at, at[i], none)
+            shown.captions[i].at = at[i]
+        }
+        if shown.captions[i].words != its[i] {
+            line(mut ctx, shown.captions[i].id, its[i], false)
+            shown.captions[i].words = its[i].copy()
+        }
+    }
+}
+
+/// Brings what the client has over who carries display `entity` in line with `words`, its lines from the top. Empty ones aren't shown. They may be on a pile or not (`piles`), and `over` is where the display is in the world if
+/// they can go along.
+pub fn captions(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, words: List<String>, piles: bool, over: Vec3?) ! Error {
     let higher = rise(ctx.store.displays, ctx.words.client, ctx.store.displays.root(shown))
     var its = List<String>()
     var wanted = List<f64>()
+    var spots = List<Vec3>()
+    let from = over ?? shown.at
     for (i, one) in words.enumerate() {
         if one == "" or its.len() == MOST { continue }
         its.push(one.copy())
-        wanted.push(shown.line(i, words.len()).1 - shown.at.1 + NAME_OVER + higher)
+        let its_at = shown.line(i, words.len())
+        wanted.push(its_at.1 - shown.at.1 + NAME_OVER + higher)
+        spots.push(add(from, (its_at.0 - shown.at.0, its_at.1 - shown.at.1, its_at.2 - shown.at.2)))
     }
-    let had = shown.captions.map(|c| c.rung)
-    let same = shown.sought.0 == wanted and shown.sought.1 == shown.burns
-    let where = if same { had.copy() } else { rungs(wanted, shown.spacing() * APART, ctx.words.client >= FANGS, named(ctx.words.client, shown.burns, if wanted.is_empty() { 0.0 } else { wanted[wanted.len() - 1usize] })) }
-    if where == had {
-        shown.sought = (wanted, shown.burns)
+    let most = if shown.loose { ASTRAY / 2.0 } else { ASTRAY }
+    var astray = shown.aside()
+    var where = List<Rung>()
+    if piles and (over == none or astray <= most) {
+        if shown.sought.0 != wanted or shown.sought.1 != shown.burns {
+            let lowest = if wanted.is_empty() { 0.0 } else { wanted[wanted.len() - 1usize] }
+            shown.sought = (wanted.copy(), shown.burns, rungs(wanted, shown.spacing() * APART, ctx.words.client >= FANGS, named(ctx.words.client, shown.burns, lowest)))
+        }
+        where = shown.sought.2.copy()
+        for (i, one) in where.enumerate() {
+            let off = up(one) - wanted[i]
+            astray = astray.max(off.abs())
+            // Between two lines one sees half of that.
+            if i > 0usize { astray = astray.max(2.0 * (up(where[i - 1usize]) - wanted[i - 1usize] - off).abs()) }
+        }
+    }
+    shown.loose = over != none and not its.is_empty() and (not piles or astray > most)
+    along(mut ctx, entity, mut shown)
+    if shown.loose or not piles {
+        try beside(mut ctx, mut shown, its, spots)
+        return
+    }
+    if where == shown.captions.map(|c| c.rung) {
         for i in 0usize..its.len() {
             if shown.captions[i].words == its[i] { continue }
             line(mut ctx, shown.captions[i].id, its[i], false)
@@ -176,7 +266,7 @@ pub fn captions(ctx: mut Ctx<Store>, shown: mut Shown, words: List<String>) ! Er
     }
     let gone = uncaptioned(mut shown)
     if not gone.is_empty() { destroy(mut ctx, gone) }
-    shown.sought = (wanted, shown.burns)
+    shown.sought = (wanted, shown.burns, where.copy())
     // The pile, and what is on each of its clouds. The first of these is what is on the display's own stand.
     var high = 0
     for one in where { high = high.max(one.clouds + (if one.on_a_cloud and one.fangs == 0 { 1 } else { 0 })) }
@@ -225,7 +315,7 @@ pub fn uncaptioned(shown: mut Shown) -> List<i32> {
     shown.pile = []
     shown.captions = []
     shown.perched = []
-    shown.sought = ([], false)
+    shown.sought = ([], false, [])
     shown.hat = none
     return gone
 }
@@ -287,7 +377,7 @@ fn small_lines_are_nearer_to_each_other_and_large_ones_farther_apart() {
 fn a_rider_is_higher_now_by_what_its_mount_is_and_how_it_lies() {
     var them = Displays.new()
     // A cow (18), a minecart (64) and a giant (42) of 1.19.4, and who has no type here is a player.
-    for (id, kind) in [(1, 18u8), (2, 64u8), (3, 42u8)] { them.mounts.insert(id, kind) }
+    for (id, kind) in [(1, 18u8), (2, 64u8), (3, 42u8)] { them.mounts.insert(id, Mount { kind: kind, at: (0.0, 0.0, 0.0) }) }
     for (id, wanted) in [(1, 0.3), (2, 0.2), (3, 3.0), (4, 0.45)] { assert((rise(them, 761, some(id)) - wanted).abs() < 0.001, "{id}") }
     // It glides, sleeps and stands again. Nobody rides it, so nothing has to move.
     for (pose, wanted) in [(1, 0.15), (2, 0.05), (5, 0.45)] {
@@ -298,5 +388,6 @@ fn a_rider_is_higher_now_by_what_its_mount_is_and_how_it_lies() {
     them.carried.insert(4, [9])
     assert(them.poses(4, 3) and not them.poses(4, 3))
     assert((rise(them, 340, some(4)) - 0.45).abs() < 0.001 and (rise(them, 404, some(4)) - 0.15).abs() < 0.001)
-    assert(them.poses(4, 0) and not them.poses(4, 5))
+    // Who sneaks has a rider lower than one who stands, and what goes along with them has to know.
+    assert(them.poses(4, 0) and them.poses(4, 5) and (rise(them, 761, some(4)) - 0.45).abs() < 0.001)
 }
