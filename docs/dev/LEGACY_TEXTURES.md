@@ -1030,7 +1030,7 @@ goes as another that does wear out, its *base*, with a number of its own
 The stack's own wear, and what was put on it, is noted in the stack and undone when the client sends it back.
 
 What else a sword is, for the items that aren't one (read in the 1.12.2 jar, and played in Mojang's own 1.9.4, 1.11.2, 1.12.2 and
-1.13.2 but for the crafting grid and the cooldown):
+1.13.2, apart from the crafting grid):
 
 | | In that game | What is done |
 |---|---|---|
@@ -1041,7 +1041,11 @@ What else a sword is, for the items that aren't one (read in the 1.12.2 jar, and
 | Creative | A sword breaks no block | Nothing. The click reaches the server, which breaks it, so it goes one round trip later |
 | Two in a crafting grid | Up to 1.11.2 the game shows a repaired sword by itself | Nothing. The server says at once what the grid gives |
 | Right click | Nothing, on a block, on an animal or in the air | The game goes on to the other hand, as with any stand-in that does nothing. Calcite leaves that out where the real item took the click |
-| Cooldown | A goat horn's is the horn's, not the sword's | Not shown. The server keeps it |
+| Cooldown | A goat horn and a golden sword share it | The sword has no action on a right click. The shield stays free |
+
+The horn goes as a golden sword while it rests and as a shield in the hotbar and the other hand while it is ready. A bundle goes as a shield there too.
+With a real shield in the other hand both stay swords in the hotbar so the shield can go up. On 1.9 to 1.10.2 the game dyes the first layer of a shield like a banner.
+The pack draws the same picture on a second layer to keep the colors, as on leather armor.
 
 Up to 1.12.2 the game reads its pictures with Java's own reader. That makes a gray one too bright, and one that names a single
 color as see-through black there. The pack has those anew, with the same pixels in full color (`readable` in

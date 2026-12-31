@@ -11,7 +11,7 @@
 /// (`tools/textures/items.js`).
 ///
 /// **A goat horn and a bundle** are used for as long as the button is down, and a game that lacks them does nothing with their stand-in. So up to 1.18.2 and 1.16.5 they are a shield at hand too, on foot as well, with
-/// the look of what they are. This starts at 1.14. A real shield comes before that:
+/// the look of what they are. This starts at 1.9. A real shield comes before that:
 ///
 /// - With one in the other hand, what is in the hotbar is its usual stand-in. That does nothing, so the click goes on to the shield (`guarded`).
 /// - A cooldown is one of an item. The horn's is sent for its usual stand-in and never for a shield, and the horn is that stand-in until it can be blown again (`rests`).
@@ -216,8 +216,8 @@ impl Hand {
         let guards = match how {
             Turns.Never => false,
             Turns.Riding => self.rides and (used or not self.worn),
-            Turns.Always => not self.worn and (at == OTHER or not self.guarded),
-            Turns.Rested => not self.worn and not self.rests and (at == OTHER or not self.guarded),
+            Turns.Always => at == OTHER or not self.guarded,
+            Turns.Rested => not self.rests and (at == OTHER or not self.guarded),
         }
         if guards { return GUARD }
         return if used { OWN } else { 0 }
