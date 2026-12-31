@@ -66,6 +66,9 @@ You can also look up a specific [item](../docs/ITEMS.md), [block texture](../doc
 
 - **Restarts.** On Windows, everyone must reconnect after `restart`. Calcite stops and starts itself again, unless `calcite.properties` has `crash-guard=false`.
   Then you or your server manager must start it. On Linux, everyone stays connected. Older games reload the world where the player stood.
+- **Crashes.** On Linux, Calcite starts itself again after a crash and keeps players on 26.4.1 connected meanwhile. Everyone on 26.4 or older loses the connection and has to join again. On Windows a crash ends the server for everyone.
+- **Several servers on one port.** On Linux, Calcite 1.2 will be able to run a lobby and other servers together, with plugins that send players from one to the next.
+  Players on 26.4 and older can't go along. They read "Can't connect to server" in chat and play on where they are.
 - **Many players on older versions.** A server tick lasts 50 ms. On GitHub's small machines, Refract used 7 to 16 ms per tick for 20 bots
   building and flying continuously on a mix of versions with the pack. Without the pack it used up to a quarter less.
   With 50 or 100 bots the server ran slowly, though everyone could play. [See the measurements](../docs/dev/TESTING.md#what-older-players-cost).
