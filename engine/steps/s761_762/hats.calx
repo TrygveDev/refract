@@ -14,7 +14,7 @@ import steps.s761_762.display.{Hat, Kind, NORTH, Rung, Shown, Stance, add}
 import steps.s761_762.forms.{By, Form}
 import steps.s761_762.outlines.{colored}
 import steps.s761_762.slides.{EVERY, Vec3}
-import steps.s761_762.stands.{cloud, contents, destroy, goes_on, line, posture, ride, shines, stand, turned, wear}
+import steps.s761_762.stands.{cloud, contents, destroy, goes_on, line, poses, posture, ride, shines, stand, turned, wear}
 import steps.s761_762.store.{Store}
 import wire.{Uuid}
 
@@ -116,7 +116,7 @@ pub fn hat(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool, pi
             let waits = rung.loose and shown.is_moving() and ctx.now() - shown.went < EVERY
             if waits and stance.part != 0 { stance.faces = had.stance.faces }
             let at = add(from, shown.feet(form, stance.faces))
-            if had.stance.small != stance.small or had.stance.head != stance.head { posture(mut ctx, had.id, stance) }
+            poses(mut ctx, had.id, had.stance, stance)
             if rung.loose and not waits and elsewhere(had.at, at) {
                 goes_on(mut ctx, shown.pile[0], had.at, at, if form.is_worn() { some(stance.faces) } else { none })
                 shown.went = ctx.now()

@@ -59,14 +59,15 @@ test('a thing has its size in each place a stand can have it, and looks the same
     for (const protocol of [754, 578]) {
       const all = placed(name, turn, protocol)
       for (const [place, size, low] of [['head', 1, -1.4385], ['thirdperson_righthand', right, -1.375], ['thirdperson_lefthand', 4, -1.375]]) {
-        // Up to 1.16.1 it hangs as far below the joint as that is above the stand's feet.
-        const middle = [0, protocol >= 751 ? (place === 'head' ? 0.25 : 0) : low, 0]
+        // Up to 1.16.1 it hangs as far below the joint as that is above the stand's feet, and the largest do in every game.
+        const middle = [0, protocol >= 751 && size < 4 ? (place === 'head' ? 0.25 : 0) : low, 0]
         const about = `${name} ${protocol} ${place}`
         near(shown([8, 8, 8], place, all[place]), middle, about)
         // East, up and south of the model, turned about the vertical as a head turns it.
         for (const at of [[16, 8, 8], [8, 16, 8], [8, 8, 16]]) near(shown(at, place, all[place]), turned(at.map(n => (n / 16 - 0.5) * size), [0, turn, 0]).map((n, i) => n + middle[i]), `${about} ${at}`)
       }
-      assert.deepEqual(all.ground, { rotation: [0, 0, 0], translation: [0, 2, 0], scale: [1, 1, 1] })
+      // A thrown item is seen from behind, and a display that faces the player from its front.
+      assert.deepEqual(all.ground, { rotation: [0, 180, 0], translation: [0, 2, 0], scale: [1, 1, 1] })
     }
   }
 })

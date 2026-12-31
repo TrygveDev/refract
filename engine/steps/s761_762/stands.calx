@@ -2,6 +2,7 @@
 /// (`displays`, `areas`).
 module steps.s761_762.stands
 
+import alike.{NONE, any_stand, floats}
 import step.{Ctx}
 import steps.s761_762.display.{NORTH, Stance, pose}
 import steps.s761_762.heads.{LIGHTS_ALL}
@@ -34,6 +35,13 @@ const SEEN: f32 = 0.625f32
 /// The poses of the head, the right arm and the left one, by a stand's parts (`Stance`), and which of its equipment those have.
 const POSES: [u8; 3] = [16, 19, 18]
 const SLOTS: [u8; 3] = [5, 0, 1]
+/// The first client whose stands are told to turn that way (1.9), and the number of that kind of packet for a head (`Ctx.to_client_alike`). Behind it are those of the arms.
+const PASSES: i32 = 107
+/// The client right below this step (1.19.3), which has none to go past.
+const NEXT: i32 = 761
+const NODS: i32 = 1
+/// Up to 1.16.1 a stand has the light of its feet. What it has is at least this far up along it, or it is too far above those (`Stance.whole`).
+const STANDS: f64 = 0.64
 pub const INVISIBLE: u8 = 0x20
 pub const GLOWING: u8 = 0x40
 const BURNS: u8 = 0x01
@@ -183,7 +191,7 @@ pub fn posture(ctx: mut Ctx<Store>, entity: i32, how: Stance) {
     w.varint(entity)
     w.u8(STAND_FLAGS)
     w.varint(v120.S_BYTE)
-    w.u8(MARKER | (if how.small { SMALL } else { 0u8 }) | (if how.whole and ctx.words.client < LIGHTS_ALL { AT_ITS_FEET } else { 0u8 }))
+    w.u8(MARKER | (if how.small { SMALL } else { 0u8 }) | (if is_low(how, ctx.words.client) { AT_ITS_FEET } else { 0u8 }))
     w.u8(POSES[usize(how.part)])
     w.varint(v120.S_ROTATIONS)
     w.f32(f32.nearest(x))
@@ -191,6 +199,34 @@ pub fn posture(ctx: mut Ctx<Store>, entity: i32, how: Stance) {
     w.f32(f32.nearest(z))
     w.u8(v120.END)
     ctx.to_client("entity_metadata", w)
+}
+
+// Whether what a stand has is at its feet and has their light. That is so with the pack's model up to 1.16.1, unless the stand holds it far to the side, as its feet may be in the ground then.
+fn is_low(how: Stance, client: i32) -> bool {
+    let (x, _, z, _) = how.head
+    return how.whole and client < LIGHTS_ALL and 1.0 - 2.0 * (x * x + z * z) >= STANDS
+}
+
+/// Stand `entity` stood like `had` and stands like `how` from now on.
+pub fn poses(ctx: mut Ctx<Store>, entity: i32, had: Stance, how: Stance) {
+    let client = ctx.words.client
+    if had.differs(how) or is_low(had, client) != is_low(how, client) { posture(mut ctx, entity, how) } else if had.head == how.head { return }
+    // One that was told before that and waits for its turn would come later than what is told at once.
+    nods(mut ctx, entity, how)
+}
+
+// The head of stand `entity` is turned to `head`, and nothing else of the stand is another way. There may be hundreds of these in a tick, so they go past the steps below. Those a stand gets go on in one queue, and the last of them is right.
+fn nods(ctx: mut Ctx<Store>, entity: i32, how: Stance) {
+    let (x, y, z) = pose(how.head)
+    var w = Writer.new()
+    w.varint(entity)
+    let at = w.len()
+    w.u8(POSES[usize(how.part)])
+    w.varint(v120.S_ROTATIONS)
+    for angle in [x, y, z] { w.f32(f32.nearest(angle)) }
+    w.u8(v120.END)
+    // 1.8 has the data of a stand otherwise than that of others, and the steps don't know that this is one.
+    if ctx.words.client < PASSES or ctx.words.client == NEXT { ctx.to_client("entity_metadata", w) } else { ctx.to_client_alike(NODS + i32(how.part), "entity_metadata", w, [any_stand(0usize), floats(at + 2), NONE]) }
 }
 
 /// A potion cloud nobody sees. If there are `words` they are its name, which shows. It can't burn, so the name has the light of its place.

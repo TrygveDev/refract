@@ -8,15 +8,15 @@ What can be seen of displays there today is in [ENTITIES](../ENTITIES.md), and h
 
 Done on 1.8 to 1.19.3 ([how](../steps/notes/s761_762.md), `mounts.calx`). A display that a pile of potion clouds and fangs would have more than a tenth of a block off its place doesn't ride for an older client. Its stand is where it belongs and gets each move of the mount in the same tick. Both take three ticks to a new place, so they stay together (*seen* in 1.8.9, 1.12.2, 1.16.1, 1.16.5 and 1.19.3 beside 26.4.1, scene `beside-a-mob.json`, run 52978488747).
 
-What it costs, in microseconds a tick for each player (`mobs-load.js` on GitHub, run 52978168762), with 20 mannequins that walk and have a text of two lines:
+What it costs, in microseconds a tick for each player (`mobs-load.js` on GitHub, run 53016204726, two rounds each): 20 players among 20 mannequins that walk, each with a text of two lines. Before that such a text rode a pile, wherever it was meant to be.
 
-| | Without the text | Over the middle of them | 1.5 blocks beside them |
-|---|---|---|---|
-| 1.9.4 | 130 | +7 | +14 |
-| 1.16.5 | 92 | +2 | +1 |
-| 1.19.3 | 85 | +5 | +8 |
+| | Over the middle, before | Now | 1.5 blocks beside, before | Now |
+|---|---|---|---|---|
+| 1.9.4 | 209 and 231 | 258 and 263 | 189 and 206 | 235 and 258 |
+| 1.16.5 | 141 and 153 | 149 and 154 | 129 and 130 | 142 and 147 |
+| 1.19.3 | 125 and 133 | 131 and 133 | 114 and 118 | 123 and 131 |
 
-20 cows with ten blocks each cost 8 to 9 more. At most `smooth_displays` of them go along for each player.
+1.9.4 gets 806 packets a second there instead of 415, as each stand is told of its own moves. No tick took more than 16 ms. At most `smooth_displays` of them go along for each player.
 
 **Still on piles:** what rides the player themself or what they sit on, what rides a boat, a minecart, an item or anything thrown, as those move by themselves for the client, and what rides something whose place isn't known. Click areas stay on their clouds from 1.9 on.
 

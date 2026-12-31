@@ -8,7 +8,10 @@ import { above, below } from './mappings.js'
 
 /** The first (1.14) and the last protocol (1.19.3) this is for. */
 export const FULL = [477, 761]
-/** The first that lights a stand by the brightest block it would be in (`LIGHTS_ALL` in engine/steps/s761_762/heads.calx). Those before take the light at its feet, so there the thing hangs at the feet. */
+/**
+ * The first that lights a stand by the brightest block it would be in (`LIGHTS_ALL` in engine/steps/s761_762/heads.calx). Those before take the light at its feet, so there the thing hangs at the feet. The largest
+ * do in every game: one draws a stand only while it sees about two blocks around those (`EntityRenderer.shouldRender`).
+ */
 const LIGHTS_ALL = 751
 /** The first with displays, whose items the step below it counts (1.19.4). */
 const DISPLAYS = 762
@@ -43,12 +46,13 @@ export function placed (name, turn, protocol) {
   const [size, down] = [n => [n, n, n], protocol < LIGHTS_ALL ? 1 : 0]
   const right = NOT_ON_A_HEAD.test(name) ? SIZES.head : SIZES.right
   // A hand is turned over by a quarter, and the left one is the right one in a mirror.
-  const at = [-IN_HAND[0], -IN_HAND[1], -IN_HAND[2] - down * TO_SHOULDER]
+  const at = low => [-IN_HAND[0], -IN_HAND[1], -IN_HAND[2] - low * TO_SHOULDER]
   return {
     head: { rotation: [0, turn, 0], ...down && { translation: [0, -TO_HEAD, 0] }, scale: size(SIZES.head / ON_HEAD) },
-    thirdperson_righthand: { rotation: [90, turn, 0], translation: at, scale: size(right) },
-    thirdperson_lefthand: { rotation: [90, (360 - turn) % 360, 0], translation: at, scale: size(SIZES.left) },
-    ground: { rotation: [0, 0, 0], translation: THROWN, scale: size(SIZES.thrown) }
+    thirdperson_righthand: { rotation: [90, turn, 0], translation: at(down), scale: size(right) },
+    thirdperson_lefthand: { rotation: [90, (360 - turn) % 360, 0], translation: at(1), scale: size(SIZES.left) },
+    // A thrown item shows its back to the player, and a display its front.
+    ground: { rotation: [0, 180, 0], translation: THROWN, scale: size(SIZES.thrown) }
   }
 }
 

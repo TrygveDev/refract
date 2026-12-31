@@ -85,7 +85,6 @@ pub const MOST_PILES: usize = 8
 /// How deep displays may ride on displays.
 pub const MOST_DEEP: i32 = 16
 
-
 pub enum Kind {
     Text
     Item
@@ -595,7 +594,8 @@ impl Shown {
             self.transformed(if self.kind == Kind.Block { (0.5, 0.25, 0.5) } else { add(its.moved, rotated(from_degrees(its.turned), (0.0, -0.25 * its.size, 0.0))) })
         } else { self.middle() }
         let turned = self.turned_by(self.left, self.right, self.yaw, self.pitch)
-        let low = not bare and self.client < LIGHTS_ALL
+        // The largest hang at the feet in every game: one draws a stand only while it sees about two blocks around those.
+        let low = not bare and (self.client < LIGHTS_ALL or by == By.Left)
         if by == By.Right or by == By.Left {
             let part = if small { SMALL_ARM } else { 1.0 }
             let side = rotated(about(faces), (if by == By.Right { BESIDE * part } else { -BESIDE * part }, 0.0, 0.0))
@@ -1048,9 +1048,9 @@ fn with_the_packs_models_a_stand_has_any_item_where_it_is() {
                 assert((by != By.Head or worn == 'h') and not (armor and by == By.Whole))
                 if by == By.Head { continue }
                 for faces in [NORTH, 0u8, 70u8] {
-                    // From the stand's feet to the shoulder or the joint of the head, and from there to the middle, which is a quarter of a block above that joint. Up to 1.16.1 it is at the height of the feet of a large one.
+                    // From the stand's feet to the shoulder or the joint of the head, and from there to the middle, which is a quarter of a block above that joint. Up to 1.16.1 it is at the height of the feet of a large one, and so is what is in the left hand in every game.
                     let part = if small { 0.5 } else { 1.0 }
-                    let up = if client >= LIGHTS_ALL { if by == By.Whole { 0.25 } else { 0.0 } } else if by == By.Whole { -1.4385 } else { -1.375 }
+                    let up = if client >= LIGHTS_ALL and by != By.Left { if by == By.Whole { 0.25 } else { 0.0 } } else if by == By.Whole { -1.4385 } else { -1.375 }
                     let lever = rotated(turned, (0.0, up * (if by == By.Whole and small { 0.7 } else { part }), 0.0))
                     let joint = if by == By.Whole { (0.0, if small { 0.72575 } else { 1.4385 }, 0.0) } else { rotated(about(faces), ((if by == By.Right { 0.3125 } else { -0.3125 }) * part, if small { 0.6885 } else { 1.376 }, 0.0)) }
                     let middle = add(add(item.wearer(small, by, faces), joint), lever)
