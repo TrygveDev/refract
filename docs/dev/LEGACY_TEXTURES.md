@@ -953,8 +953,9 @@ goes as another that does wear out, its *base*, with a number of its own
   a diamond tool. An empty list of attributes takes a sword's strength and speed away, and a weapon has [its own](MAPPINGS.md) there.
 - **It is worn:** the base is the stand-in it has without the pack, such as an iron pickaxe for a copper one. The base's
   uses are cut in up to 24 stretches, more than the bar has pixels. Which stretch says how worn the item is, and where
-  in the stretch says which item it is. Each has three uses there, because the game itself takes up to two off before the server
-  says so.
+  in the stretch says which item it is. A tool gets three uses there, because the game itself takes up to two off before the server answers.
+  Leather armor gets one. In all 17 clients from 1.9 to 1.13.2 a hit returns before it can wear armor in the player's own game
+  (`sa` in 1.9, `vp` in 1.12.2, `afa` in 1.13.2). A cap with 55 uses has room for 13 stretches. In each, copper takes the second number and netherite the third.
 - **It is a real one of that base:** it goes as it is, but for a wear that would show it as another item. That is moved
   by a few uses, for this client only.
 
