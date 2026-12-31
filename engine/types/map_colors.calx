@@ -8,6 +8,9 @@ module types.map_colors
 
 import wire.{Reader, Writer, to_hex}
 
+/// The maps Refract makes itself have the numbers below this one, and say all they show each time. A server counts its own up from 0.
+pub const OWN_MAPS: i32 = -1000000
+
 /// A map is 128 pixels wide and high.
 const MAX_PIXELS: usize = 16384
 

@@ -444,12 +444,14 @@ fn block(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
 
 /// `rel_entity_move`, `entity_move_look` and `entity_look` of display `entity`, read up to the move or the angles.
 pub fn step_by(ctx: mut Ctx<Store>, entity: i32, moves: bool, turns: bool) ! Error {
+    let by: (i16, i16, i16) = if moves { (try ctx.r.i16(), try ctx.r.i16(), try ctx.r.i16()) } else { (0, 0, 0) }
+    // Every three seconds the server says of each display that stands still that it has moved by nothing.
+    if not turns and by == (0, 0, 0) {
+        if let it = ctx.store.displays.known.find(entity) { if it.glide == none { return } }
+    }
     var shown = ctx.store.displays.known.remove(entity) else return
     var to = if let g = shown.glide { g.to } else { shown.spot() }
-    if moves {
-        let (x, y, z) = to.at
-        to.at = (x + f64(try ctx.r.i16()) / 4096.0, y + f64(try ctx.r.i16()) / 4096.0, z + f64(try ctx.r.i16()) / 4096.0)
-    }
+    to.at = add(to.at, (f64(by.0) / 4096.0, f64(by.1) / 4096.0, f64(by.2) / 4096.0))
     if turns {
         to.yaw = try ctx.r.angle()
         to.pitch = try ctx.r.angle()

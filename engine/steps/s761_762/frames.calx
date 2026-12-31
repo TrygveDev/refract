@@ -25,6 +25,7 @@ import steps.s761_762.stands.{destroy, framed, mapped, put, ride, teleported}
 import steps.s761_762.store.{Store}
 import types.json_text.{parsing_work}
 import types.letters.{on_maps}
+import types.map_colors.{OWN_MAPS}
 import wire.{Uuid}
 
 /// 1.19.4's entity types (registry reports), and the first client that has the second.
@@ -42,8 +43,6 @@ const WIDEST: f64 = 2.5
 /// How many maps one text may have, and all of them together. Each is a picture of 64 KB on the player's computer.
 const MOST: usize = 24
 const MOST_OF_ALL: i32 = 256
-/// The number of the first map. A server counts its own up from 0.
-const FIRST_MAP: i32 = -1000000
 /// A text that is somewhere else within so many ticks, and so often in a row, is a name until it has been still for so long.
 const CALM: i64 = 20
 const STILL: i64 = 100
@@ -103,7 +102,7 @@ fn blank(displays: mut Displays) -> i32? {
     if not displays.spare.is_empty() { return some(displays.spare.remove(displays.spare.len() - 1usize)) }
     if displays.maps >= MOST_OF_ALL { return none }
     displays.maps += 1
-    return some(FIRST_MAP - displays.maps)
+    return some(OWN_MAPS - displays.maps)
 }
 
 fn hang(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool, layout: Layout) -> bool ! Error {
