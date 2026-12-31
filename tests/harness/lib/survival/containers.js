@@ -4,6 +4,7 @@ import { serverStack } from './server.js'
 import { clientStack, describe, seenAs, stackProblems } from './items.js'
 import { component, languageOf, plainText, rawKeys } from './text.js'
 import { spot } from './context.js'
+import { goesOn } from './player.js'
 
 /** The menu a client of this version should open for the server's, or null for none. */
 export function shownMenu (protocol, menu) {
@@ -162,7 +163,7 @@ export async function openBlock (ctx, pos, block, menu, { title, both = false } 
   await ctx.put(pos, block)
   const what = block.replace(/[[{].*$/, '')
   const shown = layout(ctx, menu)
-  const open = async () => { await ctx.client.use(pos); if (both) ctx.client.press(1, pos) }
+  const open = () => both ? goesOn(ctx.client, () => ctx.client.use(pos), () => ctx.client.press(1, pos)) : ctx.client.use(pos)
   const screen = await openScreen(ctx, what, open, { kind: shown.kind, title })
   if (screen) screen.layout = shown
   return screen

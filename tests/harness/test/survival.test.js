@@ -13,6 +13,7 @@ import { confirmsLast, dugByTool, inventoryIndexToWindow, materialBy, pastOneCli
 import { ModernDriver, breakMs, digStatus } from '../lib/survival/driver-modern.js'
 import { predictClick } from '../lib/survival/clicks.js'
 import { hold } from '../lib/survival/held-button.js'
+import { goesOn } from '../lib/survival/player.js'
 import { parsersOf, paths, registriesIn, silenced, unreadable } from '../lib/survival/command-tree.js'
 import { slowRelay } from '../lib/survival/latency.js'
 import { BlockPredictions } from '../lib/survival/predictions.js'
@@ -725,6 +726,37 @@ test('a held button breaks at one click, digs, or gets nowhere, by the speed the
   assert.deepEqual(own.did, ['hit', 'finish', 'gone', 'hit', 'finish', 'gone'])
   // One without any speed, until the time is up.
   assert.equal((await hold(digger([Infinity], 1), {}, { patience: 100 })).broken, 0)
+})
+
+test('a click that goes on leaves in one go without a swing, also when the bot stands still in the middle of it', async t => {
+  const got = []
+  const server = net.createServer(peer => peer.on('data', chunk => got.push(chunk.toString())))
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const socket = net.connect(server.address().port, '127.0.0.1')
+  t.after(() => { socket.destroy(); server.close() })
+  await new Promise(resolve => socket.once('connect', resolve))
+  const arrived = async (...text) => {
+    while (got.join('') !== text.join('')) await new Promise(resolve => setTimeout(resolve, 5))
+    assert.deepEqual(got.splice(0), text)
+  }
+  // The library's packets go through a pipe, which takes them a moment later.
+  const wire = { socket, write: text => process.nextTick(() => socket.write(text)) }
+  const says = text => wire.write(text)
+  const client = { client: wire, wave: () => socket.write('swing ') }
+  // Its clock goes on meanwhile.
+  const use = async () => { says('click '); client.wave(); await new Promise(resolve => setTimeout(resolve, 60)); says('flying'); says('position') }
+  await goesOn(client, use, () => says('use'))
+  await arrived('click use')
+  // The line has lost the second half.
+  await goesOn(client, use, () => says('use'), 60)
+  await arrived('click ', 'use')
+  // What fails leaves nothing held back, and the arm swings again.
+  await assert.rejects(goesOn(client, () => { socket.write('click '); throw new Error('no such block') }), /no such block/)
+  await arrived('click ')
+  client.wave()
+  await arrived('swing ')
+  says('flying')
+  await arrived('flying')
 })
 
 test('a server hurries only until its packs are made, also when they never are', async () => {
