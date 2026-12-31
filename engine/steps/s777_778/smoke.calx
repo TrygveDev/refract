@@ -64,7 +64,7 @@ const SOUL_FIRE: i32 = 5443
 const NO_WICKS: usize = 5
 /// And what a cake has.
 const ON_CAKE: usize = 4
-/// How high the flame on a cake is in 1.8, in sixteenths. That game shows no candle on it, so the flame is as far over the cake as one is over a torch (`BlockTorch.randomDisplayTick`, 1.8.9 jar).
+/// How high the flame on a cake is in 1.8, in sixteenths. That game shows no candle on it, so the flame is about as far over the cake as one is over a torch (`BlockTorch.randomDisplayTick`, 1.8.9 jar).
 const RIGHT_ON_CAKE: f64 = 9.0
 /// How many puffs a fire makes each time the game comes by.
 const THREE: i32 = 3
