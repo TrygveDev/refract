@@ -29,7 +29,7 @@ impl Handler<Store> for SetCreativeModeSlot {
         let bytes = stack.into_bytes()
         ctx.w.raw(bytes)
         var back = Reader.new(bytes.copy())
-        ctx.store.spears.put(0, i32(slot), try spear_in(ctx.store.down, mut back, untrusted: true))
+        ctx.store.spears.put(0, i32(slot), try spear_in(ctx.store.down, mut back, ctx.words.client, untrusted: true))
     }
 }
 

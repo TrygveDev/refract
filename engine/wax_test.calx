@@ -1,0 +1,124 @@
+/// Wax that an axe takes off copper, on games that know neither, through the real steps (`own_hands`, `steps.s777_778.obstacles`). Without a pack
+/// they hear nothing of it, so here it is the sparks that tell wax from a stage. The scene `copper.json` hears it in the games themselves.
+module wax_test
+
+import gen.packets.{packet_names}
+import gen.versions.{protocols}
+import pipeline.{Atlas, Mode, Output, Translator}
+import state.{Bound, State}
+import steps.all.{step_between}
+import wire.{Position, Writer}
+
+const SERVER: i32 = 779
+
+/// An iron axe of 26.4.1. Blocks of copper there: exposed, the same with wax, and oxidized, which nothing but wax comes off.
+const AXE: i32 = 1056
+const EXPOSED: i32 = 33217
+const WAXED: i32 = 33221
+const OXIDIZED: i32 = 33219
+/// Doors that are closed: exposed, and the same with wax.
+const DOOR: i32 = 33930 + 64
+const WAXED_DOOR: i32 = 33930 + 5 * 64
+
+fn id_of(protocol: i32, bound: Bound, packet: str) -> i32 {
+    for (i, name) in packet_names(protocol, State.Play, bound).enumerate() {
+        if name == packet { return i32.wrap(i) }
+    }
+    panic("protocol {protocol} has no {packet}")
+}
+
+struct Player {
+    client: i32
+    t: Translator
+}
+
+impl Player {
+    fn new(client: i32) -> Player ! Error {
+        var atlas = Atlas.new(protocols(), packet_names, step_between)
+        var p = Player { client: client, t: try Translator.new(mut atlas, client, SERVER, Mode.Strict) }
+        p.t.set_state(State.Play)
+        var axe = Writer.new()
+        for v in [0, 5, AXE, 0, 0] { axe.varint(v) }
+        _ = p.server("set_player_inventory", axe)
+        return p
+    }
+
+    // The particles the client is told of with the server's `packet`.
+    fn server(mut self, packet: str, body: own Writer) -> List<List<u8>> {
+        var out = Output.new()
+        _ = self.t.clientbound(id_of(SERVER, Bound.Clientbound, packet), body.into_bytes(), mut out)
+        for p in out.problems { panic("{self.client}, {p.step}: {p.message}") }
+        let names = packet_names(self.client, State.Play, Bound.Clientbound)
+        return out.to_client.filter(|p| names[usize.wrap(p.id)] == "world_particles").map(|p| out.body(p))
+    }
+
+    fn sneaks(mut self) {
+        var w = Writer.new()
+        for v in [7, 0, 0] { w.varint(v) }
+        var out = Output.new()
+        _ = self.t.serverbound(id_of(self.client, Bound.Serverbound, "entity_action"), w.into_bytes(), mut out)
+    }
+
+    fn clicks(mut self, at: Position) {
+        var w = Writer.new()
+        if self.client < 477 {
+            w.i64(at.pack_xyz())
+            w.varint(1)
+            w.varint(0)
+        } else {
+            w.varint(0)
+            w.i64(at.pack_xzy())
+            w.varint(1)
+        }
+        for n in [0.5f32, 1.0f32, 0.5f32] { if self.client < 315 { w.u8(8) } else { w.f32(n) } }
+        if self.client >= 477 { w.bool(false) }
+        var out = Output.new()
+        _ = self.t.serverbound(id_of(self.client, Bound.Serverbound, "block_place"), w.into_bytes(), mut out)
+        for p in out.problems { panic("{self.client}, {p.step}: {p.message}") }
+    }
+
+    // The server says that the block at `at` is `state`, by itself or, with `many`, among others of its section.
+    fn told(mut self, at: Position, state: i32, many: bool) -> List<List<u8>> {
+        var w = Writer.new()
+        if many {
+            w.i64((i64(at.x >> 4) << 42) | ((i64(at.z >> 4) & 0x3FFFFF) << 20) | (i64(at.y >> 4) & 0xFFFFF))
+            w.varint(1)
+            w.varlong((i64(state) << 12) | i64(((at.x & 15) << 8) | ((at.z & 15) << 4) | (at.y & 15)))
+            return self.server("multi_block_change", w)
+        }
+        w.i64(at.pack_xzy())
+        w.varint(state)
+        return self.server("block_change", w)
+    }
+
+    // Which particle flies off at a click with the axe on the block at `at`, which was `before` and is `after` then. Where each one flies is left to chance.
+    fn rubs(mut self, at: Position, before: i32, after: i32, many: bool) -> List<u8> {
+        assert(self.told(at, before, many).is_empty(), "{self.client}: {before}")
+        self.clicks(at)
+        var got = self.told(at, after, many)
+        got.extend(self.told(at, after, many))
+        assert(not got.is_empty(), "{self.client}: {before} to {after}")
+        let kind = got[0][..4]
+        for p in got { assert(p[..4] == kind, "{self.client}: {before} to {after}") }
+        return kind
+    }
+}
+
+@test
+fn wax_comes_off_copper_as_wax() ! Error {
+    let at = Position { x: 5, y: 63, z: -7 }
+    for client in [107, 340, 404, 477, 754] {
+        for many in [false, true] {
+            var p = try Player.new(client)
+            // This one is known by what is left: only wax comes off it.
+            let wax = p.rubs(at, OXIDIZED + 4, OXIDIZED, many)
+            let scraped = p.rubs(at, OXIDIZED, EXPOSED, many)
+            assert(wax != scraped, "{client}: {wax}")
+            assert(p.rubs(at, WAXED, EXPOSED, many) == wax, "{client}")
+            // And then the next stage of the same block.
+            assert(p.rubs(at, EXPOSED, EXPOSED - 1, many) == scraped, "{client}")
+            p.sneaks()
+            assert(p.rubs(at, WAXED_DOOR, DOOR, many) == wax, "{client}")
+        }
+    }
+}

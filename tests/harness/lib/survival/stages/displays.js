@@ -1,10 +1,10 @@
 // Blocks and items on show. From 1.19.4 on the client has block and item displays. An older one sees a stand,
 // invisible and without a size, that wears the block. It wears a flat item too from 1.16.2 on. Before, and where the item is to face the player,
 // a snowball with its picture rides the stand, and up to 1.13.2 a dropped item. One that shines by itself is worn from 1.9 on, by a stand that burns.
-// What rides a mob is worn by a stand of its own on potion clouds and an evoker's fangs, as high as it belongs (engine/steps/s761_762/hats.calx).
+// What rides a mob is worn by a stand of its own on potion clouds and an evoker's fangs, as high as it belongs (engine/steps/s761_762/hats.calx). Where those can't have it at the right height, and beside the mob, it is on a stand that goes along.
 import { HOME } from '../context.js'
 import { listen } from '../entities.js'
-import { HIGHER, LIFTS, piles } from './floating-text.js'
+import { COW, HIGHER, LIFTS, piles } from './floating-text.js'
 import { seats } from './riders.js'
 
 /** How high the middle of what a stand wears is above its feet, and of what a small one wears. */
@@ -15,8 +15,8 @@ const WORN_FLAT = [2.1963, 0.2734]
 /** How far below an item display that lies on a block the stand is that its dropped or thrown item rides: high enough for the item to be lit from the block it is in. */
 const BELOW = 0.1725
 const NEAR = 0.05
-/** How far a thing over somebody may be off: half of what a cloud lifts. */
-const OFF = 0.19
+/** How far a thing over somebody may be off. */
+const OFF = 0.11
 
 /** What `packets` put on the head of each entity, by its ID, as the client reads it. */
 export function heads (packets, protocol) {
@@ -107,6 +107,34 @@ export default {
       await server.order(`kill ${show}`)
       if (!await ctx.until(() => !stands().length, 1500)) ctx.problem('the item display is gone, and the client still has its stand')
 
+      // What is beside a cow goes along with it on a stand that rides nothing (engine/steps/s761_762/mounts.calx).
+      const cow = () => Object.values(client.bot.entities).find(e => /^cow$/i.test(e.name) && Math.hypot(e.position.x - x, e.position.z - z) < 8)
+      /** Where the middle of each gold block is that a stand beside the cow wears, from the cow's place. */
+      const besides = () => {
+        const [it, on, seated] = [cow(), heads(all(), protocol), seats(all())]
+        if (!it) return []
+        return Object.values(client.bot.entities).filter(e => /^armor_?stand$/i.test(e.name) && !seated.has(e.id) && /gold_block/.test(ctx.shownRaw(on.get(e.id) ?? null) ?? ''))
+          .map(e => [e.position.x - it.position.x, e.position.y - it.position.y + (e.metadata?.[protocol === 47 ? 10 : flags(protocol)] & 1 ? WORN_SMALL : WORN), e.position.z - it.position.z])
+      }
+      const along = async (what, wanted) => {
+        const right = () => { const now = besides(); return now.length === wanted.length && wanted.every(one => now.some(at => at.every((n, i) => Math.abs(n - one[i]) < NEAR))) }
+        if (!await ctx.until(right, 1500)) ctx.problem(`${what}: the client has the blocks at ${JSON.stringify(besides())} from the cow, and should have them at ${JSON.stringify(wanted)}`, lines())
+      }
+      const part = (dx, dy, dz) => `{id:"block_display",Tags:["show"],block_state:"minecraft:gold_block",transformation:{translation:[${dx}f,${dy}f,${dz}f],scale:[0.6f,0.6f,0.6f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}`
+      const middle = (dx, dy, dz) => [dx + 0.3, COW + dy + 0.3, dz + 0.3]
+      await server.order(`summon cow ${x + 1} -60 ${z} {NoAI:1b,Silent:1b,Tags:["seat"],Passengers:[${part(0.6, -0.9, -0.3)}]}`)
+      await along('a block beside a cow', [middle(0.6, -0.9, -0.3)])
+      await server.order(`tp @e[tag=seat,limit=1] ${x + 1.75} -60 ${z + 0.5}`)
+      if (!await ctx.until(() => Math.abs(cow().position.x - x - 1.75) < NEAR, 1500)) ctx.problem('the cow didn\'t go', lines())
+      await along('beside a cow that went', [middle(0.6, -0.9, -0.3)])
+      await server.order('kill @e[type=!minecraft:player]')
+      if (!await ctx.until(() => !cow() && !stands().length, 1500)) ctx.problem(`the cow and its block are gone, and the client still has ${stands().length} stands`, lines())
+      const many = Array.from({ length: 10 }, (_, i) => [Math.round(Math.cos(i * 0.6) * 10) / 10 - 0.3, Math.round(i - 5) / 10, Math.round(Math.sin(i * 0.6) * 10) / 10 - 0.3])
+      await server.order(`summon cow ${x} -60 ${z} {NoAI:1b,Silent:1b,Tags:["seat"],Passengers:[${many.map(at => part(...at)).join()}]}`)
+      await along('ten blocks around a cow', many.map(at => middle(...at)))
+      await server.order('kill @e[type=!minecraft:player]')
+      if (!await ctx.until(() => !stands().length, 1500)) ctx.problem(`the ten blocks are gone, and the client still has ${stands().length} stands`, lines())
+
       // Many that are on their way and go away in the same tick, as a plugin that is done with its show has them do: at once after they set out, and later.
       if (protocol < 762) {
         const many = '{Tags:["many"],block_state:"minecraft:gold_block"}'
@@ -131,8 +159,10 @@ export default {
       const over = () => {
         const on = heads(all(), protocol)
         const pile = piles(client, heard, protocol)
-        return stands().filter(e => pile.on.has(e.id) && /gold_block/.test(ctx.shownRaw(on.get(e.id) ?? null) ?? ''))
-          .map(e => [pile.lift(e.id) + (e.metadata?.[flags(protocol)] & 1 ? WORN_SMALL : WORN), Boolean(e.metadata?.[0] & 1)])
+        const it = cow()
+        // On a stand that goes along it is right above the cow.
+        return stands().filter(e => /gold_block/.test(ctx.shownRaw(on.get(e.id) ?? null) ?? '') && (pile.on.has(e.id) || (it && Math.hypot(e.position.x - it.position.x, e.position.z - it.position.z) < NEAR)))
+          .map(e => [(pile.on.has(e.id) ? pile.lift(e.id) : e.position.y - it.position.y - COW + HIGHER) + (e.metadata?.[flags(protocol)] & 1 ? WORN_SMALL : WORN), Boolean(e.metadata?.[0] & 1)])
       }
       const hat = async (what, up, bright) => {
         const right = () => { const now = over(); return now.length === 1 && Math.abs(now[0][0] - up - HIGHER) < OFF && now[0][1] === bright }
@@ -144,6 +174,8 @@ export default {
       await server.order(`data merge entity ${show} {${held(2)},brightness:{sky:15,block:15}}`)
       await hat('higher over it, and bright', 2, true)
       await server.order(`ride ${show} dismount`)
+      // It stays where it was, and the cow goes.
+      await server.order(`tp @e[tag=seat,limit=1] ${x + 2} -60 ${z + 0.5}`)
       if (!await ctx.until(() => !over().length && worn().length === 1, 1500)) ctx.problem(`off the cow: the client has the block at ${JSON.stringify(over())} over it, and shows ${JSON.stringify(worn())}`, lines())
       await server.order(`ride ${show} mount @e[tag=seat,limit=1]`)
       await hat('on the cow again', 2, true)

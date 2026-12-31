@@ -353,6 +353,10 @@ async function play (t, steps) {
           expect(notes.packs === want && !notes.loads, `the game has fetched ${notes.packs} packs${want === step.packs ? '' : ' of discs'} and loaded them ${notes.loads} times meanwhile`)
           break
         }
+        // The pack with the largest music discs too, which the server makes when a player of a game that holds one pack has met one of them.
+        case 'larger': notes.ms = await t.largerMade(step.larger); break
+        case 'breaks': t.breaksOff(step.breaks); break
+        case 'answers': t.answers(step.answers); break
         case 'restart': notes.ms = await t.throughRestart(); break
         case 'update': notes.ms = await t.throughUpdate(); break
         case 'forget': fs.rmSync(path.join(client.game, step.forget), { recursive: true, force: true }); break

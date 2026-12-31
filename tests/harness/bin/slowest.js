@@ -51,6 +51,10 @@ const chunkLimit = protocol => protocol < 735 ? 160 : 65
 // go. In thousands of turns for each tick. It was 150 before the displays went past the steps (`engine/alike.calx`).
 const SPRINT = 20
 
+// Two changes that are each just under a limit are over it together, and nobody sees that before both are in `main`. So `ci` says in its summary
+// what is this near, and doesn't fail for it.
+const NEAR = 0.9
+
 const { join, cases, stay, view, crowd, joinAt } = largeServer()
 const walk = [...join, ...stay(160)]
 const input = Buffer.concat([...join, ...cases.flatMap(c => c.frames)])
@@ -251,30 +255,32 @@ try {
 
 const show = n => ms ? `${n.toFixed(1)} ms` : `${Math.round(n)}k turns`
 let over = 0
+const near = []
+const weigh = (protocol, what, spent, limit) => {
+  const said = `${gameVersionOf(protocol)}: ${what} takes ${show(spent)}, and the limit is ${show(limit)}`
+  if (spent > limit) {
+    over++
+    console.error(`  TOO SLOW ${said}`)
+  } else if (!ms && spent > limit * NEAR) near.push(said)
+}
 for (const protocol of queue) {
   const rows = results.get(protocol).sort((a, b) => b.spent - a.spent)
   report(`${gameVersionOf(protocol)} (${protocol}): ${show(rows[0].spent)}, ${rows[0].name}${heaps.has(protocol) ? `; a heap of ${heaps.get(protocol).taken} MiB after 160 chunks of at most ${show(heaps.get(protocol).chunk)}` : ''}${visits.has(protocol) ? `; ${ms ? `${visits.get(protocol).toFixed(3)} ms` : show(visits.get(protocol))} a tick in a town of newer blocks` : ''}`)
   if (all) for (const r of rows.slice(1)) report(`    ${show(r.spent)}, ${r.name}`)
-  for (const r of rows) {
-    const limit = (r.login ? LOGIN : r.dressed ? DRESSED : r.often ? OFTEN : LIMIT)[ms ? 'ms' : 'turns']
-    if (r.spent <= limit) continue
-    over++
-    console.error(`  TOO SLOW ${gameVersionOf(protocol)}: ${r.name} takes ${show(r.spent)}, and the limit is ${show(limit)}`)
-  }
+  for (const r of rows) weigh(protocol, r.name, r.spent, (r.login ? LOGIN : r.dressed ? DRESSED : r.often ? OFTEN : LIMIT)[ms ? 'ms' : 'turns'])
 }
 for (const [protocol, { grew, taken, chunk }] of heaps) {
-  if (chunk > chunkLimit(protocol)) {
-    over++
-    console.error(`  TOO SLOW ${gameVersionOf(protocol)}: a chunk of the walk takes ${show(chunk)}, and the limit is ${chunkLimit(protocol)}k turns`)
-  }
+  weigh(protocol, 'a chunk of the walk', chunk, chunkLimit(protocol))
   if (grew <= GROWTH) continue
   over++
   console.error(`  KEEPS GROWING ${gameVersionOf(protocol)}: the heap took ${grew} MiB more from the 40th chunk to the 160th and has ${taken}, and the limit is ${GROWTH}`)
 }
-for (const [protocol, each] of visits) {
-  if (ms || each <= SPRINT) continue
-  over++
-  console.error(`  TOO SLOW ${gameVersionOf(protocol)}: a tick of a sprint through a town of newer blocks takes ${show(each)}, and the limit is ${SPRINT}k turns`)
+if (!ms) for (const [protocol, each] of visits) weigh(protocol, 'a tick of a sprint through a town of newer blocks', each, SPRINT)
+if (near.length) {
+  const title = `Near the limit of \`slowest.js\`, more than ${NEAR * 100} % of it`
+  console.log(`${title}:\n${near.map(n => `  ${n}`).join('\n')}`)
+  if (process.env.GITHUB_ACTIONS) console.log(`::warning title=Near the limit of slowest.js::${near[0]}${near.length > 1 ? `, and ${near.length - 1} more` : ''}`)
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${title}\n\n${near.map(n => `- ${n}\n`).join('')}`)
 }
 // Turns are the same everywhere, but how long they take is up to the machine.
 if (over && !ms) process.exitCode = 1

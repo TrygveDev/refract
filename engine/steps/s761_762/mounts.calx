@@ -1,0 +1,156 @@
+/// Who may carry displays, for a client that has none: where each is, and how high above that the newest game has its riders.
+///
+/// An older client puts a rider in the middle of its mount and at a height of its own. So what is to be beside, behind or low on somebody can't ride them. It goes along instead: it is told the same moves in the same
+/// tick (`hats`, `captions`). A mob, a player and an armor stand all take three ticks to a new place (`LivingEntity.lerpTo`, 1.8.9 to 1.19.3), so they stay together.
+module steps.s761_762.mounts
+
+import steps.s761_762.slides.{Vec3}
+
+/// Those of 1.19.4's entity types (registry reports) that are told apart here.
+pub const PLAYER: u8 = 122
+const ARMOR_STAND: u8 = 2
+const CAMEL: u8 = 10
+const MAGMA_CUBE: u8 = 62
+const SLIME: u8 = 88
+
+/// 1.19.4's poses (`Pose`): who glides, sleeps, swims, spins with a trident and sneaks, and a camel that sits.
+pub const GLIDES: i32 = 1
+pub const SLEEPS: i32 = 2
+pub const SWIMS: i32 = 3
+pub const SPINS: i32 = 4
+pub const SNEAKS: i32 = 5
+pub const SITS: i32 = 10
+
+/// How high above its place 26.4.1 has the riders of each of 1.19.4's entity types, from 0 on (`EntityType.Builder.passengerAttachments`, else the height of the type). None are for what goes by itself for the client or takes
+/// another time to a new place: boats, minecarts, items, arrows and all that is thrown, falling blocks and TNT.
+const NONE: f64 = -1.0
+const HEIGHTS: [f64; 124] = [
+    0.6, 0.5, 1.975, NONE, 0.42, 0.9, 0.5, 1.8, 0.0, NONE, 2.0, 0.5125, 0.5, NONE, NONE, 0.7, 0.3, NONE, 1.3687, 1.7, 0.6, 1.1125, NONE, 2.0125, NONE, 2.3506, 2.0, 3.0, NONE, 2.8062, 0.2375,
+    2.0, 0.8, NONE, NONE, NONE, NONE, NONE, 0.6375, 0.375, NONE, 4.0625, 12.0, 0.5, 0.8, 1.1125, 0.975, 1.4937, NONE, 1.4438, 2.075, 2.0, 0.0, 2.7, NONE, 0.0, 0.5, NONE, 0.5, 0.0, 1.37,
+    NONE, 0.52, 0.0, NONE, 1.3687, 1.2125, 0.6375, 0.5, 1.25, 0.4625, 0.3375, 0.8688, 2.0125, 2.0125, 2.0, 1.4, NONE, 0.35, 0.6, 2.2625, 0.4, 1.2375, 1.0, NONE, 0.2375, 1.99, 1.3188, 0.52,
+    NONE, 2.0938, 1.9, NONE, NONE, NONE, 0.765, 0.8, 1.99, 1.7, 0.3, 0.0, NONE, NONE, 1.37, NONE, 0.4, 0.5563, 0.7375, 1.95, 2.0, 1.95, 3.15, 2.2625, 3.5, 2.4, NONE, 0.8187, 1.4937, 2.0125,
+    1.3188, 2.125, 2.0, 1.8, NONE,
+]
+/// Of a slime for each of its sizes, and how much lower a camel is that sits.
+const EACH_SIZE: f64 = 0.504375
+const SAT_DOWN: f64 = 1.43
+
+/// The young ones that don't have half of it: axolotl, bee, camel, cat, chicken, cow, dolphin, drowned, fox, goat, hoglin, horse, husk, mooshroom, ocelot, panda, pig, piglin, polar bear, rabbit, sheep, strider, villager, wolf,
+/// zoglin, zombie, zombie villager, zombified piglin.
+const YOUNG: [(u8, f64); 28] = [
+    (4, 0.1875), (6, 0.25), (10, 0.9), (11, 0.3125), (15, 0.375), (18, 0.75), (20, 0.3125), (23, 0.98), (38, 0.375), (45, 0.53125), (47, 0.875), (49, 1.2075), (50, 0.98), (65, 0.75), (67, 0.3125), (69, 0.5625),
+    (72, 0.5), (73, 0.98), (76, 0.625), (79, 0.4), (82, 0.5625), (98, 0.65625), (108, 0.98), (116, 0.4375), (117, 0.875), (118, 0.98), (120, 0.98), (121, 0.98),
+]
+
+/// Those that can be young, but for a piglin, and where 1.19.4 says so (`AgeableMob`, `Zombie`, `Zoglin` and `Piglin`). At the same place are an armor stand's flags, one lower, and how large a slime is.
+const GROWS: [u8; 37] = [4, 6, 10, 11, 15, 18, 21, 23, 38, 45, 47, 49, 50, 60, 65, 66, 67, 69, 70, 72, 76, 79, 82, 87, 90, 98, 103, 106, 108, 110, 116, 117, 118, 119, 120, 121, PIGLIN]
+const PIGLIN: u8 = 73
+const IS_YOUNG: u8 = 16
+const PIGLIN_IS_YOUNG: u8 = 17
+const SIZE: u8 = 16
+const STAND_FLAGS: u8 = 15
+const IS_SMALL: i32 = 0x01
+const IS_MARKER: i32 = 0x10
+
+/// How far one step of a move goes (`VecDeltaCodec`).
+const STEP: f64 = 4096.0
+
+/// One that may carry displays.
+pub struct Mount {
+    /// One of 1.19.4's entity types.
+    pub kind: u8
+    /// Where the server has it, and whether that is so. Nobody says where somebody is who rides something.
+    pub at: Vec3
+    pub placed: bool = true
+    /// Whether displays go along with it.
+    pub leads: bool = false
+    /// How large a slime is, 1 for a small armor stand and 2 for one that is a marker. And whether it is a young one.
+    pub size: i32 = 0
+    pub young: bool = false
+}
+
+impl Mount {
+    /// It goes `x`, `y` and `z` steps on.
+    pub fn goes(mut self, x: i16, y: i16, z: i16) {
+        self.at = (self.at.0 + f64(x) / STEP, self.at.1 + f64(y) / STEP, self.at.2 + f64(z) / STEP)
+    }
+
+    /// The entry of its metadata that says how large it is, or 0 if none does.
+    pub fn sized_by(self) -> u8 {
+        if self.kind == ARMOR_STAND { return STAND_FLAGS }
+        if self.kind == SLIME or self.kind == MAGMA_CUBE { return SIZE }
+        if self.kind == PIGLIN { return PIGLIN_IS_YOUNG }
+        return if GROWS.contains(self.kind) { IS_YOUNG } else { 0u8 }
+    }
+
+    /// That entry is `value` from now on. Whether it was another.
+    pub fn is_sized(mut self, value: i32) -> bool {
+        let (size, young) = (self.size, self.young)
+        match self.sized_by() {
+            STAND_FLAGS => self.size = if value & IS_MARKER != 0 { 2 } else { value & IS_SMALL },
+            _ => if self.kind == SLIME or self.kind == MAGMA_CUBE { self.size = value } else { self.young = value != 0 },
+        }
+        return self.size != size or self.young != young
+    }
+
+    /// Where its riders are in the newest game while it stands as `pose` says, or none if they can't be kept with it.
+    pub fn top(self, pose: i32) -> Vec3? {
+        let whole = high(self.kind)
+        if not self.placed or whole == NONE { return none }
+        let up = if pose == SLEEPS {
+            0.2
+        } else if self.kind == PLAYER {
+            if pose == SNEAKS { 1.5 } else if pose == GLIDES or pose == SWIMS or pose == SPINS { 0.6 } else { whole }
+        } else if self.kind == SLIME or self.kind == MAGMA_CUBE {
+            EACH_SIZE * f64(self.size.max(1))
+        } else if self.kind == ARMOR_STAND {
+            if self.size == 2 { 0.0 } else if self.size == 1 { whole / 2.0 } else { whole }
+        } else {
+            let its = if self.young { small(self.kind) ?? (whole / 2.0) } else { whole }
+            if self.kind == CAMEL and pose == SITS { (its - SAT_DOWN).max(0.0) } else { its }
+        }
+        return some((self.at.0, self.at.1 + up, self.at.2))
+    }
+}
+
+fn high(kind: u8) -> f64 { return if usize(kind) < HEIGHTS.len() { HEIGHTS[usize(kind)] } else { NONE } }
+
+fn small(kind: u8) -> f64? {
+    for (one, up) in YOUNG { if one == kind { return some(up) } }
+    return none
+}
+
+@test
+fn a_rider_is_as_high_as_the_newest_game_has_it() {
+    let at = (1.0, 64.0, 2.0)
+    for (mount, pose, up) in [
+        (Mount { kind: PLAYER, at: at }, 0, 1.8), (Mount { kind: PLAYER, at: at }, SNEAKS, 1.5), (Mount { kind: PLAYER, at: at }, SWIMS, 0.6), (Mount { kind: 18, at: at }, 0, 1.3687),
+        (Mount { kind: 18, at: at, young: true }, 0, 0.75), (Mount { kind: 95, at: at, young: true }, 0, 0.3825), (Mount { kind: SLIME, at: at, size: 4 }, 0, 2.0175), (Mount { kind: ARMOR_STAND, at: at, size: 2 }, 0, 0.0),
+        (Mount { kind: ARMOR_STAND, at: at, size: 1 }, 0, 0.9875), (Mount { kind: CAMEL, at: at }, SITS, 0.57), (Mount { kind: 108, at: at }, SLEEPS, 0.2),
+    ] {
+        let top = mount.top(pose) ?? panic("{mount.kind}")
+        assert((top.1 - 64.0 - up).abs() < 0.0001 and top.0 == 1.0 and top.2 == 2.0, "{mount.kind} {pose}: {top.1}")
+    }
+    // A boat goes by itself, and nobody says where a player is who sits in one.
+    assert(Mount { kind: 9, at: at }.top(0) == none and Mount { kind: PLAYER, at: at, placed: false }.top(0) == none)
+}
+
+@test
+fn a_mount_is_as_large_as_it_says() {
+    let at = (0.0, 0.0, 0.0)
+    var cow = Mount { kind: 18, at: at }
+    assert(cow.sized_by() == 16 and cow.is_sized(1) and cow.young and not cow.is_sized(1) and cow.is_sized(0))
+    var stand = Mount { kind: ARMOR_STAND, at: at }
+    assert(stand.sized_by() == 15 and stand.is_sized(0x01) and stand.size == 1 and stand.is_sized(0x11) and stand.size == 2 and not stand.is_sized(0x18))
+    var slime = Mount { kind: SLIME, at: at }
+    assert(slime.is_sized(4) and slime.size == 4)
+    // A skeleton that freezes says so at the same place.
+    assert(Mount { kind: 86, at: at }.sized_by() == 0 and Mount { kind: PLAYER, at: at }.sized_by() == 0)
+}
+
+@test
+fn a_mount_goes_as_far_as_it_is_told() {
+    var cow = Mount { kind: 18, at: (0.5, 64.0, 0.5) }
+    cow.goes(4096, -2048, 1)
+    assert(cow.at == (1.5, 63.5, 0.5 + 1.0 / 4096.0))
+}

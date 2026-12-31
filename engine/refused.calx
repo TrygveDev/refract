@@ -78,6 +78,11 @@ pub struct Clicked {
     creative: bool = false
 }
 
+impl Clicked {
+    /// The client's game took the click on the block at `at` for its own, so no stack got smaller (`taken`).
+    pub fn took(mut self, at: Position) { self.waiting.retain(|one| one.at != at) }
+}
+
 /// What a client of protocol `client` needs on a server of protocol `server`, whose play packets are `clientbound` and
 /// `serverbound`, where the client has `sent` ones. None if the client doesn't tell of its swings or the server is one that this doesn't read.
 pub fn refusals(client: i32, server: i32, clientbound: List<str>, serverbound: List<str>, sent: List<str>) -> Refusals? {

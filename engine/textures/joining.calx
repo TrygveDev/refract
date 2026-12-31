@@ -337,19 +337,19 @@ fn number_of(step: u32, job: usize, piece: usize) -> u32 {
 }
 
 /// Has a pack made for clients of `protocol` out of the one at `url`, unless there is one or making it has failed. `last_time` is what
-/// was in `KNOWN` as the server started, and `most` how large the other pack may be.
-pub fn want<H: Host>(h: mut H, url: String, protocol: i32, theirs: Own, last_time: String, most: usize) {
-    let pack = pack_for(protocol) else return
+/// was in `KNOWN` as the server started, and `most` how large the other pack may be. True if one is under way that wasn't before.
+pub fn want<H: Host>(h: mut H, url: String, protocol: i32, theirs: Own, last_time: String, most: usize) -> bool {
+    let pack = pack_for(protocol) else return false
     let first = pack.protocols[0].min(SEVERAL_PACKS)
     var now = recalled(h)
     let mark = mark_of(url)
     let alike = now.jobs.filter(|j| mark_of(j.url) == mark and j.theirs.list == theirs.list)
     if most == 0 or now.jobs.len() == JOBS or alike.any(|j| j.protocol == first) {
-        return
+        return false
     }
     if now.jobs.is_empty() {
         // For what is left of other packs. If it can't be asked, that stays.
-        if let err(_) = h.ask(Ask.List(String(FOLDER)), number_of(LISTED, 0, 0)) { return }
+        if let err(_) = h.ask(Ask.List(String(FOLDER)), number_of(LISTED, 0, 0)) { return false }
         for line in last_time.split("\n") {
             let words = line.split(" ")
             if words.len() >= 3usize { now.old.push(words[1].copy()) }
@@ -373,9 +373,11 @@ pub fn want<H: Host>(h: mut H, url: String, protocol: i32, theirs: Own, last_tim
         job.stage = Stage.Failed
         h.say("Players on {games(first)} get {whose(url)} without the newer textures: {job.over}")
     }
+    let is_made = job.over.is_empty()
     now.jobs.push(job)
     if now.waits == 0 { next(mut h, mut now) }
     h.remember(now.write())
+    return is_made
 }
 
 /// The players on `protocol` with these connections have the one at `url` alone. They hear of the pack made of it as soon as that is served.
@@ -1003,7 +1005,7 @@ impl Pretend {
         var theirs = own_of(self.theirs)!
         theirs.parts = self.parts
         let known = String.from_utf8(self.files.find(String(KNOWN))?.copy() ?? []) ?? String()
-        want(mut self, String(url), protocol, theirs, known, most)
+        _ = want(mut self, String(url), protocol, theirs, known, most)
         for (what, number) in self.now { self.asked.push((what.copy(), number)) }
         self.now = []
     }
@@ -1266,7 +1268,7 @@ fn only_a_pack_that_isnt_too_large_is_taken() {
         if parts { assert(h.log.len() == (if why.is_empty() { 0usize } else { 1 }) and h.log.all(|l| l.contains(why)), "{h.log}") }
     }
     var h = fresh.copy()
-    want(mut h, String(URL), 47, Own { list: String("00"), size: AT_ONCE + 1, start: 5, len: 5, count: 1, parts: false }, String(), 10000000)
+    _ = want(mut h, String(URL), 47, Own { list: String("00"), size: AT_ONCE + 1, start: 5, len: 5, count: 1, parts: false }, String(), 10000000)
     assert(h.log.len() == 1usize and h.log[0].contains("parts of a file"), "{h.log}")
 }
 
@@ -1282,14 +1284,14 @@ fn the_pack_of_both_is_no_larger_than_the_game_takes() {
         for (over, lines) in [(0usize, 0usize), (1, 1)] {
             var h = Pretend {}
             let theirs = Own { list: String("00"), size: most_for(first) - pack.size + over, start: 5, len: 5, count: 1, parts: true }
-            for protocol in pack.protocols { want(mut h, String(URL), protocol, theirs, String(), 1 << 30) }
+            for protocol in pack.protocols { _ = want(mut h, String(URL), protocol, theirs, String(), 1 << 30) }
             assert(h.log.len() == lines and h.log.all(|l| l.contains("on {games(first)} get") and l.contains("MB game limit")), "{first}: {h.log}")
             assert(recalled(h).jobs.len() == 1usize and (recalled(h).waits == 0) == (over > 0), "{first}")
         }
     }
     // One that gets nothing but another description stays as large as it was.
     var h = Pretend {}
-    want(mut h, String(URL), 765, Own { list: String("00"), size: most_for(765), start: 5, len: 5, count: 1, parts: true }, String(), 1 << 30)
+    _ = want(mut h, String(URL), 765, Own { list: String("00"), size: most_for(765), start: 5, len: 5, count: 1, parts: true }, String(), 1 << 30)
     assert(h.log.is_empty() and recalled(h).waits != 0)
 }
 

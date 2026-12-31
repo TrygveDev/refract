@@ -14,6 +14,7 @@ import nbt.tag.{Form, copy}
 import step.{Ctx, Handler}
 import steps.s763_764.registries.{tags}
 import types.features.{copy_features}
+import version.{TOLD_TAGS_FROM}
 import std.hash.{md5}
 import steps.s763_764.store.{Held, Kept, Store}
 import wire.{MAX_STRING, Uuid, Writer}
@@ -94,11 +95,13 @@ impl Handler<Store> for HoldFeatures {
     }
 }
 
-/// Configuration `tags`: game events mapped (`registries.tags`), then kept for after `login`.
+/// Configuration `tags`: game events mapped (`registries.tags`), then kept for after `login`. A game from before 1.13 never gets them, and the
+/// steps above this one have read what they need, so they end here: the way down took half of the call that logs such a player in.
 pub struct HoldTags {}
 
 impl Handler<Store> for HoldTags {
     fn run(ctx: mut Ctx<Store>) ! Error {
+        if ctx.words.client < TOLD_TAGS_FROM { return }
         var out = Writer.new()
         try tags(mut ctx.r, mut out)
         hold(mut ctx.store, Kept.Tags, out.into_bytes())
