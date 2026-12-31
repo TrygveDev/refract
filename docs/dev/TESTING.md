@@ -2514,6 +2514,10 @@ From 1.9 on, `differentClicks` compares every state in reach, including what lie
   On 1.13 look for `bfw`, `bdt`, `bdx`, on 1.13.1 for `bge`, `beb`, `bef`, on 1.13.2 for `bgf`, `bec`, `beg`, in that order.
   Through 1.10.2 a fence, iron door, iron trapdoor and cake take the click. Pots pass it on. From 1.11 to 1.12.2 the plant in the block entity makes the difference.
   Only the empty pot and potted bamboo go as empty. Redstone wire has no click method in these games. In 26.4.1 you can switch a lone wire between a dot and a cross.
+  A filled pot hands you its contents or drops them. An empty pot cannot do that. Bamboo could go as sugar cane (`reeds`).
+  In those six jars the pot's drawing method reads only block items. Cane is a different class (`ahc` beside `ahb` on 1.12.2).
+  For a door read both halves together. Facing and open come from below, the hinge from above. A ladder has the same outline but can be climbed.
+  A stem or end rod has the outline of a lone fence post and breaks at one click.
 - From 1.14 the classes that handle a click are in `tools/blocks/does.json`. A handler alone proves little. In 26.4.1 read `useItemOn` and `useWithoutItem`.
   The beehive tries the item in your hand. A berry bush takes the click once it bears berries. A shelf takes a click on the front and leaves the sides alone.
   Even with the same name a block can take a different click. The smithing table returns false in all five 1.14 games

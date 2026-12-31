@@ -209,6 +209,8 @@ packets. What is left:
 - **What a game can't have leaves its count**, so that 100 % is everything that game can do. We have checked 1.9 and newer ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)).
   That leaves 1.8. All 26 hanging signs still count as missing in Blocks through 1.13.2. An item that cannot stack still counts as missing if using it differs too.
   Some of what still counts as missing:
+  - On 1.11 to 1.12.2 potted bamboo gets the click of an empty pot. Keep it apart from an empty pot when translating from 1.14.
+    Try sending sugar cane in the pot's block entity. Check what you get back with a full inventory too.
   - A shelf, chiseled bookshelf, composter or berry vine can take a click that the player meant for a side or let one through.
     Try changing what is under it with the side in reach or the state of the block. Try two trapdoors, wooden and iron, or a note block and a bookshelf.
     A switch at the click could also help a straw bed, hopper or stonecutter. None of those switches has been tried.

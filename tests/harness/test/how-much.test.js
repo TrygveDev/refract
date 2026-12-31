@@ -236,6 +236,9 @@ test('a different right click counts in both directions, even where both blocks 
   }
   for (const id of [107, 210]) {
     for (const name of ['oak_fence', 'iron_door', 'iron_trapdoor', 'cake', 'flower_pot', 'potted_poppy']) byClick(id, name)
+    assert.equal(except.get(id).blocks.get('iron_door').unfit.get('ladder'), 'is climbed')
+    assert.equal(except.get(id).blocks.get('oak_fence').unfit.get('end_rod'), 'breaks at one click')
+    assert.equal(except.get(id).blocks.get('cocoa').unfit.get('skeleton_wall_skull'), 'shares its picture with a mob')
   }
   for (const id of [315, 340]) {
     for (const name of ['flower_pot', 'redstone_wire']) byClick(id, name)
@@ -251,7 +254,7 @@ test('a different right click counts in both directions, even where both blocks 
     assert.ok(!differs(id, 'lectern'))
     assert.ok(differs(id, 'redstone_ore') && !except.get(id).blocks.has('redstone_ore'))
   }
-  for (const id of [762, 763, 764]) byClick(id, 'decorated_pot')
+  for (const id of [757, 758, 762, 763, 764]) byClick(id, 'decorated_pot')
   assert.ok(!differs(765, 'decorated_pot'))
 })
 
@@ -348,7 +351,7 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   const signs = [...always, ...matching(/_hanging_sign$/), 'piglin_head']
   left([759, 760], 1, 3, [...signs, 'decorated_pot', 'heavy_core'])
   const crops = [...signs, 'mud', 'nether_wart', 'mangrove_propagule', 'potatoes', 'carrots', 'sculk_vein', 'sculk_shrieker', 'frogspawn']
-  left([757, 758], 1, 3, [...crops, 'heavy_core'])
+  left([757, 758], 1, 4, [...crops, 'heavy_core'])
   left([755, 756], 1, 3, [...crops, 'hanging_roots', 'decorated_pot'])
   const nether = [...crops.filter(name => !name.endsWith('_hanging_sign')), 'decorated_pot', 'powder_snow', 'azalea', 'cave_vines', 'flowering_azalea', 'big_dripleaf', 'big_dripleaf_stem',
     'small_dripleaf', 'cave_vines_plant', 'pointed_dripstone', 'glow_lichen', 'amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud',
@@ -374,8 +377,8 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   left([315, 316, 335, 338, 340], 46, 89, [...old, 'conduit'])
   const before = [...old, 'poppy', 'dandelion', 'blue_orchid', 'azure_bluet', 'allium', 'pink_tulip', 'red_tulip', 'orange_tulip', 'white_tulip', 'oxeye_daisy', 'farmland']
   assert.deepEqual(acts.get(210).get('farmland'), ['form']) // 1.10, fixed in 1.10.1
-  left([210], 47, 145, before)
-  left([107, 108, 109, 110], 47, 145, [...before, 'soul_soil', 'muddy_mangrove_roots', 'structure_void', 'bamboo_mosaic', 'bamboo_mosaic_slab', 'warped_planks', 'warped_slab'])
+  left([210], 47, 146, before)
+  left([107, 108, 109, 110], 47, 146, [...before, 'soul_soil', 'muddy_mangrove_roots', 'structure_void', 'bamboo_mosaic', 'bamboo_mosaic_slab', 'warped_planks', 'warped_slab'])
   for (const [id, { blocks: some, gone }] of except) {
     if (id < SINCE) assert.equal(some.size, 0, `protocol ${id}`)
     // No block of that game has the form of any of them, which another program says too, or it is said which.
