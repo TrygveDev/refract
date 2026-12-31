@@ -22,19 +22,19 @@ This tells us what reaches the game. It cannot tell us what happens on screen. S
 | Version | Not in that game | Used alike | With the pack | On a mount | Broken | Another kind | Block or item | Held back | Used another way | Stack size | Durability | Material | Known word in English | Changed on the way back |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1.8 to 1.8.9 | 1135 | 1515 | 1515 | 0 | 0 | 161 | 106 | 0 | 31 | 51 | 1 | 183 | 2 | 0 of 31102 |
-| 1.9 | 1105 | 1525 | 1307 | 7 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.9.1 | 1105 | 1525 | 1307 | 7 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.9.2 | 1105 | 1525 | 1307 | 7 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.9.3 to 1.9.4 | 1105 | 1525 | 1307 | 7 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.10 to 1.10.2 | 1098 | 1525 | 1309 | 7 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 188 | 2 | 0 of 31102 |
-| 1.11 | 1066 | 1542 | 1340 | 7 | 0 | 131 | 97 | 0 | 30 | 34 | 1 | 188 | 3 | 0 of 31102 |
-| 1.11.1 to 1.11.2 | 1065 | 1542 | 1341 | 7 | 0 | 131 | 97 | 0 | 30 | 34 | 1 | 188 | 3 | 0 of 31102 |
-| 1.12 | 1000 | 1543 | 1343 | 7 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
-| 1.12.1 | 1000 | 1543 | 1343 | 7 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
-| 1.12.2 | 1000 | 1543 | 1343 | 7 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
-| 1.13 | 901 | 1565 | 1387 | 7 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
-| 1.13.1 | 896 | 1565 | 1392 | 7 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
-| 1.13.2 | 896 | 1565 | 1392 | 7 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
+| 1.9 | 1105 | 1525 | 1325 | 7 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.9.1 | 1105 | 1525 | 1325 | 7 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.9.2 | 1105 | 1525 | 1325 | 7 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.9.3 to 1.9.4 | 1105 | 1525 | 1325 | 7 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.10 to 1.10.2 | 1098 | 1525 | 1327 | 7 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 188 | 2 | 0 of 31102 |
+| 1.11 | 1066 | 1542 | 1358 | 7 | 0 | 131 | 97 | 0 | 30 | 34 | 1 | 188 | 3 | 0 of 31102 |
+| 1.11.1 to 1.11.2 | 1065 | 1542 | 1359 | 7 | 0 | 131 | 97 | 0 | 30 | 34 | 1 | 188 | 3 | 0 of 31102 |
+| 1.12 | 1000 | 1543 | 1361 | 7 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
+| 1.12.1 | 1000 | 1543 | 1361 | 7 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
+| 1.12.2 | 1000 | 1543 | 1361 | 7 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
+| 1.13 | 901 | 1565 | 1405 | 7 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
+| 1.13.1 | 896 | 1565 | 1410 | 7 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
+| 1.13.2 | 896 | 1565 | 1410 | 7 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
 | 1.14 | 809 | 1588 | 1624 | 7 | 0 | 94 | 64 | 0 | 28 | 23 | 1 | 132 | 3 | 0 of 31102 |
 | 1.14.1 | 809 | 1588 | 1624 | 7 | 0 | 94 | 64 | 0 | 28 | 23 | 1 | 132 | 3 | 0 of 31102 |
 | 1.14.2 | 809 | 1588 | 1624 | 7 | 0 | 94 | 64 | 0 | 28 | 23 | 1 | 132 | 3 | 0 of 31102 |
@@ -437,17 +437,17 @@ These items work like the original only with the pack.
 
 | Items | What it is without the pack | Versions |
 |---|---|---|
+| `bundle`, `*_bundle` (16) | can't empty | 1.9 to 1.16.5 |
 | `*_cushion` (16) | an item as a block, 16 as 64 | 1.14 to 1.20.4 |
-| `bundle`, `*_bundle` (16) | can't empty | 1.14 to 1.16.5 |
 | `*_cushion` (16) | an item as a block | 1.20.5 to 26.2 |
 | `flower_banner_pattern`, `creeper_banner_pattern`, `skull_banner_pattern`, `mojang_banner_pattern`, `globe_banner_pattern`, `piglin_banner_pattern`, `flow_banner_pattern`, `guster_banner_pattern`, `field_masoned_banner_pattern`, `bordure_indented_banner_pattern` | 1 as 64 | 1.9 to 1.13.2 |
 | `short_dry_grass`, `tall_dry_grass`, `cactus_flower` | a block as an item | 1.16 to 1.21.4 |
 | `wolf_armor` | no durability bar | 1.9 to 1.20.4 |
+| `goat_horn` | can't blow, 1 as 64 | 1.9 to 1.18.2 |
 | `spyglass` | 1 as 64 | 1.9 to 1.16.5 |
 | `spore_blossom`, `hanging_roots`, `icicle`, `pointed_dripstone`, `sulfur_spike` | a block as an item | 1.16 to 1.16.5 |
 | `sulfur_cube_bucket` | let out as pour or fill, 1 as 16 | 1.14 to 1.20.4 |
 | `pale_hanging_moss` | a block as an item | 1.16 to 1.21.1 |
-| `goat_horn` | can't blow, 1 as 64 | 1.14 to 1.18.2 |
 | `shelf_mushroom` | a block as an item | 1.19.3 to 26.2 |
 | `powder_snow_bucket` | let out as pour or fill, 1 as 16 | 1.14 to 1.16.5 |
 | `debug_stick` | 1 as 64 | 1.9 to 1.12.2 |
@@ -476,7 +476,6 @@ Some of these are the best your version can do. [What isn't counted](COMPATIBILI
 | `big_dripleaf`, `small_dripleaf`, `glow_lichen`, `light`, `candle`, `white_candle`, `orange_candle`, `magenta_candle`, `light_blue_candle`, `yellow_candle`, `lime_candle`, `pink_candle`, `gray_candle`, `light_gray_candle`, `cyan_candle`, `purple_candle`, `blue_candle`, `brown_candle`, `green_candle`, `red_candle`, `black_candle`, `small_amethyst_bud`, `medium_amethyst_bud`, `large_amethyst_bud`, `amethyst_cluster`, `ice_crystal` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.16.5 |
 | `spruce_sign`, `birch_sign`, `jungle_sign`, `acacia_sign`, `cherry_sign`, `dark_oak_sign`, `pale_oak_sign`, `mangrove_sign`, `poplar_sign`, `bamboo_sign`, `crimson_sign`, `warped_sign`, `oak_hanging_sign`, `spruce_hanging_sign`, `birch_hanging_sign`, `jungle_hanging_sign`, `acacia_hanging_sign`, `cherry_hanging_sign`, `dark_oak_hanging_sign`, `pale_oak_hanging_sign`, `mangrove_hanging_sign`, `poplar_hanging_sign`, `bamboo_hanging_sign`, `crimson_hanging_sign`, `warped_hanging_sign` | A block for an item, or an item for a block, Another stack size | a block as an item, 16 as 1 | 1.9 to 1.13.2 |
 | `seagrass`, `kelp`, `tube_coral`, `brain_coral`, `bubble_coral`, `fire_coral`, `horn_coral`, `tube_coral_fan`, `brain_coral_fan`, `bubble_coral_fan`, `fire_coral_fan`, `horn_coral_fan`, `dead_tube_coral_fan`, `dead_brain_coral_fan`, `dead_bubble_coral_fan`, `dead_fire_coral_fan`, `dead_horn_coral_fan`, `spruce_button`, `birch_button`, `jungle_button`, `acacia_button`, `dark_oak_button`, `spruce_pressure_plate`, `birch_pressure_plate`, `jungle_pressure_plate`, `acacia_pressure_plate`, `dark_oak_pressure_plate` | A block for an item, or an item for a block, Another stack size | a block as an item, 64 as 1 | 1.9 to 1.12.2 |
-| `bundle`, `white_bundle`, `orange_bundle`, `magenta_bundle`, `light_blue_bundle`, `yellow_bundle`, `lime_bundle`, `pink_bundle`, `gray_bundle`, `light_gray_bundle`, `cyan_bundle`, `purple_bundle`, `blue_bundle`, `brown_bundle`, `green_bundle`, `red_bundle`, `black_bundle` | Used another way | can't empty | 1.9 to 1.13.2 |
 | `white_cushion`, `orange_cushion`, `magenta_cushion`, `light_blue_cushion`, `yellow_cushion`, `lime_cushion`, `pink_cushion`, `gray_cushion`, `light_gray_cushion`, `cyan_cushion`, `purple_cushion`, `blue_cushion`, `brown_cushion`, `green_cushion`, `red_cushion`, `black_cushion` | Another stack size | 16 as 1 | 1.9 to 1.13.2 |
 | `oak_chest_boat`, `spruce_chest_boat`, `birch_chest_boat`, `jungle_chest_boat`, `acacia_chest_boat`, `cherry_boat`, `cherry_chest_boat`, `dark_oak_chest_boat`, `pale_oak_boat`, `pale_oak_chest_boat`, `mangrove_boat`, `mangrove_chest_boat`, `poplar_boat`, `poplar_chest_boat`, `bamboo_raft`, `bamboo_chest_raft` | Used another way | put on water as nothing | 1.9 to 1.13.2 |
 | `firefly_bush`, `short_dry_grass`, `tall_dry_grass`, `spore_blossom`, `warped_fungus`, `crimson_roots`, `warped_roots`, `nether_sprouts`, `weeping_vines`, `twisting_vines`, `pale_hanging_moss`, `hanging_roots`, `cactus_flower`, `icicle`, `pointed_dripstone`, `sulfur_spike` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.15.2 |
@@ -503,7 +502,6 @@ Some of these are the best your version can do. [What isn't counted](COMPATIBILI
 | `frogspawn` | A block for an item, or an item for a block, Used another way | a block as an item, put on water as nothing | 1.14 to 1.18.2 |
 | `sweet_berries` | A block for an item, or an item for a block | a block as an item | 1.9 to 1.13.2 |
 | `frogspawn` | A block for an item, or an item for a block, Used another way, Another stack size | a block as an item, put on water as nothing, 64 as 1 | 1.9 to 1.13.2 |
-| `goat_horn` | Used another way | can't blow | 1.9 to 1.13.2 |
 | `trident` | Used another way | can't aim | 1.9 to 1.12.2 |
 | `knowledge_book` | Used another way | read as nothing | 1.9 to 1.11.2 |
 | `parrot_spawn_egg` | Used another way, Another stack size | spawn as nothing, 64 as 1 | 1.9 to 1.11.2 |

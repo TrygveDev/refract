@@ -71,11 +71,13 @@ const TOOTING = 'item/tooting_goat_horn'
 // What a goat horn and a bundle are in the player's own hands where the game has neither, as `further` has those of a spear: a shield, the one thing that such a game holds up as long as the button is down and that does nothing
 // else by itself (`ShieldItem.use`, 1.9 to 1.18.2 jars). Both games slow the player as much meanwhile. A horn that is blown has a model of its own, a bundle that is emptied keeps the one it has.
 function heldUp (files, name, model) {
+  // Up to 1.10.2 the game dyes the first layer of a shield like a banner (ItemColors). Keep the way the horn is held, too.
+  const shield = look => files.protocol < 315 ? overDye(files, look.slice('item/'.length), look) : look
   if (name === 'goat_horn') {
     files.model(TOOTING)
-    return [[GUARD, [model, TOOTING]]]
+    return [[GUARD, [shield(model), shield(TOOTING)]]]
   }
-  return /(^|_)bundle$/.test(name) && files.protocol < BUNDLES ? [[GUARD, model]] : []
+  return /(^|_)bundle$/.test(name) && files.protocol < BUNDLES ? [[GUARD, shield(model)]] : []
 }
 
 /**
@@ -88,13 +90,12 @@ export function leatherFor (name, protocol) {
   return is ? `leather_${part}` : undefined
 }
 
-// The model of a piece that goes as leather armor. The game puts the dye on the first layer of any model that one has, so the piece's own
-// picture is there twice, and the second covers the first.
-function overDye (files, name) {
+// The game dyes the first layer of leather armor and, through 1.10.2, a shield. The second covers the first.
+function overDye (files, name, parent = 'item/generated') {
   const { textures: { layer0, ...others }, elements } = resolve(files.newest, `item/${name}`)
   if (elements || Object.keys(others).length) throw new Error(`${name} is drawn another way now`)
   files.texture(layer0)
-  files.put(`assets/refract/models/item/${name}.json`, text({ parent: 'item/generated', textures: { layer0, layer1: layer0 } }))
+  files.put(`assets/refract/models/item/${name}.json`, text({ parent, textures: { layer0, layer1: layer0 } }))
   return `refract:item/${name}`
 }
 

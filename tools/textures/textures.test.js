@@ -485,7 +485,7 @@ test('a goat horn and a bundle are held up as a shield at hand, by a game that h
     const up = overrides.filter(o => o.predicate.blocking && o.predicate.custom_model_data)
     assert.deepEqual(up, [{ predicate: { custom_model_data: NUMBERS + horn.id + GUARD, blocking: 1 }, model: 'item/tooting_goat_horn' }], `protocol ${protocol}`)
   }
-  for (const protocol of [107, 340, 404]) {
+  for (const protocol of [107, 210, 315, 340, 404]) {
     const game = { ...own, ...Object.fromEntries(['stone_sword', 'golden_sword'].map(flat)) }
     const files = new Files({ ...jar(newer), has: () => true }, { ...jar(game), version: 'test' }, protocol)
     files.texture = () => {}
@@ -495,7 +495,14 @@ test('a goat horn and a bundle are held up as a shield at hand, by a game that h
     for (const { name, id } of all) {
       assert.equal(on(id).as, name === 'goat_horn' ? 'golden_sword' : 'stone_sword')
       assert.equal(on(id + GUARD).as, 'shield')
-      assert.deepEqual(arms.models[on(id + GUARD).look - 1], name === 'goat_horn' ? ['item/goat_horn', 'item/tooting_goat_horn'] : `item/${name}`)
+      const held = [arms.models[on(id + GUARD).look - 1]].flat()
+      const pictures = name === 'goat_horn' ? ['item/goat_horn', 'item/tooting_goat_horn'] : [`item/${name}`]
+      assert.deepEqual(held, pictures.map(p => protocol < 315 ? `refract:${p}` : p))
+      if (protocol < 315) for (const picture of pictures) {
+        const { parent, textures } = files.files.get(`assets/refract/models/${picture}.json`).json
+        assert.equal(parent, picture)
+        assert.equal(textures.layer1, textures.layer0)
+      }
     }
   }
   // 1.17 has a bundle, which the others go as there.
