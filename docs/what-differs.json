@@ -193,6 +193,7 @@
   {"up_to": "1.11.2", "what": "there is no recipe book", "how": "its own game"},
   {"up_to": "1.11.2", "from": "1.9", "what": "with the pack, a bed of any color looks red while you hold it", "how": "its own game"},
   {"up_to": "1.10.2", "what": "a shulker box opens as a chest", "how": "measured"},
+  {"up_to": "1.10.2", "from": "1.9", "what": "with the pack, digging a shulker box with stone in hand took about 3.5 seconds as before at 80 ms ping. At 300 ms it took up to 3.7 seconds instead of 3.1. When you aim with a block in hand, an item on the lid can sink into it and then appear beside the box", "how": "measured"},
   {"up_to": "1.9.2", "what": "with the pack, Lava Chicken plays on for up to a second after you take it out, and other music near you stops with it", "how": "its own game"},
   {"up_to": "1.8.9", "what": "you cannot see the animation for blowing a goat horn", "how": "read in code"},
   {"up_to": "1.8.9", "what": "wolf armor doesn't show how worn it is", "how": "measured"},
