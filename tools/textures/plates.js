@@ -21,9 +21,12 @@ const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
 /**
  * The items that carry a picture, by their names in 26.4, each under the one that is worn in its place (which one carries what: `alike`). Those above them carry none, as they are what
  * is worn most: a team's wool, a pumpkin, which snow golems have on too, and what shops and minigames put on show.
+ *
+ * The petrified oak slab can't be one. 1.8 names a model for it, `old_wood_slab`, and never loads that (`RenderItem.registerItems` and `ModelBakery.registerVariantNames`, 1.8 and 1.8.9 jars), so it is magenta and
+ * black with any pack. It is the only item of that game like this.
  */
 const HATS = {
-  oak_planks: 'spruce_planks birch_planks jungle_planks acacia_planks dark_oak_planks oak_stairs spruce_stairs birch_stairs jungle_stairs acacia_stairs dark_oak_stairs oak_slab spruce_slab birch_slab jungle_slab acacia_slab dark_oak_slab oak_pressure_plate daylight_detector oak_fence spruce_fence birch_fence jungle_fence acacia_fence dark_oak_fence oak_button petrified_oak_slab',
+  oak_planks: 'spruce_planks birch_planks jungle_planks acacia_planks dark_oak_planks oak_stairs spruce_stairs birch_stairs jungle_stairs acacia_stairs dark_oak_stairs oak_slab spruce_slab birch_slab jungle_slab acacia_slab dark_oak_slab oak_pressure_plate daylight_detector oak_fence spruce_fence birch_fence jungle_fence acacia_fence dark_oak_fence oak_button',
   crafting_table: 'note_block jukebox',
   oak_log: 'spruce_log birch_log jungle_log acacia_log dark_oak_log',
   stone: 'andesite polished_andesite cobblestone mossy_cobblestone gravel bedrock stone_bricks mossy_stone_bricks cracked_stone_bricks chiseled_stone_bricks coal_ore iron_ore gold_ore lapis_ore redstone_ore diamond_ore emerald_ore cobblestone_stairs stone_brick_stairs cobblestone_slab stone_brick_slab smooth_stone_slab stone_pressure_plate infested_stone infested_stone_bricks cobblestone_wall mossy_cobblestone_wall stone_button',
@@ -57,7 +60,7 @@ const FILES = {
   cut_sandstone: 'smooth_sandstone', cut_red_sandstone: 'smooth_red_sandstone', snow_block: 'snow', nether_bricks: 'nether_brick', nether_quartz_ore: 'quartz_ore', quartz_pillar: 'quartz_column',
   stone_bricks: 'stonebrick', mossy_stone_bricks: 'mossy_stonebrick', cracked_stone_bricks: 'cracked_stonebrick', chiseled_stone_bricks: 'chiseled_stonebrick',
   terracotta: 'hardened_clay', light_gray_terracotta: 'silver_stained_hardened_clay', cobblestone_stairs: 'stone_stairs', smooth_stone_slab: 'stone_slab',
-  light_gray_carpet: 'silver_carpet', snow: 'snow_layer', oak_pressure_plate: 'wooden_pressure_plate', oak_button: 'wooden_button', petrified_oak_slab: 'old_wood_slab',
+  light_gray_carpet: 'silver_carpet', snow: 'snow_layer', oak_pressure_plate: 'wooden_pressure_plate', oak_button: 'wooden_button',
   infested_stone: 'stone_monster_egg', infested_stone_bricks: 'stone_brick_monster_egg', infested_mossy_stone_bricks: 'mossy_brick_monster_egg',
   infested_cracked_stone_bricks: 'cracked_brick_monster_egg', infested_chiseled_stone_bricks: 'chiseled_brick_monster_egg'
 }
@@ -67,7 +70,7 @@ export const fileOf = name => FILES[name] ?? (/_terracotta$/.test(name) ? name.r
 export const CARRIERS = Object.entries(HATS).flatMap(([hat, names]) => names.split(' ').map(name => ({ name, hat })))
 
 // Those that are only large enough for a quarter of a picture, stones that go as newer blocks already (`dressStones` in old.js, `redressed`), and what hardly anybody ever has.
-const QUARTERS = /^infested_|_(fence|wall|button)$|^(dragon_egg|petrified_oak_slab)$/
+const QUARTERS = /^infested_|_(fence|wall|button)$|^dragon_egg$/
 export const SMALLER = CARRIERS.filter(c => QUARTERS.test(c.name))
 export const LARGER = CARRIERS.filter(c => !QUARTERS.test(c.name))
 

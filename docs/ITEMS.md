@@ -21,17 +21,17 @@ This tells us what reaches the game. It cannot tell us what happens on screen. S
 
 | Version | Not in that game | Used alike | With the pack | On a mount | Broken | Another kind | Block or item | Held back | Used another way | Stack size | Durability | Material | Known word in English | Changed on the way back |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1.8 to 1.8.9 | 1135 | 1515 | 1515 | 0 | 0 | 161 | 106 | 0 | 31 | 51 | 1 | 182 | 2 | 0 of 31102 |
-| 1.9 | 1105 | 1525 | 1306 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 188 | 3 | 0 of 31102 |
-| 1.9.1 | 1105 | 1525 | 1306 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 188 | 3 | 0 of 31102 |
-| 1.9.2 | 1105 | 1525 | 1306 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 188 | 3 | 0 of 31102 |
-| 1.9.3 to 1.9.4 | 1105 | 1525 | 1306 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 188 | 3 | 0 of 31102 |
-| 1.10 to 1.10.2 | 1098 | 1525 | 1308 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 187 | 2 | 0 of 31102 |
-| 1.11 | 1066 | 1542 | 1339 | 0 | 0 | 131 | 97 | 0 | 30 | 34 | 1 | 187 | 3 | 0 of 31102 |
-| 1.11.1 to 1.11.2 | 1065 | 1542 | 1340 | 0 | 0 | 131 | 97 | 0 | 30 | 34 | 1 | 187 | 3 | 0 of 31102 |
-| 1.12 | 1000 | 1543 | 1342 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 136 | 3 | 0 of 31102 |
-| 1.12.1 | 1000 | 1543 | 1342 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 136 | 3 | 0 of 31102 |
-| 1.12.2 | 1000 | 1543 | 1342 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 136 | 3 | 0 of 31102 |
+| 1.8 to 1.8.9 | 1135 | 1515 | 1515 | 0 | 0 | 161 | 106 | 0 | 31 | 51 | 1 | 183 | 2 | 0 of 31102 |
+| 1.9 | 1105 | 1525 | 1306 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.9.1 | 1105 | 1525 | 1306 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.9.2 | 1105 | 1525 | 1306 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.9.3 to 1.9.4 | 1105 | 1525 | 1306 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.10 to 1.10.2 | 1098 | 1525 | 1308 | 0 | 0 | 150 | 97 | 0 | 30 | 51 | 1 | 188 | 2 | 0 of 31102 |
+| 1.11 | 1066 | 1542 | 1339 | 0 | 0 | 131 | 97 | 0 | 30 | 34 | 1 | 188 | 3 | 0 of 31102 |
+| 1.11.1 to 1.11.2 | 1065 | 1542 | 1340 | 0 | 0 | 131 | 97 | 0 | 30 | 34 | 1 | 188 | 3 | 0 of 31102 |
+| 1.12 | 1000 | 1543 | 1342 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
+| 1.12.1 | 1000 | 1543 | 1342 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
+| 1.12.2 | 1000 | 1543 | 1342 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 137 | 3 | 0 of 31102 |
 | 1.13 | 901 | 1565 | 1386 | 0 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
 | 1.13.1 | 896 | 1565 | 1391 | 0 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
 | 1.13.2 | 896 | 1565 | 1391 | 0 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
@@ -355,6 +355,7 @@ We identify the material by the best tool for digging it. The server sets the sp
 | `dried_kelp_block` | hoe as pickaxe | `*_terracotta` | 1.8 to 1.12.2 | Dug at the server's speed. |
 | `cyan_wool_slab` | nothing special as pickaxe | `smooth_stone_slab` | 1.8 to 1.12.2 | Wool has none then, and wood has them in the most colors. |
 | `light_blue_wool_slab` | nothing special as pickaxe | `stone_brick_slab` | 1.8 to 1.12.2 | Wool has none then, and wood has them in the most colors. |
+| `petrified_oak_slab` | pickaxe as axe | `oak_slab` | 1.8 to 1.12.2 | Dug at the server's speed. |
 | `conduit` | pickaxe as nothing special | `beacon` | 1.8 to 1.12.2 | Dug at the server's speed. |
 | `nether_wart_block` | hoe as nothing special | `*_wool` | 1.8 to 1.9.4 | Dug at the server's speed. |
 | `gray_wool_slab` | nothing special as pickaxe | `polished_blackstone_brick_slab` | 1.16 to 1.16.5 | Wool has none then, and wood has them in the most colors. |
@@ -379,29 +380,23 @@ You see the English name.
 | `flow_armor_trim_smithing_template`, `bolt_armor_trim_smithing_template` | item.minecraft.smithing_template is known | `brick` | 1.19.4 to 1.20.1 | The game calls every template the same then. The English name says which one it is. |
 | `structure_block` | tile.structureBlock.name is known | `command_block` | 1.9 to 1.9.4 | Up to 1.12.2 a name on an item is plain text, which the game can't translate. |
 
-### Another name
-
-| Items | What | Shown as | Versions | Why |
-|---|---|---|---|---|
-| `petrified_oak_slab` | Petrified Oak Slab is called Stone Slab | `smooth_stone_slab` | 1.8 to 1.12.2 | Open |
-
 ## With the pack on 1.9 to 1.13.2
 
 From 1.14, the pack gives every item its own look. On 1.9 to 1.13.2, the game can only choose a different texture based on wear.
 Refract uses a sword, tool or piece of armor with a specific amount of wear for each newer item.
-That gives 896 to 1104 missing items their own look. One keeps its usual stand-in because the game needs it to show more than a texture.
+That gives 896 to 1105 missing items their own look. One keeps its usual stand-in because the game needs it to show more than a texture.
 
 | Item | How many | Why |
 |---|---|---|
 | An uncolored shulker box, from 1.11 on | 0 to 1 | Your game shows the contents when you point at it. It is the purple one there, which has the same pictures. |
 
-Of the items that get their own look, 540 to 660 switch back to a stand-in in your selected hotbar slot or off hand.
+Of the items that get their own look, 540 to 661 switch back to a stand-in in your selected hotbar slot or off hand.
 That lets you use them in ways a tool or sword would not allow. They keep their own look in other slots, chests, frames,
 on the ground and in other players' hands.
 
 | Item | How many | Why |
 |---|---|---|
-| A block you can stand on, shown as a block | 518 to 622 | Your game places it immediately. A delay could make you fall while building a bridge. |
+| A block you can stand on, shown as a block | 518 to 623 | Your game places it immediately. A delay could make you fall while building a bridge. |
 | Food and drink | 4 to 5 | Your game lifts the item to your mouth. |
 | An explorer map | 16 | Your game draws the map in your hand. It draws it in a frame too, so there it is also the stand-in. |
 | A wind charge | 1 | After you use one, every item shown as the same tool would show the cooldown too. |

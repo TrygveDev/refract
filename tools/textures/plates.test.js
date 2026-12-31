@@ -28,7 +28,7 @@ test('a picture lies on its side of the block, a hair outside it', () => {
 })
 
 test('a quarter of a picture lies on its quarter of a side, in the middle of a block as well', () => {
-  assert.deepEqual(SMALL.toSorted(), ['button', 'cube', 'dragon_egg', 'fence', 'slab', 'wall'])
+  assert.deepEqual(SMALL.toSorted(), ['button', 'cube', 'dragon_egg', 'fence', 'wall'])
   for (const shape of SMALL) {
     const [front] = quadsOf(shape, 0.5).reverse()
     for (const side of [0, 1, 2, 3, 4, 5]) {
