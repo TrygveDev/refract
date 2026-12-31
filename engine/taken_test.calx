@@ -217,7 +217,7 @@ impl Player {
 
     // A click that the game takes, on a block that is `state` and stays so. What the server gets behind it.
     fn click(mut self, state: i32, side: i32 = 1) -> String {
-        assert(self.on(side: side) == "on 0" and self.swings() == "", "{self.client}")
+        assert(self.on(side: side) == "on 0" and self.swings() == "end", "{self.client}")
         assert(self.block(state) == "" and self.block(AIR, 1) == "", "{self.client}")
         return self.through()
     }
@@ -279,18 +279,18 @@ fn it_goes_on_only_where_the_game_took_it_and_nothing_came_of_it() ! Error {
         // It did nothing, and there is no swing.
         assert(p.on() == "on 0" and p.block(block) == "" and p.through() == "", "{client}")
         // The swing comes a little late.
-        assert(p.swings() == "air 0, on 1, air 1", "{client}: late")
+        assert(p.swings() == "end, air 0, on 1, air 1", "{client}: late")
         // An axe that takes the bark off: the block is told again as it has changed.
         p.holds(AXE, SHIELD)
-        assert(p.on() == "on 0" and p.swings() == "" and p.block(block) == "" and p.block(AIR, 1) == "" and p.block(block) == "" and p.through() == "", "{client}: bark")
+        assert(p.on() == "on 0" and p.swings() == "end" and p.block(block) == "" and p.block(AIR, 1) == "" and p.block(block) == "" and p.through() == "", "{client}: bark")
         // And with none left the other hand has its turn.
         assert(p.click(block) == "air 0, on 1, air 1", "{client}: no bark")
         // Two clicks before the server has answered.
-        assert(p.on() == "on 0" and p.swings() == "" and p.on() == "on 0" and p.swings() == "", "{client}")
+        assert(p.on() == "on 0" and p.swings() == "end" and p.on() == "on 0" and p.swings() == "end", "{client}")
         for _ in 0..2 { assert(p.block(block) == "" and p.block(AIR, 1) == "", "{client}") }
         assert(p.through() == "air 0, on 1, air 1", "{client}: two clicks")
         // Something else in the hand by now.
-        assert(p.on() == "on 0" and p.swings() == "" and p.block(block) == "", "{client}")
+        assert(p.on() == "on 0" and p.swings() == "end" and p.block(block) == "", "{client}")
         p.give(0, PEARL)
         assert(p.through() == "", "{client}: another item")
     }
@@ -316,7 +316,7 @@ fn the_player_hears_what_the_game_did_nothing_of() ! Error {
         let heard = |told: List<String>| told.contains(String("sound_effect")) or told.contains(String("named_sound_effect"))
         // A torch from the main hand. The game would have played it, had it put it there.
         p.holds(TORCH, -1)
-        assert(p.on() == "on 0" and p.swings() == "" and p.block(block) == "" and p.block(TORCH_STATE, 1) == "", "{client}")
+        assert(p.on() == "on 0" and p.swings() == "end" and p.block(block) == "" and p.block(TORCH_STATE, 1) == "", "{client}")
         assert(not heard(p.told), "{client}: too early")
         assert(p.block(TORCH_STATE, 1) == "" and heard(p.told) and not p.told.contains(String("animation")), "{client}: a torch")
         assert(p.through() == "", "{client}")
@@ -332,7 +332,7 @@ fn the_player_hears_what_the_game_did_nothing_of() ! Error {
         // The bark that an axe takes off.
         if client < 761 {
             p.holds(AXE, -1)
-            assert(p.on() == "on 0" and p.swings() == "" and p.block(STRIPPED) == "" and p.block(STRIPPED) == "" and heard(p.told), "{client}: bark")
+            assert(p.on() == "on 0" and p.swings() == "end" and p.block(STRIPPED) == "" and p.block(STRIPPED) == "" and heard(p.told), "{client}: bark")
         }
     }
 }

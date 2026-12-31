@@ -2466,7 +2466,6 @@ impl Translator {
             self.hops_left = MAX_HOPS
             self.enter(Bound.Serverbound, id, body.copy(), mut out)
         }
-        if rest.ends { out.push(Bound.Serverbound, watch.ends, []) }
         for packet in out.to_server[first..] {
             var r = Reader.new(out.body(packet))
             if rest.waits and packet.id == watch.used {

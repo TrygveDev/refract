@@ -84,8 +84,6 @@ pub struct Taken {
     pub used: i32
     keys: i32
     others: List<i32>
-    /// The end of a client's tick, as the server gets it.
-    pub ends: i32
     // The server's.
     login: i32
     respawn: i32
@@ -143,8 +141,6 @@ pub struct Rest {
     pub packets: List<(i32, List<u8>)> = []
     /// The main hand uses what it holds, and `waits` has to hear the number the server gets for that.
     pub waits: bool = false
-    /// The last is a block in the other hand, which ends the click.
-    pub ends: bool = false
 }
 
 impl Taking {
@@ -173,7 +169,7 @@ pub fn taken_clicks(client: i32, server: i32, clientbound: List<str>, serverboun
     return some(Taken {
         client, down, up, items: Items.new(names), place: place(sent, "block_place"), air: place(sent, "use_item"), swing: place(sent, "arm_animation"),
         put: place(serverbound, "block_place"), used: place(serverbound, "use_item"), keys: place(serverbound, "player_input"),
-        others: OTHERS.to_list().map(|name| place(serverbound, name)), ends: place(serverbound, "tick_end"),
+        others: OTHERS.to_list().map(|name| place(serverbound, name)),
         login: place(clientbound, "login"), respawn: place(clientbound, "respawn"), block: place(clientbound, "block_change"), blocks: place(clientbound, "multi_block_change"),
         done: place(clientbound, "acknowledge_player_digging"), metadata: place(clientbound, "entity_metadata"),
     })
@@ -322,10 +318,7 @@ impl Taken {
         var rest = Rest { packets: [self.in_air(click, 0)] }
         let kinds = stack.added.map(|one| one.0)
         if has(IDLE.to_list(), stack.item) and not kinds.any(|kind| USABLE.to_list().contains(kind)) {
-            if let more = self.other(hands, click) {
-                rest.packets.extend(more.packets)
-                rest.ends = more.ends
-            }
+            if let more = self.other(hands, click) { rest.packets.extend(more.packets) }
         } else if not has(AT_ONCE.to_list(), stack.item) and not kinds.contains(EQUIPPABLE) and not loaded(stack) and hands.stack(OFF_HAND) != none {
             rest.waits = true
             var later = click.copy()
@@ -342,10 +335,8 @@ impl Taken {
         let at = if self.client < HAND_FIRST_FROM { HAND } else { 0usize }
         if on.len() <= at { return none }
         on[at] = 1
-        var rest = Rest { packets: [(self.place, on)], ends: ends(stack, hands.glides) }
-        // It would be left out anyway, and the client be told all it has.
-        if not rest.ends { rest.packets.push(self.in_air(click, 1)) }
-        return some(rest)
+        // A block ends the click, and then the game swings that arm. Behind it the server would leave the use of the same hand out, and tell the client all it has.
+        return some(Rest { packets: [(self.place, on), if ends(stack, hands.glides) { (self.swing, [1u8]) } else { self.in_air(click, 1) }] })
     }
 
     // The use of what is in `hand` by itself.
