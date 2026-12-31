@@ -1022,8 +1022,8 @@ impl Laid {
     fn lays(mut self, key: i64, iron: bool) -> Said? {
         let old = mut self.shown.find(key) else return none
         let place = if not iron { self.coats.under(old.state).place }
-            else if self.hopper > 0 and is_box(old.state) { self.hopper }
-            else { place_among(self.coats.unders, iron_under(old.state) ?? -1) }
+        else if self.hopper > 0 and is_box(old.state) { self.hopper }
+        else { place_among(self.coats.unders, iron_under(old.state) ?? -1) }
         if place == old.under or (iron and place == 0) { return none }
         old.under = place
         return some(if place > 0 { Said.Under(place_of(key), place) } else { Said.Over(place_of(key), old.state) })
