@@ -17,6 +17,7 @@
   {"up_to": "1.21.8", "from": "1.19", "what": "without the pack, shelves briefly flip down when clicked", "how": "measured"},
   {"up_to": "1.21.8", "from": "1.14", "what": "without the pack, you cannot use what you hold at the sides of a shelf", "how": "read in code"},
   {"up_to": "1.21.8", "from": "1.14", "what": "with the pack, a right click at the side of a shelf does nothing if you click right as you turn to it", "how": "read in code"},
+  {"up_to": "1.21.8", "from": "1.14", "what": "with the pack, the first hit at the side of a shelf sounds of metal and its bits are oak", "how": "its own game"},
   {"up_to": "1.21.8", "from": "1.20.3", "what": "with the pack, a copper golem statue in water shows no cracks as you mine it", "how": "measured"},
   {"up_to": "1.21.8", "from": "1.17", "what": "with the pack, an icicle shows no cracks as you mine it", "how": "read in code"},
   {"up_to": "1.21.8", "what": "mannequins look like Alex if their skin comes from the server's resource pack or lacks Mojang's signature", "how": "read in code"},
