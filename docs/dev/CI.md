@@ -18,6 +18,7 @@ All branches and workflows share 40 jobs at a time. Additional jobs queue. Run `
 The nightly run covers all of `ci` and these checks on `main`, on the Calcite that `plugin/get-sdk.sh` names.
 **If `main` hasn't changed since the last night**, it plays on Calcite's newest public nightly instead and leaves out `ci`. A red one then means that something in Calcite has changed for us.
 To choose a public Calcite yourself: `gh workflow run nightly.yml -f calcite=nightly-2026-12-31`.
+**Started by hand it takes about twelve machines at a time**, so that others get some too, and the jobs of `ci` when the rest is done. It checks the same as at night, in about 40 minutes.
 
 - Mojang's own game on all 52 versions, including [five on one server](REAL_CLIENTS.md#several-at-once).
 - [Every server value](TESTING.md#what-the-games-themselves-read) through the code of 51 older games and [online login](TESTING.md#online-login).
@@ -263,7 +264,7 @@ the visits and the round before a release play that one.
 
 **Windows links on all processors already.** One thread took 262 seconds against 217 (run 51208240954), and leaving out the line numbers 171 against 138 (run 51208705376), so neither was kept.
 
-After each push to `main` the job `tidy` runs `.github/scripts/tidy-caches.mjs`. It deletes all of Calx's builds but the
+After each run of `ci` on `main`, `tidy.yml` runs `.github/scripts/tidy-caches.mjs`. It is no job of `ci`, as the next run there waits for all of the one before. It deletes all of Calx's builds but the
 two newest of each system and kind, all finished files but the two newest of each kind on each branch, and every copy a branch keeps of something `main` has. To see what it would delete:
 
 ```sh

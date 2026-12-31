@@ -55,6 +55,12 @@ export async function pushed (asked, { mine, now = false, every = 5000, most = 1
 export const isRed = (job) => job.status === 'completed' && !['success', 'skipped', 'neutral'].includes(job.conclusion)
 
 /**
+ * Whether nothing is left of a run but the job `Table` of real-client.yml, which puts beside each other what the others have stored already. It goes to
+ * the back of the line when they are done.
+ */
+export const onlyTable = (jobs) => jobs.some(j => j.name === 'Table' && j.status !== 'completed') && jobs.every(j => j.name === 'Table' || j.status === 'completed')
+
+/**
  * Follows a run to its end, or until `enough(jobs)`. `onJob` gets each job once, when it is over. One answer that doesn't come is no
  * reason to give up: only the fifth in a row is.
  */
