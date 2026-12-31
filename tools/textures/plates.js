@@ -23,7 +23,7 @@ const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
  * is worn most: a team's wool, a pumpkin, which snow golems have on too, and what shops and minigames put on show.
  */
 const HATS = {
-  oak_planks: 'spruce_planks birch_planks jungle_planks acacia_planks dark_oak_planks oak_stairs spruce_stairs birch_stairs jungle_stairs acacia_stairs dark_oak_stairs oak_slab spruce_slab birch_slab jungle_slab acacia_slab dark_oak_slab oak_pressure_plate daylight_detector oak_fence spruce_fence birch_fence jungle_fence acacia_fence dark_oak_fence oak_button',
+  oak_planks: 'spruce_planks birch_planks jungle_planks acacia_planks dark_oak_planks oak_stairs spruce_stairs birch_stairs jungle_stairs acacia_stairs dark_oak_stairs oak_slab spruce_slab birch_slab jungle_slab acacia_slab dark_oak_slab oak_pressure_plate daylight_detector oak_fence spruce_fence birch_fence jungle_fence acacia_fence dark_oak_fence oak_button petrified_oak_slab',
   crafting_table: 'note_block jukebox',
   oak_log: 'spruce_log birch_log jungle_log acacia_log dark_oak_log',
   stone: 'andesite polished_andesite cobblestone mossy_cobblestone gravel bedrock stone_bricks mossy_stone_bricks cracked_stone_bricks chiseled_stone_bricks coal_ore iron_ore gold_ore lapis_ore redstone_ore diamond_ore emerald_ore cobblestone_stairs stone_brick_stairs cobblestone_slab stone_brick_slab smooth_stone_slab stone_pressure_plate infested_stone infested_stone_bricks cobblestone_wall mossy_cobblestone_wall stone_button',
@@ -57,7 +57,7 @@ const FILES = {
   cut_sandstone: 'smooth_sandstone', cut_red_sandstone: 'smooth_red_sandstone', snow_block: 'snow', nether_bricks: 'nether_brick', nether_quartz_ore: 'quartz_ore', quartz_pillar: 'quartz_column',
   stone_bricks: 'stonebrick', mossy_stone_bricks: 'mossy_stonebrick', cracked_stone_bricks: 'cracked_stonebrick', chiseled_stone_bricks: 'chiseled_stonebrick',
   terracotta: 'hardened_clay', light_gray_terracotta: 'silver_stained_hardened_clay', cobblestone_stairs: 'stone_stairs', smooth_stone_slab: 'stone_slab',
-  light_gray_carpet: 'silver_carpet', snow: 'snow_layer', oak_pressure_plate: 'wooden_pressure_plate', oak_button: 'wooden_button',
+  light_gray_carpet: 'silver_carpet', snow: 'snow_layer', oak_pressure_plate: 'wooden_pressure_plate', oak_button: 'wooden_button', petrified_oak_slab: 'old_wood_slab',
   infested_stone: 'stone_monster_egg', infested_stone_bricks: 'stone_brick_monster_egg', infested_mossy_stone_bricks: 'mossy_brick_monster_egg',
   infested_cracked_stone_bricks: 'cracked_brick_monster_egg', infested_chiseled_stone_bricks: 'chiseled_brick_monster_egg'
 }
@@ -66,16 +66,10 @@ export const fileOf = name => FILES[name] ?? (/_terracotta$/.test(name) ? name.r
 /** The items that carry pictures, as { name, hat }. */
 export const CARRIERS = Object.entries(HATS).flatMap(([hat, names]) => names.split(' ').map(name => ({ name, hat })))
 
-/**
- * Those that are only large enough for a quarter of a picture, and stones that go as newer blocks already (`dressStones` in old.js, `redressed`). One of these is flat there, and carries none. `OLD_SLAB` is the wooden slab
- * from before 1.3, which no item of 26.4 goes as: the engine's table has it as `RAW` and what 1.8 calls it, its number times 16 and its damage.
- */
-const KEPT = /^infested_|_(fence|wall|button)$|^dragon_egg$/
-export const RAW = 1 << 20
-export const OLD_SLAB = { name: 'old_wood_slab', hat: 'oak_planks', raw: RAW + 44 * 16 + 2 }
-export const SMALLER = [...CARRIERS.filter(c => KEPT.test(c.name)), OLD_SLAB]
-export const LARGER = CARRIERS.filter(c => !KEPT.test(c.name))
-const idOf = ({ raw, name }) => raw ?? itemId(name)
+// Those that are only large enough for a quarter of a picture, stones that go as newer blocks already (`dressStones` in old.js, `redressed`), and what hardly anybody ever has.
+const QUARTERS = /^infested_|_(fence|wall|button)$|^(dragon_egg|petrified_oak_slab)$/
+export const SMALLER = CARRIERS.filter(c => QUARTERS.test(c.name))
+export const LARGER = CARRIERS.filter(c => !QUARTERS.test(c.name))
 
 // How much larger an item is made in its model than it was, around its middle, as a picture on a side four dots wide would else have to be larger on a head than the game allows (`ItemTransformVec3f.Deserializer`). It is as much
 // smaller wherever it is seen (`smaller`), but 1.8 and 1.8.1 know nothing of two of those places, and have it a sixth too large there.
@@ -339,24 +333,38 @@ export function amiss (quad, head, side, turn, as = turn) {
 }
 
 /** How many bits up a plate's number has the place of its item (`PLATE` in engine/textures/looks.calx). */
-export const PLATE = 11
+export const PLATE = 10
 /** The side a lantern has there, as it is on none. */
 export const LAMP_SIDE = 6
 
 /**
- * The number of the plate that the item at place `item` carries: on which side it lies, by how many quarters its picture is turned there, and by how many halves of a block it is moved along each axis. The engine
- * takes it apart again (`plates.calx`).
+ * The number of the plate that the item at place `item` carries: by how many quarters its picture is turned, on which side it lies, whether that is in the middle of the block (`deep`), and if it is a quarter of a side, which
+ * eighth of the block it lies on, from 0 or 1 along each axis. The engine takes it apart again (`plates.calx`).
  */
-export const numbered = (item, { side, turn, by = [0, 0, 0] }) => (item << PLATE) + by.reduce((sum, n, i) => sum + ((n + 1) << (5 + 2 * i)), 0) + (side << 2) + turn
-export const plateOf = number => ({ item: number >> PLATE, side: (number >> 2) & 7, turn: number & 3, by: [0, 1, 2].map(i => ((number >> (5 + 2 * i)) & 3) - 1) })
+export const numbered = (item, { side, turn, deep = 0, at = null }) => (item << PLATE) + (at ? 64 + ((at[0] + 2 * at[1] + 4 * at[2]) << 7) : 0) + (deep << 5) + (side << 2) + turn
+export function plateOf (number) {
+  const [side, turn, deep] = [(number >> 2) & 7, number & 3, (number >> 5) & 1]
+  const at = number & 64 ? [7, 8, 9].map(bit => (number >> bit) & 1) : null
+  return { item: number >> PLATE, side, turn, deep, at }
+}
+
+/** The eighth of a block that a quarter lies on whose stand is where that for the whole side is, turned as often. */
+export const lowest = (side, turn) => PLACES[SIDES[side]](BLOCK, ...quarter(turn, 0.25, 0.75)).map((n, i) => i === axisOf(side) ? side % 2 : n > 8 ? 1 : 0)
+
+// How far a plate is from where a whole one is on that side, in halves of a block.
+const away = ({ side, turn, deep, at }) => lowest(side, turn).map((n, i) => i === axisOf(side) ? deep * (side % 2 ? -1 : 1) : at ? at[i] - n : 0)
 
 /** The stand for the plate with that number, as `standFor` says it, or as `LAMP_STAND` does. */
 export function standOf (number) {
-  const { side, turn, by } = plateOf(number)
-  if (side === LAMP_SIDE) return { yaw: LAMP_STAND.yaw, pose: [0, 0, 0], sneaks: false, feet: LAMP_STAND.feet.map((n, i) => n - (i === 1 ? LAMP_STAND.lower * turn : 0)) }
-  const stand = standFor(side, turn)
-  return { ...stand, feet: stand.feet.map((n, i) => n + 16 * by[i]) }
+  const plate = plateOf(number)
+  if (plate.side === LAMP_SIDE) return { yaw: LAMP_STAND.yaw, pose: [0, 0, 0], sneaks: false, feet: LAMP_STAND.feet.map((n, i) => n - (i === 1 ? LAMP_STAND.lower * plate.turn : 0)) }
+  const stand = standFor(plate.side, plate.turn)
+  return { ...stand, feet: away(plate).map((n, i) => stand.feet[i] + 16 * n) }
 }
+
+// The feet of the stand for a quarter would be a sixteenth of a block outside of its place where that lies on one half of a floor or a ceiling, and the picture as dark as a wall there. So the picture is turned by half on that half, where they are
+// inside. The engine can't do so only where there is a wall: of a block that someone puts down it knows nothing but what has pictures around it.
+const lit = plate => plate.side < 2 && plate.turn === 0 && plate.at[2] === 1 - plate.side ? { ...plate, turn: 2 } : plate
 
 // How much a player has of a block that looks like itself: how much of a 26.4 world is made of it, and how much is built of it. The first line with a block's name counts, and none is as `USUAL`.
 // What is never met without commands gets none.
@@ -457,15 +465,9 @@ export function parted (newest, left) {
   return out
 }
 
-// How far the middle of what lies on `side` at the eighth `at` is from where a whole picture has its left lower quarter, in halves of a block.
-function away (side, turn, at, deep) {
-  const from = PLACES[SIDES[side]](BLOCK, ...quarter(turn, 0.25, 0.75))
-  return at.map((n, i) => i === axisOf(side) ? deep * (side % 2 ? -1 : 1) : Math.round((8 * n + 4 - from[i]) / 8))
-}
-
 /**
- * The plates for `eighths`, each as { side, turn, by, part }: one with the whole picture where all of it is seen or hidden behind something, and else one with a quarter for each quarter of a side. On a side in
- * the middle of the block what isn't seen is hidden if the block goes on in front of it.
+ * The plates for `eighths`, as `numbered` has them: one with the whole picture where all of it is seen or hidden behind something, and else one with a quarter for each quarter of a side. On a side in the middle of
+ * the block what isn't seen is hidden if the block goes on in front of it.
  */
 export function tiles ({ solid, cells }) {
   return [...Map.groupBy(cells, c => `${c.side} ${c.deep} ${c.of} ${c.turn}`).values()].flatMap(those => {
@@ -473,13 +475,13 @@ export function tiles ({ solid, cells }) {
     const axis = axisOf(side)
     const before = [[0, 0], [0, 1], [1, 0], [1, 1]].map(([a, b]) => { const at = [a, b]; at.splice(axis, 0, side % 2); return at })
     const whole = before.every(at => (deep && solid(at)) || those.some(c => c.at.every((n, i) => i === axis || n === at[i])))
-    if (whole) return [{ side, turn, by: [0, 1, 2].map(i => i === axis ? deep * (side % 2 ? -1 : 1) : 0), part: 1 }]
-    return those.map(c => ({ side, turn, by: away(side, turn, c.at, deep), part: 0.5 }))
+    if (whole) return [{ side, turn, deep }]
+    return those.map(({ at }) => lit({ side, turn, deep, at }))
   })
 }
 
-// From which side of the block a plate is shown, as `Model.side` in looks.calx has it: always if it is in the middle of the block, but for one that looks down. That one is as bright as the place below, and black if there is a block.
-const shownFrom = ({ side, by }) => by[axisOf(side)] ? (side ? 0 : 1) : side + 1
+// From which side of the block a plate is shown, as `Model.side` in looks.calx has it. One that lies on a step is always, as its stand is in the block's own place. The others in the middle of a block are as bright as the place beside it too.
+const shownFrom = ({ side, deep }) => deep && side === 1 ? 0 : side + 1
 
 // How often the stand for a side turns its picture: one that stands has two of them (`standFor`).
 const turnAt = (side, turn) => side > 1 ? turn % 2 : turn
@@ -627,12 +629,12 @@ export function dressPlates (files, left) {
     put(block, states, one => {
       one.plates ??= tiles(one)
       if (one.plates.length > MOST) throw new Error(`${block.name} takes ${one.plates.length} plates`)
-      return one.plates.map(plate => packed(numbered(numbers.get(`${picture} ${plate.part}`), plate), shownFrom(plate)))
+      return one.plates.map(plate => packed(numbered(numbers.get(`${picture} ${plate.at ? 0.5 : 1}`), plate), shownFrom(plate)))
     })
   }
   return {
     all: [...chosen, ...parts, ...lamps].map(({ block }) => ({ block, bare: [], some: isLamp(block) })),
-    items: [...carries.map(idOf), itemId(LAMP.name), ...carries.map(c => itemId(c.hat)), itemId(LAMP.as)],
+    items: [...carries.map(c => itemId(c.name)), itemId(LAMP.name), ...carries.map(c => itemId(c.hat)), itemId(LAMP.as)],
     unders: [],
     patterns: [...patterns.keys()].map(k => JSON.parse(k)),
     blocks: blocks.sort((a, b) => a[0] - b[0]),
@@ -654,13 +656,16 @@ export function redressed (files, file, model) {
   return { parent, textures: { ...named(file, { elements, textures: { ...older, ...model.textures } }, resolve(files.newest, 'block/cube')), new: textures.new }, display }
 }
 
+// So that what is right between two numbers of four digits, as many corners are, goes the same way however it was worked out.
+const NUDGE = 1.3e-5
+
 /** Where each corner of each picture of a model is as 1.8 shows it in `where`, in blocks. */
 export function spots ({ elements, textures, display }, where) {
   const { rotation: r = [0, 0, 0], translation: t = [0, 0, 0], scale: s = [1, 1, 1] } = display[where] ?? {}
   const m = [move(...t.map(n => n / 16)), turn(r[1], 'y'), turn(r[0], 'x'), turn(r[2], 'z'), scale(...s), move(-0.5, -0.5, -0.5)].reduce(times)
   return elements.flatMap(e => Object.entries(e.faces).flatMap(([side, { uv = UV[side](e), texture, rotation = 0 }]) => [[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b]) => {
     const at = PLACES[side](e, ...quarter(rotation / 90, a, b)).map(n => n / 16)
-    const spot = m.map(row => (row[0] * at[0] + row[1] * at[1] + row[2] * at[2] + row[3]).toFixed(4).replace(/^-(0\.0+)$/, '$1'))
+    const spot = m.map(row => (row[0] * at[0] + row[1] * at[1] + row[2] * at[2] + row[3] + NUDGE).toFixed(4).replace(/^-(0\.0+)$/, '$1'))
     return [textures[lastOf(textures, texture.slice(1))], uv[0] + a * (uv[2] - uv[0]), uv[1] + b * (uv[3] - uv[1]), ...spot].join(' ')
   }))).sort()
 }
@@ -677,13 +682,13 @@ export function uncovered (elements) {
 }
 
 /**
- * Where the plate with `number` is on its block as a stand holds it, whose model has the last picture `quad` and says `head` for a head: { deep, at, picture }, with `at` the eighths behind it. Null if it is on no such place, or its picture isn't
- * the way round it has there.
+ * The eighths of its block that the plate with `number` lies on as a stand holds it, whose model has the last picture `quad` and says `head` for a head. Null if it isn't where it should be, or its picture isn't the way round it has
+ * there.
  */
 export function placed (number, quad, head) {
-  const { side, turn, by } = plateOf(number)
-  const stand = standOf(number)
-  const axis = axisOf(side)
+  const plate = plateOf(number)
+  const { side, turn, deep } = plate
+  const [stand, axis, by] = [standOf(number), axisOf(side), away(plate)]
   const [[of, { uv }]] = Object.entries(quad.faces)
   const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => {
     const at = worn(PLACES[of](quad, a, b), stand, head).map((n, i) => n + stand.feet[i] / 32)
@@ -692,9 +697,8 @@ export function placed (number, quad, head) {
   })
   if (corners.some(({ off }) => off.some((n, i) => i === axis ? n * (side % 2 ? 1 : -1) < 0.0009 || n * (side % 2 ? 1 : -1) > 0.02 : Math.abs(n) > 0.0031))) return null
   const all = [0, 1].map(a => [0, 1].map(b => [0, 1].map(c => [a, b, c]))).flat(2)
-  const deep = Math.abs(by[axis])
   const [low, high] = [Math.min, Math.max].map(end => [0, 1, 2].map(i => end(...corners.map(c => c.at[i]))))
-  return { deep, at: all.filter(at => at[axis] === ((side % 2) ^ deep) && at.every((n, i) => i === axis || (n / 2 + 0.25 > low[i] && n / 2 + 0.25 < high[i]))) }
+  return all.filter(at => at[axis] === ((side % 2) ^ deep) && at.every((n, i) => i === axis || (n / 2 + 0.25 > low[i] && n / 2 + 0.25 < high[i])))
 }
 
 /**
@@ -717,7 +721,7 @@ export function loose (files, client, newest, { all, items, patterns, blocks, ca
       try { named(name, own, { elements: bare }) } catch (error) { out.push(error.message) }
       if (Object.keys(own.display).length !== Object.keys(held).length || Object.entries(own.display).some(([key, value]) => JSON.stringify(held[key]) !== JSON.stringify(value))) out.push(`${name} is held another way`)
     }
-    if (carries.some(c => c.name === hat) || items[i] !== idOf(carries[i]) || items[items.length / 2 + i] !== itemId(hat)) out.push(`${name} can't be ${hat} on a head`)
+    if (carries.some(c => c.name === hat) || items[i] !== itemId(name) || items[items.length / 2 + i] !== itemId(hat)) out.push(`${name} can't be ${hat} on a head`)
   }
   if (items.length !== 2 * carries.length + 2 || items[carries.length] !== itemId(LAMP.name) || items.at(-1) !== itemId(LAMP.as)) out.push('the lantern has no item')
   const known = new Map()
@@ -740,10 +744,15 @@ export function loose (files, client, newest, { all, items, patterns, blocks, ca
   const covered = ({ solid, cells }, picture, list) => {
     const left = new Set(cells.map(({ side, deep, at }) => [side, deep, ...at].join()))
     return list.every(n => {
-      const number = base + modelOf(n)
-      const { item, side } = plateOf(number)
-      const at = models[item].textures.new === picture && uncovered(shapes[item]).length === 0 && placed(number, shapes[item].at(-1), models[item].display.head)
-      return at && wayOf(n) === shownFrom(plateOf(number)) && at.at.every(eighth => left.delete([side, at.deep, ...eighth].join()) || (at.deep && solid(eighth.map((v, i) => i === axisOf(side) ? side % 2 : v))))
+      const plate = plateOf(base + modelOf(n))
+      const { item, side, turn, deep, at } = plate
+      if (models[item].textures.new !== picture || uncovered(shapes[item]).length || (carries[item].part < 1) !== !!at || wayOf(n) !== shownFrom(plate)) return false
+      const inside = standOf(base + modelOf(n)).feet.every((v, i) => v >> 5 === (i !== axisOf(side) ? 0 : side === 0 ? deep - 2 : side === 1 ? 1 - deep : side % 2 ? 1 : -1))
+      return inside && placed(numbered(item, plate), shapes[item].at(-1), models[item].display.head)?.every(eighth => {
+        const cell = cells.find(c => c.side === side && c.deep === deep && c.at.join() === eighth.join())
+        if (cell) return (cell.turn === turn || (at && side < 2 && cell.turn === (turn + 2) % 4)) && left.delete([side, deep, ...eighth].join())
+        return deep && solid(eighth.map((v, i) => i === axisOf(side) ? side % 2 : v))
+      })
     }) && !left.size
   }
   for (const [from, pattern, first] of blocks) {
@@ -763,8 +772,8 @@ export function loose (files, client, newest, { all, items, patterns, blocks, ca
     for (const [id, own] of wants.get(block)) {
       const wrong = own.find(([picture, turn], side) => {
         const its = patterns[pattern][id - from][side + 1]
-        const { item, side: on, turn: as, by } = plateOf(first + modelOf(its))
-        return wayOf(its) !== side + 1 || on !== side || by.some(Boolean) || models[item].textures.new !== picture || !lies(item, side, turn, as) && !(EITHER_WAY.test(block.name) && side > 1 && lies(item, side, (turn + 2) % 4, as))
+        const { item, side: on, turn: as, deep, at } = plateOf(first + modelOf(its))
+        return wayOf(its) !== side + 1 || on !== side || deep || at || models[item].textures.new !== picture || !lies(item, side, turn, as) && !(EITHER_WAY.test(block.name) && side > 1 && lies(item, side, (turn + 2) % 4, as))
       })
       if (wrong) { out.push(`${block.name} has a side in state ${id} that isn't shown as ${wrong}`); break }
     }

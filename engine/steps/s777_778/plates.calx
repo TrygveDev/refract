@@ -5,6 +5,9 @@
 /// or under a ceiling is turned by the body alone. A stand that sneaks is a little lower, and so there is one for each side whose feet are where the game has a place for them, at a
 /// 32nd of a block, and in the place beside the block. That is where the light is taken from. Only for the lower side it is one place farther down (`TWO_BELOW` in `laid`).
 ///
+/// **Slabs and stairs** have a plate for each side too, or one with a quarter of the picture for each quarter of a side where that has another form. What lies in the middle of the block, as a step does, is a whole one wherever the
+/// block goes on in front of the rest. The stand for a step is in the block's own place, and there 1.8 takes the light from the places around such a block.
+///
 /// **On the ground of that place.** A game puts no solid block where a living thing is, but these stands have no size, and one whose feet are on the very edge of a place isn't in it.
 /// The feet of those for the upper side and for a side whose picture is upright are, so blocks go down there at once. The others are in the way (`in_the_way`).
 ///
@@ -17,7 +20,7 @@
 /// **A lantern** is no plate but a model, and is on no side: a large stand in the lantern's own place has it in its hand, with the arm straight down.
 module steps.s777_778.plates
 
-import textures.looks.{Model}
+import textures.looks.{DEEP, Model, PLATE}
 
 /// How an armor stand is that holds a plate.
 pub struct Standing {
@@ -50,27 +53,100 @@ const YAW: [i32; 24] = [0, 3, 2, 1, 0, 1, 2, 3, 2, 2, 2, 2, 0, 0, 0, 0, 1, 1, 1,
 /// ceiling is farther from its block than any of them.
 const LEANS: [f32; 9] = [0.0f32, 0.04f32, 0.06f32, 0.08f32, 0.12f32, 0.16f32, 0.24f32, 0.32f32, 0.48f32]
 
-/// Which side of its block `model` lies on, from 0 on, and by how many quarters its picture is turned there.
-fn place_of(model: Model) -> (i32, i32) { return (model.side - 1, model.number & 3) }
+/// The eighth of a block that a quarter lies on whose stand is where that for the whole side is, for each side and quarter turned as `FEET` has them, from 0 or 1 along each axis. `lowest` in tools/textures/plates.js, whose test reads this.
+const LOWEST: [(i32, i32, i32); 24] = [
+    (0, 0, 0), (0, 0, 1), (1, 0, 1), (1, 0, 0),
+    (0, 1, 1), (0, 1, 0), (1, 1, 0), (1, 1, 1),
+    (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 0),
+    (0, 0, 1), (0, 1, 1), (1, 1, 1), (1, 0, 1),
+    (0, 0, 0), (0, 1, 0), (0, 1, 1), (0, 0, 1),
+    (1, 0, 1), (1, 1, 1), (1, 1, 0), (1, 0, 0),
+]
+
+// What is in the lower bits of a plate's number (`numbered` in tools/textures/plates.js): by how many quarters its picture is turned, on which side of the block it lies, from 0 on, `DEEP`, whether it is a
+// quarter of a side, and which eighth of the block that lies on.
+const SIDE: i32 = 2
+const QUARTER: i32 = 64
+const EIGHTH: i32 = 7
+/// The side of a lantern, which is on none.
+const NOWHERE: i32 = 6
+
+fn side_of(number: i32) -> i32 { return (number >> SIDE) & 7 }
+
+/// Whether plate `number` lies in the middle of its block.
+pub fn is_deep(number: i32) -> bool { return number & DEEP != 0 }
+
+pub fn is_lantern(number: i32) -> bool { return side_of(number) == NOWHERE }
+
+/// Whether two plates lie the same way, whatever their pictures are.
+pub fn lie_alike(one: i32, other: i32) -> bool { return (one ^ other) & ((1 << PLATE) - 1) == 0 }
+
+/// Which pose a stand has for plate `number`, in 4 bits, where the block is as far off. What lies is turned by its body alone, and what stands has one for each way its picture is turned. A quarter leans farther.
+pub fn posed(number: i32) -> i32 {
+    let side = side_of(number)
+    if side == NOWHERE { return 0 }
+    return (if side < 2 { side + 1 } else { 3 + (number & 1) }) + (if number & QUARTER != 0 { 8 } else { 0 })
+}
 
 /// Which of the items that carry pictures has it.
-pub fn carrier(number: i32) -> usize { return usize.wrap(number >> 2) }
+pub fn carrier(number: i32) -> usize { return usize.wrap(number >> PLATE) }
 
-/// Where the feet of the stand for each side are, by the block they are over: in the place beside it, and for the lower side in the one below that.
-pub const STANDS_IN: [(i32, i32, i32); 6] = [(0, -2, 0), (0, 1, 0), (0, 0, -1), (0, 0, 1), (-1, 0, 0), (1, 0, 0)]
+/// Where the feet of a stand can be, by the block it is for: for each side in the place beside it, or for the lower one in that below the next, and for a plate that lies under what is in the middle of the block in the next.
+pub const STANDS_IN: [(i32, i32, i32); 7] = [(0, -2, 0), (0, 1, 0), (0, 0, -1), (0, 0, 1), (-1, 0, 0), (1, 0, 0), (0, -1, 0)]
+
+/// Which of `STANDS_IN` those of the stand for plate `number` are, or -1 if they are in the block's own place, where nobody puts another one.
+pub fn stands_at(number: i32) -> i32 {
+    let side = side_of(number)
+    if side == NOWHERE or (side == 1 and is_deep(number)) { return -1 }
+    return if side == 0 and is_deep(number) { 6 } else { side }
+}
+
+/// The eighths of a block that whoever has the plates `models` fills, a bit for each: 1 for the lowest, times 2 for one farther along x, times 4 along y and times 16 along z. Every eighth has a side that looks down or up. A lantern
+/// fills none.
+pub fn fills(models: List<Model>) -> i32 {
+    var out = 0
+    for m in models {
+        let side = side_of(m.number)
+        if side > 1 or is_deep(m.number) { continue }
+        out = out | (if m.number & QUARTER != 0 { 1 << ((m.number >> EIGHTH) & 7) } else if side == 0 { LOW[0].0 } else { LOW[0].0 << LOW[0].1 })
+    }
+    return out
+}
+
+/// For the axes of the sides, y, z and x, the eighths that are lower along it, and how many bits farther the higher ones are.
+const LOW: [(i32, i32); 3] = [(0x33, 2), (0x0F, 4), (0x55, 1)]
+
+/// Whether nothing shows of side `side` of a block that `fills` these eighths, as the one beside it fills `other`.
+pub fn is_covered(mine: i32, side: i32, other: i32) -> bool {
+    let (low, by) = LOW[usize.wrap(side >> 1)]
+    return if side & 1 == 0 { mine & low & ~(other >> by) == 0 } else { (mine >> by) & low & ~other == 0 }
+}
 
 /// The stand for `model`, for a block that is in ring `ring`.
 pub fn standing(model: Model, ring: i32) -> Standing {
-    if model.side == 0 { return Standing { feet: (LAMP.0, LAMP.1 - LOWER * (model.number & 1), LAMP.2), yaw: LAMP_YAW, pose: (0.0f32, 0.0f32, 0.0f32), sneaks: false } }
-    let (side, turn) = place_of(model)
+    let (side, turn) = (side_of(model.number), model.number & 3)
+    if side == NOWHERE { return Standing { feet: (LAMP.0, LAMP.1 - LOWER * turn, LAMP.2), yaw: LAMP_YAW, pose: (0.0f32, 0.0f32, 0.0f32), sneaks: false } }
     let at = usize.wrap(side * 4 + turn)
-    let lean = LEANS[usize.wrap(ring)]
+    // How far it is from where one for the whole side stands, in halves of a block.
+    var by = (0, 0, 0)
+    if model.number & QUARTER != 0 {
+        let eighth = model.number >> EIGHTH
+        by = ((eighth & 1) - LOWEST[at].0, ((eighth >> 1) & 1) - LOWEST[at].1, ((eighth >> 2) & 1) - LOWEST[at].2)
+    }
+    let inward = if not is_deep(model.number) { 0 } else if side & 1 == 1 { -1 } else { 1 }
+    match side >> 1 {
+        0 => by.1 = inward,
+        1 => by.2 = inward,
+        _ => by.0 = inward,
+    }
+    // Half as wide as a whole one, it leans twice as far.
+    let lean = LEANS[usize.wrap(ring)] * (if model.number & QUARTER != 0 { 2.0f32 } else { 1.0f32 })
     let pose = match side {
         0 => (90.0f32, 0.0f32, 0.0f32),
         1 => (-90.0f32, 0.0f32, -lean),
         _ => (0.0f32, lean, if turn & 1 == 1 { 90.0f32 } else { 0.0f32 }),
     }
-    return Standing { feet: FEET[at], yaw: YAW[at], pose: pose, sneaks: side != 0 }
+    return Standing { feet: (FEET[at].0 + 16 * by.0, FEET[at].1 + 16 * by.1, FEET[at].2 + 16 * by.2), yaw: YAW[at], pose: pose, sneaks: side != 0 }
 }
 
 /// How many ticks of its client a new stand is there before it gets its plate. One would do if packets came as evenly as they are sent.
@@ -132,27 +208,67 @@ impl Waiting {
     }
 }
 
-fn plate(side: i32, number: i32) -> Model { return Model { number: number, side: side } }
+// Item 2 on side `side`, from 0 on, with its picture turned `turn` times. `more` is what else its number says.
+fn plate(side: i32, turn: i32, more: i32 = 0) -> Model { return Model { number: (2 << PLATE) | (side << SIDE) | turn | more, side: if side == NOWHERE { 0 } else { side + 1 } } }
+
+// The place somebody is in with their feet there.
+fn place_of(feet: (i32, i32, i32)) -> (i32, i32, i32) { return (feet.0 >> 5, feet.1 >> 5, feet.2 >> 5) }
 
 @test
 fn a_stand_is_in_the_place_beside_its_block() {
-    for side in 1..7 {
+    for side in 0..6 {
         for turn in 0..4 {
-            let s = standing(plate(side, 8 + turn), 0)
-            let (x, y, z) = s.feet
-            assert((x >> 5, y >> 5, z >> 5) == STANDS_IN[usize.wrap(side - 1)], "{side}")
-            assert(s.sneaks == (side != 1))
+            let s = standing(plate(side, turn), 0)
+            assert(place_of(s.feet) == STANDS_IN[usize.wrap(side)] and stands_at(plate(side, turn).number) == side, "{side}")
+            assert(s.sneaks == (side != 0))
             // Its feet are on the ground there, and so in nobody's way, but for the lower side and pictures that lie on their side.
-            assert((y & 31 == 0) == (side == 2 or (side > 2 and turn & 1 == 0)), "{side} {turn}")
+            assert((s.feet.1 & 31 == 0) == (side == 1 or (side > 1 and turn & 1 == 0)), "{side} {turn}")
         }
     }
-    assert(standing(plate(3, 5), 0).pose == (0.0f32, 0.0f32, 90.0f32) and standing(plate(2, 5), 0).pose == (-90.0f32, 0.0f32, 0.0f32))
+    assert(standing(plate(2, 1), 0).pose == (0.0f32, 0.0f32, 90.0f32) and standing(plate(1, 1), 0).pose == (-90.0f32, 0.0f32, 0.0f32))
     // A lantern is in its own place, and stays as it is however far off the player is.
-    for n in [8, 9] {
-        let s = standing(plate(0, n), 8)
-        assert((s.feet.0 >> 5, s.feet.1 >> 5, s.feet.2 >> 5) == (0, 0, 0) and not s.sneaks and s.pose == (0.0f32, 0.0f32, 0.0f32))
+    for turn in [0, 1] {
+        let s = standing(plate(NOWHERE, turn), 8)
+        assert(place_of(s.feet) == (0, 0, 0) and not s.sneaks and s.pose == (0.0f32, 0.0f32, 0.0f32) and stands_at(plate(NOWHERE, turn).number) == -1)
     }
-    assert(standing(plate(1, 5), 8).pose == standing(plate(1, 5), 0).pose and carrier(11) == 2usize)
+    assert(standing(plate(0, 1), 8).pose == standing(plate(0, 1), 0).pose and carrier(plate(0, 3).number) == 2usize)
+}
+
+@test
+fn a_quarter_and_a_step_stand_as_far_off_as_they_lie() {
+    // Half a block to the side for the other quarter, and as far into the block for what lies in the middle of it.
+    let (whole, first) = (standing(plate(2, 0), 0).feet, standing(plate(2, 0, QUARTER | (1 << EIGHTH)), 0).feet)
+    assert(whole == first and standing(plate(2, 0, QUARTER), 0).feet == (whole.0 - 16, whole.1, whole.2) and standing(plate(2, 0, QUARTER | (3 << EIGHTH)), 0).feet == (whole.0, whole.1 + 16, whole.2))
+    assert(standing(plate(2, 0, DEEP), 0).feet == (whole.0, whole.1, whole.2 + 16) and standing(plate(3, 0, DEEP), 0).feet.2 == standing(plate(3, 0), 0).feet.2 - 16)
+    // A step is lit by its own place, what is under a block by the one below, and a side in the middle by the one beside it.
+    for (side, at) in [(1, (0, 0, 0)), (0, (0, -1, 0)), (2, (0, 0, -1)), (5, (1, 0, 0))] {
+        let one = plate(side, 0, DEEP)
+        assert(place_of(standing(one, 0).feet) == at, "{side}")
+        assert(if side == 1 { stands_at(one.number) == -1 } else { STANDS_IN[usize.wrap(stands_at(one.number))] == at }, "{side}")
+    }
+    // Half as wide, it leans twice as far, and says so.
+    let (wide, half) = (plate(2, 0), plate(2, 0, QUARTER))
+    assert(standing(half, 3).pose.1 == 2.0f32 * standing(wide, 3).pose.1 and posed(wide.number) != posed(half.number) and not lie_alike(wide.number, half.number))
+    assert(lie_alike(wide.number, wide.number + (5 << PLATE)) and posed(plate(2, 1).number) == posed(plate(4, 1).number))
+}
+
+@test
+fn a_side_is_covered_by_what_fills_as_much_of_the_place_beside_it() {
+    let whole = [plate(0, 0), plate(1, 0), plate(2, 0)].to_list()
+    // A slab, and stairs whose higher half is to the north.
+    let slab = [plate(0, 0), plate(1, 0, DEEP), plate(2, 0, QUARTER)].to_list()
+    let stairs = [plate(0, 0), plate(1, 2, QUARTER | (2 << EIGHTH)), plate(1, 2, QUARTER | (3 << EIGHTH)), plate(1, 0, DEEP)].to_list()
+    assert(fills(whole) == 255 and fills(slab) == 0x33 and fills(stairs) == 0x3F and fills([plate(NOWHERE, 0)]) == 0 and fills(List<Model>()) == 0)
+    let (all, low, step) = (fills(whole), fills(slab), fills(stairs))
+    for side in 0..6 {
+        assert(is_covered(low, side, all) and is_covered(step, side, all) and not is_covered(all, side, 0), "{side}")
+        // Two slabs beside each other, and stairs that look the same way: only from behind and from below one sees more of them than the next has.
+        assert(is_covered(low, side, low) == (side > 0) and is_covered(step, side, step) == (side != 0 and side != 2), "{side}")
+    }
+    // The back of stairs hides a whole side, and their front that of a slab.
+    assert(is_covered(all, 3, step) and not is_covered(all, 2, step) and is_covered(low, 2, step) and not is_covered(step, 2, low))
+    // One on the other: the lower one has no upper side of its own.
+    assert(is_covered(all, 1, low) and not is_covered(low, 0, low) and is_covered(low, 1, 0))
 }
 
 @test

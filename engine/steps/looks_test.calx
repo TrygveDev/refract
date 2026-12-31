@@ -25,7 +25,7 @@ import steps.s777_778.hand.{in_own}
 import steps.s777_778.maps.{FALLING_BLOCK}
 import steps.s777_778.numbers.{go_past_numbers, numbers_of}
 import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, PAUSE, joined_message, ready_message, sheets_answer, wake_message}
-import steps.s777_778.plates.{carrier, standing}
+import steps.s777_778.plates.{carrier, is_lantern, lie_alike, standing}
 import std.nbt.{Tag}
 import std.zlib.{crc32}
 import textures.alike.{sent_as}
@@ -5474,10 +5474,12 @@ fn on_1_8_a_stand_for_each_side_holds_a_picture_of_a_whole_block() ! Error {
             var r = Reader.new(got[0].1.copy())
             let place = try r.position(47)
             assert(got[0].0 == "block_change" and (try r.varint()) == plain[usize.wrap(state)], "{state} isn't its stand-in")
-            // The player can see its upper side and three others, or come to. A lantern is one stand, on no side.
+            // The player can see its upper side and three others, or come to. A lantern is one stand, on no side, and a slab and stairs have several on most of them.
             let (_, models) = coats.of(state)!
             let seen = models.filter(|m| m.side != 1 and m.side != 5)
-            let stands = if models[0].side == 0 { 1usize } else { 4usize }
+            let stands = seen.len()
+            let hangs = is_lantern(models[0].number)
+            assert(if hangs { stands == 1usize } else if models.len() == 6usize { stands == 4usize } else { stands > 4usize })
             let spawned = got.filter(|p| p.0 == "spawn_entity_living")
             let held = got.filter(|p| p.0 == "entity_metadata")
             assert(spawned.len() == stands and held.len() == stands and not got.any(|p| p.0 == "entity_equipment"), "{state}: {got.map(|p| p.0.copy()).join(" ")}")
@@ -5495,8 +5497,8 @@ fn on_1_8_a_stand_for_each_side_holds_a_picture_of_a_whole_block() ! Error {
                 var wants = Writer.new()
                 wants.varint(id)
                 wants.u8(0x0A)
-                wants.u8(if model.side == 0 { 0x18 } else { 0x19 })
-                wants.u8(if model.side == 0 { 0xEE } else { 0xEB })
+                wants.u8(if hangs { 0x18 } else { 0x19 })
+                wants.u8(if hangs { 0xEE } else { 0xEB })
                 for n in [stand.pose.0, stand.pose.1, stand.pose.2] { wants.f32(n) }
                 wants.u8(0)
                 wants.u8(if stand.sneaks { 0x22 } else { 0x20 })
@@ -5509,14 +5511,14 @@ fn on_1_8_a_stand_for_each_side_holds_a_picture_of_a_whole_block() ! Error {
             let worn = ticks(mut rig, 1)
             assert(worn.len() == stands)
             for (name, body) in worn {
-                let (id, item) = try held_in(if models[0].side == 0 { 0 } else { 4 }, body)
+                let (id, item) = try held_in(if hangs { 0 } else { 4 }, body)
                 assert(name == "entity_equipment" and ids.get(id) == some(item), "{state}: {id} has {item}")
             }
             assert(ticks(mut rig, 3).is_empty())
-            // Another block with the same turns takes them over, and stone has none.
+            // Another block whose plates lie the same way takes them over, and stone has none.
             let next = coats.runs()[0].0
             let (_, its) = coats.of(next)!
-            let same = models.map(|m| (m.side, m.number & 3)) == its.map(|m| (m.side, m.number & 3))
+            let same = its.all(|m| m.side == 1 or m.side == 5 or models.any(|o| lie_alike(o.number, m.number)))
             let other = try laid_with(mut rig, next)
             assert(state == next or other.any(|p| p.0 == "spawn_entity_living") != same, "{state}")
             _ = ticks(mut rig, 3)
@@ -5766,11 +5768,16 @@ fn heads(rig: Rig) -> List<(i32, i32)> ! Error {
 
 @test
 fn on_1_8_nobody_wears_a_picture_that_is_for_a_block() ! Error {
-    let coats = looks_for(47).coats
+    let looks = looks_for(47)
+    let coats = looks.coats
     let items = below(47, Registry.Item)
     let half = coats.items.len() / 2
     for i in 0usize..half - 1usize {
-        let (carries, instead) = (items[usize.wrap(coats.items[i])], items[usize.wrap(coats.items[half + i])])
+        // Infested stone goes as what it looks like, as its own item is a newer block with the pack.
+        let as_one = looks.items.find(|l| l.id == coats.items[i])
+        let goes = if let one = as_one { one.goes_as ?? one.id } else { coats.items[i] }
+        let place = coats.items[..half].position(|other| other == goes)
+        let (carries, instead) = (items[usize.wrap(coats.items[i])], items[usize.wrap(if let at = place { coats.items[half + at] } else { goes })])
         // To who has said no it is what it is.
         var plain = Rig.new(47, ON)
         plain.login()

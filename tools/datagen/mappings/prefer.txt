@@ -208,3 +208,7 @@ override s762_763 block down pitcher_crop[half=lower,age=1] -> wheat[age=2] -- i
 override s762_763 block down pitcher_crop[half=lower,age=2] -> wheat[age=4] -- as above
 override s762_763 block down pitcher_crop[half=lower,age=4] -> lilac[half=lower] -- in flower, as the plant it gives; before that it is tall grass once it is two blocks high
 override s762_763 block down pitcher_crop[half=upper,age=4] -> lilac[half=upper] -- as above
+
+# The wooden slab from before 1.3, that breaks like stone. Its block goes there by itself.
+override s340_393 item down petrified_oak_slab -> 44:2 -- the item of that block
+override s340_393 item up 44:2 -> petrified_oak_slab -- and back
