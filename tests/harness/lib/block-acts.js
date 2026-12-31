@@ -10,6 +10,7 @@ import { missed, apart as volumes } from '../../../tools/textures/facts.js'
 import { above, below } from '../../../tools/textures/mappings.js'
 import { shownOn } from '../../../tools/textures/shown.js'
 import { alike } from '../../../tools/blocks/boxes.mjs'
+import { lightsOf } from '../../../tools/blocks/lights.mjs'
 import { DERIVED } from '../../../tools/blocks/table.mjs'
 import { shapesOf as readShapes } from '../../../tools/blocks/shapes.mjs'
 import { digTable } from './dig-table.js'
@@ -36,18 +37,27 @@ const shapesOf = kept(protocol => {
 /** What can differ, in the order the page has it. */
 export const ACTS = ['touch', 'open', 'closed', 'form', 'outline', 'click']
 
-// Try to put stone against the block, standing up in survival. Compare who takes the click, not which
+// Try to put stone against the block, standing up in survival with a full stomach. Compare who takes the click, not which
 // screen the server then opens. A beehive, for example, takes shears and bottles but leaves stone alone.
 const TAKES = new Set([
   'note_block', 'dispenser', 'dropper', 'daylight_detector', 'beacon', 'crafting_table', 'barrel', 'cartography_table', 'loom',
-  'stonecutter', 'grindstone', 'anvil', 'chipped_anvil', 'damaged_anvil', 'crafter', 'decorated_pot', 'lever', 'furnace',
+  'stonecutter', 'grindstone', 'anvil', 'chipped_anvil', 'damaged_anvil', 'crafter', 'lever', 'furnace',
   'smoker', 'blast_furnace', 'chest', 'brewing_stand', 'hopper', 'enchanting_table',
   'repeater', 'comparator', 'dragon_egg', 'shulker_box'
 ])
 const TAKES_BY_KIND = /(_bed|_button|_fence_gate|_shulker_box|_chest|copper_golem_statue)$|^(?!iron_)\w+_(door|trapdoor)$/
 function takes (name, props, protocol) {
   if (name === 'smithing_table') return protocol >= 735
-  if (name === 'lectern') return props.has_book === 'true'
+  if (name === 'lectern') return props.has_book === 'true' || protocol >= 573
+  if (name.endsWith('_sign')) return true
+  if (name === 'jukebox') return props.has_record === 'true'
+  if (name.endsWith('_fence') || name === 'iron_door' || name === 'iron_trapdoor' || name === 'cake') return protocol <= 210
+  if (name === 'flower_pot') return protocol >= 393
+  if (name.startsWith('potted_')) return protocol >= 315
+  if (name === 'redstone_ore' || name === 'deepslate_redstone_ore') return protocol >= 573 && protocol <= 578
+  if (name === 'decorated_pot') return protocol >= 765
+  if (name === 'bell') return protocol >= 480 && protocol <= 498 ? true : 'bell'
+  if (name === 'redstone_wire') return protocol >= 735 && props.north !== 'up' && ['east', 'south', 'west'].every(side => props[side] === props.north)
   if (name === 'composter') return props.level === '8'
   if (name === 'respawn_anchor') return Number(props.charges) > 0
   if (name === 'sweet_berry_bush') return Number(props.age) >= 2
@@ -55,16 +65,23 @@ function takes (name, props, protocol) {
   if (name === 'vault') return props.vault_state === 'active'
   // A click on the front can put stone on a shelf or take out a book. On a side stone goes down.
   if (name === 'chiseled_bookshelf' || name.endsWith('_shelf')) return 'front'
-  if (name === 'bell') return 'bell'
   return TAKES.has(name) || TAKES_BY_KIND.test(name)
 }
 
-function clickDiffers (id, as, protocol) {
-  // The smithing table had its own state before it took a click.
-  if (id === as && id !== blocks.get('smithing_table').minStateId) return false
-  const [name, props] = stateOf(id)
-  const [who, shown] = stateOf(as)
-  return takes(name, props, 779) !== takes(who, shown, protocol)
+// A block can keep its name, shape and properties while a click on it changes. Before 1.13, compare a
+// fence as a single post. The game joins it to its neighbours itself. Keep both halves of doors here.
+function * differentClicks (block, protocol, as) {
+  if (protocol < 107) return
+  const [server, theirs, down, up] = [shapesOf(779), shapesOf(protocol), below(protocol), above(protocol)]
+  // From 1.11 to 1.12.2 the block entity carries the plant. Only bamboo goes as an empty pot (pot in s340_393).
+  if (protocol >= 315 && protocol <= 340 && block.name.startsWith('potted_') && block.name !== 'potted_bamboo') return
+  for (const id of counted(block, protocol, true)) {
+    const shown = down[as.get(id) ?? id]
+    if (!server[id].aim.length || !theirs[shown].aim.length) continue
+    const want = takes(...stateOf(id), 779)
+    const has = takes(...stateOf(up[shown]), protocol)
+    if (want !== has) yield { id, shown, want, has }
+  }
 }
 
 /** What some clients get as another block than the mappings say, from the engine (`sent_as`): pairs of states, the real one first. */
@@ -126,9 +143,9 @@ const shownInstead = kept((protocol, pack) => {
 
 const HANGS = /^(vine|glow_lichen|sculk_vein|resin_clump)$/
 /** The states of `block` that count on `protocol`. What a game works out by itself from the blocks around is left out. */
-function * counted (block, protocol) {
+function * counted (block, protocol, clicks = false) {
   for (const [id, props] of states(block)) {
-    if (protocol < 393 && DERIVED({ block, props })) continue
+    if (protocol < 393 && DERIVED({ block, props }) && !(clicks && block.name.endsWith('_door'))) continue
     // From 1.9 to 1.12.2 the game sees for itself that a gate is between walls, and lowers it. 1.8 lowers none.
     if (protocol >= 107 && protocol < 393 && props.in_wall === 'true') continue
     // On no side at all it can't stay, and is gone at the next change beside it (`canSurvive` of `VineBlock` and `MultifaceBlock`, 26.4.1 jar).
@@ -153,17 +170,17 @@ export function actsOtherwise (protocol, pack = protocol > 47) {
   const [server, theirs, down] = [shapesOf(779), shapesOf(protocol), below(protocol)]
   // 1.10 shares a protocol with 1.10.1 and 1.10.2. Its farmland (block 60) still has the collision of 1.9.4.
   const farm = protocol === 210 && shapesOf(110)[60 << 4]
-  const [as, up] = [shownInstead(protocol, pack), above(protocol)]
+  const as = shownInstead(protocol, pack)
   const out = new Map()
   for (const block of blocks.values()) {
     const found = new Set()
+    if (!differentClicks(block, protocol, as).next().done) found.add('click')
     for (const id of counted(block, protocol)) {
       const shown = down[as.get(id) ?? id]
       const kind = theirs[shown]
       if (!kind || !server[id]) throw new Error(`Protocol ${protocol} has no shape for ${block.name}`)
       // Nobody can click what there is nothing of to aim at, such as air.
       if (kind.touch && kind.aim.length && brief().has(id)) found.add('touch')
-      if (kind.aim.length && server[id].aim.length && clickDiffers(id, up[shown], protocol)) found.add('click')
       for (const what of unlike(block, protocol, server[id], kind)) found.add(what)
       if (farm && (shown >> 4) === 60) for (const what of unlike(block, protocol, server[id], farm)) found.add(what)
     }
@@ -247,6 +264,7 @@ const DOUBLES = /^(waxed|infested|petrified)_/
 const unseen = (name, props) => /_rail$|^(lever|redstone_wire)$/.test(name) ? [] : Object.values(FREE).flatMap(({ free }) => free.every(k => k in props) ? free : [])
 /** What a game does by itself at a block, whatever is drawn there. */
 const DOES = { 'is climbed': /^(ladder|scaffolding|vine|\w+_vines(_plant)?)$/, 'slows you like a cobweb': /^cobweb$/, 'slows you down': /^(powder_snow|sweet_berry_bush)$/, 'shines and burns': /^((soul_)?fire)$/, 'answers a click by itself': /^(repeater|comparator|lever|(?!iron_)\w+_(button|door|trapdoor|fence_gate))$/, 'stands up to four pixels off center': /^bamboo$/, 'stands up to two pixels off center': /^(pointed_dripstone|sulfur_spike)$/,
+  'gives off purple sparks and hums': /^nether_portal$/,
   // The client draws the sparks at the click.
   'scatters sparks at each click': /^dragon_egg$/ }
 /** Blocks some games change, or change something at, before the server has said so: what they do, and from which protocol to which (`STRAYS` in `tools/textures/carriers.js` has where each was read). */
@@ -257,7 +275,10 @@ function does (name, protocol) {
 }
 const QUICK = 'breaks at one click'
 // The pack can't erase these without also erasing the mob (the two renderers in TESTING.md).
-const SHARED = /^(piglin_(wall_)?head|.*copper_golem_statue)$/
+const SHARED = /^(?!piston_head$).*(?:_skull|_head|copper_golem_statue)$/
+// Up to 1.13.2 a client works out light on its own when a block changes. Later games get the light again.
+const glow = kept(protocol => protocol >= 107 && protocol <= 404 ? lightsOf(protocol) : null)
+const light = kept(() => lightsOf(779))
 const missing = what => ({
   'is climbed': 'cannot be climbed',
   'slows you down': 'does not slow you down',
@@ -290,7 +311,9 @@ function offers (protocol) {
       const [form, hidden] = [JSON.stringify([kind.hit, kind.aim]), unseen(name, props)]
       if (!out.has(kind)) out.set(kind, new Map())
       const names = out.get(kind)
-      if (!names.has(name)) names.set(name, { free: form === '[[[0,0,0,16,16,16]],[[0,0,0,16,16,16]]]', ticks: Infinity, wet: false, itself: does(name, protocol) })
+      if (!names.has(name)) names.set(name, { free: form === '[[[0,0,0,16,16,16]],[[0,0,0,16,16,16]]]', ticks: Infinity, wet: false, itself: does(name, protocol), clicks: new Set(), levels: new Set() })
+      names.get(name).clicks.add(takes(name, props, protocol))
+      if (glow(protocol)) names.get(name).levels.add(glow(protocol)[id])
       names.get(name).wet ||= inWater(props)
       names.get(name).ticks = Math.min(names.get(name).ticks, ticks[id])
       const key = JSON.stringify([name.replace(DOUBLES, ''), form, Object.entries(props).filter(([k]) => !hidden.includes(k))])
@@ -332,7 +355,38 @@ const inReach = (protocol, what) => [...offers(protocol)].some(([kind, names]) =
 export function nearerOnes (protocol, name, pack = protocol > 47) {
   const [server, theirs, down, up, as, all] = [shapesOf(779), shapesOf(protocol), below(protocol), above(protocol), shownInstead(protocol, pack), offers(protocol)]
   const [block, digs, found, own] = [blocks.get(name), byHand(779), new Map(), does(name, protocol)]
-  const out = { nearer: new Map(), where: new Map(), other: new Set(), unfit: new Map(), bad: false, hasty: 0, body: 0, outline: 0, both: 0, of: 0 }
+  const lights = glow(protocol)
+  const out = { click: false, nearer: new Map(), where: new Map(), other: new Set(), unfit: new Map(), bad: false, hasty: 0, body: 0, outline: 0, both: 0, of: 0 }
+  // A different click stays missing even if the right state would have to be swapped in just as the
+  // player aims at this face. Only the outline has to be as good at that moment.
+  const checked = new Set()
+  for (const { id, shown, want, has } of differentClicks(block, protocol, as)) {
+    out.click = true
+    // The upper half has no facing in its own metadata. Both halves get it from the lower half.
+    const ours = server[id].aim
+    const is = protocol < 393 && name.endsWith('_door') ? ours : theirs[shown].aim
+    const key = JSON.stringify([ours, is, want, has, lights && light()[id], lights?.[shown]])
+    if (checked.has(key)) continue
+    checked.add(key)
+    const edge = off(ours, is)
+    for (const [kind, names] of all) {
+      if (!kind.aim.length || off(ours, kind.aim) > edge + 1e-6 || goesPast(ours, kind.aim, is, true)) continue
+      for (const [who, { clicks, levels, itself }] of names) {
+        // On a shelf or bell even a state that answers on just one more side could help.
+        if (typeof want === 'boolean' ? !clicks.has(want) : ![...clicks].some(click => click !== has)) continue
+        if (kind.touch && !theirs[shown].touch && digs[id] > 0) out.unfit.set(who, QUICK)
+        else if (itself && itself !== own && itself !== 'answers a click by itself') out.unfit.set(who, itself)
+        else if (protocol < 393 && who.startsWith('potted_') && name === 'flower_pot') out.unfit.set(who, 'gives you a plant from an empty pot')
+        else if (!furtherLight(levels, id, shown)) out.bad = true
+      }
+      if (out.bad) break
+    }
+    if (out.bad) break
+  }
+  function furtherLight (levels, id, shown) {
+    return lights && [...levels].every(level => Math.abs(level - light()[id]) > Math.abs(lights[shown] - light()[id]))
+  }
+
   // The only wall state left by DERIVED has no sides or post. Its empty outline would make even air seem a match.
   // The game actually joins the sides itself and aims at one box around them, including the gaps at a corner or crossing.
   if (protocol >= 107 && protocol < 393 && name.endsWith('_wall')) {
@@ -343,7 +397,6 @@ export function nearerOnes (protocol, name, pack = protocol > 47) {
     const [ours, is, ticks] = [server[id], theirs[down[as.get(id) ?? id]], digs[id]]
     const [body, outline] = farOff(block, protocol, ours, is)
     const hasty = is.touch && is.aim.length > 0 && brief().has(id)
-    if (ours.aim.length && is.aim.length && clickDiffers(id, up[down[as.get(id) ?? id]], protocol)) out.bad = true
     // Keep the loss or gain of a solid body in the older rows, even if no nearer shape is known.
     if (protocol < 477 && body > 1) out.bad = true
     if (outline > 1 && (is.aim.length || inReach(protocol, own))) out.bad = true
@@ -356,13 +409,14 @@ export function nearerOnes (protocol, name, pack = protocol > 47) {
     const [asleep, wet] = [BED.test(name) && sleptOn(stateOf(id)[1]), inWater(stateOf(id)[1]) && inWater(stateOf(up[down[as.get(id) ?? id]])[1])]
     // An otherwise closer block needn't do something the player already goes without.
     const keep = own && does(stateOf(up[down[as.get(id) ?? id]])[0], protocol) === own
-    const pair = `${ticks} ${asleep} ${wet} ${keep} ${JSON.stringify([ours.hit, ours.aim, is.hit, is.aim, is.touch])}`
-    if (!found.has(pair)) found.set(pair, nearerThan(ours, is, ticks, hasty, keep, asleep, wet, body, outline))
+    const shown = down[as.get(id) ?? id]
+    const pair = `${ticks} ${asleep} ${wet} ${keep} ${lights && light()[id]} ${lights?.[shown]} ${JSON.stringify([ours.hit, ours.aim, is.hit, is.aim, is.touch])}`
+    if (!found.has(pair)) found.set(pair, nearerThan(id, shown, ours, is, ticks, hasty, keep, asleep, wet, body, outline))
     for (const [who, kind] of found.get(pair)) out.where.set(who, [...out.where.get(who) ?? [], [id, kind]])
   }
   return out
 
-  function nearerThan (ours, is, ticks, hasty, keep, asleep, wet, body, outline) {
+  function nearerThan (id, shown, ours, is, ticks, hasty, keep, asleep, wet, body, outline) {
     const those = []
     const [bump, aim] = [off(ours.hit, is.hit), off(ours.aim, is.aim)]
     for (const [kind, names] of all) {
@@ -377,13 +431,13 @@ export function nearerOnes (protocol, name, pack = protocol > 47) {
       if (same && !closer && !hasty) continue
       const further = hit > bump + 1e-6 || edge > aim + 1e-6 || goesPast(ours.aim, kind.aim, is.aim, closer)
       if (same && further) continue
-      for (const [who, { free, ticks: its, wet: soaks, itself }] of names) {
+      for (const [who, { free, ticks: its, wet: soaks, itself, levels }] of names) {
         if (same && hasty && ((!closer && kind.touch) || Math.abs(its - ticks) > ticks)) continue
         const unasked = asleep && !BED.test(who) ? TURNED : BED.test(name) && UNASKED.test(who) ? PASSED : null
         const dry = wet && !soaks
         const lost = itself !== own && (itself || keep)
-        const shared = SHARED.test(who) && who !== name
-        const problem = soon ? QUICK : unasked ?? (dry ? DRY : null) ?? (shared ? 'shares its picture with a mob' : lost ? itself ?? missing(own) : null)
+        const shared = SHARED.test(who) && who !== name && name !== 'heavy_core'
+        const problem = soon ? QUICK : unasked ?? (dry ? DRY : null) ?? (shared ? 'shares its picture with a mob' : lost ? itself ?? missing(own) : null) ?? (furtherLight(levels, id, shown) ? 'gives off the wrong amount of light' : null)
         if (problem) {
           if (!further) out.unfit.set(who, problem)
         } else if (further) out.other.add(who)
@@ -405,8 +459,8 @@ export function allItCan (protocol, names, pack = protocol > 47) {
   const found = [...names].map(name => [name, nearerOnes(protocol, name, pack)])
   // A difference seen only on an earlier patch (farmland in 1.10) has no proof here. Keep it in the count.
   // The only exact match for honey up to 1.12.2 is a cactus. Until tried with dropped items, leave honey missing too.
-  return new Map(found.filter(([name, { bad, nearer, body, outline, hasty }]) => !bad && !nearer.size &&
-    (body || outline || hasty) && !(protocol < 393 && name === 'honey_block')))
+  return new Map(found.filter(([name, { bad, nearer, body, outline, hasty, click }]) => !bad && !nearer.size &&
+    (body || outline || hasty || click) && !(protocol < 393 && name === 'honey_block')))
 }
 
 /**

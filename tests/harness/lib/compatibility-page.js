@@ -103,6 +103,7 @@ const line = cells => `| ${cells.join(' | ')} |`.replaceAll('|  |', '| |')
 const FAMILIES = ['26.4 to 26.4.1', '26.1 to 26.3', '1.21.9 to 1.21.11', '1.21.2 to 1.21.8', '1.19.4 to 1.21.1', '1.19 to 1.19.3', '1.17 to 1.18.2', '1.14 to 1.16.5', '1.13 to 1.13.2', '1.9 to 1.12.2', '1.8 to 1.8.9']
 
 /** Why one version has two rows. No number is of both. */
+const OLD_COUNT = 'We still count 1.8 the old way and will check its shapes and right clicks like the other versions.'
 const TWICE = 'On 1.8 the pack is off by default. The two rows show what changes when you turn it on'
 const WITH_PACK = 'with the pack turned on'
 
@@ -173,6 +174,7 @@ export function shortTable (rows, none) {
     'The server still handles the item correctly. An item that works differently when you click still counts as missing.', '',
     '**100 % means everything that version can do.** [See which limits we exclude and why](docs/COMPATIBILITY.md#what-isnt-counted).',
     ...notYet ? [`On ${notYet} and older we still count everything, including what the game cannot do. Use can reach at most ${atMost(far)}.`] : [],
+    ...SINCE > 47 ? [OLD_COUNT] : [],
     `${TWICE}.`
   ].join('\n')
 }
@@ -220,6 +222,7 @@ export function page (results, numbers, facts, none, except) {
     line(['Version', 'Protocol', 'Bots', 'Mojang\'s own game', 'Blocks', 'Items', 'Mobs', 'Sounds', 'Use: blocks', 'Use: items', 'Use: windows', 'What works differently, from here down']),
     '|---|---:|:---:|---|---:|---:|---:|---:|---:|---:|---:|---|',
     ...rows.map(line), '',
+    ...SINCE > 47 ? [OLD_COUNT, ''] : [],
     'Versions in the same row use the same protocol to communicate with the server.', '',
     '**100 % means everything that version can do.** [See what we exclude and why](#what-isnt-counted).',
     ...notYet ? [`On ${notYet} and older we still count everything, even [shapes the game cannot reproduce](BLOCKS.md#no-block-has-its-form). That limits "Use: blocks" to at most ${atMost(far)}.`] : [], '',

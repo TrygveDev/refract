@@ -2504,17 +2504,24 @@ The numbers are public, so the line is drawn hard, in one place (`tests/harness/
 - What is hard, costs too much, isn't done yet, has not been tried or is a choice of ours is missing. So is what is in doubt.
 - Where a game can have a part of something, that part counts, and the page says which.
 
-**Right clicks.** In survival, stand up and try to place stone against the block. Does the client take the click or leave it to the stone?
+**Right clicks.** In survival with a full stomach, stand up and try to place stone against the block. Does the client take the click or leave it to the stone?
 The server can still place it or open the right window, but the player notices the wait or sees a block appear and go away.
-`clickDiffers` compares the stand-in in reach, including what lies under a display, with the real block. The list in BLOCKS includes both directions.
+From 1.9 on, `differentClicks` compares every state in reach, including what lies under a display and both halves of a door, even when the block keeps its name.
+1.8 still uses the old count. The list in BLOCKS includes both directions.
 
 - Read the activation methods with the three hit coordinates in all 17 client jars from 1.9 to 1.13.2 and in 1.8.9.
   Note blocks and dispensers return true on the client. Droppers inherit that method from dispensers.
   On 1.13 look for `bfw`, `bdt`, `bdx`, on 1.13.1 for `bge`, `beb`, `bef`, on 1.13.2 for `bgf`, `bec`, `beg`, in that order.
+  Through 1.10.2 a fence, iron door, iron trapdoor and cake take the click. Pots pass it on. From 1.11 to 1.12.2 the plant in the block entity makes the difference.
+  Only the empty pot and potted bamboo go as empty. Redstone wire has no click method in these games. In 26.4.1 you can switch a lone wire between a dot and a cross.
 - From 1.14 the classes that handle a click are in `tools/blocks/does.json`. A handler alone proves little. In 26.4.1 read `useItemOn` and `useWithoutItem`.
   The beehive tries the item in your hand. A berry bush takes the click once it bears berries. A shelf takes a click on the front and leaves the sides alone.
   Even with the same name a block can take a different click. The smithing table returns false in all five 1.14 games
   (classes `brj`, `brk`, `brk`, `bro`, `brt`) and PASS in all three 1.15 games (`bue`, `bue`, `buh`). Since 1.16 it opens a window.
+  An empty lectern passes the click up to 1.14.4 (`bpn`, `bpo`, `bpo`, `bps`, `bpx`). In 1.14.1 to 1.14.4 a bell takes it from any side (`bmk`, `bmk`, `bmo`, `bmt`).
+  Redstone ore takes it only on 1.15 to 1.15.2 (`btj`, `btj`, `btm`). Decorated pots have no use method on 1.19.4 to 1.20.2 (`crc`, `crj`, `cur`).
+- Check the outline at the click, even if the state would have to change when you aim. A lectern with a book can take a click over an empty one.
+  If no state answers better with as close an outline and at most one more miss in ten, leave out the click alone. Still compare both shapes.
 - Count one state per ordinary full block with both shapes right, even if that block would need its own display.
   The test in `how-much.test.js` finds 159 such blocks on 1.13.2 for at most 120 full blocks with a different click, and 159 for 135 on 1.14.4.
   A shortage of states takes nothing out here. We have not tried a display on each of those blocks or played every click.
@@ -2528,6 +2535,12 @@ So does one that gets either shape closer without making the other worse. Compar
   The top half of a slab for an azalea loses seven clicks in a hundred. A wall for a lectern would lose thirty. An outline closer by volume can be harder to hit.
 - A block cannot lose a use it has today. Where the stand-in already lacks it, another with the same limitation can be nearer. Neither wheat nor sugar cane slows you down like a berry bush, but wheat can have its outline.
 - In the block facts of 1.14.4, 1.15.2, 1.16.1 and 1.16.5, bamboo moves by as much as four pixels. Dripstone and sulfur spikes move by two (26.4.1). Compare the outline to its position at rest with `leans` in `facts.js`.
+- In all 17 client jars from 1.9 to 1.13.2, follow `checkLight` in the world method that sets a block. A change of emission or opacity checks block light
+  (`w` before 1.13, then `r`). In `c` the game spreads that light, writes it to the chunk and calls `m` to notify listeners. A pack cannot stop a new lamp from lighting its neighbours.
+  Compare emission in `lightsOf` for the real state, its stand-in and the alternative. Reject a larger difference. From 1.14 Refract sends the light again.
+- In each client from 1.9 to 1.16.5 follow the registration of `portal` or `nether_portal`. Its animation draws four particles and plays a sound one time in a hundred.
+  Removing its block model leaves the sparks. In each 1.9 to 1.10.2 jar both the skull and skeleton renderers use `textures/entity/skeleton/skeleton.png`.
+  A heavy core can hide a skull completely. Cocoa cannot.
 - Read the client jars from 1.19.3 to 26.3. The skull renderer and piglin renderer both use `textures/entity/piglin/piglin.png`.
   From 1.21.9 the statue renderer and the living copper golem renderer also ask for the same texture. Look for `csr.e()` in `hjb` and `hni` (1.21.9 and 1.21.10), `cwe.e()` in `hrr` and `hwa` (1.21.11),
   then `CopperGolemOxidationLevel.texture()` in both renderers (26.1 to 26.3). Emptying that texture would hide the mob too.
@@ -2561,7 +2574,6 @@ The [same run](#the-same-bytes-as-before) compared all 37 later protocols agains
 **Blocks on 1.9 to 1.13.2.** [Run 52974459957](https://github.com/TrygveDev/refract/actions/runs/52974459957) asked all 17 server jars with `old-facts.mjs`.
 Compare each state from `readFacts` with `shapesOf` by collision, outline and whether hardness is zero. Only ten states differ. Rerunning `allItCan` with those answers changes no block that leaves the count.
 In 1.10 farmland (960 to 967) is as tall as in 1.9.4. It counts as missing for protocol 210. In 1.11.1 the walls (2224 and 2225) are 16 pixels tall instead of 24.
-Four states of an icicle already match in 1.11.1 and count by their outlines on 1.11.2.
 
 Read the client jars too. In all 14 versions from 1.9 to 1.12.2, follow the registration of block 36 (`piston_extension`).
 Its method taking two points and returning a ray hit always returns null, even though the block reports a bounding box.

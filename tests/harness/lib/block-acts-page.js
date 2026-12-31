@@ -11,7 +11,7 @@ const WORDS = {
   closed: ['Solid only there', 'The block stops you even though players on 26.4.1 can walk through it.'],
   form: ['Another form', 'You may stand or stop a little to one side of where the server puts you. If the block is larger on the server, the server stops you at its edge.'],
   outline: ['Another outline', 'The area you can aim at differs. A click near the edge can hit something else.'],
-  click: ['Another right click', 'Try to place a block against this one without sneaking. Your game can take the click for itself, so you only see the new block once the server answers. The opposite happens too. A block can appear for a moment where the server opens a window instead.']
+  click: ['Another right click', 'From 1.9 on we try placing stone against this block in survival, standing up with a full stomach. Your game can take the click for itself, so you only see the new block once the server answers. The opposite happens too. A block can appear for a moment where the server opens a window instead.']
 }
 
 const WOOD = /^(dark_oak|pale_oak|oak|spruce|birch|jungle|acacia|cherry|mangrove|poplar|bamboo|crimson|warped)_/

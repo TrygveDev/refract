@@ -36,7 +36,7 @@ export const FILE = new URL('../../engine/gen/lights.calx', import.meta.url)
 
 let read
 /** For `protocol` what light each block state gives, from 0 to 15. */
-function lightsOf (protocol) {
+export function lightsOf (protocol) {
   read ??= JSON.parse(zlib.brotliDecompressSync(fs.readFileSync(BIN)))
   if (protocol < TELLS) {
     const [up, down, then] = [above(protocol), below(TELLS), lightsOf(TELLS)]

@@ -208,7 +208,13 @@ packets. What is left:
   Refract plays that itself for seven other blocks, whose places it remembers (`SOFT` in `engine/gen/obstacles.calx`). There are too many of these to remember each. *Read in code.*
 - **What a game can't have leaves its count**, so that 100 % is everything that game can do. We have checked 1.9 and newer ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)).
   That leaves 1.8. All 26 hanging signs still count as missing in Blocks through 1.13.2. An item that cannot stack still counts as missing if using it differs too.
-  Still missing from 1.19.3 down, newest first, and what each would take:
+  Some of what still counts as missing:
+  - A shelf, chiseled bookshelf, composter or berry vine can take a click that the player meant for a side or let one through.
+    Try changing what is under it with the side in reach or the state of the block. Try two trapdoors, wooden and iron, or a note block and a bookshelf.
+    A switch at the click could also help a straw bed, hopper or stonecutter. None of those switches has been tried.
+  - On 1.9 to 1.12.2 an underwater plant needs an outline a player can aim at without losing the water.
+    In [1.12.2](https://github.com/TrygveDev/refract/actions/runs/53009175079) a wheat plant under kelp or seagrass let the player aim and break it, but left a square hole in the water down to the sand.
+    We have not tried drawing the outline separately or checked for the hole on the other versions.
   - Golden dandelions, heavy cores, sulfur spikes and pale moss have a real block of their form there, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an item frame or an armor stand for each one near by. The same goes for mud and some ages
     of carrots, potatoes and nether wart on 1.14 to 1.18.2, and from 1.16.5 down a moss carpet.
   - On 1.9 to 1.13.2 the pack leaves carrots, potatoes and nether wart all their heights. A few more plants need a stand nearby.

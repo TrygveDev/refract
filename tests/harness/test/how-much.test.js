@@ -228,9 +228,31 @@ test('a different right click counts in both directions, even where both blocks 
   assert.ok(!differs(769, 'copper_chest'))
   for (const id of [477, 480, 485, 490, 498, 573, 575, 578]) assert.ok(differs(id, 'smithing_table'))
   assert.ok(!differs(735, 'smithing_table'))
-  for (const [id, found] of acts) for (const [name, what] of found) {
-    if (what.includes('click')) assert.ok(!except.get(id).blocks.has(name), `${name} on ${id}`)
+  assert.ok(![...acts.get(47).values()].some(what => what.includes('click')))
+  const byClick = (id, name) => {
+    assert.ok(differs(id, name), `${name} on ${id}`)
+    const { blocks, gone } = except.get(id)
+    assert.ok(blocks.get(name)?.click && !gone.includes(name), `${name} on ${id}`)
   }
+  for (const id of [107, 210]) {
+    for (const name of ['oak_fence', 'iron_door', 'iron_trapdoor', 'cake', 'flower_pot', 'potted_poppy']) byClick(id, name)
+  }
+  for (const id of [315, 340]) {
+    for (const name of ['flower_pot', 'redstone_wire']) byClick(id, name)
+    assert.ok(differs(id, 'potted_bamboo') && !except.get(id).blocks.has('potted_bamboo'))
+    for (const name of ['potted_poppy', 'iron_door', 'iron_trapdoor', 'cake', 'oak_fence']) assert.ok(!differs(id, name))
+  }
+  for (const id of [477, 480, 485, 490, 498]) {
+    assert.ok(differs(id, 'lectern') && !except.get(id).blocks.has('lectern'))
+    if (id === 477) assert.ok(!differs(id, 'bell'))
+    else byClick(id, 'bell')
+  }
+  for (const id of [573, 575, 578]) {
+    assert.ok(!differs(id, 'lectern'))
+    assert.ok(differs(id, 'redstone_ore') && !except.get(id).blocks.has('redstone_ore'))
+  }
+  for (const id of [762, 763, 764]) byClick(id, 'decorated_pot')
+  assert.ok(!differs(765, 'decorated_pot'))
 })
 
 test('there are enough ordinary full blocks even if each newer one needs a separate state under its display', () => {
@@ -306,12 +328,14 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   same([770, 771, 772, 773, 774, 775, 776, 777], [], [])
   const plants = ['cactus_flower', 'short_dry_grass']
   same([768, 769], [], plants)
-  same([762, 763, 764, 765, 766, 767], [], [...plants, 'tall_dry_grass', 'pale_hanging_moss'])
+  const grass = [...plants, 'tall_dry_grass', 'pale_hanging_moss']
+  same([765, 766, 767], [], grass)
+  same([762, 763, 764], [], [...grass, 'decorated_pot'])
   // Before 1.19.4 more is out than is worth naming here, so these are the ones that are missing, with how many are out whole and by a part.
   const left = (ids, whole, some, missing) => {
     for (const id of ids) {
       const { gone, part } = on(id)
-      const clicks = [...acts.get(id)].filter(([, what]) => what.includes('click')).map(([name]) => name)
+      const clicks = [...acts.get(id)].filter(([name, what]) => what.includes('click') && !except.get(id).blocks.has(name)).map(([name]) => name)
       assert.deepEqual({ gone: gone.length, part: part.length, missing: [...acts.get(id).keys()].filter(name => !except.get(id).blocks.has(name)).sort() }, { gone: whole, part: some, missing: [...new Set([...missing, ...clicks])].sort() }, `protocol ${id}`)
     }
   }
@@ -326,35 +350,36 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   const crops = [...signs, 'mud', 'nether_wart', 'mangrove_propagule', 'potatoes', 'carrots', 'sculk_vein', 'sculk_shrieker', 'frogspawn']
   left([757, 758], 1, 3, [...crops, 'heavy_core'])
   left([755, 756], 1, 3, [...crops, 'hanging_roots', 'decorated_pot'])
-  const nether = [...crops, 'decorated_pot', 'powder_snow', 'azalea', 'cave_vines', 'flowering_azalea', 'big_dripleaf', 'big_dripleaf_stem',
+  const nether = [...crops.filter(name => !name.endsWith('_hanging_sign')), 'decorated_pot', 'powder_snow', 'azalea', 'cave_vines', 'flowering_azalea', 'big_dripleaf', 'big_dripleaf_stem',
     'small_dripleaf', 'cave_vines_plant', 'pointed_dripstone', 'glow_lichen', 'amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud',
     'small_amethyst_bud', ...matching(/^(.*_)?candle$/)]
-  left([751, 753, 754], 18, 6, [...nether, 'moss_carpet'])
+  left([751, 753, 754], 31, 19, [...nether, 'moss_carpet'])
   const chains = [...nether, 'chorus_plant', ...matching(/_chain$/)]
-  left([735, 736], 18, 6, [...chains, 'moss_carpet'])
+  left([735, 736], 31, 19, [...chains, 'moss_carpet'])
   const vines = [...chains, 'warped_fungus', 'crimson_fungus', 'twisting_vines', 'pale_oak_sapling', 'weeping_vines', 'twisting_vines_plant',
     'weeping_vines_plant', 'crimson_roots', 'vine', 'nether_sprouts', 'warped_roots']
-  left([573, 575, 578], 18, 46, [...vines, 'moss_carpet'])
-  left([477, 480, 485, 490, 498], 18, 46, [...vines, 'moss_carpet', 'honey_block'])
-  const sea = [...vines.filter(name => !['carrots', 'potatoes', 'nether_wart', 'vine', 'chorus_plant', 'mud'].includes(name)), 'honey_block', 'bamboo', 'sweet_berry_bush', 'lily_of_the_valley', 'cornflower', 'wither_rose', 'short_dry_grass',
+  left([573, 575, 578], 31, 59, [...vines, 'moss_carpet'])
+  left([477], 31, 59, [...vines, 'moss_carpet', 'honey_block'])
+  left([480, 485, 490, 498], 31, 60, [...vines, 'moss_carpet', 'honey_block'])
+  const sea = [...matching(/_wall_hanging_sign$/), ...vines.filter(name => !['carrots', 'potatoes', 'nether_wart', 'vine', 'chorus_plant', 'mud'].includes(name)), 'honey_block', 'bamboo', 'sweet_berry_bush', 'lily_of_the_valley', 'cornflower', 'wither_rose', 'short_dry_grass',
     'hanging_roots', 'bell', 'grindstone', 'lectern', 'stonecutter', 'bamboo_sapling', ...matching(/^(soul_)?lantern$|copper_lantern$/)]
-  left([401, 404], 41, 44, sea)
+  left([401, 404], 41, 57, sea)
   const coral = [...sea, ...matching(/^dead_.*_coral$/)]
-  left([393], 41, 44, coral)
+  left([393], 41, 57, coral)
   const absent = ['warped_roots', 'pale_oak_sapling', 'big_dripleaf_stem', 'small_dripleaf', 'cactus_flower', 'hanging_roots', 'piglin_head']
   const old = [...coral.filter(name => !/(_chain|vine|_vines|_vines_plant)$/.test(name) && !absent.includes(name)),
     'seagrass', 'melon_stem', 'pumpkin_stem', 'attached_pumpkin_stem', 'attached_melon_stem', 'tall_seagrass', 'sea_pickle', 'kelp', 'soul_fire',
     'kelp_plant', 'pale_hanging_moss', 'hopper', 'heavy_core', 'turtle_egg', 'brain_coral', 'bubble_coral', 'fire_coral', 'horn_coral',
     ...matching(/_button$|_coral_fan$/).filter(name => !['stone_button', 'oak_button'].includes(name))]
-  left([315, 316, 335, 338, 340], 46, 74, [...old, 'conduit'])
-  const before = [...old, 'poppy', 'dandelion', 'blue_orchid', 'cocoa', 'azure_bluet', 'allium', 'pink_tulip', 'red_tulip', 'orange_tulip', 'white_tulip', 'oxeye_daisy', 'farmland']
+  left([315, 316, 335, 338, 340], 46, 89, [...old, 'conduit'])
+  const before = [...old, 'poppy', 'dandelion', 'blue_orchid', 'azure_bluet', 'allium', 'pink_tulip', 'red_tulip', 'orange_tulip', 'white_tulip', 'oxeye_daisy', 'farmland']
   assert.deepEqual(acts.get(210).get('farmland'), ['form']) // 1.10, fixed in 1.10.1
-  left([210], 47, 74, before)
-  left([107, 108, 109, 110], 47, 74, [...before, 'soul_soil', 'muddy_mangrove_roots', 'structure_void', 'bamboo_mosaic', 'bamboo_mosaic_slab', 'warped_planks', 'warped_slab'])
+  left([210], 47, 145, before)
+  left([107, 108, 109, 110], 47, 145, [...before, 'soul_soil', 'muddy_mangrove_roots', 'structure_void', 'bamboo_mosaic', 'bamboo_mosaic_slab', 'warped_planks', 'warped_slab'])
   for (const [id, { blocks: some, gone }] of except) {
     if (id < SINCE) assert.equal(some.size, 0, `protocol ${id}`)
     // No block of that game has the form of any of them, which another program says too, or it is said which.
-    for (const [name, { nearer, unfit }] of some) assert.ok(none.get(id).has(name) || nearer.size || unfit.size || (id < 393 && name.endsWith('_wall')), `${name} on ${id}`)
+    for (const [name, { nearer, unfit, click }] of some) assert.ok(none.get(id).has(name) || click || nearer.size || unfit.size || (id < 393 && name.endsWith('_wall')), `${name} on ${id}`)
     // What acts otherwise is out of the count, right in all that can be, or missing, and nothing is two of these.
     if (id >= 778) continue
     const { count, of } = numbers.get(id).use.blocks

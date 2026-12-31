@@ -63,7 +63,7 @@ export function notCounted (acts, used = leftIn(fs.readFileSync(path.join(repoRo
   return new Map(PROTOCOLS.map(id => {
     const blocks = id >= SINCE && acts.has(id) ? allItCan(id, acts.get(id).keys()) : new Map()
     const left = id >= SINCE && used.get(id) || new Map()
-    return [id, { blocks, gone: [...blocks].filter(([, lacks]) => lacks.both === lacks.of).map(([name]) => name), items: { left, ...beyond(id, left) }, windows: windowsByUse(id), displays: allTheyCan(id) }]
+    return [id, { blocks, gone: [...blocks].filter(([, lacks]) => lacks.of > 0 && lacks.both === lacks.of).map(([name]) => name), items: { left, ...beyond(id, left) }, windows: windowsByUse(id), displays: allTheyCan(id) }]
   }))
 }
 
@@ -71,20 +71,22 @@ export function notCounted (acts, used = leftIn(fs.readFileSync(path.join(repoRo
 const named = names => names.length > 8 ? `${names.length} blocks` : grouped([...names].sort())
 
 /** What of the block `name` isn't counted on `protocol`, and why: `[what, why]`. The rest is as `nearerOnes` has it: `both` of its states are in `body` and in `outline` too. */
-function said (protocol, name, { body, outline, both, hasty, of, other, unfit }) {
+function said (protocol, name, { body, outline, both, hasty, click, of, other, unfit }) {
   if (protocol < 393 && name.endsWith('_wall')) return ['Its outline', 'Your game aims at one box around the wall, even across the gaps at a corner or crossing. The rest counts.']
   const parts = [
     [both, 'Both shapes', 'No block in this version matches both the collision shape and the outline.', both === of ? '' : 'Its other states count.'],
     [outline - both, 'Its outline', 'No block in this version matches the outline while keeping the right collision shape.', 'The collision shape counts.'],
     [body - both, 'What one bumps into', 'No block in this version matches the collision shape while keeping the right outline.', 'Its outline counts.'],
-    [both < of && hasty, 'How long it takes to dig', '', body + outline ? '' : 'Both of its shapes count.']
+    [both < of && hasty, 'How long it takes to dig', '', body + outline ? '' : 'Both of its shapes count.'],
+    [click && (of || 1), 'Its right click', '', body + outline || hasty ? '' : 'Both shapes count.']
   ].filter(([many]) => many)
   const why = []
   if (other.size) why.push(`For ${named([...other])}, one shape matches but the other is further off than with the current stand-in.`)
   if (unfit.size) why.push(`Using ${named([...unfit.keys()])} would change how the block works. Each possible replacement ${[...new Set(unfit.values())].sort().join(' or ')}.`)
+  if (click) why.push('No block with as close an outline can fix the right click with stone without changing how the block works.')
   if (hasty) why.push('Where it breaks at one click, no block in this version is as near and takes about as long to dig.')
   if (!why.length) why.push(...parts.map(([, , none]) => none))
-  return [parts.map(([many, what]) => many === of ? what : `${what}, in ${many} of its ${of} states`).join('. '), [...why, ...parts.map(([, , , rest]) => rest)].filter(Boolean).join(' ')]
+  return [parts.map(([many, what]) => many === of || !of ? what : `${what}, in ${many} of its ${of} states`).join('. '), [...why, ...parts.map(([, , , rest]) => rest)].filter(Boolean).join(' ')]
 }
 
 const COUNTED = { stack: 'How many go in a slot', wear: 'The bar that shows how worn it is' }
@@ -133,11 +135,13 @@ export function listOf (all) {
     'Your game uses two shapes for a block. The collision shape stops you when you walk into it. The outline tells you where to aim.',
     'A resource pack cannot change either shape. Only a block can be mined.', '',
     'We check every block in your version. Even a block players already see can help. The pack could hide it and a display could draw either block in its place.', '',
-    'A different right click still counts as missing. A note block under a plank can take the click you meant for the stone in your hand.',
-    'You then see the stone only once the server answers. We found enough ordinary full blocks to try in their place, even counting just one state of each.', '',
+    'Try placing stone against a block in survival, standing up with a full stomach. A note block under a plank can take the click you meant for the stone.',
+    'You then see the stone only once the server answers. There are enough ordinary full blocks to try in place of those that take your click.',
+    'Where no block with as close an outline answers the click the right way, we leave out that click. The shapes still count if your game can match them.', '',
     'Digging time matters too. Some stand-ins break at one click where the real block takes a moment. Another block only comes closer',
     'if you can aim at it as well and its digging time is no further off. A rail could hide under pale moss, for example, but it takes seven times as long to dig.', '',
-    'When neither shape matches exactly, a block still counts as missing if another comes closer in one shape without getting worse in the other.', '',
+    'When neither shape matches exactly, a block still counts as missing if another comes closer in one shape without getting worse in the other.',
+    'We allow at most one more miss in ten when you aim at it. Up to 1.13.2 the light it gives off must be at least as close too.', '',
     '**What still counts as missing?** Anything we could fix, even if it is hard, too costly, a deliberate choice or still untried. If in doubt, we count it as missing.', '',
     '- A solid block you can walk through, a block that stops you when it should not. Other blocks could fix that part even if the shape still differs.',
     '- One that breaks too soon, if another block is as near and takes about as long to dig as the real one.',
@@ -156,7 +160,7 @@ export function listOf (all) {
     'On 1.9 to 1.12.2 we also checked all 14 client jars. Walls have a single outline and you can aim through a moving piston.',
     'For 1.9 to 1.13.2 we read the shapes from all 17 server jars. We did not try every block in play.',
     'Some releases share a row. Farmland is a full block high in 1.10 and counts as missing, even though 1.10.1 fixed it.',
-    'In 1.11.1 the wall under an icicle is one block high. The four icicle states that differ only in collision on 1.11.2 already match on 1.11.1.', '',
+    '',
     ...table('Blocks', ({ blocks }, id) => [...blocks].map(([name, lacks]) => [name, ...said(id, name, lacks)])),
     '### Items', '',
     'For 1.9 to 1.13.2 we checked how all 17 games choose pictures and stack sizes in their client jars. We did not try every item in play.', '',
