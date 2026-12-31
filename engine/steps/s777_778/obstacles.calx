@@ -91,10 +91,10 @@ const NO_SHAPE: i32 = 255
 
 /// Over the shape and how far the light comes, 8 bits and 4: whether the client takes the block for a lamp, and it hardly shines (`lights.glares_from`).
 const GLARES: i32 = 1 << 12
-/// Over those, in 3 bits, which of `SOFT` it is, from 1 on.
+/// Over those, in 4 bits, which of `SOFT` it is, from 1 on.
 const SOFT_AT: i32 = 13
 /// Where the place of a block begins, over all of that.
-const PLACE: i32 = 16
+const PLACE: i32 = 17
 
 /// How far around the player, along each axis, such lamps are looked for, and how far their light comes at most.
 const LIT: i32 = 32
@@ -104,7 +104,7 @@ const BRIGHT: i32 = 14
 pub struct Found {
     /// The section's number: its lowest block's y over 16.
     pub section: i32
-    /// Each block's place in the order chunk data has them, `(y * 16 + z) * 16 + x`, over 16 bits of what `kept_of` says of it.
+    /// Each block's place in the order chunk data has them, `(y * 16 + z) * 16 + x`, over 17 bits of what `kept_of` says of it.
     /// They are in that order here too.
     blocks: List<i32>
 }
@@ -477,7 +477,7 @@ impl Obstacles {
         let index = ((at.y & 15) << 8) | ((at.z & 15) << 4) | (at.x & 15)
         let i = found[s].from(index)
         if i == found[s].blocks.len() or found[s].blocks[i] >> PLACE != index { return none }
-        let which = (found[s].blocks[i] >> SOFT_AT) & 7
+        let which = (found[s].blocks[i] >> SOFT_AT) & 15
         if which == 0 { return none }
         let (first, count, _) = SOFT[usize.wrap(which - 1)]
         return some(first + count - 1)
