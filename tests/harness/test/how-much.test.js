@@ -334,12 +334,12 @@ test('only what a game can\'t have leaves its count, and what it can have a part
     'weeping_vines_plant', 'crimson_roots', 'vine', 'nether_sprouts', 'warped_roots']
   left([573, 575, 578], 18, 46, [...vines, 'moss_carpet'])
   left([477, 480, 485, 490, 498], 18, 46, [...vines, 'moss_carpet', 'honey_block'])
-  const sea = [...vines.filter(name => !['carrots', 'potatoes', 'nether_wart'].includes(name)), 'honey_block', 'bamboo', 'sweet_berry_bush', 'lily_of_the_valley', 'cornflower', 'wither_rose', 'short_dry_grass',
+  const sea = [...vines.filter(name => !['carrots', 'potatoes', 'nether_wart', 'vine', 'chorus_plant'].includes(name)), 'honey_block', 'bamboo', 'sweet_berry_bush', 'lily_of_the_valley', 'cornflower', 'wither_rose', 'short_dry_grass',
     'hanging_roots', 'bell', 'grindstone', 'lectern', 'stonecutter', 'bamboo_sapling', ...matching(/^(soul_)?lantern$|copper_lantern$/)]
   left([401, 404], 41, 44, sea)
   const coral = [...sea, ...matching(/^dead_.*_coral$/)]
   left([393], 41, 44, coral)
-  const absent = ['warped_roots', 'pale_oak_sapling', 'chorus_plant', 'big_dripleaf_stem', 'small_dripleaf', 'cactus_flower', 'hanging_roots', 'piglin_head']
+  const absent = ['warped_roots', 'pale_oak_sapling', 'big_dripleaf_stem', 'small_dripleaf', 'cactus_flower', 'hanging_roots', 'piglin_head']
   const old = [...coral.filter(name => !/(_chain|vine|_vines|_vines_plant)$/.test(name) && !absent.includes(name)),
     'seagrass', 'melon_stem', 'pumpkin_stem', 'attached_pumpkin_stem', 'attached_melon_stem', 'tall_seagrass', 'sea_pickle', 'kelp', 'soul_fire',
     'kelp_plant', 'pale_hanging_moss', 'hopper', 'heavy_core', 'turtle_egg', 'brain_coral', 'bubble_coral', 'fire_coral', 'horn_coral',
