@@ -22,7 +22,23 @@
     "setblock 18 -59 -3 shelf_mushroom[age=0,facing=north]",
     "setblock 18 -59 -1 shelf_mushroom[age=0,facing=south]",
     "setblock 17 -59 -2 shelf_mushroom[age=0,facing=west]",
-    "setblock 19 -59 -2 shelf_mushroom[age=0,facing=east]"
+    "setblock 19 -59 -2 shelf_mushroom[age=0,facing=east]",
+    "fill 26 -61 -6 40 -61 3 smooth_stone",
+    "setblock 28 -59 2 honey_block",
+    "setblock 29 -59 2 stripped_birch_log",
+    "setblock 28 -59 1 shelf_mushroom[age=0,facing=north]",
+    "setblock 30 -59 2 weathered_copper_grate",
+    "setblock 31 -59 2 stripped_birch_log",
+    "setblock 30 -59 1 shelf_mushroom[age=0,facing=north]",
+    "setblock 32 -59 2 mangrove_roots",
+    "setblock 33 -59 2 stripped_birch_log",
+    "setblock 32 -59 1 shelf_mushroom[age=0,facing=north]",
+    "setblock 34 -59 2 mud",
+    "setblock 35 -59 2 stripped_birch_log",
+    "setblock 34 -59 1 shelf_mushroom[age=0,facing=north]",
+    "setblock 36 -59 2 pale_moss_block",
+    "setblock 37 -59 2 stripped_birch_log",
+    "setblock 36 -59 1 shelf_mushroom[age=0,facing=north]"
   ],
   "steps": [
     {
@@ -314,6 +330,93 @@
     },
     {
       "shot": "young ones to the west and the south"
+    },
+    {
+      "key": "1"
+    },
+    {
+      "stand": [
+        32.5,
+        0,
+        -3.2
+      ],
+      "look": [
+        32.5,
+        1.5,
+        1.5
+      ]
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "young ones on honey, a copper grate, mangrove roots, mud and pale moss, from the right"
+    },
+    {
+      "stand": [
+        29.5,
+        0,
+        -0.6
+      ],
+      "look": [
+        29.5,
+        1.5,
+        2.0
+      ]
+    },
+    {
+      "wait": 700
+    },
+    {
+      "right": 80
+    },
+    {
+      "wait": 700
+    },
+    {
+      "expect": "block 29 -59 1 dirt"
+    },
+    {
+      "stand": [
+        33.5,
+        0,
+        -0.6
+      ],
+      "look": [
+        33.5,
+        1.5,
+        2.0
+      ]
+    },
+    {
+      "wait": 700
+    },
+    {
+      "right": 80
+    },
+    {
+      "wait": 700
+    },
+    {
+      "expect": "block 33 -59 1 dirt"
+    },
+    {
+      "stand": [
+        32.5,
+        0,
+        -3.2
+      ],
+      "look": [
+        32.5,
+        1.5,
+        1.5
+      ]
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "shot": "the same with dirt put down between them"
     }
   ]
 }

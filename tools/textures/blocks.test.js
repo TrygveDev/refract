@@ -274,6 +274,7 @@ test('a hook that is pulled but tied to nothing is for young shelf mushrooms alo
   const { spare, states } = spareOf(game({ tripwire_hook: HOOK, tripwire: WIRE }))
   const hooks = spare.filter(s => s.by === 'unmet')
   assert.deepEqual(hooks.map(s => [s.props.facing, s.props.attached, s.props.powered, states[s.to].props.facing, states[s.to].props.attached, states[s.to].props.powered]), [['north', 'false', 'true', 'north', 'true', 'true'], ['south', 'false', 'true', 'south', 'true', 'true']])
+  assert.ok(hooks.every(s => s.turns))
   const grows = (age, facing, outline) => ({ ...look({ opaque: false, shape: { shape: 'other', veil: 0 } }), is: bare(outline), drawn: `${facing}_${age}`, props: { age, facing } })
   const young = [grows('0', 'north', [3, 8, 9, 13, 11, 16]), grows('0', 'south', [3, 8, 0, 13, 11, 7])]
   const wires = spare.filter(s => s.by !== 'unmet')

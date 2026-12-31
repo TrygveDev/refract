@@ -1,0 +1,113 @@
+{
+  "protected": 16,
+  "commands": [
+    "setworldspawn 0 -60 0",
+    "time set noon",
+    "gamerule advance_time false",
+    "gamerule spawn_mobs false",
+    "gamerule random_tick_speed 0",
+    "kill @e[type=!player]",
+    "gamemode survival {player}",
+    "gamemode creative {player}",
+    "fill -6 -61 -6 12 -61 3 smooth_stone",
+    "setblock 0 -59 2 stripped_birch_log",
+    "setblock 0 -59 1 shelf_mushroom[age=0,facing=north]",
+    "setblock 1 -59 2 shelf_mushroom[age=0,facing=east]",
+    "setblock 4 -59 2 stripped_birch_log",
+    "setblock 4 -59 1 tripwire_hook[facing=north]",
+    "setblock 5 -59 2 wall_torch[facing=east]",
+    "clear {player}"
+  ],
+  "steps": [
+    {
+      "command": "op RefractOp"
+    },
+    {
+      "stand": [
+        -1.2,
+        0,
+        -0.8
+      ],
+      "look": [
+        0.1,
+        1.5,
+        2.4
+      ]
+    },
+    {
+      "wait": 2000
+    },
+    {
+      "shot": "a wall with two young mushrooms"
+    },
+    {
+      "record": "the wall behind them is dug and the server refuses"
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "cut": 1
+    },
+    {
+      "shot": "both are there again"
+    },
+    {
+      "expect": "block 0 -59 2 stripped_birch_log"
+    },
+    {
+      "expect": "block 0 -59 1 shelf_mushroom[age=0]"
+    },
+    {
+      "stand": [
+        2.8,
+        0,
+        -0.8
+      ],
+      "look": [
+        4.1,
+        1.5,
+        2.4
+      ]
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "record": "the same with a real hook and a torch"
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "cut": 1
+    },
+    {
+      "shot": "the hook and the torch after that"
+    },
+    {
+      "stand": [
+        2.9,
+        0,
+        1.2
+      ],
+      "look": [
+        1.0,
+        1.5,
+        2.4
+      ]
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "shot": "the mushroom on the other side"
+    }
+  ]
+}
