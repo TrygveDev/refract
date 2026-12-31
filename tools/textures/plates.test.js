@@ -4,22 +4,22 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { deflateSync } from 'node:zlib'
 import { alpha, mean } from './states.js'
-import { CUBES, LAMP_STAND, LOWS, amiss, cheapest, choose, fileOf, headOf, held, lampHand, quadsOf, standFor, uncovered, worn } from './plates.js'
+import { CARRIERS, LAMP_STAND, amiss, cheapest, choose, fileOf, headOf, held, lampHand, quadsOf, shapeOf, spots, standFor, standing, uncovered, upright, worn } from './plates.js'
 
+const SHAPES = [...new Set(CARRIERS.map(c => shapeOf(c.name)))]
 const turns = side => side < 2 ? [0, 1, 2, 3] : [0, 1]
 
 test('a picture lies on its side of the block, a hair outside it', () => {
-  for (const shape of ['cube', 'enchanting_table', 'end_portal_frame', 'stairs', 'slab']) {
+  assert.equal(SHAPES.length, 9)
+  for (const shape of SHAPES) {
     const [front, ...smaller] = quadsOf(shape).reverse()
-    // What lies low in its item is for floors and ceilings.
-    const low = ['stairs', 'slab'].includes(shape)
-    for (const side of low ? [0, 1] : [0, 1, 2, 3, 4, 5]) {
+    for (const side of [0, 1, 2, 3, 4, 5]) {
       for (const turn of turns(side)) {
         const [along, off] = amiss(front, headOf(shape), side, turn)
         assert.ok(along < 0.0028 && off > 0.0009 && off < 0.019, `${shape} on side ${side}, turned by ${turn}: ${along}, ${off}`)
         // Upside down in its item, it is right where the stand is turned by half more.
         const [over] = amiss(front, headOf(shape, true), side, side < 2 ? (turn + 2) % 4 : turn + 2, turn)
-        if (!low) assert.ok(over < 0.0028, `${shape} upside down on side ${side}: ${over}`)
+        assert.ok(over < 0.0028, `${shape} upside down on side ${side}: ${over}`)
         for (const quad of smaller) assert.ok(amiss(quad, headOf(shape), side, turn)[0] < 0.0031)
       }
     }
@@ -29,10 +29,13 @@ test('a picture lies on its side of the block, a hair outside it', () => {
 test('all of an item is covered on a head, its back as well', () => {
   const box = (from, to, sides) => ({ from, to, faces: Object.fromEntries(sides.split(' ').map(side => [side, { texture: '#own' }])) })
   const all = 'down up north south west east'
+  const lies = high => standing([box([0, 0, 0], [16, high, 16], all)])
   const items = {
     cube: [box([0, 0, 0], [16, 16, 16], all)], enchanting_table: [box([0, 0, 0], [16, 12, 16], all)], end_portal_frame: [box([0, 0, 0], [16, 13, 16], all)],
-    slab: [box([0, 0, 0], [16, 8, 16], all)], stairs: [box([0, 0, 0], [16, 8, 16], all), box([8, 8, 0], [16, 16, 16], 'up north south west east')]
+    slab: lies(8), daylight_detector: lies(6), snow: lies(2), carpet: lies(1), pressure_plate: standing([box([1, 6, 1], [15, 10, 15], all)]),
+    stairs: standing([box([0, 0, 0], [16, 8, 16], all), box([8, 8, 0], [16, 16, 16], 'up north south west east')])
   }
+  assert.deepEqual(Object.keys(items).sort(), SHAPES.toSorted())
   for (const [shape, own] of Object.entries(items)) assert.deepEqual(uncovered([...own, ...quadsOf(shape)]), [], shape)
   // A lower item under a picture as wide as it is high would reach out on both sides, and nothing hides a back without a picture of its own.
   assert.deepEqual(uncovered([box([-1, 0, 0], [16, 16, 16], all), ...quadsOf('cube')]), ['north', 'south', 'x'])
@@ -41,9 +44,26 @@ test('all of an item is covered on a head, its back as well', () => {
 
 // Beyond these it takes the limit instead (`ItemTransformVec3f.Deserializer`, 1.8.9 jar).
 test('the game takes what a model says for a head as it is', () => {
-  for (const shape of ['cube', 'enchanting_table', 'end_portal_frame', 'stairs', 'slab']) {
+  for (const shape of SHAPES) {
     for (const { translation, scale } of [headOf(shape), headOf(shape, true)]) assert.ok(translation.every(n => Math.abs(n) <= 24) && scale.every(n => Math.abs(n) <= 4), `${shape}: ${translation}, ${scale}`)
   }
+})
+
+test('what stands on its edge in the pack is seen as it lies', () => {
+  const textures = { own: 'blocks/own' }
+  const face = (texture, uv) => ({ texture, uv })
+  const faces = { down: face('#own', [0, 0, 16, 16]), up: face('#own', [2, 3, 14, 9]), north: face('#own', [0, 8, 16, 16]), south: face('#own', [1, 8, 16, 16]), west: face('#own', [2, 8, 16, 16]), east: face('#own', [3, 8, 16, 16]) }
+  const elements = [{ from: [0, 0, 0], to: [16, 8, 16], faces }, { from: [8, 8, 0], to: [16, 16, 16], faces }]
+  // As 1.8 has stairs.
+  const display = { thirdperson: { rotation: [10, -45, 170], translation: [0, 1.5, -2.75], scale: [0.375, 0.375, 0.375] }, gui: { rotation: [0, 180, 0] } }
+  const stands = { elements: standing(elements), textures, display: upright(display) }
+  for (const where of ['thirdperson', 'firstperson', 'gui', 'ground', 'fixed']) {
+    assert.deepEqual(spots(stands, where), spots({ elements, textures, display }, where), where)
+    // A model without a word of it is as large as it is and in its place, so that one says no more than how it is turned.
+    assert.deepEqual(Object.keys(stands.display[where]), display[where]?.translation ? ['rotation', 'translation', 'scale'] : ['rotation', 'scale'])
+  }
+  assert.notDeepEqual(spots({ ...stands, display }, 'ground'), spots({ elements, textures, display }, 'ground'))
+  assert.throws(() => upright({ gui: { scale: [1, 2, 1] } }), /stretched/)
 })
 
 test('the engine has the same stands', () => {
@@ -94,30 +114,29 @@ test('a lantern is as large as a block and in its own place, and the engine puts
 })
 
 test('no item carries two pictures, and none is worn in the place of one that carries one', () => {
-  const carriers = [...CUBES, ...LOWS].map(c => c.name)
+  const carriers = CARRIERS.map(c => c.name)
   assert.equal(new Set(carriers).size, carriers.length)
   assert.equal(new Set(carriers.map(fileOf)).size, carriers.length)
-  assert.deepEqual([...CUBES, ...LOWS].filter(c => carriers.includes(c.hat)), [])
+  assert.deepEqual(CARRIERS.filter(c => carriers.includes(c.hat)), [])
 })
 
 /** A block whose sides are `side`, but for its lower and upper one. */
 const block = (name, side, top = side) => ({ block: { name, looks: [] }, states: new Map([[0, [[top, 0], [top, 0], ...Array(4).fill([side, 0])]]]) })
-const carriers = n => Array.from({ length: n }, (_, i) => ({ name: `item_${i}`, hat: 'wool' }))
 
 test('the blocks a player has most of come first, and those that look the same come together', () => {
   const all = [block('warped_hyphae', 'a'), block('cherry_planks', 'b'), block('cut_copper', 'c'), block('waxed_cut_copper', 'c'), block('jigsaw', 'd')]
-  const names = n => choose(all, carriers(n), carriers(0)).blocks.map(b => b.block.name)
+  const names = n => choose(all, n).blocks.map(b => b.block.name)
   assert.deepEqual(names(1), ['cherry_planks'])
   assert.deepEqual(names(2), ['cherry_planks', 'cut_copper', 'waxed_cut_copper'])
   // What is met only by commands never does.
   assert.equal(names(9).length, 4)
 })
 
-test('a picture that is only on the ground is carried by an item that is low, and one that walls have too isn\'t carried twice', () => {
-  const { carries } = choose([block('pillar', 'side', 'end'), block('other', 'end')], carriers(2), carriers(1))
-  assert.deepEqual(carries.map(c => [c.picture, c.low]), [['end', false], ['side', false]])
-  assert.deepEqual(choose([block('pillar', 'side', 'end')], carriers(2), carriers(1)).carries.map(c => [c.picture, c.low]), [['side', false], ['end', true]])
-  assert.equal(choose([block('pillar', 'side', 'end')], carriers(2), carriers(0)).blocks.length, 0)
+test('a picture that several blocks or sides have is carried once', () => {
+  const all = [block('pillar', 'side', 'end'), block('other', 'end')]
+  assert.deepEqual(choose(all, 2).pictures.sort(), ['end', 'side'])
+  assert.equal(choose(all, 2).blocks.length, 2)
+  assert.deepEqual(choose(all, 1), { blocks: [choose(all, 1).blocks[0]], pictures: ['end'] })
 })
 
 test('each picture goes to an item so that all of them together look most like theirs', () => {

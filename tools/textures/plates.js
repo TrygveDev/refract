@@ -6,10 +6,11 @@
 // own faces, where nobody sees it, and on a head all of it is pressed as flat as paper. Whatever is drawn last is on top then: the picture (`COPIES`). So the item looks as ever in
 // the hand, in a window, on the ground and in a frame, but on no head. `HATS` has what is worn in its place there.
 //
-// **Light.** 1.8 lights what is worn by which way its faces look, and evens that out only along the way it was pressed. A cube has a face for each way. What is
-// not as high as a block can carry a picture on its lower side alone, and that is lit like a floor or a ceiling wherever it is.
+// **Light.** 1.8 lights what is worn by which way its faces look, and the size it gives those by is that of a model's third way alone (`GL_RESCALE_NORMAL`). So an item is lit right only if it
+// is pressed along that one, from north to south. What lies flat, such as a slab, has a picture's room on its lower side. So its model stands on its edge in the pack, with that side to the north, and says
+// for each place an item is seen in that it is turned back there (`upright`).
 import { itemId } from './data.js'
-import { UV, PLACES, alphaOf } from './states.js'
+import { PLACES, UV, alphaOf } from './states.js'
 import { meanOf } from './far.js'
 import { lastOf, resolve, text } from './files.js'
 import { BLOCK, lids, onEdge, quarter, seen } from './coats.js'
@@ -22,38 +23,32 @@ const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
  * is worn most: a team's wool, a pumpkin, which snow golems have on too, and what shops and minigames put on show.
  */
 const HATS = {
-  oak_planks: 'spruce_planks birch_planks jungle_planks acacia_planks dark_oak_planks',
+  oak_planks: 'spruce_planks birch_planks jungle_planks acacia_planks dark_oak_planks oak_stairs spruce_stairs birch_stairs jungle_stairs acacia_stairs dark_oak_stairs oak_slab spruce_slab birch_slab jungle_slab acacia_slab dark_oak_slab oak_pressure_plate daylight_detector',
   crafting_table: 'note_block jukebox',
   oak_log: 'spruce_log birch_log jungle_log acacia_log dark_oak_log',
-  stone: 'andesite polished_andesite cobblestone mossy_cobblestone gravel bedrock stone_bricks mossy_stone_bricks cracked_stone_bricks chiseled_stone_bricks coal_ore iron_ore gold_ore lapis_ore redstone_ore diamond_ore emerald_ore',
+  stone: 'andesite polished_andesite cobblestone mossy_cobblestone gravel bedrock stone_bricks mossy_stone_bricks cracked_stone_bricks chiseled_stone_bricks coal_ore iron_ore gold_ore lapis_ore redstone_ore diamond_ore emerald_ore cobblestone_stairs stone_brick_stairs cobblestone_slab stone_brick_slab smooth_stone_slab stone_pressure_plate',
   furnace: 'dispenser dropper piston sticky_piston',
-  sandstone: 'sand chiseled_sandstone cut_sandstone end_stone end_portal_frame',
-  bricks: 'granite polished_granite terracotta',
+  sandstone: 'sand chiseled_sandstone cut_sandstone end_stone end_portal_frame sandstone_stairs sandstone_slab',
+  bricks: 'granite polished_granite terracotta brick_stairs brick_slab',
   glowstone: 'redstone_lamp',
-  white_wool: 'diorite polished_diorite snow_block quartz_block chiseled_quartz_block quartz_pillar sea_lantern white_terracotta',
-  light_gray_wool: 'clay light_gray_terracotta',
-  gray_wool: 'mycelium gray_terracotta',
-  black_wool: 'obsidian coal_block enchanting_table black_terracotta',
-  brown_wool: 'dirt coarse_dirt podzol soul_sand brown_mushroom_block nether_bricks brown_terracotta',
-  red_wool: 'red_mushroom_block netherrack nether_quartz_ore redstone_block red_terracotta',
-  orange_wool: 'red_sand red_sandstone chiseled_red_sandstone cut_red_sandstone command_block orange_terracotta',
-  yellow_wool: 'sponge wet_sponge yellow_terracotta',
-  lime_wool: 'lime_terracotta',
-  green_wool: 'green_terracotta',
-  cyan_wool: 'prismarine prismarine_bricks dark_prismarine cyan_terracotta',
-  light_blue_wool: 'packed_ice light_blue_terracotta',
-  blue_wool: 'lapis_block blue_terracotta',
-  purple_wool: 'purple_terracotta',
-  magenta_wool: 'magenta_terracotta',
-  pink_wool: 'pink_terracotta'
-}
-
-/** Those that can carry a picture for floors and ceilings. A carpet can't: it is so thin that its back would be seen there as often as its front. */
-const LOW_HATS = {
-  oak_planks: 'oak_stairs spruce_stairs birch_stairs jungle_stairs acacia_stairs dark_oak_stairs oak_slab spruce_slab birch_slab jungle_slab acacia_slab dark_oak_slab',
-  stone: 'cobblestone_stairs stone_brick_stairs cobblestone_slab stone_brick_slab',
-  bricks: 'brick_stairs brick_slab',
-  sandstone: 'sandstone_stairs sandstone_slab'
+  white_wool: 'diorite polished_diorite snow_block quartz_block chiseled_quartz_block quartz_pillar sea_lantern white_terracotta quartz_stairs quartz_slab white_carpet snow',
+  light_gray_wool: 'clay light_gray_terracotta light_gray_carpet',
+  gray_wool: 'mycelium gray_terracotta gray_carpet',
+  black_wool: 'obsidian coal_block enchanting_table black_terracotta black_carpet',
+  brown_wool: 'dirt coarse_dirt podzol soul_sand brown_mushroom_block nether_bricks brown_terracotta nether_brick_stairs nether_brick_slab brown_carpet',
+  red_wool: 'red_mushroom_block netherrack nether_quartz_ore redstone_block red_terracotta red_carpet',
+  orange_wool: 'red_sand red_sandstone chiseled_red_sandstone cut_red_sandstone command_block orange_terracotta red_sandstone_stairs red_sandstone_slab orange_carpet',
+  yellow_wool: 'sponge wet_sponge yellow_terracotta yellow_carpet',
+  lime_wool: 'lime_terracotta lime_carpet',
+  green_wool: 'green_terracotta green_carpet',
+  cyan_wool: 'prismarine prismarine_bricks dark_prismarine cyan_terracotta cyan_carpet',
+  light_blue_wool: 'packed_ice light_blue_terracotta light_blue_carpet',
+  blue_wool: 'lapis_block blue_terracotta blue_carpet',
+  purple_wool: 'purple_terracotta purple_carpet',
+  magenta_wool: 'magenta_terracotta magenta_carpet',
+  pink_wool: 'pink_terracotta pink_carpet',
+  gold_block: 'light_weighted_pressure_plate',
+  iron_block: 'heavy_weighted_pressure_plate'
 }
 
 /** What 1.8 calls the model of an item where that isn't its name now. */
@@ -61,26 +56,68 @@ const FILES = {
   polished_granite: 'granite_smooth', polished_diorite: 'diorite_smooth', polished_andesite: 'andesite_smooth', wet_sponge: 'sponge_wet', note_block: 'noteblock',
   cut_sandstone: 'smooth_sandstone', cut_red_sandstone: 'smooth_red_sandstone', snow_block: 'snow', nether_bricks: 'nether_brick', nether_quartz_ore: 'quartz_ore', quartz_pillar: 'quartz_column',
   stone_bricks: 'stonebrick', mossy_stone_bricks: 'mossy_stonebrick', cracked_stone_bricks: 'cracked_stonebrick', chiseled_stone_bricks: 'chiseled_stonebrick',
-  terracotta: 'hardened_clay', light_gray_terracotta: 'silver_stained_hardened_clay', cobblestone_stairs: 'stone_stairs'
+  terracotta: 'hardened_clay', light_gray_terracotta: 'silver_stained_hardened_clay', cobblestone_stairs: 'stone_stairs', smooth_stone_slab: 'stone_slab',
+  light_gray_carpet: 'silver_carpet', snow: 'snow_layer', oak_pressure_plate: 'wooden_pressure_plate'
 }
 export const fileOf = name => FILES[name] ?? (/_terracotta$/.test(name) ? name.replace(/_terracotta$/, '_stained_hardened_clay') : name)
 
-const listed = hats => Object.entries(hats).flatMap(([hat, names]) => names.split(' ').map(name => ({ name, hat })))
-/** The items that carry pictures, as { name, hat }: `CUBES` for any side of a block, and `LOWS` for floors and ceilings. */
-export const CUBES = listed(HATS)
-export const LOWS = listed(LOW_HATS)
+/** The items that carry pictures, as { name, hat }. */
+export const CARRIERS = Object.entries(HATS).flatMap(([hat, names]) => names.split(' ').map(name => ({ name, hat })))
 
-// The shape of each item in 1.8, by the model of 26.4 that has it: on which side the picture is and how high it is there, as all of the item has to be covered by it on a head, or else one sees the
-// rest beside it. `behind` has the sides that look the other way, each as [how far from the picture, left, right]: on a head they are as near as it.
+// The shape of each item in 1.8, by the model it has in the pack: what of its north side the picture covers, as [left, lower, right, upper], which has to be all of the item, or else one sees the rest
+// beside it on a head. `behind` has the sides that look the other way, each as [how deep in the model, left, right]: on a head they are as near as the picture. `near` is how deep the north side itself is.
+// `flat` are those whose model lies in 1.8, and so stands here (`upright`). `inset` is `INSET` for what is thinner than that is meant for.
 const SHAPES = {
-  cube: { side: 'north', high: 16, behind: [[16, 0, 16]] },
-  enchanting_table: { side: 'north', high: 12, behind: [[16, 0, 16]] },
-  end_portal_frame: { side: 'north', high: 13, behind: [[16, 0, 16]] },
-  stairs: { side: 'down', high: 16, behind: [[8, 0, 16], [16, 8, 16]] },
-  slab: { side: 'down', high: 16, behind: [[8, 0, 16]] }
+  cube: { over: [0, 0, 16, 16], near: 0, behind: [[16, 0, 16]] },
+  enchanting_table: { over: [0, 0, 16, 12], near: 0, behind: [[16, 0, 16]] },
+  end_portal_frame: { over: [0, 0, 16, 13], near: 0, behind: [[16, 0, 16]] },
+  stairs: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[8, 0, 16], [16, 8, 16]] },
+  slab: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[8, 0, 16]] },
+  daylight_detector: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[6, 0, 16]] },
+  pressure_plate: { flat: true, over: [1, 1, 15, 15], near: 6, behind: [[10, 1, 15]] },
+  snow: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[2, 0, 16]], inset: 0.01 },
+  carpet: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[1, 0, 16]], inset: 0.005 }
 }
-const BACK = { north: 'south', down: 'up' }
-const shapeOf = name => SHAPES[name] ? name : /_(stairs|slab)$/.exec(name)?.[1] ?? 'cube'
+export const shapeOf = name => SHAPES[name] ? name : /_(stairs|slab|pressure_plate|carpet)$/.exec(name)?.[1] ?? 'cube'
+
+// Where a point of a model that lies is once it stands with its lower side to the north, and which side each of its sides is then.
+const stood = ([x, y, z]) => [x, 16 - z, y]
+const STOOD = { down: 'north', up: 'south', north: 'up', south: 'down', west: 'west', east: 'east' }
+const same = (a, b) => a.every((n, i) => Math.abs(n - b[i]) < 1e-6)
+
+/** What `elements` of a model that lies are when it stands: the same boxes with the same pictures the same way round on them. */
+export function standing (elements) {
+  return elements.map(({ from, to, faces, ...more }) => {
+    if (Object.keys(more).length) throw new Error(`a box with ${Object.keys(more)} can't be stood up`)
+    const [a, b] = [stood(from), stood(to)]
+    const box = { from: a.map((n, i) => Math.min(n, b[i])), to: a.map((n, i) => Math.max(n, b[i])) }
+    return {
+      ...box,
+      faces: Object.fromEntries(Object.entries(faces).map(([side, { uv, texture, rotation = 0, cullface, ...rest }]) => {
+        if (rotation || Object.keys(rest).length) throw new Error(`a side with ${rotation || Object.keys(rest)} can't be stood up`)
+        const turn = [0, 1, 2, 3].find(n => [[0, 0], [1, 0], [0, 1]].every(([u, v]) => same(PLACES[STOOD[side]](box, ...quarter(n, u, v)), stood(PLACES[side]({ from, to }, u, v)))))
+        return [STOOD[side], { uv: uv ?? UV[side]({ from, to }), texture, ...(turn && { rotation: turn * 90 }) }]
+      }))
+    }
+  })
+}
+
+// Every place 1.8.2 and newer have an item in but for a head, by the names 1.8 has for them. 1.8 and 1.8.1 know nothing of the last two.
+const SEEN = ['thirdperson', 'firstperson', 'gui', 'ground', 'fixed']
+
+/** How a model that stands is turned wherever an item is seen, so that it looks as the one that lies does with `display`. */
+export function upright (display) {
+  return Object.fromEntries(SEEN.map(where => {
+    const { rotation: r = [0, 0, 0], translation, scale: s = [1, 1, 1] } = display[where] ?? {}
+    if (s.some(n => n !== s[0])) throw new Error(`an item that is stretched as ${where} can't be stood up`)
+    // `ItemTransformVec3f` turns around y, then x, then z, and before all that the model is laid down again.
+    const m = [turn(r[1], 'y'), turn(r[0], 'x'), turn(r[2], 'z'), turn(-90, 'x')].reduce(times)
+    const x = Math.asin(Math.max(-1, Math.min(1, -m[1][2])))
+    const level = Math.abs(m[1][2]) > 1 - 1e-9
+    const [y, z] = level ? [Math.atan2(-m[2][0], m[0][0]), 0] : [Math.atan2(m[0][2], m[2][2]), Math.atan2(m[1][0], m[1][1])]
+    return [where, { rotation: [x, y, z].map(n => Math.round(n * 180 / Math.PI * 1e5) / 1e5 + 0), ...(translation && { translation }), scale: s }]
+  }))
+}
 
 // **Which of them one sees.** Pressed flat, all of the item lies at one depth but for a hair, and what is drawn last is seen where nothing is nearer. But a game works a depth out from the corners of
 // what it draws, so two sides in one place differ by a step or two if their corners do, and 1.8 draws the back of what is worn as well (`RendererLivingEntity` turns culling off, 1.8.9 jar).
@@ -92,10 +129,10 @@ const COPIES = 16
 const LESS = 0.05
 const SHRINKS = [[1, 0.3, 0.6, 0.1], [0.1, 1, 0.3, 0.6], [0.6, 0.1, 1, 0.3], [0.3, 0.6, 0.1, 1]]
 // How far inside the item's own faces, in sixteenths of a block, so that they are what one sees of it in a hand, in a frame or on the ground, up to some twelve blocks away: that of the pictures with the
-// corners of a side, and that of the smaller ones, which one would sooner see through it. And how thick a block's depth is on a head, in blocks. Thinner, a floor shows more of the picture for the back. A
+// corners of a side, and how many times that the smaller ones are, which one would sooner see through it. And how thick a block's depth is on a head, in blocks. Thinner, a floor shows more of the picture for the back. A
 // side has the very numbers of its picture as long as the two are less apart than a number of 32 bits can tell, some 0.0000002 blocks: farther apart or thicker, more of the item's own front is seen.
 const INSET = 0.015
-const DEEPER = 0.06
+const DEEPER = 4
 const THICK = 3e-5
 // How much larger the picture is than the side of its block, on each edge, in blocks, so that two meet at an edge of it: each is in front of its side (`MIDDLE`), and 1.8 has a stand only at every 32nd of a block.
 const GROW = 0.0018
@@ -140,13 +177,12 @@ export function worn (point, { yaw = 180, pose = [0, 0, 0], sneaks = false }, { 
 
 /** What a model of `shape` says for a head, so that its picture is where `MIDDLE` has it, or `over`, upside down there. */
 export function headOf (shape, over = false) {
-  const { side, high, behind } = SHAPES[shape]
+  const { over: [x0, y0, x1, y1], near, behind, inset = INSET } = SHAPES[shape]
   const grown = (1 + 2 * GROW) / (HEAD * SMALL)
   // As far from its front as that of a cube is the first side that looks the other way.
-  const flat = Number((THICK * 16 / behind[0][0] / (HEAD * SMALL)).toPrecision(4))
-  const down = side === 'down'
-  const head = { rotation: down ? [90, 0, 0] : [0, 0, over ? 180 : 0], translation: [0, 0, 0], scale: down ? [round(grown), flat, round(grown)] : [round(grown), round(grown * 16 / high), flat] }
-  const middle = down ? [8, INSET, 8] : [8, high / 2, INSET]
+  const press = Number((THICK * 16 / (behind[0][0] - near) / (HEAD * SMALL)).toPrecision(4))
+  const head = { rotation: [0, 0, over ? 180 : 0], translation: [0, 0, 0], scale: [round(grown * 16 / (x1 - x0)), round(grown * 16 / (y1 - y0)), press] }
+  const middle = [(x0 + x1) / 2, (y0 + y1) / 2, near + inset]
   const at = worn(middle, {}, head)
   // The translation is taken before what the stand does to it, which is a mirror and a size.
   const by = [0, 1, 2].map(i => { const t = [0, 0, 0]; t[i] = 1; const to = worn(middle, {}, { ...head, translation: t }); return to.map((n, j) => n - at[j]) })
@@ -185,19 +221,19 @@ export function lampHand () {
 
 /** The picture in a model of `shape`: for each side that looks the other way, then smaller and smaller on its front, and last as large as that. */
 export function quadsOf (shape) {
-  const { side, high, behind } = SHAPES[shape]
+  const { over: [left, low, right, high], near, behind, inset = INSET } = SHAPES[shape]
+  const [wide, tall] = [(right - left) / 16, (high - low) / 16]
   // How much of the picture is left out to the left, below, to the right and above, in sixteenths of it.
-  const one = (side, [a, b, c, d], at) => {
-    const [x0, y0, x1, y1] = [a, b * high / 16, 16 - c, (16 - d) * high / 16].map(round)
-    const lies = side === 'down' || side === 'up'
-    // What of the picture is there. Lying it is seen from below by who looks north, with its upper edge ahead.
-    const uv = side === 'north' ? [c, d, 16 - a, 16 - b] : side === 'south' ? [16 - a, d, c, 16 - b] : side === 'down' ? [16 - a, 16 - d, c, b] : [16 - a, b, c, 16 - d]
-    return { from: lies ? [x0, at, y0] : [x0, y0, at], to: lies ? [x1, at, y1] : [x1, y1, at], faces: { [side]: { uv: uv.map(round), texture: '#new' } } }
-  }
+  const one = (side, [a, b, c, d], at) => ({
+    from: [left + a * wide, low + b * tall, at].map(round),
+    to: [right - c * wide, high - d * tall, at].map(round),
+    // What of the picture is there.
+    faces: { [side]: { uv: (side === 'north' ? [c, d, 16 - a, 16 - b] : [16 - a, d, c, 16 - b]).map(round), texture: '#new' } }
+  })
   return [
-    ...behind.map(([deep, left, right]) => one(BACK[side], [left, 0, 16 - right, 0], round(deep - INSET))),
-    ...Array.from({ length: COPIES }, (_, n) => one(side, SHRINKS[n % 4].map(m => m * (n + 1) * LESS), DEEPER)),
-    one(side, [0, 0, 0, 0], INSET)
+    ...behind.map(([deep, x0, x1]) => one('south', [(x0 - left) / wide, 0, (right - x1) / wide, 0], round(deep - inset))),
+    ...Array.from({ length: COPIES }, (_, n) => one('north', SHRINKS[n % 4].map(m => m * (n + 1) * LESS), round(near + inset * DEEPER))),
+    one('north', [0, 0, 0, 0], round(near + inset))
   ]
 }
 
@@ -251,7 +287,8 @@ const WORTH = [
   [8, /^stripped_.*_(log|stem)$|^(polished_blackstone|polished_tuff|chiseled_tuff_bricks|chiseled_tuff)$/],
   [7, /^(copper_block|cut_copper|oxidized_copper|oxidized_cut_copper|chiseled_copper|smooth_basalt|shroomlight|crying_obsidian|netherite_block|amethyst_block)$/],
   [6, /copper(_block)?$|^(quartz_bricks|end_stone_bricks|purpur_.*|bone_block|raw_gold_block|bamboo_.*|polished_basalt|nether_gold_ore|deepslate_.*|cracked_.*blackstone.*|chiseled_deepslate|beehive|bee_nest)$|froglight$/],
-  [4, /_concrete_powder$|_wood$|_hyphae$|coral_block$|copper_bulb$|_glazed_terracotta$/],
+  [4, /_wood$|_hyphae$|coral_block$|copper_bulb$|_glazed_terracotta$/],
+  [2, /_concrete_powder$/],
   [3, /^(chiseled_(resin|nether|sulfur|cinnabar|soulshale|packed).*|cracked_nether.*|suspicious_.*|creaking_heart|crafter)$/]
 ]
 const USUAL = 5
@@ -287,33 +324,23 @@ const turnAt = (side, turn) => side > 1 ? turn % 2 : turn
 const nameOf = ([picture, turn], side, block) => side > 1 && turn > 1 && !EITHER_WAY.test(block.name) ? `${picture} over` : picture
 
 /**
- * The blocks to show, as many as there are items for, and what each item carries: { blocks, carries: [{ name, hat, low, picture }] }. The next is always the one a player has most of for each item it still
- * takes, as many blocks have pictures in common: what is waxed looks like what isn't.
+ * The blocks to show, as many as there are items for, and the pictures `most` items are to carry for them: { blocks, pictures }. The next is always the one a player has most of for each item it
+ * still takes, as many blocks have pictures in common: what is waxed looks like what isn't.
  */
-export function choose (all, cubes = CUBES, lows = LOWS) {
-  const has = { cube: new Set(), low: new Set() }
-  const needs = all.map(one => {
-    const sides = side => new Set([...one.states.values()].flatMap(own => own.map((p, i) => i > 1 === side && nameOf(p, i, one.block)).filter(Boolean)))
-    const cube = [...sides(true)]
-    // A picture on the ground may be turned any way, so an item that carries it for the walls will do.
-    return { ...one, cube, low: [...sides(false)].filter(name => !cube.includes(name)), worth: worthOf(one.block.name) }
-  })
+export function choose (all, most = CARRIERS.length) {
+  const pictures = new Set()
+  // An item that carries a picture for one side does for any, as one on the ground may be turned any way.
+  let left = all.map(one => ({ ...one, own: new Set([...one.states.values()].flatMap(sides => sides.map((p, i) => nameOf(p, i, one.block)))), worth: worthOf(one.block.name) })).filter(one => one.worth)
   const blocks = []
-  let left = needs.filter(one => one.worth)
   for (;;) {
-    const next = left.map(one => {
-      const cube = one.cube.filter(name => !has.cube.has(name))
-      const low = one.low.filter(name => !has.cube.has(name) && !has.low.has(name))
-      return { one, cube, low, value: one.worth / (cube.length + low.length / 20 + 0.05) }
-    }).filter(n => has.cube.size + n.cube.length <= cubes.length && has.low.size + n.low.length <= lows.length).reduce((a, b) => a && a.value >= b.value ? a : b, null)
+    const next = left.map(one => ({ one, more: one.own.difference(pictures) })).filter(n => pictures.size + n.more.size <= most)
+      .map(n => ({ ...n, value: n.one.worth / (n.more.size + 0.05) })).reduce((a, b) => a && a.value >= b.value ? a : b, null)
     if (!next) break
-    for (const name of next.cube) has.cube.add(name)
-    for (const name of next.low) has.low.add(name)
+    for (const name of next.more) pictures.add(name)
     blocks.push(next.one)
     left = left.filter(one => one !== next.one)
   }
-  const low = [...has.low].filter(name => !has.cube.has(name))
-  return { blocks, carries: [...[...has.cube].map((picture, i) => ({ ...cubes[i], low: false, picture })), ...low.map((picture, i) => ({ ...lows[i], low: true, picture }))] }
+  return { blocks, pictures: [...pictures] }
 }
 
 /**
@@ -348,21 +375,17 @@ export function cheapest (costs) {
   return out
 }
 
-// The same with each picture on the item that looks most like it, so that what is seen of the item for once (`COPIES`) is hardly seen as such.
-function alike ({ newest, client }, carries) {
+// Which item carries which of `pictures`, as [{ name, hat, picture }]: each is on the one that looks most like it, so that what is seen of the item for once (`COPIES`) is hardly seen as such.
+function alike ({ newest, client }, pictures) {
   const ofItem = ({ name }) => {
     const { elements, textures } = resolve(client, `item/${fileOf(name)}`)
-    const { side } = SHAPES[shapeOf(name)]
-    const faces = elements.flatMap(e => [side, BACK[side]].map(s => e.faces[s]).filter(Boolean))
+    const faces = elements.flatMap(e => (SHAPES[shapeOf(name)].flat ? ['down', 'up'] : ['north', 'south']).map(s => e.faces[s]).filter(Boolean))
     return [...new Set(faces.map(f => textures[lastOf(textures, f.texture.slice(1))]))].map(picture => meanOf(client, picture))
   }
   const far = (a, b) => a.reduce((sum, n, i) => sum + (n - b[i]) ** 2, 0)
-  return [[false, CUBES], [true, LOWS]].flatMap(([low, hats]) => {
-    const own = carries.filter(c => c.low === low)
-    const items = hats.map(ofItem)
-    const costs = own.map(({ picture }) => { const wants = meanOf(newest, picture.split(' over')[0]); return items.map(colors => Math.max(...colors.map(color => far(color, wants)))) })
-    return own.length ? cheapest(costs).map((to, i) => ({ ...own[i], ...hats[to] })) : []
-  })
+  const colors = CARRIERS.map(ofItem)
+  const costs = pictures.map(picture => { const wants = meanOf(newest, picture.split(' over')[0]); return colors.map(own => Math.max(...own.map(color => far(color, wants)))) })
+  return cheapest(costs).map((to, i) => ({ ...CARRIERS[to], picture: pictures[i] }))
 }
 
 // The names of an item's pictures as the newest game's model of its shape has them. The two have the same faces, but that the newer one leaves out some that lie against others.
@@ -391,25 +414,26 @@ function named (name, { elements, textures }, newer) {
  */
 export function dressPlates (files, left) {
   const { newest, client } = files
-  const { blocks: chosen, carries: some } = choose(whole(newest, left))
+  const { blocks: chosen, pictures } = choose(whole(newest, left))
   if (!chosen.length) return null
-  const carries = alike(files, some)
+  const carries = alike(files, pictures)
   const numbers = new Map()
-  for (const [i, { name, picture, low }] of carries.entries()) {
+  for (const [i, { name, picture }] of carries.entries()) {
     const shape = shapeOf(name)
+    const { flat } = SHAPES[shape]
     const file = fileOf(name)
     const own = resolve(client, `item/${file}`)
     const [real] = picture.split(' over')
     const plate = `plate/${shape}`
-    files.carried(`block/${shape}`, plate, quadsOf(shape))
+    if (flat) files.put(`assets/refract/models/${plate}.json`, text({ elements: [...standing(own.elements), ...quadsOf(shape)] }))
+    else files.carried(`block/${shape}`, plate, quadsOf(shape))
     files.texture(real)
     files.put(`assets/minecraft/models/item/${file}.json`, text({
       parent: `refract:${plate}`,
-      textures: { ...named(name, own, resolve(newest, `block/${shape}`)), new: real },
-      display: { ...own.display, head: headOf(shape, picture !== real) }
+      textures: { ...flat ? own.textures : named(name, own, resolve(newest, `block/${shape}`)), new: real },
+      display: { ...flat ? upright(own.display) : own.display, head: headOf(shape, picture !== real) }
     }))
     numbers.set(picture, i)
-    if (low !== (SHAPES[shape].side === 'down')) throw new Error(`${name} can't carry a picture there`)
   }
   const lamps = left.filter(({ block }) => isLamp(block)).map(({ block }) => ({ block, states: new Map(block.looks.flatMap(l => l.states.map(id => [id, l.props.hanging === 'true']))) }))
   files.put(`assets/minecraft/models/item/${LAMP.name}.json`, text({ parent: files.named(LAMP.model), display: { thirdperson: lampHand() } }))
@@ -438,16 +462,25 @@ export function dressPlates (files, left) {
   }
 }
 
+/** Where each corner of each picture of a model is as 1.8 shows it in `where`, in blocks. */
+export function spots ({ elements, textures, display }, where) {
+  const { rotation: r = [0, 0, 0], translation: t = [0, 0, 0], scale: s = [1, 1, 1] } = display[where] ?? {}
+  const m = [move(...t.map(n => n / 16)), turn(r[1], 'y'), turn(r[0], 'x'), turn(r[2], 'z'), scale(...s), move(-0.5, -0.5, -0.5)].reduce(times)
+  return elements.flatMap(e => Object.entries(e.faces).flatMap(([side, { uv = UV[side](e), texture, rotation = 0 }]) => [[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b]) => {
+    const at = PLACES[side](e, ...quarter(rotation / 90, a, b)).map(n => n / 16)
+    const spot = m.map(row => (row[0] * at[0] + row[1] * at[1] + row[2] * at[2] + row[3]).toFixed(4).replace(/^-(0\.0+)$/, '$1'))
+    return [textures[lastOf(textures, texture.slice(1))], uv[0] + a * (uv[2] - uv[0]), uv[1] + b * (uv[3] - uv[1]), ...spot].join(' ')
+  }))).sort()
+}
+
 /** The sides of the item itself in `elements` that would be seen on a head: those along the plate that have no picture with their corners, and any that reach out beside it. */
 export function uncovered (elements) {
   const pictures = elements.filter(e => Object.values(e.faces).some(f => f.texture === '#new'))
-  const [front] = Object.keys(pictures.at(-1).faces)
-  const flat = front === 'north' ? [0, 1] : [0, 2]
-  const corners = e => flat.map(i => [e.from[i], e.to[i]].join()).join()
-  const all = flat.map(i => [pictures.at(-1).from[i], pictures.at(-1).to[i]])
+  const corners = e => [0, 1].map(i => [e.from[i], e.to[i]].join()).join()
+  const all = [0, 1].map(i => [pictures.at(-1).from[i], pictures.at(-1).to[i]])
   return elements.filter(e => !pictures.includes(e)).flatMap(e => [
-    ...Object.keys(e.faces).filter(side => axisOf(SIDES.indexOf(side)) === axisOf(SIDES.indexOf(front)) && !pictures.some(p => p.faces[side] && corners(p) === corners(e))),
-    ...flat.filter((i, n) => e.from[i] < all[n][0] || e.to[i] > all[n][1]).map(i => 'xyz'[i])
+    ...['north', 'south'].filter(side => e.faces[side] && !pictures.some(p => p.faces[side] && corners(p) === corners(e))),
+    ...[0, 1].filter(i => e.from[i] < all[i][0] || e.to[i] > all[i][1]).map(i => 'xy'[i])
   ])
 }
 
@@ -463,8 +496,13 @@ export function loose (files, client, newest, { all, items, patterns, blocks, ca
     const own = resolve(client, `item/${fileOf(name)}`)
     const { head, ...held } = models[i].display
     const bare = shapes[i].filter(e => !Object.values(e.faces).some(f => f.texture === '#new'))
-    try { named(name, own, { elements: bare }) } catch (error) { out.push(error.message) }
-    if (Object.keys(own.display).length !== Object.keys(held).length || Object.entries(own.display).some(([key, value]) => JSON.stringify(held[key]) !== JSON.stringify(value))) out.push(`${name} is held another way`)
+    if (SHAPES[shapeOf(name)].flat) {
+      const its = { elements: bare, textures: models[i].textures, display: held }
+      for (const where of SEEN) if (spots(its, where).join() !== spots(own, where).join()) out.push(`${name} looks another way in ${where}`)
+    } else {
+      try { named(name, own, { elements: bare }) } catch (error) { out.push(error.message) }
+      if (Object.keys(own.display).length !== Object.keys(held).length || Object.entries(own.display).some(([key, value]) => JSON.stringify(held[key]) !== JSON.stringify(value))) out.push(`${name} is held another way`)
+    }
     if (carries.some(c => c.name === hat) || items[i] !== itemId(name) || items[items.length / 2 + i] !== itemId(hat)) out.push(`${name} can't be ${hat} on a head`)
   }
   if (items.length !== 2 * carries.length + 2 || items[carries.length] !== itemId(LAMP.name) || items.at(-1) !== itemId(LAMP.as)) out.push('the lantern has no item')
