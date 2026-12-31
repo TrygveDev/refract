@@ -9,6 +9,8 @@ Check each claim against the release notes or [compatibility report](../COMPATIB
 Record later changes here when the pull request title alone would miss something important.
 Before the next release, move those details into its release files. Remove each line once you have covered it.
 
+- On 1.9 to 1.13.2 with the pack you can hold the button to blow a goat horn or empty a bundle. You can use a shield while the horn cools down.
+
 - On 1.9 to 1.12.2 with the pack you can see a vine that a plugin puts down without setting any sides. On 1.13 to 1.16.5 you can cut it.
 - On 1.9 to 1.13.2 with the pack you can see how worn your spear is while you charge, on foot and on a mount.
 - On 1.9 to 1.13.2 with the pack, a brush and a warped fungus on a stick show how many uses they have left to within one pixel on the bar.

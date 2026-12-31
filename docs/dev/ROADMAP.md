@@ -114,6 +114,7 @@ packets. What is left:
 - **A spear on a mount without the pack** goes up as a sword from 1.21.2 to 1.21.10, and up to 1.21.1 it stays down, since that game has nothing to hold up that looks like a weapon.
 - **A brush and a warped fungus on a stick can be one pixel off on the durability bar** on 1.9 to 1.13.2 with the pack. They share the 25 uses of a carrot on a stick. Each picture comes round again after seven uses, the cost of a boost on a pig. The game still has no brushing action.
 - **The durability bar of copper and netherite armor can be one pixel off** on 1.9 to 1.13.2 with the pack. The game picks the picture by the wear of leather armor. The server alone wears it, so one use per picture is enough.
+- **You can hold up a horn or a bundle from 1.9 on** with the pack. A real shield in the other hand comes first. Through 1.13.2, a golden sword shows the timer of a horn you just blew. No other item borrows that sword.
 - **The bar of a spear can be a pixel off** on 1.9 to 1.13.2 with the pack. The game uses the wear of a diamond sword on foot and of a shield while you charge on a mount. A sword or shield can be a pixel off too.
 - **Wolf armor has no durability bar** without the pack through 1.20.4. With the pack the bar is there on 1.9 to 1.13.2, even on a pig. From 1.14 to 1.20.4 it disappears while you ride. What shows it there would steer the pig or strider.
 - **A rider's raised spear points 18 degrees too high from outside** up to 1.21.10, since those games lift the arms of who rides (`HumanoidModel`: 0.63 on a mount, half of it is left in `poseBlockingArm`, *read in the 1.20.4 and 1.21.10 jars*, *seen* in third person).
@@ -218,7 +219,7 @@ packets. What is left:
   - A shelf mushroom up to 1.19.2 has nothing left to go on. Newer trapdoors have every state of a trapdoor there. A lightning rod has four dry states to spare that lie, and a mushroom eight looks. It also reaches through its
     whole place, where most of a mushroom's is empty (*counted*, 1.17 to 1.19.2).
   - A pale oak sapling up to 1.15.2 would need a state of another sapling. Six are to spare, for seven newer plants (*counted*).
-  - A brush could be a shield with another look, as goat horns and bundles are since. But a shield goes up wherever you click, and slows the player down, where a brush does nothing in the air. *Not tried.*
+  - A brush could be a shield with another look, as goat horns and bundles are. But a shield goes up wherever you click, and slows the player down, where a brush does nothing in the air. *Not tried.*
   - Glow berries, dripleaves, amethyst, ice crystals and candles are there when the server has answered up to 1.16.5. The vines that plants go down as have states to spare, but no berries to eat and no side to turn to. Of 17 candles each needs a look for the second as well, and
     of what takes another of its own in the same place only one kind of slab has states to spare, six of them. On 1.14 and 1.15 the same goes for all plants, as there are no such vines.
   - From 1.14, a straight chorus branch has a stalk underneath up to 1.16.1, and a vine on all four walls loses its top up to 1.15.2. On 1.13 to 1.13.2 both keep their shape within reach with the pack.
