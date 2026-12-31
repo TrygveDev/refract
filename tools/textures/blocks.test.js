@@ -122,6 +122,20 @@ test('a block moves to another carrier to make room, but not to one much worse',
   assert.deepEqual(on('stone', 404), [['mud', 'target']])
 })
 
+test('what players build with goes on what leaves a click alone, but not to sound like something else', () => {
+  // One state of each. The dropper takes every click, and what comes first gets the target.
+  const on = (protocol, names, sound = 'stone', first = 'stone') => {
+    const { spare } = spareOf(game({ target: { ...TARGET, states: { power: ['0', '1'] } }, dropper: { class: 'DropperBlock', states: { triggered: ['false', 'true'] }, look: () => 'dropper', sound } }))
+    return match(names.map((name, i) => block(name, [look({ name })], { sound: i ? sound : first })), spare, () => now, protocol).shown.map(s => [s.block.name, s.looks[0].carrier.block])
+  }
+  assert.deepEqual(on(754, ['chiseled_copper', 'cherry_planks']), [['chiseled_copper', 'dropper'], ['cherry_planks', 'target']])
+  assert.deepEqual(on(754, ['cherry_planks', 'chiseled_copper']), [['cherry_planks', 'target'], ['chiseled_copper', 'dropper']])
+  // Planks that sound like wood on the dropper, and wouldn't on the target.
+  assert.deepEqual(on(754, ['chiseled_copper', 'cherry_planks'], 'wood'), [['chiseled_copper', 'target'], ['cherry_planks', 'dropper']])
+  // There is room for all: a block for operators may be on the dropper.
+  assert.deepEqual(on(765, ['chiseled_copper', 'test_block']), [['chiseled_copper', 'target'], ['test_block', 'dropper']])
+})
+
 test('what lies on any side shows fewer of them where there is no room for all', () => {
   const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
   const looks = Array.from({ length: 64 }, (_, n) => Object.fromEntries(SIDES.map((s, i) => [s, String(!!(n >> i & 1))]))).map((props, i) => look({ name: SIDES.filter(s => props[s] === 'true').join() || 'none', props, states: [i] }))
