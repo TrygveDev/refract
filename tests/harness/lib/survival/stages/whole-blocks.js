@@ -1,8 +1,8 @@
-// The whole newer blocks a player on 1.8 sees (docs/dev/LEGACY_TEXTURES.md, "Whole blocks on 1.8"): over each side of the stand-in an armor stand
-// holds up a picture, and one in the place of a lantern has that in its hand. Nothing can touch one, so all there is to see is whether each is where it belongs, and gone when its block is.
-import { modelOf, named, shownOn, stateText, wayOf } from '../../../../../tools/textures/shown.js'
+// The newer blocks a player on 1.8 sees (docs/dev/LEGACY_TEXTURES.md, "Whole blocks on 1.8"): over each side of the stand-in an armor stand
+// holds up a picture, over those of slabs and stairs several do, and one in the place of a lantern has that in its hand. Nothing can touch one, so all there is to see is whether each is where it belongs, and gone when its block is.
+import { modelOf, named, shownOn, stateText } from '../../../../../tools/textures/shown.js'
 import { below } from '../../../../../tools/textures/mappings.js'
-import { LAMP_STAND, standFor } from '../../../../../tools/textures/plates.js'
+import { LAMP_SIDE, plateOf, standOf } from '../../../../../tools/textures/plates.js'
 import { at, spot } from '../context.js'
 import { listen } from '../entities.js'
 
@@ -18,8 +18,17 @@ const name = id => stateText(id).replace(/\[.*$/, '')
 const itemOf = ({ item }) => item?.blockId > 0 ? item.blockId * 16 + (item.itemDamage & 15) : null
 const quarters = degrees => (Math.round(degrees / 90) + 4) % 4
 
-/** The stand for a side, or for a lantern, which is on none. */
-const standOf = (side, turn) => side < 0 ? { ...LAMP_STAND, feet: LAMP_STAND.feet.map((n, i) => i === 1 ? n - LAMP_STAND.lower * turn : n), sneaks: false, pose: [0, 0, 0] } : standFor(side, turn)
+/** The place beside a block on each side. That of the opposite side is one farther for an even one, and one before for the others. */
+const BESIDE = [[0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]]
+const axisOf = side => [1, 2, 0][side >> 1]
+
+/** Which quarters of a side a block fills, each as the two other places of its eighth. */
+const fills = (plates, side) => new Set(plates.filter(p => p.side === side && !p.deep).flatMap(p => p.at ? [p.at.toSpliced(axisOf(side), 1).join()] : ['0,0', '0,1', '1,0', '1,1']))
+
+/** Some of the ways that stairs can lie: each way they look, on the ground and under a ceiling, and each corner. */
+const CORNERS = { inner_left: 'north', inner_right: 'south', outer_left: 'east', outer_right: 'west' }
+const isShown = ({ facing, half, shape }) => !shape || (shape === 'straight' ? half === 'bottom' || /north|east/.test(facing) : CORNERS[shape] === facing)
+const propsOf = id => Object.fromEntries([...stateText(id).matchAll(/(\w+)=(\w+)/g)].map(m => [m[1], m[2]]))
 
 /** The stands the client has that nobody sees: ID => { key, item }. The key says where one stands and how it holds what is on its head or in its hand. */
 function stands (packets) {
@@ -56,22 +65,24 @@ export default {
     const lift = client.lift ?? 0
     let start = Date.now()
     const now = () => stands(heard.since(start, PACKETS))
-    const block = (id, pos) => { const one = coats.find(c => id >= c.first && id < c.first + c.states.length); return { id, pos, plates: one.states[id - one.first].map(n => ({ side: wayOf(n) - 1, turn: modelOf(n) & 3, item: items[carriers[(one.model + modelOf(n)) >> 2]] })) } }
+    const block = (id, pos) => { const one = coats.find(c => id >= c.first && id < c.first + c.states.length); return { id, pos, plates: one.states[id - one.first].map(n => { const number = one.model + modelOf(n); const plate = plateOf(number); return { ...plate, stand: standOf(number), item: items[carriers[plate.item]] } }) } }
     let placed = []
-    /** Which stands `block` has for a player whose eye is at `eye`: those that must be there, and those that may. */
-    const wanted = ({ pos, plates }, [ex, ey, ez]) => plates.map(({ side, turn, item }) => {
-      const { feet, yaw, sneaks, pose } = standOf(side, turn)
+    /** Which stands `block` has for a player whose eye is at `eye`: those that must be there, those that may, and those that can't, as nobody sees that side. */
+    const wanted = ({ pos, plates }, [ex, ey, ez]) => plates.map(({ side, deep, item, stand: { feet, yaw, sneaks, pose } }) => {
       const key = [...[pos.x, pos.y + lift, pos.z].map((n, i) => n * 32 + feet[i]), yaw / 90, sneaks, quarters(pose[0]), quarters(pose[2])].join()
       const { x, y, z } = pos
-      if (side < 0) return { key, item, must: true }
-      const [nx, ny, nz] = [[x, y - 1, z], [x, y + 1, z], [x, y, z - 1], [x, y, z + 1], [x - 1, y, z], [x + 1, y, z]][side]
-      const covered = placed.some(b => b.pos.x === nx && b.pos.y === ny && b.pos.z === nz)
-      return { key, item, must: !covered && [ey < y, ey > y + 1, ez < z, ez > z + 1, ex < x, ex > x + 1][side] }
+      // A lantern has no side, and a step is lit by its own place.
+      if (side === LAMP_SIDE || (deep && side === 1)) return { key, item, must: true }
+      const [nx, ny, nz] = BESIDE[side].map((n, i) => n + [x, y, z][i])
+      const beside = placed.find(b => b.pos.x === nx && b.pos.y === ny && b.pos.z === nz)
+      const covered = beside && !deep && fills(plates, side).isSubsetOf(fills(beside.plates, side ^ 1))
+      return { key, item, must: !beside && [ey < y, ey > y + 1, ez < z, ez > z + 1, ex < x, ex > x + 1][side], never: covered }
     })
     const wrong = (block, eye) => {
       const there = new Map([...now().values()].map(s => [s.key, s.item]))
-      for (const { key, item, must } of wanted(block, eye)) {
+      for (const { key, item, must, never } of wanted(block, eye)) {
         if (must && !there.has(key)) return `no stand at ${key}`
+        if (never && there.has(key)) return `a stand at ${key}, behind another block`
         if (there.has(key) && there.get(key) !== item) return `${there.get(key)} at ${key}, not ${item}`
       }
       return null
@@ -94,19 +105,37 @@ export default {
     const place = async (id, pos) => { await server.order(`setblock ${spot(pos)} minecraft:${stateText(id)} strict`) }
     try {
       let eye = await stand(0, 0)
+      const lay = async (all, what) => {
+        placed = all
+        for (const { id, pos } of placed) await place(id, pos)
+        for (const b of placed) if (!await ctx.until(() => client.block(b.pos)?.state === own[under.get(b.id) ?? b.id], 1500)) ctx.problem(`${stateText(b.id)} isn't its stand-in to the client but ${client.block(b.pos)?.name}`)
+        await check(`${what} placed`, eye)
+        await check(`${what} from above and behind`, await stand(0, 9, HIGH + 1))
+        eye = await stand(0, 0)
+      }
+      await server.setBlock(at(0, HIGH, 9), 'glass')
       // Each way a block can have its pictures: the same on all sides, others on two of them, lying, and facing somewhere. And a lantern that hangs and one that stands, neither in water.
       const kinds = [...Map.groupBy(coats, c => c.pattern).values()].flatMap(([one]) => {
         const ways = new Map(one.states.map((models, i) => [models.join(), one.first + i]).filter(([, id]) => !stateText(id).includes('waterlogged=true')).reverse())
         return [...ways.values()]
       })
+      // Slabs and stairs take several stands for a side, so there is no room for them beside the others.
+      const isPart = id => /_(slab|stairs)$/.test(name(id)) && propsOf(id).type !== 'double'
+      const parts = kinds.filter(id => isPart(id) && isShown(propsOf(id)))
       // Two places are free below each, or its lower side isn't shown.
-      placed = kinds.map((id, i) => block(id, at(2 * (i % 9) - 8, 1 + 3 * Math.floor(i / 9), 5)))
-      for (const { id, pos } of placed) await place(id, pos)
-      for (const b of placed) if (!await ctx.until(() => client.block(b.pos)?.state === own[under.get(b.id) ?? b.id], 1500)) ctx.problem(`${stateText(b.id)} isn't its stand-in to the client but ${client.block(b.pos)?.name}`)
-      await check('placed', eye)
-      await server.setBlock(at(0, HIGH, 9), 'glass')
-      await check('from above and behind', await stand(0, 9, HIGH + 1))
-      eye = await stand(0, 0)
+      const spread = all => all.map((id, i) => block(id, at(2 * (i % 9) - 8, 1 + 3 * Math.floor(i / 9), 5)))
+      await lay(spread(parts), 'slabs and stairs')
+      await server.order(`fill ${spot(at(-8, 0, 5))} ${spot(at(8, HIGH - 1, 5))} minecraft:air`)
+      placed = []
+      await check('slabs and stairs taken away', eye)
+      // Beside each other they hide what lies against another one.
+      const [slab, steps] = [parts.find(id => propsOf(id).type === 'bottom'), parts.find(id => propsOf(id).facing === 'north' && propsOf(id).half === 'bottom' && propsOf(id).shape === 'straight')]
+      if (slab && steps) {
+        await lay([-4, -3, -2].flatMap(x => [4, 5, 6].map(z => block(slab, at(x, 1, z)))).concat([1, 2, 3].flatMap(x => [0, 1].map(up => block(steps, at(x, 1 + up, 6 - up))))), 'a floor and a flight')
+        await server.order(`fill ${spot(at(-4, 0, 4))} ${spot(at(3, 2, 6))} minecraft:air`)
+        placed = []
+      }
+      await lay(spread(kinds.filter(id => !isPart(id))), 'whole blocks')
       await check('back again', eye)
 
       // Dug by the player.
@@ -190,7 +219,7 @@ export default {
       if (come || [...now().keys()].sort().join() !== before) ctx.problem(`${come} stands came while the player took a step to and fro`)
       await server.order(`fill ${wall.map(spot).join(' ')} minecraft:air`)
       if (!await ctx.until(() => !now().size, 15000)) ctx.problem(`the wall is gone, and ${now().size} of its stands are left`)
-      return { kinds: kinds.map(name), summary: `${kinds.length} looks; ${count} stands beside a wall of ${name(coats[0].first)}` }
+      return { kinds: kinds.map(name), summary: `${kinds.length} looks, ${parts.length} of slabs and stairs placed; ${count} stands beside a wall of ${name(coats[0].first)}` }
     } finally {
       heard.stop()
       await server.order(`fill ${spot(at(-8, 0, 5))} ${spot(at(8, HIGH, 14))} minecraft:air`)
