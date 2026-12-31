@@ -21,7 +21,7 @@ import { ModernDriver } from './survival/driver-modern.js'
 import { ServerView } from './survival/server.js'
 import { packsIn, slowMojang } from './texture-fetch.js'
 import { startVelocity } from './velocity.js'
-import { gameVersionOf } from './versions.js'
+import { gameVersionOf, toProtocol } from './versions.js'
 import { itemId } from '../../../tools/textures/data.js'
 import { Jar } from '../../../tools/textures/jar.js'
 import { below } from '../../../tools/textures/mappings.js'
@@ -199,6 +199,22 @@ const place = i => ({ x: 2 + (i % 8) * 2, y: -60, z: 3 + Math.floor(i / 8) * 2 }
 const placeLent = (pair, i) => place(32 + 2 * pair + i)
 // Placed while the bots watch, so it comes as a block change and not in a chunk.
 const LATER = { x: 2, y: -60, z: -3 }
+
+/** The newest version mineflayer has data for. Our own bot (`ModernDriver`) joins with newer ones, but doesn't read how things look. */
+const READS_UP_TO = 775
+/** The options with a list of versions, and which of those are played with mineflayer whatever they are. Of a server short of time it is the first player. */
+const LISTS = { clients: all => all, 'slow-answer': all => all, standstill: all => all, tight: all => all.slice(0, 1), fresh: () => [], restarts: () => [], empty: () => [], busy: () => [], early: () => [], sounds: () => [], discs: () => [] }
+
+/** What is wrong with the versions in the options `values`, or null. Ask before the first server starts, or it only shows when all else has been played. */
+export function wrongVersions (values) {
+  const wrong = []
+  for (const [option, read] of Object.entries(LISTS)) {
+    const names = (values[option] ?? 'none').split(',').map(v => v.trim()).filter(v => v !== 'none' && v !== 'all')
+    const newer = read(names.map(toProtocol)).filter(p => p > READS_UP_TO).map(gameVersionOf)
+    if (newer.length) wrong.push(`--${option} can't play ${newer.join(' and ')}, as mineflayer has no data for versions after ${gameVersionOf(READS_UP_TO)}`)
+  }
+  return wrong.length ? `${wrong.join('. ')}. --fresh and --restarts join with every version` : null
+}
 
 // One bot from join to leave. `answer` is a key of ANSWERS, or null where no offer may come. `hides` is an item whose
 // look the server's own pack changes. `theirs` says of an address whether a pack that isn't Refract's is there. `later`: the offer comes when the
