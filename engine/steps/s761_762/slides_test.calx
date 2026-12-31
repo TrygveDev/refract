@@ -328,6 +328,33 @@ fn only_the_nearest_go_there_in_steps_when_there_are_very_many() {
     assert(third.len() == 64usize, "{third.len()}")
 }
 
+// As a wall that a plugin moves back does.
+@test
+fn many_that_go_away_from_the_player_together_all_go_on() {
+    var t = translator()
+    t.clock(100)
+    var feet = Writer.new()
+    for n in [10.0f64, 60.0, 5.0] { feet.f64(n) }
+    feet.bool(true)
+    _ = up(mut t, "position", hex_of(feet))
+    for i in 0..90 {
+        _ = down(mut t, "spawn_entity", spawned(1000 + i, "11".repeat(16usize), "08", 70.0 + f64(i % 9) / 8.0))
+        _ = down(mut t, "entity_metadata", data_of(1000 + i, "160e{varint(1)}{varint(i32(GLIDES))}01{varint(59)}"))
+    }
+    // By two blocks upwards, in three seconds.
+    t.clock(110)
+    for i in 0..90 { _ = down(mut t, "rel_entity_move", "{varint(1000 + i)}00002000000000") }
+    let moves = "c {id_of(761, Bound.Clientbound, "rel_entity_move")}:"
+    var least = 90usize
+    for tick in 1..19 {
+        t.clock(110 + i64(tick))
+        let told = wake(mut t, false).filter(|p| p.starts_with(moves)).len()
+        if tick > 2 and told > 0usize { least = least.min(told) }
+    }
+    // The nearest 64 have a place, and the others that are as near as the farthest of them.
+    assert(least >= 64usize and least < 90usize, "{least}")
+}
+
 // Calcite tells of every new one that it has gone nowhere. That isn't a way of its own, or many that come together would jump when they first go somewhere.
 @test
 fn a_move_that_goes_nowhere_takes_nobodys_turn() {
