@@ -38,11 +38,15 @@ export function asOlder (newest, file, own, overrides) {
   const { parent, display = {} } = newest.json(file)
   const edits = parent ? [] : [[s.indexOf('{') + 1, 0, `"parent":${JSON.stringify(own.parent)},`]]
   const pictures = /"textures"\s*:\s*\{[^}]*\}/.exec(s)
-  edits.push([pictures.index, pictures[0].length, `"textures":${JSON.stringify(own.textures ?? {})}`])
+  // A dragon's head has none of its own, then as now.
+  if (pictures) edits.push([pictures.index, pictures[0].length, `"textures":${JSON.stringify(own.textures ?? {})}`])
+  else if (own.textures) throw new Error(`${file} has no pictures now`)
   for (const [place, how] of Object.entries(display)) {
     const before = own.display[place]
     if (JSON.stringify(how) === JSON.stringify(before)) continue
-    const { index, 0: whole } = new RegExp(`"${place}"\\s*:\\s*\\{[^}]*\\}${before ? '' : '\\s*,'}`).exec(s)
+    const its = `"${place}"\\s*:\\s*\\{[^}]*\\}`
+    // One that goes takes the comma behind it along, or as the last one that before it.
+    const { index, 0: whole } = before ? new RegExp(its).exec(s) : new RegExp(`${its}\\s*,`).exec(s) ?? new RegExp(`,\\s*${its}`).exec(s)
     edits.push([index, whole.length, before ? `"${place}":${JSON.stringify(before)}` : ''])
   }
   edits.sort((a, b) => a[0] - b[0]).push([s.lastIndexOf('}'), 0, `,"overrides":${JSON.stringify(overrides)}`])

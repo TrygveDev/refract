@@ -451,6 +451,14 @@ function theirs (base, wanted) {
     made = [{ predicate: { blocking: 1 }, model: 'item/shield_blocking' }]
   } else if (base === 'bundle') {
     made = [{ predicate: { filled: 1e-7 }, model: 'item/bundle_filled' }]
+  } else if (base === 'elytra') {
+    made = [{ predicate: { broken: 1 }, model: 'item/broken_elytra' }]
+  } else if (base === 'fishing_rod') {
+    made = [{ predicate: { cast: 1 }, model: 'item/fishing_rod_cast' }]
+  } else if (base === 'goat_horn') {
+    made = [{ predicate: { tooting: 1 }, model: 'item/tooting_goat_horn' }]
+  } else if (base === 'bow') {
+    made = [{}, { pull: 0.65 }, { pull: 0.9 }].map((more, i) => ({ predicate: { pulling: 1, ...more }, model: `item/bow_pulling_${i}` }))
   } else {
     const own = base.split('_')[0]
     made = MATERIALS.map((m, i) => ({ predicate: { trim_type: (i + 1) / 10 }, model: `item/${base}_${m}${m === own ? '_darker' : ''}_trim` }))
