@@ -453,7 +453,8 @@ fn a_client_in_a_block_it_lacks_is_told_beside_it() {
     assert(last == ["{sb("look")}:c2b400004120000001"])
     assert(up(mut t, "flying", String("01")) == ["{sb("flying")}:01"])
     // Where the server puts the player stands. It minds none of the moves that were on their way, so they stay as they are.
-    _ = down(mut t, State.Play, "position", "07{move_to(2.5, 64.0, 0.5, true)}")
+    let put = move_to(2.5, 64.0, 0.5, false)
+    _ = down(mut t, State.Play, "position", "07{put[0..48]}{String("00").repeat(24)}c2b400004120000000000000")
     assert(up(mut t, "position", move_to(2.0, 64.0, 0.5, false)) == ["{place}:{move_to(2.0, 64.0, 0.5, false)}"])
     assert(up(mut t, "flying", String("01")) == ["{sb("flying")}:01"])
     let accept = "07{move_to(2.5, 64.0, 0.5, true)}"

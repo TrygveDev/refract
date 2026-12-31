@@ -506,6 +506,9 @@ impl Obstacles {
     /// The server puts the player somewhere, with the teleport `id`.
     pub fn send(mut self, id: i32) { self.sent = some(id) }
 
+    /// Whether the client may still be where it was before the last teleport.
+    pub fn waits(self) -> bool { return self.sent != none }
+
     /// The client is where the teleport `id` put it, at `at`.
     pub fn arrive(mut self, id: i32, at: Place) {
         self.foot = self.foot.put(at)

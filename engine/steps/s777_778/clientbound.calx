@@ -239,13 +239,23 @@ impl Handler<Store> for SetPassengers {
     }
 }
 
-/// `position` (vanilla `player_position`), only watched: the server puts the player somewhere, and waits for the client to confirm it (`obstacles`).
+/// `position` (vanilla `player_position`), only watched: the server puts the player somewhere, and waits for the client to confirm it (`obstacles`). What is near there has its coats at once, and not
+/// when the client has said that it is there. If some of the place is told by how far it is from where the player was, that has to do.
 pub struct Put {}
+
+/// The bits for x, y and z in what is told so (`Relative`, 26.4.1 jar).
+const FROM_THERE: i32 = 7
 
 impl Handler<Store> for Put {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.obstacles.send(try ctx.r.varint())
+        let place = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+        // How fast it goes on, and where it looks.
+        for _ in 0..3 { _ = try ctx.r.f64() }
+        for _ in 0..2 { _ = try ctx.r.f32() }
+        if (try ctx.r.i32()) & FROM_THERE == 0 { ctx.store.coats.went(place) }
         ctx.pass()
+        try lay(mut ctx)
     }
 }
 

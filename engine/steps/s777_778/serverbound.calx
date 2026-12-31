@@ -186,7 +186,8 @@ impl Handler<Store> for Move {
         put(mut ctx.w, ctx.store.obstacles.lead(at))
         try turned(mut ctx)
         ctx.r.copy_rest_to(mut ctx.w)
-        ctx.store.coats.went(at)
+        // The coats are where the server puts the player (`Put`), and stay there if this was on its way before the client heard of it.
+        if not ctx.store.obstacles.waits() { ctx.store.coats.went(at) }
         try lay(mut ctx)
     }
 }
