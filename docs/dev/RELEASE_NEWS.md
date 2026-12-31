@@ -9,6 +9,7 @@ Check each claim against the release notes or [compatibility report](../COMPATIB
 Record later changes here when the pull request title alone would miss something important.
 Before the next release, move those details into its release files. Remove each line once you have covered it.
 
+- On 1.9 to 1.13.2 with the pack, you stand two pixels down in mud and can aim at its full height.
 - On 1.13 to 1.13.2 with the pack, you can see whether a lectern has a book on it.
 - **On 1.13 to 1.13.2, the recipe book of a blast furnace or a smoker shows only what that one can make.** It used to show everything a furnace makes.
 - **The game downloads its pack again once.** Since 0.5.0, 26 of the 31 packs had changed anyway. Only 1.8 to 1.12.2 get a new download just for the order of the files. From now on, changing one pack leaves the others alone.

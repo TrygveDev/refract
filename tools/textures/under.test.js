@@ -17,6 +17,23 @@ const picture = rgb => {
 }
 const carrier = (id, name, props = {}, is = {}) => ({ id, props, facts: { class: name }, is: { solid: false, ...is } })
 
+test('only the eighth layer of snow is lent to mud, and the real pile keeps its height up close', () => {
+  const snow = [1, 7, 8].map(id => ({ ...carrier(id, 'SnowLayerBlock', { layers: String(id) }), block: 'snow' }))
+  const lent = protocol => setAside([], snow, id => id + 100, protocol).empty
+  assert.deepEqual([lent(47), lent(477)], [[], []])
+  for (const protocol of [107, 340, 393, 404]) {
+    const empty = lent(protocol)
+    assert.equal(empty.length, 1)
+    const [{ carrier: full, of }] = empty
+    assert.ok(of.test('mud') && !of.test('packed_mud'))
+    assert.equal(full.turns, true)
+    assert.equal(full.to ?? full.twins.get(8), 7)
+    const real = id => under(empty, { name: 'snow' }, { states: [id] })
+    assert.equal(real(107), null)
+    assert.equal(real(108).carrier, full)
+  }
+})
+
 test('one state of each kind is kept to lie under coats, and the rest is lent as before', () => {
   const spare = [
     carrier(1, 'SaplingBlock'), carrier(2, 'SaplingBlock'), carrier(3, 'SlabBlock', { type: 'double' }, { solid: true }),
