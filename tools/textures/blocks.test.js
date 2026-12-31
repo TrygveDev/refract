@@ -67,9 +67,15 @@ test('a state is not spare if anything about it shows', () => {
   assert.deepEqual(two({ class: 'Block' }), [])
 })
 
-test('a cactus takes items out of sight up to 1.17.1', () => {
-  assert.deepEqual([340, 756, 757, 779].map(protocol => strays({ class: 'CactusBlock' }, protocol)), [true, true, false, false])
-  assert.equal(strays({ class: 'NoteBlock' }, 756), false)
+test('what a game changes by itself stands for no other block there', () => {
+  const on = (name, protocols, covered) => protocols.map(protocol => strays({ class: name }, protocol, covered))
+  assert.deepEqual(on('CactusBlock', [340, 756, 757, 779]), [true, true, false, false])
+  assert.deepEqual(on('ChorusFlowerBlock', [404, 477, 754, 755]), [false, true, true, false])
+  assert.deepEqual(on('TargetBlock', [735, 777]), [true, true])
+  assert.deepEqual(on('TntBlock', [404, 769, 770]), [true, true, false])
+  assert.deepEqual(on('NoteBlock', [756]), [false])
+  // Under a display a chorus flower may lie, and a cactus may not.
+  assert.deepEqual([on('ChorusFlowerBlock', [498], true), on('CactusBlock', [498], true)], [[false], [true]])
 })
 
 test('a block with something inside goes as the plain one, also when that one is spare itself', () => {

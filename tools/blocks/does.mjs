@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Which blocks of each game do something by themselves, whatever the server says and the pack draws there: `does.json`. A cactus hurts what touches it, a sculk sensor hears who steps on it, leaves drip in the rain. A newer block that
-// goes as one of those does it too, and `does.test.js` beside this goes red when that is something nobody has looked at.
+// goes as one of those does it too, and `tests/harness/test/does.test.js` goes red when that is something nobody has looked at.
 //
 //   node tools/blocks/does.mjs            # writes it
 //   node tools/blocks/does.mjs --check    # says whether it is up to date

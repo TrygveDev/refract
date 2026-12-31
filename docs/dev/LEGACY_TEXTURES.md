@@ -340,9 +340,13 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
     A structure void on 1.9 to 1.9.4 is one too, without a coat over it (`undrawn` in `under.js`). It was a tripwire already, which one sees, and air would keep a builder from aiming at it.
   - *Two levers that are switched on*, on the floor and under a ceiling, for buttons that lie from east to west there, a way those games don't have. A real one has a coat of its own, and looks switched off farther away. Those games know a lever there by its axis alone, so one that faces east leans as one that faces west, on or off.
   - *Not an old cactus*, although its age shows nowhere and it joins nothing: up to 1.12.2 a thing on the ground that touches the place of one is gone from the player's sight, and what falls out of a spike lies beside the next one (`EntityItem.attackEntityFrom`, *read in the 1.12.2 jar*).
-- **Never a cactus up to 1.17.1**, neither under a coat nor with a look of the pack's (`takesItems` in `carriers.js`). The game itself hurts an item that touches one, and a hurt item leaves the player's world, though the server still has it there
+- **Never a cactus up to 1.17.1**, neither under a coat nor with a look of the pack's (`strays` in `carriers.js`). The game itself hurts an item that touches one, and a hurt item leaves the player's world, though the server still has it there
   (`CactusBlock.entityInside` and `ItemEntity.hurt`, 1.14.4, 1.16.5 and 1.17.1 jars). Dried ghasts, heavy cores and on 1.13 copper golem statues lay over one, and what was dropped beside them couldn't be seen. From 1.18 on the game leaves that to
   the server.
+- **Never a target, no TNT up to 1.21.4 and no chorus flower from 1.14 to 1.16.5 with a look of the pack's**, for the same reason: the game changes them by itself (`strays`). An arrow that hits a target gives it another signal, which was another block's
+  look, and one that hits a chorus flower broke it, so a copper grate was gone (`TargetBlock.setOutputPower`, 1.16.5 to 1.21.11 jars, and `ChorusFlowerBlock.onProjectileHit`, 1.14.4 to 1.16.5 jars). The server had seen nothing change, so that stayed until the
+  chunk came again. TNT is gone at a click with flint and steel until the server has answered. A chorus flower still lies under golem statues and the like on 1.14 to 1.16.5: their picture is a display and stays, but who shoots at one walks through it from then on.
+  `tests/harness/test/does.test.js` finds such things ([what a block does by itself](../../tools/blocks/README.md#what-a-block-does-by-itself)).
 - **An empty pot**, up to 1.12.2, under a potted plant. What is in a pot isn't in its state there: the game shows an empty one until it is told of a plant, and of one it doesn't have it is told nothing.
 
 Scaffolding keeps its ladder, though that shows: the ladder lies within the frame, and is what one climbs in both (`mayShow` in `coats.js`).
