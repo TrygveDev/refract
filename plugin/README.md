@@ -463,6 +463,7 @@ On 1.8 to 1.13.2 the view also shifts when you fly above y 255 over open land.
 The Nether, the End and other worlds up to 256 blocks tall never shift. Players on 1.17 and newer always see the whole world.
 
 With `whole_height = false` the view never shifts, and `true_heights` chooses where it is.
+An update keeps that setting if it is already in `plugins/refract/config.toml`. To use the moving view, change it to `whole_height = true` and restart the server.
 
 ## True heights
 

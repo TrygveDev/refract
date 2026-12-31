@@ -2,6 +2,7 @@
 
 **`whole_height` is on by default.** On 1.16.5 and older, it moves a 256-block window up or down as you move.
 With `whole_height = false`, the window [stays in one place](../steps/notes/s754_755.md).
+Calcite keeps existing settings on an update. The new default applies to new files and to files without `whole_height`.
 
 Those games know only y 0 to 255. The 26.4.1 overworld spans 384 blocks, from y -64 to 319. A data pack can make a world up to 4,064 blocks tall.
 
@@ -15,7 +16,7 @@ Those games know only y 0 to 255. The 26.4.1 overworld spans 384 blocks, from y 
 
 [What shows a height](#what-shows-a-height) has the rest.
 
-We measured this in Mojang's own game on 1.8.9, 1.12.2, 1.13.2, 1.14.4 and 1.16.5, and with bots on every version through 1.16.5. See [What was seen](#what-was-seen).
+We measured this in Mojang's own game on 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4 and 1.16.5, and with bots on every version through 1.16.5. See [What was seen](#what-was-seen).
 
 In `engine/steps/s754_755`, `window.calx` chooses the window and `shift.calx` moves it.
 `world.lift` records the offset between client and server heights. When you add a height, use `lift` for data sent to the client and `told_lift` for data it sends back.
@@ -120,7 +121,7 @@ hears of this teleport or its answer. 1.8 answers nothing, so its next position 
 
 ## What it costs
 
-A shift sends the chunks again, nearest first. It costs about as much traffic as a teleport. Refract keeps track of which chunks the game has.
+A shift sends the chunks again. It costs about as much traffic as a teleport. Refract keeps track of which chunks the game has.
 It can hold several MiB of land per player during a shift. It releases those chunks as they go out. That needn't give the memory back to the operating system.
 
 On 31 December we played the same evening with `main` (`d9b8ce9a4`) and this branch (`d2c113619`), twice each, in turn on the same GitHub machine for each row
@@ -160,6 +161,34 @@ The longest calls in the whole replay were for recipes, 13.6 and 12.9 ms. In the
 Calcite limits processor time to 20 ms. No call hit that limit. In `small-packets.js` a common packet cost 176 and 179 turns on 1.8.9, 158 and 161 on 1.16.5 and 123 in both on 1.21.8.
 The measurements above predate the update to Calcite in #1027.
 
+**With the new Calcite.** In run 52974981180 we repeated three of those pairs once on the build from #1027. The comparison was between `main` at `d3c02c491` and `58ee6cec5`,
+before the smaller batches on 1.13. No player died or timed out. The server kicked bots on 26.4.1 for flying in a shaft twice on `main` and six times here, all with 50 players.
+With 20 players the older games made another 20 trips down shafts here with no speed correction. With 50 players there was one correction in each of two trips out of 31 (10.8 and 11.8 blocks).
+On `main` it was three trips out of 30.
+
+| Players | Refract in a tick, ms | Whole tick, ms | Server memory, MiB |
+|---|---|---|---|
+| 20 mixed, usual evening | 7.31 / 7.42 | 39.82 / 40.05 | 994 / 1,009 |
+| 20 older, at every height | 16.86 / 18.72 | 57.55 / 60.77 | 983 / 1,067 |
+| 50 mixed, at every height | 35.24 / 39.65 | 125.85 / 131.17 | 1,275 / 1,327 |
+
+**After the change to 1.13.** Run 52984514088 compared `main` at `fd6e9c02a` with `bd1f31e8a`, one evening each.
+In the usual evening the difference changed sign. The runs are too short to claim a gain. With 20 older games going to every height we saw 60 to 84 MiB more across the three comparisons.
+With 20 older games the server reported no speed corrections in another 20 trips down shafts, none in 84 trips in all.
+With 50 players, two of 28 trips had corrections on each build. One player here was put back twice on the same drop, 16.3 and 10.5 blocks.
+No player died or timed out. The longest call took 33.3 ms by elapsed time. None hit the limit on processor time.
+The server kicked bots on 26.4.1 for flying four times here and never on `main`.
+
+Across the four evenings with 50 players on each build, the older games had a correction on 10 of 110 trips down a shaft here and 16 of 112 on `main`.
+The bots on 26.4.1 had 33 kicks here and 10 on `main`, counting repeat kicks. Both servers took over twice as long as they had for a tick in every pair.
+These measurements predate the changes to chunk translation in #1054.
+
+| Players | Refract in a tick, ms | Whole tick, ms | Server memory, MiB |
+|---|---|---|---|
+| 20 mixed, usual evening | 8.28 / 7.97 | 44.54 / 43.11 | 983 / 989 |
+| 20 older, at every height | 11.67 / 12.44 | 44.42 / 45.86 | 988 / 1,048 |
+| 50 mixed, at every height | 39.39 / 41.31 | 136.95 / 139.61 | 1,289 / 1,337 |
+
 ## Deaths and timeouts in the evening tests
 
 On 29 December 13 bots died after a teleport home from a glide and five lost their connection on a slow server (run 52489781730).
@@ -193,8 +222,45 @@ With `rotate` instead, the mine and both respawns passed on 1.13.2 and 26.4.1.
 
 ## What was seen
 
+We played these scenes in Mojang's own games on 31 December, on 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4 and 1.16.5.
+The first two rows used `bd1f31e8a`. The last used `b84924f49` after the test changes below and an update from `main`.
+The slow line added 100 ms each way and limited downloads to 10 Mbit/s. The numbers are GitHub runs.
+
+| Scenes in `tests/harness/scenes` | Without the pack | With the pack |
+|---|---|---|
+| `whole-height` and its `glide`, `far`, `tower`, `teleports` and `falls` scenes | 52976734180, also 26.4.1 | 52978628393, slow line |
+| `horse`, `rides`, `blocks`, `commands` | 52980717954 | 52982239535, 100 ms each way |
+| `floors`, `digs`, `newer-mobs` | 52984822352, slow line | 52985826163 |
+
+With `whole_height = false` all six played `floors` again (52983605969).
+On 1.16.5 in the last two runs with the pack, thousands of missing file warnings came when the game loaded its default resources again after logging `Stopping!`.
+The mine and both respawns also passed on 1.13 and 1.13.2 on the slow line. On 1.13.2 and 1.17.1 bots passed `own-worlds`, `worlds`, `elytra` and `falls`.
+
+**Gliding.** The server checked that the wings were open before the trip home and that the player arrived with full health.
+Use two presses of jump on 1.8, only one from 1.9 on. On a slow line two quick presses on 1.9.4 and 1.12.2 can leave the wings closed even with a fixed view.
+
+**Digging.** Run 52982243962 passed, but the pictures on 1.8.9, 1.9.4 and 1.12.2 showed the death screen.
+The server said the players landed just as the test put them in survival, before it gave them resistance. They never dug a block.
+The test now sets up the shaft in creative and checks on the server that the player dug and placed blocks and still has full health.
+The next scene checks that they reach the platform alive.
+
+**A fast fall.** In `falls` we counted the server's "moved too quickly" messages between teleports.
+There were two drops off a tower and one down a shaft in each of the six games, with and without the pack.
+One of the 36 drops had a correction. It was 18.3 blocks on 1.13.2 on the slow line, down the shaft. The player landed in the water with full health.
+We took the longest gap between different pictures near a shift for each drop. The median was 203 ms. Two of the 36 gaps lasted more than half a second, both on 1.13.2.
+In order from tower to shaft to tower again, 1.13.2 had gaps of 532, 435 and 172 ms without the pack and 699, 363 and 437 ms with it on the slow line.
+
+Other scenes had corrections too. Among them were a drop from y 315 on 1.12.2 (15.4 blocks), one from y 100 on 1.14.4 (16.6), one from y 80 on 1.13.2 (11.1) and a glide on 1.12.2.
+The server also corrected moves on 26.4.1, where the view never shifts. These were deliberately long falls on machines without graphics cards.
+We have no measure of how often players do that on a live server.
+
+**A boat dropped from y 300.** On 1.16.5 the server rejected one move of 10.5 blocks without the pack and two of 10.1 and 72 blocks with the pack and 100 ms each way.
+Those are distances in the server log. The player was still seated in the boat on the ground in both games.
+
+### Earlier visits
+
 *Measured* on 24 December 2026 with `whole_height = true` in Mojang's own games on GitHub's machines, which have no graphics card. The slow line is 100 ms late each way and carries 10 Mbit/s to the game. 10 chunks of land around the player.
-The window went down at y 40 then and up at y 208. The rows of 29 December are with the heights of today.
+The window went down at y 40 then and up at y 208. The rows of 29 December use the current heights.
 
 | Scene (`tests/harness/scenes`) | What there is to see | Run |
 |---|---|---|
