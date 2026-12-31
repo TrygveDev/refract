@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { deflateSync } from 'node:zlib'
 import { embedded, stale } from './build.js'
 import { CLIENTS, meta } from './clients.js'
-import { GUARD, LYING, OWN, blocks, items, states } from './data.js'
+import { GUARD, LYING, OWN, blocks, items, states, statesOf } from './data.js'
 import { Files, PATTERNS, SINCE, bare, resolve } from './files.js'
 import { NUMBERS, dressItems, dressWorn, looksRight, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
@@ -414,13 +414,15 @@ test('what is made of a model that has changed shape since gets the newer one', 
 // A client that lacks the iron spear and has a sword and a shield, and the newest one's files for these.
 const spearIn = protocol => {
   const held = { rotation: [0, 0, 0], translation: [0, 0, 0], scale: [1, 1, 1] }
-  const shared = { 'item/generated': {}, 'item/iron_sword': { parent: 'item/handheld' } }
+  const shared = { 'item/generated': {}, 'item/iron_sword': { parent: 'item/handheld' }, 'item/diamond_sword': { parent: 'item/handheld' } }
   const higher = { ...held, translation: [0, 1, 0] }
   const model = name => ({ type: 'minecraft:model', model: `minecraft:item/${name}` })
   const newest = jar({
     ...shared,
     'item/shield': { gui_light: 'front', textures: { particle: 'block/dark_oak_planks' }, display: { gui: higher, on_shelf: held, ground: held } },
     'item/spear_in_hand': { parent: 'item/generated', display: Object.fromEntries(['first', 'third'].flatMap(p => ['right', 'left'].map(h => [`${p}person_${h}hand`, held]))) },
+    'item/trident': { parent: 'item/generated', textures: { layer0: 'item/trident' } },
+    'items/trident': { model: { type: 'minecraft:select', fallback: { type: 'minecraft:condition', on_true: { model: { type: 'minecraft:trident' } } } } },
     'item/iron_spear': { parent: 'item/generated', textures: { layer0: 'item/iron_spear' } },
     'item/iron_spear_in_hand': { parent: 'item/spear_in_hand', textures: { layer0: 'item/iron_spear_in_hand' } },
     'items/iron_spear': { model: { type: 'minecraft:select', property: 'minecraft:display_context', cases: [{ when: ['gui'], model: model('iron_spear') }], fallback: model('iron_spear_in_hand') } }
@@ -485,6 +487,26 @@ test('a goat horn and a bundle are held up as a shield at hand, by a game that h
     const up = overrides.filter(o => o.predicate.blocking && o.predicate.custom_model_data)
     assert.deepEqual(up, [{ predicate: { custom_model_data: NUMBERS + horn.id + GUARD, blocking: 1 }, model: 'item/tooting_goat_horn' }], `protocol ${protocol}`)
   }
+  for (const protocol of [107, 210, 315, 340, 404]) {
+    const game = { ...own, ...Object.fromEntries(['stone_sword', 'golden_sword'].map(flat)) }
+    const files = new Files({ ...jar(newer), has: () => true }, { ...jar(game), version: 'test' }, protocol)
+    files.texture = () => {}
+    const { looks, bases } = dressWorn(files, all, name => name, name => items.get(name).maxDurability, items)
+    const arms = bases.find(b => b.name === 'shield')
+    const on = id => looks.find(i => i.id === id)
+    for (const { name, id } of all) {
+      assert.equal(on(id).as, name === 'goat_horn' ? 'golden_sword' : 'stone_sword')
+      assert.equal(on(id + GUARD).as, 'shield')
+      const held = [arms.models[on(id + GUARD).look - 1]].flat()
+      const pictures = name === 'goat_horn' ? ['item/goat_horn', 'item/tooting_goat_horn'] : [`item/${name}`]
+      assert.deepEqual(held, pictures.map(p => protocol < 315 ? `refract:${p}` : p))
+      if (protocol < 315) for (const picture of pictures) {
+        const { parent, textures } = files.files.get(`assets/refract/models/${picture}.json`).json
+        assert.equal(parent, picture)
+        assert.equal(textures.layer1, textures.layer0)
+      }
+    }
+  }
   // 1.17 has a bundle, which the others go as there.
   assert.deepEqual(dressed(758, [horn, { ...red, base: 'bundle' }])[0], [[horn.id, 'golden_horse_armor'], [horn.id + GUARD, 'shield'], [red.id, undefined]])
   assert.deepEqual(dressed(759, [{ ...red, base: 'bundle' }])[0], [[red.id, undefined]])
@@ -520,14 +542,38 @@ test('up to 1.21.3 a spear has another look where it lies and while the player c
   assert.deepEqual(named.files.get('assets/minecraft/models/item/iron_spear_own.json').json, { parent: pointed })
   assert.deepEqual(named.files.get('assets/minecraft/models/item/iron_spear.json').json, { parent: both, overrides: [{ predicate: { blocking: 1 }, model: charged }] })
 
-  const uses = name => ({ iron_sword: 250, shield: 336 })[name]
+  const uses = name => ({ diamond_sword: 1561, shield: 336 })[name]
   const worn = spearIn(340)
   const { looks, bases } = dressWorn(worn, missing, name => name, uses, items)
   const looksOf = Object.fromEntries(looks.map(i => [i.id, i]))
-  assert.deepEqual([own, lying, using, guard].map(id => (({ as, look, uses, carried }) => [as, look, uses, carried])(looksOf[id])), [['iron_sword', 1, 250, false], ['iron_sword', 2, 0, false], ['iron_sword', 3, 0, false], ['shield', 1, 0, true]])
-  assert.deepEqual(bases.map(b => [b.name, b.looks, b.worn]), [['iron_sword', 3, 1], ['shield', 1, 0]])
+  assert.deepEqual([own, lying, using, guard].map(id => (({ as, look, uses, carried }) => [as, look, uses, carried])(looksOf[id])), [['diamond_sword', 1, 250, true], ['diamond_sword', 3, 0, true], ['diamond_sword', 2, 250, true], ['shield', 1, 250, true]])
+  assert.deepEqual(bases.map(b => [b.name, b.looks, b.worn]), [['diamond_sword', 3, 2], ['shield', 1, 1]])
   const by = (base, look, more) => shown(worn, base, { damage: look / uses(base), ...more })
-  assert.deepEqual([by('iron_sword', 1), by('iron_sword', 2), by('iron_sword', 3), by('shield', 1), by('shield', 1, { blocking: 1 }), by('shield', 2, { blocking: 1 })], [both, flat, pointed, both, charged, 'item/shield_blocking'])
+  assert.deepEqual([by('diamond_sword', 1), by('diamond_sword', 2), by('diamond_sword', 3), by('shield', 1), by('shield', 1, { blocking: 1 }), by('shield', 2, { blocking: 1 })], [both, pointed, flat, both, charged, 'item/shield_blocking'])
+  for (const start of [0, 780, 1495]) {
+    assert.deepEqual([3, 6, 9].map(n => by('diamond_sword', start + n, { damaged: 1 })), [both, pointed, 'item/diamond_sword'])
+  }
+  // A spear has two pictures at every wear, and a real shield keeps both its own.
+  for (const start of [0, 168, 322]) {
+    const raised = n => by('shield', start + n, { damaged: 1, blocking: 1 })
+    assert.deepEqual([raised(0), raised(1), raised(2)], ['item/shield_blocking', charged, 'item/shield_blocking'])
+    assert.deepEqual([1, 2].map(n => by('shield', start + n, { damaged: 1 })), [both, 'item/shield'])
+  }
+})
+
+test('the trident keeps its bar when the player aims it on 1.9 to 1.12.2', () => {
+  const { id, maxDurability } = items.get('trident')
+  for (const protocol of [107, 210, 316, 340]) {
+    const files = spearIn(protocol)
+    const { looks, bases } = dressWorn(files, [{ name: 'trident', id, base: 'iron_sword' }], name => name, name => items.get(name).maxDurability, items)
+    const blade = bases.find(b => b.name === 'diamond_sword')
+    assert.equal(blade.worn, 2)
+    for (const [offset, picture] of [[0, 'trident'], [OWN, 'trident_own']]) {
+      const item = looks.find(i => i.id === id + offset)
+      assert.deepEqual([item.as, item.uses, blade.models[item.look - 1]], [blade.name, maxDurability, 'refract:item/' + picture])
+    }
+    for (const offset of [GUARD, LYING]) assert.equal(looks.find(i => i.id === id + offset).uses, 0)
+  }
 })
 
 // Where the display `held` of a model puts the point `p`, as games from 1.9 on turn it: around z first, then y, then x.
@@ -749,6 +795,21 @@ test('the upper half of a small pitcher crop is nothing, up to 1.21.4', () => {
     const [down, { looks, under }] = [below(protocol), shownOn(protocol)]
     const on = new Map([...looks, ...under])
     for (const [id, { half, age }] of states(blocks.get('pitcher_crop'))) if (half === 'upper' && age < 3) assert.equal(down[on.get(id) ?? id], 0, `protocol ${protocol}`)
+  }
+})
+
+test('a bare vine has its own coat and four sides farther off, a ceiling vine stays on the ceiling', () => {
+  const vine = (side, up) => statesOf('vine', { north: side, east: side, south: side, west: side, up })[0][0]
+  const [bare, ceiling, sides] = [vine('false', 'false'), vine('false', 'true'), vine('true', 'false')]
+  for (const protocol of [107, 108, 109, 110, 210, 315, 316, 335, 338, 340]) {
+    const down = below(protocol)
+    const { real, under } = shownOn(protocol)
+    const far = new Map(real)
+    const near = new Map(under)
+    assert.equal(down[bare], down[ceiling])
+    assert.ok(!far.has(ceiling) && !near.has(ceiling))
+    assert.equal(near.get(bare), bare)
+    assert.equal(far.get(bare), sides)
   }
 })
 
