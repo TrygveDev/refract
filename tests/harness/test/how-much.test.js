@@ -238,7 +238,7 @@ test('a different right click counts in both directions, even where both blocks 
     for (const name of ['oak_fence', 'iron_door', 'iron_trapdoor', 'cake', 'flower_pot', 'potted_poppy']) byClick(id, name)
     assert.equal(except.get(id).blocks.get('iron_door').unfit.get('ladder'), 'is climbed')
     assert.equal(except.get(id).blocks.get('oak_fence').unfit.get('end_rod'), 'breaks at one click')
-    assert.equal(except.get(id).blocks.get('cocoa').unfit.get('skeleton_wall_skull'), 'shares its picture with a mob')
+    assert.ok(nearerOnes(id, 'cocoa').nearer.has('skeleton_wall_skull'))
   }
   for (const id of [315, 340]) {
     for (const name of ['flower_pot', 'redstone_wire']) byClick(id, name)
@@ -343,7 +343,7 @@ test('only what a game can\'t have leaves its count, and what it can have a part
     }
   }
   const matching = pattern => [...blocks.keys()].filter(name => pattern.test(name))
-  const always = ['leaf_litter', 'bush', 'wildflowers', 'shelf_mushroom', 'sulfur_spike', 'pink_petals', 'firefly_bush', 'torchflower', 'torchflower_crop',
+  const always = ['leaf_litter', 'bush', 'wildflowers', 'shelf_mushroom', 'pink_petals', 'firefly_bush', 'torchflower', 'torchflower_crop',
     'pitcher_crop', 'icicle', 'closed_eyeblossom', 'red_shrub', 'ice_crystal', 'pale_moss_carpet', 'cactus_flower', 'straw_bed', ...STATUES,
     'golden_dandelion', 'resin_clump', 'pitcher_plant', 'dried_ghast', 'open_eyeblossom', 'sniffer_egg']
   // Neither chest nor cactus is as tall as a pot. Only the chest lets water in.
@@ -353,7 +353,7 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   const crops = [...signs, 'mud', 'nether_wart', 'mangrove_propagule', 'potatoes', 'carrots', 'sculk_vein', 'sculk_shrieker', 'frogspawn']
   left([757, 758], 1, 4, [...crops, 'heavy_core'])
   left([755, 756], 1, 3, [...crops, 'hanging_roots', 'decorated_pot'])
-  const nether = [...crops.filter(name => !name.endsWith('_hanging_sign')), 'decorated_pot', 'powder_snow', 'azalea', 'cave_vines', 'flowering_azalea', 'big_dripleaf', 'big_dripleaf_stem',
+  const nether = ['sulfur_spike', ...crops.filter(name => !name.endsWith('_hanging_sign')), 'decorated_pot', 'powder_snow', 'azalea', 'cave_vines', 'flowering_azalea', 'big_dripleaf', 'big_dripleaf_stem',
     'small_dripleaf', 'cave_vines_plant', 'pointed_dripstone', 'glow_lichen', 'amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud',
     'small_amethyst_bud', ...matching(/^(.*_)?candle$/)]
   left([751, 753, 754], 31, 19, [...nether, 'moss_carpet'])
@@ -375,10 +375,10 @@ test('only what a game can\'t have leaves its count, and what it can have a part
     'kelp_plant', 'pale_hanging_moss', 'hopper', 'heavy_core', 'turtle_egg', 'brain_coral', 'bubble_coral', 'fire_coral', 'horn_coral',
     ...matching(/_button$|_coral_fan$/).filter(name => !['stone_button', 'oak_button'].includes(name))]
   left([315, 316, 335, 338, 340], 46, 89, [...old, 'conduit'])
-  const before = [...old, 'poppy', 'dandelion', 'blue_orchid', 'azure_bluet', 'allium', 'pink_tulip', 'red_tulip', 'orange_tulip', 'white_tulip', 'oxeye_daisy', 'farmland']
+  const before = [...old, 'poppy', 'dandelion', 'blue_orchid', 'cocoa', 'azure_bluet', 'allium', 'pink_tulip', 'red_tulip', 'orange_tulip', 'white_tulip', 'oxeye_daisy', 'farmland']
   assert.deepEqual(acts.get(210).get('farmland'), ['form']) // 1.10, fixed in 1.10.1
-  left([210], 47, 146, before)
-  left([107, 108, 109, 110], 47, 146, [...before, 'soul_soil', 'muddy_mangrove_roots', 'structure_void', 'bamboo_mosaic', 'bamboo_mosaic_slab', 'warped_planks', 'warped_slab'])
+  left([210], 47, 145, before)
+  left([107, 108, 109, 110], 47, 145, [...before, 'soul_soil', 'muddy_mangrove_roots', 'structure_void', 'bamboo_mosaic', 'bamboo_mosaic_slab', 'warped_planks', 'warped_slab'])
   for (const [id, { blocks: some, gone }] of except) {
     if (id < SINCE) assert.equal(some.size, 0, `protocol ${id}`)
     // No block of that game has the form of any of them, which another program says too, or it is said which.

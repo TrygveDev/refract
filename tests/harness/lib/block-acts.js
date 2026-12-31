@@ -10,7 +10,6 @@ import { missed, apart as volumes } from '../../../tools/textures/facts.js'
 import { above, below } from '../../../tools/textures/mappings.js'
 import { shownOn } from '../../../tools/textures/shown.js'
 import { alike } from '../../../tools/blocks/boxes.mjs'
-import { lightsOf } from '../../../tools/blocks/lights.mjs'
 import { DERIVED } from '../../../tools/blocks/table.mjs'
 import { shapesOf as readShapes } from '../../../tools/blocks/shapes.mjs'
 import { digTable } from './dig-table.js'
@@ -275,10 +274,7 @@ function does (name, protocol) {
 }
 const QUICK = 'breaks at one click'
 // The pack can't erase these without also erasing the mob (the two renderers in TESTING.md).
-const SHARED = /^(?!piston_head$).*(?:_skull|_head|copper_golem_statue)$/
-// Up to 1.13.2 a client works out light on its own when a block changes. Later games get the light again.
-const glow = kept(protocol => protocol >= 107 && protocol <= 404 ? lightsOf(protocol) : null)
-const light = kept(() => lightsOf(779))
+const SHARED = /^(piglin_(wall_)?head|.*copper_golem_statue)$/
 const missing = what => ({
   'is climbed': 'cannot be climbed',
   'slows you down': 'does not slow you down',
@@ -311,9 +307,8 @@ function offers (protocol) {
       const [form, hidden] = [JSON.stringify([kind.hit, kind.aim]), unseen(name, props)]
       if (!out.has(kind)) out.set(kind, new Map())
       const names = out.get(kind)
-      if (!names.has(name)) names.set(name, { free: form === '[[[0,0,0,16,16,16]],[[0,0,0,16,16,16]]]', ticks: Infinity, wet: false, itself: does(name, protocol), clicks: new Set(), levels: new Set() })
+      if (!names.has(name)) names.set(name, { free: form === '[[[0,0,0,16,16,16]],[[0,0,0,16,16,16]]]', ticks: Infinity, wet: false, itself: does(name, protocol), clicks: new Set() })
       names.get(name).clicks.add(takes(name, props, protocol))
-      if (glow(protocol)) names.get(name).levels.add(glow(protocol)[id])
       names.get(name).wet ||= inWater(props)
       names.get(name).ticks = Math.min(names.get(name).ticks, ticks[id])
       const key = JSON.stringify([name.replace(DOUBLES, ''), form, Object.entries(props).filter(([k]) => !hidden.includes(k))])
@@ -355,38 +350,33 @@ const inReach = (protocol, what) => [...offers(protocol)].some(([kind, names]) =
 export function nearerOnes (protocol, name, pack = protocol > 47) {
   const [server, theirs, down, up, as, all] = [shapesOf(779), shapesOf(protocol), below(protocol), above(protocol), shownInstead(protocol, pack), offers(protocol)]
   const [block, digs, found, own] = [blocks.get(name), byHand(779), new Map(), does(name, protocol)]
-  const lights = glow(protocol)
   const out = { click: false, nearer: new Map(), where: new Map(), other: new Set(), unfit: new Map(), bad: false, hasty: 0, body: 0, outline: 0, both: 0, of: 0 }
   // A different click stays missing even if the right state would have to be swapped in just as the
   // player aims at this face. Only the outline has to be as good at that moment.
   const checked = new Set()
   for (const { id, shown, want, has } of differentClicks(block, protocol, as)) {
     out.click = true
-    // The upper half has no facing in its own metadata. Both halves get it from the lower half.
+    // Each half takes the facing and open flag from below and the hinge from above.
     const ours = server[id].aim
     const is = protocol < 393 && name.endsWith('_door') ? ours : theirs[shown].aim
-    const key = JSON.stringify([ours, is, want, has, lights && light()[id], lights?.[shown]])
+    const key = JSON.stringify([ours, is, want, has])
     if (checked.has(key)) continue
     checked.add(key)
     const edge = off(ours, is)
     for (const [kind, names] of all) {
       if (!kind.aim.length || off(ours, kind.aim) > edge + 1e-6 || goesPast(ours, kind.aim, is, true)) continue
-      for (const [who, { clicks, levels, itself }] of names) {
+      for (const [who, { clicks, itself }] of names) {
         // On a shelf or bell even a state that answers on just one more side could help.
         if (typeof want === 'boolean' ? !clicks.has(want) : ![...clicks].some(click => click !== has)) continue
         if (kind.touch && !theirs[shown].touch && digs[id] > 0) out.unfit.set(who, QUICK)
         else if (itself && itself !== own && itself !== 'answers a click by itself') out.unfit.set(who, itself)
         else if (protocol < 393 && who.startsWith('potted_') && name === 'flower_pot') out.unfit.set(who, 'gives you a plant from an empty pot')
-        else if (!furtherLight(levels, id, shown)) out.bad = true
+        else out.bad = true
       }
       if (out.bad) break
     }
     if (out.bad) break
   }
-  function furtherLight (levels, id, shown) {
-    return lights && [...levels].every(level => Math.abs(level - light()[id]) > Math.abs(lights[shown] - light()[id]))
-  }
-
   // The only wall state left by DERIVED has no sides or post. Its empty outline would make even air seem a match.
   // The game actually joins the sides itself and aims at one box around them, including the gaps at a corner or crossing.
   if (protocol >= 107 && protocol < 393 && name.endsWith('_wall')) {
@@ -409,14 +399,13 @@ export function nearerOnes (protocol, name, pack = protocol > 47) {
     const [asleep, wet] = [BED.test(name) && sleptOn(stateOf(id)[1]), inWater(stateOf(id)[1]) && inWater(stateOf(up[down[as.get(id) ?? id]])[1])]
     // An otherwise closer block needn't do something the player already goes without.
     const keep = own && does(stateOf(up[down[as.get(id) ?? id]])[0], protocol) === own
-    const shown = down[as.get(id) ?? id]
-    const pair = `${ticks} ${asleep} ${wet} ${keep} ${lights && light()[id]} ${lights?.[shown]} ${JSON.stringify([ours.hit, ours.aim, is.hit, is.aim, is.touch])}`
-    if (!found.has(pair)) found.set(pair, nearerThan(id, shown, ours, is, ticks, hasty, keep, asleep, wet, body, outline))
+    const pair = `${ticks} ${asleep} ${wet} ${keep} ${JSON.stringify([ours.hit, ours.aim, is.hit, is.aim, is.touch])}`
+    if (!found.has(pair)) found.set(pair, nearerThan(ours, is, ticks, hasty, keep, asleep, wet, body, outline))
     for (const [who, kind] of found.get(pair)) out.where.set(who, [...out.where.get(who) ?? [], [id, kind]])
   }
   return out
 
-  function nearerThan (id, shown, ours, is, ticks, hasty, keep, asleep, wet, body, outline) {
+  function nearerThan (ours, is, ticks, hasty, keep, asleep, wet, body, outline) {
     const those = []
     const [bump, aim] = [off(ours.hit, is.hit), off(ours.aim, is.aim)]
     for (const [kind, names] of all) {
@@ -431,13 +420,13 @@ export function nearerOnes (protocol, name, pack = protocol > 47) {
       if (same && !closer && !hasty) continue
       const further = hit > bump + 1e-6 || edge > aim + 1e-6 || goesPast(ours.aim, kind.aim, is.aim, closer)
       if (same && further) continue
-      for (const [who, { free, ticks: its, wet: soaks, itself, levels }] of names) {
+      for (const [who, { free, ticks: its, wet: soaks, itself }] of names) {
         if (same && hasty && ((!closer && kind.touch) || Math.abs(its - ticks) > ticks)) continue
         const unasked = asleep && !BED.test(who) ? TURNED : BED.test(name) && UNASKED.test(who) ? PASSED : null
         const dry = wet && !soaks
         const lost = itself !== own && (itself || keep)
-        const shared = SHARED.test(who) && who !== name && name !== 'heavy_core'
-        const problem = soon ? QUICK : unasked ?? (dry ? DRY : null) ?? (shared ? 'shares its picture with a mob' : lost ? itself ?? missing(own) : null) ?? (furtherLight(levels, id, shown) ? 'gives off the wrong amount of light' : null)
+        const shared = SHARED.test(who) && who !== name
+        const problem = soon ? QUICK : unasked ?? (dry ? DRY : null) ?? (shared ? 'shares its picture with a mob' : lost ? itself ?? missing(own) : null)
         if (problem) {
           if (!further) out.unfit.set(who, problem)
         } else if (further) out.other.add(who)

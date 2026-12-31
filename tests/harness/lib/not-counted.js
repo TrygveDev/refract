@@ -78,7 +78,7 @@ function said (protocol, name, { body, outline, both, hasty, click, of, other, u
     [outline - both, 'Its outline', 'No block in this version matches the outline while keeping the right collision shape.', 'The collision shape counts.'],
     [body - both, 'What one bumps into', 'No block in this version matches the collision shape while keeping the right outline.', 'Its outline counts.'],
     [both < of && hasty, 'How long it takes to dig', '', body + outline ? '' : 'Both of its shapes count.'],
-    [click && (of || 1), 'Its right click', '', body + outline || hasty ? '' : 'Both shapes count.']
+    [click && (of || 1), name === 'redstone_wire' ? 'Right click on a lone dot or cross' : 'Its right click', '', body + outline || hasty ? '' : 'Both shapes count.']
   ].filter(([many]) => many)
   const why = []
   if (other.size) why.push(`For ${named([...other])}, one shape matches but the other is further off than with the current stand-in.`)
@@ -141,7 +141,7 @@ export function listOf (all) {
     'Digging time matters too. Some stand-ins break at one click where the real block takes a moment. Another block only comes closer',
     'if you can aim at it as well and its digging time is no further off. A rail could hide under pale moss, for example, but it takes seven times as long to dig.', '',
     'When neither shape matches exactly, a block still counts as missing if another comes closer in one shape without getting worse in the other.',
-    'We allow at most one more miss in ten when you aim at it. Up to 1.13.2 the light it gives off must be at least as close too.', '',
+    'We allow at most one more miss in ten when you aim at it.', '',
     '**What still counts as missing?** Anything we could fix, even if it is hard, too costly, a deliberate choice or still untried. If in doubt, we count it as missing.', '',
     '- A solid block you can walk through, a block that stops you when it should not. Other blocks could fix that part even if the shape still differs.',
     '- One that breaks too soon, if another block is as near and takes about as long to dig as the real one.',
