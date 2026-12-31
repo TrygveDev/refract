@@ -1705,26 +1705,33 @@ their game has. When the server's own pack changes, or an update changes a versi
 **What the server's owner pays.** Nothing until somebody has met one of these discs. Then, once for each version whose players have, the server fetches 19 to 34 MB of recordings from Mojang and makes a pack of 22 to 42 MB, one at a time and in steps between those of the others. It takes about a minute. The pack is on the disk, and once more while
 the server runs, as Calcite serves a copy of its own. It takes no memory.
 
-**What it costs**, *measured* in Mojang's own games on GitHub's machines, in turns with `main` (d3c02c491) on the same one, with 20 ms each way. The player comes, meets a disc and joins again three times. The time is from the yes until all is loaded: at the first of those three with
+**What it costs**, *measured* in Mojang's own games on GitHub's machines, in turns with `main` (90c579bb4 and 7357f400b) on the same one, with 20 ms each way. The player comes, meets a disc and joins again three times. The time is from the yes until all is loaded: at the first of those three with
 `main` / now, and at the two after it.
 
 | | The pack, usual / larger | Back the first time, 20 Mbit/s | 100 Mbit/s | After that, 20 Mbit/s | 100 Mbit/s |
 |---|---:|---:|---:|---:|---:|
-| 1.8.9 | 15.6 / 32.8 MB | 2.8 / 14.8 s | 2.8 / 8.1 s | 2.7 / 2.9 s | 2.8 / 2.9 s |
-| 1.12.2 | 23.5 / 40.7 MB | 4.0 / 19.6 s | 4.2 / 11.2 s | 4.0 / 4.1 s | 4.1 / 4.2 s |
-| 1.14.4 | 18.6 / 35.9 MB | 7.5 / 20.8 s | 8.3 / 14.3 s | 7.8 / 7.8 s | 8.6 / 8.4 s |
-| 1.16.5 | 17.1 / 32.9 MB | 6.4 / 18.4 s | 9.5 / 15.0 s | 6.3 / 6.2 s | 10.0 / 10.0 s |
-| 1.19.3 | 12.7 / 26.6 MB | 4.1 / 14.0 s | 5.8 / 11.0 s | 4.1 / 4.2 s | 6.0 / 6.1 s |
-| 1.20.1 | 12.3 / 22.2 MB | 4.0 / 12.0 s | 3.7 / 7.2 s | 3.8 / 3.9 s | 3.7 / 3.8 s |
+| 1.8.9 | 15.6 / 32.8 MB | 2.5 / 14.6 s | 2.6 / 7.9 s | 2.5 / 2.6 s | 2.6 / 2.7 s |
+| 1.12.2 | 23.5 / 40.7 MB | 3.1 / 18.5 s | 3.3 / 10.4 s | 3.1 / 3.2 s | 3.3 / 3.4 s |
+| 1.14.4 | 18.6 / 35.9 MB | 8.8 / 22.3 s | 8.3 / 14.2 s | 9.0 / 9.2 s | 8.4 / 8.5 s |
+| 1.16.5 | 17.1 / 32.9 MB | 5.9 / 17.8 s | 9.2 / 14.8 s | 5.8 / 6.0 s | 9.4 / 9.9 s |
+| 1.19.2 | 12.7 / 26.6 MB | 13.8 / 23.2 s | 9.1 / 13.4 s | 13.9 / 13.7 s | 9.0 / 8.9 s |
+| 1.19.4 | 12.7 / 26.6 MB | 4.0 / 13.8 s | not measured | 3.8 / 3.8 s | not measured |
+| 1.20.1 | 12.3 / 22.2 MB | 3.4 / 11.3 s | 4.0 / 7.6 s | 3.4 / 3.4 s | 4.0 / 4.0 s |
 
-The first visit takes as long as before, within a second, and so does the way into the world. A game doesn't load a recording before it plays it, so the larger pack takes no longer to load once it is there. After the three visits the game holds 15 to 27 MB more on 1.8.9 and 1.12.2,
-of 1.2 and 1.6 GB, and on the newer ones less or more by turns. The server holds 21 MB with both. The slowest call was 5.6 ms at 20 Mbit/s and 8.0 ms at 100, and with `main` 16.7 and 5.4 (runs 52973581556, 52980316523 and 52980312451). No more than about 6 MB a second came through at 100 Mbit/s, with
-`main` too, so a faster line saves nothing more.
+The first visit takes as long as before, within a second, and so does the way into the world. A game doesn't load a recording before it plays it, so the larger pack takes no longer to load once it is there. After the three visits the game holds 4 to 40 MB more on 1.8.9 and 1.12.2,
+of 1.2 and 1.6 GB, and on the newer ones less or more by turns. The server holds 21 MB with both. No more than about 6 MB a second came through at 100 Mbit/s, with `main` too, so a faster line saves nothing more (runs 52993580151, 53007374653 and 53007371169).
+
+**The longest call of Refract** on the way in was one for the game's own messages (`net`) every time: up to 4.9 ms on 1.16.5, 4.6 ms on 1.20.1, 4.2 ms on 1.19.2 and 3.5 ms on the others. With `main` it was 5.0, 4.4 and 4.5 ms, and 4.3 on the others. While the larger pack is made, during play, a step of that work (`async`) took up to 1.9 ms,
+and a line of chat came from 28 ms earlier to 18 ms later than with `main`, 2 ms later in the middle. Beside each time stands the name of the handler, as Calcite's own profile has it.
 
 **With a slow line** nobody is thrown out: at 10 Mbit/s the larger pack takes 27.5 s on 1.8.9 and 35.5 s on 1.12.2, and both stay on the server (run 52983816832). The [30 seconds](#2-other-packs-refusals-and-failures) such a game may say nothing for are those in which it loads the pack, three or four here, and not the download.
 
-**Seen** in Mojang's own games (`larger-pack.json`): the old disc at the first visit and the real ones from the next on, on 1.8.9, 1.12.2, 1.14.4, 1.16.5, 1.19.3 and 1.20.1. A download that breaks off twice (`larger-pack-lost.json`) leaves the player with the usual pack and a clear screen on 1.8.9, 1.12.2, 1.14.4, 1.16.5, 1.17.1,
-1.19.3, 1.20.1 and 1.20.2, and so does a no (`larger-pack-refused.json`) on 1.8.9, 1.12.2 and 1.20.1. Neither is asked again.
+**Seen** in Mojang's own games:
+
+- The old disc at the first visit and the real ones from the next on (`larger-pack.json`), on 1.8.9, 1.12.2, 1.14.4, 1.16.5, 1.19.3, 1.19.4 and 1.20.1.
+- A download that breaks off twice (`larger-pack-lost.json`) leaves the player with the usual pack and a clear screen in the same visit, on 1.8.9, 1.12.2, 1.14.4, 1.16.5, 1.17.1, 1.19.3, 1.20.1 and 1.20.2.
+- After a no (`larger-pack-refused.json`) the usual pack is there from the next visit on, on 1.8.9, 1.12.2 and 1.20.1. The larger one isn't offered again after either.
+- Who had the larger pack, lost its files and can't fetch it again has the usual one in that same visit (`larger-pack-gone.json`), and beside a server's pack that leaves no room everybody keeps the usual one (`larger-pack-no-room.json`), both on 1.12.2 and 1.20.1.
 
 ### One disc for every version
 
