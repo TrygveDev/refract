@@ -859,7 +859,8 @@ async function inTurns ({ values, version, out, work, downloads, size, log }) {
     reports.push(report)
     rows.push({ name, waits: report.waits })
   }
-  const text = `${besideEachOther(rows)}\n${summary(version, reports)}`
+  // How long a game loads says nothing without the processor.
+  const text = `On ${os.cpus().length} x ${os.cpus()[0]?.model.trim()}.\n${besideEachOther(rows)}\n${summary(version, reports)}`
   fs.writeFileSync(path.join(out, 'waits.json'), JSON.stringify(rows, null, 2) + '\n')
   fs.writeFileSync(path.join(out, 'summary.md'), text)
   process.stdout.write(text)

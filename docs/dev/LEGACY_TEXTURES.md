@@ -819,7 +819,7 @@ install something, which is what Refract is there to avoid.
 | Joining, no pack offered | No change |
 | Joining, answered at once | 25 to 90 ms from the offer to the first chunk, with a bot on the same machine |
 | Loading in a real 1.9 to 1.13.2 | The game stands still, 2 to 4 s on 1.9 to 1.12.2 and 4 to 6 on 1.13.2 on GitHub's machines, which have no graphics card. [What it takes and why](#how-long-a-game-loads) |
-| Loading in a real 1.16.5 | 3 s from yes to loaded, on a CI runner without a graphics card, most of it the game reloading its own resources. That grows with the player's own packs |
+| Loading in a real 1.8.9 to 1.21.4 | 2 to 5 s from yes to loaded, but 9 to 15 on 1.16.5, on a CI runner without a graphics card. [By version](#a-join-from-the-click) |
 | Later joins | The file is kept under its hash or address and not downloaded again. The game still reloads |
 
 Refract holds back what the server sends between the offer and the answer, 30 seconds at most. A chunk
@@ -869,6 +869,23 @@ twice as many dots each way as its model counts (`finer` in `picture.calx`): thr
 the others. If the test fails, look first for a picture that isn't laid out: an item of its own, with much around it that nobody sees. Fill that as the windows are (`solid_behind`), or cut it. Raise the limit only with times from Intel and AMD beside it.
 
 **What is left** over 0.3.0 is the number of models and of pictures, 12,000 and 1,800 on 1.12.2: [ROADMAP](ROADMAP.md).
+
+### A join, from the click
+
+*Measured* in Mojang's own games by the scene [`waits`](REAL_CLIENTS.md#how-long-a-player-waits-for-the-packs) on 31 December 2026 (runs 52972140302 with the pack and 52972144236 without), in seconds, one of GitHub's machines each, without a graphics card. Which processor each had wasn't noted then.
+"Later" is the mean of three times out to the list of servers and in again. A server has the player in its world 0.7 to 0.9 s after the click on every one of them, with the pack and without.
+
+| | 1.8.9 | 1.12.2 | 1.13.2 | 1.16.5 | 1.19.3 | 1.20.1 | 1.21.4 |
+|---|---|---|---|---|---|---|---|
+| From yes until the pack is loaded, first visit | 1.9 | 2.4 | 3.5 | 15.0 | 3.9 | 2.4 | 2.1 |
+| The same, later | 2.3 | 3.6 | 4.4 | 9.6 | 4.9 | 3.3 | 3.1 |
+| From the click until the game is on the screen, later, with the pack | 5.9 | 7.3 | 8.3 | 13.5 | 9.4 | 7.5 | 7.2 |
+| The same without the pack | 5.1 | 4.8 | 4.8 | 4.8 | 6.4 | 5.4 | 5.8 |
+
+Without the pack some 2 s of the 5 are one picture, the first of the world, which such a machine draws without a graphics card (thread dumps, run 52976442049). A player's computer has one.
+
+**1.16.5** is the slowest by far, and was again on another machine: 15.6 s first and 9.1 later (run 52976442049). From 1.14 on a game shows its loading screen meanwhile and doesn't stand still. By its thread dumps it reads files and models for some 3.5 s in several threads, makes sprites and their
+smaller copies for 2 to 3, puts the models together for 2 more, and then hands the large picture to the graphics card, which is 4096 by 2048 dots there and 1024 by 1024 without the pack.
 
 ## How it works
 
