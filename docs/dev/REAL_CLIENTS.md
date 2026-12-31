@@ -233,6 +233,8 @@ gh workflow run real-client.yml -f ref=v0.4.0 -f versions=1.20.4 -f control=fals
 gh workflow run real-client.yml -f versions=1.20.4,1.21.4,1.12.2 -f control=false -f scenario=tests/harness/scenes/update-from-older.json -f pack=sounds -f against=<that run>
 ```
 
+`against=release` takes the file of the newest release. The nightly plays that on 1.12.2, 1.16.5, 1.20.1, 1.20.4 and 1.21.4, and with `pack=own-sounds` on 1.16.5 and 1.20.4.
+
 The server begins with the older Refract, and the player sees newer blocks, boats and mobs. Then the owner puts this build in its place and restarts it with the player still there. They have to get the newer textures without an
 error, look at the same things again, and join once more. Up to 1.13.2 they have to keep the pack they have until they join again, and the run fails if the game loads anything before that. When this build has the same textures as the older one, as 0.5.1 has with 0.5.0, that holds for every version: the game must fetch and load nothing again. What the older one did wrong before that is in the report under `older` and doesn't count. With `pack=own` the server has a pack of its own too.
 `update-from-older-discs.json` does the same with a jukebox on 1.20.4 and 1.21.4, where the largest discs come after the player has joined again.

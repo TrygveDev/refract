@@ -932,22 +932,37 @@ fn again<H: Host>(h: mut H, now: mut Now, at: usize) ! String {
 // The packs of last time that are still of use.
 fn finished<H: Host>(h: H, now: mut Now, known: String) {
     let (clouds, discs) = (h.clouds(), discs_files(h))
+    // Who stayed through an update has come before this is read. A pack that was begun for them, and has nothing in it yet, may be there.
+    if let at = now.at() {
+        if now.size == 0 {
+            now.jobs[at].stage = Stage.Waiting
+            now.waits = 0
+        }
+    }
     for line in known.split("\n") {
         let parts = line.split(" ")
         if parts.len() != 2usize { continue }
         if is_with(parts[0], clouds) { now.before.push((parts[0].copy(), parts[1].copy())) }
         for pack in packs(clouds) {
-            if file_for(pack) != parts[0] or now.jobs.any(|j| j.protocol == pack.protocols[0]) { continue }
-            now.jobs.push(Job { protocol: pack.protocols[0], file: parts[0].copy(), sha1: parts[1].copy(), stage: Stage.Finished })
+            if file_for(pack) != parts[0] { continue }
+            has_it(mut now, Job { protocol: pack.protocols[0], file: parts[0].copy() }, parts[1])
         }
         for (first, file) in discs {
-            if file != parts[0] or now.jobs.any(|j| j.protocol == first and j.discs) { continue }
-            var job = discs_job(now, first) else continue
-            job.sha1 = parts[1].copy()
-            job.stage = Stage.Finished
-            now.jobs.push(job)
+            if file != parts[0] { continue }
+            let job = discs_job(now, first) else continue
+            has_it(mut now, job, parts[1])
         }
     }
+}
+
+// The folder has the pack of `job` from last time, with this SHA-1, so it is put up and not made.
+fn has_it(now: mut Now, job: own Job, sum: String) {
+    let its = now.jobs.position(|j| j.protocol == job.protocol and j.onto == none and j.discs == job.discs)
+    let at = its ?? now.jobs.len()
+    if its == none { now.jobs.push(job) }
+    if now.jobs[at].stage != Stage.Waiting { return }
+    now.jobs[at].sha1 = sum.copy()
+    now.jobs[at].stage = Stage.Finished
 }
 
 // Has the packs made that somebody has come for before and that aren't finished: those of an older Refract, and one the server was stopped over. False if there are none.
@@ -1529,6 +1544,22 @@ fn an_update_makes_the_packs_players_had() {
     h.starts_anew()
     h.runs()
     assert(h.serves.len() == 3usize and h.fetches == all)
+}
+
+@test
+fn who_stays_through_an_update_has_nothing_made_that_is_there() {
+    var h = pretend()
+    h.starts()
+    h.runs()
+    h.comes(765)
+    h.runs()
+    let fetches = h.fetches
+    assert(h.has(765) and h.has(765, discs: true) and h.log.len() == 2usize)
+    // They are there again before the server has read what it has.
+    h.starts_anew()
+    h.comes(765)
+    h.runs()
+    assert(h.has(765) and h.has(765, discs: true) and h.fetches == fetches and h.log.len() == 3usize and h.log[2] == "Newer sounds are ready for players on 1.20.4", "{h.log}")
 }
 
 @test
