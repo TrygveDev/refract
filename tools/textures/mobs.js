@@ -4,7 +4,8 @@
 import { NUMBERED } from './coats.js'
 import { itemId, items } from './data.js'
 import { DEFINED, NAMED } from './items.js'
-import { SINCE, copy, faint, isSquare, misread, mobPart, repaint, sheet, square, text } from './files.js'
+import { SINCE, copy, faint, isSquare, misread, mobPart, repaint, square, text } from './files.js'
+import { paced, running } from './packing.js'
 import { WORN } from './version.js'
 import { wornModel } from './worn.js'
 
@@ -851,7 +852,6 @@ export const LOOKS = [
     type,
     kinds: [0],
     since: 766,
-    from: ITEMS_THROWN,
     shadow: 0,
     high: 0.3125,
     layers: [{ shape: 'wind_charge', picture: 'projectiles/wind_charge', runs: 2, unshaded: true }]
@@ -1058,14 +1058,15 @@ export function dressMobs (pack, client, newest) {
   const wears = protocol < NUMBERED && wearing(pack)
   const entries = []
   const own = pack.protocols.at(-1)
-  // A picture that runs is one of a block that moves: as many of it below each other as it takes until it is where it was, each a little further.
-  const running = (name, file, by) => {
+  // The pictures that run, by the shape that has one: `layOut` makes them again with only what is shown.
+  pack.runs = new Map()
+  const runningAs = (shape, name, file, by) => {
     const png = newest.read(file)
-    const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)]
-    const pieces = Array.from({ length: width / by }, (_, i) => [[i * by, 0, width - i * by, height, 0, i * height], ...i ? [[0, 0, i * by, height, width - i * by, i * height]] : []])
+    const [wide, high] = [png.readUInt32BE(16), png.readUInt32BE(20)]
     const path = `assets/refract/textures/${name.slice(8)}.png`
-    pack.files.set(path, sheet(width, [[file, pieces.flat()]], height * pieces.length))
-    pack.files.set(`${path}.mcmeta`, text({ animation: { width, height } }))
+    pack.files.set(path, running(file, wide, by, [wide, high], [[0, 0, wide, high, 0, 0]]))
+    pack.files.set(`${path}.mcmeta`, paced(wide, high))
+    pack.runs.set(shape, { path, file, wide, by })
   }
   const painted = (name, file, color, redder) => {
     const made = wears && !isSquare(newest.read(file)) ? square(file, color ?? 0xFFFFFF, redder) : color === undefined ? copy(file) : repaint(file, color, redder)
@@ -1091,7 +1092,7 @@ export function dressMobs (pack, client, newest) {
     const pictures = boxes.get(shape)
     if (!pictures.includes(called)) pictures.push(called)
     const name = `refract:item/mob/${called}`
-    if (runs) running(name, file, runs)
+    if (runs) runningAs(shape, name, file, runs)
     else if (red) painted(name, file, color === undefined ? HURT[0] : times(HURT[0], color), HURT[1])
     else painted(name, file, protocol < SINCE.plainPictures && misread(newest.read(file)) ? color ?? 0xFFFFFF : color)
     const n = pictures.indexOf(called)
@@ -1107,9 +1108,9 @@ export function dressMobs (pack, client, newest) {
   }).filter(Boolean)
   // Puts those of some layers into it, and gives the layers as the engine has them. What a mob wears isn't red with it, and eyes that shine stay as they are.
   const drawn = (layers, isWorn = false) => layers.map(layer => {
-    const { shape, picture, color, shines, dyed, family, placed } = layer
+    const { shape, picture, color, shines, unshaded, dyed, family, placed } = layer
     const stays = dyed === 'collar'
-    const reddens = (DARK.includes(picture) || (wears && !shines)) && !stays && !isWorn && !SHAPES[shape].afloat
+    const reddens = (DARK.includes(picture) || (wears && !shines && !unshaded)) && !stays && !isWorn && !SHAPES[shape].afloat
     const as = { shape: shapeNames.indexOf(shape), shines, dyed: !!dyed, reddens, stays, placed }
     if (!family) return as
     if (!known.has(family)) {

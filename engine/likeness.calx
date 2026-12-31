@@ -624,10 +624,10 @@ impl Likeness {
         return self.looks.filter(|l| its.has(l.kind)).map(|l| (l.kind, l.layers.map(|one| Model { number: one.number, item: one.item, bones: self.sheets[one.shape].bones.len() })))
     }
 
-    // The number of the first model of the wind charges, for `charges`. Both kinds have the same.
-    fn air(self, its: Charges) -> i32? {
+    // The number of the first model of the wind charges and the item that has it, for `charges`. Both kinds have the same.
+    fn air(self, its: Charges) -> (i32, i32)? {
         let at = self.looks.position(|l| its.has(l.kind)) else return none
-        return some(self.looks[at].layers[0].number)
+        return some((self.looks[at].layers[0].number, self.looks[at].layers[0].item))
     }
 
     // The number of the first model of what hangs over a spawner, for `omens`.

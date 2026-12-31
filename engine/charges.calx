@@ -1,4 +1,4 @@
-/// Wind charges as they really look, in the games that lack them (1.14 to 1.20.2) or draw them another way (1.20.3 and 1.20.4). `docs/dev/MOB_LOOKS.md` has more of it.
+/// Wind charges as they really look, in the games that lack them (1.9 to 1.20.2) or draw them another way (1.20.3 and 1.20.4). `docs/dev/MOB_LOOKS.md` has more of it.
 ///
 /// **In a game with displays**, from 1.19.4 on:
 ///
@@ -16,6 +16,9 @@
 /// three. A slime of the size 4 is a box of 2.08 each way, and there is nothing nearer to 2.3125 that isn't drawn. It would push who comes near, as every mob does. So all of them are in a team that
 /// pushes nobody, which lists their UUIDs once and for all. A game turns a stand by the way it faces over three ticks, so it turns as evenly as the real one.
 ///
+/// **Up to 1.13.2** a snowball always looks like one. So there an item that lies on the ground is what all of it rides, as such a one can have any model, and is as high. Nobody sees it, or it would have a
+/// shadow. Up to 1.9.4 nothing can be without weight, so the item is told to go up by as much more as it falls in a tick.
+///
 /// `likeness` has all of it done in its own passes.
 module charges
 
@@ -31,8 +34,10 @@ import types.lpvec
 import whereabouts.{Moves, moves, place}
 import wire.{MAX_STRING, Reader, Uuid, Writer, degrees_to_angle}
 
-/// The first client whose snowballs carry an item of their own (1.14, `ThrowableItemProjectile`), the first with displays, the first that has its riders all of its height above a mount and not three quarters of it (1.20.2, `Entity.getPassengerAttachmentPoint`), and the
+/// The first client that has models by how worn an item is (1.9), the first in which something can be without weight (1.10, `Entity.hasNoGravity`), the first whose snowballs carry an item of their own (1.14, `ThrowableItemProjectile`), the first with displays, the first that has its riders all of its height above a mount and not three quarters of it (1.20.2, `Entity.getPassengerAttachmentPoint`), and the
 /// first whose own wind charges look as the newest one's.
+const HAS_MODELS: i32 = 107
+const CAN_FLOAT: i32 = 210
 const HAS_ITEMS: i32 = 477
 const DISPLAYS: i32 = 762
 const ON_TOP: i32 = 764
@@ -45,11 +50,13 @@ const EACH: i32 = 7
 const UUIDS: i64 = 0x5E7A0C1B6F2D4E85
 
 /// How large a charge is, how far its box goes below its place (`AbstractWindCharge.makeBoundingBox`, 26.4.1 jar), and how much farther than that on each side the crosshair hits it
-/// (`Projectile.getPickRadius`). And how high a snowball is.
+/// (`Projectile.getPickRadius`). And how high a snowball is, and an item that lies on the ground.
 const SIZE: f64 = 0.3125
 const BELOW: f64 = 0.15
 const AROUND: f64 = 1.0
 const SNOWBALL: f64 = 0.25
+/// By how much more such an item falls in each tick (`EntityItem.onUpdate`, 1.9.4 jar).
+const FALLS: f64 = 0.04
 /// How far it is seen, as a part of the 64 blocks of a display: 256 times its size, four times as far as most entities are (`AbstractHurtingProjectile.shouldRenderAtSqrDistance`, 26.4.1 jar).
 const SEEN: f32 = 1.25
 
@@ -99,6 +106,7 @@ const MORE: u8 = 0x80
 const FLAGS: u8 = 0
 const WEIGHTLESS: u8 = 5
 const POSE: u8 = 6
+/// The item of a snowball, and of one that lies on the ground.
 const THROWN: u8 = 8
 const WIDTH: u8 = 8
 const HEIGHT: u8 = 9
@@ -129,7 +137,10 @@ pub struct Charges {
     /// The server's entity types.
     kinds: List<i32>
     interaction: i32
-    snowball: i32
+    /// What flies with all the rest on it: a snowball, or an item that lies on the ground (`lies`). And how much faster than its charge that has to go up.
+    carrier: i32
+    lies: bool
+    falls: f64
     /// What shows the wind and the core: a display, or an armor stand (`stands`).
     display: i32
     stands: bool
@@ -167,8 +178,9 @@ pub struct Flights {
     charges: SortedMap<i32, Charge>
     /// Whether there are any. To read that costs nothing, and it is asked for every packet.
     pub aloft: bool = false
-    /// The number of its first model, if the client has a pack with them, and how it is told which.
+    /// The number of its first model, if the client has a pack with them, the item that has them where they are told apart by wear, and how it is told which.
     model: i32? = none
+    item: i32 = 0
     how: How = How.Swap
     next: i32
     /// The tick the server's next packet comes in.
@@ -198,15 +210,18 @@ impl Flights {
 
 /// What a client of protocol `client` needs, whose server has the play packets `packets`. None if its game can't show them or has them.
 pub fn charges(client: i32, packets: List<str>) -> Charges? {
-    if client < HAS_ITEMS or client >= HAS_THEM { return none }
+    if client < HAS_MODELS or client >= HAS_THEM { return none }
     let stands = client < DISPLAYS
+    let lies = client < HAS_ITEMS
     let kind = |name: str| MOBS.to_list().position(|m| m.0 == name).map(|n| i32.wrap(n))
-    let (some(thrown), some(of_a_breeze), some(interaction), some(snowball), some(slime)) = (kind("wind_charge"), kind("breeze_wind_charge"), kind("interaction"), kind("snowball"), kind("slime")) else return none
+    let (some(thrown), some(of_a_breeze), some(interaction), some(carrier), some(slime)) = (kind("wind_charge"), kind("breeze_wind_charge"), kind("interaction"), kind(if lies { "item" } else { "snowball" }), kind("slime")) else return none
     let display = kind(if stands { "armor_stand" } else { "item_display" }) else return none
     return some(Charges {
         kinds: [thrown, of_a_breeze],
         interaction: interaction,
-        snowball: snowball,
+        carrier: carrier,
+        lies: lies,
+        falls: if client < CAN_FLOAT { FALLS } else { 0.0 },
         display: display,
         stands: stands,
         slime: slime,
@@ -261,7 +276,7 @@ impl Charges {
         let charge = try r.varint()
         let c = mut f.charges.find(charge) else return none
         if id == self.speed {
-            c.speed = r.rest()
+            c.speed = try self.lifted(r.rest())
             return some(flies(c.first, c.speed))
         }
         // The slime is told nothing of a charge that burns or glows: it would be seen.
@@ -288,17 +303,17 @@ impl Charges {
         _ = try lpvec.read(mut r)
         let to = r.mark()
         r.seek(from)
-        let c = Charge { first: f.next_ones(), came: f.tick, speed: try r.bytes(to - from) }
+        let c = Charge { first: f.next_ones(), came: f.tick, speed: try self.lifted(try r.bytes(to - from)) }
         if self.stands { return some(self.stood(mut f, id, c, model, at, mut out)) }
         let low = Vec { x: at.x, y: at.y - BELOW - AROUND, z: at.z }
         out.push(self.sized(id, SIZE + 2.0 * AROUND, SIZE + 2.0 * AROUND))
-        out.push(self.spawned(c.first, self.snowball, Vec { x: at.x, y: at.y - self.lower(), z: at.z }))
-        out.push(self.emptied(c.first, f.how, model + NOTHING))
+        out.push(self.spawned(c.first, self.carrier, Vec { x: at.x, y: at.y - self.lower(), z: at.z }))
+        out.push(self.emptied(f, c.first, model + NOTHING))
         out.push(self.spawned(c.first + LIFT, self.interaction, low))
         out.push(self.sized(c.first + LIFT, 0.0, (BELOW + AROUND) / self.rides))
         for part in [WIND, CORE] {
             out.push(self.spawned(c.first + part, self.display, at))
-            out.push(self.shows(c.first + part, f.how, model + part))
+            out.push(self.shows(f, c.first + part, model + part))
         }
         out.push(self.carries(c.first, [id, c.first + LIFT]))
         out.push(self.carries(c.first + LIFT, [c.first + WIND, c.first + CORE]))
@@ -331,8 +346,8 @@ impl Charges {
         w.varint(INT)
         w.varint(SLIME_SIZE)
         out.push(self.data(w))
-        out.push(self.spawned(c.first, self.snowball, low))
-        out.push(self.emptied(c.first, f.how, model + NOTHING))
+        out.push(self.spawned(c.first, self.carrier, low))
+        out.push(self.emptied(f, c.first, model + NOTHING))
         for part in self.shown() {
             out.push(self.spawned(c.first + part, self.display, Vec { x: at.x, y: low.y + SNOWBALL * SITS + STAND_SITS, z: at.z }))
             w = Writer.new()
@@ -349,7 +364,7 @@ impl Charges {
                 for _ in 0..3 { w.f32(0.0) }
             }
             out.push(self.data(w))
-            out.push(self.wears(c.first + part, f.how, model, part))
+            out.push(self.wears(f, c.first + part, model, part))
         }
         var riders: List<i32> = [id]
         for part in self.shown() { riders.push(c.first + part) }
@@ -379,19 +394,19 @@ impl Charges {
     }
 
     // Gives the stand `id`, which is number `part` of them, what it has of the models that begin at `model`.
-    fn wears(self, id: i32, how: How, model: i32, part: i32) -> Drawn {
+    fn wears(self, f: Flights, id: i32, model: i32, part: i32) -> Drawn {
         var w = Writer.new()
         w.varint(id)
         for (i, slot) in PLACES.enumerate() {
             let its = HAVE[usize.wrap(part - 1)][i]
             if its == NOTHING { continue }
             w.u8(if i + 1 < PLACES.len() { slot | MORE } else { slot })
-            looks_like(mut w, how, 0, model + its, WHITE)
+            looks_like(mut w, f.how, f.item, model + its, WHITE)
         }
         return Drawn { id: self.equipment, body: w.into_bytes() }
     }
 
-    fn part(self, id: i32, how: How, model: i32, part: i32) -> Drawn { return if self.stands { self.wears(id, how, model, part) } else { self.shows(id, how, model + part) } }
+    fn part(self, f: Flights, id: i32, model: i32, part: i32) -> Drawn { return if self.stands { self.wears(f, id, model, part) } else { self.shows(f, id, model + part) } }
 
     // The numbers of all there is of a charge besides its box.
     fn parts_of(self, c: Charge) -> List<i32> {
@@ -403,6 +418,16 @@ impl Charges {
 
     // The numbers of what shows something, behind that of the snowball.
     fn shown(self) -> List<i32> { return if self.stands { [1, 2, 3, 4, 5, 6] } else { [WIND, CORE] } }
+
+    // How fast what carries a charge has to go, which flies as `speed` says, in the server's form.
+    fn lifted(self, speed: own List<u8>) -> List<u8> ! Error {
+        if self.falls == 0.0 { return speed }
+        var r = Reader.new(speed)
+        let (x, y, z) = try lpvec.read(mut r)
+        var w = Writer.new()
+        lpvec.write(mut w, x, y + self.falls, z)
+        return w.into_bytes()
+    }
 
     // How far below its charge a snowball is. The middle of a slime on it is where that of the charge's box is.
     fn lower(self) -> f64 { return if self.stands { BELOW - SIZE / 2.0 + SLIME_HIGH / 2.0 + SNOWBALL * SITS } else { BELOW + AROUND + SNOWBALL * self.rides } }
@@ -442,17 +467,22 @@ impl Charges {
         return self.data(w)
     }
 
-    fn emptied(self, id: i32, how: How, model: i32) -> Drawn {
+    fn emptied(self, f: Flights, id: i32, model: i32) -> Drawn {
         var w = Writer.new()
         w.varint(id)
+        if self.lies {
+            w.u8(FLAGS)
+            w.varint(BYTE)
+            w.u8(INVISIBLE)
+        }
         w.u8(WEIGHTLESS)
         w.varint(YES)
         w.bool(true)
-        holds(mut w, THROWN, how, model)
+        holds(mut w, THROWN, f, model)
         return self.data(w)
     }
 
-    fn shows(self, id: i32, how: How, model: i32) -> Drawn {
+    fn shows(self, f: Flights, id: i32, model: i32) -> Drawn {
         var w = Writer.new()
         w.varint(id)
         w.u8(LARGER)
@@ -462,19 +492,20 @@ impl Charges {
         w.u8(REACHES)
         w.varint(FLOAT)
         w.f32(SEEN)
-        holds(mut w, ITEM, how, model)
+        holds(mut w, ITEM, f, model)
         return self.data(w)
     }
 
-    /// The pack has a model for them now that begins at number `model`, or none. Those that fly as their stand-ins go on so, as they are gone in a moment.
-    pub fn renews(self, f: mut Flights, model: i32?, how: How, out: mut List<Drawn>) {
-        f.model = model
+    /// The pack has a model for them now that begins at that number of that item, or none. Those that fly as their stand-ins go on so, as they are gone in a moment.
+    pub fn renews(self, f: mut Flights, model: (i32, i32)?, how: How, out: mut List<Drawn>) {
+        f.model = model.map(|m| m.0)
+        if let its = model { f.item = its.1 }
         f.how = how
         var gone = List<i32>()
         for c in f.charges.values() {
-            if let number = model {
-                out.push(self.emptied(c.first, how, number + NOTHING))
-                for part in self.shown() { out.push(self.part(c.first + part, how, number, part)) }
+            if let number = f.model {
+                out.push(self.emptied(f, c.first, number + NOTHING))
+                for part in self.shown() { out.push(self.part(f, c.first + part, number, part)) }
             } else {
                 for part in self.shown() { gone.push(c.first + part) }
             }
@@ -557,10 +588,10 @@ pub fn flies(id: i32, speed: List<u8>) -> List<u8> {
     return w.into_bytes()
 }
 
-fn holds(w: mut Writer, index: u8, how: How, model: i32) {
+fn holds(w: mut Writer, index: u8, f: Flights, model: i32) {
     w.u8(index)
     w.varint(STACK)
-    looks_like(mut w, how, 0, model, WHITE)
+    looks_like(mut w, f.how, f.item, model, WHITE)
 }
 
 // The turn of a part by `degrees` around what is up.

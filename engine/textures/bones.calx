@@ -342,8 +342,9 @@ const HALF_ROUND: [f64; 9] = [1.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, -1.0]
 const TINTED: str = ",\"tintindex\":0"
 /// How much larger what shines is, so that it isn't in the very place of what it lies on. 1.16.5 draws what is farther away first, and shows either of two in one place.
 const OVER: f64 = 1.01
-// What a model without boxes ends with, before its last bracket.
+// What a model without boxes ends with, before its last bracket. And one that nobody sees, for a game that takes none without.
 const NO_BOXES: str = "[]"
+const A_DOT: str = "\{\"from\":[8,8,8],\"to\":[8.01,8,8.01],\"faces\":\{\"up\":\{\"uv\":[0,0,1,1],\"texture\":\"#0\"\}\}\}"
 
 /// Whether an armor stand without a size wears a bone whose joint is at `at` (`joints`). The crosshair and arrows go through that one, and it has no outline of its own.
 /// But a game draws it only while it sees the place half a block around its feet, so what it wears must not begin far above them. And one that doesn't light it `by_box`
@@ -362,7 +363,7 @@ pub fn is_small(b: Bone, at: Vec, by_box: bool) -> bool {
 /// what has no boxes has a dot instead. Nobody wears that.
 pub fn worn(made: List<(Bone, List<u8>)>, how: u32) -> List<(Bone, List<u8>)> {
     // These say so already.
-    if how & UNSHADED != 0 { return made.copy() }
+    if how & UNSHADED != 0 { return if how & FILLED != 0 { made.map(|m| (m.0, dotted(m.1))) } else { made.copy() } }
     let at = joints(made.map(|m| m.0))
     var out = List<(Bone, List<u8>)>()
     for (i, one) in made.enumerate() {
@@ -372,13 +373,16 @@ pub fn worn(made: List<(Bone, List<u8>)>, how: u32) -> List<(Bone, List<u8>)> {
         var text = one.1[..one.1.len() - 2]
         if how & FILLED != 0 and text[text.len() - 2..] == NO_BOXES.to_bytes()[..] {
             _ = text.pop()
-            text.extend("\{\"from\":[8,8,8],\"to\":[8.01,8,8.01],\"faces\":\{\"up\":\{\"uv\":[0,0,1,1],\"texture\":\"#0\"\}\}\}]".to_bytes())
+            text.extend("{A_DOT}]".to_bytes())
         }
         text.extend(",\"display\":\{\"head\":\{\"translation\":{list([0.0, -RAISED, 0.0])},\"scale\":{list([size, size, size])}\}\}\}\n".to_bytes())
         out.push((one.0, text))
     }
     return out
 }
+
+// The model `made` with something in it.
+fn dotted(made: List<u8>) -> List<u8> { return String.from_utf8(made.copy())!.replace("\"elements\":[]", "\"elements\":[{A_DOT}]").to_bytes() }
 
 /// `models` without a color of the item's own on them, as the games up to 1.13.2 get them, where a hurt mob has a picture of its own. Up to 1.10.2 such a color on a shield is that of its banner
 /// (`ItemColors`), and black without one.
@@ -1144,12 +1148,16 @@ fn on_a_stand_each_side_is_where_a_display_has_it_and_as_bright() ! String {
     var shape = a_mob()
     shape.parts[3].boxes = [a_box([-2.0, -1.0, -3.0], [5.0, 2.0, 7.0]), a_box([-1.0, -2.0, -2.0], [2.0, 4.0, 5.0])]
     shape.parts[3].pose = Pose {}
+    // There is nothing else to it, as with a wind charge.
+    for i in 0usize..shape.parts.len() { if i != 3 { shape.parts[i].boxes = [] } }
     // Seen through, so that a side is there from inside too.
     let clear = Seen { picture: Decoded { width: 1, height: 1, channels: 2, pixels: [0, 255] } }
     let real = drawn((try bones(shape.copy(), ["right_leg"], [], "it", some(clear.copy()), UNSHADED))[1].1, "")
     assert(real.len() == 24, "{real.len()}")
-    for how in [UNSHADED | ON_A_HEAD, UNSHADED | ON_A_HEAD | FROM_BEHIND] {
+    for how in [UNSHADED | ON_A_HEAD, UNSHADED | ON_A_HEAD | FROM_BEHIND, UNSHADED | ON_A_HEAD | FROM_BEHIND | FILLED] {
         let made = worn(try bones(shape.copy(), ["right_leg"], [], "it", some(clear.copy()), how), how)
+        // One without a box would be an error in the oldest games.
+        assert(made.any(|m| String.from_utf8(m.1.copy())!.contains("\"elements\":[]")) == (how & FILLED == 0))
         // The first in the place of the bone, and behind that what is below and four for each box.
         assert(made.len() == 2 + 1 + 2 * 4)
         for slot in ["head", "thirdperson_righthand", "thirdperson_lefthand"] {
