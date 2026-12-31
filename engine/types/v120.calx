@@ -245,7 +245,7 @@ pub fn value(ids: Ids, serializer: i32, r: mut Reader, w: mut Writer) ! Error {
         S_POSE => w.varint(pose(ids, try r.varint())),
         S_LONG => w.varlong(try r.varlong()),
         S_FLOAT => try r.copy_to(mut w, 4usize),
-        S_STRING => w.string(try r.string(MAX_STRING), MAX_STRING),
+        S_STRING => try r.pass_string(mut w, MAX_STRING),
         S_COMPONENT => {
             if json_from == json_to {
                 try copy_text(ids, mut r, mut w)
@@ -306,7 +306,7 @@ pub fn value(ids: Ids, serializer: i32, r: mut Reader, w: mut Writer) ! Error {
             let has = try r.present()
             w.present(has)
             if has {
-                w.string(try r.string(MAX_STRING), MAX_STRING)
+                try r.pass_string(mut w, MAX_STRING)
                 try r.copy_to(mut w, 8usize)
             }
         },
@@ -398,7 +398,7 @@ fn recipe(ids: Ids, kind: String, r: mut Reader, w: mut Writer) ! Error {
             w.u8(notify)
         }
     } else if kind == "minecraft:crafting_shapeless" {
-        w.string(try r.string(MAX_STRING), MAX_STRING)
+        try r.pass_string(mut w, MAX_STRING)
         w.varint(try r.varint())
         let n = try r.count(MAX_LIST)
         w.varint(i32.wrap(n))
@@ -407,7 +407,7 @@ fn recipe(ids: Ids, kind: String, r: mut Reader, w: mut Writer) ! Error {
         }
         try slot(ids, mut r, mut w)
     } else if kind == "minecraft:smelting" or kind == "minecraft:blasting" or kind == "minecraft:smoking" or kind == "minecraft:campfire_cooking" {
-        w.string(try r.string(MAX_STRING), MAX_STRING)
+        try r.pass_string(mut w, MAX_STRING)
         w.varint(try r.varint())
         try ingredient(ids, mut r, mut w)
         try slot(ids, mut r, mut w)
@@ -415,7 +415,7 @@ fn recipe(ids: Ids, kind: String, r: mut Reader, w: mut Writer) ! Error {
         try r.copy_to(mut w, 4usize)
         w.varint(try r.varint())
     } else if kind == "minecraft:stonecutting" {
-        w.string(try r.string(MAX_STRING), MAX_STRING)
+        try r.pass_string(mut w, MAX_STRING)
         try ingredient(ids, mut r, mut w)
         try slot(ids, mut r, mut w)
     } else if kind == "minecraft:smithing_transform" {
@@ -445,7 +445,7 @@ fn recipe(ids: Ids, kind: String, r: mut Reader, w: mut Writer) ! Error {
 // A component in the same form on both sides: a JSON string, or an NBT tag.
 fn copy_text(ids: Ids, r: mut Reader, w: mut Writer) ! Error {
     if ids.from <= 764 {
-        w.string(try r.string(262144), 262144)
+        try r.pass_string(mut w, 262144)
     } else {
         try copy(mut r, mut w, form_of(ids.from), form_of(ids.to))
     }

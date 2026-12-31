@@ -93,7 +93,7 @@ import net.listener
 | Command | Does |
 |---|---|
 | `calx check f.calx` | Compiles `f.calx` and every module it imports, runs nothing. Use it after every edit. |
-| `calx test f.calx [word...]` | Runs the `@test` functions **of that one file**, each in its own process, in parallel. Words select tests whose names contain one. Set `CALX_NO_INCR=1` for it and for `calx run` ([why](TESTING.md#one-test-again-and-again)). |
+| `calx test f.calx [word...]` | Runs the `@test` functions **of that one file**, each in its own process, in parallel. Words select tests whose names contain one. A Calx from before 29 December 2026 needs `CALX_NO_INCR=1` for it and for `calx run` ([why](TESTING.md#one-test-again-and-again)). |
 | `calx fmt <folder or file>`, `calx fmt --check` | Formats in place, or reports and exits 1. No settings. |
 | `calx build [--release] f.calx [-o out]` | Writes `f.exe` and `f.pdb` beside the source unless `-o`. |
 | `calx run f.calx -- args` | Builds and runs. Worked from Git Bash here; an earlier report of exit 127 did not reproduce. |

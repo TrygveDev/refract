@@ -4,6 +4,9 @@
 /// A closed shulker is a block wide and high and sits in the middle of one, where nothing else is. So its cell gets a barrier, which 1.8 has too and draws nothing for. The
 /// magma cube is 1.02 blocks wide and sticks out of it, and so is what the player aims at.
 ///
+/// The server has air there, and says so again to who stands on it, at most every ten seconds (`ServerPlayer.forceSendPlayerSupportBlocks`, 26.4.1 jar). The barrier stays through
+/// that, and through a chunk that comes again.
+///
 /// Not covered: a shulker that rides something, which can be anywhere, and what an open one is longer by.
 module steps.s047_107.shells
 
@@ -40,6 +43,21 @@ pub fn update(ctx: mut Ctx<Store>, id: i32) {
     let at = now else return
     ctx.store.shells.insert(id, at)
     block(mut ctx, at, BARRIER)
+}
+
+/// What the client gets for the server's block at `at`, where it is `state` in 1.8's numbers: a barrier for air that a shulker fills.
+pub fn over(store: Store, at: Position, state: i32) -> i32 {
+    if state != AIR or store.shells.is_empty() { return state }
+    for (_, its) in store.shells { if its == at { return BARRIER } }
+    return state
+}
+
+/// Puts the shells in the chunk at `x`, `z` there again, after the chunk itself.
+pub fn again(ctx: mut Ctx<Store>, x: i32, z: i32) {
+    if ctx.store.shells.is_empty() { return }
+    var cells = List<Position>()
+    for (_, its) in ctx.store.shells { if its.x >> 4 == x and its.z >> 4 == z { cells.push(its) } }
+    for its in cells { block(mut ctx, its, BARRIER) }
 }
 
 /// Takes the shell of entity `id` away, if it has one.
