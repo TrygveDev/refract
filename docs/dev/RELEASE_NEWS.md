@@ -9,12 +9,18 @@ Check each claim against the release notes or [compatibility report](../COMPATIB
 Record later changes here when the pull request title alone would miss something important.
 Before the next release, move those details into its release files. Remove each line once you have covered it.
 
+- On 1.9 to 1.13.2 with the pack, the durability bar of copper and netherite armor is now within one pixel of the right length.
+- On 1.13 to 1.13.2 with the pack, you can aim at the ceiling of a vine on all four walls and reach under a straight chorus branch.
+- On 1.9 to 1.13.2 with the pack, you stand two pixels down in mud and can aim at its full height.
 - On 1.13 to 1.13.2 with the pack, you can see whether a lectern has a book on it.
+- **On 1.13 to 1.13.2, the recipe book of a blast furnace or a smoker shows only what that one can make.** It used to show everything a furnace makes.
 - **On 1.8 with the pack, 141 newer whole blocks look like themselves up close**, up from 101: now also stripped logs, resin, sulfur, cinnabar and calcite bricks, packed mud, honeycomb and corals.
 - **The game downloads its pack again once.** Since 0.5.0, 26 of the 31 packs had changed anyway. Only 1.8 to 1.12.2 get a new download just for the order of the files. From now on, changing one pack leaves the others alone.
+- **On 1.9 to 1.13.2 with the pack, you can aim at carrots, potatoes and nether wart at their full height as they grow.** A click near the top could hit the block behind them.
 - **On 1.16 to 1.19.3, floating text from plugins has its own size with the pack, with its own box and its shadow.** It used to look like a name tag, however large the plugin made it. On 1.19.3 and older, floating text also stands a pixel lower, as on 26.4.
 - **On 1.9 to 1.19.3, players are no longer thrown out when a plugin takes away more than 64 moving blocks, items or texts at once.** That could happen on 0.5.0 too.
   *For whoever makes the release:* then take the two sentences about 0.5.0 and the next release out of "Keep Refract running" in `plugin/README.md`.
+- **On 1.9 to 1.19.3, floating text over a mob goes with it again when you walk away and come back.** It could stay behind in the air.
 - **On 1.9 to 1.19.3, many blocks, items or texts that set out at the same time move smoothly.** They could jump to where they were going, on 0.5.0 too.
 - **On 1.9 to 1.19.3, floating text over a player or a mob no longer comes back with its old words** when it changed while it was too far away to see. A text that changed while it was on its way somewhere could keep its old words too.
 - **On 1.8 to 1.12.2, cod, salmon and tropical fish are silent while they swim, as they are today.** You used to hear a silverfish. On 1.8 a snow golem no longer sounds like steps in the snow while it stands still.
@@ -25,6 +31,8 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.14 to 1.15.2, wolf armor shows how worn it is, with the pack.** The bar hides while you ride.
 - **On 1.8 you can stay on top of a shulker.** After at most ten seconds you used to sink into it and be put back again and again, until it moved.
 - **On 1.14 to 1.21.4, some newer blocks no longer change when an arrow hits them, with the pack.** From 1.16 on planks and logs such as cherry and mangrove could turn into another kind, and up to 1.16.5 a copper grate could vanish, each until you came back to the place.
+- **On 1.15 to 1.18.2, pale moss blocks take a moment to dig with the pack**, instead of breaking in one click.
+- **On 1.18 to 1.19.3, the outline of a decorated pot is the size of the pot, with the pack.** It used to be a whole block.
 
 ### Out with 0.5.0, but not in its texts
 

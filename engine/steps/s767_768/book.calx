@@ -22,6 +22,8 @@ import wire.{MAX_STRING, Writer}
 /// The first version with a recipe book, 1.12, and the first that has to be told its recipes, 1.13.
 const BOOK_FROM: i32 = 335
 const DECLARED_FROM: i32 = 393
+/// The first with a blast furnace and a smoker, 1.14.
+const OWN_BOOKS_FROM: i32 = 477
 
 /// `unlock_recipes` actions (`ClientboundRecipePacket.State`, 1.21.1 jar).
 pub const KNOWN: i32 = 0
@@ -165,8 +167,11 @@ impl Book {
         return some((self.unlock(KNOWN, changed, lit), forgotten))
     }
 
-    /// Whether the book `book` is open.
-    pub fn open(self, book: usize) -> bool { return self.settings[book * 2usize] != 0 }
+    /// Whether the book `book` is open. Up to 1.13.2 a blast furnace and a smoker have the furnace's.
+    pub fn open(self, book: usize) -> bool {
+        let at = if self.client < OWN_BOOKS_FROM { book.min(1usize) } else { book }
+        return self.settings[at * 2usize] != 0
+    }
 
     pub fn unlock(self, action: i32, names: List<i32>, highlights: List<i32>) -> Writer {
         var w = Writer.new()
