@@ -458,7 +458,7 @@ fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, told: 
     let way = if direction == DIRECTION_CLIENTBOUND { Bound.Clientbound } else { Bound.Serverbound }
     let id = i32.wrap(packet)
     if t.times() { t.clock(tick(net)) }
-    if way == Bound.Clientbound and asking.listens(packet) and asking.takes(try net.packet_read()) {
+    if way == Bound.Clientbound and asking.listens(packet) and asking.takes(packet, try net.packet_read()) {
         if asking.waits() { asking.send(net, CURRENT, protocol, tick(net)) }
         try net.packet_cancel()
         return 0
