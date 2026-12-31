@@ -377,6 +377,20 @@ fn a_name_in_a_box_has_the_color_of_the_list() {
 }
 
 @test
+fn the_last_stack_in_a_slot_wins_and_the_others_stay_in_place() {
+    let s = seen_by(340)
+    var w = varints([1, 1, 1])
+    // The mark belongs to stone ("1" on 1.12.2), so it cannot turn granite into stone.
+    let tag = parse_snbt(#"{BlockEntityTag:{Items:[{Slot:2b,id:"stone"},{Slot:0b,id:"1",tag:{"Refract|765":2}},{Slot:2b,id:"granite",tag:{"Refract|765":2}}]}}"#)!
+    write(mut w, Form.Nameless, some(tag))
+    var held = varints([3])
+    held.raw(stack(1, []))
+    held.varint(0)
+    held.raw(stack(2, []))
+    assert(up(s, w.into_bytes()) == stack(1, [(51, held)]))
+}
+
+@test
 fn every_item_comes_back_out_of_a_box_as_itself() {
     // One version per way an item is written, and each that renamed one.
     for client in [765, 764, 762, 754, 578, 404, 340, 315] {
