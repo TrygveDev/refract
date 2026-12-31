@@ -214,6 +214,19 @@ test('a leaf that a stand wears is as much brighter as the game makes it darker,
   assert.ok(one.length * 2 === both.length && both.length > 0)
 })
 
+test('what a stand shows of a block near by is as bright as that block farther off, from 1.17 to 1.19.3', () => {
+  const newest = jarOf({ dripleaf_stem: POST })
+  const look = { parts: parts('dripleaf_stem'), states: [0], is: { collision: [] } }
+  const made = (protocol, close) => {
+    const files = new Files(newest, jarOf({}), protocol)
+    dressCoats(files, [{ block: { name: 'dripleaf_stem', facts: {}, looks: [look] }, bare: [], unders: new Map([[look, { as: 5 }]]), close }])
+    return [...files.files].filter(([path]) => path.endsWith('.png')).map(([path, f]) => [path, f.alpha])
+  }
+  const usual = [['assets/minecraft/textures/block/dripleaf_stem.png', undefined]]
+  assert.deepEqual([755, 761].map(id => made(id, true)), Array(2).fill([['assets/refract/textures/block/dripleaf_stem_near.png', 253]]))
+  assert.deepEqual([made(754, true), made(762, true), made(761, false)], [usual, usual, usual])
+})
+
 test('from 1.17 to 1.19.3 all a block draws without shade is as bright on a stand, whichever way it looks', () => {
   const box = (shade, texture) => ({ from: [6, 0, 6], to: [10, 10, 10], ...shade === undefined ? {} : { shade }, faces: Object.fromEntries(SIDES.map(side => [side, { texture }])) })
   const pictures = (protocol, elements, about, x) => {

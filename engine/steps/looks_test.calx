@@ -6057,3 +6057,49 @@ fn a_horn_that_a_click_puts_somewhere_is_sent_again() ! Error {
         }
     }
 }
+
+/// A floor all of flat pale moss, of which only those have a stand that the player looks at: who turns has others there, and the old ones stay over their blocks for some ticks, so that nothing of what lies under them is seen.
+@test
+fn the_nearest_moss_carpets_go_by_where_the_player_looks() ! Error {
+    for client in [498, 578, 756, 758, 761] {
+        var rig = Rig.new(client, ON)
+        rig.login()
+        rig.t.clock(100)
+        _ = rig.server("chunk_batch_start", Writer.new())
+        _ = rig.answer(LOADED)
+        var at = Writer.new()
+        for v in [8.5, 68.0, 8.5] { at.f64(v) }
+        for v in [0.0f32, 30.0f32] { at.f32(v) }
+        at.u8(1)
+        _ = rig.does("position_look", at)
+        var floor = Writer.new()
+        floor.i64(4)
+        floor.varint(256)
+        for i in 0..256 { floor.varlong((37671i64 << 12) | i64((i << 4) | 4)) }
+        _ = rig.server("multi_block_change", floor)
+        var still = Writer.new()
+        for v in [8.5, 68.0, 8.6] { still.f64(v) }
+        still.u8(1)
+        _ = rig.does("position", still)
+        let count = |names: List<String>, what: str| names.filter(|n| n.starts_with(what)).len()
+        // A little turn changes nothing, and one to the side gives the carpets there a stand.
+        for (yaw, changes) in [(4.0f32, false), (90.0f32, true)] {
+            rig.out = Output.new()
+            var look = Writer.new()
+            for v in [yaw, 30.0f32] { look.f32(v) }
+            look.u8(1)
+            let names = rig.does("look", look)
+            assert((count(names, "spawn_entity") > 5usize) == changes and count(names, "entity_destroy") == 0usize and (names.any(|n| n.ends_with("block_change"))) == changes, "{client} to {yaw}: {names}")
+        }
+        // The first ones go when their blocks are drawn again.
+        for (tick, goes) in [(104i64, false), (105i64, true), (106i64, false)] {
+            rig.t.clock(tick)
+            rig.out = Output.new()
+            var look = Writer.new()
+            for v in [90.0f32, 30.0f32] { look.f32(v) }
+            look.u8(1)
+            let names = rig.does("look", look)
+            assert((count(names, "entity_destroy") > 0usize) == goes and count(names, "spawn_entity") == 0usize, "{client} in tick {tick}: {names}")
+        }
+    }
+}
