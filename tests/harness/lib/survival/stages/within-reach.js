@@ -5,8 +5,9 @@ import { shownOn, stateText } from '../../../../../tools/textures/shown.js'
 import { HOME } from '../context.js'
 import { listen, through } from '../player.js'
 
-/** How a player gets on, in blocks a tick: https://minecraft.wiki/w/Transportation has them in blocks a second. */
-const PACES = [['walks', 0.216], ['sprints and jumps', 0.36], ['rides a fast horse', 0.71], ['flies with a rocket', 1.68], ['rows on packed ice', 2], ['rows on blue ice', 3.63]]
+/** How a player gets on, in blocks a tick: https://minecraft.wiki/w/Transportation has them in blocks a second. The last ones turn round every so many blocks. */
+const PACES = [['walks', 0.216], ['sprints and jumps', 0.36], ['rides a fast horse', 0.71], ['flies with a rocket', 1.68], ['rows on packed ice', 2], ['rows on blue ice', 3.63],
+  ['sprints and turns back', 0.36, 9], ['rides and turns back', 0.71, 20]]
 const EYES = 1.62
 /** From the eyes to the middle of a block that can be clicked: 5 blocks to its outline in creative mode, 4.5 in survival. */
 const REACH = 5.3
@@ -53,17 +54,19 @@ export default {
     }
     try {
       for (const row of rows) await fill(row.z, row.text)
-      for (const [what, pace] of PACES) {
+      for (const [what, pace, turn] of PACES) {
         await place(from + 2)
         const start = { ...said }
         const least = []
         // Half the way is enough for who walks.
         const end = pace < 0.5 ? HOME.x - LONG / 4 : to - 2
         const way = function * () {
-          for (let x = from + 2; x < end; x += pace) {
+          let x = from + 2
+          for (let gone = 0; turn ? gone < 4 * turn : x < end; gone += pace) {
             // What the game has as the player gets there, and not a line later.
             least.push(wrong(x))
             yield { x, y: HOME.y, z: Z }
+            x += turn && Math.floor(gone / turn) % 2 ? -pace : pace
           }
         }
         await through(ctx, way(), true)
