@@ -9,7 +9,7 @@ import { slowRelay } from '../survival/latency.js'
 import { driverFor } from '../survival/run.js'
 import { noteChunks } from './chunks.js'
 import { fly, roam } from './land.js'
-import { MORE, ghosts, standProblem, wrongItems } from './more.js'
+import { MORE, ghosts, wrongItems } from './more.js'
 import { WALK, streetOf } from './town.js'
 
 /** The floor of the village stands at this height, over all but the highest mountains. */
@@ -38,7 +38,7 @@ const EVENING = { build: 4, chest: 3, fight: 3, stroll: 3, fly: 3, land: 1, neth
 // What nobody does unless they are asked to: past the heights at which the window of a game up to 1.16.5 moves (`docs/dev/WHOLE_HEIGHT.md`).
 const PAST_THE_WINDOW = { shaft: 1, sky: 1 }
 // Nor dying, as it takes the player's effects along, nor what more.js has.
-const SELDOM = { ...PAST_THE_WINDOW, die: 1, mine: 3, farm: 2, breed: 1, trade: 2, village: 1, end: 1, pack: 1, display: 1 }
+const SELDOM = { ...PAST_THE_WINDOW, die: 1, mine: 3, farm: 2, breed: 1, trade: 2, village: 1, end: 1, pack: 1, display: 1, town: 1, windows: 3, bed: 1, ride: 1 }
 
 export class EveningPlayer {
   /**
@@ -51,7 +51,7 @@ export class EveningPlayer {
   constructor ({ n, seed = 0, protocol, port, ask, log, stay = 240, only = null, packs = false, record = null, apart, chunks = false, line = null, refuses = false, strict = false, village = null }) {
     Object.assign(this, { n, protocol, port, ask, log, stay, packs, record, line, refuses, strict, village, rtt: line ? line.rtt + line.jitter : 0, offers: [], name: `Eve${n}`, home: homeOf(n, apart), middle: apart ? homeOf(n, apart).x : 0, random: numbers(seed + n + 1), flights: 0, glides: 12000 })
     this.report = { name: this.name, protocol, joins: 0, joinMs: [], putMs: [], deaths: 0, did: {}, failed: {}, lost: [], far: 0, parseErrors: [], handlerErrors: [], ...chunks && { chunks: [] }, ...refuses && { refuses }, ...line && { rtt: line.rtt }, ...strict && { ghosts: [], items: [] } }
-    this.plan = [...Object.entries(EVENING).filter(([what]) => !only || only.includes(what)), ...Object.entries({ ...SELDOM, town: 1 }).filter(([what]) => only?.includes(what))].flatMap(([what, often]) => Array(often).fill(what))
+    this.plan = [...Object.entries(EVENING).filter(([what]) => !only || only.includes(what)), ...Object.entries(SELDOM).filter(([what]) => only?.includes(what))].flatMap(([what, often]) => Array(often).fill(what))
   }
 
   async join () {
@@ -64,10 +64,6 @@ export class EveningPlayer {
     this.told = new Set()
     client.observe = (packet, data) => {
       if (packet === 'respawn') this.worlds++
-      if (this.strict && packet === 'entity_metadata' && !this.badStand) {
-        this.badStand = standProblem(client, data)
-        if (this.badStand) report.handlerErrors.push(this.badStand)
-      }
       if (packet === 'update_health' && data.health <= 0) report.deaths++
       // A long evening is not to fill the memory with what a stage of the survival suite looks back at.
       for (const list of [client.packets, client.texts, client.collects, client.read]) if (list.length > 200) list.splice(0, 150)

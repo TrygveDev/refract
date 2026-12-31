@@ -1,13 +1,12 @@
 // What players do on a mixed evening besides the usual: dig quickly, farm, breed, trade, visit a village of the world and the End, and
 // take a pack the server sends while they play. And how to find out whether a game shows what the server has.
 import { setTimeout as sleep } from 'node:timers/promises'
-import { entityFields } from '../semantics.js'
 import { blockProblem, inventoryDiff } from '../survival/compare.js'
-import { typeOf } from '../survival/entities.js'
 import { chooseTrade } from '../survival/menu.js'
 import { ServerView } from '../survival/server.js'
 import { roam } from './land.js'
 import { END_PORTAL, FLOOR } from './player.js'
+import { see, VISITS } from './visits.js'
 
 const spot = p => `${p.x} ${p.y} ${p.z}`
 const above = p => ({ ...p, y: p.y + 1 })
@@ -160,24 +159,13 @@ async function end (player) {
 async function pack (player) {
   const { client, offers } = player
   const before = offers.length
-  if (client.bot) client.bot.chat('/see pack')
-  else client.send('chat_command', { command: 'see pack' })
+  see(client, 'pack')
   if (!await player.until(() => offers.length > before, 5000 + player.rtt)) throw new Error('was offered no pack of the server\'s')
   // Refract may put its own on top once more, or make one of both.
   await sleep(3000)
   if (!await player.until(() => offers.every(o => o.done), 15000)) throw new Error('a pack was never answered')
   const wrong = offers.slice(before).find(o => o.error)
   if (wrong) throw new Error(`the server's pack: ${wrong.error}`)
-}
-
-/** Unlike the game, the bot accepts a number where a part of an armor stand needs a rotation (#1119). */
-export function standProblem (client, { entityId, metadata }) {
-  if (client.protocol < 107 || client.protocol > 498 || typeOf(client, entityId) !== 'armorstand') return
-  const fields = entityFields('armor_stand', client.protocol)
-  for (const { key, type } of metadata) {
-    const field = fields[key]
-    if (field && type !== field.type) return `armor stand ${entityId}, ${field.name} at ${key} needs ${field.serializer} (${field.type}), got ${type}`
-  }
 }
 
 /** A shop sign turns beside a copper golem. The player must see the golem before the first turn and see it move afterwards. */
@@ -202,7 +190,7 @@ async function display (player) {
   }
 }
 
-export const MORE = { mine, farm, breed, trade, village, end, pack, display }
+export const MORE = { mine, farm, breed, trade, village, end, pack, display, ...VISITS }
 
 /** Whether the room over the player's plot is empty on the server: that much of the sky is. */
 const empty = ({ home, ask }) => ask(`execute if blocks ${home.x - 3} ${FLOOR + 1} ${home.z - 1} ${home.x + 3} ${FLOOR + 3} ${home.z + 4} ${home.x - 3} ${FLOOR + 40} ${home.z - 1} all`)

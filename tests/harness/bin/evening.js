@@ -35,7 +35,8 @@ const USAGE = `usage: node bin/evening.js --task <name> [options]
   --only <a,b,..>     only some of build, chest, fight, stroll, fly, land, nether, and three that nobody does otherwise: die, shaft, from
                       the village down to y 12, and sky, with an elytra down from y 300. Of these too nobody does any otherwise: mine, a wall
                       dug as fast as it goes, farm, breed, trade, village, a walk in one the world has made, end, through the portal to the End,
-                      display, a turning sign beside a golem, and pack, one that another plugin sends in the middle of play, which needs --beside build/plugin/shown.calcite
+                      display, a turning sign beside a golem, town, bed, ride, windows and pack, one that another plugin sends in the middle of play.
+                      Both windows and pack need --beside build/plugin/shown.calcite
   --latency <a-b>     every second player sits a to b milliseconds from the server, there and back, with jitter within that range.
                       With --strict on GitHub, the local line loses 0.2 percent of packets too
   --strict            the players look whether their game shows what the server has: the blocks before their house after all they do, and what they
@@ -163,7 +164,7 @@ run(async () => {
   const seed = Number(values.seed ?? 0)
   if (!Number.isSafeInteger(seed)) throw new Error('--seed needs an integer')
   const beside = values.beside?.split(',').map(f => path.resolve(f))
-  if (only?.includes('pack') && !beside?.some(f => path.basename(f) === 'shown.calcite')) throw new Error('--only pack needs --beside build/plugin/shown.calcite')
+  if (only?.some(w => ['pack', 'windows'].includes(w)) && !beside?.some(f => path.basename(f) === 'shown.calcite')) throw new Error('pack and windows need --beside build/plugin/shown.calcite')
   const strict = values.strict
   if (values['no-plugin'] && protocols.some(p => p !== 779)) throw new Error('Without Refract only 26.4.1 can join: --clients 26.4.1')
   if (values.weigh && !protocols.slice(0, players).includes(779)) throw new Error('--weigh needs a 26.4.1 player to record: --clients 26.4.1,... or more --players')

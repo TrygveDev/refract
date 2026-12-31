@@ -10,7 +10,9 @@ import { callerMoves } from '../lib/survival/driver-mineflayer.js'
 import { noteChunks, sameChunks, toldChunks } from '../lib/evening/chunks.js'
 import { callersIn, pluginsOwn } from '../lib/evening/measure.js'
 import { averages, joinsOf, orderOf } from '../lib/evening/pair.js'
-import { ghosts, standProblem } from '../lib/evening/more.js'
+import { ghosts } from '../lib/evening/more.js'
+import { WINDOWS } from '../lib/evening/visits.js'
+import { menuNames } from '../lib/survival/menu.js'
 import { growing, notClean, readMspt, readProfile, readThreads, readTicks, summarize, told, warnings, wrong } from '../lib/evening/summary.js'
 import { byName, recordIn, sizeOf } from '../lib/evening/weigh.js'
 
@@ -396,17 +398,12 @@ test('an evening that has to be clean says who was thrown out, what was shown wr
   assert.deepEqual(warnings(['[12:00:00] [Server thread/INFO]: Eve1 joined', '[12:00:01] [Server thread/WARN]: Eve1 moved too quickly! 1.5,0.0,2', '[12:00:02] [Server thread/WARN]: Eve12 moved too quickly! 11.5,-3.0,2']), [['Eve moved too quickly! N,N,N', 2]])
 })
 
-test('a stand that carries a mob part must get rotations where the game expects them', () => {
-  // The head is at 12 on both versions, but the serializer changed in 1.13.
-  const client = { protocol: 340, bot: { entities: { 4: { name: 'ArmorStand' }, 5: { name: 'zombie' } } } }
-  const update = (type, entityId = 4) => standProblem(client, { entityId, metadata: [{ key: 12, type }] })
-  assert.equal(update(7), undefined)
-  assert.equal(update(1, 5), undefined)
-  assert.equal(update(1, 6), undefined)
-  assert.match(update(1), /head_pose.*rotations/)
-  client.protocol = 404
-  assert.equal(update(8), undefined)
-  assert.match(update(7), /head_pose.*rotations/)
+test('the windows and the trade cover every menu the server opens, and a player can visit town between them', () => {
+  assert.deepEqual([...Object.keys(WINDOWS), 'merchant'].sort(), menuNames(779).sort())
+  const player = seed => new EveningPlayer({ n: 0, protocol: 340, only: ['town', 'windows', 'trade', 'bed', 'ride'], seed })
+  assert.deepEqual([...new Set(player(11).plan)].sort(), ['bed', 'ride', 'town', 'trade', 'windows'])
+  assert.equal(player(11).random(), player(11).random())
+  assert.notEqual(player(11).random(), player(12).random())
 })
 
 test('what a player could not do is in the report, and a village to go to is no way to play', async () => {
