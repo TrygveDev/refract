@@ -100,9 +100,11 @@ game has more to draw than it can.
   ground (`SkyLightSectionStorage.onNodeAdded`). For the land around a player that took 5.5 s on 1.14.4 and 10.5 s on 1.16.5 with the engine out of Mojang's jars, and left 274,401 blocks with the wrong light. So before each new chunk the old one in its place goes
   and the eight around it (`Window.around`), and none is left beside the new ones when the first go out (`Window.shown`). With that it takes 0.1 to 0.3 s and no light is wrong. On the way up the new land is lower than the old and nothing of the kind happens.
 
-**In a fall.** When a game starts drawing again after a pause it can send ten moves at once. The server counts more than five moves in a tick as one. A fall of ten ticks can cover 39 blocks,
+**In a fall.** When a game starts drawing again after a pause it can send ten moves at once. With the original movement check the server counts more than five moves in a tick as one. A fall of ten ticks can cover 39 blocks,
 so the server can put the player back ("moved too quickly!"). Refract spreads those moves over at least three ticks. For up to ten seconds after the shift the server gets at most five moves in any two ticks in a row.
 A boat or a mount has to stay within ten blocks too. A correction from the server cancels any moves of the mount still waiting.
+Calcite `b4b0c85ce` (#1053) allows up to ten ticks of late moves by default, if the client had time to make them.
+Refract still spreads moves for servers on earlier Calcite and for those that keep the original check (`late-move-ticks=0`).
 A player put back part of the way keeps the new window until they stand or ten seconds have passed (`Window.sets_back`, `fell_lately`).
 
 Replies to keep-alives pass the queue. Everything else keeps its order. Refract lets the whole queue through if it reaches 400 packets, after ten seconds on the host's clock, or if it hasn't shrunk
@@ -181,7 +183,15 @@ The server kicked bots on 26.4.1 for flying four times here and never on `main`.
 
 Across the four evenings with 50 players on each build, the older games had a correction on 10 of 110 trips down a shaft here and 16 of 112 on `main`.
 The bots on 26.4.1 had 33 kicks here and 10 on `main`, counting repeat kicks. Both servers took over twice as long as they had for a tick in every pair.
-These measurements predate the changes to chunk translation in #1054.
+These measurements predate the changes to chunk translation in #1054 and Calcite in #1053.
+[Run 52989201218](https://github.com/TrygveDev/refract/actions/runs/52989201218) repeats the same three pairs after both changes, on `main` at `0eba02b22` and `c71d8c591`.
+The new Calcite leaves repeated speed warnings out of the log for 30 seconds. Keep those counts separate from the ones above.
+
+**Why 26.4.1 bots were kicked.** None finished a shaft trip on either build. The evening waits for gravity to take the player down.
+The driver for 26.2 and newer moves only when told (`ModernDriver.tick`). The shaft test never calls its `fall`.
+In 300 ticks on its own the driver sent 15 positions, all at y 141. On rejoining in the air a bot could be kicked again.
+On the new Calcite we also tried two tower drops and a shaft in Mojang's 1.17.1 and 26.4.1, with 100 ms each way at 10 Mbit/s.
+Both games reached the bottom. The server reported no speed corrections.
 
 | Players | Refract in a tick, ms | Whole tick, ms | Server memory, MiB |
 |---|---|---|---|
@@ -256,6 +266,13 @@ We have no measure of how often players do that on a live server.
 
 **A boat dropped from y 300.** On 1.16.5 the server rejected one move of 10.5 blocks without the pack and two of 10.1 and 72 blocks with the pack and 100 ms each way.
 Those are distances in the server log. The player was still seated in the boat on the ground in both games.
+With Calcite `b4b0c85ce` we repeated the drops in a boat, on a horse and in a minecart on 1.13.2 and 1.16.5, with the pack and 100 ms each way.
+Both riders were still seated on landing all three times. The server sent no correction for the boat in either game.
+
+**With Calcite `b4b0c85ce`.** In run 52988060796 we played `glide` and `falls` again in all six games on `c71d8c591`, with the pack on the slow line.
+The server saw the wings open before the teleport and full health at home in every game. It reported no speed correction in the 18 drops.
+The median of each drop's longest pause near a shift was 198 ms. Two lasted over half a second, 675 ms on 1.13.2 and 555 ms on 1.16.5, both in the shaft.
+One visit to each game is too little to rule out a correction.
 
 ### Earlier visits
 
