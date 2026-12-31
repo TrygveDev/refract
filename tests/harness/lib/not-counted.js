@@ -39,8 +39,8 @@ function windowsByUse (protocol) {
   for (const name of menuNames(779)) {
     const { kind, of } = layout({ protocol, options: { packs: true } }, name)
     const sameSlots = count => Array.from({ length: count }, (_, n) => of(n)).every((slot, n) => slot === n)
-    if (protocol < 393 && name !== kind && kind === 'furnace' && sameSlots(3)) {
-      out.set(name, ['A separate furnace type', 'Your game has one furnace screen. The title, slots, flames and progress arrow count.'])
+    if (name !== kind && kind === 'furnace' && sameSlots(3)) {
+      out.set(name, ['A separate furnace type', 'Your game has one furnace screen. The title, slots, flames and progress arrow count, and from 1.13 on the recipe book too.'])
     } else if (name === 'shulker_box' && kind === 'generic_9x3' && sameSlots(27)) {
       out.set(name, ['The height of your inventory', 'Your game has one screen for three rows of nine. It puts your inventory one pixel lower. The title and all 27 slots count.'])
     } else if (name === 'lectern' && kind === null) {

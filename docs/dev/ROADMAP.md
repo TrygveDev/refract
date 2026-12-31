@@ -310,10 +310,9 @@ packets. What is left:
 
 - **Windows that still open as another one with the pack**, of the 24 kinds in [WINDOWS](../WINDOWS.md). The picture of a window is an item that lies in a slot the window has no use for
   ([how](LEGACY_TEXTURES.md#windows)), so one that uses all of its slots can't have a picture. *Read in the games' own code and files*, and the pictures *seen in Mojang's own game*.
-  - The blast furnace and the smoker, up to 1.13.2, are a furnace with their own title. The slots, flames and arrow match. On 1.13 to 1.13.2 the recipe book also lists recipes the machine cannot make.
+  - The blast furnace and the smoker, up to 1.13.2, are a furnace with their own title. The slots, flames and arrow match. On 1.13 to 1.13.2 each has the recipe book of what it makes (`steps/s404_477/shelf.calx`). The client has one furnace book, so its recipes change as the window opens.
   - The lectern, up to 1.13.2, is the book itself with a page of buttons. Its arrows turn only your own pages. Use the last page to change the shared page or take the book.
-    The lectern counts by those controls from 1.9 to 1.13.2. Both furnaces do up to 1.12.2. *Seen in 1.9.4, 1.10.2, 1.11.2, 1.12.2 and all three 1.13 games*, runs 52970481153 and 52968949141.
-    On the three 1.13 games the server could take the other recipes out of the book while the window is open. Until it does, both furnaces count as missing.
+    The lectern and both furnaces count by those controls from 1.9 to 1.13.2. *Seen in 1.9.4, 1.10.2, 1.11.2, 1.12.2 and all three 1.13 games*, runs 52970481153 and 52968949141.
   - A shulker box dyed purple looks like one without a color from 1.11 to 1.12.2, as those games draw their purple one with the pictures 26.4.1 has for that. Up to 1.10.2 it has its own color with the pack (*seen*, run 52479061779).
   - The shulker box, up to 1.10.2, is a chest with its own title. In 26.4.1 the player's own slots are one pixel higher. All 27 slots count, and the title. *Seen*, run 52970481153.
   - The llama, up to 1.10.2, is a donkey with gray panes. The game draws the donkey into the window by itself, so a picture could only cover what is around it.

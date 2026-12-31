@@ -77,13 +77,13 @@ Opening the book closes any other window. Dialogs do not appear while you join, 
 |---|---:|
 | 1.8 to 1.11.2 | none: the game had no recipe book |
 | 1.12 to 1.12.2 | all 432 its book was made to show |
-| 1.13 to 1.13.2 | 1343 |
+| 1.13 to 1.13.2 | 1377 |
 | 1.14 to 1.21.1 | 1386 |
 
 The server knows 1798 recipes. Your book shows every recipe it has room for.
 
 - Stonecutters have 382 recipes and smithing tables have 30. Neither had a recipe book.
-- On 1.13 you also miss the 43 recipes for blast furnaces, smokers and campfires. Those blocks arrived in 1.14.
+- On 1.13 the book of a blast furnace or a smoker has what that one makes, as in newer games. Only the 9 recipes for campfires are left out, and campfires have no window.
 - On 1.12 recipes are built in. Craft newer recipes by hand. Of the 443 built-in recipes, 11 never appear in the book, including dyeing armor and copying a map.
 
 On 1.12.0 your game moves items into the grid. Refract repeats those moves on the server with clicks.

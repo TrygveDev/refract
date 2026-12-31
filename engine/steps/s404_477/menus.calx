@@ -57,6 +57,7 @@ impl Handler<Store> for Open {
         w.string(title, MAX_COMPONENT)
         w.u8(size)
         ctx.to_client("open_window", w)
+        if let turned = ctx.store.book.open(kind) { ctx.again("unlock_recipes", turned) }
     }
 }
 

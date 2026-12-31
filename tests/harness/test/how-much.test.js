@@ -372,11 +372,11 @@ test('the furnace slots and book controls count, and the hanging signs still lac
   for (const [id, { windows }] of except) {
     const older = id >= 107 && id <= 404
     const before = id < 315 ? ['shulker_box', 'llama'] : []
-    const furnaces = id < 393 ? ['blast_furnace', 'smoker'] : []
+    const furnaces = ['blast_furnace', 'smoker']
     assert.deepEqual([...windows.keys()].sort(), older ? ['lectern', ...furnaces, ...before].sort() : [])
     if (!older) continue
     const { blocks, use } = numbers.get(id)
-    assert.deepEqual([use.windows.count, use.windows.of], [id < 393 ? 24 : 22, 24])
+    assert.deepEqual([use.windows.count, use.windows.of], [24, 24])
     assert.equal(blocks.of - blocks.count, 26)
     for (const [name, what] of acts.get(id)) if (what.includes('open') || what.includes('closed')) assert.ok(!except.get(id).blocks.has(name), name)
   }
@@ -460,7 +460,7 @@ test('the list says what left the count of each version, and why', () => {
   assert.deepEqual(early.map(r => r.Versions), ['1.9 to 1.13.2', '1.9 to 1.13.2', '1.9 to 1.13.2', '1.9 to 1.12.2', '1.9 to 1.11', '1.9 to 1.10.2'])
   assert.ok(early.every(r => r['Not counted'] === 'How many go in a slot'))
   assert.deepEqual(rowsOf(text, ['Windows', 'Versions', 'Not counted', 'Why']).map(r => [r.Windows, r.Versions]), [
-    ['`blast_furnace`, `smoker`', '1.9 to 1.12.2'], ['`lectern`', '1.9 to 1.13.2'],
+    ['`blast_furnace`, `smoker`', '1.9 to 1.13.2'], ['`lectern`', '1.9 to 1.13.2'],
     ['`shulker_box`', '1.9 to 1.10.2'], ['`llama`', '1.9 to 1.10.2']
   ])
   assert.deepEqual(items.filter(r => !early.includes(r)).map(r => [r.Items, r.Versions, r['Not counted']]), [

@@ -5,6 +5,7 @@ module steps.s404_477.items
 import step.{Ctx, Handler}
 import steps.s498_573.forms.{recipe}
 import steps.s404_477.in_use.{go_on, goes_on}
+import steps.s404_477.shelf.{BLAST_FURNACE, FURNACE, KNOWN, NOWHERE, SMOKER}
 import steps.s404_477.stacks.{slot}
 import steps.s404_477.store.{Store}
 import types.ids.{Ids}
@@ -215,12 +216,13 @@ impl Handler<Store> for EditBook {
 // A stack of a recipe, as one in a slot.
 fn stack(ids: Ids, r: mut Reader, w: mut Writer) ! Error { try slot(ids, mut r, mut w) }
 
-/// 1.13 reads the key before an unqualified serializer name.
+/// 1.13 reads the key before an unqualified serializer name. It has no blast furnace and no smoker, so what they make is made in a furnace
+/// (`steps.s404_477.shelf`).
 pub struct DeclareRecipes {}
 
 impl Handler<Store> for DeclareRecipes {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.store.omitted.clear()
+        ctx.store.book.clear()
         var seen = Ingredients {}
         let n = try ctx.r.count(MAX_LIST)
         var w = Writer.new()
@@ -228,55 +230,62 @@ impl Handler<Store> for DeclareRecipes {
         for _ in 0usize..n {
             let kind = try ctx.r.string(MAX_STRING)
             let key = try ctx.r.string(MAX_STRING)
-            if kind == "minecraft:blasting" or kind == "minecraft:smoking" or kind == "minecraft:campfire_cooking" or kind == "minecraft:stonecutting" or kind == "minecraft:crafting_special_suspiciousstew" {
-                ctx.store.omitted.insert(key)
+            if kind == "minecraft:campfire_cooking" or kind == "minecraft:stonecutting" or kind == "minecraft:crafting_special_suspiciousstew" {
+                ctx.store.book.declare(key, NOWHERE)
                 var skipped = Writer.new()
                 try recipe(ctx.store.down, mut seen, kind, mut ctx.r, mut skipped, stack)
                 continue
             }
-            w.string(key, MAX_STRING)
             if not kind.starts_with("minecraft:") { fail "unexpected serializer {kind}" }
-            w.string(kind[10usize..kind.len()].copy(), MAX_STRING)
+            let at = if kind == "minecraft:smelting" { FURNACE } else if kind == "minecraft:blasting" { BLAST_FURNACE } else if kind == "minecraft:smoking" { SMOKER } else { NOWHERE }
+            if at != NOWHERE { ctx.store.book.declare(key, at) }
+            w.string(key, MAX_STRING)
+            w.string(if at != NOWHERE { String("smelting") } else { kind[10usize..kind.len()].copy() }, MAX_STRING)
             try recipe(ctx.store.down, mut seen, kind, mut ctx.r, mut w, stack)
             kept += 1
         }
+        ctx.store.book.declared()
         ctx.w.varint(kept)
         ctx.w.raw(w.into_bytes())
     }
 }
 
-/// Remove unavailable recipes from both the known and highlighted lists.
+fn listed(r: mut Reader) -> List<String> ! Error {
+    var names = List<String>()
+    for _ in 0usize..try r.count(MAX_LIST) { names.push(try r.string(MAX_STRING)) }
+    return names
+}
+
+/// `unlock_recipes` (vanilla `recipe`): only those of the machine the client has the book of.
 pub struct Unlock {}
 
 impl Handler<Store> for Unlock {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let action = try ctx.r.varint()
-        ctx.w.varint(action)
-        try ctx.r.copy_to(mut ctx.w, 4usize)
-        for _ in 0..(if action == 0 { 2 } else { 1 }) {
-            var w = Writer.new()
-            var kept = 0
-            let n = try ctx.r.count(MAX_LIST)
-            for _ in 0usize..n {
-                let key = try ctx.r.string(MAX_STRING)
-                if ctx.store.omitted.contains(key) { continue }
-                w.string(key, MAX_STRING)
-                kept += 1
-            }
-            ctx.w.varint(kept)
-            ctx.w.raw(w.into_bytes())
-        }
+        ctx.store.book.settings = try ctx.r.bytes(4usize)
+        let names = try listed(mut ctx.r)
+        let new = if action == KNOWN { try listed(mut ctx.r) } else { [] }
+        for told in ctx.store.book.hear(action, names, new) { ctx.to_client("unlock_recipes", told) }
     }
 }
 
-/// Add closed, unfiltered blast furnace and smoker tabs.
+/// `crafting_book_data`: a new recipe the player has seen, or which books are open. Those of the blast furnace and the smoker are closed.
 pub struct BookData {}
+
 impl Handler<Store> for BookData {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let action = try ctx.r.varint()
         ctx.w.varint(action)
-        ctx.r.copy_rest_to(mut ctx.w)
-        if action == 1 { ctx.w.i32(0) }
+        if action == 0 {
+            let name = try ctx.r.string(MAX_STRING)
+            ctx.store.book.seen(name)
+            ctx.w.string(name, MAX_STRING)
+        } else if action == 1 {
+            let settings = try ctx.r.bytes(4usize)
+            ctx.w.raw(settings)
+            ctx.w.i32(0)
+            ctx.store.book.settings = settings
+        } else { fail "unknown book action {action}" }
     }
 }
 
