@@ -373,14 +373,14 @@ impl Window {
     }
 
     /// Begins to wait for the chunks around `x` and `z` that the client has as they are now.
-    pub fn want(mut self, first: i32, x: f64, z: f64) {
+    pub fn want(mut self, first: i32, x: f64, z: f64, around: i32 = AROUND) {
         self.wanted = some(first)
         self.waited = 0
         self.since = self.clock
         self.lacks = []
         let (cx, cz) = chunk_at(x, z)
-        for dx in -AROUND..AROUND + 1 {
-            for dz in -AROUND..AROUND + 1 {
+        for dx in -around..around + 1 {
+            for dz in -around..around + 1 {
                 let k = key(cx + dx, cz + dz)
                 if self.chunks.get(k) == some(false) { self.lacks.push(k) }
             }
@@ -997,6 +997,13 @@ fn it_waits_for_the_chunks_around_that_are_there() {
     w.lost(key(0, 0))
     assert(w.lacks.len() == 13 and chunk_of(key(-3, 5)) == (-3, 5))
     for k in w.lacks.copy() { w.got(k) }
+    assert(w.ready())
+    // With the smaller first batch on 1.13 it waits only for the nearest nine.
+    w = Window { moves: true, fresh: false }
+    for x in -2..3 { for z in -2..3 { w.chunks.insert(key(x, z), false) } }
+    w.want(0, 0.0, 0.0, 1)
+    assert(w.lacks.len() == 9)
+    for x in -1..2 { for z in -1..2 { w.got(key(x, z)) } }
     assert(w.ready())
 }
 

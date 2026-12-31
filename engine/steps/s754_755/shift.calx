@@ -124,7 +124,9 @@ fn fence(ctx: mut Ctx<Store>, number: i16) {
 
 fn want(ctx: mut Ctx<Store>, to: i32, x: f64, z: f64) {
     ctx.store.window.clock = ctx.now()
-    ctx.store.window.want(to, x, z)
+    // Let 1.13 draw around the player before it has to rebuild the heightmaps further out.
+    let client = ctx.words.client
+    ctx.store.window.want(to, x, z, if client >= 393 and client <= 404 { 1 } else { 2 })
     if not ctx.store.window.chunks.is_empty() { ctx.resend() }
     if ctx.store.window.ready() { go(mut ctx) }
 }
