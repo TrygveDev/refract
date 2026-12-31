@@ -356,9 +356,9 @@ fn clear<H: Host>(h: mut H, now: Now) {
 
 /// Whether the answer with `number` is one that nothing waits for: that a file is gone, or that something is written. A folder of another Refract has over
 /// a hundred files to delete, and all of those answers come in one tick.
-pub fn says_nothing(number: u32, ok: bool) -> bool {
+pub fn says_nothing(number: u32, went_well: bool) -> bool {
     let what = (number >> 18) & 7
-    return number & 0xFF000000 == STEP and (what == GONE or (what == WRITTEN and ok))
+    return number & 0xFF000000 == STEP and (what == GONE or (what == WRITTEN and went_well))
 }
 
 /// Takes the answer to what was asked with `number`, and goes on from there. False if that is none of this module's numbers.
