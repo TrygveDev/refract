@@ -2038,7 +2038,22 @@ What Refract's own time goes to, by the profiles of the same runs (`--perf`):
 | Giving out memory, copies and the rest | 11 % | 8 % | 9 % | 8 % |
 
 No single step stands out, so there is no one place left that would make much of a difference. What Calcite does around each call takes another 11 to 12 % of the server's thread with 50 in a village
-(runs 52965339807 and 52967588701). [Calcite #2694](https://github.com/ellipog/calcite/pull/2694) makes that cheaper: a tick takes 5 and 8 % less for each packet in two pairs (run 52970326228).
+(runs 52965339807 and 52967588701). [Calcite #2694](https://github.com/ellipog/calcite/pull/2694) makes that cheaper: a tick takes 5 and 8 % less for each packet in two pairs (run 52970326228). [Calcite #2712](https://github.com/ellipog/calcite/pull/2712)
+gives a player's packets of a tick to the plugin in one call, and a tick with 50 in a village takes 15 to 26 % less (run 52995582593). We don't build with it yet.
+
+### Beside 0.5.0
+
+*Measured* on 31 December 2026: evenings with 0.5.0 and with `main` of that day in turn, on one machine for each pair, `main` with a profile made of itself. Refract's milliseconds of a tick, and what a call takes of what it takes in 0.5.0:
+
+| | `main` (run 52993667096) | `main`, built with a Calx that has [Calx #371](https://github.com/ellipog/calx/pull/371) (run 53007608453) |
+|---|---|---|
+| 20, the usual evening, with the pack | 8.7 to 9.1, 107 % | 10.5 to 10.6, 99 % |
+| 50, the usual evening | 27.5 to 30.4, 112 % | 43.3 to 42.6, 104 % |
+| 50 in a village | 26.8 to 31.3, 107 % | 18.2 to 17.8, 100 % |
+| 20 in a town, without the pack | 7.0 to 7.2, 102 % | 9.3 to 9.2, 99 % |
+
+So `main` costs a little more than 0.5.0, and nearly all of it is the compiler: the Calx we build with since #1027 looks its thread variables up more than three times as often ([ROADMAP](ROADMAP.md)). Everything that came in since 0.5.0 costs next to nothing by itself.
+Nobody was thrown out and no call was over its time.
 
 ### What a profile gives
 
