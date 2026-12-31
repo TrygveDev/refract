@@ -23,8 +23,9 @@ import { SHOWS, beneath, emptied, lain, overSkulls, owners, undrawn, under as ly
 
 // The first protocol (1.17) whose client learns from the server which tools dig a block.
 const TAGGED = 755
-// What has a look without a picture over it too, and lies over a block of its own form for who can reach it, on an armor stand. The two are only where players put them.
-const FEW = /^(golden_dandelion|heavy_core)$/
+// What has a look without a picture over it too, and lies over a block of its own form for who can reach it, on an armor stand. The two are only where players put them. Up to 1.16.5 a flower on a stand has three quarters of the
+// light it has in the ground, and one would see it change 8 blocks away, so there the dandelion keeps its look alone.
+const few = protocol => protocol < SHADERS ? /^heavy_core$/ : /^(golden_dandelion|heavy_core)$/
 
 /** The first protocol whose models can go by how worn an item is. */
 export const WORN = 107
@@ -158,7 +159,7 @@ export async function make (entry, world, minecraftData) {
   if (chosen && protocol >= FLAT) {
     const find = beneath({ newest, client, chosen, protocol, down: below(protocol) })
     // An armor stand costs a game more than a display. So there it is only for these, of which there are never many.
-    const near = stands ? chosen.shown.filter(({ block }) => FEW.test(block.name)) : chosen.shown
+    const near = stands ? chosen.shown.filter(({ block }) => few(protocol).test(block.name)) : chosen.shown
     coats.push(...closeUp(newest, near, (block, look, coat, now) => (stands && alike(look, coat)) || find(block, look, coat, false, now), stands ? along : undefined))
   }
   const empty = [...emptied(coats), ...putDown(chosen?.clicks ?? [], protocol)]

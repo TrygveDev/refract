@@ -201,6 +201,7 @@ packets. What is left:
   to 1.9, and 1.8 last. Still missing from 1.19.3 down, newest first, and what each would take:
   - Pale moss has a real block of its form there, a moss carpet, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an armor stand for each one near by, as golden dandelions and heavy cores have. From 1.18.2 down so do mud and some ages
     of carrots, potatoes and nether wart, and from 1.16.5 down a moss carpet.
+  - A golden dandelion up to 1.16.5 would be a quarter darker on a stand than it is from afar (*measured*). A stand for each of its two planes from corner to corner, turned so that the game takes both for sides that look up, may have all the light. *Not tried.*
   - A shelf mushroom up to 1.19.2 has nothing left to go on. Newer trapdoors have every state of a trapdoor there. A lightning rod has four dry states to spare that lie, and a mushroom eight looks. It also reaches through its
     whole place, where most of a mushroom's is empty (*counted*, 1.17 to 1.19.2).
   - A pale oak sapling up to 1.15.2 would need a state of another sapling. Six are to spare, for seven newer plants (*counted*).

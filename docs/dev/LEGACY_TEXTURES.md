@@ -219,7 +219,8 @@ own game first. A detector is six pixels high, and a straw bed four and five.
 **What would act otherwise on a carrier gets a display instead**, from 1.19.4 on, if what lies under that acts just as the block does and is hidden by it (`betterUnder` in `coats.js`). A poplar button is an oak button to who
 aims at it now, and was a gold plate, a sapling or sugar cane. So it is with the pressure plates of pale oak and poplar, the golden dandelion, and on 1.21.9 to 26.2 a potted one and a potted poplar sapling. A display costs a game
 little and is there as far as one sees. On 1.9 to 1.19.3 those blocks stay on their carriers: an armor stand costs more, and they reach 64 blocks at most.
-Two of them have a stand as well, for who is within 8 blocks: a golden dandelion over a real dandelion from 1.14 on, and a heavy core over a skull on 1.18 to 1.19.3 (`FEW` in `version.js`). They are only where players put them, so there are never many. They get a stand after all others (`Kind.last` in `laid.calx`),
+Two of them have a stand as well, for who is within 8 blocks: a golden dandelion over a real dandelion from 1.17 to 1.19.3, and a heavy core over a skull on 1.18 to 1.19.3 (`few` in `version.js`). Up to 1.16.5 a flower on a stand is a quarter darker than the same flower as a block
+(*measured*, runs 52979632487 and 52981677711), as no pack can [take the shade away](#light-without-shade) there, so the dandelion would change its light 8 blocks away. They are only where players put them, so there are never many. They get a stand after all others (`Kind.last` in `laid.calx`),
 as they have a look without it too.
 
 **A crop that lends an age** is aimed at like a younger one from then on. From 1.19 on that counts too (`KEEPS` in `match.js`), so carrots, potatoes and nether wart keep their ages from 1.19.4 on, and what lay on them lies on a tripwire, kelp or a sapling.

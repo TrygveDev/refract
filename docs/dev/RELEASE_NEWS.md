@@ -18,7 +18,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.15 to 1.18.2, pale moss blocks take a moment to dig with the pack**, instead of breaking in one click.
 - **On 1.18 to 1.19.3, the outline of a decorated pot is the size of the pot, with the pack.** It used to be a whole block.
 - **On 1.17 to 1.19.3, you can click and bump into a sulfur spike where it is, with the pack.** The outline was thinner than the spike.
-- **On 1.14 to 1.19.3, the outline of a golden dandelion is that of a flower, with the pack.** So is that of a heavy core on 1.18 to 1.19.3, and you stand on it at the right height.
+- **On 1.17 to 1.19.3, the outline of a golden dandelion is that of a flower, with the pack.** So is that of a heavy core on 1.18 to 1.19.3, and you stand on it at the right height.
 
 ### Out with 0.5.0, but not in its texts
 
