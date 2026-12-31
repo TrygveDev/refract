@@ -393,6 +393,27 @@ sea pickle on land, as a player steps onto either without a jump (`STEP`). The s
 A coat is for the eye only. The sound and the map's color are those of the stand-in, as before, and so are the crumbs of a broken block. Shelves, statues and icicles have crumbs of their own: what lies under them is lent to that block alone, and its
 crumbs are drawn as the block's (`own` in `under.js`). That holds for one a neighbor breaks too, of which the server tells by its state (`Laid.pieces`).
 
+#### A block that is lent within reach only
+
+**This was tried on 31 December 2026 and is not in.** A newer block can only have its exact form on a block of the older game that has it too, and players meet that one as itself. The thought was that nobody can touch what is out of reach. So farther off than
+eight blocks both would be drawn in the chunk, on states that are to spare, and nearer than that both would have the lent state under a coat of their own. It was built for the flowers on 1.13.2, which have the blue orchid's form (branch `textures/within-reach`).
+
+It does what it should:
+
+- **The right block is there in time**, at 0, 50, 100 and 200 ms each way: walking, sprinting, on a horse, with a rocket, in a boat on ice, turning round and after a teleport (bots, run 53015194810). For that the range lies up to 32 blocks ahead of who is fast.
+- Nothing is missing or there twice for a moment where a block comes into the range or leaves it, also when another player changes it there (*seen*, run 53011898515 and 53014143509).
+- It costs the server nothing that can be measured: 6.7 ms of a tick with and without, with 20 players in a meadow (run 53014785597). The player's game makes 20.3 pictures a second in that meadow and not 23.2, without a graphics card (runs 53014086204 and 53014090381).
+
+But **what a player puts down or digs is always within reach**, and there the game acts before the server knows. All of this is with 100 ms each way:
+
+- A real orchid that is put down is nothing but an outline for 280 ms, and was there at once before (runs 53014143509 and 53014147006). The orchid has one state. That is the one that is lent, so the pack can't draw it.
+- A flower that is dug stays for 200 ms more, the real orchid too (run 53016510519, and 53016514216 without).
+- Up to 1.16 an armor stand has three quarters of the light, and a flower stands a little off its middle. So those near a player were darker than the rest, and moved by up to a quarter of a block as they came into the range.
+
+**So no block is lent this way that players put down or dig.** A stem of chorus was the next one, for icicles on 26.3. Nobody puts one down, and the one below a stem that is dug ends with its arm down only, which wouldn't be lent (`ChorusPlantBlock.updateShape`, *read in the 26.3 jar*).
+It wasn't built, as it can't be dug in time. The server hears of a dig when it begins, so what it sends then is there after the way there and back, 200 ms. By hand a stem takes 650 ms and with an axe of wood 300, but with one of stone or copper 150 and with iron, diamond or netherite 100,
+and with gold or some efficiency it is gone at once (*worked out* from its hardness, 0.4). It would also have made only the middle pieces exact. Of all blocks of 26.3 only dripstone has the form of an icicle's tip, and that stands off its middle and is dug and put down like any other.
+
 #### What falls
 
 A block that falls is an entity with a state, and a state that has a coat looked like its stand-in while it fell: an icicle and a sulfur spike were dripstone. From 1.19.4 on it is sent as a barrier, which every game draws as nothing, and
