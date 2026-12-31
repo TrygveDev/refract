@@ -2370,9 +2370,19 @@ impl Translator {
         return out
     }
 
-    // What the mobs with a voice near the player are heard doing by now (`voices`).
+    // What the steps have the player hear, and what the mobs with a voice near them are heard doing by now (`voices`).
     fn speak(mut self, out: mut Output) {
-        if not self.voiced.ticks() or self.held != none or self.server_state(Bound.Clientbound) != State.Play { return }
+        if not self.voiced.is_due(self.digger.now) { return }
+        let calls = self.voiced.called()
+        if self.held != none or self.server_state(Bound.Clientbound) != State.Play { return }
+        if not calls.is_empty() {
+            let play = if let sounds = self.routes.value.sounds { sounds.play } else { return }
+            for body in calls {
+                self.hops_left = MAX_HOPS
+                self.enter(Bound.Clientbound, play, body.copy(), mut out)
+            }
+        }
+        if not self.voiced.ticks() { return }
         let routes = self.routes.copy()
         let v = routes.value.voices else return
         for p in v.sounds(mut self.voiced, self.followed, self.likeness, self.digger.now, mut self.chance, newer: self.newer) {
@@ -3653,6 +3663,7 @@ impl Translator {
                     if not (is_met and self.met) { out.larger = some(news) }
                     self.met = self.met or is_met
                 },
+                Effect.Hears { start, end } => self.voiced.call(bytes[start..end]),
                 Effect.Close(reason) => {
                     if out.close == none {
                         out.close = some(reason.copy())

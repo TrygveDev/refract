@@ -99,8 +99,8 @@ export const waits = ({ version, crowd, larger = false }) => async (t) => {
       await t.leave()
       await crowd.come()
       const at = {}
-      await t.enter({ ready: () => { at.clicked = Date.now() }, joined: () => { at.joined = Date.now() } })
-      out.back.push(Object.assign(notes, { in: at.joined - at.clicked, packs: t.loadedMs.at(-1) }))
+      await t.enter({ ready: () => { at.clicked = Date.now() }, joined: () => { at.joined = Date.now() }, seen: () => { at.seen = Date.now() } })
+      out.back.push(Object.assign(notes, { in: at.joined - at.clicked, packs: t.loadedMs.at(-1), plays: at.seen - at.clicked }))
       await sleep(3000)
     })
   }
@@ -124,6 +124,7 @@ export function besideEachOther (rows) {
     ['coming back, from the click until in the world, ms', w => w.back.map(b => b.in)],
     ['coming back the first time, from yes until all is loaded, ms', w => w.back[0]?.packs],
     ['the same after that', w => w.back.slice(1).map(b => b.packs)],
+    ['coming back, from the click until the game is on the screen, ms', w => w.back.map(b => b.plays)],
     ['packs fetched in all', w => w.fetched],
     ...['in', 'later', 'back'].flatMap(when => [[`the game uses, MB (${when})`, w => w.memory[when]?.game?.used], [`the game holds, MB (${when})`, w => w.memory[when]?.game?.held], [`the server holds, MB (${when})`, w => w.memory[when]?.server?.held]])
   ]

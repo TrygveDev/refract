@@ -49,6 +49,7 @@ import types.column.{Column}
 import version.{CONFIGURATION_FROM, step_name}
 import wire.{Position, Reader, Uuid, Writer, to_hex}
 import words.component.{Words}
+import world_events.{sound_body, sound_named}
 
 /// A function that gives the packet names of a protocol in ID order, as
 /// `gen.packets.packet_names` does.
@@ -310,6 +311,13 @@ impl<S> Ctx<S> {
     /// Tells the engine that the server breaks the block at `at`, a `state` of the server's, with the hit that begins there now. Unless the client is as quick it gets the block's end from the engine
     /// (`dig_speed.DigSpeeds.follow`), as the server leaves that to the digger's own game.
     pub fn breaks(mut self, at: Position, state: i32) { self.effects.push(Effect.Breaks(at, state)) }
+
+    /// Has the player hear the newest server's sound `name` at a place, from one of `SoundSource`. For what the newest game plays by itself. A client that has no recordings of it hears nothing.
+    pub fn hears(mut self, name: str, source: i32, at: (f64, f64, f64), volume: f32, pitch: f32) {
+        let start = self.bytes.len()
+        self.bytes.extend(sound_body(sound_named(name), source, at, volume, pitch, 0))
+        self.effects.push(Effect.Hears { start: start, end: self.bytes.len() })
+    }
 
     /// Asks the host for what it remembers about this player (`remember`). The answer comes later, as a
     /// `custom_payload` of the server's on the channel `MEMORY` with one string: what was remembered, nothing

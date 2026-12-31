@@ -89,7 +89,7 @@ export function conversations (xlate, protocol, { each = 12, seed = 1, record, s
   return all
 }
 
-/** What `xlate` makes of a conversation: `{ out, said }`. */
+/** What `xlate` makes of a conversation: `{ out, said, stopped }`. `stopped` is true when it didn't come to the end. A player would lose the connection there. */
 export function translated (xlate, protocol, { input, args = [], bound = 'both', state = 'join' }) {
   return new Promise((resolve, reject) => {
     const child = spawn(xlate, ['--server', String(NEWEST), '--client', String(protocol), '--state', state, '--bound', bound, ...args], { stdio: ['pipe', 'pipe', 'pipe'] })
@@ -102,7 +102,7 @@ export function translated (xlate, protocol, { input, args = [], bound = 'both',
     child.on('close', code => {
       const text = Buffer.concat(said).toString()
       if (code !== 0 && code !== 1 && !said.length) return reject(new Error(`${protocol}: xlate ended with ${code}: ${text.slice(0, 400)}`))
-      resolve({ out: Buffer.concat(out), said: text })
+      resolve({ out: Buffer.concat(out), said: text, stopped: code !== 0 && code !== 1 })
     })
     child.stdin.end(input)
   })
@@ -115,8 +115,9 @@ const nameOf = (protocol, way, id) => {
   return NAMES.get(key).get(id) ?? `packet ${id}`
 }
 
-/** Where two answers to `input` part, in words, or null when they are the same. `labelled` answers say of which packet each came. */
+/** Where two answers to `input` part, in words, or null when they are the same. Two that both stop are never the same. `labelled` answers say of which packet each came. */
 export function parting (protocol, input, before, after, labelled = true) {
+  if (after.stopped) return `it stops: ${after.said.slice(Math.max(0, after.said.search(/^panic /m))).slice(0, 600)}`
   if (before.out.equals(after.out) && before.said === after.said) return null
   const [a, b] = [splitFrames(before.out), splitFrames(after.out)]
   const at = a.findIndex((f, i) => !b[i]?.payload.equals(f.payload))

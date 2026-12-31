@@ -360,6 +360,22 @@ Calcite starts without Refract and older Java games cannot join.
   [allow unsigned chat](#chat-on-a-server-in-online-mode). Check what this changes for everyone first.
   Bedrock Bridge without Bedrock Identity will not start with that change.
 
+## Keep Refract running
+
+Calcite turns a plugin off after five faults in a minute. For Refract that means nobody on an older version can play until you restart the server.
+On 0.5.0 this can happen when a plugin takes away more than 64 moving blocks, items or texts at once near players on 1.9 to 1.19.3. The next release mends that.
+With the lines below Refract stays on until then, and you can keep them afterwards if you want to be sure.
+
+Put this in `plugins/capabilities.toml` and restart the server. Make the file if you don't have it.
+If it already has a `[plugins.refract]` section, add only the last line to it.
+
+```toml
+[plugins.refract]
+fault-limit = 0
+```
+
+A player whose packet causes a fault still loses the connection and can join again. Everyone else plays on.
+
 ## A slow server
 
 ### The pack takes minutes to appear
@@ -368,7 +384,7 @@ The server builds packs in the background on first start. Players see older bloc
 If you see `Plugin refract ran over its time budget` once or twice during startup, Refract retries the work in smaller parts.
 
 After three `Plugin refract ran over its time budget in async` warnings, Refract waits a minute before continuing.
-Calcite disables a plugin after five faults in a minute. To reduce the work, set `newer_sounds = false` in [settings](#settings).
+Calcite [turns a plugin off](#keep-refract-running) after five faults in a minute. To reduce the work, set `newer_sounds = false` in [settings](#settings).
 
 If you have [your own pack](#a-resource-pack-of-your-own), players on older versions may get only yours on their first visit.
 On a very slow server they may never get the newer textures.
@@ -396,17 +412,8 @@ They can rejoin.
 If the log says `Plugin refract ran over its time budget in net: ran past its 20 ms budget`, Refract took too long to translate a packet.
 Please [report this fault](https://github.com/TrygveDev/refract/issues) with the player's version, what they were doing and the log line.
 
-Until the fix is available, you can give Refract more time. Edit the following entries in `plugins/capabilities.toml`,
-leave the rest of the section alone and restart the server.
-
-```toml
-[plugins.refract]
-frame-budget-ms = 60
-fault-limit = 0
-```
-
-Normally, five such faults in a minute disable Refract for everyone until the next restart.
-With `fault-limit = 0` the affected player still disconnects, but Calcite keeps Refract running for everyone else.
+Until the fix is available, you can give Refract more time with `frame-budget-ms = 60`.
+Put it in the same place as [the line that keeps Refract running](#keep-refract-running), which helps here too.
 
 ### A join stands still on Linux
 

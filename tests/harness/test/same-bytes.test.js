@@ -28,6 +28,12 @@ test('a packet that is gone, one more, and another problem are differences too',
   assert.match(parting(47, input, same, { out: same.out, said: '{"kind":"unhandled"}\n' }), /^the same packets, and other problems: nothing before/)
 })
 
+test('a build that stops is told of, also when the other one stops at the same packet', () => {
+  const stopped = { out: answer(0, 'keep_alive', 5), said: '{"kind":"unhandled"}\npanic at engine/lists.calx:5:16: index 0 is out of bounds for length 0\n', stopped: true }
+  assert.match(parting(47, input, stopped, stopped), /^it stops: panic at engine\/lists.calx:5:16: index 0/)
+  assert.match(parting(47, input, stopped, same), /^packet 1 of 1 is nothing more before and held_item_slot/)
+})
+
 test('every packet there is comes in the same order every time, and in another with another seed', () => {
   const [a, b, c] = [everyPacket(47, 1, 1), everyPacket(47, 1, 1), everyPacket(47, 1, 2)].map(list => Buffer.concat(list.map(([, payload]) => payload)))
   assert.ok(a.equals(b) && !a.equals(c))
