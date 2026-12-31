@@ -7,6 +7,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { keepOut } from '../keep-out.mjs'
 import { VERSIONS } from './collect.mjs'
 import { load } from './lists.mjs'
 
@@ -86,6 +87,7 @@ export function equals (name, newer, older, index) {
 }
 
 async function main (folder) {
+  keepOut(folder)
   fs.mkdirSync(folder, { recursive: true })
   const { versions: manifest } = await (await fetch('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json')).json()
   const lists = load('sound')

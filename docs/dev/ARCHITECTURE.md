@@ -315,7 +315,9 @@ ways, as the two ends are once the logins are over.
   the player's region and reads the block there (`plugin/blocks.calx`). `around` is the same for the
   six blocks beside a place (`ctx.ask_around(at)`), which a client with a texture pack may have changed by
   itself. There the plugin tells only those the pack uses that way and that have air beside them, so nothing a server
-  hides from its players is given away.
+  hides from its players is given away. What a region sends goes out as the next tick starts, after what the server
+  itself changed in this one. So `plugin/asking.calx` leaves out an answer about a block the server has told of since
+  the question went, or a plant whose root was dug would come back after it fell.
 
   Its `digs` are blocks the player has started to dig, asked for in the same way. For these the
   answer is a `custom_payload` on `dig_speed.CHANNEL` with the block and the tool, which goes no
@@ -600,7 +602,7 @@ Calcite hands on more than the connections: everything a plugin keeps for the se
 The next Refract can be another one, because an owner has put a newer file in the place of the older one. `engine/swap.calx` makes that safe:
 
 1. `build_mark` is made of the version and checksums of what the build carries: the packs and their looks, the sounds, and the pieces the packs are made from. Two builds with the same version have different marks when any of that differs.
-2. As the plugin is loaded, before it reads anything, it compares that with the mark of the one that kept the rest. If it is another one, or there is none, everything that was kept is thrown away and every pack is taken back. All goes on as after a stop.
+2. As the plugin is loaded, before it reads anything, it compares that with the mark of the one that kept the rest. If it is another one, or there is none, everything that was kept is thrown away and every pack is taken back. All goes on as after a stop. Calcite takes the packs back only when the older process has let go, some seconds after the players are over, and says their addresses until then. So the name of a pack says what is in it (`served_mark` in `engine/textures/looks.calx`), and the newer build finds only its own.
 3. What a player has loaded is still known, by its SHA-1. The newer packs are offered to the ones who are there as soon as they are made. The sounds come when they join again, and up to 1.13.2 the textures too: such a game can [stand still for good](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours) when it takes a pack off in the world.
 
 What is kept needs a name in `NAMES` there, and `swap.test.js` fails without it. These are read by any Refract:

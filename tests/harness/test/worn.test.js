@@ -31,6 +31,13 @@ test('a stand wears the item of a block, turned as its model is on a head', () =
   // An upper slab has a model of its own, which isn't turned. The item is a lower one.
   const slabs = { has: () => true, json: () => ({ variants: { 'type=top': {}, 'type=bottom': {}, 'type=double': {} } }) }
   assert.equal(turnsOf(block('oak_slab', 0, 2, [{ name: 'type', type: 'enum', num_values: 3, values: ['top', 'bottom', 'double'] }]), slabs), '800')
+  // The game draws these itself, or from parts, or has a model for each axis: as items a chest looks to the south, a shulker box up, and a bookshelf to the north.
+  const plain = { has: () => true, json: file => /bookshelf/.test(file) ? { multipart: [] } : { variants: { '': {} } } }
+  const facing = (...values) => [{ name: 'facing', type: 'enum', num_values: values.length, values }]
+  assert.equal(turnsOf(block('ender_chest', 0, 3, facing('north', 'south', 'west', 'east')), plain), '2013')
+  assert.equal(turnsOf(block('red_shulker_box', 0, 5, facing('north', 'east', 'south', 'west', 'up', 'down')), plain), '456708')
+  assert.equal(turnsOf(block('chiseled_bookshelf', 0, 3, facing('north', 'south', 'west', 'east')), plain), '0231')
+  assert.equal(turnsOf(block('stripped_cherry_log', 0, 2, [{ name: 'axis', type: 'enum', num_values: 3, values: ['x', 'y', 'z'] }]), plain), '504')
   assert.throws(() => words([block('stone', 1, 1)], items, jar), /begins at 1, not 0/)
   assert.throws(() => itemOf('green_wall_banner', new Map()), /no item green_banner/)
   assert.equal(itemOf('lava', new Map()), undefined)

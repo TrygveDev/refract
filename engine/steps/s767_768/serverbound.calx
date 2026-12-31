@@ -98,6 +98,7 @@ pub struct UseItemOn {}
 
 impl Handler<Store> for UseItemOn {
     fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.clicked = true
         if ctx.store.choices.wanted {
             // It may open a lectern (`lectern`).
             let start = ctx.r.mark()
@@ -161,7 +162,33 @@ pub struct UseItem {}
 impl Handler<Store> for UseItem {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.unsure = false
+        ctx.store.clicked = false
         ctx.pass()
+    }
+}
+
+/// `use_entity` (vanilla `interact`), only watched: whether it is a use of the entity (0, or 2 at a place on it) or a hit (1).
+pub struct UseEntity {}
+
+impl Handler<Store> for UseEntity {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        _ = try ctx.r.varint()
+        ctx.store.clicked = try ctx.r.varint() != 1
+    }
+}
+
+/// `arm_animation` (vanilla `swing`): right behind a use on a block or an entity it means that the client's own game took the click, which is over then
+/// (`Minecraft.startUseItem` of the 1.12.2 to 1.21.1 jars, and seen in the packets of Mojang's 1.8.9 to 1.18.2 at a door). One that took nothing goes on and uses the item without
+/// a swing. The newest server swings the arm by itself, so no swing reaches it, and what the client does next while it stands still could be the rest of that click, come late
+/// (`connection_use_once`, ellipog/calcite#2698). So its tick ends here.
+pub struct Swing {}
+
+impl Handler<Store> for Swing {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        if ctx.store.clicked { ctx.to_server("tick_end", Writer.new()) }
+        ctx.store.clicked = false
     }
 }
 

@@ -17,6 +17,24 @@ const picture = rgb => {
 }
 const carrier = (id, name, props = {}, is = {}) => ({ id, props, facts: { class: name }, is: { solid: false, ...is } })
 
+test('only the eighth layer of snow is lent to mud, and the real pile keeps its height up close', () => {
+  const snow = [1, 7, 8].map(id => ({ ...carrier(id, 'SnowLayerBlock', { layers: String(id) }), block: 'snow' }))
+  snow.push({ ...carrier(9, 'Block'), block: 'snow_block' })
+  const lent = protocol => setAside([], snow, id => id + 100, protocol).empty
+  assert.deepEqual([lent(47), lent(477)], [[], []])
+  for (const protocol of [107, 340, 393, 404]) {
+    const empty = lent(protocol)
+    assert.equal(empty.length, 1)
+    const [{ carrier: full, of }] = empty
+    assert.ok(of.test('mud') && !of.test('packed_mud'))
+    assert.equal(full.turns, true)
+    assert.equal(full.to ?? full.twins.get(8), 9)
+    const real = id => under(empty, { name: 'snow' }, { states: [id] })
+    assert.equal(real(107), null)
+    assert.deepEqual(real(108), { as: 108 })
+  }
+})
+
 test('one state of each kind is kept to lie under coats, and the rest is lent as before', () => {
   const spare = [
     carrier(1, 'SaplingBlock'), carrier(2, 'SaplingBlock'), carrier(3, 'SlabBlock', { type: 'double' }, { solid: true }),
@@ -110,11 +128,17 @@ test('an icicle breaks as ice, over one of its own if what is lent breaks as pla
   assert.equal(under('icicle', free.slice(0, 2)), null)
 })
 
-test('a vine on all four sides and the ceiling is lent while a game has none of the Nether, and a real one goes without the ceiling', () => {
+test('a vine on all four sides and the ceiling keeps its ceiling up close on 1.13 to 1.13.2', () => {
   const vine = (id, up, sides = 'true') => ({ ...carrier(id, 'VineBlock', { north: sides, east: 'true', south: 'true', west: 'true', up }), block: 'vine' })
   const all = [undefined, vine(1, 'false'), vine(2, 'true', 'false'), vine(3, 'true')]
   const [{ carrier: lent }, ...more] = setAside([], all, id => id + 100).empty
   assert.deepEqual([lent.id, lent.as, lent.to, more], [3, 103, 1, []])
+  for (const protocol of [393, 401, 404, 477, 578]) {
+    const empty = setAside([], all, id => id + 100, protocol).empty
+    const near = id => under(empty, { name: 'vine' }, { states: [id] })?.carrier
+    assert.equal(near(101), undefined)
+    assert.deepEqual(near(103) && [near(103).id, near(103).turns], protocol < 477 ? [3, true] : undefined)
+  }
   assert.deepEqual(setAside([], [...all, { ...carrier(4, 'WeepingVinesBlock'), block: 'weeping_vines' }]).empty, [])
 })
 
@@ -209,8 +233,11 @@ test('a plant of chorus with two arms is lent for a chain that lies, up to 1.16.
   const said = protocol => lent(protocol).map(({ carrier: c, axis }) => [axis, c.id, c.to, c.as, c.turns])
   assert.deepEqual([340, 393, 736, 751].map(said), [[], ...[0, 0].map(() => [['x', 5, 1, 105, true], ['z', 3, 2, 103, true]]), []])
   assert.ok(['iron_chain', 'waxed_oxidized_copper_chain'].every(name => lent(404)[0].of.test(name)))
-  // A real one hardly ever is there, so it gets no coat.
-  assert.deepEqual([owners(lent(404)), under(lent(404), { name: 'chorus_plant' }, { states: [105] })], [[], null])
+  const real = (protocol, id) => under(lent(protocol), { name: 'chorus_plant' }, { states: [id] })
+  for (const protocol of [393, 401, 404]) {
+    assert.deepEqual([101, 102, 103, 105].map(id => real(protocol, id)?.carrier.id), [undefined, undefined, 3, 5])
+  }
+  assert.deepEqual([owners(lent(477)), real(477, 105)], [[], null])
 })
 
 // What 1.9 to 1.12.2 have of what is lent there by name, with their numbers for the states.

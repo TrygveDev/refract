@@ -52,3 +52,22 @@ test('nothing else is on a state that a plant in the hand puts down, and a real 
     }
   }
 })
+
+// A game gives these one of 25 ages by chance when they are put down (`getStateForPlacement` of `KelpBlock` and `GrowingPlantHeadBlock`, 1.14.4 to 1.19.3 jars). Up to 1.13.2 an item can't say which.
+test('a plant whose age is chance says which one it gets where another block is on one of them', () => {
+  const chance = [.../^const BY_CHANCE: .*= \[(.*)\]\r?$/m.exec(text)[1].matchAll(/\((\d+), (\d+), (\d+)\)/g)].map(m => m.slice(1).map(Number))
+  assert.deepEqual(props(/^const YOUNG: str = "(.*)"/m.exec(text)[1]), { age: '0' })
+  const items = { kelp: 'kelp', twisting_vines: 'twisting_vines', weeping_vines: 'weeping_vines', cave_vines: 'glow_berries' }
+  for (const protocol of PROTOCOLS.filter(id => id >= 477 && id < 777)) {
+    const { looks, under } = shownOn(protocol)
+    const [down, up] = [below(protocol), above(protocol)]
+    for (const [name, item] of Object.entries(items)) {
+      const ages = statesOf(name, {}).filter(([id, { age }]) => up[down[id]] === id && Number(age) < 25)
+      if (!ages.length) continue
+      const taken = new Set([...looks, ...under].map(([, to]) => to).concat(clicksOf(protocol).filter(c => c.as === name).flatMap(c => statesOf(name, c.props).map(([id]) => id))))
+      const others = ages.filter(([id]) => taken.has(id))
+      assert.equal(chance.some(([one, from, to]) => one === itemId(item) && protocol >= from && protocol <= to), others.length > 0, `protocol ${protocol}: ${others.length} ages of ${name} are others`)
+      assert.ok(others.every(([, { age }]) => age !== '0'), `protocol ${protocol}: ${name} of age 0 is another`)
+    }
+  }
+})
