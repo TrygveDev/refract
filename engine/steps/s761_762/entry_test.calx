@@ -726,6 +726,104 @@ fn many_blocks_on_one_mob_are_dropped_ones() {
     assert(eight.filter(|p| p.starts_with(wears) and p.contains(hats)).len() == 8usize, "{eight}")
 }
 
+// Entity `entity` goes one block to the east and half a block up.
+fn a_step(entity: i32) -> String { return "{varint(entity)}100008000000" }
+
+// Whether a stand of ID `entity` comes to that place.
+fn has_stand(all: List<String>, entity: i32, x: f64, y: f64, z: f64) -> bool {
+    var at = Writer.new()
+    for n in [x, y, z] { at.f64(n) }
+    let (starts, ends) = ("c {id_of(761, Bound.Clientbound, "spawn_entity")}:{varint(entity)}", "{hex_of(at)}00808000000000000000")
+    return all.any(|p| p.starts_with(starts) and p.ends_with(ends))
+}
+
+@test
+fn what_is_beside_somebody_goes_along_with_them() {
+    var t = translator()
+    let same = "11".repeat(16usize)
+    // A cow (18 of 1.19.4) at 10, 64, 5, and a block whose corner is in its middle. The cow has it 1.3687 above its place.
+    _ = down(mut t, "spawn_entity", spawned(7, same, "12", 64.0))
+    _ = down(mut t, "spawn_entity", spawned(8, same, "08", 70.0))
+    _ = down(mut t, "entity_metadata", data_of(8, "160e{varint(4272)}"))
+    let on = down(mut t, "set_passengers", String("070108"))
+    let hat = HAT_IDS.0
+    // The display's own stand rides the cow, and wears nothing. Another has the block where it belongs.
+    let high = 64.0 + 1.3687 + 0.5 - 0.25 - 1.4385
+    assert(on.contains(cb("set_passengers", String("070108"))) and on.contains(worn(8, 0)) and on.contains(worn(hat, 73)) and has_stand(on, hat, 10.5, high, 5.5), "{on}")
+    // The cow goes a step, and so does that stand, in the same steps.
+    let moved = down(mut t, "rel_entity_move", "{a_step(7)}00")
+    assert(moved == [cb("rel_entity_move", "{a_step(7)}00"), cb("entity_move_look", "{a_step(hat)}800000")], "{moved}")
+    let looks = down(mut t, "entity_move_look", "{a_step(7)}203000")
+    assert(looks == [cb("entity_move_look", "{a_step(7)}203000"), cb("entity_move_look", "{a_step(hat)}800000")], "{looks}")
+    // It only turns, and nothing goes anywhere.
+    assert(down(mut t, "entity_look", String("07200000")) == [cb("entity_look", String("07200000"))])
+    // It is somewhere else at once.
+    var there = Writer.new()
+    for n in [30.0, 70.0, 5.0] { there.f64(n) }
+    let far = "07{hex_of(there)}000000"
+    let put = down(mut t, "entity_teleport", far.copy())
+    assert(put.len() == 2usize and put[1] == went(hat, 30.5, high + 6.0, 5.5), "{put}")
+    // A young cow has its riders lower (0.75), and what is on it goes there.
+    let young = down(mut t, "entity_metadata", data_of(7, "100801"))
+    assert(young.len() == 2usize and young[1].contains(varint(hat)), "{young}")
+    // It sits in a boat (9): nobody says where it is, so the block rides it until it gets off.
+    let boat = down(mut t, "set_passengers", String("050107"))
+    assert(boat.contains(cb("entity_destroy", "01{varint(hat)}")) and boat.any(|p| p.starts_with("c {id_of(761, Bound.Clientbound, "set_passengers")}:08")), "{boat}")
+    assert(down(mut t, "rel_entity_move", "{a_step(7)}00").len() == 1usize)
+    _ = down(mut t, "set_passengers", String("0500"))
+    let off = down(mut t, "entity_teleport", far)
+    // Its feet are in the ground now, so it is one that burns up to 1.16.1 (`captions.loose_id`).
+    assert(has_stand(off, FURTHER, 30.5, 70.0 + 0.75 + 0.5 - 0.25 - 1.4385, 5.5), "{off}")
+    // It goes away, and the display is where the server has it.
+    let gone = down(mut t, "entity_destroy", String("0107"))
+    assert(gone.contains(cb("entity_destroy", "0107")) and gone.contains(worn(8, 73)), "{gone}")
+    assert(down(mut t, "rel_entity_move", "{a_step(7)}00").len() == 1usize)
+}
+
+@test
+fn what_is_over_the_middle_of_somebody_rides_them_as_before() {
+    var t = translator()
+    let same = "11".repeat(16usize)
+    _ = down(mut t, "named_entity_spawn", spawned(7, same, "", 64.0))
+    _ = down(mut t, "spawn_entity", spawned(8, same, "64", 70.0))
+    _ = down(mut t, "entity_metadata", data_of(8, "{text_entry("\"One\\nTwo\"")}0a1a000000003e99999a00000000"))
+    let on = down(mut t, "set_passengers", String("070108"))
+    assert(not on.any(|p| p.contains(varint(HAT_IDS.0)[2usize..])), "{on}")
+    // So a name costs nothing while they walk.
+    assert(down(mut t, "rel_entity_move", "{a_step(7)}00").len() == 1usize)
+    // The same text half a block beside them, which is turned by the display and faces the player no more.
+    let aside = down(mut t, "entity_metadata", data_of(8, "0a1a3f0000003e99999a00000000"))
+    assert(aside.any(|p| p.starts_with("c {id_of(761, Bound.Clientbound, "entity_destroy")}:")) and aside.filter(|p| p.contains("0000200f0010")).len() == 2usize, "{aside}")
+    let steps = down(mut t, "rel_entity_move", "{a_step(7)}00")
+    assert(steps == [cb("rel_entity_move", "{a_step(7)}00"), cb("rel_entity_move", "{a_step(HAT_IDS.0)}00"), cb("rel_entity_move", "{a_step(HAT_IDS.0 + 1)}00")], "{steps}")
+    // They sneak, and both go down by 0.3.
+    let sneaks = down(mut t, "entity_metadata", data_of(7, "061405"))
+    assert(sneaks.len() == 3usize and sneaks[1].contains(varint(HAT_IDS.0)) and sneaks[2].contains(varint(HAT_IDS.0 + 1)), "{sneaks}")
+    // And back in the middle it is on a pile.
+    let back = down(mut t, "entity_metadata", data_of(8, "0a1a000000003e99999a00000000"))
+    assert(back.any(|p| p.starts_with("c {id_of(761, Bound.Clientbound, "set_passengers")}:08")) and down(mut t, "rel_entity_move", "{a_step(7)}00").len() == 1usize, "{back}")
+}
+
+@test
+fn a_mob_made_of_many_things_keeps_them_all() {
+    var t = translator()
+    _ = down(mut t, "spawn_entity", spawned(7, "11".repeat(16usize), "12", 64.0))
+    var riders = String()
+    for id in 20..32 {
+        _ = down(mut t, "spawn_entity", spawned(id, "11".repeat(16usize), "08", 70.0))
+        _ = down(mut t, "entity_metadata", data_of(id, "160e{varint(4272)}"))
+        riders = "{riders}{varint(id)}"
+    }
+    let twelve = down(mut t, "set_passengers", "070c{riders}")
+    let wears = "c {id_of(761, Bound.Clientbound, "entity_equipment")}:"
+    assert(twelve.filter(|p| p.starts_with(wears) and p.ends_with("0501490100")).len() == 12usize, "{twelve}")
+    assert(down(mut t, "rel_entity_move", "{a_step(7)}00").len() == 13usize)
+    // One gets off, and the others go on without it.
+    let eleven = down(mut t, "set_passengers", "070b{riders[2usize..]}")
+    assert(eleven.contains(worn(20, 73)), "{eleven}")
+    assert(down(mut t, "rel_entity_move", "{a_step(7)}00").len() == 12usize)
+}
+
 @test
 fn a_text_display_goes_where_its_transformation_puts_it() {
     var t = translator()

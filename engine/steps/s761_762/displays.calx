@@ -30,20 +30,21 @@
 ///
 /// What rides a display that rides nothing itself is where that is, and things made of many displays are one
 /// that carries the others. So they aren't riders for the client, and each has its own place. On anything else
-/// a display has to ride for the client too, as that moves by itself. Then it is on a pile of things nobody sees (`captions`, `hats`).
+/// a display has to ride for the client too, as that moves by itself. Then it is on a pile of things nobody sees (`captions`, `hats`). What such a pile can't bring to its place, beside somebody or low on them, is on
+/// stands that ride nothing and are told every move of who carries it (`mounts`).
 module steps.s761_762.displays
 
 import step.{Ctx}
 import steps.s761_762.areas.{INTERACTION, area, cleared}
-import steps.s761_762.captions.{CLOUDS, all_shine, captions, uncaptioned}
-import steps.s761_762.display.{Form, Kind, MOST_DEEP, MOST_PILES, NORTH, Shown, Stance, quarters}
+import steps.s761_762.captions.{CLOUDS, all_shine, along, captions, parts, uncaptioned}
+import steps.s761_762.display.{Form, Kind, MOST_DEEP, MOST_PILES, NORTH, Shown, Stance, add, quarters}
 import steps.s761_762.hats.{ITEM, SNOWBALL, hat, unhat}
 import steps.s761_762.heads.{by_number, larger, on_head}
 import steps.s761_762.lines.{Layout, Side, laid}
 import steps.s761_762.slides.{EVERY, GLIDES, Glide, Slide, Spot, Vec3}
 import steps.s761_762.outlines.{colored, nearest, uncolored}
 import steps.s761_762.printed.{NAMED, Print, USUAL_BOX as BOX, nearest as nearest_size}
-import steps.s761_762.stands.{FLAGS, GLOWING, TEXT_DISPLAY, contents, destroy, goes_on, line, looks, posture, put, ride, shines, stand, teleported, wear}
+import steps.s761_762.stands.{FLAGS, GLOWING, TEXT_DISPLAY, contents, destroy, goes, goes_on, line, looks, posture, put, ride, shines, stand, teleported, wear}
 import steps.s761_762.store.{Store}
 import types.json_text.{parsing_work}
 import types.v120
@@ -278,7 +279,7 @@ fn layout(ctx: Ctx<Store>, shown: Shown) -> Layout {
 
 // Whether `shown` goes to its next look or place in steps. Text that rides something is where its pile is, and 1.8 has no stand that is as the later ones are.
 fn may_move(ctx: Ctx<Store>, shown: Shown) -> bool {
-    if ctx.words.client < CLOUDS or (shown.vehicle != none and (shown.kind == Kind.Text or shown.crowded)) { return false }
+    if ctx.words.client < CLOUDS or (shown.vehicle != none and (shown.kind == Kind.Text or (shown.crowded and not shown.loose))) { return false }
     let most = usize.wrap(i32.wrap(ctx.number(SETTING)))
     let there = ctx.store.displays.moving.len()
     return there < most or (there < 2usize * most and away(ctx.store.displays.eye, shown.at) <= ctx.store.displays.reach)
@@ -530,6 +531,44 @@ pub fn board(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool ! Err
     return true
 }
 
+/// `rel_entity_move` or `entity_move_look` of entity `mount`, read up to the move. What goes along with it goes as far, in the same tick.
+pub fn leads(ctx: mut Ctx<Store>, mount: i32) ! Error {
+    let by = (try ctx.r.i16(), try ctx.r.i16(), try ctx.r.i16())
+    ctx.store.displays.goes(mount, by.0, by.1, by.2)
+    let far = (f64(by.0) / 4096.0, f64(by.1) / 4096.0, f64(by.2) / 4096.0)
+    let all = if let on = ctx.store.displays.along.find(mount) { on.copy() } else { return }
+    var told = List<(i32, u8?)>()
+    for id in all {
+        let it = mut ctx.store.displays.known.find(id) else continue
+        it.at = add(it.at, far)
+        if let had = mut it.hat {
+            had.at = add(had.at, far)
+            // A stand that is turning stops if it isn't told where to.
+            told.push((it.pile[0], if had.form.is_worn() { some(had.stance.faces) } else { none }))
+        }
+        for one in mut it.captions {
+            one.at = add(one.at, far)
+            told.push((one.id, none))
+        }
+    }
+    for (id, faces) in told { goes(mut ctx, id, by, faces) }
+}
+
+/// `entity_teleport` of entity `mount`, read up to the place.
+pub fn is_put(ctx: mut Ctx<Store>, mount: i32) ! Error {
+    let at = try place(mut ctx.r)
+    ctx.store.displays.puts(mount, at)
+    try turned_over(mut ctx, mount)
+}
+
+/// `riders` ride something now, so nobody says where they are until they get off. What goes along with them has to ride them again.
+pub fn mounted(ctx: mut Ctx<Store>, riders: List<i32>) ! Error {
+    for rider in riders {
+        if not ctx.store.displays.rides(rider) { continue }
+        try turned_over(mut ctx, rider)
+    }
+}
+
 /// Entity `entity` stands or lies another way now. What is over it goes where it belongs then.
 pub fn turned_over(ctx: mut Ctx<Store>, entity: i32) ! Error {
     var on = List<i32>()
@@ -555,6 +594,7 @@ pub fn remove(ctx: mut Ctx<Store>, entity: i32) -> List<i32> ! Error {
     var gone = List<i32>()
     if let it = shown {
         var last = it
+        if let mount = last.with { parts(mut ctx.store.displays, entity, mount) }
         uncolored(mut ctx, last)
         gone.extend(last.others.copy())
         if let id = last.dropped { gone.push(id) }
@@ -568,6 +608,8 @@ pub fn remove(ctx: mut Ctx<Store>, entity: i32) -> List<i32> ! Error {
 // another than before.
 fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Error {
     if shown.vehicle != none { shown.stood = none }
+    let over: Vec3? = if shown.vehicle == none or shown.kind == Kind.Area { none } else { ctx.store.displays.over(shown, usize.wrap(i32.wrap(ctx.number(SETTING)))) }
+    if let there = over { shown.at = there }
     shown.far = is_far(ctx, shown)
     if shown.kind == Kind.Area {
         let seat = shown.seat()
@@ -580,16 +622,19 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
     if shown.kind != Kind.Text {
         let before = shown.perch()
         let had = shown.dropped
-        if shown.vehicle != none and ctx.words.client >= CLOUDS and not shown.crowded {
+        let piles = ctx.words.client >= CLOUDS and not shown.crowded
+        if shown.vehicle != none and (piles or over != none) {
             if shown.wears { wear(mut ctx, entity, []) }
             shown.wears = false
             if let id = had { destroy(mut ctx, [id]) }
             shown.dropped = none
-            try hat(mut ctx, mut shown, changed)
+            try hat(mut ctx, entity, mut shown, changed, piles, over)
             if had != none or shown.perch() != before { seats(mut ctx, entity, shown) }
             return
         }
         unhat(mut ctx, mut shown)
+        shown.loose = false
+        along(mut ctx, entity, mut shown)
         if shown.perch() != before { seats(mut ctx, entity, shown) }
     }
     let form = shown.form_at(ctx.now())
@@ -603,7 +648,7 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
         all_shine(mut ctx, shown)
     }
     if shown.kind == Kind.Text {
-        try text(mut ctx, entity, mut shown, form == Form.Lines, changed)
+        try text(mut ctx, entity, mut shown, form == Form.Lines, changed, over)
         return
     }
     if let Form.Worn(small, full) = form {
@@ -655,9 +700,13 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
     }
 }
 
-// The same for text, which is `drawn` or not: a stand for each line, or what is over who carries it. 1.8 has nothing to lift that with, and has one line on the stand itself.
-fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed: bool) ! Error {
-    let rides = shown.vehicle != none and ctx.words.client >= CLOUDS
+// The same for text, which is `drawn` or not: a stand for each line, or what is over who carries it. 1.8 has nothing to lift that with. There it goes along if it can (`over`), and else it has one line on the stand itself.
+fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed: bool, over: Vec3?) ! Error {
+    let rides = shown.vehicle != none and (ctx.words.client >= CLOUDS or over != none)
+    if not rides {
+        shown.loose = false
+        along(mut ctx, entity, mut shown)
+    }
     let drawn = wants and not rides
     let before = shown.perch()
     let how = layout(ctx, shown)
@@ -676,7 +725,8 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
             shown.words = []
         }
         let all = if wants { shown.words.copy() } else { [] }
-        try captions(mut ctx, mut shown, all)
+        let piles = ctx.words.client >= CLOUDS
+        try captions(mut ctx, entity, mut shown, all, piles, over)
     } else if not shown.words.is_empty() {
         shown.words = []
         // Those were of what it had on who carried it. Its own stands have said nothing of it.

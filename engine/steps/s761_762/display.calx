@@ -15,6 +15,7 @@ import std.math
 import steps.s761_762.area.{Offset, Sort}
 import steps.s761_762.heads.{Heads, LIGHTS_ALL}
 import steps.s761_762.lines.{Layout}
+import steps.s761_762.mounts.{GLIDES, Mount, SITS, SNEAKS}
 import steps.s761_762.printed.{USUAL, scaled}
 import steps.s761_762.slides.{EVERY, Glide, Look, Quat, Slide, Spot, Vec3}
 import wire.{Uuid, angle_to_degrees}
@@ -74,7 +75,7 @@ const SMALL_JOINT: f64 = 0.72575
 /// the size a stand can wear they would hide it.
 const LEAST: f64 = 0.2
 
-/// How many things may ride one mob or player and each be as it is to look (`hats`). A plugin's model of a mob is made of dozens, and those stay dropped ones.
+/// How many things may ride one mob or player and each have a pile of its own (`hats`). A plugin's model of a mob is made of dozens. Those go along with it on stands (`mounts`), and are dropped ones where that can't be.
 pub const MOST_PILES: usize = 8
 
 /// How deep displays may ride on displays.
@@ -127,13 +128,16 @@ pub struct Rung {
     pub clouds: i32 = 0
     pub fangs: i32 = 0
     pub on_a_cloud: bool = false
+    /// On none of them, but on a stand that rides nothing and goes along with who carries it (`mounts`).
+    pub loose: bool = false
 }
 
-/// A line the client has there, and who has it for a name.
+/// A line the client has there, and who has it for a name. One that goes along is at `at`.
 pub struct Caption {
     pub id: i32
     pub words: String
     pub rung: Rung
+    pub at: Vec3 = (0.0, 0.0, 0.0)
 }
 
 /// How a stand is turned that wears something, and how it holds its head from there. A stand turns evenly by itself, and its head doesn't (`slides`).
@@ -151,6 +155,8 @@ pub struct Hat {
     pub stance: Stance
     pub burns: bool
     pub glows: bool
+    /// Where its stand is, if it goes along.
+    pub at: Vec3 = (0.0, 0.0, 0.0)
 }
 
 /// A display the client knows as armor stands.
@@ -198,8 +204,10 @@ pub struct Shown {
     pub vehicle: i32? = none
     /// The display it rides.
     pub on: i32? = none
-    /// Whether more ride there than get a pile of their own (`MOST_PILES`).
+    /// Whether more ride there than get a pile of their own (`MOST_PILES`), whether what shows it goes along on stands instead, and with whom.
     pub crowded: bool = false
+    pub loose: bool = false
+    pub with: i32? = none
     /// Who rides it and isn't a display.
     pub riders: List<i32> = []
     /// When it came, and what the server last said of the way to its next look and place (`slides`): when that begins, and how many ticks each takes.
@@ -249,17 +257,10 @@ pub struct Shown {
     pub perched: List<i32> = []
 }
 
-/// 1.19.4's types and poses (registry reports, `Pose`): a player, and who glides, sleeps, swims or spins with a trident. The first and the last two are 0.6 high then, and a sleeper 0.2.
-pub const PLAYER: u8 = 122
-pub const GLIDES: i32 = 1
-pub const SLEEPS: i32 = 2
-pub const SWIMS: i32 = 3
-const SPINS: i32 = 4
-
 /// The first of our own IDs. A server's count up from 1, and those of what only a plugin shows (Calcite's fake entities,
 /// holograms and cameras) from the lowest number up to -1073741825. `s776_777` has its own from the next one on.
 pub const FIRST_ID: i32 = -536870912
-/// The first and the last of the stands that carry a thing over somebody (`hats`). They are in the air, so step s736_751 leaves them the light of their place.
+/// The first and the last of the stands that carry a thing over somebody or beside them (`hats`). They are in the air, so step s736_751 leaves them the light of their place.
 pub const HAT_IDS: (i32, i32) = (-402653184, -268435457)
 
 /// The displays of one connection.
@@ -275,9 +276,10 @@ pub struct Displays {
     pub heads: Heads
     /// The things click areas are made of, by their own IDs: whose each is, and how far from the area's place.
     pub tiles: Map<i32, (i32, Offset)>
-    /// What an entity is that may carry some, by its ID: one of 1.19.4's types, or a player if it isn't here. And how those lie that glide, swim or sleep: 1.19.4's number for the pose.
-    pub mounts: Map<i32, u8> = Map<i32, u8>()
+    /// Those that may carry some, by their IDs. How those stand that glide, swim, sleep, sneak or sit: 1.19.4's number for the pose. And which displays go along with one that carries them.
+    pub mounts: Map<i32, Mount> = Map<i32, Mount>()
     pub lying: Map<i32, u8> = Map<i32, u8>()
+    pub along: Map<i32, List<i32>> = Map<i32, List<i32>>()
     /// The blocks the client's pack has at full size (`types.full`).
     pub full: List<i32> = []
     /// Those on their way, when the host was asked to come back for them, and where the player is.
@@ -311,8 +313,9 @@ impl Displays {
         self.known = Map<i32, Shown>()
         self.carried = Map<i32, List<i32>>()
         self.tiles = Map<i32, (i32, Offset)>()
-        self.mounts = Map<i32, u8>()
+        self.mounts = Map<i32, Mount>()
         self.lying = Map<i32, u8>()
+        self.along = Map<i32, List<i32>>()
         self.camera = none
         self.moving = []
         self.sees = false
@@ -346,8 +349,58 @@ impl Displays {
     /// Notes that entity `id` has the pose `how`. Whether that is another one than before, and it carries displays.
     pub fn poses(mut self, id: i32, how: i32) -> bool {
         let before = self.lying.get(id)
-        if how >= GLIDES and how <= SPINS { self.lying.insert(id, u8.wrap(how)) } else if before == none { return false } else { _ = self.lying.remove(id) }
+        if (how >= GLIDES and how <= SNEAKS) or how == SITS { self.lying.insert(id, u8.wrap(how)) } else if before == none { return false } else { _ = self.lying.remove(id) }
         return self.lying.get(id) != before and self.carried.contains(id)
+    }
+
+    /// Entity `id` goes `x`, `y` and `z` steps on.
+    pub fn goes(mut self, id: i32, x: i16, y: i16, z: i16) { if let it = mut self.mounts.find(id) { it.goes(x, y, z) } }
+
+    /// Entity `id` is at `at` now, wherever it was.
+    pub fn puts(mut self, id: i32, at: Vec3) {
+        if let it = mut self.mounts.find(id) {
+            it.at = at
+            it.placed = true
+        }
+    }
+
+    /// Entity `id` rides something from now on. Whether it carries displays that have to know.
+    pub fn rides(mut self, id: i32) -> bool {
+        let it = mut self.mounts.find(id) else return false
+        let was = it.placed
+        it.placed = false
+        return was and self.carried.contains(id)
+    }
+
+    /// The entry of `id`'s metadata that says how large it is, or 0, and what it says from now on. The latter tells whether it was another and displays are on it.
+    pub fn sized_by(self, id: i32) -> u8 { return if let it = self.mounts.find(id) { it.sized_by() } else { 0u8 } }
+    pub fn is_sized(mut self, id: i32, value: i32) -> bool {
+        let it = mut self.mounts.find(id) else return false
+        return it.is_sized(value) and self.carried.contains(id)
+    }
+
+    /// Whether displays go along with entity `id`.
+    pub fn leads(self, id: i32) -> bool { return not self.along.is_empty() and self.along.contains(id) }
+
+    /// Where in the world `shown` is that rides a mob or a player, if what shows it can go along with them. `most` of them do at the same time. The player's own game moves the player and what they sit on.
+    pub fn over(self, shown: Shown, most: usize) -> Vec3? {
+        let root = self.root(shown) else return none
+        if root == self.player or self.seat == some(root) { return none }
+        let it = self.mounts.find(root) else return none
+        var at = it.top(i32(self.lying.get(root) ?? 0u8)) else return none
+        if shown.with != some(root) {
+            var all = 0usize
+            for some_of in self.along.values() { all += some_of.len() }
+            if all >= most { return none }
+        }
+        var under = shown.vehicle
+        for _ in 0..MOST_DEEP {
+            let id = under else break
+            let its = self.known.find(id) else break
+            if its.kind == Kind.Area { at = add(at, (0.0, its.size.1, 0.0)) }
+            under = its.vehicle
+        }
+        return some(at)
     }
 
     /// What `shown` rides in the end, by way of other displays.
@@ -405,7 +458,7 @@ impl Shown {
     /// What the client is shown at tick `now`. What grows from nothing or goes there is no dropped item on the way.
     pub fn form_at(self, now: i64) -> Form {
         let s = self.slide else return self.form()
-        if self.vehicle != none { return self.form() }
+        if not self.is_free() { return self.form() }
         let look = s.at(f64.nearest(now))
         let form = self.form_of(look.scale, look.opacity)
         if form.is_worn() or form == self.form_of(s.from.scale, s.from.opacity) or form == self.form_of(s.to.scale, s.to.opacity) { return form }
@@ -443,7 +496,10 @@ impl Shown {
     }
 
     // On something that moves by itself only what rides along can stay with it, and 1.8 has nothing that brings a stand's head to the right height (`hats`). A pile for each of many would be too much for a game.
-    fn is_carried(self) -> bool { return self.vehicle != none and (self.client < HAS_UPRIGHT or self.crowded) }
+    fn is_carried(self) -> bool { return not self.is_free() and (self.client < HAS_UPRIGHT or self.crowded) }
+
+    /// Whether its stands ride nothing, so that they can be anywhere.
+    pub fn is_free(self) -> bool { return self.vehicle == none or self.loose }
 
     /// Whether it can be a thrown item, which has the picture of any item but not its depth.
     pub fn may_be_thrown(self) -> bool { return self.is_flat() and self.client >= HAS_THROWN }
@@ -498,10 +554,17 @@ impl Shown {
     // The middle of what is shown, on the display.
     fn middle(self) -> Vec3 { return if self.kind == Kind.Block { self.transformed((0.5, 0.5, 0.5)) } else if self.worn == 'u' or self.worn == 'm' { self.picture() } else { self.translation } }
 
-    /// How far above the display's place the feet go of what shows it as `form` says.
-    pub fn feet(self, form: Form) -> f64 {
-        if let Form.Worn(small, _) = form { return self.wearer(small).0.1 - self.at.1 }
-        return self.moved(self.middle()).1 - self.at.1 - (if form == Form.Thrown { THROWN_AT } else { DROPPED_AT })
+    /// How far from the display's place the feet go of what shows it as `form` says.
+    pub fn feet(self, form: Form) -> Vec3 {
+        let (x, y, z) = if let Form.Worn(small, _) = form { self.wearer(small).0 } else { add(self.moved(self.middle()), (0.0, if form == Form.Thrown { -THROWN_AT } else { -DROPPED_AT }, 0.0)) }
+        return (x - self.at.0, y - self.at.1, z - self.at.2)
+    }
+
+    /// How far beside the display's place it is. One that turns to the player is beside it another way for each of them, and in its middle here.
+    pub fn aside(self) -> f64 {
+        if self.billboard != FIXED and self.billboard != HORIZONTAL { return 0.0 }
+        let (x, _, z) = self.moved(self.middle())
+        return ((x - self.at.0) * (x - self.at.0) + (z - self.at.2) * (z - self.at.2)).sqrt()
     }
 
     // The middle of a flat item, which some of its models have elsewhere. A model of the server's own that a head wears is taken to be in the middle.
@@ -635,7 +698,7 @@ impl Shown {
 
     /// What the client is told next is where it is to be some ticks after `now`. What rides something is only turned.
     pub fn goes_ahead(mut self, now: i64) {
-        if let s = self.slide { if self.vehicle == none { self.looks_like(s.goal(now)) } }
+        if let s = self.slide { if self.is_free() { self.looks_like(s.goal(now)) } }
         if let g = self.glide { self.is_put(g.goal(now)) }
     }
 

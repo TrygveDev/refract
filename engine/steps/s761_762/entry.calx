@@ -11,7 +11,7 @@ module steps.s761_762.entry
 
 import state.{Bound, Dir, State}
 import step.{Step, Table}
-import steps.s761_762.clientbound.{Advancements, BlockAction, BlockChange, BlockEntityData, Camera, Chunk, ChunkBiomes, ContainerContent, ContainerSetSlot, Cooldown, DamageEvent, EntityEffect, EntityLook, EntityMetadata, EntityMoveLook, EntitySoundEffect, EntityTeleport, LevelEvent, LevelParticles, MerchantOffers, Moved, MultiBlockChange, OpenWindow, Passengers, Payload, Position, RelEntityMove, RemoveEntities, Respawn, ServerData, SetEquipment, SetTime, SoundEffect, SpawnEntity, Statistics, UpdateRecipes}
+import steps.s761_762.clientbound.{Advancements, BlockAction, BlockChange, BlockEntityData, Camera, Chunk, ChunkBiomes, ContainerContent, ContainerSetSlot, Cooldown, DamageEvent, EntityEffect, EntityLook, EntityMetadata, EntityMoveLook, EntitySoundEffect, EntityTeleport, LevelEvent, LevelParticles, MerchantOffers, Moved, MultiBlockChange, OpenWindow, Passengers, Payload, Position, Put, RelEntityMove, RemoveEntities, Respawn, ServerData, SetEquipment, SetTime, SoundEffect, SpawnEntity, SpawnPlayer, Statistics, Turned, UpdateRecipes}
 import steps.s761_762.commands.{Commands}
 import steps.s761_762.registries.{Login, UpdateTags}
 import steps.s761_762.serverbound.{ContainerClick, Held, Move, SetCreativeModeSlot, Steer, UseEntity, UseItem, Walk}
@@ -58,8 +58,9 @@ pub fn step() -> Step {
     t.custom<EntityTeleport>(down, play, cb, "entity_teleport")
     t.quick<Moved>(down, play, cb, "rel_entity_move")
     t.quick<Moved>(down, play, cb, "entity_move_look")
-    t.quick<Moved>(down, play, cb, "entity_look")
-    t.quick<Moved>(down, play, cb, "entity_teleport")
+    t.quick<Turned>(down, play, cb, "entity_look")
+    t.quick<Put>(down, play, cb, "entity_teleport")
+    t.quick<SpawnPlayer>(down, play, cb, "named_entity_spawn")
     t.custom<Passengers>(down, play, cb, "set_passengers")
     t.custom<Camera>(down, play, cb, "camera")
     // What is on its way goes on (`slides`).
