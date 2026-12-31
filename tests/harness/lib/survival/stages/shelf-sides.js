@@ -3,6 +3,7 @@
 import { below } from '../../../../../tools/textures/mappings.js'
 import { shownOn, stateText } from '../../../../../tools/textures/shown.js'
 import { at, spot } from '../context.js'
+import { swing } from '../entities.js'
 
 // As `stateText` writes it.
 const SHELF = 'pale_oak_shelf[waterlogged=false,side_chain=unconnected,powered=false,facing=north]'
@@ -12,7 +13,7 @@ const LONG = 600
 
 export default {
   name: 'shelf-sides',
-  timeoutMs: 60000,
+  timeoutMs: 90000,
   async run (ctx) {
     const { server, client, protocol } = ctx
     const { under, asides } = shownOn(protocol)
@@ -67,6 +68,36 @@ export default {
       await ctx.idle(200)
       await stays('with a stone on it', iron)
       await server.setBlock(above, 'air')
+      await ctx.until(() => client.block(above)?.air)
+
+      // A click that comes before the answer to the turn is on the one of wood, whose game swings and is through. What is in the hands works all the same, and once.
+      const quick = async (what, items) => {
+        await client.lookAtPoint(front)
+        await becomes(`${what}, at the front`, wood)
+        for (const [slot, item, count] of items) await server.order(`item replace entity ${ctx.username} ${slot} with minecraft:${item} ${count}`)
+        await ctx.idle(LONG)
+        await client.lookAtPoint(top)
+        client.press(0, pos, TOP)
+        swing(client)
+      }
+      const left = async (what, item, count) => {
+        await ctx.until(async () => await server.count(item) <= count, 1500)
+        await ctx.idle(LONG)
+        const has = await server.count(item)
+        if (has !== count) ctx.problem(`${what}: the player has ${has} ${item} left, not ${count}`, ctx.packets(/^(use_item|block_place|block_change|acknowledge_player_digging|look|position_look)$/))
+      }
+      await quick('a snowball', [['hotbar.0', 'snowball', 3]])
+      await left('a snowball right after the turn', 'snowball', 2)
+      // By now it is the one of iron, and the game goes on by itself.
+      client.press(0, pos, TOP)
+      client.press(0)
+      client.takeOne(36)
+      await left('another snowball', 'snowball', 1)
+      await quick('a torch', [['hotbar.0', 'iron_pickaxe', 1], ['weapon.offhand', 'torch', 3]])
+      if (!await ctx.until(() => server.hasBlock(above, 'torch'), 1500)) ctx.problem('the torch in the other hand is not on the shelf')
+      await left('a torch right after the turn', 'torch', 2)
+      await server.setBlock(above, 'air')
+      await server.order(`clear ${ctx.username}`)
       await ctx.until(() => client.block(above)?.air)
 
       // A dig has the one of wood until it is given up.
