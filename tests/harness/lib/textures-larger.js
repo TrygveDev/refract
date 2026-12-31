@@ -40,7 +40,7 @@ export async function runLarger ({ protocols, own = false, task, plugin, calcite
   const met = path.join(dir, 'plugins', 'refract', 'discs', 'met')
   const theirs = own ? ownPack(gameVersionOf(protocols[0]), { files: 40 }) : undefined
   const served = own ? await serveOwn(web, theirs) : null
-  // By protocol, the SHA-1 of the usual pack and of the larger one.
+  // By protocol, the SHA-1 of the usual pack and of the larger one. One that is made anew has its recordings in another order.
   const [usual, larger] = [new Map(), new Map()]
   let backend
   const count = line => backend.proc.lines.filter(l => line.test(l)).length
@@ -52,9 +52,9 @@ export async function runLarger ({ protocols, own = false, task, plugin, calcite
   const what = (protocol, { hash }) => hash === usual.get(protocol) ? 'usual' : hash === larger.get(protocol) ? 'larger' : hash === served?.properties['resource-pack-sha1'] ? 'own' : 'another'
   /**
    * One player of each version, `who` is their name. They are offered `want`, answer with `says(what)`, and end up with `has`. They hear a disc when `plays`, and `stays` with what there is
-   * to look at. All at once, unless what the log says has to be about one of them.
+   * to look at. All at once, unless what the log says has to be about one of them. `learns` is where the SHA-1 goes of a pack that nobody has had yet.
    */
-  const each = async (when, who, { want, has = want, says = () => LOADED, plays = true, stays = async () => {}, inTurn = false }) => {
+  const each = async (when, who, { want, has = want, says = () => LOADED, plays = true, stays = async () => {}, inTurn = false, learns = null }) => {
     const one = async (protocol) => {
       const run = { protocol, answer: `${when}, ${gameVersionOf(protocol)}`, problems: [] }
       const table = tables.find(t => t.protocols.includes(protocol))
@@ -72,10 +72,8 @@ export async function runLarger ({ protocols, own = false, task, plugin, calcite
         })
         run.problems.push(...faults)
         const got = packs.at(-1)
-        // Only now they are known by their bytes.
-        if (when === 'the second visit') usual.set(protocol, got?.sha1)
-        if (when === 'the next visit') {
-          larger.set(protocol, got?.sha1)
+        learns?.set(protocol, got?.sha1)
+        if (learns === larger) {
           if (!got?.bytes || got.sha1 === usual.get(protocol)) throw new Error(`it was offered ${packs.map(p => what(protocol, p)).join(' ') || 'nothing'}, and no larger pack`)
           run.kb = Math.round(got.bytes.length / 1000)
           if (got.hash !== got.sha1) run.problems.push(`the pack was said to be ${got.hash} and is ${got.sha1}`)
@@ -107,7 +105,7 @@ export async function runLarger ({ protocols, own = false, task, plugin, calcite
       const table = tables.find(t => t.protocols.includes(protocol))
       await visit({ protocol, port, backend, logDir, log, username: `First${protocol}`, newer: table.sounds[0], stays: async () => { if (!await until(() => count(usualMade) > before, MADE_WITHIN)) report.problems.push(`no pack was made for ${protocol}`) } })
     }
-    await each('the second visit', 'Never', { want: 'usual', plays: false })
+    await each('the second visit', 'Never', { want: 'usual', plays: false, learns: usual })
     await sleep(NOTHING_MADE)
     expect(count(LARGER_MADE), 0, 'larger packs were made before anybody met one of the discs')
     expect(written(), 0, 'players were written down who never met one')
@@ -122,7 +120,7 @@ export async function runLarger ({ protocols, own = false, task, plugin, calcite
     })
     expect(written(), protocols.length, 'players were written down')
     await each('who never met one', 'Never', { want: 'usual', plays: false })
-    await each('the next visit', 'Disc', { want: 'larger' })
+    await each('the next visit', 'Disc', { want: 'larger', learns: larger })
     await each('again', 'Disc', { want: 'larger' })
     for (const [who, says] of [['No', DECLINED], ['Lost', FAILED]]) {
       await each(`${who} meets a disc`, who, { want: 'usual' })
@@ -130,7 +128,7 @@ export async function runLarger ({ protocols, own = false, task, plugin, calcite
       await each(no ? 'a no' : 'the download fails', who, { want: no ? 'larger' : 'larger larger usual', has: no ? '' : 'usual', says: which => which === 'larger' ? says : LOADED })
       await each(`${who} comes back`, who, { want: 'usual' })
     }
-    expect(count(LARGER_MADE), protocols.length, 'larger packs were made')
+    expect(count(largerMade), protocols.length, 'larger packs were made')
     if (process.platform !== 'win32') {
       let restarted = null
       await each('through a restart', 'Disc', {
@@ -162,7 +160,8 @@ export async function runLarger ({ protocols, own = false, task, plugin, calcite
       ageSounds(path.join(files, 'sounds'))
       await start('updated')
       if (!await until(() => count(SOUNDS_MADE) >= protocols.length && count(LARGER_MADE) >= protocols.length, MADE_WITHIN + 40000 * protocols.length)) report.problems.push('the packs of an older Refract were not made anew')
-      await each('after an update', 'Disc', { want: 'larger' })
+      await each('who never met one, after an update', 'Never', { want: 'usual', plays: false, learns: usual })
+      await each('after an update', 'Disc', { want: 'larger', learns: larger })
       const old = fs.readdirSync(path.join(files, 'sounds')).filter(name => name.includes(AGED))
       if (old.length) report.problems.push(`what an older Refract had made is still there: ${old.join(', ')}`)
       report.dropped += count(DROPPED)

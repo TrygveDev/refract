@@ -546,9 +546,9 @@ fn uncover(ctx: mut Ctx<Store>) {
 // The game has a pack in the place of the one it couldn't fetch. From 1.19.4 on it first puts away the packs it had and then asks, seconds after its word that the
 // download failed (1.19.4, 1.20.1 and 1.20.2, run 52389041057). So the question goes now. It can come in the same moment as the word that the game has the pack, on either side
 // of it (1.19.4, runs 52392692220 and 52394172671), so it goes once more a second later.
-fn asks_no_more(ctx: mut Ctx<Store>, at: usize) {
-    if not ctx.store.look.others[at].asks { return }
-    ctx.store.look.others[at].asks = false
+fn asks_no_more(ctx: mut Ctx<Store>) {
+    if not ctx.store.look.asks { return }
+    ctx.store.look.asks = false
     if ctx.state != State.Play { return }
     uncover(mut ctx)
     ctx.store.look.pause = PAUSE
@@ -941,7 +941,7 @@ fn joined_answer(ctx: mut Ctx<Store>, id: Uuid, at: usize, action: i32) ! Error 
     if action == FAILED {
         // The player has the server's own and was never asked about this one, so the question would be wrong.
         uncover(mut ctx)
-        ctx.store.look.others[at].asks = ctx.words.client >= SAYS_IT_FAILED
+        ctx.store.look.asks = ctx.words.client >= SAYS_IT_FAILED
         let other = ctx.store.look.others[at].copy()
         // One with the newer sounds is many times as large as the one without them.
         if ctx.store.look.sounds {
@@ -963,7 +963,7 @@ fn joined_answer(ctx: mut Ctx<Store>, id: Uuid, at: usize, action: i32) ! Error 
         if action == ACCEPTED { ctx.store.look.since = ctx.now() }
         return
     }
-    if action == LOADED { asks_no_more(mut ctx, at) }
+    if action == LOADED { asks_no_more(mut ctx) }
     ctx.store.look.others[at].both = false
     _ = without_larger(mut ctx, action)
     if ctx.store.look.sounds {
@@ -1132,7 +1132,7 @@ impl Handler<Store> for Answer {
             if let at = ctx.store.look.others.position(|other| other.id == id) {
                 if action == LOADED {
                     ctx.store.look.others[at].loaded = true
-                    asks_no_more(mut ctx, at)
+                    asks_no_more(mut ctx)
                 } else {
                     ctx.store.look.others[at].waits = false
                 }
@@ -1150,9 +1150,14 @@ impl Handler<Store> for Answer {
         if action == FAILED and ctx.words.client < SAYS_IT_FAILED { uncover(mut ctx) }
         if ctx.store.look.sounds {
             if action == FAILED and once_more(mut ctx) and offer_sounds(mut ctx) { return }
-            if without_larger(mut ctx, action) and action == FAILED and offer_sounds(mut ctx) { return }
+            if without_larger(mut ctx, action) and action == FAILED and offer_sounds(mut ctx) {
+                // The game mostly has that one still, and its player was never asked about the larger one.
+                ctx.store.look.asks = ctx.words.client >= SAYS_IT_FAILED
+                return
+            }
             ctx.store.look.sounds = false
             if action == FAILED {
+                ctx.store.look.asks = false
                 // It is many times as large as the one without them.
                 ctx.store.look.failed.push(PACK)
                 offer_textures(mut ctx)
@@ -1172,6 +1177,7 @@ impl Handler<Store> for Answer {
         }
         ctx.store.look.refused = action == DECLINED
         if action == LOADED {
+            asks_no_more(mut ctx)
             took_it(mut ctx)
             want_discs(mut ctx)
         } else { finish(mut ctx, false) }

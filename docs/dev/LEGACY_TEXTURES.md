@@ -1628,6 +1628,9 @@ to ten discs that most players never hear. So only those get it who have met one
 Each file has room for 40, so there are some 10,000 in all, and one more takes the place of who was written down first. A connection reads one file as it begins, which is 2 KB at most, and only the plugin's global part writes. The pack is written down as offered before
 it is known how that ends, and as taken only once the game says so. So a game that goes down over it isn't given it again.
 
+**When the download breaks off** the game has the usual pack still, and takes it from its own files. From 1.17 on it has asked over the whole screen by then whether to go on without the pack (*Proceed* or *Disconnect*), which only another download takes away. Nobody asked the player about the larger
+one, so that question goes as soon as the usual pack is there, and once more a second later (`asks_no_more` in `engine/steps/s777_778/packs.calx`). Without that a player on 1.20.1 stood behind it, *seen* in Mojang's own game (run 52971657865).
+
 **A server's own pack goes first.** The larger one is made with [the server's files](#one-pack-out-of-the-servers-and-ours) in it as well. Where that would be more than the game takes, or more than Calcite hands out for one plugin (`has_room`), there is none, and all is as it was. Up to 1.14.4 the game takes 50 MB,
 so a server's own pack can have 10 MB there on 1.9 to 1.12.2, 14 on 1.13, 16 on 1.14 and 19 on 1.8.
 

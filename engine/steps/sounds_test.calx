@@ -769,7 +769,9 @@ fn a_client_that_cant_fetch_the_larger_pack_has_the_usual_one_in_the_same_visit(
             // It is as it would have been without the larger one.
             _ = one.says(PACK, ACCEPTED)
             assert((try one.asked(one.says(PACK, FAILED))) == usual, "{client}: {late}")
-            _ = one.says(PACK, LOADED)
+            // The game takes that one from its own files, and from 1.17 on its question about the larger one would stay on the screen.
+            let closes = one.says(PACK, LOADED).any(|sent| sent.0 == "close_window")
+            assert(closes == (client >= 755) and one.out.wakes == closes, "{client}: {late}")
             assert(one.out.larger == none and not one.t.holding() and (try one.hears(newer_sound(client))) == some(String(OURS)), "{client}")
             assert((try one.hears(id)) != some("refract:music_disc.{RARE}"), "{client}")
         }

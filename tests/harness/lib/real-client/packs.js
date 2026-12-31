@@ -118,7 +118,8 @@ export function packFaults (bytes, want, textures, own) {
     else if (crypto.createHash('sha1').update(pack.readPath(name)).digest('hex') !== sha1) out.push(`${file} isn't what Mojang has`)
   }
   const list = JSON.parse(pack.readPath('assets/refract/sounds.json'))
-  if (JSON.stringify(Object.keys(list)) !== JSON.stringify(want.sounds)) out.push(`it lists ${Object.keys(list).length} sounds, not ${want.sounds.length}`)
+  const [has, lacks] = [new Set(Object.keys(list)), want.sounds.filter(sound => !list[sound])]
+  if (lacks.length || has.size !== want.sounds.length) out.push(`it lists ${has.size} sounds, not ${want.sounds.length}, and lacks ${lacks.join(' ') || 'none'}`)
   for (const [sound, { sounds }] of Object.entries(list)) {
     for (const { name } of sounds) if (name.startsWith('refract:') && !pack.files.has(`assets/refract/sounds/${name.slice(8)}.ogg`)) out.push(`${sound} plays ${name}, which isn't there`)
   }
