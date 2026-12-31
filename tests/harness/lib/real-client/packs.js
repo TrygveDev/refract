@@ -103,7 +103,7 @@ const soundsFor = (version) => soundPacks().find(p => p.protocols.includes(toPro
 /** The newer sounds the game `version` gets with its pack, by their names, or none. */
 export const newerSounds = (version) => soundsFor(version)?.sounds ?? []
 /** And those it fetches while its player goes on, and has from the next visit on. */
-export const largestDiscs = (version) => soundsFor(version)?.discs?.sounds ?? []
+export const largestDiscs = (version) => toProtocol(version) < SEVERAL_PACKS ? [] : soundsFor(version)?.discs?.sounds ?? []
 
 /**
  * What is wrong with the pack a client got, which has the recordings of `want` and, if it is the only one, all of the textures' pack too, and all
