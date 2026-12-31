@@ -16,7 +16,7 @@ module steps.s578_735.entry
 import state.{Bound, Dir, State}
 import step.{Step, Table}
 import steps.s578_735.clientbound.{AckDigging, Advancements, Attributes, BlockAction, BlockChange, Chunk, Commands, Cooldown, DeclareRecipes, EntityMetadata, Equipment, GameEvent, LevelEvent, LevelParticles, MultiBlockChange, OpenWindow, RemoveEntities, SetSlot, Sound, SoundEntity, SpawnEntity, SpawnLiving, Statistics, Tags, TileData, TradeList, UnloadChunk, UpdateLight, WindowItems, WindowProperty}
-import steps.s578_735.codec.{Login, Respawn}
+import steps.s578_735.codec.{Login, Respawn, UpdateTime}
 import steps.s578_735.serverbound.{Abilities, CreativeSlot, Dig, EditBook, EntityAction, Jigsaw, UseEntity, WindowClick}
 import steps.s578_735.store.{Store, new_store}
 import steps.s578_735.texts.{BossBar, Chat, Combat, Kick, MapData, Objective, PlayerInfo, TabHeader, Teams, Title}
@@ -31,6 +31,7 @@ pub fn step() -> Step {
     // Clientbound play: the codec, and entities.
     t.rewrite<Login>(down, play, cb, "login")
     t.custom<Respawn>(down, play, cb, "respawn")
+    t.rewrite<UpdateTime>(down, play, cb, "update_time")
     t.custom<SpawnEntity>(down, play, cb, "spawn_entity")
     t.custom<SpawnLiving>(down, play, cb, "spawn_entity_living")
     t.custom<RemoveEntities>(down, play, cb, "entity_destroy")
