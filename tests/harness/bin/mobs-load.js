@@ -95,7 +95,8 @@ function display (how, n, every) {
 async function machine (server, count) {
   const rows = Math.ceil(count / 10)
   const row = i => 2 * i - rows + 1
-  const blocks = ['tuff_bricks', 'polished_deepslate', 'deepslate_bricks', 'polished_tuff']
+  // Half of them go on note blocks up to 1.18.2, which those games change by themselves beside what moves.
+  const blocks = ['poplar_planks', 'polished_deepslate', 'stripped_poplar_log', 'tuff_bricks']
   for (let i = 0; i < rows; i++) {
     const z = 2 * row(i)
     await server.order(`fill ${-WIDE} -60 ${z} ${WIDE} -58 ${z} minecraft:${blocks[i % blocks.length]}`)

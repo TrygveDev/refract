@@ -1,5 +1,6 @@
 // What Calcite's anti-xray hides stays hidden when a chunk comes once more. Up to 1.18.2 it does when the player digs or puts a block down just as the
 // server teleports them out of reach (`refused` has why). The chunk that comes then may show no ore, chest or spawner that the game didn't show before.
+// Nor when the server changes a block beside one while a piston moves, after which those games are told the blocks around (`tell_beside` in plugin/blocks.calx).
 // It needs a server with `hide-ores` on, so it is played when asked for: bin/hidden-ores.js, which has each of the ways to hide them.
 import { setTimeout as sleep } from 'node:timers/promises'
 import { HOME, spot } from './context.js'
@@ -36,6 +37,65 @@ export const WAYS = {
   full: { 'hide-ores': true, 'hide-ores-decoys': 'full' },
   raycast: { 'hide-ores': true, 'hide-ores-raycast': true },
   'raycast and full': { 'hide-ores': true, 'hide-ores-decoys': 'full', 'hide-ores-raycast': true }
+}
+
+const rock = async server => {
+  await server.order(`forceload add ${X - 16} ${Z - 16} ${X + 31} ${Z + 31}`)
+  for (const [low, high] of [[BOTTOM, -51], [-50, -41], [-40, -31], [-30, TOP]]) await server.order(`fill ${X - 16} ${low} ${Z - 16} ${X + 31} ${high} ${Z + 31} minecraft:deepslate`)
+  await server.order(`fill ${spot(CAVE[0])} ${spot(CAVE[1])} minecraft:air`)
+}
+const leave = async (server, username) => {
+  await server.ask(`tp ${username} ${HOME.x + 0.5} ${HOME.y} ${HOME.z + 0.5}`)
+  await server.ask(`forceload remove ${X - 16} ${Z - 16} ${X + 31} ${Z + 31}`)
+}
+
+/** An ore the pack shows on a note block, which these games change by themselves. */
+const ORE = 'deepslate_redstone_ore'
+/** Such an ore each, a block beside it with what that becomes, and a piston with the block that switches it on: on top where the player sees all of it, walled in below, and in the cave's wall. */
+const BESIDE = [
+  { what: 'an ore in sight', seen: true, ore: place(11, TOP + 1, 11), next: place(11, TOP + 1, 12), becomes: 'stone', piston: place(12, TOP + 1, 11), power: place(13, TOP + 1, 11) },
+  { what: 'an ore walled in', ore: place(12, TOP - 2, 9), next: place(12, TOP - 2, 10), becomes: 'tuff', piston: place(12, TOP + 1, 9), power: place(13, TOP + 1, 9) },
+  { what: 'an ore in a dark cave', ore: place(2, -39, 4), next: place(3, -39, 4), becomes: 'glass', piston: place(5, -40, 5), power: place(5, -41, 5) }
+]
+
+/** For a player up to 1.18.2 with the pack. */
+export const besidePistons = {
+  name: 'hidden-beside-pistons',
+  timeoutMs: 60000,
+  async run (ctx) {
+    const { server, client, username, options } = ctx
+    if (ctx.protocol < 393 || ctx.protocol >= 759) throw new Error('only games from 1.13 to 1.18.2 change blocks beside others by themselves')
+    const told = []
+    let shown
+    try {
+      await rock(server)
+      for (const { ore, piston } of BESIDE) {
+        await server.order(`setblock ${spot(ore)} minecraft:${ORE}`)
+        await server.order(`setblock ${spot(piston)} minecraft:piston[facing=up]`)
+      }
+      await server.order(`tp ${username} ${NEAR.x + 0.5} ${NEAR.y} ${NEAR.z + 0.5}`)
+      if (!await ctx.until(() => client.block(BESIDE[2].ore), 10000)) throw new Error('the chunk never came')
+      await ctx.idle(2000)
+      for (const { what, seen, ore, next, becomes, power } of BESIDE) {
+        // The bot changes its copy to stone, which the server never put there. What is told of the place comes in its stead.
+        client.bot._updateBlockState(client.toClient(ore), 1)
+        server.backend.command(`setblock ${spot(power)} minecraft:redstone_block`)
+        await sleep(60)
+        server.backend.command(`setblock ${spot(next)} minecraft:${becomes}`)
+        if (!await ctx.until(() => server.hasBlock(next, becomes), 2000)) throw new Error(`${what}: nothing changed beside it`)
+        await ctx.idle(1000)
+        const { state } = client.block(ore)
+        // With raycast the chunk may come again in the meantime, with the ground in the ore's stead.
+        if (seen) shown = state
+        const ores = Number(state !== 1 && state === shown)
+        told.push({ what, ores })
+        if (ores !== Number(!!seen)) ctx.problem(`${what} beside a piston: the game was told ${seen ? 'nothing of it' : 'where it is'}`)
+      }
+      return { way: options.hides, told }
+    } finally {
+      await leave(server, username)
+    }
+  }
 }
 
 export default {
@@ -101,10 +161,7 @@ export default {
     }
 
     try {
-      const [a, b] = [`${X - 16} ${Z - 16}`, `${X + 31} ${Z + 31}`]
-      await server.order(`forceload add ${a} ${b}`)
-      for (const [low, high] of [[BOTTOM, -51], [-50, -41], [-40, -31], [-30, TOP]]) await server.order(`fill ${X - 16} ${low} ${Z - 16} ${X + 31} ${high} ${Z + 31} minecraft:deepslate`)
-      await server.order(`fill ${spot(CAVE[0])} ${spot(CAVE[1])} minecraft:air`)
+      await rock(server)
       for (const [name, p] of [...WALLED, ...IN_CAVE, OPEN, ['dirt', DIRT]]) await server.order(`setblock ${spot(p)} minecraft:${name}`)
       await sleep(1000)
       if (came.length) throw new Error('the player had the chunk before it was ready')
@@ -131,8 +188,7 @@ export default {
     } finally {
       world.off('chunkColumnLoad', loads)
       client.wire.off('map_chunk', packet)
-      await server.ask(`tp ${username} ${HOME.x + 0.5} ${HOME.y} ${HOME.z + 0.5}`)
-      await server.ask(`forceload remove ${X - 16} ${Z - 16} ${X + 31} ${Z + 31}`)
+      await leave(server, username)
     }
   }
 }

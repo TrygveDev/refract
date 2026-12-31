@@ -1389,6 +1389,9 @@ gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false
 
 It plays 1.12.2 and 1.18.2 with each way Calcite has: `hide-ores` alone, with `veins` and with `full` fake ores, with `hide-ores-raycast`, and with that and `full`. Without any of them all the ores have to show, or the program couldn't find them. It takes a minute and a half.
 
+On 1.13.2 and 1.16.5 with the pack it also has a piston move beside three ores that go as note blocks: one the player sees, one walled in and one in the wall of a dark cave. Those games change such blocks by themselves, so Refract tells them the blocks around
+([#1136](https://github.com/TrygveDev/refract/pull/1136)). They have to be told of the first and may not be told of the others.
+
 ## Players who come right beside mobs
 
 A bot that joins an empty place never meets what Refract learns only once somebody is there. Up to 28 December the first player of a server that had just started was thrown out if they had the pack and a copper golem or a fox beside them held
