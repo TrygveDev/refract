@@ -5,7 +5,7 @@ import { deflateSync } from 'node:zlib'
 import { dressBlocks, stateFile } from './blocks.js'
 import { blocks, stateOf, states, statesOf } from './data.js'
 import { Files } from './files.js'
-import { beneath, emptied, lain, owners, setAside, under, undrawn } from './under.js'
+import { beneath, emptied, lain, lentStump, owners, setAside, under, undrawn } from './under.js'
 import { oldStrangers, strangers } from './verify.js'
 
 const SLAB = [[0, 0, 0, 16, 8, 16]]
@@ -68,6 +68,14 @@ test('a rod that hangs down and was struck lies under icicles, up to where there
   const set = states => setAside([], states, id => id + 100).empty.map(({ carrier: c, bits }) => [c.id, c.to, c.as, !!c.wet, bits])
   assert.deepEqual(set(all), [[3, 4, 103, false, 'block/icicle_side'], [1, 2, 101, true, 'block/icicle_side']])
   assert.deepEqual(set([...all, { ...carrier(5, 'LightningRodBlock'), block: 'waxed_lightning_rod' }]), [])
+})
+
+test('a plant of chorus with an arm up and no other lies under the middle of an icicle, and a real one goes as one with a stalk below', () => {
+  const plant = (id, ...sides) => ({ ...carrier(id, 'ChorusPlantBlock', Object.fromEntries(['north', 'east', 'south', 'west', 'up', 'down'].map(side => [side, String(sides.includes(side))]))), block: 'chorus_plant' })
+  const all = [plant(0, 'up', 'down'), plant(1, 'up'), plant(2), plant(3, 'up', 'east'), plant(4, 'down')]
+  const set = protocol => setAside([], all, id => id + 100, protocol).empty.map(({ carrier: c, bits }) => [c.id, c.to, c.as, bits])
+  assert.deepEqual([754, 755, 772].map(set), [[], [[1, 0, 101, 'block/icicle_side']], [[1, 0, 101, 'block/icicle_side']]])
+  assert.deepEqual(lentStump(all.slice(1), id => id), [])
 })
 
 test('a skull with a signal lies under a heavy core, for the games that know of one and have no core', () => {

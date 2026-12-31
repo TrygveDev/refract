@@ -64,6 +64,17 @@ function struckRod (states, newest) {
 }
 
 /**
+ * A plant of chorus with an arm up and no other, for the middle piece of an icicle: it is as wide, and has a gap of three pixels below it. No world has one. A plant that has none to its side stays only on another or on end
+ * stone, and has an arm down to that (`ChorusPlantBlock.canSurvive` and `updateShape`, which `ChorusFlowerBlock` and `ChorusPlantFeature` leave it to, 26.4.1 jar). A real one that a command put there goes as one with a stalk
+ * below. Where the piece above it breaks it takes the arm in.
+ */
+export function lentStump (states, newest) {
+  const plant = (...sides) => states.find(s => s?.block === 'chorus_plant' && [...SIDES, 'up', 'down'].every(side => s.props[side] === String(sides.includes(side))))
+  const [stump, stalk] = [plant('up'), plant('up', 'down')]
+  return stump && stalk ? [{ carrier: { ...stump, to: stalk.id, as: newest(stump.id), by: 'stump', turns: true }, bits: ICE }] : []
+}
+
+/**
  * What lies over the skull of a wither skeleton, which is as dark. A heavy core has its very form, and a dried ghast is a pixel wider on each side and two higher, where a cactus is two wider and five higher. The game draws a
  * skull by code, so the coat has to lie over it (`OVER_SKULL` in coats.js), and it shows no cracks. A dried ghast has none to show, as it breaks at the first hit.
  *
@@ -238,7 +249,7 @@ export function setAside (spare, states = [], newest = () => undefined, protocol
       empty.push({ carrier: { ...full, ...back, as: newest(full.id), by: 'snow', turns: true }, of: /^mud$/ })
     }
   }
-  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest, protocol), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest, protocol), ...lentStalks(states, newest), ...struckRod(states, newest), ...protocol >= 755 ? lentStump(states, newest) : [], ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }
 }
 
 // A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into
