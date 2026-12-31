@@ -26,6 +26,12 @@ test('a picture lies on its side of the block, a hair outside it', () => {
   }
 })
 
+test('what most blocks go on is cheap to paint', () => {
+  const smaller = shape => quadsOf(shape).filter(q => q.faces.north).length - 1
+  assert.deepEqual(['cube', 'end_portal_frame', 'stairs', 'slab'].map(smaller), [4, 4, 4, 4])
+  assert.deepEqual(['enchanting_table', 'daylight_detector', 'pressure_plate', 'snow', 'carpet'].map(smaller), [16, 16, 16, 16, 16])
+})
+
 test('all of an item is covered on a head, its back as well', () => {
   const box = (from, to, sides) => ({ from, to, faces: Object.fromEntries(sides.split(' ').map(side => [side, { texture: '#own' }])) })
   const all = 'down up north south west east'

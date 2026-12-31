@@ -66,13 +66,16 @@ export const CARRIERS = Object.entries(HATS).flatMap(([hat, names]) => names.spl
 
 // The shape of each item in 1.8, by the model it has in the pack: what of its north side the picture covers, as [left, lower, right, upper], which has to be all of the item, or else one sees the rest
 // beside it on a head. `behind` has the sides that look the other way, each as [how deep in the model, left, right]: on a head they are as near as the picture. `near` is how deep the north side itself is.
-// `flat` are those whose model lies in 1.8, and so stands here (`upright`). `inset` is `INSET` for what is thinner than that is meant for.
+// `flat` are those whose model lies in 1.8, and so stands here (`upright`). `inset`, `copies` and `thick` are `INSET`, `COPIES` and `THICK` for that shape alone.
+// Most blocks go on what is as deep as a block or half of one, so those are cheap to draw. They can be thicker on a head than a carpet before one sees the item itself, and then hardly need smaller pictures.
+const WHOLE = { copies: 4, thick: 1.8e-5 }
+const HALF = { copies: 4, thick: 1.2e-5, inset: 0.005 }
 const SHAPES = {
-  cube: { over: [0, 0, 16, 16], near: 0, behind: [[16, 0, 16]] },
+  cube: { ...WHOLE, over: [0, 0, 16, 16], near: 0, behind: [[16, 0, 16]] },
   enchanting_table: { over: [0, 0, 16, 12], near: 0, behind: [[16, 0, 16]] },
-  end_portal_frame: { over: [0, 0, 16, 13], near: 0, behind: [[16, 0, 16]] },
-  stairs: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[8, 0, 16], [16, 8, 16]] },
-  slab: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[8, 0, 16]] },
+  end_portal_frame: { ...WHOLE, over: [0, 0, 16, 13], near: 0, behind: [[16, 0, 16]] },
+  stairs: { ...HALF, flat: true, over: [0, 0, 16, 16], near: 0, behind: [[8, 0, 16], [16, 8, 16]] },
+  slab: { ...HALF, flat: true, over: [0, 0, 16, 16], near: 0, behind: [[8, 0, 16]] },
   daylight_detector: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[6, 0, 16]] },
   pressure_plate: { flat: true, over: [1, 1, 15, 15], near: 6, behind: [[10, 1, 15]], inset: 0.005 },
   snow: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[2, 0, 16]], inset: 0.005 },
@@ -131,12 +134,14 @@ export function upright (display) {
 // is the same for a wall, but not for a floor. So that it is seldom seen there, the front has the picture `COPIES` times more, each a little smaller than the one before, by so much of a sixteenth of a
 // block on each side in turn: one of so many is nearly always nearest. How often something else than the picture was seen, worked out for floors and walls 2 to 16 blocks away: 1 to 2 % of it with
 // the smaller ones alone, as it was in Mojang's 1.8.9 too, and hardly any like this, drawn by a graphics card the way 1.8 does (`THICK`, and docs/dev/LEGACY_TEXTURES.md).
+// Each picture costs the player time to paint, so there are only as many as it takes. Seen from standing height and from a block above the floor in 120 views, each beside one of the picture alone, a plate of
+// `WHOLE` differed on 0.028 % of the dots with 4 smaller pictures and on 0.034 % with 16 at `THICK`, and one of `HALF` on 0.073 and 0.090 %. With only 4 at `THICK` it was 0.19 and 0.24 %, with dark patches six blocks off.
 const COPIES = 16
 const LESS = 0.05
 const SHRINKS = [[1, 0.3, 0.6, 0.1], [0.1, 1, 0.3, 0.6], [0.6, 0.1, 1, 0.3], [0.3, 0.6, 0.1, 1]]
 // How far inside the item's own faces, in sixteenths of a block, so that they are what one sees of it in a hand, in a frame or on the ground, up to some twelve blocks away: that of the pictures with the
 // corners of a side, and how many times that the smaller ones are, which one would sooner see through it. And how thick all of an item is on a head, in blocks, a cube as well as a carpet. Thinner, a floor shows more of the
-// picture for the back. A side has the very numbers of its picture as long as the two are less apart than a number of 32 bits can tell, some 0.0000002 blocks: farther apart or thicker, more of the item's own front is
+// picture for the back, or needs more smaller ones. A side has the very numbers of its picture as long as the two are less apart than a number of 32 bits can tell, some 0.0000002 blocks: farther apart or thicker, more of the item's own front is
 // seen, and all the more the thinner the item is by itself. How much of a floor and of a wall showed the item itself, 1 to 11 blocks away on a graphics card: 0.01 and 0.01 % for a cube, 0.03 and 0.03 % for a slab, 0.12 and
 // 0.29 % for a carpet, and 0.03 to 0.05 % of a floor its back. With 0.00003 it was 0.13 and 0.26 % for a cube, and 1.2 and 1.5 % for a carpet.
 const INSET = 0.015
@@ -185,10 +190,10 @@ export function worn (point, { yaw = 180, pose = [0, 0, 0], sneaks = false }, { 
 
 /** What a model of `shape` says for a head, so that its picture is where `MIDDLE` has it, or `over`, upside down there. */
 export function headOf (shape, over = false) {
-  const { over: [x0, y0, x1, y1], near, behind, inset = INSET } = SHAPES[shape]
+  const { over: [x0, y0, x1, y1], near, behind, inset = INSET, thick = THICK } = SHAPES[shape]
   const grown = (1 + 2 * GROW) / (HEAD * SMALL)
   // As far from its front as that of a cube is the first side that looks the other way.
-  const press = Number((THICK * 16 / (behind[0][0] - near) / (HEAD * SMALL)).toPrecision(4))
+  const press = Number((thick * 16 / (behind[0][0] - near) / (HEAD * SMALL)).toPrecision(4))
   const head = { rotation: [0, 0, over ? 180 : 0], translation: [0, 0, 0], scale: [round(grown * 16 / (x1 - x0)), round(grown * 16 / (y1 - y0)), press] }
   const middle = [(x0 + x1) / 2, (y0 + y1) / 2, near + inset]
   const at = worn(middle, {}, head)
@@ -229,7 +234,7 @@ export function lampHand () {
 
 /** The picture in a model of `shape`: for each side that looks the other way, then smaller and smaller on its front, and last as large as that. */
 export function quadsOf (shape) {
-  const { over: [left, low, right, high], near, behind, inset = INSET } = SHAPES[shape]
+  const { over: [left, low, right, high], near, behind, inset = INSET, copies = COPIES } = SHAPES[shape]
   const [wide, tall] = [(right - left) / 16, (high - low) / 16]
   // How much of the picture is left out to the left, below, to the right and above, in sixteenths of it.
   const one = (side, [a, b, c, d], at) => ({
@@ -240,7 +245,7 @@ export function quadsOf (shape) {
   })
   return [
     ...behind.map(([deep, x0, x1]) => one('south', [(x0 - left) / wide, 0, (right - x1) / wide, 0], round(deep - inset))),
-    ...Array.from({ length: COPIES }, (_, n) => one('north', SHRINKS[n % 4].map(m => m * (n + 1) * LESS), round(near + inset * DEEPER))),
+    ...Array.from({ length: copies }, (_, n) => one('north', SHRINKS[n % 4].map(m => m * (n + 1) * LESS), round(near + inset * DEEPER))),
     one('north', [0, 0, 0, 0], round(near + inset))
   ]
 }
