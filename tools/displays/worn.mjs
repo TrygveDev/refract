@@ -31,12 +31,23 @@ const NAMES = [
   [/^powder_snow$/, 'snow_block'], [/^frosted_ice$/, 'ice']
 ]
 
+/** The quarter turns about y of what looks to the north without any. */
+const AROUND = { north: 0, east: 1, south: 2, west: 3 }
+/** Those about x and y that lay what stands upright along an axis, as they do an oak log. */
+const ALONG = { x: [1, 1], y: [0, 0], z: [1, 0] }
+
 /**
- * Blocks whose states have another model than their item: how many quarter turns about x make that of the item's.
+ * Blocks whose states have another model than their item: how many quarter turns about x, and then about y, make that of the item's.
  * A piston's item looks up and its block to the north, and a dispenser that looks up has a model for it.
+ * The game draws a chest and a shulker box itself, and their models say nothing of where they look. A chest that is an item looks to the south
+ * (`ChestRenderer.render`, 1.14.4 and 1.19.3 jars), and a shulker box up. The logs of 1.19.4 have a model of their own for each axis.
  */
 const FROM_ITEM = [
   [/^(sticky_)?piston(_head)?$/, () => 1],
+  [/^(trapped_|ender_)?chest$/, p => [0, (AROUND[p.facing] + 2) % 4]],
+  [/shulker_box$/, p => p.facing === 'up' ? 0 : p.facing === 'down' ? 2 : [1, AROUND[p.facing]]],
+  [/^chiseled_bookshelf$/, p => [0, AROUND[p.facing]]],
+  [/^(stripped_)?(cherry_log|bamboo_block)$/, p => ALONG[p.axis]],
   [/^(dispenser|dropper)$/, p => ['up', 'down'].includes(p.facing) ? 3 : 0],
   [/_trapdoor$/, p => p.open === 'true' ? 1 : p.half === 'top' ? 2 : 0],
   [/_slab$/, p => p.type === 'top' ? 2 : 0]
@@ -100,14 +111,16 @@ export function isUpright (item, jar) {
 export function turnsOf (block, jar) {
   const file = `blockstates/${block.name}.json`
   const { variants } = jar.has(file) ? jar.json(file) : {}
-  if (!variants) return ''
-  const first = FROM_ITEM.find(([name]) => name.test(block.name))?.[1] ?? (() => 0)
+  const first = FROM_ITEM.find(([name]) => name.test(block.name))?.[1]
+  if (!variants && !first) return ''
   const turns = [...states(block)].map(([, props]) => {
-    const found = Object.entries(variants).filter(([key]) => !key || key.split(',').every(p => props[p.split('=')[0]] === p.split('=')[1]))
+    const [ofX, ofY = 0] = [first?.(props) ?? 0].flat()
+    // What is put together of parts has no turn of its own.
+    const found = Object.entries(variants ?? { '': {} }).filter(([key]) => !key || key.split(',').every(p => props[p.split('=')[0]] === p.split('=')[1]))
     if (found.length !== 1) throw new Error(`${block.name} has ${found.length} models for ${JSON.stringify(props)}`)
     // Of several the game takes one by chance.
     const { x = 0, y = 0 } = [found[0][1]].flat()[0]
-    return ((x / 90 + first(props)) % 4 * 4 + y / 90).toString(16)
+    return ((x / 90 + ofX) % 4 * 4 + (y / 90 + ofY) % 4).toString(16)
   }).join('')
   for (let n = 1; ; n++) {
     const part = turns.slice(0, n)
