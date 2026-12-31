@@ -18,8 +18,11 @@ const WAVES = 573
 const SERVER_SWINGS = 777
 /** A game starts no swing in the first three ticks of another (`LivingEntity.swing`), so one it is told of sooner is never seen. */
 const NEXT_SWING_MS = 150
-/** How long a player's machine stands still between the two halves of a click that is `parted`. The server is through with the first by then, and it was once seen in 3,193 stages by itself. */
-const PARTED_MS = 85
+/**
+ * How long a player's machine stands still in the middle of a click that is `parted`. The server is through with the first of it by then, and each kind was once seen in some 3,000 stages by itself. Calcite 1.0.2 and older
+ * take the rest for a click of its own from some 90 ms on (ellipog/calcite#2698), and on a full machine it gets longer than it was asked to be: 85 did once.
+ */
+const PARTED_MS = 60
 /** The west side of a block. */
 const WEST = 4
 
@@ -42,7 +45,7 @@ const works = (name, on, protocol) =>
  * afterwards, whether something is poured out or a boat put down, and whether the other hand gets its turn, as 26.4.1 has it.
  * With `side` that side is clicked, and `above` is what is there. The games from the first to the last of `doubts` know the item as a block and think that it can't go there: they tell the server of the
  * click and do nothing more, with either hand (`InteractionResult.FAIL`). Older ones don't even tell it. With `as` they doubt only what they are shown as that.
- * The rest of one that is `parted` comes a tick or two behind its first packet.
+ * The rest of one that is `parted` comes a tick or two behind its first packet, or behind its second, which uses the item in the air.
  */
 const CLICKS = [
   { item: 'raw_copper', on: 'grass_block', other: true },
@@ -55,10 +58,11 @@ const CLICKS = [
   { item: 'dandelion', on: 'pale_moss_block', above: 'dandelion', doubts: [393, 767] },
   // No game up to 26.2 knows this one as a block. With the pack it goes as one from 1.19.3 on.
   { item: 'shelf_mushroom', on: 'stone', side: WEST, above: 'shelf_mushroom' },
+  { item: 'shelf_mushroom', on: 'stone', side: WEST, above: 'shelf_mushroom', parted: 2 },
   // With the pack these are older blocks from 1.16 to 1.21.4, and go down at the click where those may stand. A cactus takes only sand, and what is a twisting vine up to 1.19.3 any floor.
   { item: 'cactus_flower', on: 'sand', above: 'cactus_flower' },
   { item: 'tall_dry_grass', on: 'sand', above: 'tall_dry_grass' },
-  { item: 'tall_dry_grass', on: 'sand', above: 'tall_dry_grass', parted: true },
+  { item: 'tall_dry_grass', on: 'sand', above: 'tall_dry_grass', parted: 1 },
   { item: 'short_dry_grass', on: 'dirt', above: 'short_dry_grass', doubts: [762, 769], as: 'cactus' },
   { item: 'firefly_bush', on: 'grass_block', above: 'firefly_bush' },
   { item: 'sulfur_spike', on: 'stone', above: 'sulfur_spike' },
@@ -114,7 +118,7 @@ export default {
           const does = !doubts && name && (puts(name) || works(name, on, protocol))
           // The game takes it from the hand right away, before the server says so.
           if (does && puts(name)) client.takeOne(slot)
-          if (parted && !hand) await standStill(client, PARTED_MS)
+          if (parted === 1 && !hand) await standStill(client, PARTED_MS)
           if (doubts) break
           if (does) {
             // It moves the arm that did it, so with a torch in the other hand that one, also when the server uses the main one.
@@ -125,6 +129,7 @@ export default {
         if (!name) continue
         client.press(hand)
         sent.push(`${name} in the air`)
+        if (parted === 2 && !hand) await standStill(client, PARTED_MS)
         const does = use(name, protocol)
         if (does === 'throw') client.takeOne(slot)
         if (does === 'put on water' && protocol >= WAVES && protocol < SERVER_SWINGS) { swing(client, hand); own = Date.now(); waved = !hand }
@@ -133,7 +138,7 @@ export default {
       return sent
     }
 
-    for (const { item, on, becomes = on, above: put = 'air', side, pours, boat = false, other = false, parted = false, doubts: [from, to] = [Infinity, 0], as } of CLICKS) {
+    for (const { item, on, becomes = on, above: put = 'air', side, pours, boat = false, other = false, parted = 0, doubts: [from, to] = [Infinity, 0], as } of CLICKS) {
       if (protocol < from && protocol <= to) continue
       const second = on ? 'torch' : 'snowball'
       const above = side ? at(1, -1, 0) : at(2, 0, 0)

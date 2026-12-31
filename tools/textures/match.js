@@ -214,24 +214,27 @@ export function hung (found, spare, now, protocol) {
 }
 
 /**
- * Gives a shelf mushroom in `found`, which `match` gave, those of `hooks` (`UNMET` in carriers.js) that come closer to one of its looks than what it has. They are for nothing else: a hook on a wall is as small as a young mushroom,
- * and with four more for all blocks some others got a worse one. None where more clicks would go past it: from 1.19.3 on an iron trapdoor lets fewer through.
+ * Gives a shelf mushroom in `found`, which `match` gave, those of `own` that come closer to one of its looks than what it has, where they gain the most first. None where more clicks would go past.
+ * They are for nothing else: the heads on a wall from 1.21.9 to 26.2, and the tripwire hooks nobody meets (`UNMET` in carriers.js), which are as small as a young one. With four more for all blocks some others got a worse one.
+ * What it had before is free again, or stays its own with `stays`, as `shown` has it (`besides`): a game draws the face of a head that isn't in the world whatever its pack says, as in a block display.
  */
-export function hooked (found, hooks, now, protocol) {
+export function closer (found, own, now, protocol, stays = false) {
   const last = found.shown.find(s => s.block.name === LAST)
   if (!last) return found
-  const [open, back] = [new Set(hooks), []]
   const past = ({ look, carrier }) => missed(atRest(look.is), atRest(carrier.is))
-  const looks = last.looks.map(l => {
-    const [best] = [...open].map(carrier => ({ look: l.look, carrier, cost: cost(last.block, l.look, carrier, now(l.look), protocol) })).filter(o => o.cost < l.cost && past(o) <= past(l)).sort((a, b) => a.cost - b.cost)
-    if (!best) return l
-    open.delete(best.carrier)
-    back.push(l.carrier)
-    return { ...best, how: way(l.look, best.carrier, protocol) }
-  })
-  if (!back.length) return found
+  const ways = last.looks.flatMap(l => own.map(carrier => ({ was: l, look: l.look, carrier, cost: cost(last.block, l.look, carrier, now(l.look), protocol) })))
+    .filter(o => o.cost < o.was.cost && past(o) <= past(o.was)).sort((a, b) => (b.was.cost - b.cost) - (a.was.cost - a.cost))
+  const [goes, taken] = [new Map(), new Set()]
+  for (const { was, look, carrier, cost } of ways) {
+    if (goes.has(was) || taken.has(carrier)) continue
+    goes.set(was, { look, carrier, cost, how: way(look, carrier, protocol) })
+    taken.add(carrier)
+  }
+  if (!goes.size) return found
+  const looks = last.looks.map(l => goes.get(l) ?? l)
   Object.assign(last, { looks, cost: looks.reduce((n, l) => n + l.cost, 0) / looks.length })
-  return { ...found, free: [...found.free, ...back] }
+  if (!stays) return { ...found, free: [...found.free, ...[...goes.keys()].map(l => l.carrier)] }
+  return { ...found, besides: [...goes.keys()].map(l => ({ block: last.block, looks: [{ ...l, look: { ...l.look, states: [] } }] })) }
 }
 
 /** How often a click on a look may go past its carrier. */
