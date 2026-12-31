@@ -5,7 +5,7 @@
 module steps.s761_762.lines
 
 import std.json.{Json, parse}
-import steps.s761_762.printed.{Ink, Look, Print, USUAL, has_shadow, line as print_line, look_of, mark_of, unmeasured}
+import steps.s761_762.printed.{Ink, Look, Print, USUAL, has_shadow, line as print_line, look_of, mark_of, unmeasured, width_of as wide_of}
 import types.json_text.{add_string}
 import types.letters.{WORD_WIDTH, advance_of}
 import types.named_colors.{NAMES, nearest, rgb_of}
@@ -174,13 +174,14 @@ pub fn rows(text: String, width: i32, side: Side, longest: i32) -> Rows? {
             let middle = from + each * f64(piece + 1)
             let (first, began) = (next, at)
             while next < span.1 {
-                let wide = f64(width_of(all, (next, next + 1usize)))
+                let wide = f64(wide_of(all.letters[next].0, all.letters[next].1))
                 if not last and at + wide / 2.0 > middle { break }
                 at += wide
                 next += 1usize
             }
-            let its_to = if last { to } else if next < span.1 { at.min(middle).max(its_from) } else { at.max(middle).min(to) }
-            out.rows.push(Row { span: (first, next), look: look_of(all.letters, (first, next)), nth: i, from: began, box: (its_from, its_to) })
+            // Before the first letter and behind the last one there is only the box.
+            let its_to = if last { to } else if next == span.1 { at.max(middle).min(to) } else if next > first { at } else { at.min(middle).max(its_from) }
+            out.rows.push(Row { span: (first, next), look: look_of(all.letters, (first, next)), nth: i, from: if next > first { began } else { its_from }, box: (its_from, its_to) })
             its_from = its_to
         }
     }
@@ -451,7 +452,8 @@ fn line_end(all: Text, start: usize, width: i32) -> usize {
         if letter.0 == '\n' { return i }
         if letter.0 == ' ' { space = some(i) }
         let before = used
-        used += advance(letter)
+        // As wide as the newest game has it, where that is known.
+        used += if letter.0 == FILLED { WORD_WIDTH } else { wide_of(letter.0, letter.1) }
         if before > 0 and used > width { return space ?? i }
     }
     return all.letters.len()
@@ -697,21 +699,24 @@ fn only_the_lines_that_changed_are_written_anew() {
 
 @test
 fn a_long_line_is_in_pieces_that_have_all_of_it() {
-    let text = "\"The quick brown fox\\njumps\""
-    let whole = rows(String(text), 2000, Side.Middle, 1000)!
-    assert(whole.lines == 2usize and whole.rows.len() == 2usize and whole.rows[1].nth == 1usize)
-    let cut = rows(String(text), 2000, Side.Middle, 40)!
-    // As many for the short line, whose box is as wide.
-    assert(cut.lines == 2usize and cut.rows.len() == 6usize, "{cut.rows.len()}")
-    for (nth, first) in [(0usize, 0usize), (1usize, 3usize)] {
-        let its = whole.rows[nth]
-        assert(cut.rows[first].box.0 == its.box.0 and cut.rows[first + 2usize].box.1 == its.box.1 and cut.rows[first].span.0 == its.span.0 and cut.rows[first + 2usize].span.1 == its.span.1)
-        for i in first..first + 2usize { assert(cut.rows[i].box.1 == cut.rows[i + 1usize].box.0 and cut.rows[i].span.1 == cut.rows[i + 1usize].span.0) }
-        // Each begins where the ones before it end, and hardly reaches out of its part of the box.
-        for i in first..first + 3usize {
-            let row = cut.rows[i]
-            assert(row.from == its.from + f64(look_of(cut.letters, (its.span.0, row.span.0)).wide), "{i}")
-            assert(row.from >= row.box.0 - 3.0 and row.from + f64(row.look.wide) <= row.box.1 + 4.0, "{i}: {row.from} {row.look.wide} {row.box}")
+    for (text, side) in [("\"The quick brown fox\\njumps\"", Side.Middle), ("\"The quick brown fox\\njumps\"", Side.Left), ("\"The quick brown fox\\nhi\"", Side.Right), ("\"Blåbær på øl, æææææææææææ\\nŒ\"", Side.Middle)] {
+        let whole = rows(String(text), 2000, side, 1000)!
+        assert(whole.lines == 2usize and whole.rows.len() == 2usize and whole.rows[1].nth == 1usize)
+        let cut = rows(String(text), 2000, side, 40)!
+        // As many for the short line, whose box is as wide.
+        let each = cut.rows.len() / 2usize
+        assert(cut.lines == 2usize and each >= 3usize and cut.rows.len() == 2usize * each, "{cut.rows.len()}")
+        for (nth, its) in whole.rows.enumerate() {
+            let of = cut.rows[nth * each..(nth + 1usize) * each]
+            assert(of[0].box.0 == its.box.0 and of[each - 1usize].box.1 == its.box.1 and of[0].span.0 == its.span.0 and of[each - 1usize].span.1 == its.span.1)
+            for (i, row) in of.enumerate() {
+                if i > 0usize { assert(row.box.0 == of[i - 1usize].box.1 and row.span.0 == of[i - 1usize].span.1) }
+                // One without letters is all box. Others begin where the letters before them end, and none reaches out of its part of the box, or another box would be over it.
+                let begins = if row.span.0 == row.span.1 { row.box.0 } else { its.from + f64(look_of(cut.letters, (its.span.0, row.span.0)).wide) }
+                assert(row.from == begins, "{text} {i}: {row.from} and not {begins}")
+                assert(row.box.0 <= row.from and row.from + f64(row.look.wide) <= row.box.1, "{text} {i}: {row.from} {row.look.wide} {row.box}")
+                assert(row.box.1 - row.box.0 < 60.0, "{text} {i}: {row.box}")
+            }
         }
     }
     // The client fills something in, or the pack doesn't have it.
