@@ -108,7 +108,7 @@ pub struct Keys {}
 
 impl Handler<Store> for Keys {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.store.coats.sneaks = (try ctx.r.u8()) & SHIFT != 0
+        ctx.store.coats.sneaking((try ctx.r.u8()) & SHIFT != 0)
         ctx.pass()
     }
 }

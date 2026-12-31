@@ -62,9 +62,10 @@ const CLOSE: i32 = 16
 /// How far the player goes until the nearest are looked for anew.
 const AGAIN: f64 = 1.0
 
-/// How high above their feet a player's eyes are, and of one who sneaks up to 1.13.2.
+/// How high above their feet a player's eyes are, and of one who sneaks up to 1.13.2 and from 1.14 on.
 const EYES: f64 = 1.62
 const LOW_EYES: f64 = 1.54
+const LOWER_EYES: f64 = 1.27
 
 /// How far a coat is moved toward the player along each axis, in blocks, up to so many blocks from their eyes. A game's depth has 24 bits and
 /// starts 0.05 blocks from the eye, so at `d` blocks it tells apart what is `d * d / 840000` from each other. With what a coat is larger by itself
@@ -386,7 +387,7 @@ pub struct Laid {
     shown: Map<i64, Shown>
     /// Where the player looks, and whether they sneak.
     look_along: (f32, f32)? = none
-    pub sneaks: bool = false
+    sneaks: bool = false
     /// Where the player is, and where they were when the nearest were looked for. None if what is near changed since.
     at: Place?
     looked: Place?
@@ -871,6 +872,12 @@ impl Laid {
         }
     }
 
+    /// They sneak from now on, or no longer.
+    pub fn sneaking(mut self, does: bool) {
+        if self.sneaks != does { self.aside.stale = true }
+        self.sneaks = does
+    }
+
     /// The first plant under water in the player's line of sight that they are shown and can reach, before the block at `hit`, and its state (26.4). For a client that looks through them (`water_plants`).
     pub fn plant_ahead(self, hit: Position?) -> (Position, i32)? {
         if self.shown.is_empty() { return none }
@@ -945,7 +952,7 @@ impl Laid {
     // The shelf whose side the player looks at. What stands in front of it is told apart from it only if it is a shelf too.
     fn beside(self) -> i64? {
         let at = self.at else return none
-        let eye = (at.0, at.1 + EYES, at.2)
+        let eye = (at.0, at.1 + if self.sneaks { LOWER_EYES } else { EYES }, at.2)
         let (yaw, pitch) = self.aside.way()
         for p in along(eye.0, eye.1, eye.2, yaw, pitch) {
             let key = key_of(p)
@@ -2318,6 +2325,26 @@ fn a_shelf_looked_at_from_its_side_has_what_takes_no_click_under_it() {
     laid.set(at, 0)
     _ = laid.look()
     assert(laid.looks_aside(42, true) == none and not laid.aside.has(key_of(at)))
+}
+
+@test
+fn who_sneaks_looks_at_a_shelf_from_lower_down() {
+    let looks = with_iron(772)
+    var laid = Laid.new()
+    laid.serve(772)
+    laid.dress(looks.coats, looks.how, MOST, unders: looks.coats.unders.copy())
+    let at = Position { x: 0, y: 64, z: 3 }
+    let (wood, iron) = (laid.coats.under(FIRST_SHELF + 1).place, place_among(laid.unders, iron_under(FIRST_SHELF + 1)!))
+    laid.went((0.5, 64.0, 0.5))
+    laid.set(at, FIRST_SHELF + 1)
+    _ = laid.look()
+    // Just over the edge of its front, so that they see its top, and its front from where the eyes are then.
+    laid.turned(0.0, 10.335)
+    assert(laid.looks_aside(0, true) == none and laid.looks_aside(1, true) == some(Said.Under(at, iron)))
+    laid.sneaking(true)
+    assert(laid.looks_aside(2, true) == some(Said.Under(at, wood)) and laid.looks_aside(3, true) == none)
+    laid.sneaking(false)
+    assert(laid.looks_aside(4, true) == none and laid.looks_aside(5, true) == some(Said.Under(at, iron)))
 }
 
 @test
