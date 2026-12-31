@@ -43,7 +43,8 @@ fn section(store: Store, r: mut Reader, blocks: mut List<u8>, y: i32, found: mut
         while palette.len() < 1usize << usize(width) {
             palette.push(-1)
         }
-        if indirect(palette, words, u64(width), mut blocks) < 0 {
+        let used = if width == 4 { by_pairs(palette, words, mut blocks) } else { i64(indirect(palette, words, u64(width), mut blocks)) }
+        if used < 0 {
             fail "a chunk palette index exceeds palette size {count}"
         }
     }
@@ -82,6 +83,32 @@ fn indirect(palette: List<i32>, words: List<u8>, width: u64, blocks: mut List<u8
         let d = palette[usize.wrap((bits >> three) & mask)]
         used = used | a | b | c | d
         put_u64_le(mut blocks, u64.wrap(a) | (u64.wrap(b) << 16) | (u64.wrap(c) << 32) | (u64.wrap(d) << 48))
+    }
+    return used
+}
+
+// The same for a width of 4, which most sections have. A byte is two blocks there, so what becomes of all 256 pairs is found
+// first, and a word like the one before, as in a layer of one block, is only written again.
+fn by_pairs(palette: List<i32>, words: List<u8>, blocks: mut List<u8>) -> i64 {
+    var pairs = [0i64; 256]
+    for i in 0usize..256usize {
+        pairs[i] = i64(palette[i & 15]) | (i64(palette[i >> 4]) << 16)
+    }
+    var (last, used) = (~u64_be(words, 0usize), 0i64)
+    var fours = [0i64; 4]
+    for at in 0usize..256usize {
+        let word = u64_be(words, at * 8usize)
+        if word != last {
+            last = word
+            for i in 0usize..4usize {
+                let two = usize.wrap(word >> u64(i * 16usize))
+                fours[i] = pairs[two & 255] | (pairs[(two >> 8) & 255] << 32)
+                used = used | fours[i]
+            }
+        }
+        for four in fours {
+            put_u64_le(mut blocks, u64.wrap(four))
+        }
     }
     return used
 }
@@ -282,6 +309,24 @@ fn spanning_values_light_order_and_biomes_survive_nonadjacent_sections() ! Error
         assert((try out.bytes(2048usize)) == [byte; 2048])
     }
     assert(out.rest() == [9; 256])
+}
+
+@test
+fn pairs_of_blocks_give_what_one_after_the_other_does() {
+    // Sixteen blocks, the first of them the last a client knows, and rows of one block among others.
+    let palette: List<i32> = [4095, 1, 32, 48, 65, 1776, 0, 111 << 4, 9, 10, 159 * 16 + 2, 12, 13, 14, 15, 16]
+    var words = List<u8>()
+    for i in 0..2048 {
+        words.push(if i / 8 % 3 == 0 { u8.wrap(i / 8 * 17) } else { u8.wrap(i * 31 + i / 256) })
+    }
+    var (one, two) = (List<u8>(), List<u8>())
+    assert(i64(indirect(palette, words, 4, mut one)) >= 0 and by_pairs(palette, words, mut two) >= 0)
+    assert(one.len() == 8192 and one == two)
+    // The last index of the last word is one the palette doesn't have.
+    var short = palette.copy()
+    short[15] = -1
+    words[2040] = 0xF0
+    assert(by_pairs(short, [0; 2048], mut two) >= 0 and by_pairs(short, words, mut two) < 0)
 }
 
 @test

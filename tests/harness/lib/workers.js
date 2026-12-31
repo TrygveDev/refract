@@ -1,11 +1,11 @@
 // Runs a function of a module for each client in several processes, as Node has one thread and a sweep spends its time reading packets.
 import { fork } from 'node:child_process'
-import os from 'node:os'
 import { fileURLToPath } from 'node:url'
+import { atOnce } from '../../../tools/textures/room.js'
 
 const own = fileURLToPath(import.meta.url)
-/** As many as there are processors, eight at most, and no more than there is memory for with 4 GB left to the others on this machine. */
-export const processes = () => Math.max(2, Math.min(8, os.availableParallelism(), Math.floor((os.freemem() / 2 ** 30 - 4) / 0.4)))
+/** As many as there are processors and memory for, eight at most, and fewer where somebody may be at work. */
+export const processes = () => atOnce(0.4, { most: 8, least: 2 })
 
 /** What `name` of the module at `url` answers to `(xlate, client)`, as a Map in the order of `clients`. The first error ends it. */
 export async function eachClient (url, name, xlate, clients, jobs = processes()) {
