@@ -1,0 +1,132 @@
+/// Who has met one of the largest music discs on a game that holds one pack (`textures.sounds`), and what came of the larger pack there.
+///
+/// Whoever hears the stand-in for such a disc is written down, and is offered the larger pack from the next visit on. As it is offered, its SHA-1 is written down too, and only once
+/// the game says that it has it does it count as taken. So who says no, whose download fails, whose game ends or who leaves before it is there has the usual pack from the next visit on. They are
+/// offered the larger one again only when it has become another, as after an update of Refract.
+///
+/// The players are in 256 files, by the last byte of their UUID, so that a connection has little to read as it begins (`plugin/larger.calx`). Each has room for `MOST` of them,
+/// about 10,000 in all. One more takes the place of the one who was written down first. They hear the stand-in once more, and are in it again.
+module textures.met
+
+import std.bytes.{hex}
+import wire.{Uuid, Writer}
+
+/// How many players a file has at most.
+const MOST: usize = 40
+/// What one takes: a UUID, 1 if the game has the pack, and a SHA-1 in letters and digits, or zeros.
+const ONE: usize = 57
+const SUM: usize = 40
+
+/// What a connection has to say about it.
+pub enum Larger {
+    /// The client would play a sound with the larger pack that it doesn't have.
+    Met
+    /// It is offered the pack with this SHA-1.
+    Offered(String)
+    /// It has it.
+    Loaded(String)
+}
+
+/// What is written of a player.
+pub struct Met {
+    /// The SHA-1 of the larger pack they were offered last, or empty.
+    sha1: String = String()
+    /// Whether their game has had it.
+    loaded: bool = false
+}
+
+impl Met {
+    /// Whether their game is to be offered the larger pack with that SHA-1.
+    pub fn takes(self, sha1: String) -> bool { return self.loaded or self.sha1 != sha1 }
+}
+
+/// The name of the file a player is in. The first bytes are the same for all whose UUIDs a proxy makes out of numbers.
+pub fn file_of(player: Uuid) -> String {
+    return hex([u8.wrap(player.least)])
+}
+
+// Where `player` is in `file`.
+fn place_in(file: List<u8>, player: Uuid) -> usize? {
+    var w = Writer.new()
+    w.uuid(player)
+    let wanted = w.into_bytes()
+    for at in 0usize..file.len() / ONE {
+        if file[at * ONE..at * ONE + 16] == wanted[..] { return some(at * ONE) }
+    }
+    return none
+}
+
+/// What `file` says of `player`, or none if they haven't met any of the discs.
+pub fn found(file: List<u8>, player: Uuid) -> Met? {
+    let at = place_in(file, player) else return none
+    let sum = file[at + 17..at + ONE]
+    return some(Met { sha1: if sum[0] == 0 { String() } else { String.from_utf8(sum) ?? String() }, loaded: file[at + 16] == 1 })
+}
+
+/// `file` after what `player`'s connection said, or none if that changes nothing.
+pub fn after(file: List<u8>, player: Uuid, news: Larger) -> List<u8>? {
+    let before = found(file, player)
+    let was = if let one = before { one.copy() } else { Met {} }
+    let now = match news {
+        Met => Met { sha1: was.sha1.copy(), loaded: was.loaded },
+        // Offered once more, as at every visit.
+        Offered(sha1) => Met { sha1: sha1.copy(), loaded: was.loaded and was.sha1 == sha1 },
+        Loaded(sha1) => Met { sha1: sha1.copy(), loaded: true },
+    }
+    if before != none and now.sha1 == was.sha1 and now.loaded == was.loaded { return none }
+    // What isn't as long as so many players was cut short, and its end is nobody's.
+    var out = file[..file.len() / ONE * ONE].copy()
+    let at = place_in(file, player) ?? {
+        while out.len() >= MOST * ONE { out = out[ONE..].copy() }
+        var w = Writer.new()
+        w.uuid(player)
+        out.extend(w.into_bytes())
+        for _ in 16usize..ONE { out.push(0) }
+        out.len() - ONE
+    }
+    out[at + 16] = if now.loaded { 1 } else { 0 }
+    let sum = now.sha1.to_bytes()
+    for i in 0usize..SUM { out[at + 17 + i] = if sum.len() == SUM { sum[i] } else { 0 } }
+    return some(out)
+}
+
+fn someone(n: i64) -> Uuid { return Uuid { most: 5, least: n } }
+
+@test
+fn who_has_met_a_disc_is_offered_the_larger_pack_until_it_goes_wrong() {
+    let (first, second) = ("00112233445566778899aabbccddeeff00112233", "ff112233445566778899aabbccddeeff00112233")
+    let me = someone(7)
+    assert(found([], me) == none)
+    var file = after([], me, Larger.Met)!
+    assert(found(file, me)!.takes(first) and found(file, someone(8)) == none)
+    assert(after(file, me, Larger.Met) == none)
+    // It is offered, and nobody hears more of it: they said no, it failed, or they left.
+    file = after(file, me, Larger.Offered(String(first)))!
+    assert(not found(file, me)!.takes(first) and found(file, me)!.takes(second) and after(file, me, Larger.Met) == none and after(file, me, Larger.Offered(String(first))) == none)
+    // Another one, and this time the game has it, also at every visit after that.
+    file = after(file, me, Larger.Offered(String(second)))!
+    assert(not found(file, me)!.takes(second))
+    file = after(file, me, Larger.Loaded(String(second)))!
+    assert(found(file, me)!.takes(second) and found(file, me)!.takes(first) and after(file, me, Larger.Offered(String(second))) == none and after(file, me, Larger.Loaded(String(second))) == none)
+    // The next one goes wrong.
+    file = after(file, me, Larger.Offered(String(first)))!
+    assert(not found(file, me)!.takes(first) and file.len() == ONE)
+}
+
+@test
+fn a_file_of_players_has_an_end() {
+    let sum = "00112233445566778899aabbccddeeff00112233"
+    var file = List<u8>()
+    for n in 0i64..100 {
+        file = after(file, someone(n), Larger.Met)!
+        file = after(file, someone(n), Larger.Loaded(String(sum)))!
+    }
+    assert(file.len() == MOST * ONE and found(file, someone(59)) == none and found(file, someone(60))!.loaded and found(file, someone(99))!.sha1 == sum)
+    // One that was cut short costs only the player at its end.
+    let short = file[..file.len() - 5].copy()
+    assert(found(short, someone(99)) == none and found(short, someone(98)) != none)
+    let mended = after(short, someone(3), Larger.Met)!
+    assert(mended.len() == MOST * ONE and found(mended, someone(3)) != none and found(mended, someone(98)) != none)
+    // A proxy's players differ only at the end.
+    assert(file_of(someone(258)) == "02" and file_of(someone(-1)) == "ff")
+}

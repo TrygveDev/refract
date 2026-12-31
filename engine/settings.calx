@@ -85,6 +85,8 @@ pub struct Settings {
     pub had: List<Joined> = []
     /// Nor this: the pack with the newer sounds, if the host has it for this client (`textures.sounds`).
     pub sounds: Served? = none
+    /// Nor this: the larger pack with those and the largest music discs, for the client of somebody who has met one of them and whose game holds one pack (`textures.met`).
+    pub larger: Served? = none
     /// Nor this: the pack with the largest music discs, if this client should have it from a visit before. It is offered it from an address where
     /// there is nothing, so that nobody waits for a download should it be gone (`steps/s777_778/packs.calx`).
     pub discs: Discs? = none
