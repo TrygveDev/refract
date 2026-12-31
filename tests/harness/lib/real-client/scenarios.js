@@ -2,6 +2,7 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import { protocolOfGameVersion } from '../versions.js'
 import { showEntities } from './entities.js'
 import { startFilm } from './film.js'
 import { clickAll } from './clicks.js'
@@ -356,6 +357,13 @@ async function play (t, steps) {
         case 'update': notes.ms = await t.throughUpdate(); break
         case 'forget': fs.rmSync(path.join(client.game, step.forget), { recursive: true, force: true }); break
         case 'key': display.key(step.key); await t.sleep(300); break
+        case 'glide': {
+          // Only 1.8 needs two presses. A second one before the server answers can close the wings on 1.9.
+          const twice = protocolOfGameVersion(client.version) === 47
+          if (twice) { display.keyDown('space'); await t.sleep(80); display.keyUp('space'); await t.sleep(80) }
+          display.keyDown('space'); await t.sleep(150); display.keyUp('space')
+          break
+        }
         case 'hold': display.keyDown(step.hold); await t.sleep(step.ms); display.keyUp(step.hold); break
         case 'press': (BUTTONS[step.press] ? display.buttonDown(BUTTONS[step.press]) : display.keyDown(step.press)); break
         case 'release': (BUTTONS[step.release] ? display.buttonUp(BUTTONS[step.release]) : display.keyUp(step.release)); break

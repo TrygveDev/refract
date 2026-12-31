@@ -799,6 +799,17 @@ test('pictures of the same name stand beside each other, from the oldest version
   } finally { fs.rmSync(root, { recursive: true, force: true }) }
 })
 
+test('only 1.8 opens the elytra with two presses of jump', async () => {
+  const glide = sceneFrom({ steps: [{ glide: true }] })
+  for (const version of ['1.8.9', '1.9.4', '1.16.5', '26.4.1']) {
+    const keys = []
+    const display = { keyDown: key => keys.push(key), keyUp: key => keys.push('up ' + key) }
+    await glide({ display, client: { version, lines: [] }, check: (_, run) => run(), sleep: () => {} })
+    const press = ['space', 'up space']
+    assert.deepEqual(keys, version === '1.8.9' ? [...press, ...press] : press)
+  }
+})
+
 test('every scene in the folder is one a client can play', () => {
   const dir = new URL('../scenes/', import.meta.url)
   for (const file of fs.readdirSync(dir)) {
