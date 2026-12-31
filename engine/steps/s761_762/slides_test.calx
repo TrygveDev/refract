@@ -505,7 +505,9 @@ fn a_block_beside_a_cart_and_a_boat_stays_level_with_them() ! Error {
             all.extend(wake(mut t, tick % 3 == 0))
             if tick % 3 == 0 and tick < 60 {
                 let turn = f64(tick) / 15.0
-                all.extend(down(mut t, "entity_move_look", a_way(7, i32.saturate((math.cos(turn) * 4000.0).floor()), if tick > 30 { 2500 } else { 0 }, i32.saturate((math.sin(turn) * 4000.0).floor()), tick * 2)))
+                let way = a_way(7, i32.saturate((math.cos(turn) * 4000.0).floor()), if tick > 30 { 2500 } else { 0 }, i32.saturate((math.sin(turn) * 4000.0).floor()), tick * 2)
+                // In the end the server says how far it goes and not how it is turned, and it is still turning then.
+                all.extend(if tick < 57 { down(mut t, "entity_move_look", way) } else { down(mut t, "rel_entity_move", "{way[0usize..way.len() - 6usize]}01") })
             }
             let before = mount.steps
             let told = mount.told

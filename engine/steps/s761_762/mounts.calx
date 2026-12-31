@@ -148,13 +148,13 @@ impl Mount {
         return ((a.0 + (b.0 - a.0) * part, a.1 + (b.1 - a.1) * part, a.2 + (b.2 - a.2) * part), way.looks + way.turns * part)
     }
 
-    /// The server says at tick `now` that such a one is at `to` or is turned to `yaw`. Its game takes it there from where it is by then. From 1.15 on one that is only turned comes to a stop where it is (`stops`).
+    /// The server says at tick `now` that such a one is at `to` or is turned to `yaw`. Its game takes it there from where it is by then. From 1.15 on one that is only turned comes to a stop where it is
+    /// (`stops`), and one that only goes somewhere turns no further in any of these games (`ClientPacketListener.handleMoveEntity`, 1.9.4 to 1.19.3 jars).
     pub fn sets_out(mut self, to: Vec3?, yaw: u8?, now: i64, stops: bool) {
         let (from, looks) = self.is_at(now - 1)
         self.at = to ?? self.at
         let goal = if to == none and stops { from } else { self.at }
-        let turned = if let one = yaw { degrees(one) } else if let way = self.way { way.looks + way.turns } else { self.looks }
-        let by = turned - looks
+        let by = if let one = yaw { degrees(one) - looks } else { 0.0 }
         self.way = some(Way { from: from, to: goal, looks: looks, turns: by - ((by + 180.0) / 360.0).floor() * 360.0, starts: now - 1, takes: self.takes() })
     }
 
@@ -403,7 +403,7 @@ fn a_stand_finds_its_way_back_when_the_host_comes_late() {
 }
 
 @test
-fn one_that_is_only_turned_stops_from_1_15_on() {
+fn one_that_only_goes_turns_no_further_and_one_that_is_only_turned_stops_from_1_15_on() {
     for stops in [false, true] {
         var boat = newcomer(BOAT, (0.0, 0.0, 0.0))
         boat.sets_out(some((10.0, 0.0, 0.0)), some(250), 1, stops)
@@ -414,5 +414,10 @@ fn one_that_is_only_turned_stops_from_1_15_on() {
         boat.sets_out(none, some(0), 6, stops)
         for now in 6i64..30 { _ = boat.passes(now) }
         assert(boat.seen.0 == (if stops { 5.0 } else { 10.0 }) and boat.at.0 == 10.0 and boat.looks.abs() < 0.001, "{boat.looks}")
+        boat.sets_out(none, some(64), 30, stops)
+        for now in 30i64..35 { _ = boat.passes(now) }
+        boat.sets_out(some((20.0, 0.0, 0.0)), none, 35, stops)
+        for now in 35i64..50 { _ = boat.passes(now) }
+        assert(boat.seen.0 == 20.0 and (boat.looks - 45.0).abs() < 0.001, "{boat.looks}")
     }
 }
