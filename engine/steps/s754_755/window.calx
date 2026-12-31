@@ -200,6 +200,8 @@ pub struct Window {
     pub blind: bool = false
     /// The chunks with blocks from y 240 on, and the highest section of each that has any, counted from the dimension's lowest.
     talls: Map<i64, i32> = Map<i64, i32>()
+    /// Chunks whose ground is entirely below y 0, as in a flat world.
+    low: Map<i64, bool> = Map<i64, bool>()
     /// The server's own teleport that waits with it.
     pub teleport: Teleport? = none
     /// The chunks the client has, and whether each is set aside for the window to come.
@@ -303,10 +305,12 @@ impl Window {
     /// The chunk `k` has blocks up to its section `top`, counted from the dimension's lowest, or none with -1.
     pub fn reaches(mut self, bottom: i32, k: i64, top: i32) {
         if top >= SEEN - bottom - 1 { self.talls.insert(k, top) } else { _ = self.talls.remove(k) }
+        if top >= 0 and top < -bottom { self.low.insert(k, true) } else if not self.low.is_empty() { _ = self.low.remove(k) }
     }
 
     /// Something is set in the section `at` of the chunk `k`, counted the same way.
     pub fn rises(mut self, bottom: i32, k: i64, at: i32) {
+        if not self.low.is_empty() and at >= -bottom { _ = self.low.remove(k) }
         if at >= SEEN - bottom - 1 and at > (self.talls.get(k) ?? -1) and self.chunks.get(k) != none { self.talls.insert(k, at) }
     }
 
@@ -319,6 +323,20 @@ impl Window {
             if top >= from and (ox - cx).abs() <= far and (oz - cz).abs() <= far { return true }
         }
         return false
+    }
+
+    /// Over a flat world, keep the ground in sight until the upper edge is near. A few chunks with something built on them
+    /// need not hide it. Leave a margin both ways so flying along an edge doesn't keep moving the window.
+    fn low_ground(self, bottom: i32, first: i32, x: f64, y: f64, z: f64) -> bool {
+        if self.low.is_empty() or bottom >= 0 or y < TRUE_ANEW { return false }
+        let edge = f64((bottom + SEEN) * 16) - STILL
+        if y >= (if first == 0 { edge } else { edge - GOOD }) { return false }
+        let (cx, cz) = chunk_at(x, z)
+        var count = 0
+        for dx in -1..2 { for dz in -1..2 {
+            if self.low.get(key(cx + dx, cz + dz)) != none { count += 1 }
+        } }
+        return count >= (if first == 0 { 2 } else { 5 })
     }
 
     /// Whether it has moved up in the last ten minutes, and not down since.
@@ -355,6 +373,7 @@ impl Window {
         if let there = now { if self.sets_back(bottom, there, x, y, z) { return there } }
         let (cx, cz) = chunk_at(x, z)
         let known = self.chunks.get(key(cx, cz)) != none
+        if self.low_ground(bottom, now ?? first, x, y, z) { return 0 }
         return best(bottom, sections, y, now, if known { self.looks_up(bottom, now ?? first, x, y, z) } else { y >= BUILDS_FROM })
     }
 
@@ -365,12 +384,15 @@ impl Window {
         let ahead = if self.rise.abs() > FAST { self.y + self.rise * lead } else { self.y }
         let falls = if first < bottom { self.rise < -DROPS and ahead < DROPS_TO } else { self.rise < -FAST }
         let up = not falls and self.looks_up(bottom, first, self.x, ahead, self.z)
-        let to = best(bottom, sections, ahead, some(first), up, if self.lately() and first >= bottom { GOOD } else { STILL })
+        let low = self.low_ground(bottom, first, self.x, ahead, self.z)
+        let to = if low { 0 } else { best(bottom, sections, ahead, some(first), up, if self.lately() and first >= bottom { GOOD } else { STILL }) }
         if to == first or (to < first and not ground and self.rise <= 0.0 and self.fell_lately()) { return none }
         let room = self.room(bottom, sections, first)
         if room <= EDGE { return some(to) }
         // Who dives as far as the land would only come back.
-        if best(bottom, sections, self.y, some(to), up) != to { return none }
+        if low {
+            if not self.low_ground(bottom, to, self.x, self.y, self.z) { return none }
+        } else if best(bottom, sections, self.y, some(to), up) != to { return none }
         let digs = if let dug = self.dug { dug.moves < LONG_DIG } else { false }
         let rides = self.wheel != none and self.side.max(self.rise.abs()) > STANDS
         let jumps = not ground and self.air < JUMP
@@ -511,6 +533,7 @@ impl Window {
             let (x, z) = chunk_of(k)
             if thins and (x + 2 * z) % 5 != 0 and not (rises and beside(all, x, z)) { self.wrong.insert(k, true) } else { old.push(k) }
             _ = self.talls.remove(k)
+            _ = self.low.remove(k)
         }
         self.chunks = all
         return old
@@ -547,6 +570,7 @@ impl Window {
         _ = self.chunks.remove(k)
         _ = self.wrong.remove(k)
         _ = self.talls.remove(k)
+        _ = self.low.remove(k)
         self.later.retain(|l| l != k)
         self.lacks_not(k)
     }
@@ -807,6 +831,34 @@ fn what_is_steered_stands_first() {
     w.moved(8.9, 24.0, 8.0)
     w.moved(8.9, 23.0, 8.0)
     assert(w.move_to(-4, 24, -4, true) == some(0))
+}
+
+@test
+fn a_flat_world_keeps_its_ground_until_the_upper_edge_is_near() {
+    var w = somebody(0)
+    for x in -1..2 { for z in -1..2 {
+        w.came(key(x, z))
+        w.reaches(-4, key(x, z), 0)
+    } }
+    // A glass floor at y 99 across four chunks.
+    for x in -1..1 { for z in -1..1 { w.rises(-4, key(x, z), 10) } }
+    for y in [60.0, 100.0, 159.0] {
+        stands(mut w, y)
+        assert(w.there(-4, 24, 0, 8.0, y, 8.0) == 0)
+        assert(w.move_to(-4, 24, 0, true) == none)
+    }
+    stands(mut w, 160.0)
+    assert(w.move_to(-4, 24, 0, true) == some(-4))
+    stands(mut w, 145.0)
+    assert(w.move_to(-4, 24, -4, true) == none)
+    stands(mut w, 100.0)
+    assert(w.move_to(-4, 24, -4, true) == some(0))
+    w.lost(key(1, 1))
+    assert(w.move_to(-4, 24, -4, true) == none)
+    assert(w.move_to(-4, 24, 0, true) == none)
+    for z in -1..2 { w.reaches(-4, key(1, z), 8) }
+    w.lost(key(0, 1))
+    assert(w.move_to(-4, 24, 0, true) == some(-4))
 }
 
 @test
