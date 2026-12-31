@@ -1,0 +1,25 @@
+{
+  "data_packs": ["mine"],
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamemode creative {player}"
+  ],
+  "steps": [
+    {"command": "time set midnight"},
+    {"command": "execute in my:noon run tp {player} 8.5 4 8.5 0 -5"},
+    {"wait": 5000},
+    {"command": "execute in my:noon run fill 0 4 14 16 8 14 minecraft:white_concrete"},
+    {"wait": 1000},
+    {"shot": "noon, and midnight on the server"},
+    {"command": "time set noon"},
+    {"command": "execute in minecraft:overworld run tp {player} 0.5 -60 0.5 0 -5"},
+    {"wait": 4000},
+    {"shot": "noon at home"},
+    {"command": "execute in my:midnight run tp {player} 8.5 4 8.5 0 -5"},
+    {"wait": 5000},
+    {"command": "execute in my:midnight run fill 0 4 14 16 8 14 minecraft:white_concrete"},
+    {"wait": 1000},
+    {"shot": "midnight, and noon on the server"}
+  ]
+}
