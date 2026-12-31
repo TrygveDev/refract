@@ -35,7 +35,7 @@ import std.json.{Json}
 import std.nbt.{Tag}
 import step.{Ctx}
 import types.ids.{Ids, newer_items}
-import wire.{Reader, Writer, from_hex, to_hex}
+import wire.{Passed, Reader, Writer, from_hex, to_hex}
 
 /// What an item is shown as on the older side.
 pub struct StandIn {
@@ -407,6 +407,23 @@ pub fn stood_in(ids: Ids, item: i32, shape: Shape, r: mut Reader) -> LinkedMap<S
     return some(fields)
 }
 
+// The mark on a stack is a field of the outer compound. The stacks in a box can have
+// marks of their own. Leave their data in place while looking for this one.
+fn unmarked(r: mut Reader, form: Form, key: String) -> bool ! Error {
+    let kind = try r.u8()
+    if kind == 0 { return true }
+    if kind != 10 { return false }
+    if form == Form.Named {
+        let size = try r.u16()
+        try r.skip(usize(size))
+    }
+    loop {
+        let (field, name) = try r.field()
+        if field == 0 { return true }
+        if name == key or r.pass_tag(field, []) != Passed.All { return false }
+    }
+}
+
 /// Copies a stack of 1.13 to 1.20.4 whose item ID, `item`, was read: the item mapped, the count
 /// and the NBT. A stand-in gets its name and mark going down, and gives them back going up.
 pub fn copy_stack(ids: Ids, item: i32, shape: Shape, r: mut Reader, w: mut Writer) ! Error {
@@ -421,9 +438,17 @@ pub fn copy_stack(ids: Ids, item: i32, shape: Shape, r: mut Reader, w: mut Write
         }
     } else if shape.hi != 0 {
         let start = r.mark()
+        let key = mark_key(shape.hi)
+        if shape.from == shape.to and (try unmarked(mut r, shape.from, key)) {
+            put_item(mut w, mapped, shape.short)
+            w.i8(count)
+            r.copy_since(start, mut w)
+            return
+        }
+        r.seek(start)
         if let Tag.Compound(kept) = (try read(mut r, shape.from)) ?? Tag.End {
             var fields = kept
-            if fields.contains(mark_key(shape.hi)) {
+            if fields.contains(key) {
                 let real = checked(shape.hi, unmark(mut fields, shape.hi), item)
                 put_item(mut w, real ?? mapped, shape.short)
                 w.i8(count)
