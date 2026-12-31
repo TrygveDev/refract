@@ -75,8 +75,8 @@ fn show(ctx: mut Ctx<Store>) {
         text = made.text()
         controls = made.controls()
     }
-    for i in 0usize..text.len() { text[i] = newest(text[i], mut ctx.words) }
-    for i in 0usize..controls.len() { controls[i] = newest(controls[i], mut ctx.words) }
+    for i in 0usize..text.len() { text[i] = newest(text[i].copy(), mut ctx.words) }
+    for i in 0usize..controls.len() { controls[i] = newest(controls[i].copy(), mut ctx.words) }
     let all = pages(text, controls)
     // The game puts the book in the place of a window without a word to the server, which would then take no click in the inventory.
     if ctx.store.window != 0 {
@@ -160,7 +160,7 @@ fn lay(ctx: mut Ctx<Store>, slot: i16, text: String) {
     }
     w.varint(LORE)
     w.varint(i32.wrap(says.len()))
-    for line in says { write(mut w, Layout.Nameless, some(newest(line, mut ctx.words))) }
+    for line in says { write(mut w, Layout.Nameless, some(newest(line.copy(), mut ctx.words))) }
     ctx.to_client("set_slot", w)
 }
 
@@ -239,7 +239,7 @@ impl Handler<Store> for ClosedByClient {
 fn tell(ctx: mut Ctx<Store>, lines: List<Tag>) {
     for line in lines {
         var w = Writer.new()
-        write(mut w, Layout.Nameless, some(newest(line, mut ctx.words)))
+        write(mut w, Layout.Nameless, some(newest(line.copy(), mut ctx.words)))
         // In the chat, not over the hotbar.
         w.bool(false)
         ctx.to_client("system_chat", w)
@@ -408,7 +408,7 @@ fn answered(ctx: mut Ctx<Store>, outcome: Outcome) {
             var w = Writer.new()
             w.varint(LINE)
             w.varint(ANVIL)
-            write(mut w, Layout.Nameless, some(newest(about, mut ctx.words)))
+            write(mut w, Layout.Nameless, some(newest(about.copy(), mut ctx.words)))
             ctx.to_client("open_window", w)
             var text = String()
             if let made = ctx.store.form {

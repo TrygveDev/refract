@@ -38,7 +38,7 @@ module types.text
 
 import std.json.{Json, parse}
 import std.nbt.{Tag}
-import nbt.tag.{Form, copy, read, skip_without, write}
+import nbt.tag.{Form, copy, read, read_part, skip_payload, skip_payload_without, skip_without, write, write_payload}
 import types.json_text.{fits_nbt, not_alone, start_of}
 import wire.{Passed, Reader, Writer, from_hex, to_hex}
 import words.component.{Words}
@@ -57,45 +57,54 @@ pub const NEW_FORM_FROM: i32 = 770
 /// (`words.component`), in 1.21.4's network form for a client up to 1.21.4. Any compound or list holding components (a registry entry, a
 /// style) may be given: every compound in it is taken for a component or a style, which is
 /// harmless for the others, as no other compound has a `click_event` or `hover_event` key.
-pub fn down(tag: Tag, words: mut Words) -> Tag {
+pub fn down(tag: own Tag, words: mut Words) -> Tag {
     let text = words.adapt(tag)
     return if words.client < NEW_FORM_FROM { converted(text) } else { text }
 }
 
-fn converted(tag: Tag) -> Tag {
-    return match tag {
+fn converted(tag: own Tag) -> Tag {
+    var text = tag
+    convert(mut text)
+    return text
+}
+
+// A tree of texts is changed where it stands: a copy of it at each level is what took the longest.
+fn convert(tag: mut Tag) {
+    match mut tag {
         Tag.List(items) => {
-            var out = List<Tag>()
-            for item in items {
-                out.push(converted(item))
-            }
-            Tag.List(out)
+            for item in mut items { convert(mut item) }
         },
-        Tag.Compound(m) => Tag.Compound(component(m)),
-        other => other.copy(),
+        Tag.Compound(m) => component(mut m),
+        _ => {},
     }
 }
 
 // A component's compound: its children converted and its events renamed and reshaped.
-fn component(m: LinkedMap<String, Tag>) -> LinkedMap<String, Tag> {
-    var out = LinkedMap<String, Tag>()
-    for (k, v) in m {
+fn component(m: mut LinkedMap<String, Tag>) {
+    // The keys from the first event on. An event gets another key, which goes last in the map, so what comes after it is put there again.
+    var later = List<String>()
+    for (k, _) in m {
+        if later.len() > 0usize or k == "click_event" or k == "hover_event" { later.push(k.copy()) }
+    }
+    // Children, translation arguments, a separator, an element of a list of mixed kinds
+    // (under ""), and a component anywhere in a larger compound (a registry entry's
+    // description, a chat type's style) all get the same.
+    var before = m.len() - later.len()
+    for v in mut m.values() {
+        if before == 0usize { break }
+        before -= 1usize
+        convert(mut v)
+    }
+    for k in later {
+        let value = m.remove(k) else continue
         if k == "click_event" {
-            if let event = click(v) {
-                out.insert(String("clickEvent"), event)
-            }
+            if let event = click(value) { m.insert(String("clickEvent"), event) }
         } else if k == "hover_event" {
-            if let event = hover(v) {
-                out.insert(String("hoverEvent"), event)
-            }
+            if let event = hover(value) { m.insert(String("hoverEvent"), event) }
         } else {
-            // Children, translation arguments, a separator, an element of a list of mixed kinds
-            // (under ""), and a component anywhere in a larger compound (a registry entry's
-            // description, a chat type's style) all get the same.
-            out.insert(k.copy(), converted(v))
+            m.insert(k.copy(), converted(value))
         }
     }
-    return out
 }
 
 fn text_of(m: LinkedMap<String, Tag>, key: str) -> String? {
@@ -136,19 +145,19 @@ fn click(tag: Tag) -> Tag? {
 }
 
 // A 1.21.5 hover event as 1.21.4's `{action, contents}`, or none for one 1.21.4 can't show.
-fn hover(tag: Tag) -> Tag? {
-    let Tag.Compound(m) = without_hovers(tag) else return none
+fn hover(tag: own Tag) -> Tag? {
+    var event = tag
+    drop_hovers(mut event)
+    let Tag.Compound(m) = mut event else return none
     let action = text_of(m, "action") else return none
     var contents: Tag? = none
     if action == "show_text" {
-        if let v = m.find("value") {
-            contents = some(converted(v))
-        }
+        if let text = m.remove("value") { contents = some(converted(text)) }
     } else if action == "show_item" {
         var item = LinkedMap<String, Tag>()
         for (k, v) in m {
             if k == "components" {
-                item.insert(k.copy(), item_components(v.copy()))
+                item.insert(k.copy(), item_components(v))
             } else if k != "action" {
                 item.insert(k.copy(), v.copy())
             }
@@ -156,15 +165,9 @@ fn hover(tag: Tag) -> Tag? {
         contents = some(Tag.Compound(item))
     } else if action == "show_entity" {
         var entity = LinkedMap<String, Tag>()
-        if let kind = m.find("id") {
-            entity.insert(String("type"), kind.copy())
-        }
-        if let uuid = m.find("uuid") {
-            entity.insert(String("id"), uuid.copy())
-        }
-        if let name = m.find("name") {
-            entity.insert(String("name"), converted(name))
-        }
+        if let kind = m.remove("id") { entity.insert(String("type"), kind) }
+        if let uuid = m.remove("uuid") { entity.insert(String("id"), uuid) }
+        if let name = m.remove("name") { entity.insert(String("name"), converted(name)) }
         contents = some(Tag.Compound(entity))
     }
     let c = contents else return none
@@ -174,33 +177,25 @@ fn hover(tag: Tag) -> Tag? {
     return some(Tag.Compound(out))
 }
 
-// `tag` without the hover events in it.
-fn without_hovers(tag: Tag) -> Tag {
-    return match tag {
+// Takes the hover events in `tag` out.
+fn drop_hovers(tag: mut Tag) {
+    match mut tag {
         Tag.List(items) => {
-            var out = List<Tag>()
-            for item in items {
-                out.push(without_hovers(item))
-            }
-            Tag.List(out)
+            for item in mut items { drop_hovers(mut item) }
         },
         Tag.Compound(m) => {
-            var out = LinkedMap<String, Tag>()
-            for (k, v) in m {
-                if k != "hover_event" {
-                    out.insert(k.copy(), without_hovers(v))
-                }
-            }
-            Tag.Compound(out)
+            _ = m.remove("hover_event")
+            for v in mut m.values() { drop_hovers(mut v) }
         },
-        other => other.copy(),
+        _ => {},
     }
 }
 
 // A component as 1.21.4 stores it in NBT: a string holding its JSON, from 1.21.5's NBT form.
-fn stored(tag: Tag) -> Tag {
-    let text = "{json(converted(tag), String())}"
-    return Tag.String(if fits_nbt(text) { text } else { "{json(start_of(tag), String())}" })
+fn stored(tag: own Tag) -> Tag {
+    let form = converted(tag)
+    let text = "{json(form, String())}"
+    return Tag.String(if fits_nbt(text) { text } else { "{json(start_of(form), String())}" })
 }
 
 // `tag`, a component in 1.21.4's form, as JSON: `key` is the compound key it is under, for the
@@ -310,7 +305,7 @@ fn tag_of(value: Json) -> Tag {
 /// Block entity or entity NBT (1.21.5 and later) with its texts written for the client, and stored in
 /// 1.21.4's form for a client up to 1.21.4: see the module notes for the keys. Item stacks inside (a container's, a campfire's, a spawner's entity's)
 /// get the same treatment of their text components.
-pub fn nbt_down(tag: Tag, words: mut Words) -> Tag {
+pub fn nbt_down(tag: own Tag, words: mut Words) -> Tag {
     let data = words.adapt(tag)
     return if words.client < NEW_FORM_FROM { nbt_converted(data) } else { data }
 }
@@ -321,7 +316,7 @@ fn nbt_converted(tag: Tag) -> Tag {
         Tag.List(items) => {
             var out = List<Tag>()
             for item in items {
-                out.push(nbt_converted(item.copy()))
+                out.push(nbt_converted(item))
             }
             Tag.List(out)
         },
@@ -341,11 +336,11 @@ fn nbt_compound(m: LinkedMap<String, Tag>) -> LinkedMap<String, Tag> {
         if k == "CustomName" or k == "custom_name" or k == "LastOutput" or (k == "text" and text_display) {
             out.insert(k.copy(), stored(v.copy()))
         } else if k == "front_text" or k == "back_text" {
-            out.insert(k.copy(), sign_text(v.copy()))
+            out.insert(k.copy(), sign_text(v))
         } else if k == "components" {
-            out.insert(k.copy(), item_components(v.copy()))
+            out.insert(k.copy(), item_components(v))
         } else {
-            out.insert(k.copy(), nbt_converted(v.copy()))
+            out.insert(k.copy(), nbt_converted(v))
         }
     }
     return out
@@ -357,7 +352,7 @@ fn sign_text(tag: Tag) -> Tag {
     var out = LinkedMap<String, Tag>()
     for (k, v) in m {
         if k == "messages" or k == "filtered_messages" {
-            out.insert(k.copy(), each_stored(v.copy()))
+            out.insert(k.copy(), each_stored(v))
         } else {
             out.insert(k.copy(), v.copy())
         }
@@ -366,7 +361,7 @@ fn sign_text(tag: Tag) -> Tag {
 }
 
 fn each_stored(tag: Tag) -> Tag {
-    let Tag.List(items) = tag else return stored(tag)
+    let Tag.List(items) = tag else return stored(tag.copy())
     var out = List<Tag>()
     for item in items {
         out.push(stored(item.copy()))
@@ -386,11 +381,11 @@ fn item_components(tag: Tag) -> Tag {
         if ITEM_TEXT.split(" ").contains(name) {
             out.insert(k.copy(), stored(v.copy()))
         } else if name == "lore" {
-            out.insert(k.copy(), each_stored(v.copy()))
+            out.insert(k.copy(), each_stored(v))
         } else if name == "written_book_content" {
-            out.insert(k.copy(), book(v.copy()))
+            out.insert(k.copy(), book(v))
         } else {
-            out.insert(k.copy(), nbt_converted(v.copy()))
+            out.insert(k.copy(), nbt_converted(v))
         }
     }
     return Tag.Compound(out)
@@ -404,7 +399,7 @@ fn book(tag: Tag) -> Tag {
             var pages = List<Tag>()
             if let Tag.List(items) = v {
                 for page in items {
-                    pages.push(filterable(page.copy()))
+                    pages.push(filterable(page))
                 }
             }
             out.insert(k.copy(), Tag.List(pages))
@@ -434,13 +429,13 @@ fn filterable(tag: Tag) -> Tag {
             return Tag.Compound(out)
         }
     }
-    return stored(tag)
+    return stored(tag.copy())
 }
 
 /// NBT that is a component or holds some, in `s777_778`: with its texts written for a client that reads the
 /// newest form, and as it is for an older one, whose texts `s769_770` writes.
-pub fn newest(tag: Tag, words: mut Words) -> Tag {
-    return if words.client < NEW_FORM_FROM { tag.copy() } else { words.adapt(tag) }
+pub fn newest(tag: own Tag, words: mut Words) -> Tag {
+    return if words.client < NEW_FORM_FROM { tag } else { words.adapt(tag) }
 }
 
 /// Copies NBT from `r` to `w` through `newest`.
@@ -456,18 +451,57 @@ pub fn copy_newest(r: mut Reader, w: mut Writer, words: mut Words) ! Error {
 // can't read (`words.readable`).
 const CHANGED: [str; 9] = ["translate", "click_event", "hover_event", "object", "sprite", "player", "keybind", "nbt", "body"]
 
+// How many lists and compounds inside each other `copy_part` goes into. A line of a page is four deep.
+const PARTS_DEEP: i32 = 4
+
 /// Copies a component in its network form (nameless NBT) from `r` to `w`, converted.
 pub fn copy_down(r: mut Reader, w: mut Writer, words: mut Words) ! Error {
+    let kind = try r.u8()
+    w.u8(kind)
+    if kind != 0 { try copy_part(mut r, mut w, kind, PARTS_DEEP, mut words) }
+}
+
+// `copy_down` for the payload of a tag of this `kind`. A page has one line with a link and a dozen without, so only what is changed itself is read as a tree.
+fn copy_part(r: mut Reader, w: mut Writer, kind: u8, deep: i32, words: mut Words) ! Error {
     let start = r.mark()
-    if try skip_without(mut r, Form.Nameless, CHANGED[..]) {
+    let changed = CHANGED[..]
+    if try skip_payload_without(mut r, kind, changed) {
         r.copy_since(start, mut w)
         return
     }
-    let tag = try read(mut r, Form.Nameless)
-    write(mut w, Form.Nameless, match tag {
-        some(t) => some(down(t, mut words)),
-        none => none,
-    })
+    if deep > 0 and kind == 9 {
+        let each = try r.u8()
+        let n = try r.i32()
+        w.u8(each)
+        w.i32(n)
+        for _ in 0..n { try copy_part(mut r, mut w, each, deep - 1, mut words) }
+        return
+    }
+    if deep > 0 and kind == 10 and (try skip_fields_without(mut r, changed)) {
+        r.seek(start)
+        loop {
+            let (field, name) = try r.field()
+            if field == 0 { break }
+            w.field(field, name)
+            try copy_part(mut r, mut w, field, deep - 1, mut words)
+        }
+        w.u8(0)
+        return
+    }
+    r.seek(start)
+    write_payload(mut w, down(try read_part(mut r, kind), mut words))
+}
+
+// Whether none of the compound's own fields has one of these `names`.
+fn skip_fields_without(r: mut Reader, names: List<str>) -> bool ! Error {
+    loop {
+        let (kind, name) = try r.field()
+        if kind == 0 { return true }
+        for other in names {
+            if name == other { return false }
+        }
+        try skip_payload(mut r, kind)
+    }
 }
 
 /// `copy_down` behind a presence flag.
@@ -643,7 +677,7 @@ fn a_sign_is_copied_as_its_tree_is_written() ! Error {
             var w = Writer.new()
             try copy_nbt_down(mut r, mut w, mut words)
             var want = Writer.new()
-            write(mut want, Form.Nameless, some(nbt_down(tag, mut words)))
+            write(mut want, Form.Nameless, some(nbt_down(tag.copy(), mut words)))
             assert(r.left() == 1usize and to_hex(w.into_bytes()) == to_hex(want.into_bytes()), "{client} {tag.to_snbt()}")
         }
     }
@@ -698,7 +732,7 @@ fn a_text_stays_short_wherever_it_is() {
     let places = [text.copy(), compound([(String("CustomName"), text)]), compound([(String("front_text"), side)]), compound([(String("Items"), Tag.List([stack]))])]
     for place in places {
         var words = Words.new(769)
-        let got = nbt_down(place, mut words).to_snbt()
+        let got = nbt_down(place.copy(), mut words).to_snbt()
         assert(got.len() < 2048usize, "{got.len()}: {got}")
     }
 }
@@ -745,16 +779,23 @@ fn a_text_passes_as_it_is_only_if_nothing_in_it_changes() ! Error {
                 "keybind" => st("key.jump"),
                 _ => st("x"),
             }
-            let text = compound([(String("text"), st("a")), (String("extra"), Tag.List([compound([(String("text"), st("b")), (String(key), value)])]))])
-            var hi = Writer.new()
-            write(mut hi, Form.Nameless, some(text.copy()))
-            var r = Reader.new(hi.into_bytes())
-            var w = Writer.new()
-            var words = Words.new(client)
-            try copy_down(mut r, mut w, mut words)
-            var lo = Writer.new()
-            write(mut lo, Form.Nameless, some(down(text, mut words)))
-            assert(to_hex(w.into_bytes()) == to_hex(lo.into_bytes()), "{key} for {client}")
+            let line = compound([(String("text"), st("b")), (String(key), value), (String("color"), st("red"))])
+            let text = compound([(String("text"), st("a")), (String("extra"), Tag.List([compound([(String(""), st("c"))]), line])), (String("bold"), Tag.Byte(1))])
+            // A page is a list, and one text may be in another further down than is looked for it.
+            var deep = text.copy()
+            for _ in 0..5 { deep = compound([(String("extra"), Tag.List([deep])), (String("text"), st("d"))]) }
+            for whole in [text.copy(), Tag.List([compound([(String("text"), st("e"))]), text.copy(), text]), deep] {
+                var hi = Writer.new()
+                write(mut hi, Form.Nameless, some(whole.copy()))
+                hi.u8(7)
+                var r = Reader.new(hi.into_bytes())
+                var w = Writer.new()
+                var words = Words.new(client)
+                try copy_down(mut r, mut w, mut words)
+                var lo = Writer.new()
+                write(mut lo, Form.Nameless, some(down(whole.copy(), mut words)))
+                assert(r.left() == 1usize and to_hex(w.into_bytes()) == to_hex(lo.into_bytes()), "{key} for {client}")
+            }
         }
     }
 }
