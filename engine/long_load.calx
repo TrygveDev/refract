@@ -46,7 +46,7 @@ const BEGINS_WITHIN: i64 = 20
 
 /// What goes behind the question, in packets and bytes in each. A read has room for 1,024 bytes at first. Each packet is too small to be compressed, and
 /// has nothing in it that could be.
-const FILLERS: i32 = 32
+pub const FILLERS: i32 = 32
 const FILLER: i32 = 230
 const CHANNEL: str = "refract:full"
 

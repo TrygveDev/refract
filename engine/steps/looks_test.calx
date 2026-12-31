@@ -16,6 +16,7 @@ import nbt.tag.{Form, read, write}
 import picks
 import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import settings.{Settings}
+import signs_test.{is_done}
 import state.{Bound, State}
 import step.{MEMORY, NO_MEMORY}
 import steps.all.{step_between}
@@ -136,6 +137,7 @@ impl Rig {
         w.varint(action)
         _ = self.t.serverbound(id_of(self.client, Bound.Serverbound, "resource_pack_receive"), w.into_bytes(), mut self.out)
         assert(self.out.to_server.is_empty() and self.out.problems.is_empty())
+        is_done(mut self.t, self.client, mut self.out)
         return self.names()
     }
 
@@ -246,6 +248,7 @@ impl Rig {
         w.bool(false)
         w.bool(false)
         _ = self.server("login", w)
+        is_done(mut self.t, self.client, mut self.out)
     }
 
     // The state the client gets for a block change.
@@ -2161,7 +2164,9 @@ fn says_there(rig: mut Rig, action: i32) -> usize {
     if rig.client < 210 { w.string(String(JOINED_SHA1), 40) }
     w.varint(action)
     _ = rig.t.serverbound(id_of(rig.client, Bound.Serverbound, "resource_pack_receive"), w.into_bytes(), mut rig.out)
-    return rig.out.to_server.len()
+    let told = rig.out.to_server.len()
+    is_done(mut rig.t, rig.client, mut rig.out)
+    return told
 }
 
 // What the client says about it, and how many answers reach the server.
@@ -2173,7 +2178,9 @@ fn says_of_it(rig: mut Rig, action: i32) -> usize {
     w.varint(action)
     _ = rig.t.serverbound(i32.wrap(id), w.into_bytes(), mut rig.out)
     assert(rig.out.problems.is_empty(), "{rig.client}: {rig.out.problems}")
-    return rig.out.to_server.len()
+    let told = rig.out.to_server.len()
+    is_done(mut rig.t, rig.client, mut rig.out)
+    return told
 }
 
 const EITHER: str = "newer_textures_1_8 = true"
@@ -3014,7 +3021,9 @@ fn says_in_world(rig: mut Rig, action: i32) -> usize {
     w.varint(action)
     _ = rig.t.serverbound(id_of(rig.client, Bound.Serverbound, "resource_pack_receive"), w.into_bytes(), mut rig.out)
     assert(rig.out.problems.is_empty(), "{rig.client}: {rig.out.problems}")
-    return rig.out.to_server.len()
+    let told = rig.out.to_server.len()
+    is_done(mut rig.t, rig.client, mut rig.out)
+    return told
 }
 
 // Another pack beside the server's own, and all of the server's taken away: Refract's isn't one of them.

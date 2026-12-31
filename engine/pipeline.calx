@@ -159,6 +159,8 @@ const FOR_CAPTIONS: u32 = 16384
 const FOR_SKINS: u32 = 32768
 // `see_taken`
 const FOR_TAKEN: u32 = 65536
+/// The `login` of a client that `long_load` is for.
+const FOR_LOADING: u32 = 131072
 
 /// What a translator does about packets its chain doesn't handle.
 pub enum Mode {
@@ -978,6 +980,7 @@ impl Atlas {
             if let c = clicks { if c.watched().contains(id) { who |= FOR_HANDS } }
             if let p = stacks { if p.carries(id) { who |= FOR_STACKS } }
             if let m = ridden { if m.watches(id) { who |= FOR_RIDE } }
+            if let l = slow_loads { if id == l.login { who |= FOR_LOADING } }
             if let s = looked { if s.watches(id) { who |= FOR_EYE } }
             if let b = brushed { if b.watched().contains(id) { who |= FOR_BRUSH } }
             if let k = kept { if k.watched().contains(id) { who |= FOR_TAKEN } }
@@ -1686,7 +1689,7 @@ impl Translator {
             self.hear_packs(way, id, body)
             let told = if way == Bound.Serverbound { self.read_checksums(id, body) } else { body }
             self.enter(way, id, told, mut out)
-            if way == Bound.Clientbound { self.asks_loading(id, mut out) } else {
+            if way == Bound.Serverbound {
                 if loads { self.halt(mut out) }
                 if skipped { self.click_first(mut out) }
                 self.follow_digs(id, mut out)
@@ -1710,6 +1713,8 @@ impl Translator {
             }
         }
         let looked = self.spare_packs(0usize, mut out)
+        // Behind the `login` that has just gone to it.
+        if self.entered and self.loading?.enters == some(true) { self.ask_loading(mut out) }
         self.let_go(mut out)
         self.let_in(mut out)
         self.tell_of_light(mut out)
@@ -2296,6 +2301,7 @@ impl Translator {
             if who & FOR_HANDS != 0 { known = self.watch_hands(now, known) }
             if who & FOR_STACKS != 0 { known = self.note_stacks(entry, now, known) }
             if who & FOR_RIDE != 0 { known = self.follow_ride(now, known, mut out) }
+            if who & FOR_LOADING != 0 { self.entered = true }
             var view: Sent? = none
             if who & FOR_EYE != 0 {
                 let (seen, behind) = self.follow_eye(now, known)
@@ -3198,15 +3204,6 @@ impl Translator {
         if self.entered { self.ask_loading(mut out) }
     }
 
-    // The server's packet `id` went to the client.
-    fn asks_loading(mut self, id: i32, out: mut Output) {
-        let packets = self.routes.value.long_loads else return
-        if id != packets.login or self.server_state(Bound.Clientbound) != State.Play { return }
-        self.entered = true
-        let enters = if let l = self.loading { l.enters } else { false }
-        if enters { self.ask_loading(mut out) }
-    }
-
     fn ask_loading(mut self, out: mut Output) {
         let routes = self.routes.copy()
         let packets = routes.value.long_loads else return
@@ -3216,6 +3213,7 @@ impl Translator {
 
     // What the client says of it, if it was asked. Whether that is for nobody else.
     fn has_loaded(mut self, id: i32, body: List<u8>) -> bool {
+        if self.loading == none { return false }
         let routes = self.routes.copy()
         let packets = routes.value.long_loads else return false
         let said = if let l = mut self.loading { l.hears(packets, id, body, self.digger.now) } else { Said.Other }

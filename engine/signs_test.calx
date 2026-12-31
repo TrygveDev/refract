@@ -5,9 +5,9 @@ module signs_test
 import gen.looks.{FEWER}
 import gen.packets.{packet_names}
 import gen.versions.{protocols}
-import long_load.{LAST as ASKED_UNTIL, NUMBER}
+import long_load.{FILLERS, LAST as ASKED_UNTIL, NUMBER}
 import nbt.tag.{Form, write}
-import pipeline.{Atlas, Mode, Output, Translator}
+import pipeline.{Atlas, Mode, Output, Packet, Translator}
 import settings.{Settings}
 import state.{Bound, State}
 import std.bytes.{find}
@@ -109,19 +109,46 @@ pub fn joined(atlas: mut Atlas, client: i32, pack: bool = false) -> Translator {
         // The oldest say first which pack they mean.
         if client <= 110 { loaded.string(String(""), MAX_STRING) }
         loaded.varint(0)
-        _ = up(mut t, client, "resource_pack_receive", loaded)
-        if client <= ASKED_UNTIL { _ = up(mut t, client, "transaction", has_loaded()) }
+        var out = Output.new()
+        let says = packet_names(client, State.Play, Bound.Serverbound)[..].position(|n| n == "resource_pack_receive")!
+        _ = t.serverbound(i32.wrap(says), loaded.into_bytes(), mut out)
+        is_done(mut t, client, mut out)
     }
     return t
 }
 
-/// What a client up to 1.11.2 says when it is done with a pack (`long_load`).
-pub fn has_loaded() -> Writer {
+/// The client has said that it has a pack, and answers what a game up to 1.11.2 is asked then (`long_load`). What comes of the answer goes behind what `out` has, as if
+/// nobody had asked. Nothing happens if nobody has.
+pub fn is_done(t: mut Translator, client: i32, out: mut Output) {
+    if client > ASKED_UNTIL { return }
+    let asks = i32.wrap(packet_names(client, State.Play, Bound.Clientbound)[..].position(|n| n == "transaction")!)
     var w = Writer.new()
     w.i8(0)
     w.i16(NUMBER)
-    w.bool(true)
-    return w
+    w.bool(false)
+    let question = w.into_bytes()
+    let at = out.to_client[..].position(|p| p.id == asks and out.body(p) == question) else return
+    // The question, and what goes behind it.
+    var others = out.to_client[..at]
+    others.extend(out.to_client[at + 1usize + usize.wrap(FILLERS)..])
+    out.to_client = others
+    let answers = i32.wrap(packet_names(client, State.Play, Bound.Serverbound)[..].position(|n| n == "transaction")!)
+    var more = Output.new()
+    _ = t.serverbound(answers, question, mut more)
+    assert(more.problems.is_empty() and more.to_server.is_empty(), "{client}: nobody else asked that")
+    let first = out.bytes.len()
+    out.bytes.extend(more.bytes)
+    for p in more.to_client { out.to_client.push(Packet { id: p.id, start: first + p.start, end: first + p.end }) }
+    out.asks.extend(more.asks)
+    out.packs.extend(more.packs)
+    out.chunks.extend(more.chunks)
+    out.resend = out.resend or more.resend
+    out.sheets = out.sheets or more.sheets
+    out.awaits = out.awaits or more.awaits
+    out.wakes = out.wakes or more.wakes
+    if more.remember != none { out.remember = more.remember }
+    if more.larger != none { out.larger = more.larger }
+    if more.discs != none { out.discs = more.discs }
 }
 
 /// The server's `login`.
