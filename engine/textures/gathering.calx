@@ -510,16 +510,20 @@ fn give_up<H: Host>(h: mut H, now: mut Now, at: usize) {
 // the largest discs from 1.20.3 on, and for each pack of the server's own or of a plugin's, `theirs` too, two for every version that holds one.
 fn left_over(now: Now, theirs: Own?) -> (usize, usize) {
     let others = now.others(theirs)
-    // They aren't made any more once the server has a pack of its own, and those there are stay up.
-    let alone = others.is_empty() or now.jobs.any(|j| j.onto == none and not j.discs and not j.alone())
-    let sets = others.len() + (if alone { 1usize } else { 0usize })
+    let sets = others.len().max(1)
     // One of the jobs is for a larger pack that has to go, and is on its way up.
     var (all, jobs) = (ALONE_TOGETHER + DISCS_TOGETHER + sets * ONES_TOGETHER, 1usize)
     for pack in packs() {
         let first = pack.protocols[0]
         all += pack.size
         jobs += if not holds_one(first) { if has_discs(first) { 2 } else { 1 } } else { sets }
-        if holds_one(first) { for other in others { all += 2 * other.size + pack.size } }
+        if not holds_one(first) or others.is_empty() { continue }
+        for other in others { all += 2 * other.size + pack.size }
+        // Those without any of the others aren't made any more once there is one, and those from before stay up.
+        if now.jobs.any(|j| j.protocol == first and j.onto == none and not j.discs) {
+            all += pack.size + LINES_OF_SOUNDS + size_for(first)
+            jobs += 1
+        }
     }
     return (TOGETHER.saturating_sub(all), JOBS.saturating_sub(jobs))
 }
@@ -1788,6 +1792,24 @@ fn a_larger_pack_never_takes_anything_from_another() {
             assert(recalled(h).jobs.len() <= JOBS and every.all(|p| holds_one(p) or recalled(h).jobs.any(|j| j.protocol == p and not j.discs)))
         }
     }
+}
+
+@test
+fn the_first_who_came_before_the_servers_own_was_known_leaves_room_for_larger_packs() {
+    let theirs = Own { list: "00112233445566778899", size: 10000, start: 9000, len: 900, count: 9, parts: false }
+    let every = packs().map(|p| p.protocols[0])
+    let most = larger_of(with_larger(theirs, every, Stage.Served))
+    // Their pack was made without it, and stays up.
+    var h = pretend()
+    want(mut h, 340, 0)
+    h.settle(Stage.Served)
+    for protocol in every { want_with(mut h, protocol, String(joining.URL), theirs) }
+    h.settle(Stage.Served)
+    for protocol in every {
+        want_larger(mut h, protocol, false, 0)
+        h.settle(Stage.Served)
+    }
+    assert(most > 5usize and larger_of(h) + 1 >= most, "{larger_of(h)}, and {most} without theirs")
 }
 
 @test
