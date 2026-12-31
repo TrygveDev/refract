@@ -18,6 +18,7 @@
 ///           times 32, plus 1 if it shines, 2 if it is dyed, 4 if it has models for when it is hurt, 8 if it never turns red and 16 if its models are at `MOB_PLACES`, and the number of its first model behind `MOB_BASE` and one more, or 0 for what the mob has inside.
 ///           Where items are told apart by wear, that number is the wear, and behind it the item that has it. Then which of `MOB_PLACES`, if any, and what it can
 ///           wear: slot, item, how large the mob is below it in ten thousandths, from how high up in thousandths of a block, and its layers
+///   full:   the blocks that have a model at full size for a head (`Looks.full`): first number since the end of the last, count
 /// names: item since, text name in the game's registry or nothing, text English name or nothing, how rare it is,
 ///   slot it is worn in or 0, and with a slot: text what it looks like there
 /// ```
@@ -53,6 +54,11 @@ pub const GUARD: i32 = 20000
 
 /// And for the player's own hand while they charge, up to 1.21.3 (`steps.s777_778.hand`). From 1.21.4 on the spear's own definition asks for the button.
 pub const OWN: i32 = 30000
+
+/// What is added to the number of a newer item for a model of it that a stand's head shows as large as a block, from 1.14 to 1.19.3, and where those of the client's own items begin,
+/// each at the ID it has in 1.19.4 (tools/textures/full.js).
+pub const FULLER: i32 = 500000
+pub const OWN_FULL: i32 = 600000
 
 /// A resource pack.
 pub struct Pack {
@@ -460,12 +466,14 @@ pub struct Looks {
     pub turns: bool
     /// Whether worn copper armor is shown by a trim (`textures.trims`).
     pub trims: bool
+    /// The numbers, from `MODEL_BASE` on, of the models that show a block at full size on a head: `FULLER` or `OWN_FULL` and an item.
+    pub full: List<i32>
     /// A checksum of the stand-ins these items had when the pack was made, which a test holds against
     /// the mappings: CRC32 of their IDs in the client, as VarInts.
     pub bases: u32
 }
 
-const FORMAT: u8 = 15
+const FORMAT: u8 = 16
 const MOST: usize = 65536
 // How a table says `How.Worn`.
 const WORN: u8 = 3
@@ -725,7 +733,7 @@ fn looks_of(protocol: i32) -> Looks ! WireError {
         made.trims = made.how == How.Number and protocol >= TRIMS_FROM
         return made
     }
-    return Looks { how: How.Swap, items: [], states: [], coats: Coats.none_at_all(), mobs: [], worn: [], turns: false, trims: false, bases: 0 }
+    return Looks { how: How.Swap, items: [], states: [], coats: Coats.none_at_all(), mobs: [], worn: [], turns: false, trims: false, full: [], bases: 0 }
 }
 
 fn body(r: mut Reader, names: usize, first: bool) -> Looks ! WireError {
@@ -792,7 +800,16 @@ fn body(r: mut Reader, names: usize, first: bool) -> Looks ! WireError {
         }
         mobs.push(mob)
     }
-    return Looks { how: how, items: items, states: states, coats: coats, mobs: mobs, worn: worn, turns: turning > 0usize, trims: false, bases: bases }
+    var full = List<i32>()
+    var next = 0
+    for _ in 0usize..(try r.count(MOST)) {
+        next += try r.varint()
+        for _ in 0..(try r.varint()) {
+            full.push(next)
+            next += 1
+        }
+    }
+    return Looks { how: how, items: items, states: states, coats: coats, mobs: mobs, worn: worn, turns: turning > 0usize, trims: false, full: full, bases: bases }
 }
 
 fn layers_in(r: mut Reader, how: How) -> List<Layer> ! WireError {

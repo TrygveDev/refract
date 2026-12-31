@@ -210,9 +210,9 @@ function shown (select) {
  * Gives the items `missing` ([{ name, id, base }]) their look, puts what that takes in `files`, and
  * returns what the engine must know: [{ id, name, as, worn, key }], the items with a look, the item of 26.4 one
  * goes as where that isn't its usual stand-in, what `worn` says, and what the pack calls the look if not by the item's name. `named` gives the client's name for an
- * item of 26.4. `more` has further numbers for some of the client's items: name to [[number, model]].
+ * item of 26.4. `more` has further numbers for some of the client's items: name to [[number, model]], and `last` adds some once all others are there.
  */
-export function dressItems (files, missing, named, more = new Map()) {
+export function dressItems (files, missing, named, more = new Map(), last = () => {}) {
   const { newest, client, protocol } = files
   const out = []
   const numbers = new Map()
@@ -261,6 +261,7 @@ export function dressItems (files, missing, named, more = new Map()) {
     for (const [as, look, more] of shows) number(as, id, look, more)
   }
   for (const [base, list] of more) numbers.set(base, [...numbers.get(base) ?? [], ...list])
+  last(numbers)
   for (const [base, list] of numbers) {
     files.files.set(`assets/minecraft/models/item/${base}.json`, withNumbers(files, base, list.sort((a, b) => a[0] - b[0])))
   }
