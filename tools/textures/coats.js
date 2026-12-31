@@ -587,6 +587,8 @@ function picked (files, part, picture) {
   const lights = !painted && files.protocol >= SHADERS && files.protocol < DISPLAYS ? shadeless : (once || dims(files.protocol)) && leafy
   const bright = lights && lights(files.newest, part, picture) && !moves(files.newest, bare(picture))
   if (painted || bright) return paint(files, bare(picture), painted && color, bright)
+  // Farther off the same block is drawn by the game, so it has the same light near by.
+  if (part.near && files.protocol >= SHADERS && files.protocol < DISPLAYS && !moves(files.newest, bare(picture))) return paint(files, bare(picture), false, false, true)
   files.texture(picture)
   return picture
 }
@@ -873,7 +875,7 @@ export function dressCoats (files, coats, wears) {
   const all = [...coats].map(c => ({ ...c, from: Math.min(...c.block.looks.flatMap(l => l.states)) })).sort((a, b) => a.from - b.from)
   for (const [i, { block, bare: none, from, unders: its = new Map(), overs = new Map(), leaning = new Map(), fills = new Map(), pots = new Set(), close = false }] of all.entries()) {
     const color = block.facts.tinted && tintOf(block.name, block.facts)
-    const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(p => ({ ...first(p), ...color && { paint: color }, ...overs.has(look) && { over: overs.get(look) }, ...fills.has(look) && { fill: fills.get(look) }, ...pots.has(look) && { pot: true }, ...once(files, its.get(look)) && { once: true }, ...its.get(look)?.skull && { skull: true } }))])))
+    const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(p => ({ ...first(p), ...color && { paint: color }, ...overs.has(look) && { over: overs.get(look) }, ...fills.has(look) && { fill: fills.get(look) }, ...pots.has(look) && { pot: true }, ...once(files, its.get(look)) && { once: true }, ...its.get(look)?.skull && { skull: true }, ...close && files.protocol < DISPLAYS && { near: true } }))])))
     const local = []
     const whole = new Set([...parts.values()].filter(l => l.length > 1).map(l => JSON.stringify(l))).size <= FEW
     const codes = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? 0 : (leaning.get(look) ?? 0) * 4 + codeOf(its.get(look), look, unders, files.protocol, close)])))

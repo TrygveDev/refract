@@ -3,7 +3,7 @@
 // A pack holds the newest client's files under their own names, as they are, wherever the older
 // client has no file of that name. What an older game can't read is changed where the pack is made,
 // by the edits here: the repository has the edits, never the files.
-import { SHADED, SHADERS } from './shaders.js'
+import { SHADERS, shaded } from './shaders.js'
 
 /** The patterns of trims that engine/textures/trims.calx knows on copper armor. */
 export const PATTERNS = ['coast', 'dune', 'eye', 'host', 'raiser', 'rib', 'sentry', 'shaper', 'silence', 'snout', 'spire', 'tide', 'vex', 'ward', 'wayfinder', 'wild', 'bolt', 'flow']
@@ -612,7 +612,7 @@ export class Files {
 
   /** How a game from 1.17 to 1.19.3 draws what an armor stand wears, and its ghost. */
   shade () {
-    for (const [path, how] of Object.entries(SHADED)) this.files.set(path, text(how))
+    for (const [path, how] of Object.entries(shaded(this.protocol))) this.files.set(path, text(how))
   }
 
   /** A picture that code draws with, such as a chest's. */

@@ -7,7 +7,7 @@ import { fewer, least } from './fewer.js'
 import { bare, faint, lastOf, lit, resolve, text, tint } from './files.js'
 import { OWN, hung, match, prepare } from './match.js'
 import { FLAT, joined, oldCarriers, partsOfLine, readLine, said as told, toldOf, upright } from './old.js'
-import { SHADERS, UNSHADED } from './shaders.js'
+import { BESIDE, SHADERS, UNSHADED } from './shaders.js'
 import { applies, drawer, drawings, halved, holed, locks, still, texture } from './states.js'
 import { COLORS, tintOf } from './tint.js'
 import { setAside } from './under.js'
@@ -266,11 +266,11 @@ export function gray ({ elements = [], textures }) {
   return new Set(elements.flatMap(e => Object.values(e.faces)).filter(f => f.tintindex !== undefined).map(f => lastOf(textures, f.texture.slice(1))))
 }
 
-/** The picture `name` painted in one color, or in none, and `bright` for a leaf that a stand wears. Where the pack can say so, that is without shade. */
-export function paint (files, name, kind, bright) {
-  const picture = `${name}${bright ? '_bright' : ''}${kind ? `_${kind}` : ''}`
+/** The picture `name` painted in one color, or in none, and `bright` for a leaf that a stand wears. Where the pack can say so, that is without shade. One that is `near` lies beside the block itself (shaders.js). */
+export function paint (files, name, kind, bright, near) {
+  const picture = `${name}${bright ? '_bright' : ''}${near ? '_near' : ''}${kind ? `_${kind}` : ''}`
   const file = `textures/${name}.png`
-  files.put(`assets/refract/textures/${picture}.png`, bright && !kind && files.protocol >= SHADERS ? faint(file, UNSHADED) : (bright ? lit : tint)(file, COLORS[kind] ?? 0xFFFFFF))
+  files.put(`assets/refract/textures/${picture}.png`, near ? faint(file, BESIDE) : bright && !kind && files.protocol >= SHADERS ? faint(file, UNSHADED) : (bright ? lit : tint)(file, COLORS[kind] ?? 0xFFFFFF))
   return `refract:${picture}`
 }
 

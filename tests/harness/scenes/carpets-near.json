@@ -36,6 +36,8 @@
     {"record": "walking over pale moss", "marks": "S>C play (position|player_position)"}, {"hold": "w", "ms": 3600}, {"wait": 300}, {"cut": 1}, {"shot": "in the pale moss"},
     {"stand": [7.5, 0.0625, 9.5], "look": [7.9, 0, 11.4]}, {"wait": 1500}, {"expect": "entity @a[x=7.5,y=-59.9375,z=9.5,distance=..0.05]"}, {"shot": "looking down at pale moss"},
     {"record": "a pale carpet is dug"}, {"left": 500}, {"wait": 700}, {"cut": 1}, {"expect": "block 7 -60 11 air"}, {"shot": "one is dug"},
+    {"stand": [7.5, 0.0625, 9.5], "look": [3.6, 0, 9.5]}, {"wait": 1200}, {"record": "turning over pale moss", "marks": "S>C play (entity_destroy|remove_entities|block_change|multi_block_change)"}, {"turn": [90, 0], "ms": 1500}, {"turn": [0, 30], "ms": 500}, {"turn": [0, -30], "ms": 500}, {"wait": 300}, {"cut": 1}, {"shot": "aimed at after a turn"},
+    {"left": 500}, {"wait": 700}, {"expect": "block 7 -60 5 air"},
     {"stand": [7.5, 0.0625, 9.5], "look": [7.5, 0.3, 19]}, {"wait": 1200}, {"shot": "low sides from nine blocks"},
     {"stand": [7.5, 0.0625, 15.5], "look": [7.5, 0.3, 19]}, {"wait": 1200}, {"shot": "low sides near by"},
     {"stand": [0.5, 0.0625, 7.5], "look": [-3.5, 0, 9.5]}, {"wait": 1200}, {"shot": "pale moss beside a real carpet"},

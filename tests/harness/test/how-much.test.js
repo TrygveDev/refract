@@ -274,21 +274,19 @@ test('only what a game can\'t have leaves its count, and what it can have a part
       assert.deepEqual({ gone: gone.length, part: part.length, missing: [...acts.get(id).keys()].filter(name => !except.get(id).blocks.has(name)).sort() }, { gone: whole, part: some, missing: missing.toSorted() }, `protocol ${id}`)
     }
   }
-  // A picture over the real one would hide it, as a display does from 1.19.4 on.
-  const always = ['pale_moss_carpet']
-  left([761], 27, 18, always)
-  left([759, 760], 41, 31, [...always, 'shelf_mushroom'])
-  left([757, 758], 41, 35, [...always, 'shelf_mushroom', 'mud'])
-  left([755, 756], 42, 35, [...always, 'shelf_mushroom', 'mud'])
+  left([761], 27, 19, [])
+  left([759, 760], 41, 32, ['shelf_mushroom'])
+  left([757, 758], 41, 36, ['shelf_mushroom', 'mud'])
+  left([755, 756], 42, 36, ['shelf_mushroom', 'mud'])
   // No older game has a block of the form of a shelf mushroom to spare, nor dripstone.
   // A golden dandelion over a real one would be darker than it is from afar.
-  const older = [...always, 'mud', 'moss_carpet', 'golden_dandelion']
+  const older = ['mud', 'golden_dandelion']
   const nether = [...older, 'carrots', 'potatoes', 'nether_wart']
-  left([751, 753, 754], 84, 45, nether)
-  left([735, 736], 84, 54, [...nether, 'chorus_plant'])
+  left([751, 753, 754], 84, 46, nether)
+  left([735, 736], 84, 55, [...nether, 'chorus_plant'])
   const vines = [...older, 'chorus_plant', 'pale_oak_sapling', 'vine']
-  left([573, 575, 578], 84, 103, vines)
-  left([477, 480, 485, 490, 498], 84, 104, vines)
+  left([573, 575, 578], 84, 104, vines)
+  left([477, 480, 485, 490, 498], 84, 105, vines)
   const sea = ['mud', 'nether_wart', 'shelf_mushroom', 'bamboo', 'pale_oak_sapling', 'chorus_plant', 'potatoes', 'carrots', 'pitcher_crop', 'vine',
     'ice_crystal', 'pale_moss_carpet', 'amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud', 'small_amethyst_bud', 'stonecutter',
     'golden_dandelion', ...[...blocks.keys()].filter(name => /^(.*_)?candle$|_wall_hanging_sign$|^(soul_)?lantern$|copper_lantern$/.test(name))]
@@ -360,8 +358,8 @@ test('the furnace slots and book controls count, and the hanging signs still lac
 })
 
 test('a block stays missing as long as its game has one that is nearer and could be used', () => {
-  // Pale moss could lie over a real carpet there, as it does from 1.19.4 on. A decorated pot lies over a cactus, which is a dot lower, and the one block of its very form answers each click with sparks.
-  assert.deepEqual([...allItCan(761, ['decorated_pot', 'pale_moss_carpet']).keys()], ['decorated_pot'])
+  // Mud could lie over soul sand or snow there. A decorated pot lies over a cactus, which is a dot lower, and the one block of its very form answers each click with sparks.
+  assert.deepEqual([...allItCan(758, ['decorated_pot', 'mud']).keys()], ['decorated_pot'])
   assert.equal(nearerOnes(754, 'decorated_pot').unfit.get('dragon_egg'), 'scatters sparks at each click')
   // One that stands in water has water around it on 1.19 to 1.19.3, as leaves do. A cactus is nearer in form, and dry. A core is dry there already.
   assert.equal(nearerOnes(761, 'decorated_pot').unfit.get('cactus'), 'has no water around it')
@@ -402,6 +400,8 @@ test('for what breaks at one click those are nearer that take about as long as t
   // A rail hides under it and doesn't break at one click either, but takes a hand seven times as long. Lichen is dug in twice the time, and shows.
   assert.deepEqual(['rail', 'light_weighted_pressure_plate', 'moss_carpet', 'glow_lichen'].map(name => moss.nearer.get(name)), [undefined, undefined, undefined, false])
   assert.deepEqual([762, 763, 764, 765, 766, 767].map(id => allItCan(id, ['pale_moss_carpet']).size), Array(6).fill(1))
+  // Up to 1.19.3 it is on an armor stand there, for the nearest of them. 1.17 cuts the form of lichen into other boxes than the newest game, and it shows no less.
+  assert.deepEqual([477, 578, 736, 754, 756, 758, 760, 761].map(id => allItCan(id, ['pale_moss_carpet']).size), Array(8).fill(1))
 })
 
 test('fire is out of the count where nobody can aim at what burns, and what hangs on no side isn\'t counted', () => {

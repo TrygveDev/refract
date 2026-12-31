@@ -154,6 +154,7 @@ const ID: usize = 5
 /// Shows the client the coats nearest to it, if those are others than before.
 pub fn lay(ctx: mut Ctx<Store>) ! Error {
     if ctx.store.coats.due() {
+        ctx.store.coats.now = ctx.now()
         let said = ctx.store.coats.look()
         try tell(mut ctx, said)
         if ctx.store.coats.signs_left { ctx.come_back() }
@@ -705,12 +706,13 @@ pub fn lift(ctx: mut Ctx<Store>, at: Position, open: bool) ! Error {
     ctx.to_client_alike(LIFTED + (how.wait << 8), "entity_metadata", w, [alike.number(0usize), alike.turn(ID + 8), alike.NONE])
 }
 
-/// Gives the client its own chests back whose lids are down again.
+/// Gives the client its own chests back whose lids are down again, and takes away what stayed over a block that is itself again.
 pub fn shut(ctx: mut Ctx<Store>) ! Error {
     if not ctx.store.coats.is_shutting() { return }
     let now = ctx.now()
     let said = ctx.store.coats.shut(now)
     try change(mut ctx, said)
+    destroy(mut ctx, said)
 }
 
 // One of the client's item `stack`, number `item` of those that carry coats, which looks like model `number`.

@@ -17,6 +17,7 @@ import { withShapes } from './code.js'
 import { bared, seen } from './coats.js'
 import { blocks, states } from './data.js'
 import { VERSION, fetchJar } from './jar.js'
+import { apart } from './facts.js'
 import { partsOf } from './states.js'
 
 const FILE = new URL('beside.json', import.meta.url)
@@ -45,7 +46,7 @@ export function besides (jar) {
     }
     return seenOf.get(pair)
   }
-  // By its form, and all of them, for a block that has another form today: up to 1.15.2 a wire is as wide as its place whatever it runs to.
+  // By its form, and all of them, for a block that has another form today: up to 1.15.2 a wire is as wide as its place whatever it runs to. A game may cut the same form into other boxes, as 1.17 does with lichen on some sides.
   const [stands, every] = [new Map(), new Map()]
   return (newer, under, where) => {
     const older = under.replace(/^(?!piglin)\w+?_((wall_)?)(skull|head)$/, 'skeleton_$1skull')
@@ -54,12 +55,20 @@ export function besides (jar) {
       stands.set(older, Map.groupBy(every.get(older), id => key(shapes[id])))
     }
     let least = Infinity
-    for (const [id, kind] of where) for (const below of stands.get(older).get(key(kind)) ?? every.get(older)) least = Math.min(least, both(newer, id, older, below))
+    for (const [id, kind] of where) for (const below of standing(older, kind)) least = Math.min(least, both(newer, id, older, below))
     return least < Infinity ? Math.round(least * 10) / 10 : undefined
+  }
+
+  /** The states of the block `name` that have the form `kind`, or all if none does. */
+  function standing (name, kind) {
+    const by = stands.get(name)
+    if (!by.has(key(kind))) by.set(key(kind), [...by.values()].find(([id]) => same(shapes[id], kind)) ?? every.get(name))
+    return by.get(key(kind))
   }
 }
 
 const key = ({ hit, aim }) => JSON.stringify([hit, aim])
+const same = (a, b) => [[a.hit, b.hit], [a.aim, b.aim]].every(([one, other]) => apart(one, other).every(much => much < 1e-6))
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const shows = besides(withShapes(await fetchJar(VERSION)))
