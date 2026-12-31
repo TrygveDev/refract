@@ -798,6 +798,25 @@ test('the upper half of a small pitcher crop is nothing, up to 1.21.4', () => {
   }
 })
 
+test('ripe berries and the thick stem of bamboo have a tall outline on 1.13 without taking the look of real cane', () => {
+  for (const protocol of [393, 401, 404]) {
+    const { looks, real } = shownOn(protocol)
+    const [down, up] = [below(protocol), above(protocol)]
+    const sent = new Map([...looks, ...real])
+    const as = id => down[sent.get(id) ?? id]
+    const cane = new Set(statesOf('sugar_cane', {}).map(([id]) => as(id)))
+    assert.equal(cane.size, 1)
+    assert.equal(stateOf(up[[...cane][0]])[0], 'sugar_cane')
+    const tall = [...statesOf('sweet_berry_bush', { age: '3' }), ...statesOf('bamboo', { age: '1', leaves: 'none' })]
+    for (const [id] of tall) {
+      assert.equal(stateOf(up[as(id)])[0], 'sugar_cane', stateText(id))
+      assert.ok(!cane.has(as(id)))
+    }
+    assert.equal(new Set(statesOf('bamboo', {}).map(([id]) => as(id))).size, 6)
+    assert.equal(new Set(statesOf('sweet_berry_bush', {}).map(([id]) => as(id))).size, 4)
+  }
+})
+
 test('no real iron trapdoor goes as a shelf side, even with a signal, from 1.11 to 1.13.2', () => {
   for (const protocol of [315, 316, 335, 338, 340, 393, 401, 404]) {
     const { real, looks, asides } = shownOn(protocol)
