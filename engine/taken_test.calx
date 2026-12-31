@@ -1,0 +1,366 @@
+/// The rest of a click that an older game kept for a block it was only lent, through the real steps (`taken`).
+module taken_test
+
+import gen.packets.{packet_names}
+import gen.versions.{protocols}
+import pipeline.{Atlas, Mode, Output, Translator}
+import settings.{Settings}
+import state.{Bound, State}
+import steps.all.{step_between}
+import taken.{opens_with}
+import wire.{Position, Reader, Writer}
+
+const SERVER: i32 = 779
+/// The first whose click can go on.
+const FROM: i32 = 107
+
+/// Block states of 26.4.1: cherry wood and chiseled soulshale, which go as a note block or a dispenser with the pack, the one up to 1.19.2 and the other from 1.19.3 to 1.20.4. A sculk sensor goes as a daylight detector without the pack on 1.9 to 1.16.5.
+const WOOD: i32 = 226
+const STRIPPED: i32 = 253
+const SOULSHALE: i32 = 33215
+const STONE: i32 = 1
+const TUNED: i32 = 681
+/// A bookshelf that faces north, and a respawn anchor without a charge and with one.
+const SHELF: i32 = 3899
+const ANCHOR: i32 = 26007
+const AIR: i32 = 0
+const WATER: i32 = 89
+const TORCH_STATE: i32 = 4926
+
+/// Items.
+const PICKAXE: i32 = 1075
+const AXE: i32 = 1076
+const BREAD: i32 = 1090
+const PEARL: i32 = 1289
+const SHIELD: i32 = 1471
+const TORCH: i32 = 407
+const BUCKET: i32 = 1152
+const FLINT: i32 = 1028
+
+const ME: i32 = 7
+
+fn id_of(protocol: i32, bound: Bound, packet: str) -> i32 {
+    for (i, name) in packet_names(protocol, State.Play, bound).enumerate() {
+        if name == packet { return i32.wrap(i) }
+    }
+    panic("protocol {protocol} has no {packet}")
+}
+
+struct Player {
+    client: i32
+    t: Translator
+    clicks: i32 = 0
+    // The number the server got last.
+    number: i32 = 0
+    // What the client was told last.
+    told: List<String> = []
+    at: Position
+}
+
+impl Player {
+    fn new(client: i32, pack: bool = true) -> Player ! Error {
+        var atlas = Atlas.new(protocols(), packet_names, step_between)
+        var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
+        if pack {
+            var settings = Settings.read(String())
+            settings.pack_url = String("http://packs.example/refract.zip")
+            t.configure(settings)
+        }
+        t.set_state(State.Play)
+        var p = Player { client: client, t: t, at: Position { x: 1, y: 70, z: 3 } }
+        // A whole one: the pack is offered once a step has read it.
+        var login = Writer.new()
+        login.i32(ME)
+        login.bool(false)
+        for _ in 0..4 { login.varint(0) }
+        for _ in 0..3 { login.bool(false) }
+        login.varint(0)
+        login.string(String("minecraft:overworld"), 32767)
+        login.varint(0)
+        login.varint(0)
+        login.bool(false)
+        login.bool(false)
+        login.varint(0)
+        login.varint(63)
+        login.bool(false)
+        login.bool(false)
+        _ = p.server("login", login, login: true)
+        _ = p.server("chunk_batch_start", Writer.new(), login: true)
+        if pack {
+            var loaded = Writer.new()
+            if client < 210 { loaded.string("", 32767) }
+            loaded.varint(0)
+            _ = p.send("resource_pack_receive", loaded)
+        }
+        return p
+    }
+
+    // What the server gets for the packets of either side, with its numbers.
+    fn got(mut self, out: Output) -> String ! Error {
+        let names = packet_names(SERVER, State.Play, Bound.Serverbound)
+        var all = List<String>()
+        for p in out.to_server {
+            var r = Reader.new(out.body(p))
+            match names[usize.wrap(p.id)] {
+                "block_place" => {
+                    let hand = try r.varint()
+                    let at = Position.unpack_xzy(try r.i64())
+                    _ = try r.varint()
+                    try r.skip(14usize)
+                    self.number = try r.varint()
+                    assert(at == self.at, "{self.client}")
+                    all.push("on {hand}")
+                },
+                "use_item" => {
+                    let hand = try r.varint()
+                    self.number = try r.varint()
+                    _ = (try r.f32(), try r.f32())
+                    all.push("air {hand}")
+                },
+                "tick_end" => all.push("end"),
+                _ => {},
+            }
+            // Nothing is left over in one.
+        }
+        return all.join(", ")
+    }
+
+    // `login` may go wrong: there is no registry behind it.
+    fn server(mut self, packet: str, body: own Writer, login: bool = false) -> String {
+        var out = Output.new()
+        _ = self.t.clientbound(id_of(SERVER, Bound.Clientbound, packet), body.into_bytes(), mut out)
+        if login { return String() }
+        for p in out.problems { panic("{self.client}, {p.step}: {p.message}") }
+        let names = packet_names(self.client, State.Play, Bound.Clientbound)
+        self.told = out.to_client.map(|p| String(names[usize.wrap(p.id)]))
+        return self.got(out)!
+    }
+
+    fn send(mut self, packet: str, body: own Writer) -> String {
+        var out = Output.new()
+        _ = self.t.serverbound(id_of(self.client, Bound.Serverbound, packet), body.into_bytes(), mut out)
+        for p in out.problems { panic("{self.client}, {p.step}: {p.message}") }
+        return self.got(out)!
+    }
+
+    // Slot `slot` of the player's own inventory has one `item`, or nothing for -1: the hotbar first, and 40 is the off hand.
+    fn give(mut self, slot: i32, item: i32) {
+        var w = Writer.new()
+        w.varint(slot)
+        if item < 0 { w.varint(0) } else { for v in [1, item, 0, 0] { w.varint(v) } }
+        _ = self.server("set_player_inventory", w)
+    }
+
+    fn holds(mut self, main: i32, other: i32) {
+        self.give(0, main)
+        self.give(40, other)
+    }
+
+    // The game swings the main arm.
+    fn swings(mut self) -> String {
+        var arm = Writer.new()
+        arm.varint(0)
+        return self.send("arm_animation", arm)
+    }
+
+    // The player clicks the side `side` of the block with hand `hand`.
+    fn on(mut self, hand: i32 = 0, side: i32 = 1) -> String {
+        self.clicks += 1
+        var w = Writer.new()
+        if self.client < 477 {
+            w.i64(if self.client < 477 { self.at.pack_xyz() } else { self.at.pack_xzy() })
+            w.varint(side)
+            w.varint(hand)
+            for _ in 0..3 { if self.client < 315 { w.u8(8) } else { w.f32(0.5) } }
+        } else {
+            w.varint(hand)
+            w.i64(self.at.pack_xzy())
+            w.varint(side)
+            for _ in 0..3 { w.f32(0.5) }
+            w.bool(false)
+            if self.client >= 759 { w.varint(self.clicks) }
+        }
+        return self.send("block_place", w)
+    }
+
+    fn in_air(mut self, hand: i32) -> String {
+        var w = Writer.new()
+        w.varint(hand)
+        if self.client >= 759 { w.varint(self.clicks) }
+        return self.send("use_item", w)
+    }
+
+    // The server says that the block `up` above the one that was clicked is `state`.
+    fn block(mut self, state: i32, up: i32 = 0) -> String {
+        var w = Writer.new()
+        w.i64((Position { x: self.at.x, y: self.at.y + up, z: self.at.z }).pack_xzy())
+        w.varint(state)
+        return self.server("block_change", w)
+    }
+
+    // It is through with everything up to the last number.
+    fn through(mut self) -> String {
+        var w = Writer.new()
+        w.varint(self.number)
+        return self.server("acknowledge_player_digging", w)
+    }
+
+    // The server says whether the player uses something, or somebody else.
+    fn uses(mut self, on: bool, who: i32 = ME) {
+        var w = Writer.new()
+        w.varint(who)
+        w.u8(8)
+        w.varint(0)
+        w.u8(if on { 1u8 } else { 0u8 })
+        w.u8(255u8)
+        _ = self.server("entity_metadata", w)
+    }
+
+    // A click that the game takes, on a block that is `state` and stays so. What the server gets behind it.
+    fn click(mut self, state: i32, side: i32 = 1) -> String {
+        assert(self.on(side: side) == "on 0" and self.swings() == "end", "{self.client}")
+        assert(self.block(state) == "" and self.block(AIR, 1) == "", "{self.client}")
+        return self.through()
+    }
+}
+
+// The client's block for it takes every click, and the server's does nothing.
+fn lent(client: i32) -> i32 { return if client < 761 { WOOD } else { SOULSHALE } }
+
+@test
+fn a_click_on_a_lent_block_goes_on() ! Error {
+    var tried = 0
+    for client in protocols() {
+        if client < 393 or client > 764 { continue }
+        tried += 1
+        var p = try Player.new(client)
+        let block = lent(client)
+        // Something that works at once, and the other hand has no turn.
+        p.holds(PEARL, TORCH)
+        assert(p.click(block) == "air 0", "{client}: a pearl")
+        assert(p.through() == "" and p.swings() == "", "{client}: a pearl, twice")
+        // A tool, and a torch in the other hand, which ends the click, and a shield, which doesn't.
+        p.holds(PICKAXE, TORCH)
+        assert(p.click(block) == "air 0, on 1, end", "{client}: a torch")
+        p.holds(PICKAXE, SHIELD)
+        assert(p.click(block) == "air 0, on 1, air 1", "{client}: a shield")
+        p.holds(-1, SHIELD)
+        assert(p.click(block) == "on 1, air 1", "{client}: a shield and nothing else")
+        p.holds(-1, -1)
+        assert(p.click(block) == "", "{client}: nothing at all")
+        // Bread, which may be eaten or not.
+        p.holds(BREAD, TORCH)
+        assert(p.click(block) == "air 0" and p.through() == "on 1, end", "{client}: bread for somebody who is full")
+        p.uses(true, who: 135)
+        assert(p.click(block) == "air 0", "{client}: bread, while somebody else eats")
+        p.uses(true)
+        assert(p.through() == "" and p.click(block) == "", "{client}: somebody who eats")
+        p.uses(false)
+        assert(p.click(block) == "air 0", "{client}: bread again")
+        assert(p.on() == "on 0" and p.through() == "", "{client}: the next click comes before the other hand")
+        // What ends a click, done or not.
+        for item in [TORCH, FLINT] {
+            p.holds(item, SHIELD)
+            assert(p.click(block) == "", "{client}: {item}")
+        }
+    }
+    assert(tried > 25)
+}
+
+@test
+fn it_goes_on_only_where_the_game_took_it_and_nothing_came_of_it() ! Error {
+    for client in protocols() {
+        if client < 393 or client > 764 { continue }
+        var p = try Player.new(client)
+        let block = lent(client)
+        p.holds(PICKAXE, SHIELD)
+        assert(p.click(STONE) == "" and p.click(TUNED) == "", "{client}: a block that is the same to both, or tuned")
+        // The game goes on by itself, as for somebody who sneaks.
+        assert(p.on() == "on 0" and p.in_air(0) == "air 0" and p.on(1) == "on 1" and p.in_air(1) == "air 1", "{client}")
+        assert(p.block(block) == "" and p.through() == "" and p.swings() == "", "{client}: its own")
+        // It did nothing, and there is no swing.
+        assert(p.on() == "on 0" and p.block(block) == "" and p.through() == "", "{client}")
+        // The swing comes a little late.
+        assert(p.swings() == "end, air 0, on 1, air 1", "{client}: late")
+        // An axe that takes the bark off: the block is told again as it has changed.
+        p.holds(AXE, SHIELD)
+        assert(p.on() == "on 0" and p.swings() == "end" and p.block(block) == "" and p.block(AIR, 1) == "" and p.block(block) == "" and p.through() == "", "{client}: bark")
+        // And with none left the other hand has its turn.
+        assert(p.click(block) == "air 0, on 1, air 1", "{client}: no bark")
+        // Two clicks before the server has answered.
+        assert(p.on() == "on 0" and p.swings() == "end" and p.on() == "on 0" and p.swings() == "end", "{client}")
+        for _ in 0..2 { assert(p.block(block) == "" and p.block(AIR, 1) == "", "{client}") }
+        assert(p.through() == "air 0, on 1, air 1", "{client}: two clicks")
+        // Something else in the hand by now.
+        assert(p.on() == "on 0" and p.swings() == "end" and p.block(block) == "", "{client}")
+        p.give(0, PEARL)
+        assert(p.through() == "", "{client}: another item")
+    }
+}
+
+@test
+fn some_blocks_answer_only_in_part() ! Error {
+    for client in [477, 498, 573, 578] {
+        var p = try Player.new(client)
+        p.holds(PICKAXE, SHIELD)
+        // It faces north, which is side 2.
+        assert(p.click(SHELF, side: 2) == "" and p.click(SHELF, side: 3) == "air 0, on 1, air 1", "{client}: a bookshelf")
+        assert(p.click(ANCHOR) == "air 0, on 1, air 1" and p.click(ANCHOR + 1) == "", "{client}: a respawn anchor")
+    }
+}
+
+@test
+fn the_player_hears_what_the_game_did_nothing_of() ! Error {
+    for client in protocols() {
+        if client < 393 or client > 764 { continue }
+        var p = try Player.new(client)
+        let block = lent(client)
+        let heard = |told: List<String>| told.contains(String("sound_effect")) or told.contains(String("named_sound_effect"))
+        // A torch from the main hand. The game would have played it, had it put it there.
+        p.holds(TORCH, -1)
+        assert(p.on() == "on 0" and p.swings() == "end" and p.block(block) == "" and p.block(TORCH_STATE, 1) == "", "{client}")
+        assert(not heard(p.told), "{client}: too early")
+        assert(p.block(TORCH_STATE, 1) == "" and heard(p.told) and not p.told.contains(String("animation")), "{client}: a torch")
+        assert(p.through() == "", "{client}")
+        // And one from the other hand, whose arm moves too.
+        p.holds(PICKAXE, TORCH)
+        assert(p.click(block) == "air 0, on 1, end", "{client}")
+        assert(p.block(block) == "" and p.block(TORCH_STATE, 1) == "" and p.block(TORCH_STATE, 1) == "" and heard(p.told), "{client}: a torch in the other hand")
+        _ = p.through()
+        // Water out of a bucket, which the server tells once.
+        p.holds(BUCKET, -1)
+        assert(p.click(block) == "air 0" and p.block(WATER, 1) == "" and heard(p.told), "{client}: water")
+        _ = p.through()
+        // The bark that an axe takes off.
+        if client < 761 {
+            p.holds(AXE, -1)
+            assert(p.on() == "on 0" and p.swings() == "end" and p.block(STRIPPED) == "" and p.block(STRIPPED) == "" and heard(p.told), "{client}: bark")
+        }
+    }
+}
+
+@test
+fn others_are_left_as_they_are() ! Error {
+    for client in protocols() {
+        if client < FROM or (client >= 393 and client <= 764) or client > 766 { continue }
+        var p = try Player.new(client, pack: client < 765)
+        p.holds(PICKAXE, SHIELD)
+        assert(p.click(STONE) == "", "{client}")
+    }
+}
+
+@test
+fn a_packet_says_whose_it_is_without_a_copy() {
+    for number in [0, 1, 127, 128, 300, 16383, 16384, 2097151, 2097152, 0x7FFFFFFF, -1] {
+        var w = Writer.new()
+        w.varint(number)
+        let bare = w.copy().into_bytes()
+        w.u8(8)
+        let body = w.into_bytes()
+        assert(opens_with(body, number) and opens_with(bare, number), "{number}")
+        for other in [0, 1, 8, 127, 128, 300, 16383, 16384, 2097151, 2097152, 0x7FFFFFFF, -1] {
+            if other != number { assert(not opens_with(body, other), "{number} isn't {other}") }
+        }
+        assert(not opens_with(bare[..bare.len() - 1], number), "{number}, cut short")
+    }
+}
