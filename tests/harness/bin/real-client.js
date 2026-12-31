@@ -863,7 +863,7 @@ async function inTurns ({ values, version, out, work, downloads, size, log }) {
       others: Number(values.others),
       // The other build may be one without them.
       discs: name === 'ours',
-      startServer: (o) => calciteServer({ ...o, calcite: values.calcite, plugin: path.resolve(builds[name]), settings: 'debug = true\nnewer_sounds = true\n' }),
+      startServer: (o) => calciteServer({ ...o, calcite: values.calcite, plugin: path.resolve(builds[name]), settings: 'debug = true\nnewer_textures_1_8 = true\nnewer_sounds = true\n' }),
       log
     })
     reports.push(report)
