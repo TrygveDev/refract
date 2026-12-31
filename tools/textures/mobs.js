@@ -11,7 +11,8 @@ import { wornModel } from './worn.js'
 
 /** The first protocol with displays: 1.19.4. */
 export const DISPLAYS = 762
-// The first (1.14) whose thrown snowballs carry an item, which may be another one (`ThrowableItemProjectile`), and the first (1.15) that draws an item on a head from the front only.
+// The first (1.11) whose small stands hold things as large ones do (`STRAIGHT` in engine/puppets.calx), the first (1.14) whose thrown snowballs carry an item, which may be another one (`ThrowableItemProjectile`), and the first (1.15) that draws an item on a head from the front only.
+const STRAIGHT = 315
 const ITEMS_THROWN = 477
 const CULLS = 573
 const LIT_BY_BOX = 751
@@ -1030,7 +1031,7 @@ const times = (a, b) => [16, 8, 0].reduce((all, by) => all * 256 + Math.round((a
  * joined. `worn` is 1 for the head of an armor stand, 2 more in a game that draws what it wears from behind too (up to 1.14.4, whose `LivingEntityRenderer` turns
  * culling off), 4 more in one that takes only square pictures and no color (up to 1.13.2), 8 more in one that lights a stand without a size by the brightest place it would reach
  * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape, and for what is `around` something that a display makes smaller for it (`fits`). 32 more is a boat for the game of `protocol`. 64 more has no shade on
- * its sides (`UNSHADED` in engine/textures/bones.calx), and 64 alone is that in a display.
+ * its sides (`UNSHADED` in engine/textures/bones.calx), and 64 alone is that in a display. 128 more is for a game whose small stands lean back what they hold (`LEANING`).
  */
 export function made (name, picture, part, file, worn = 0, protocol) {
   const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, over = 0, bones, without = [], turned = {}, walk, acts = [], waves, afloat } = SHAPES[name]
@@ -1054,7 +1055,7 @@ export function dressMobs (pack, client, newest) {
   pack.mobs = []
   if (protocol < WORN) return
   const stands = protocol < DISPLAYS
-  const how = !stands ? 0 : protocol < NUMBERED ? 7 : protocol < CULLS ? 3 : protocol < LIT_BY_BOX ? 1 : 9
+  const how = !stands ? 0 : protocol < STRAIGHT ? 135 : protocol < NUMBERED ? 7 : protocol < CULLS ? 3 : protocol < LIT_BY_BOX ? 1 : 9
   const wears = protocol < NUMBERED && wearing(pack)
   const entries = []
   const own = pack.protocols.at(-1)

@@ -374,8 +374,9 @@ fn without_displays_six_stands_have_it_and_a_slime_takes_the_hits() {
             for part in 1..7 {
                 let its = c.thing(mount + part)
                 assert(its.kind == kind_of("armor_stand") and its.flags == [0x20, 0x01] and c.on.get(mount + part) == some(mount))
-                // In a hand a model is where it belongs only while the arm hangs straight down.
-                assert(its.arms == [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]])
+                // In a hand a model is where it belongs only while the arm hangs straight down, and an old game leans all of it back.
+                let arm = if protocol < 315 { [-20.0f32, 0.0, 0.0] } else { [0.0f32, 0.0, 0.0] }
+                assert(its.arms == [arm, arm], "{protocol}")
                 for (slot, one) in its.has {
                     assert(slot == 0 or slot == 1 or slot == 5)
                     models.push(one - c.first())

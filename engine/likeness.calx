@@ -1799,7 +1799,7 @@ impl Likenesses {
             stand.last = veil == some(p.layer)
             b.puppet.stands.push(stand)
         }
-        for (n, k) in b.hands.enumerate() { b.puppet.stands.push(Stand.holding(m.hand_of(b, n), self.is_like(b, LIKE_AN_ALLAY), which_hand(k))) }
+        for (n, k) in b.hands.enumerate() { b.puppet.stands.push(Stand.holding(m.hand_of(b, n), self.is_like(b, LIKE_AN_ALLAY), which_hand(k), self.client)) }
         if not b.name.is_empty() { b.puppet.stands.push(Stand.bare(number_of(b, 1))) }
         let yaw = degrees_to_angle(f32.nearest(b.body))
         b.placed = self.stance(m, b, TICKS)

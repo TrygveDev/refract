@@ -25,9 +25,9 @@ module charges
 import drawn.{Drawn}
 import mappings.mobs.{MOBS}
 import nbt.tag.{Form, write}
-import puppets.{WHITE, looks_like}
+import puppets.{STRAIGHT, WHITE, looks_like}
 import std.nbt.{Tag}
-import textures.bones.{STRETCH, Vec}
+import textures.bones.{LEANS, STRETCH, Vec}
 import textures.looks.{How}
 import turning.{PI, around}
 import types.lpvec
@@ -141,6 +141,8 @@ pub struct Charges {
     carrier: i32
     lies: bool
     falls: f64
+    /// By how many degrees the game leans what a small stand holds.
+    leans: f64
     /// What shows the wind and the core: a display, or an armor stand (`stands`).
     display: i32
     stands: bool
@@ -222,6 +224,7 @@ pub fn charges(client: i32, packets: List<str>) -> Charges? {
         carrier: carrier,
         lies: lies,
         falls: if client < CAN_FLOAT { FALLS } else { 0.0 },
+        leans: if client < STRAIGHT { LEANS } else { 0.0 },
         display: display,
         stands: stands,
         slime: slime,
@@ -357,11 +360,11 @@ impl Charges {
                 w.varint(BYTE)
                 w.u8(bits)
             }
-            // By itself it holds its arms a little to the side and ahead.
+            // By itself it holds its arms a little to the side and ahead, and an old game leans what is in them back.
             for index in ARMS {
                 w.u8(index)
                 w.varint(ANGLES)
-                for _ in 0..3 { w.f32(0.0) }
+                for n in [-self.leans, 0.0, 0.0] { w.f32(f32.nearest(n)) }
             }
             out.push(self.data(w))
             out.push(self.wears(f, c.first + part, model, part))
