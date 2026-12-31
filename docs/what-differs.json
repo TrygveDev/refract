@@ -82,7 +82,7 @@
   {"up_to": "1.19.3", "what": "your brush swings like a tool and raises no dust. Other players hear the brushing but cannot see it", "how": "measured"},
   {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, decorated pots have plain sides regardless of the pottery sherds used", "how": "read in code"},
   {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, copper chest lids stay shut while someone looks inside", "how": "read in code"},
-  {"up_to": "1.19.3", "from": "1.9", "what": "items and blocks that a plugin or a map puts up as displays come in two sizes, and jump from one to the other where they should grow. Their outlines have the nearest of 16 colors", "how": "its own game"},
+  {"up_to": "1.19.3", "from": "1.9", "what": "items and blocks that a plugin or a map puts up as displays come in two sizes, blocks in four with the pack from 1.14 on, and jump from one to the next where they should grow. Their outlines have the nearest of 16 colors", "how": "its own game"},
   {"up_to": "1.19.3", "from": "1.16.2", "what": "flat pictures from your server's own pack that a plugin puts up as items hang up to half a block too high, and some show their back. 3D models such as furniture are in their place, unless they are made to be worn on a head", "how": "its own game"},
   {"up_to": "1.19.3", "from": "1.9", "what": "an item or a block that a plugin puts on a player or a mob is always over the middle of them, and up to half a block too high. One that belongs lower still spins", "how": "its own game"},
   {"up_to": "1.19.3", "what": "text displays always face you, and you see them through walls. Without the pack they have the size and the box of a name tag, and no shadow", "how": "its own game"},
