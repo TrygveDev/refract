@@ -31,7 +31,7 @@ const SMALL = 262144
 const SMALL_FROM = 107
 /** Up to how much a pack is filled with what is left, discs too, so that a game that lacks little hears everything: 8 MB. Older ones have more than that without. */
 const FILLED = 8e6
-/** The first protocol whose game holds several packs of a server's, and can fetch one while its player goes on playing. The music discs that find no room come in a pack of their own there. */
+/** The first protocol whose game holds several packs of a server's, and can fetch one while its player goes on playing. The music discs that find no room come in a pack of their own there. An older game gets them with all the rest, in a larger one (engine/textures/sounds.calx). */
 const APART = 765
 /** What comes along whatever else does, for a game that holds one pack: the newer song most players know, 1.4 MB. The other newer discs would be up to 18 MB more, before anybody is in the world. */
 const ALWAYS = ['music_disc.lava_chicken']
@@ -147,7 +147,7 @@ async function partsOf ({ hash }) {
   return { crc: crc32(all), sums: Array.from({ length: Math.ceil(all.length / PART) }, (_, i) => crypto.createHash('sha1').update(all.subarray(i * PART, (i + 1) * PART)).digest('hex')) }
 }
 
-/** What every group of clients gets, by `CLIENTS`: `{ version, protocols, lacked, own, there, sounds, discs }`, where `discs` is what comes later in a pack of its own: `{ there, sounds }`. */
+/** What every group of clients gets, by `CLIENTS`: `{ version, protocols, lacked, own, there, sounds, discs }`, where `discs` is what comes later: `{ there, sounds }`. */
 export async function soundPacks (clients = CLIENTS) {
   const worthOf = rulesFrom(fs.readFileSync(new URL('./sounds.txt', import.meta.url), 'utf8'))
   const newest = await gameOf(VERSION)
@@ -165,7 +165,7 @@ export async function soundPacks (clients = CLIENTS) {
     if (protocols[0] < APART) for (const sound of ALWAYS) for (const { file } of entriesOf(newest, sound)) there.add(file)
     const heard = file => there.has(file) || own.has(newest.files.get(file).hash)
     const sounds = lacked.filter(sound => entriesOf(newest, sound).some(e => heard(e.file)))
-    const later = protocols[0] < APART ? [] : lacked.filter(sound => sound.startsWith('music_disc.') && !sounds.includes(sound))
+    const later = lacked.filter(sound => sound.startsWith('music_disc.') && !sounds.includes(sound))
     return { version, protocols, lacked, own, there, sounds, discs: { sounds: later, there: new Set(later.flatMap(sound => entriesOf(newest, sound).map(e => e.file))) } }
   }))
   const long = [...new Set(packs.flatMap(p => [...p.there, ...p.discs.there]))].filter(file => newest.files.get(file).size > PART)

@@ -25,6 +25,9 @@
 /// once there is nothing else to make. The name of its file says what is in it and nothing more: a game keeps what it has fetched, and has no need to do it again for a
 /// Refract that is new in other things.
 ///
+/// An older game gets a larger pack from the next visit on, for who has met one of those discs (`want_larger`): all that is in the other one, and the discs. It is made like the other one, out of
+/// the same pieces, once there is nothing else to make, and beside it. Nobody else is offered it, and there is one for each version, not for each player.
+///
 /// If it can't be done, the log says why, players get the pack without the sounds, and it is tried again for one who comes later.
 module textures.gathering
 
@@ -40,7 +43,7 @@ import textures.listing.{Listing}
 import textures.looks.{Pack, pack_for, packs, place_of}
 import textures.making.{piece_file as ours_file}
 import textures.recipe.{ROOM, all_pretended, is_pretended, pretended, recipe}
-import textures.sounds.{LIST as SOUNDS_FILE, PART, Recording, count_for, files_for, has_discs, list_for, newer_for, recordings_for, whole_list}
+import textures.sounds.{LIST as SOUNDS_FILE, PART, Recording, count_for, files_for, has_discs, has_larger, list_for, newer_for, recordings_for, size_for, whole_list}
 import textures.turns.{TURNS, Turns, most_in_a_minute}
 import textures.zip.{File, central, end, local}
 import wire.{MAX_STRING, Reader, WireError, Writer}
@@ -119,7 +122,7 @@ struct Onto {
 struct Job {
     /// The first protocol of the pack, which stands for all that share it.
     protocol: i32
-    /// Whether it is the one with the largest music discs.
+    /// Whether it is the one with the largest music discs, which is the larger one for a game that holds one pack.
     discs: bool = false
     onto: Onto? = none
     /// If either is so: no less than how large it will be, in bytes, or 0 if there is no room for it.
@@ -140,8 +143,9 @@ impl Job {
 
     // The name Calcite knows the pack by.
     fn name(self) -> String {
-        if self.discs { return discs_name_for(self.protocol) }
-        return if let its = self.onto { "{name_for(self.protocol)}.{mark_of(its.url)}" } else { name_for(self.protocol) }
+        if self.discs and self.alone() { return discs_name_for(self.protocol) }
+        let first = if self.discs { larger_name_for(self.protocol) } else { name_for(self.protocol) }
+        return if let its = self.onto { "{first}.{mark_of(its.url)}" } else { first }
     }
 
     // Which of the packs with the textures it goes by.
@@ -181,6 +185,11 @@ pub fn name_for(protocol: i32) -> String {
 /// The same for the one with the largest music discs.
 pub fn discs_name_for(protocol: i32) -> String {
     return "discs.{protocol}"
+}
+
+/// And for the larger one of a game that holds one pack, which has the mark behind it too if a pack of the server's own is in it.
+pub fn larger_name_for(protocol: i32) -> String {
+    return "larger.{protocol}"
 }
 
 /// Whether a game of `protocol` holds only one of a server's packs, so that the sounds have to share it.
@@ -345,6 +354,19 @@ fn file_with(pack: Pack, theirs: Own) -> String {
     return "{file_for(pack)[..file_for(pack).len() - 4]}-{theirs.list}.zip"
 }
 
+// The file of the larger one is called like that of the other, with this before it.
+const LARGER: str = "larger"
+
+fn larger_file(pack: Pack, theirs: Own?) -> String {
+    return "{LARGER}{if let its = theirs { file_with(pack, its) } else { file_for(pack) }}"
+}
+
+// The name of the file that a larger one would have if it weren't, and whether it is.
+fn unlarged(name: String) -> (String, bool) {
+    let is = name.starts_with(LARGER)
+    return (if is { name[LARGER.len()..].copy() } else { name.copy() }, is)
+}
+
 // Whether `name` is that of a pack with some server's own in it that this Refract would make like that.
 fn is_with(name: String, clouds: bool) -> bool {
     return name.split("-").len() == 3usize and packs(clouds).any(|p| name.starts_with("{file_for(p)[..file_for(p).len() - 4]}-"))
@@ -383,7 +405,7 @@ pub fn want<H: Host>(h: mut H, protocol: i32, tick: i64) {
 
 // Has `job` wait for its turn, if it isn't done. False if nothing changes.
 fn wants(now: mut Now, job: own Job, tick: i64) -> bool {
-    let at = now.jobs.position(|j| j.protocol == job.protocol and j.onto == none and j.discs == job.discs) else {
+    let at = now.jobs.position(|j| j.protocol == job.protocol and j.discs == job.discs and (if job.onto == none { j.onto == none } else { j.file == job.file })) else {
         now.jobs.push(job)
         return true
     }
@@ -410,6 +432,38 @@ fn discs_job(now: Now, first: i32) -> Job? {
     return some(Job { protocol: first, discs: true, most: size, file: discs_file(first) })
 }
 
+/// Has the larger pack made for clients of `protocol` that hold one, as somebody has met one of the largest discs: beside each there is with the sounds, which is one if the server has no pack of
+/// its own. Nothing changes if it is there, or if there is no room for it: then those players keep the pack they have.
+pub fn want_larger<H: Host>(h: mut H, protocol: i32, tick: i64) {
+    let pack = pack_for(protocol, h.clouds()) else return
+    if not has_larger(protocol) or not h.knows_players() { return }
+    var now = recalled(h)
+    var news = false
+    for one in now.jobs.copy() {
+        if one.protocol != pack.protocols[0] or one.discs or one.stage != Stage.Served { continue }
+        if let job = larger_job(now, pack, one.onto) {
+            if wants(mut now, job, tick) { news = true }
+        }
+    }
+    if not news { return }
+    if now.at() == none { next(mut h, mut now) }
+    h.remember(now.write())
+}
+
+// The larger one for the clients of `pack`, with the server's own in it or not, if there is one for them, the game takes it, and there is room.
+fn larger_job(now: Now, pack: Pack, onto: Onto?) -> Job? {
+    let first = pack.protocols[0]
+    if not has_larger(first) { return none }
+    let theirs = if let its = onto { some(its.theirs.copy()) } else { none }
+    let file = larger_file(pack, theirs)
+    if let there = now.jobs.find(|j| j.file == file) {
+        if there.most > 0 { return some(there.copy()) }
+    } else if now.jobs.len() == JOBS { return none }
+    let size = (if let its = theirs { its.size } else { 0 }) + pack.size + LINES_OF_SOUNDS + size_for(first, discs: true)
+    if size > most_for(first) or not has_room(now, theirs, size) { return none }
+    return some(Job { protocol: first, discs: true, onto: if let its = onto { some(its.copy()) } else { none }, most: size, file: file })
+}
+
 // Whether making it failed, and long enough ago.
 fn again_for(job: Job, tick: i64) -> bool {
     return job.stage == Stage.Failed and (tick - job.failed >= LATER or tick < job.failed)
@@ -421,7 +475,7 @@ pub fn want_again<H: Host>(h: mut H, protocol: i32, tick: i64) {
     var now = recalled(h)
     var some_failed = false
     for i in 0usize..now.jobs.len() {
-        if now.jobs[i].protocol != pack.protocols[0] or now.jobs[i].onto == none or not again_for(now.jobs[i], tick) { continue }
+        if now.jobs[i].protocol != pack.protocols[0] or now.jobs[i].onto == none or now.jobs[i].most == 0 or not again_for(now.jobs[i], tick) { continue }
         now.jobs[i].stage = Stage.Waiting
         some_failed = true
     }
@@ -434,6 +488,8 @@ pub fn want_again<H: Host>(h: mut H, protocol: i32, tick: i64) {
 const TOGETHER: usize = 1073741824
 /// More than the packs with nothing but sounds have together.
 const ALONE_TOGETHER: usize = 92000000
+/// And more than those with the textures and the sounds have, one for each version that holds one, where the server has no pack of its own.
+const ONES_TOGETHER: usize = 340000000
 // What the lines of the files and the file of the sounds take in one of them is no more than this.
 const LINES_OF_SOUNDS: usize = 1000000
 const LINES_OF_DISCS: usize = 10000
@@ -449,7 +505,7 @@ fn has_room(now: Now, theirs: Own?, size: usize) -> bool {
     for job in now.jobs {
         if job.onto != none and not others.any(|o| o.list == job.theirs().list) { others.push(job.theirs()) }
     }
-    var all = ALONE_TOGETHER + size
+    var all = ALONE_TOGETHER + size + (if others.is_empty() { ONES_TOGETHER } else { 0 })
     for pack in packs() {
         all += pack.size
         if holds_one(pack.protocols[0]) { for other in others { all += other.size + pack.size } }
@@ -464,7 +520,7 @@ pub fn want_with<H: Host>(h: mut H, protocol: i32, url: String, theirs: Own) {
     let pack = pack_for(protocol, h.clouds()) else return
     if newer_for(protocol) == none or not holds_one(protocol) { return }
     var now = recalled(h)
-    if now.jobs.len() == JOBS or now.jobs.any(|j| j.protocol == protocol and j.is_with(url, theirs)) { return }
+    if now.jobs.len() == JOBS or now.jobs.any(|j| j.protocol == protocol and not j.discs and j.is_with(url, theirs)) { return }
     var size = theirs.size + pack.size + LINES_OF_SOUNDS
     for one in recordings_for(protocol) { size += one.size }
     if size > most_for(protocol) {
@@ -494,6 +550,17 @@ pub fn want_with<H: Host>(h: mut H, protocol: i32, url: String, theirs: Own) {
         if let err(_) = h.ask(Ask.List(String(FOLDER)), number_of(NAMES, 1, 0)) { return }
     }
     now.jobs.push(job)
+    // The larger one is there from last time as well.
+    let larger = larger_file(pack, some(theirs.copy()))
+    if let at = now.before.position(|b| b.0 == larger) {
+        let sum = now.before.remove(at).1
+        if let one = larger_job(now, pack, some(Onto { url: url.copy(), theirs: theirs.copy() })) {
+            var kept = one
+            kept.sha1 = sum
+            kept.stage = Stage.Finished
+            now.jobs.push(kept)
+        }
+    }
     if now.at() == none { next(mut h, mut now) }
     h.remember(now.write())
 }
@@ -747,8 +814,10 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             }
             try h.ask(Ask.Write(String(KNOWN), known.join("").to_bytes()), number_of(GONE, 0, 0))
             let what = if job.onto == none { String("everything in that pack") } else { "{whose(job.url())} and the newer textures" }
-            if job.discs {
+            if job.discs and job.alone() {
                 h.say("Games on {games(job.protocol)} also download the largest music discs while their players play. The pack includes {files_for(job.protocol, discs: true)} recordings from Mojang, {answer.size / 1000} KB")
+            } else if job.discs {
+                h.say("Players on {games(job.protocol)} who have heard the stand-in for one of the largest music discs get those discs when they join. The pack includes {files_for(job.protocol, discs: true)} recordings from Mojang, {answer.size / 1000} KB with {what}")
             } else { h.say("Players on {games(job.protocol)} get newer sounds when they join. The pack includes {files_for(job.protocol)} recordings from Mojang, {answer.size / 1000} KB with {what}") }
             // The one of an older Refract isn't needed any more.
             try h.ask(Ask.List(String(FOLDER)), number_of(NAMES, 2, 0))
@@ -929,10 +998,19 @@ fn finished<H: Host>(h: H, now: mut Now, known: String) {
     for line in known.split("\n") {
         let parts = line.split(" ")
         if parts.len() != 2usize { continue }
-        if is_with(parts[0], clouds) { now.before.push((parts[0].copy(), parts[1].copy())) }
+        if is_with(unlarged(parts[0]).0, clouds) { now.before.push((parts[0].copy(), parts[1].copy())) }
         for pack in packs(clouds) {
             if file_for(pack) != parts[0] or now.jobs.any(|j| j.protocol == pack.protocols[0]) { continue }
             now.jobs.push(Job { protocol: pack.protocols[0], file: parts[0].copy(), sha1: parts[1].copy(), stage: Stage.Finished })
+        }
+        if h.knows_players() and unlarged(parts[0]).1 {
+            for pack in packs(clouds) {
+                if larger_file(pack, none) != parts[0] or now.jobs.any(|j| j.file == parts[0]) { continue }
+                var job = larger_job(now, pack, none) else continue
+                job.sha1 = parts[1].copy()
+                job.stage = Stage.Finished
+                now.jobs.push(job)
+            }
         }
         for (first, file) in discs {
             if file != parts[0] or now.jobs.any(|j| j.protocol == first and j.discs) { continue }
@@ -952,9 +1030,16 @@ fn left<H: Host>(h: H, now: mut Now, there: String) -> bool {
     let own_too = names.any(|n| n.ends_with(".zip") and n.split("-").len() == 3usize)
     let before = now.jobs.len()
     for name in names {
-        let pack = is_for(name, clouds) else continue
+        let (plain, larger) = unlarged(name)
+        let pack = is_for(plain, clouds) else continue
         let first = pack.protocols[0]
         if newer_for(first) == none or (own_too and holds_one(first)) { continue }
+        if larger {
+            // Somebody has met one of the discs, or there wouldn't be one.
+            if not h.knows_players() or now.jobs.any(|j| j.protocol == first and j.discs) { continue }
+            if let job = larger_job(now, pack, none) { now.jobs.push(job) }
+            continue
+        }
         if not now.jobs.any(|j| j.protocol == first and j.onto == none and not j.discs) { now.jobs.push(Job { protocol: first, file: file_for(pack) }) }
         if not h.knows_players() or now.jobs.any(|j| j.protocol == first and j.discs) { continue }
         if let job = discs_job(now, first) { now.jobs.push(job) }
@@ -967,13 +1052,15 @@ fn left<H: Host>(h: H, now: mut Now, there: String) -> bool {
 fn tidy<H: Host>(h: mut H, now: Now, there: String, known: bool) {
     var ours = packs(h.clouds()).map(|p| file_for(p))
     for (_, file) in discs_files(h) { ours.push(file.copy()) }
+    for pack in packs(h.clouds()) { if has_larger(pack.protocols[0]) { ours.push(larger_file(pack, none)) } }
     for name in there.split("\n") {
         if not name.ends_with(".zip") or ours.contains(name) { continue }
         // An old one stays until there is another, so that the next start knows of it if the server is stopped before that.
-        if let pack = is_for(name, h.clouds()) {
-            if now.jobs.any(|j| j.protocol == pack.protocols[0] and j.onto == none and not j.discs and j.sha1.is_empty()) { continue }
+        let (plain, larger) = unlarged(name)
+        if let pack = is_for(plain, h.clouds()) {
+            if now.jobs.any(|j| j.protocol == pack.protocols[0] and j.onto == none and j.discs == larger and j.sha1.is_empty()) { continue }
         }
-        if is_with(name, h.clouds()) and (not known or now.jobs.any(|j| name.ends_with("-{j.theirs().list}.zip")) or now.before.any(|b| b.0 == name)) { continue }
+        if is_with(plain, h.clouds()) and (not known or now.jobs.any(|j| name.ends_with("-{j.theirs().list}.zip")) or now.before.any(|b| b.0 == name)) { continue }
         if let err(_) = h.ask(Ask.Delete("{FOLDER}/{name}"), number_of(GONE, 0, 0)) { return }
     }
 }
@@ -1138,11 +1225,26 @@ impl Pretend {
         self.done()
     }
 
+    // Somebody on `protocol` has met one of the largest discs.
+    fn meets(mut self, protocol: i32, tick: i64 = 0) {
+        want_larger(mut self, protocol, tick)
+        self.done()
+        self.runs()
+    }
+
+    // The server is stopped and started again.
+    fn returns(mut self) {
+        self.kept = []
+        self.serves = Map<String, String>()
+        self.starts()
+        self.runs()
+    }
+
     // Whether players on `protocol` get a pack, or the one with the `discs`, which then has to be what it ought to be.
     fn has(self, protocol: i32, discs: bool = false) -> bool {
         let ours = pack_for(protocol)!
         let first = ours.protocols[0]
-        let path = self.serves.find(if discs { discs_name_for(first) } else { name_for(first) }) else return false
+        let path = self.serves.find(if discs and first < ALONE_FROM { larger_name_for(first) } else if discs { discs_name_for(first) } else { name_for(first) }) else return false
         let zip = Reading.open(self.files[path].copy())!
         let r = recipe(self.cloudy)
         let begins = if first < ALONE_FROM { r.files_in(place_of(first)!) } else { 1 }
@@ -1186,7 +1288,7 @@ impl Pretend {
 
 // The SHA-1 of the part of `file` that begins at `from`.
 fn sum_of_part(file: String, from: usize) -> String {
-    for (protocol, discs) in [(777, false), (775, false), (773, false), (764, false), (765, false), (770, false), (765, true)] {
+    for (protocol, discs) in [(777, false), (775, false), (773, false), (764, false), (765, false), (770, false), (765, true), (47, true), (754, true)] {
         for one in recordings_for(protocol, discs: discs) {
             if one.file == file and one.from == from { return one.sha1.copy() }
         }
@@ -1304,15 +1406,15 @@ impl Pretend {
     }
 
     // Whether players on 1.20.2 get a pack that has all three in it.
-    fn has_all(self, there: joining.Pretend) -> bool {
+    fn has_all(self, there: joining.Pretend, discs: bool = false) -> bool {
         let url = there.done[0].0.copy()
-        let path = self.serves.find("{name_for(764)}.{mark_of(url)}") else return false
+        let path = self.serves.find("{if discs { larger_name_for(764) } else { name_for(764) }}.{mark_of(url)}") else return false
         let (all, both) = (self.files[path].copy(), there.served(764, url))
         // Its files and its list both begin like those of the one without the sounds.
         let (first, second) = (own_of(both)!, own_of(all)!)
-        assert(second.count == first.count + files_for(764) + 1, "{second.count} files")
+        assert(second.count == first.count + files_for(764, discs: discs) + 1, "{second.count} files")
         assert(all[..first.start] == both[..first.start] and all[second.start..second.start + first.len] == both[first.start..first.start + first.len])
-        self.has_sounds(path, 764)
+        self.has_sounds(path, 764, discs: discs)
         return true
     }
 }
@@ -1348,6 +1450,110 @@ fn a_server_with_a_pack_of_its_own_has_the_sounds_behind_both() {
         h.runs()
         assert(h.has_all(there) and h.log.len() == 1usize, "without calls {h.drops}: {h.log}")
     }
+}
+
+@test
+fn a_larger_pack_is_made_for_who_has_met_one_of_the_discs() {
+    var h = pretend()
+    h.starts()
+    // Nobody has the other one yet.
+    h.meets(763)
+    assert(h.serves.is_empty() and h.fetches == 0)
+    for protocol in [47, 763, 765] { h.comes(protocol) }
+    h.runs()
+    let (made, fetches) = (h.serves.len(), h.fetches)
+    let (path, before) = (h.serves[name_for(763)].copy(), h.files[h.serves[name_for(763)]].copy())
+    assert(made == 4usize and h.has(763) and not h.has(763, discs: true))
+    h.meets(763)
+    assert(h.has(763, discs: true) and h.serves.len() == made + 1 and h.fetches == fetches + recordings_for(763, discs: true).len() and not h.looks, "{h.log}")
+    assert(h.log[h.log.len() - 1].contains("who have heard the stand-in for one of the largest music discs"), "{h.log}")
+    // Who hasn't met one has the pack they had.
+    assert(h.serves[name_for(763)] == path and h.files[path] == before)
+    // It is made once, whoever comes next, and later games have the discs in a pack of their own.
+    let calls = h.fetches
+    for protocol in [762, 763, 765, 777] { h.meets(protocol) }
+    assert(h.fetches == calls and h.serves.len() == made + 1)
+    h.returns()
+    assert(h.has(763) and h.has(763, discs: true) and not h.has(47, discs: true) and h.serves.len() == made + 1 and h.fetches == calls, "{h.log}")
+    // That of another Refract is made anew as the server starts, and what it was goes once there is another.
+    let old = "{FOLDER}/larger763-0011223344556677.zip"
+    let mine = h.serves[larger_name_for(763)].copy()
+    let was = h.files.remove(mine)!
+    h.files.insert(old.copy(), [1])
+    h.returns()
+    assert(h.has(763, discs: true) and h.files[mine] == was and not h.files.contains(old), "{h.log}")
+    // One that was cut short too.
+    h.files.insert(mine.copy(), was[..was.len() - 9].copy())
+    h.returns()
+    assert(h.has(763, discs: true) and h.files[mine] == was)
+    // 1.8 has one as well.
+    h.meets(47)
+    assert(h.has(47, discs: true) and h.has(47))
+}
+
+@test
+fn no_larger_pack_is_made_where_nobody_can_be_remembered() {
+    var h = pretend()
+    h.forgets = true
+    h.comes(763)
+    h.runs()
+    h.meets(763)
+    assert(h.has(763) and h.serves.len() == 1usize)
+}
+
+@test
+fn a_larger_pack_that_fails_leaves_everybody_what_they_have() {
+    var h = pretend()
+    h.comes(763)
+    h.runs()
+    h.refuses = 1000000
+    h.with = 1
+    h.meets(763)
+    assert(h.has(763) and h.serves.len() == 1usize and h.log[h.log.len() - 1].contains("older songs from the largest music discs"), "{h.log}")
+    assert(not h.files.contains("{FOLDER}/{larger_file(pack_for(763)!, none)}"))
+    h.refuses = 0
+    let since = recalled(h).jobs.find(|j| j.discs)!.failed
+    h.meets(763, since + LATER - 1)
+    assert(h.serves.len() == 1usize)
+    h.meets(763, since + LATER)
+    assert(h.has(763) and h.has(763, discs: true))
+}
+
+@test
+fn a_larger_pack_has_the_servers_own_in_it_too() {
+    let (fresh, there) = with_own()
+    var h = fresh.copy()
+    h.starts()
+    h.hears_of(there)
+    h.runs()
+    h.meets(764)
+    assert(h.has_all(there) and h.has_all(there, discs: true) and h.serves.len() == 2usize, "{h.log}")
+    let fetches = h.fetches
+    // The next start serves both, once the server's own is known.
+    h.returns()
+    h.hears_of(there)
+    h.runs()
+    assert(h.has_all(there) and h.has_all(there, discs: true) and h.fetches == fetches, "{h.log}")
+    // One with another pack of the server's goes.
+    let other = "{FOLDER}/{larger_file(pack_for(764)!, some(there.done[0].2.copy()))}"
+    assert(h.files.contains(other))
+    let gone = "{other[..other.len() - 24]}00112233445566778899.zip"
+    h.files.insert(gone.copy(), [1])
+    h.returns()
+    h.hears_of(there)
+    h.runs()
+    assert(h.has_all(there, discs: true) and not h.files.contains(gone))
+    // Where the game doesn't take all of it, nothing is made and nothing is said.
+    var tight = fresh.copy()
+    var large = there.done[0].2.copy()
+    large.size = FITS
+    want_with(mut tight, 340, String(joining.URL), large)
+    var now = recalled(tight)
+    assert(now.jobs.len() == 1usize)
+    now.jobs[0].stage = Stage.Served
+    tight.kept = now.write()
+    want_larger(mut tight, 340, 0)
+    assert(recalled(tight).jobs.len() == 1usize and tight.log.is_empty(), "{tight.log}")
 }
 
 @test
@@ -1428,6 +1634,9 @@ fn the_packs_with_the_servers_own_leave_room_for_those_without_the_sounds() {
         for one in recordings_for(pack.protocols[0]) { alone += one.size }
     }
     assert(alone < ALONE_TOGETHER, "{alone}")
+    var ones = 0usize
+    for pack in packs() { if holds_one(pack.protocols[0]) { ones += pack.size + LINES_OF_SOUNDS + size_for(pack.protocols[0]) } }
+    assert(ones < ONES_TOGETHER and ones + 10000000 > ONES_TOGETHER, "{ones}")
     let (_, there) = with_own()
     var theirs = there.done[0].2.copy()
     var fit = List<usize>()
