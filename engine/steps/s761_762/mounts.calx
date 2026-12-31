@@ -257,7 +257,8 @@ impl Trail {
             // It is there, and not to go on.
             if self.told == to and not anew { return false }
             self.told = to
-        } else if anew or far(self.next(), to) >= NEAR {
+        } else if anew or far(self.next(), to) >= NEAR or (self.left == 1 and far(self.at, to) >= NEAR) {
+            // One that is where it should be anyway is told a tick before it has no way left. Else it stands still for a tick as soon as a word is late.
             let by = f64.nearest(STAND_TAKES)
             self.told = (self.at.0 + (to.0 - self.at.0) * by, self.at.1 + (to.1 - self.at.1) * by, self.at.2 + (to.2 - self.at.2) * by)
         } else {
@@ -399,6 +400,33 @@ fn a_stand_finds_its_way_back_when_the_host_comes_late() {
         cart.ticks()
         stand.ticks()
         if now > 17 { assert(far(cart.at, stand.at) < NEAR + 0.0001, "{now}") }
+    }
+}
+
+@test
+fn a_word_that_is_a_tick_late_holds_no_stand_up() {
+    for (kind, late) in [(64u8, 7i64), (64u8, 4i64), (BOAT, 7i64), (BOAT, 5i64)] {
+        var its = newcomer(kind, (0.0, 0.0, 0.0))
+        var stand = Goes { at: its.at, to: its.at }
+        var cart = Goes { at: its.at, to: its.at }
+        var led = trail(its.at, 0)
+        // What the game hears a tick later, whether it is the stand's.
+        var waits = List<(bool, Vec3)>()
+        for now in 1i64..100 {
+            var words = waits.copy()
+            waits.clear()
+            if now % 3 == 0 {
+                let to = (f64.nearest(now) * 0.4, 0.0, 0.0)
+                its.sets_out(some(to), none, now, false)
+                words.push((false, to))
+            }
+            if led.leads(its.is_at(now).0, now, its.passes(now)) { words.push((true, led.told)) }
+            if now % late == 0 { waits = words } else { for (is_stand, to) in words { if is_stand { stand.told(to, STAND_TAKES) } else { cart.told(to, its.takes()) } } }
+            cart.ticks()
+            stand.ticks()
+            // A cart that hears of its next place a tick later goes there a little slower, which nobody here can know. A stand that waited for its word would be 0.4 behind.
+            assert(far(cart.at, stand.at) < 0.2, "{kind}, every {late}: {cart.at} {stand.at} in {now}")
+        }
     }
 }
 
