@@ -341,9 +341,9 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
   Near the player it has all four walls and the ceiling as on 26.4.1. Farther off it has the four walls. In every one of those games a vine with no sides or with more than one takes a click anywhere in the block.
   A vine on the ceiling alone has the same number on the wire. The game adds its ceiling from the block above, so only the bare vine changes before the states are numbered.
   On 1.13 to 1.16.5 the bare vine has no outline. The game draws it as the south face anyway. Send that face so the player can cut it, even without a pack.
-- **The two azaleas on 1.13 to 1.13.2** keep their picture on leaves in the distance. Close up the dry top slab of petrified oak sits under the leaves of the model.
+- **The two azaleas on 1.9 to 1.13.2** have a dry top slab of petrified oak under the leaves of the model up close. From farther off the bush takes up the whole block.
   The upper half has the shape of the crown. The slab has no stem. The game can join only another slab of the same kind to it, and only a command gives that slab.
-  The client leaves filling it with water to the server.
+  On 1.13 to 1.13.2 the client leaves filling it with water to the server. A bush breaks at the first hit even though the game expects to dig stone.
 - **A vine on all four sides and the ceiling, that is lent**, from 1.13 to 1.15.2 (`lentVine`). Those games know from the server which sides a vine is on, and can't aim at one that is on none.
   The real vine loses the leaves overhead except within reach on 1.13 to 1.13.2. There it keeps all five sides under its own coat. The game can take leaves off when a neighbor changes, so the engine sends the vine again (`turns`).
   Over it lie the vines of the Nether, cave vines, resin, sculk veins and glow lichen in the states nothing is left for. All can be climbed as far as that game lets one climb a vine: up to 1.13.2 only against something solid.
