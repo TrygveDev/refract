@@ -19,11 +19,13 @@ import { eachClient } from './workers.js'
 const VOICES = {
   FANGS_ATTACK: 'entity.evoker_fangs.attack', TOTEM_USE: 'item.totem.use', PEEK: 'entity.armadillo.peek', DIGGING: 'entity.sniffer.digging', SEARCHING: 'entity.sniffer.searching', FLAP: 'entity.phantom.flap',
   HEARTBEAT: 'entity.warden.heartbeat', WHIRL: 'entity.breeze.whirl', IDLE_GROUND: 'entity.breeze.idle_ground', IDLE_AIR: 'entity.breeze.idle_air', SPIN: 'entity.copper_golem.spin',
-  SPIN_WEATHERED: 'entity.copper_golem_weathered.spin', SPIN_OXIDIZED: 'entity.copper_golem_oxidized.spin'
+  SPIN_WEATHERED: 'entity.copper_golem_weathered.spin', SPIN_OXIDIZED: 'entity.copper_golem_oxidized.spin', POP: 'ui.hud.bubble_pop', MIRROR: 'entity.illusioner.mirror_move', HUM: 'entity.bee.loop', ANGRY_HUM: 'entity.bee.loop_aggressive',
+  RIDING_GHAST: 'entity.happy_ghast.riding', RIDING_NAUTILUS: 'entity.nautilus.riding'
 }
 
-/** The first protocol whose own game has a mob. The fangs had another name up to 1.12.2. */
-const since = mob => PROTOCOLS.find(p => [mob, ...mob === 'evoker_fangs' ? ['evocation_fangs'] : []].some(name => load('entity_type').get(p)?.list.includes(name)))
+/** The first protocol whose own game has a mob. These had another name up to 1.12.2. */
+const BEFORE = { evoker_fangs: 'evocation_fangs', illusioner: 'illusion_illager' }
+const since = mob => PROTOCOLS.find(p => [mob, BEFORE[mob] ?? mob].some(name => load('entity_type').get(p)?.list.includes(name)))
 
 /** What `voices.calx` has wrong of the newest game's sounds and of which game has which mob: a list of texts. */
 export function named (text = fs.readFileSync(path.join(repoRoot(), 'engine', 'voices.calx'), 'utf8')) {

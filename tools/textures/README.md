@@ -41,7 +41,7 @@ node tools/textures/facts/all.mjs [version...]    # says in which folder they ar
 ```
 
 **Only what changed is made again.** `build.js` works through several versions at once, as many as there are processors and
-memory for (4 GB stay free), each in a thread of its own. What came of a version is kept in the shared folder under a hash of all it goes by: the
+memory for, each in a thread of its own. On a machine where somebody may be at work that is four at most, and 10 GB stay free (`room.js`). What came of a version is kept in the shared folder under a hash of all it goes by: the
 programs, 26.4's names, what the mappings say of that version, its facts, its lists and its client (`kept.js`). A new stand-in that only 1.16.5
 sees has one pack made again, and a change in `match.js` all of them. A pack that was read back once isn't read back again. What nobody has asked for
 in a week is deleted. `made.json` has the hash of each of these under `from`, by which `--check` and the tests say what is
@@ -82,8 +82,9 @@ recording over and over sounds wrong. The best for its size comes first, up to 5
 isn't fetched, and a sound only the game itself plays, such as those of its own digging, is worth nothing here. `engine/gen/sounds.bin` has names, sizes and SHA-1s, no
 recording.
 
-`beside.js` measures how much of an older block would still be seen under a display of a newer one, in the models of the newest client, and writes `beside.json`. The numbers on the versions need it: a block that would show
-can't lend its form ([what isn't counted](../../docs/dev/TESTING.md#what-isnt-counted)). Run it when a test names a block it doesn't know:
+`beside.js` measures how much of an older block would still be seen under a display of a newer one, in the models of the newest client, and writes `beside.json`.
+Where the old block shows through, try hiding it in the pack and giving both blocks displays. Either way the nearer shape [still counts](../../docs/dev/TESTING.md#what-isnt-counted).
+Run it again when the models or the blocks they lie on change.
 
 ```sh
 node tools/textures/beside.js
@@ -126,6 +127,7 @@ wrote in `engine/gen`. A new kind of item model stops it with the item's name.
 | `data.js`, `mappings.js` | Read the block states, the items and the engine's mappings |
 | `version.js` | What one version's pack is made of |
 | `lanes.js`, `lane.js` | The threads the versions are worked through in |
+| `room.js` | How much of a machine they take, also for `check.js` and the pages |
 | `kept.js` | What the packs are made from, and what was made from it before |
 | `build.js` | Runs it all, and writes `engine/gen/looks.bin`: what the engine sends as what |
 | `made.json` | What came out: each pack's items, size and SHA-1, and the hash of everything they were made from |

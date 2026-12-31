@@ -93,6 +93,8 @@ pub struct Lift {
     pub glides: bool = false
     /// What else the newest game does to them that 1.8 doesn't.
     pub carried: Carried = Carried {}
+    // Whether the player was in a column after the last move, as it is heard.
+    bathes: bool = false
     // Where the player is, how they came there, and what they steer.
     at: Way? = none
     gone: Way = Way {}
@@ -152,6 +154,15 @@ impl Lift {
     /// Where the player is, if there is a column anywhere.
     pub fn feet(self) -> Way? { return if self.all.is_empty() { none } else { self.at } }
 
+    /// Whether the player has just come into a column, and if so whether it lifts (`BubbleColumnAmbientSoundHandler`, 26.4.1 jar). Nobody who flies is asked.
+    pub fn enters(mut self) -> bool? {
+        var now: i32? = none
+        if let p = self.at { if not self.all.is_empty() and not self.flies { now = self.column(p) } }
+        let was = self.bathes
+        self.bathes = now != none
+        return if was { none } else if let id = now { some(lifts(id)) } else { none }
+    }
+
     /// The blocks of columns in the chunk so many chunks from the one the player at `feet` is in, up to `high` blocks above and below them, each with its state.
     pub fn around(self, feet: Way, step: (i32, i32), high: i32) -> List<((i32, i32, i32), i32)> {
         let (x, z) = (((cell(feet.x) >> 4) + step.0) << 4, ((cell(feet.z) >> 4) + step.1) << 4)
@@ -183,6 +194,17 @@ impl Lift {
             }
         }
         return out
+    }
+
+    // The column a player at `p` is in with more than the feet and the head.
+    fn column(self, p: Way) -> i32? {
+        let half = WIDE / 2.0 - WITHIN
+        for z in cell(p.z - half)..cell(p.z + half) + 1 {
+            for y in cell(p.y + DEEP)..cell(p.y + HIGH - DEEP) + 1 {
+                for x in cell(p.x - half)..cell(p.x + half) + 1 { if let id = self.block(x, y, z) { return some(id) } }
+            }
+        }
+        return none
     }
 
     // Whether a player at `p` swims, who has to be `deep` in the water of a column.
@@ -401,6 +423,21 @@ fn who_is_in_no_column_or_flies_is_let_be() {
     assert(l.block(0, 64, 0) == none and l.block(0, 40, 0) == some(UP))
     l.goes(chunk_key(0, 0))
     assert(l.all.is_empty())
+}
+
+@test
+fn a_column_is_heard_as_the_player_comes_into_it() {
+    var l = Lift {}
+    for y in 64..70 { l.set(Position { x: 0, y: y, z: 0 }, if y < 67 { UP } else { DOWN }) }
+    // Beside it, with the head alone, in it, and on in it, also where it is another. Then out of it, in again from above, and away.
+    let ways: [(f64, f64, bool?); 8] = [(1.5, 64.0, none), (0.5, 62.5, none), (0.5, 62.7, some(true)), (0.5, 64.0, none), (0.5, 68.0, none), (0.5, 69.7, none), (0.5, 69.5, some(false)), (3.5, 69.5, none)]
+    for (x, y, heard) in ways {
+        _ = l.moved(some(Way { x: x, y: y, z: 0.5 }), false)
+        let got = l.enters()
+        assert(got == heard, "{x} {y}: {got}")
+    }
+    l.flies = true
+    assert(l.enters() == none)
 }
 
 @test

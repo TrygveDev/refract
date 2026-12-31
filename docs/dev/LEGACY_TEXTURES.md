@@ -306,11 +306,13 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
 
 `tools/textures/under.js` finds that state for each look. It is one of these:
 
-- **One the pack draws nothing for.** One line, or state, of each kind is kept from the looks for that (`EMPTY`): a sapling about to grow, a plate with a signal, a low slab, a high slab, farmland and a chorus flower. The
+- **One the pack draws nothing for.** One line, or state, of each kind is kept from the looks for that (`EMPTY`): a sapling about to grow, from 1.18 to 1.19.3 an old cactus, a plate with a signal, a low slab, a high slab, farmland and a chorus flower. The
   real block goes as its twin. As a carrier such a sapling shows one block, and under coats it does so for more than sixty. From 1.19.4 on nothing lies over a sapling, and it is lent. Up to 1.12.2 their model has a box without size:
   a game that finds no box in a model shows a cube of pink and black for it (`ModelBakery`, *seen* in 1.9.4 and 1.12.2, run 51580637133). And 1.13 to 1.13.2 don't draw what a low slab or
   farmland covers of the block beside it, whatever the pack makes of them, so one would look through the world there. They lie only under what covers that by itself. The low slab has a floor as
   dark as coal for the strip a campfire leaves open (*seen* as sky in 1.13.2 before it had, run 51583287864).
+- **That cactus** is under decorated pots and some of the golem statues, from 1.18 to 1.19.3. It is as wide as a pot and a pixel lower (`SHORT`). A dragon egg has a pot's very form, but scatters purple sparks at each click. No cactus stands in water, so a pot
+  there is over leaves with water on 1.19 to 1.19.3, and dry on 1.18 to 1.18.2.
 - **One of the client's own that the coat hides**, if no empty one fits: a block may have it as well as any stand-in.
 - **Water**, where that is the stand-in already: seagrass and kelp stand in it, as in their own game.
 - **A vine that hangs on nothing**, up to 1.12.2, for weeping, twisting and cave vines: it draws nothing in the open, and can be climbed. Right under a ceiling the game hangs it there by itself: it
@@ -436,7 +438,9 @@ pack has 22 fonts for 1.16 to 1.19.3 (`tools/textures/texts.js`), and the engine
 - **A box is made of plain rectangles**, 1 to 32 dots wide, of four strengths, with the color of the text they are in. The game draws one of its own from one dot before a name to one behind it. A name that leads back to less than nothing has none, as its sides are the wrong way round.
 - **A shadow is the text once more**, darker and a dot lower, written first. Six sizes have one.
 - **Lines under and through words are low boxes.** A game draws its own a hundredth of a dot behind the letters, so a box of ours hid them (*seen* on 1.16.1 to 1.19.3, run 52485958687).
-- **What those letters can't say has the usual size**: letters the game takes from elsewhere, such as Chinese ones, words the game finds by itself, such as the name of a key, and a font of a server's own. It still gets its box.
+- **What those letters can't say has the usual size**: letters the game takes from elsewhere, such as Chinese ones, words the game finds by itself, such as the name of a key or of an item in the player's language, and a font of a server's own. It still gets its box, but for the last two: nobody but the game knows how wide those are.
+  So a line with them has no box where the text is to have none, as it leads back as far behind the words as before them. Where the box has a color of its own, that line has the gray one of a name, and the lines beside it have theirs.
+- **A line that would be too long for a name** is written without the fonts. A game reads 32767 letters for a name, and a line that changes its color with each letter takes a hundred for one. If it is too long even so, it has the look of its first letter.
 - **They make the pack 130 to 140 kB larger**, of 3.2 to 4.3 MB. Each font is loaded into the game with a picture of its own for its letters, about 0.8 MB.
 
 Before 1.16 a text can't name a font. Its letters could be in the game's one, as those of signs that hang are. There isn't room for fifteen sizes of each.
@@ -1446,6 +1450,9 @@ a step went through the recipe to find its place, and the more the packs had, th
 **The pieces.** What the files come from, 7.1 MB, is in 92 pieces of at most 86 KB, each a file (`textures/piece-…`). In every pack the files lie in the order they have in the pieces, so a step reads one piece and adds what is in it to
 as many packs as there is room for. They stay after the packs are made, because Calcite can only read a whole file: a pack of 4 MB took 4 ms to read alone. A pack with the server's own files, one with sounds and one that was lost are all made
 from the pieces, and no step of any of them opens a finished pack.
+
+**The order in a zip.** A player downloads a pack again if even the order of its files changes. Keep the files copied from the jar in the jar's order. Sort the ones the plugin changes by the path they come from,
+then by what it does to them. Where the same file goes by several names, sort by the path in the zip. Last come the files in the recipe itself, also by path. That way another game can start or stop using a file without changing this pack's hash (`recipe.test.js`).
 
 **The lots.** What the changed files are made from is needed only until they are made: the classes of the mobs, and pictures and models. It lies in lots of 64 KB (`textures/originals-…`), each with all that some changed files after
 each other need, so a step reads one lot and not everything. What several lots need is in each of them. A lot is deleted as soon as its files are made, and a start that finds one knows that the last one was stopped before it was done.

@@ -1,8 +1,7 @@
 // What a version's game can't have, whatever a server sends and whatever pack it takes. That leaves the count of the version (`how-much.js`), above the line and
 // below it, so 100 % is everything that game can do. docs/COMPATIBILITY.md names all of it, so that nobody has to take our word.
 //
-// A block is here only by proof: a program has gone through every block of that game and found none that is nearer than the one a player gets, or only such as players meet
-// themselves, which a pack would make wrong and a display wouldn't hide (`allItCan` in `block-acts.js`). So one leaves this list by itself when a change makes more possible.
+// A block stays missing when a nearer shape exists. The pack could make it invisible, then a display could draw either block there.
 // What is hard, costs too much, isn't done yet or is a choice of ours is missing, and so is what is in doubt.
 //
 // An item is here when no item of that game does its work with the pack (`beyond` in `item-acts.js`), and counts by its use when only the size of its stack or its bar can't be right.
@@ -14,7 +13,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { load } from '../../../tools/registries/lists.mjs'
-import { allItCan, hiddenBest } from './block-acts.js'
+import { allItCan } from './block-acts.js'
 import { grouped } from './block-acts-page.js'
 import { allTheyCan } from './display-acts.js'
 import { beyond, looksAtTheClick } from './item-acts.js'
@@ -40,8 +39,8 @@ function windowsByUse (protocol) {
   for (const name of menuNames(779)) {
     const { kind, of } = layout({ protocol, options: { packs: true } }, name)
     const sameSlots = count => Array.from({ length: count }, (_, n) => of(n)).every((slot, n) => slot === n)
-    if (name !== kind && kind === 'furnace' && sameSlots(3)) {
-      out.set(name, ['A separate furnace type', 'Your game has one furnace screen. The title, slots, flames and progress arrow count. On 1.13 to 1.13.2 you also see the regular furnace recipe book.'])
+    if (protocol < 393 && name !== kind && kind === 'furnace' && sameSlots(3)) {
+      out.set(name, ['A separate furnace type', 'Your game has one furnace screen. The title, slots, flames and progress arrow count.'])
     } else if (name === 'shulker_box' && kind === 'generic_9x3' && sameSlots(27)) {
       out.set(name, ['The height of your inventory', 'Your game has one screen for three rows of nine. It puts your inventory one pixel lower. The title and all 27 slots count.'])
     } else if (name === 'lectern' && kind === null) {
@@ -72,22 +71,18 @@ export function notCounted (acts, used = leftIn(fs.readFileSync(path.join(repoRo
 const named = names => names.length > 8 ? `${names.length} blocks` : grouped([...names].sort())
 
 /** What of the block `name` isn't counted on `protocol`, and why: `[what, why]`. The rest is as `nearerOnes` has it: `both` of its states are in `body` and in `outline` too. */
-function said (protocol, name, { body, outline, both, hasty, of, nearer, other, unfit }) {
+function said (protocol, name, { body, outline, both, hasty, of, other, unfit }) {
+  if (protocol < 393 && name.endsWith('_wall')) return ['Its outline', 'Your game aims at one box around the wall, even across the gaps at a corner or crossing. The rest counts.']
   const parts = [
-    [both, 'All of it', 'No block in this version matches both the collision shape and the outline.', both === of ? '' : 'Its other states count.'],
+    [both, 'Both shapes', 'No block in this version matches both the collision shape and the outline.', both === of ? '' : 'Its other states count.'],
     [outline - both, 'Its outline', 'No block in this version matches the outline while keeping the right collision shape.', 'The collision shape counts.'],
     [body - both, 'What one bumps into', 'No block in this version matches the collision shape while keeping the right outline.', 'Its outline counts.'],
     [both < of && hasty, 'How long it takes to dig', '', body + outline ? '' : 'Both of its shapes count.']
   ].filter(([many]) => many)
   const why = []
-  if (nearer.size) {
-    const [who, seen] = hiddenBest(protocol, name, [...nearer.keys()].sort())
-    why.push(nearer.size > 1 ? 'All closer matches are blocks players already see in the world.' : `The only closer match is \`${who}\`. Players already see that block in the world.`)
-    why.push(nearer.size > 1 ? `Laying the real one's picture over it hides \`${who}\` best, but ${Math.floor(seen)} % would still show through.` : `With the real one's picture laid over it, ${Math.floor(seen)} % would still show through.`)
-  }
   if (other.size) why.push(`For ${named([...other])}, one shape matches but the other is further off than with the current stand-in.`)
   if (unfit.size) why.push(`Using ${named([...unfit.keys()])} would change how the block works. Each possible replacement ${[...new Set(unfit.values())].sort().join(' or ')}.`)
-  if (hasty && !nearer.size) why.push('Where it breaks at one click, no block in this version is as near and takes about as long to dig.')
+  if (hasty) why.push('Where it breaks at one click, no block in this version is as near and takes about as long to dig.')
   if (!why.length) why.push(...parts.map(([, , none]) => none))
   return [parts.map(([many, what]) => many === of ? what : `${what}, in ${many} of its ${of} states`).join('. '), [...why, ...parts.map(([, , , rest]) => rest)].filter(Boolean).join(' ')]
 }
@@ -98,7 +93,7 @@ function saidOf (name, what, part, protocol) {
   if (protocol < 477 && part) {
     if (use(name) === 'drink') return [COUNTED.stack, 'Your game can drink milk and potions. Both take a slot each. Drinking counts.']
     if (kind(name) === 'bed') return [COUNTED.stack, 'Only a bed puts down both halves at once. Each bed takes a slot. Placing it counts.']
-    return [COUNTED.stack, 'Only tools and other items that wear out have a spare look without putting down a block. Each takes a slot. Its use counts.']
+    return [COUNTED.stack, 'Using another stack would cost one of the operator blocks its stack. The spare pictures are on items that take a slot each. Its use counts.']
   }
   if (part) return [what.map(w => COUNTED[w]).join('. '), 'In this version that belongs to the item your game shows, and no item that works the same has it right. Its use counts.']
   const looks = looksAtTheClick(name)
@@ -137,13 +132,10 @@ export function listOf (all) {
     'You can still find the differences you might notice under [What works differently](#what-works-differently).', '',
     'Your game uses two shapes for a block. The collision shape stops you when you walk into it. The outline tells you where to aim.',
     'A resource pack cannot change either shape. Only a block can be mined.', '',
-    'We check every block in your version (`tests/harness/lib/not-counted.js`). The table lists cases where no other block comes closer,',
-    'or where players already see every closer match as itself. Giving one of those blocks a new texture would change it everywhere.',
-    'Laying the picture of the new block over it would still leave part of it visible.', '',
+    'We check every block in your version. Even a block players already see can help. The pack could hide it and a display could draw either block in its place.', '',
     'Digging time matters too. Some stand-ins break at one click where the real block takes a moment. Another block only comes closer',
     'if you can aim at it as well and its digging time is no further off. A rail could hide under pale moss, for example, but it takes seven times as long to dig.', '',
-    'The list updates automatically when a better match becomes possible. We do not score how close a stand-in comes.',
-    'A copper golem statue, for example, could be closer without ever matching exactly.', '',
+    'When neither shape matches exactly, a block still counts as missing if another comes closer in one shape without getting worse in the other.', '',
     '**What still counts as missing?** Anything we could fix, even if it is hard, too costly, a deliberate choice or still untried. If in doubt, we count it as missing.', '',
     '- A solid block you can walk through, a block that stops you when it should not. Other blocks could fix that part even if the shape still differs.',
     '- One that breaks too soon, if another block is as near and takes about as long to dig as the real one.',
@@ -159,6 +151,7 @@ export function listOf (all) {
     `A server can make you five times as fast to make up for it. But your game stops using the item as soon as you let go, and the server hears of it later. With a delay of only ${WALKED.delay} ms, you shot ${WALKED.shot} blocks ahead.`,
     'On a mount your game doesn\'t slow you. There it holds the spear up itself, and that is what we count.', '',
     '### Blocks', '',
+    'On 1.9 to 1.12.2 we also checked all 14 client jars. Walls have a single outline and you can aim through a moving piston.',
     'For 1.9 to 1.13.2 we read the shapes from all 17 server jars. We did not try every block in play.',
     'Some releases share a row. Farmland is a full block high in 1.10 and counts as missing, even though 1.10.1 fixed it.',
     'In 1.11.1 the wall under an icicle is one block high. The four icicle states that differ only in collision on 1.11.2 already match on 1.11.1.', '',
@@ -170,6 +163,8 @@ export function listOf (all) {
     'What it puts down at the click must look right too. A pack can only change the look of a block your game has twice.', '',
     'On 1.9 to 1.13.2 a pack can tell two stacks of the same item apart by wear. The hand you use, the time, the compass direction and a cooldown cannot give each stack its own picture.',
     'Up to 1.12.2 your game also knows variants like charcoal and the colors of dye. Players already use those looks. Stones with silverfish have spare looks, but place a block when you click.',
+    'The three command blocks stack to 64. From 1.10 the structure block does too. Ordinary players cannot place them. Each already needs its own picture and stack for operators. Lending one to a newer item would move the difference to the operator block.',
+    'We tried command blocks on 1.9.4, 1.12.2 and 1.13.2, and structure blocks on the last two. We have not tried lending those stacks.',
     'We still count a missing action, such as placing a block, even when the stack size cannot match.', '',
     'From 1.14 on we ask every item in your version (`tests/harness/lib/item-acts.js`), and [the games themselves](dev/TESTING.md#what-isnt-counted) which of their blocks go several times in one place.',
     'Pink petals go down like wildflowers and leaf litter, but every one of their looks is a petal you can meet. You would see petals after each click.', '',
