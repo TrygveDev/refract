@@ -6,6 +6,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { splitFrames } from '../framing.js'
+import { PACK, WITH_PACK, both } from '../item-sweep.js'
+import { packetTable, parsePacket, serializePacket } from '../protocol.js'
 import { compare } from '../same-bytes.js'
 import { gameVersionOf, loadVersion } from '../versions.js'
 
@@ -173,14 +175,55 @@ export function sampleCrowd ({ xlate, record, clients, crowd, top = 60, log = ()
 const LOOPS = 'glibc.cpu.x86_rep_movsb_threshold=2000000000:glibc.cpu.x86_rep_stosb_threshold=2000000000'
 
 /**
+ * `frames`, what a server sent in an evening, as a conversation with a player on `protocol` (up to 763) who takes the pack as the world begins: `{ input, args }`
+ * for xlate. The evening says only what came to the player, so what they do is made up: they stand where the server puts them, or in the middle of the chunk
+ * it says they have walked to, and their game speaks up twenty times a second.
+ */
+export function dressed (protocol, frames) {
+  const [newest, own] = [loadVersion(779), loadVersion(protocol)]
+  const { byName } = packetTable(newest, 'play', 'toClient')
+  const [BEGINS, PLACED, WALKED, SECOND] = ['chunk_batch_start', 'position', 'update_view_position', 'update_time'].map(n => byName.get(n))
+  const finish = packetTable(newest, 'configuration', 'toClient').byName.get('finish_configuration')
+  const packets = []
+  const says = (name, fields) => packets.push([1, serializePacket(own, 'play', 'toServer', name, fields)])
+  const ground = { onGround: true, flags: { onGround: true, hasHorizontalCollision: false } }
+  let [play, has, teleports] = [false, false, 0]
+  const at = { x: 0, y: 64, z: 0 }
+  // Up to 1.16.5 the lowest block of a world, here 64 below 0, is at 0.
+  const there = () => ({ ...at, y: at.y + (protocol < 755 ? 64 : 0), ...ground })
+  for (const { id, payload } of frames) {
+    packets.push([0, payload])
+    if (!play) { play = id === finish && payload.length === 1; continue }
+    if (id === BEGINS && !has) {
+      has = true
+      for (const result of [3, 0]) says('resource_pack_receive', { hash: '0'.repeat(40), uuid: PACK, result })
+    } else if (id === PLACED) {
+      const { teleportId, x, y, z, flags } = parsePacket(newest, 'play', 'toClient', payload).data
+      for (const [k, n] of Object.entries({ x, y, z })) at[k] = flags?.[k] ? at[k] + n : n
+      if (protocol >= 107) says('teleport_confirm', { teleportId })
+      says('position_look', { ...there(), yaw: 0, pitch: 0 })
+      // 1.8 names no teleport. It answers a `transaction` behind each, and they count down from -1 (`engine/steps/s047_107/teleports.calx`).
+      if (protocol < 107) says('transaction', { windowId: 0, action: -++teleports, accepted: true })
+    } else if (id === WALKED) {
+      const { chunkX, chunkZ } = parsePacket(newest, 'play', 'toClient', payload).data
+      if (Math.floor(at.x / 16) === chunkX && Math.floor(at.z / 16) === chunkZ) continue
+      Object.assign(at, { x: chunkX * 16 + 8.5, z: chunkZ * 16 + 8.5 })
+      says('position', there())
+    } else if (id === SECOND) for (let i = 0; i < 20; i++) says('flying', ground)
+  }
+  return { input: Buffer.concat(packets.map(([way, payload]) => both(way, payload))), args: ['--bound', 'both', ...WITH_PACK, '--clock', '40'] }
+}
+
+/**
  * Which functions the engine spends its work in for each protocol, in instructions that valgrind counts: the same on every
  * machine and every time, unlike time. `own` is what a function did itself, `with` what it did with all it called, and
- * `callers` who asked the dearest ones for it, with how often each did.
+ * `callers` who asked the dearest ones for it, with how often each did. With `pack` the player has the pack with the newer textures.
  */
-export function countInstructions ({ xlate, record, clients, packets = 20000, top = 30, log = () => {} }) {
+export function countInstructions ({ xlate, record, clients, packets = 20000, top = 30, pack = false, log = () => {} }) {
   const once = fs.readFileSync(record)
   const frames = splitFrames(once)
-  const input = once.subarray(0, frames[Math.min(packets, frames.length) - 1].offset)
+  const first = frames.slice(0, Math.min(packets, frames.length) - 1)
+  const said = first.length ? once.subarray(0, frames[first.length].offset) : once
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-count-'))
   const all = {}
   // Valgrind gives no function its name when it can't read a program's notes for debuggers. Without those it takes the names of the program itself.
@@ -189,7 +232,8 @@ export function countInstructions ({ xlate, record, clients, packets = 20000, to
     execFileSync('strip', ['--strip-debug', '-o', lean, path.resolve(xlate)])
     for (const protocol of clients) {
       const file = path.join(dir, String(protocol))
-      const run = spawnSync('valgrind', ['--tool=callgrind', `--callgrind-out-file=${file}`, lean, '--server', '779', '--client', String(protocol), '--state', 'join', '--bound', 'clientbound'], { input, maxBuffer: 2 ** 31 - 1, env: { ...process.env, GLIBC_TUNABLES: LOOPS } })
+      const { input, args } = pack ? dressed(protocol, first) : { input: said, args: ['--bound', 'clientbound'] }
+      const run = spawnSync('valgrind', ['--tool=callgrind', `--callgrind-out-file=${file}`, lean, '--server', '779', '--client', String(protocol), '--state', 'join', ...args], { input, maxBuffer: 2 ** 31 - 1, env: { ...process.env, GLIBC_TUNABLES: LOOPS } })
       const total = Number(/Collected : (\d+)/.exec(String(run.stderr))?.[1])
       if (!total) throw new Error(`valgrind said: ${String(run.error ?? run.stderr).slice(-600)}`)
       const annotate = (...options) => execFileSync('callgrind_annotate', ['--auto=no', '--threshold=100', ...options, file], { encoding: 'utf8', maxBuffer: 2 ** 30 }).split('\n')
@@ -206,18 +250,26 @@ export function countInstructions ({ xlate, record, clients, packets = 20000, to
 
 /**
  * What a change in the engine saves on this very evening: whether each version still gets the same bytes, and how many instructions
- * `after` needs for each hundred of `before`. `counts` is of `countInstructions` for `after`.
+ * `after` needs for each hundred of `before`. `counts` is of `countInstructions` for `after`. With `pack` the players have the pack, and a change
+ * may well show them more: then it says how long both took over the whole evening instead of whether the bytes are the same.
  */
-export async function against ({ before, after, record, clients, counts, log = () => {} }) {
+export async function against ({ before, after, record, clients, counts, pack = false, log = () => {} }) {
   const all = {}
+  if (pack) {
+    for (const protocol of clients) {
+      const took = timesOf(protocol, splitFrames(fs.readFileSync(record)), [before, after])
+      all[protocol] = { took }
+      log(`${gameVersionOf(protocol)} with the pack: ${took.map(n => n.toFixed(1)).join(' ms before and ')} now for the whole evening`)
+    }
+  }
   const input = fs.readFileSync(record)
-  for (const protocol of clients) {
+  for (const protocol of pack ? [] : clients) {
     const [{ differs }] = await compare({ before, after, protocol, list: [{ name: 'the evening', input, args: ['--clock', '40'], bound: 'clientbound' }] })
     all[protocol] = { differs }
     log(`${gameVersionOf(protocol)}: ${differs ?? 'the same bytes'}`)
   }
   const counted = Object.keys(counts ?? {}).map(Number)
-  const earlier = countInstructions({ xlate: before, record, clients: counted, top: 0 })
+  const earlier = countInstructions({ xlate: before, record, clients: counted, top: 0, pack })
   for (const protocol of counted) {
     const [was, is] = [earlier[protocol].total, counts[protocol].total]
     all[protocol] = { ...all[protocol], before: was, after: is }
@@ -228,6 +280,22 @@ export async function against ({ before, after, record, clients, counts, log = (
     for (const [name, n] of [...moved].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 12)) if (Math.abs(n) > was / 2000) log(`    ${n > 0 ? '+' : ''}${(100 * n / was).toFixed(2)} %  ${name}`)
   }
   return all
+}
+
+// How many milliseconds each of `builds` worked on the evening `frames` for a player on `protocol` who has the pack: the middle one of five each, in turns, so that what else a machine does meets both.
+function timesOf (protocol, frames, builds) {
+  const { input, args } = dressed(protocol, frames)
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-times-'))
+  try {
+    const took = builds.map(() => [])
+    for (let i = 0; i < 5 * builds.length; i++) {
+      const file = path.join(dir, String(i))
+      const run = spawnSync(path.resolve(builds[i % builds.length]), ['--server', '779', '--client', String(protocol), '--state', 'join', ...args, '--times', file], { input, maxBuffer: 2 ** 31 - 1 })
+      if (run.status === null || run.status > 1) throw new Error(`${protocol}: xlate ended with ${run.status} ${String(run.error ?? run.stderr).slice(0, 300)}`)
+      took[i % builds.length].push(fs.readFileSync(file, 'utf8').trim().split('\n').reduce((all, l) => all + Number(l.split(' ')[0]), 0) / 1000)
+    }
+    return took.map(list => spread(list).middle)
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 }
 
 /** Who calls each of `names`, from what callgrind_annotate writes with `--tree=caller`: the callers first, marked `<`, then the function, marked `*`. */
