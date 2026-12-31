@@ -10,6 +10,13 @@
 import { states } from './data.js'
 import { drawings } from './states.js'
 
+// The line a wire is whose state has it tied on one side only, or null.
+const FACING = { north: 'south', south: 'north', west: 'east', east: 'west' }
+function lineOf (p) {
+  const on = Object.keys(FACING).filter(side => p[side] !== 'none')
+  return p.power === '0' && on.length === 1 ? { ...p, [FACING[on[0]]]: 'side' } : null
+}
+
 /**
  * By the name of the block's class: the properties that change nothing (`free`), and
  * `kept`: a state that isn't free with those either.
@@ -20,6 +27,7 @@ import { drawings } from './states.js'
  * `grows`: the states look alike but are aimed at a pixel or two higher or lower.
  * `only`: carries nothing but blocks of the same class, because the client does something with it that only
  *   fits those: a door opens.
+ * `never`: states no game of the protocols `from` one `to` another ever makes, by what they are sent `as` if a command does.
  * `hangs`: one of those that the client does nothing with, and that lies flat on a wall. So it carries what juts out from that wall as well.
  */
 export const FREE = {
@@ -41,6 +49,9 @@ export const FREE = {
   // tied to nothing. The game makes it by itself as the player puts down the middle one of three, so it stays what it is.
   TripWireBlock: { free: ['powered', 'disarmed', 'attached', 'north', 'east', 'south', 'west'], kept: p => ['north', 'east', 'south', 'west', 'attached', 'powered', 'disarmed'].filter(k => p[k] === 'true').join() === 'north,south', turns: true },
   WeightedPressurePlateBlock: { free: ['power'] },
+  // From 1.16 on a wire that is tied on one side runs to the other side as well (`RedStoneWireBlock.getConnectionState`, 1.16.1 and 1.16.5 jars), so nobody ever sees one that is tied on one side only. Without a signal it doesn't spark
+  // (`animateTick`), and a click changes only a dot and a cross (`use`). Newer games have room without them.
+  RedStoneWireBlock: { free: [], turns: true, never: { from: 735, to: 754, as: lineOf } },
   SugarCaneBlock: { free: ['age'] },
   // What is sown takes a day or two to grow, and looks different only now and then.
   CarrotBlock: { free: ['age'], turns: true, grows: true },
@@ -110,9 +121,9 @@ export const wetness = (block, props) => props.waterlogged === 'true' || /^(kelp
 /**
  * Every spare state of a client: { id, to, block, props, all, is, facts, wet, by, ... }, where `to` is
  * the state real blocks are sent as instead and `all` are the properties of all of the block's states. `list` are the version's blocks as minecraft-data has them.
- * Also `states`, what each state ID of the version is.
+ * Also `states`, what each state ID of the version is. Without a `protocol` those that no game makes aren't among them.
  */
-export function carriers (jar, facts, list) {
+export function carriers (jar, facts, list, protocol = 0) {
   const drawn = drawings(jar)
   const all = []
   for (const block of list) {
@@ -129,6 +140,13 @@ export function carriers (jar, facts, list) {
     const own = facts.get(block.name)
     const rule = FREE[own.class]
     if (!rule) continue
+    if (rule.never && protocol >= rule.never.from && protocol <= rule.never.to) {
+      const of = Array.from({ length: block.maxStateId - block.minStateId + 1 }, (_, i) => all[block.minStateId + i])
+      for (const s of of) {
+        const as = rule.never.as(s.props)
+        if (as) spare(s, of.find(o => Object.entries(as).every(([k, v]) => o.props[k] === v)), own.class, rule)
+      }
+    }
     const groups = new Map()
     for (let id = block.minStateId; id <= block.maxStateId; id++) {
       const s = all[id]

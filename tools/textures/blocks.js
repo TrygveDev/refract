@@ -30,7 +30,7 @@ const SINCE = {
  * `without`, which gives the same for when some blocks, by their names, are to have no carriers.
  */
 export function chooseBlocks ({ newest, client, list, old, protocol, down, up, often, coats = false }) {
-  const { spare, states } = old ? { spare: oldCarriers(client.jar, old, down), states: old } : carriers(client.jar, client.facts, list)
+  const { spare, states } = old ? { spare: oldCarriers(client.jar, old, down), states: old } : carriers(client.jar, client.facts, list, protocol)
   // A state the mappings never give, or give as another, is no use.
   const mapped = old ? spare : spare.filter(s => down[up[s.id]] === s.id && down[up[s.to]] === s.to)
   // From 1.9 to 1.13.2 we have coats for the plants that would otherwise take a crop's age.
