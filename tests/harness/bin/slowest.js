@@ -19,33 +19,6 @@ import { shownOn } from '../../../tools/textures/shown.js'
 const USAGE = 'usage: slowest.js [path/to/xlate] [--ms] [--all] [clients ...]\n  xlate has to be built with calx build --release --fuel, and is $REFRACT_XLATE when none is named\n  --ms   go by the processor time instead of loop turns, the least of three runs\n  --all  print every case, not just the slowest'
 const args = process.argv.slice(2)
 const flag = name => args.includes(name) && !!args.splice(args.indexOf(name), 1)
-// Compare the two builds on the same runner for this branch.
-if (args.includes('--against')) {
-  const { buildHere, buildOf, commitOf } = await import('../lib/translator.js')
-  const { execFileSync } = await import('node:child_process')
-  const take = name => args.splice(args.indexOf(name), 2)[1]
-  const base = commitOf(take('--against'))
-  const out = take('--log-dir')
-  take('--slot')
-  take('--out')
-  const bytes = flag('--bytes')
-  process.env.REFRACT_BOX_PAIR = '1'
-  const before = path.resolve(os.tmpdir(), 'xlate-before')
-  const after = path.resolve(os.tmpdir(), 'xlate-after')
-  await buildOf(base, before)
-  await buildHere(after)
-  const run = (side, exe, options) => {
-    const result = execFileSync(process.execPath, [process.argv[1], exe, '--all', ...options, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })
-    fs.writeFileSync(path.join(out, side + '.txt'), result)
-    console.log(side, result.split('\n').filter(row => /^\d|chest and an inventory of enchanted|full box of enchanted|enchanted sword/.test(row)).join('\n'))
-  }
-  run('before', before, [])
-  run('after', after, [])
-  run('before-ms', before, ['--ms'])
-  run('after-ms', after, ['--ms'])
-  if (bytes) execFileSync(process.execPath, ['tests/harness/bin/same-bytes.js', '--before', before, '--after', after, '--out', path.join(out, 'bytes.json')], { stdio: 'inherit' })
-  process.exit(0)
-}
 const [ms, all] = [flag('--ms'), flag('--all')]
 // What `real-client.yml` gives every program of its `bots`. This one starts no server and prints what it has to say.
 for (const name of ['--slot', '--log-dir', '--out']) if (args.includes(name)) args.splice(args.indexOf(name), 2)
@@ -130,31 +103,6 @@ async function measure (protocol) {
   const client = largeClient(xlate, protocol)
   const taken = await spentOn(protocol, 'both', client.input)
   const theirs = client.cases.map(({ name, often, at: nr }) => ({ name: `from the player: ${name}`, often, spent: taken[nr] }))
-  if (process.env.REFRACT_BOX_PAIR) {
-    const { LARGE } = await import('../lib/large-server.js')
-    const { SLOT, joined, converse, echo } = await import('../lib/item-sweep.js')
-    const { withoutPings, parsePacket } = await import('../lib/protocol.js')
-    const game = loadVersion(protocol)
-    const held = LARGE[0][1].components[0].data.contents.slice(0, 9)
-    const first = joined(protocol)
-    const server = loadVersion(779)
-    const given = held.map((item, i) => [0, serializePacket(server, 'play', 'toClient', 'set_slot', { windowId: 0, stateId: 0, slot: SLOT + i, item })])
-    const packets = [...first, ...given]
-    const got = converse(xlate, protocol, packets)
-    const header = varint(packetTable(game, 'play', 'toClient').byName.get('set_slot')).length + (protocol >= 756 ? 4 : 3)
-    const slot = varint(packetTable(game, 'play', 'toServer').byName.get('set_creative_slot')).length
-    for (const [i] of given.entries()) {
-      const payload = withoutPings(game, got[first.length + i].client)[0]
-      const raw = parsePacket(game, 'play', 'toClient', payload).data.item
-      const send = echo(protocol, game, payload, header, raw)
-      send.writeInt16BE(SLOT + i, slot)
-      packets.push([1, send])
-    }
-    const answers = converse(xlate, protocol, packets)
-    if (answers.slice(-9).some(answer => !answer.server.length)) throw new Error('missing stack from the hotbar')
-    const times = await spentOn(protocol, 'both', Buffer.concat(packets.map(([way, sent]) => both(way, sent))))
-    theirs.push({ name: 'a creative hotbar of nine enchanted tools and pieces of armor, total', spent: times.slice(-9).reduce((a, b) => a + b) })
-  }
   return [...await login(protocol), ...await dressed(protocol), ...await goDown(protocol), { name: 'the join itself', often: false, spent: Math.max(...spent.slice(0, join.length)) }, ...rows, ...theirs]
 }
 
@@ -281,7 +229,7 @@ try {
   fs.rmSync(dir, { recursive: true, force: true })
 }
 
-const show = n => ms ? `${n.toFixed(3)} ms` : `${n.toFixed(3)}k turns`
+const show = n => ms ? `${n.toFixed(1)} ms` : `${Math.round(n)}k turns`
 let over = 0
 const near = []
 const weigh = (protocol, what, spent, limit) => {
