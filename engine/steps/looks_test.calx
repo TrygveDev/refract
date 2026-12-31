@@ -1511,7 +1511,7 @@ fn a_clients_own_blocks_go_the_same_way_before_the_pack_comes_in_the_world() ! E
 fn on_1_8_a_player_is_asked_in_the_chat() ! Error {
     let plain = below(47, Registry.BlockState)
     var rig = rig_told()
-    assert(rig.remembered(String()) == ["chat", "chat", "chat", "block_change"] and not rig.t.holding())
+    assert(rig.remembered(String()) == ["chat", "chat", "chat", "chat", "block_change"] and not rig.t.holding())
     assert((try rig.shown()) == plain[usize.wrap(LITTER)] and rig.out.remember == none)
     let message = rig.chat()
     assert(message.contains("crashes if you accept a server pack") and message.contains("\"/refract textures folder\"") and message.contains("\"/refract textures no\""), "{message}")
@@ -1527,6 +1527,22 @@ fn on_1_8_a_player_is_asked_in_the_chat() ! Error {
     _ = rig.block(LITTER)
     assert((try rig.shown()) != plain[usize.wrap(LITTER)])
     assert(rig.says(String("/refract textures on")) == 0usize and rig.names() == ["chat"])
+}
+
+@test
+fn on_1_8_who_has_the_folder_turns_the_pack_on_with_one_click() ! Error {
+    let plain = below(47, Registry.BlockState)
+    var rig = rig_told()
+    _ = rig.remembered(String())
+    assert(rig.chat().contains("If not, the game may crash.") and rig.chat().contains("\"/refract textures on\""))
+    assert(rig.says(String("/refract textures on")) == 0usize and rig.names() == ["resource_pack_send"] and rig.out.remember == some(String("trying")))
+    assert(rig.answer(ACCEPTED).is_empty() and rig.answer(LOADED) == ["chat"] and rig.out.remember == some(String("yes")))
+    _ = rig.block(LITTER)
+    assert((try rig.shown()) != plain[usize.wrap(LITTER)])
+    // Whose game closed on it isn't offered that way again, only the one with the folder.
+    var crashed = rig_told()
+    _ = crashed.remembered(String("trying"))
+    assert(not crashed.chat().contains("\"/refract textures on\"") and crashed.chat().contains("\"/refract textures folder\""))
 }
 
 @test
@@ -1556,7 +1572,7 @@ fn on_1_8_an_answer_is_remembered() ! Error {
         assert(rig.remembered(String(said)) == ["block_change"] and not rig.t.holding())
         assert((try rig.shown()) == plain[usize.wrap(LITTER)])
         // It can still be asked for.
-        assert(rig.says(String("/refract textures")) == 0usize and rig.names() == ["chat", "chat", "chat"])
+        assert(rig.says(String("/refract textures")) == 0usize and rig.names() == ["chat", "chat", "chat", "chat"])
         assert(rig.says(String("/refract textures no")) == 0usize and rig.names() == ["chat"] and rig.out.remember == some(String("no")))
     }
     // A game that had the pack last time is offered it while the world waits, and one that never said so

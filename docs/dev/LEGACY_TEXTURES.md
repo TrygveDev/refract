@@ -1148,6 +1148,9 @@ offer waits for the player's own word:
 3. The offer itself is remembered as `trying` until the game says that it has the pack. So a game that crashes leaves
    `trying` behind, and its player gets the message at the next join and not the offer.
 
+A game that has downloaded any server's pack has the folder already. The server can't tell, but the player may know, so the message also
+has a button that goes straight to the offer. It says in which case that works, and that the game may crash otherwise.
+
 A click in 1.8's chat can run a command, put text in the chat line or open a web address. It can't open a folder, but the game
 has a button that opens the one beside it, and both ways start there. The command is `/refract textures <word>`. It
 is taken out of the stream in the top step, for these players only, so the server never sees it.
