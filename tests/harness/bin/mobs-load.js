@@ -28,6 +28,7 @@ Players stand around a pen in which mobs walk about. Prints how long Refract wor
   --moves <how>     the mob is a display, and all are told in one tick to spin, tip or slide until they are told again, as data packs do, or to count: a text that says another number each time. With walk it can be any mob, and
                     goes on in a circle as fast as a player walks, with --every 1. A mannequin like that takes the place of a player, whom no command lets carry anything
   --every <ticks>   how often that is, default 20
+  --going <n>       only so many of them go on, and the others stay as they came. Default all
   --mobs <n>        how many of them walk there, default 32
   --later           they come once the players have the pack, for what is shown as itself only then, such as wind_charge
   --water           the pen is full of water, for what dies on land, such as glow_squid
@@ -92,13 +93,13 @@ function display (how, n, every) {
 /** What a mob is told to do all the time. */
 const WALKS = 'at @s run tp @s ^ ^ ^0.215 ~4 0'
 
-/** Has all of them go on in the same tick, once in `every` ticks, until what it gives back is called. */
-function keepMoving (server, mob, how, every) {
+/** Has all that `who` says go on in the same tick, once in `every` ticks, until what it gives back is called. */
+function keepMoving (server, who, how, every) {
   let going = true
   const done = (async () => {
     for (let n = 1; going; n++) {
       const next = Date.now() + every * 50
-      await server.order(`execute as @e[type=${mob}] ${how === 'walk' ? WALKS : `run data merge entity @s ${display(how, n, every)}`}`)
+      await server.order(`execute as @e[${who}] ${how === 'walk' ? WALKS : `run data merge entity @s ${display(how, n, every)}`}`)
       await sleep(Math.max(0, next - Date.now()))
     }
   })()
@@ -108,9 +109,10 @@ function keepMoving (server, mob, how, every) {
 run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, clients: { type: 'string', default: '1.19.4,1.20.1,1.21.1,1.21.4,1.21.8' }, players: { type: 'string', default: '10' },
-    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, data: { type: 'string' }, moves: { type: 'string' }, config: { type: 'string', default: '' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, walk: { type: 'boolean' }, later: { type: 'boolean' }, water: { type: 'boolean' }, chests: { type: 'boolean', default: false }, before: { type: 'string' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' }, every: { type: 'string', default: '20' }, perf: { type: 'string' },
+    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, data: { type: 'string' }, moves: { type: 'string' }, config: { type: 'string', default: '' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, walk: { type: 'boolean' }, later: { type: 'boolean' }, water: { type: 'boolean' }, chests: { type: 'boolean', default: false }, before: { type: 'string' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' }, going: { type: 'string' }, every: { type: 'string', default: '20' }, perf: { type: 'string' },
     plugin: { type: 'string' }, calcite: { type: 'string' }, out: { type: 'string' }, 'log-dir': { type: 'string' }
   })
+  const going = Number(values.going ?? Infinity)
   const [players, mobs, seconds] = [values.players, values.rows ? values.players : values.mobs, values.seconds].map(Number)
   const port = portsFor(taskFrom(values)).backend
   const folder = values['log-dir'] ? path.resolve(values['log-dir']) : path.join(cacheRoot(), 'mobs-load', String(Date.now()))
@@ -142,7 +144,7 @@ run(async () => {
       }
       const worn = (values.wears ? `,equipment:{body:{id:"minecraft:${values.wears}"}}` : '') + (values.data ? `,${values.data}` : '')
       const summon = async () => {
-        for (let i = 0; i < mobs; i++) await server.order(`summon minecraft:${values.mob} ${(i * 5) % (2 * WIDE - 1) - WIDE + 1} -60 ${(i * 7) % (2 * WIDE - 1) - WIDE + 1} {PersistenceRequired:1b${worn}}`)
+        for (let i = 0; i < mobs; i++) await server.order(`summon minecraft:${values.mob} ${(i * 5) % (2 * WIDE - 1) - WIDE + 1} -60 ${(i * 7) % (2 * WIDE - 1) - WIDE + 1} {PersistenceRequired:1b${i < going ? ',Tags:["goes"]' : ''}${worn}}`)
       }
       if (!values.rows && !values.later) await summon()
       for (const version of values.clients.split(',')) {
@@ -169,7 +171,7 @@ run(async () => {
           for (const { client } of all) {
             (async () => { for (let way = 1; walking; way = -way) await client.walkTo(way * (WIDE - 2), WIDE + 2.5, () => !walking) })().catch(() => {})
           }
-          if (values.moves) still = keepMoving(server, values.mob, values.moves, Number(values.every))
+          if (values.moves) still = keepMoving(server, `type=${values.mob}${going < mobs ? ',tag=goes' : ''}`, values.moves, Number(values.every))
           // What a join takes isn't what is asked here.
           await sleep(5000)
           for (const { seen } of all) seen.packets = 0

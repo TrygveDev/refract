@@ -9,6 +9,7 @@ import session.{Seen}
 import step.{Ctx, Handler, Quick, Through, WAKE}
 import steps.s736_751.store.{THIN_AT_ONCE}
 import steps.s761_762.displays.{board, camera, displayed, enlarges, go_on, is_put, is_turned, leads, metadata, mounted, remove, sits, spawn, step_by, teleport, turned_over}
+import steps.s761_762.frames.{laden}
 import steps.s761_762.mounts.{Mount, PLAYER, newcomer}
 import steps.s761_762.names.{DROWN, FIRE, FREEZE, SWEET_BERRY_BUSH, THORNS}
 import steps.s761_762.printed.{NAMED}
@@ -549,8 +550,10 @@ impl Handler<Store> for Passengers {
         let seat = ctx.store.displays.seat
         let steers = ctx.store.displays.steers
         try sits(mut ctx, vehicle, on)
+        if vehicle == ctx.store.displays.player { ctx.store.displays.carries = on.copy() }
         if not (try board(mut ctx, vehicle, on)) {
-            ctx.pass()
+            // Frames with texts may ride the player too.
+            if vehicle == ctx.store.displays.player and not ctx.store.displays.racks.is_empty() { laden(mut ctx) } else { ctx.pass() }
         }
         try mounted(mut ctx, on)
         // What the player sits on goes where their own game says, and nothing can go along with that.

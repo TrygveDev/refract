@@ -155,7 +155,7 @@ pub fn rows(text: String, width: i32, side: Side, longest: i32) -> Rows? {
     var most = 0
     for look in looks { most = most.max(look.wide) }
     let left = -f64(most) / 2.0
-    var out = Rows { letters: all.letters.copy(), lines: parts.len() }
+    var out = Rows { letters: [], lines: parts.len() }
     for (i, span) in parts.enumerate() {
         var at = left + 1.0 + aside_of(side, most, looks[i].wide)
         // The box begins a dot before the letters and ends where the longest line does, which has one behind its last letter (`TextDisplayRenderer.submitInner`, 26.4.1 jar).
@@ -185,6 +185,7 @@ pub fn rows(text: String, width: i32, side: Side, longest: i32) -> Rows? {
             its_from = its_to
         }
     }
+    out.letters = all.letters
     return some(out)
 }
 

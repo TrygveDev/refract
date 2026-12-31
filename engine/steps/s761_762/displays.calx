@@ -40,7 +40,7 @@ import steps.s761_762.captions.{CLOUDS, all_shine, along, captions, parts, uncap
 import steps.s761_762.display.{Kind, MOST_DEEP, MOST_PILES, NORTH, Said, Shown, Stance, add, part_of, quarters, spacing_of}
 import steps.s761_762.forms.{By, Form}
 import steps.s761_762.hats.{ITEM, SNOWBALL, hat, unhat}
-import steps.s761_762.frames.{hangs, taken}
+import steps.s761_762.frames.{hangs, nears, taken}
 import steps.s761_762.heads.{by_number, is_armor, larger, on_head}
 import steps.s761_762.lines.{Layout, Side, laid}
 import steps.s761_762.slides.{EVERY, GLIDES, Glide, Slide, Spot, Vec3}
@@ -130,6 +130,7 @@ pub fn sees_from(ctx: mut Ctx<Store>, eye: Vec3?) ! Error {
         try show(mut ctx, id, mut shown, false)
         ctx.store.displays.known.insert(id, shown)
     }
+    nears(mut ctx)
 }
 
 // The client has got the pack, or lost it: there are fonts for its texts now, or none.
@@ -674,6 +675,11 @@ pub fn turned_over(ctx: mut Ctx<Store>, entity: i32) ! Error {
 pub fn remove(ctx: mut Ctx<Store>, entity: i32) -> List<i32> ! Error {
     let shown = ctx.store.displays.known.remove(entity)
     if ctx.store.displays.camera == some(entity) { ctx.store.displays.camera = none }
+    // Who rode it is off, and nobody says so.
+    if ctx.store.displays.seat == some(entity) {
+        ctx.store.displays.seat = none
+        ctx.store.displays.steers = false
+    }
     for rider in ctx.store.displays.carried.remove(entity) ?? List<i32>() {
         var off = ctx.store.displays.known.remove(rider) else continue
         off.vehicle = none

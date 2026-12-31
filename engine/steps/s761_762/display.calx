@@ -157,6 +157,13 @@ pub struct Hat {
     pub at: Vec3 = (0.0, 0.0, 0.0)
 }
 
+/// A mark on a map, and which of the text's pieces it says.
+pub struct Mark {
+    pub x: i8
+    pub y: i8
+    pub nth: usize
+}
+
 /// A map that shows pieces of a text (`frames`): the numbers of its frame and of the map, the block that hangs in, and what was last written on it.
 pub struct Sheet {
     pub id: i32
@@ -275,6 +282,8 @@ pub struct Shown {
     pub hat: Hat? = none
     /// The maps with its text if it hangs still, and how it hangs. And where it was when that was last asked, since when, and how often it was somewhere else soon after.
     pub sheets: List<Sheet> = []
+    /// What their frames ride, so that nobody clicks on them.
+    pub rack: i32? = none
     pub hung: Hung? = none
     /// What the pieces of its lines say there, each with what it was written from (`printed.piece_mark`).
     pub pieces: List<(u64, String)> = []
@@ -302,6 +311,9 @@ pub struct Displays {
     /// How many maps show texts, and the numbers of those that did and don't any more. A client keeps the picture of each for as long as it is in a world.
     pub maps: i32 = 0
     pub spare: List<i32> = []
+    /// Which of those that carry frames ride the player now, and what else does as the server says.
+    pub racks: List<i32> = []
+    pub carries: List<i32> = []
     /// The display the client sees the world from, as a plugin's camera is one.
     pub camera: i32?
     pub heads: Heads
@@ -355,6 +367,8 @@ impl Displays {
         // Whatever they showed, the next text says what is on them.
         self.spare = []
         self.maps = 0
+        self.racks = []
+        self.carries = []
         self.moving = []
         self.rolling = []
         self.sees = false

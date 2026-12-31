@@ -130,8 +130,8 @@ impl Plane {
         return best
     }
 
-    /// The way the frame says it looks, by its number (`Direction`), which only counts for the plate a click can hit, three quarters of a block wide at the other side of its block. That of a text on a wall is up at the top, as one looks past
-    /// that at the wall. That of one on the floor or under a ceiling lies there.
+    /// The way the frame says it looks, by its number (`Direction`), which only counts for its plate, three quarters of a block wide at the other side of its block. That of a text on a wall is up at the top, as one looks past that at the wall.
+    /// That of one on the floor or under a ceiling lies there. No click of a player who is near finds it (`frames`).
     pub fn side(self) -> i32 { return if self.out.1 > 0.8 { 1 } else { 0 } }
 }
 
