@@ -63,9 +63,9 @@ const CLOSE: i32 = 16
 /// What has a look of its own without a coat, and one on an armor stand only so that it is aimed at and bumped into as it should be (`Kind.last`), has that up to here, a little farther than a player reaches. It comes after all others, however near it is.
 const REACHED: i32 = 8
 
-/// How many of those there are at most (`Kind.last`). A floor can be all pale moss, and each stand takes 1.19.3 longest to draw, 0.09 ms (docs/dev/LEGACY_TEXTURES.md, "Displays over a stand-in"): so
-/// they never take more than 2 ms of a picture. Of more than that those have one that are nearest to where the player looks, up to `ARM` away: the 24 nearest to the player would end 2.7 blocks away on a floor.
-const AT_HAND: usize = 24
+/// How many of those there are at most (`Kind.last`). A floor can be all moss, and what stands on it costs a game a picture's time by how much of the screen it fills, which is mostly the nearest few: 0.6 to 2.5 ms with 48, and nearly
+/// the same with 32 or 64 (docs/dev/LEGACY_TEXTURES.md, "Displays over a stand-in"). That is more than grows within reach in a lush cave. Of more than that those have one that are nearest to where the player looks, up to `ARM` away.
+const AT_HAND: usize = 48
 const ARM: f64 = 5.0
 
 /// How much nearer to there than it is one counts that has a stand already, in blocks, so that none comes and goes where they end. Those within `AIMED` of there come before all others: it is one of them that is clicked.
@@ -2136,13 +2136,13 @@ fn what_has_a_look_without_a_stand_gets_one_last_and_within_reach() {
                             continue
                         }
                         near += 1
-                        if z > 1 { ahead += 1 }
+                        if z > 3 { ahead += 1 }
                         farthest = farthest.max(off)
                     }
                 }
                 for (key, _) in laid.shown { if place_of(key).y == 66 { far += 1 } }
                 assert(nearest > AIMED and farthest <= nearest + KEEPS, "{client} at {step} for {yaw} {pitch}: {farthest} and {nearest}")
-                assert(near == 24 and far == 5 and (ahead >= 9) == (pitch == 20.0f32), "{client} at {step} for {yaw} {pitch}: {near} and {far}, {ahead} ahead")
+                assert(near == 48 and far == 5 and (ahead >= 9) == (pitch == 20.0f32), "{client} at {step} for {yaw} {pitch}: {near} and {far}, {ahead} ahead")
             }
         }
         // Who sways a little has the same ones all the time.
