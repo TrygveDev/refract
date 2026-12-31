@@ -1061,6 +1061,50 @@ function fling (pack, wears, protocol) {
   }
 }
 
+/**
+ * An evoker's fangs for engine/fangs.calx, which has the same numbers: on the games up to 1.10.2 a small armor stand wears what is in the ground and holds a jaw in each hand. First are those in their own size, with the jaws from
+ * open to closed, and then all of it in the two sizes it gets small by. Their place is so many sixteenths below the feet of the stand as `TOP` says, where the jaws are joined to the rest (`EvokerFangsModel`, 26.4.1 jar).
+ */
+const TOP = -6.4
+const LAST_FANGS = 210
+// By how many degrees the jaws are open in the middle of each tick, but for the first two, in which they hardly move.
+export const JAWS = [1.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10].map(tick => 63 * (1 - (tick / 10) ** 3))
+export const SMALLER = [0.75, 0.25]
+// How high above its feet such a stand holds something, how far to its side and how far before it, in sixteenths, and how large it is there (`LEANING` in engine/textures/bones.calx).
+const HAND = [3, 8.0768, 0.6576]
+const IN_A_HAND = 0.5
+// The box of a model that begins at `u` in its picture and is `wide`, `high` and `deep`, with one of its corners at `from`. The picture is square.
+const boxed = ([x, y, z], [wide, high, deep], u) => {
+  const [a, b, c, d] = [u + deep, u + deep + wide, u + 2 * deep + wide, u + 2 * deep + 2 * wide]
+  const uv = (...at) => ({ uv: at.map(n => n / 4), texture: '#0' })
+  return {
+    from: [x, y, z],
+    to: [x + wide, y + high, z + deep],
+    faces: { north: uv(a, deep, b, deep + high), south: uv(c, deep, d, deep + high), east: uv(u, deep, a, deep + high), west: uv(b, deep, c, deep + high), up: uv(b, deep, a, 0), down: uv(b + wide, 0, b, deep) }
+  }
+}
+/** Where what is in the ground is on the head when it is `large`, and where a jaw that is open by `degrees` is in each hand. */
+export const grounded = large => ({ head: { rotation: [0, 0, 0], translation: [0, (TOP - 6 * large - NECK) / ON_SMALL - RAISED, 0].map(sixteenths), scale: Array(3).fill(sixteenths(FULL * large)) } })
+export const jaw = (degrees, large) => {
+  // The other hand has everything the other way around, and the lower jaw is the upper one turned by half.
+  const held = (turn, ahead) => ({ rotation: turn.map(sixteenths), translation: [-1.5 * large - HAND[0], ahead * large - HAND[2], TOP - HAND[1]].map(n => sixteenths(n / IN_A_HAND)), scale: Array(3).fill(sixteenths(large / IN_A_HAND)) })
+  return { thirdperson_righthand: held([90, 0, 180 - degrees], 4), thirdperson_lefthand: held([90, -180, degrees - 180], -4) }
+}
+
+function bite (pack, wears, protocol) {
+  if (protocol > LAST_FANGS) return
+  pack.files.set('assets/refract/textures/item/fangs.png', sheet(64, [['textures/entity/illager/evoker_fangs.png', [[0, 0, 64, 32, 0, 0]]]]))
+  const textures = { 0: 'refract:item/fangs', particle: 'refract:item/fangs' }
+  const shapes = [{ textures, elements: [boxed([3, 2, 3], [10, 12, 10], 0)] }, { textures, elements: [boxed([4, -6, 8], [4, 14, 8], 40)] }]
+  const all = [[0, grounded(1)], ...JAWS.map(degrees => [1, jaw(degrees, 1)]), ...SMALLER.flatMap(large => [[0, grounded(large)], [1, jaw(0, large)]])]
+  const models = all.map(([shape, display], n) => {
+    // The first two have the boxes.
+    pack.files.set(`assets/refract/models/item/fangs/${n}.json`, text({ ...n > 1 ? { parent: `refract:item/fangs/${shape}` } : shapes[shape], display }))
+    return `refract:item/fangs/${n}`
+  })
+  pack.mobs.push({ type: 'evoker_fangs', kind: 0, baby: false, shadow: 0, high: 0, layers: [{ shape: shapeNames.indexOf('wind_charge'), ...wears.add(models) }], gear: [] })
+}
+
 /** Where the models of a layer are that don't just follow each other: how many its family has, and which of them each of its bones has, four bits for one, the first in the lowest. */
 export const PLACES = []
 for (const layer of [...looks, ...gear].flatMap(look => look.layers)) {
@@ -1185,6 +1229,7 @@ export function dressMobs (pack, client, newest) {
   }
   if (wears) {
     fling(pack, wears, protocol)
+    bite(pack, wears, protocol)
     for (const { named, uses, models, worn } of pack.bases) pack.files.set(`assets/minecraft/models/item/${named}.json`, wornModel({ newest, client }, named, uses, models, worn))
     return
   }

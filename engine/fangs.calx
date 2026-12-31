@@ -1,0 +1,329 @@
+/// The fangs that an evoker calls out of the ground, as they really look, on 1.9 to 1.10.2, which lack them. Without the pack a skull comes out of the ground there (`steps.s210_315.fangs`). `docs/dev/MOB_LOOKS.md` has more of it.
+///
+/// The server's fangs become one small armor stand nobody sees, with their number and their UUID. Nothing is seen of them until the server says that they bite (`EvokerFangsRenderer`, 26.4.1 jar). Then the stand has the part in
+/// the ground on its head and a jaw in each hand.
+///
+/// - **Up and down** the stand goes itself, as the newest game reckons it (`EvokerFangsModel.setupAnim`). A game takes a stand to where it is told in three ticks, a third of the way in each. So it is told a place three times as far
+///   away as it is to go in the next tick. Its feet are always above the ground, as it has the light of where those are.
+/// - **The jaws close** by models that are tilted more and more, as an arm would take them away from where they belong. And they get small at the end by two sizes of all three models.
+///
+/// `likeness` has all of it done in its own passes, with `thrown`.
+module fangs
+
+import charges.{arrival, listed}
+import drawn.{Drawn}
+import mappings.mobs.{MOBS}
+import puppets.{STRAIGHT, WHITE, looks_like}
+import std.math.{sin}
+import textures.bones.{LEANS, Vec}
+import textures.looks.{How}
+import types.lpvec
+import whereabouts.{Moves, moves, place}
+import wire.{Reader, Writer}
+import world_events.{Chance, cloud_body}
+
+const HAS_MODELS: i32 = 107
+/// What the server says as they bite (`EvokerFangs.tick`, 26.4.1 jar), and how many ticks they are seen from then on. After so many of those sparks fly.
+const BITES: u8 = 4
+const LASTS: i64 = 20
+const SPARKS_AT: i64 = 8
+const SPARKS: i32 = 12
+/// `crit` in 26.4.1 (registry report).
+const CRIT: u8 = 13
+/// Which model each part of a stand has in each tick: the first of those in the ground, which is followed by the jaws, from open to closed, and by two times both in a smaller size (`JAWS` in tools/textures/mobs.js).
+const BASE: i32 = 0
+const OPEN: i32 = 1
+const CLOSED: i32 = 9
+const SMALLER: i32 = 10
+/// How many models there are.
+pub const MODELS: i32 = 14
+/// The feet of the stand are so far above the top of what is in the ground, in blocks.
+pub const OVER: f64 = 0.4
+/// In how many ticks a game takes a stand to where it is told, and how fine that is.
+const TICKS: f64 = 3.0
+const PARTS: f64 = 4096.0
+/// They look along their row, a quarter of a turn from where the stand does.
+const QUARTER: i32 = 64
+/// More of them than this at a time are skulls.
+const MOST: usize = 64
+const MAX_LIST: usize = 65536
+
+/// The entity data that is used here, by its place, and its serializers (`Entity` and `ArmorStand` in the 26.4.1 jar).
+const FLAGS: u8 = 0
+const STAND_FLAGS: u8 = 15
+const ARMS: [u8; 2] = [18, 19]
+const INVISIBLE: u8 = 0x20
+const SMALL: u8 = 0x01
+const NO_SIZE: u8 = 0x10
+const END: u8 = 0xFF
+const BYTE: i32 = 0
+const ANGLES: i32 = 9
+/// Where a stand has the part in the ground, the upper jaw and the lower one.
+const HEAD: u8 = 5
+const HANDS: [u8; 2] = [0, 1]
+
+/// What a (client, server) pair needs. Made once and shared by its connections.
+pub struct Rows {
+    /// The server's entity types of fangs and of a stand.
+    kind: i32
+    stand: i32
+    moves: Moves
+    spawn: i32
+    removed: i32
+    metadata: i32
+    event: i32
+    equipment: i32
+    particles: i32
+    login: i32
+    respawn: i32
+}
+
+struct Fangs {
+    id: i32
+    at: Vec
+    base: (f64, f64, f64)
+    yaw: u8
+    /// The tick they began to bite in, if they do.
+    since: i64? = none
+    /// How high the stand is once the game is done with this tick, and how high it was told to be, over the fangs and in parts of a block.
+    here: f64
+    told: i32
+    /// The models it has on its head and in its hands.
+    has: [i32; 2] = [-1, -1]
+}
+
+/// The fangs near one player.
+pub struct Row {
+    all: SortedMap<i32, Fangs>
+    /// Whether there are any, and whether any of them bite. To read that costs nothing, and it is asked for every packet.
+    pub near: bool = false
+    pub bites: bool = false
+    /// The number of the first model and the item that has it, if the client has a pack with them, and how it is told which.
+    model: (i32, i32)? = none
+    how: How = How.Swap
+    /// The tick the server's next packet comes in.
+    pub tick: i64 = 0
+    chance: Chance = Chance {}
+}
+
+impl Row {
+    pub fn new() -> Row { return Row { all: SortedMap<i32, Fangs>() } }
+
+    /// The server sends everything anew.
+    pub fn clear(mut self) {
+        self.all.clear()
+        self.near = false
+        self.bites = false
+    }
+
+    fn counts(mut self) {
+        self.near = not self.all.is_empty()
+        self.bites = false
+        for f in self.all.values() { if f.since != none { self.bites = true } }
+    }
+}
+
+/// What a client of protocol `client` needs, whose server has the play packets `packets`. None if its game has fangs or can't show any.
+pub fn rows(client: i32, packets: List<str>) -> Rows? {
+    if client < HAS_MODELS or client >= STRAIGHT { return none }
+    let kind = |name: str| MOBS.to_list().position(|m| m.0 == name).map(|n| i32.wrap(n))
+    let its = kind("evoker_fangs") else return none
+    let stand = kind("armor_stand") else return none
+    return some(Rows {
+        kind: its,
+        stand: stand,
+        moves: moves(packets),
+        spawn: place(packets, "spawn_entity"),
+        removed: place(packets, "entity_destroy"),
+        metadata: place(packets, "entity_metadata"),
+        event: place(packets, "entity_status"),
+        equipment: place(packets, "entity_equipment"),
+        particles: place(packets, "world_particles"),
+        login: place(packets, "login"),
+        respawn: place(packets, "respawn"),
+    })
+}
+
+impl Rows {
+    /// Whether the server's type `kind` is the one of fangs.
+    pub fn has(self, kind: i32) -> bool { return kind == self.kind }
+
+    /// Whether `follow` has to see packet `id` now.
+    pub fn watches(self, r: Row, id: i32) -> bool {
+        if id == self.spawn { return r.near or r.model != none }
+        return r.near and (id == self.event or id == self.metadata or id == self.removed or id == self.login or id == self.respawn or self.moves.has_or_turns(id))
+    }
+
+    /// Looks at the server's packet `id`, and puts what the client gets behind it into `behind`. Gives what it gets in its place, if that is another one. One that can't be read is
+    /// reported by the step that reads it.
+    pub fn follow(self, row: mut Row, id: i32, body: List<u8>, behind: mut List<Drawn>) -> List<u8>? {
+        var r = Reader.new(body.copy())
+        let instead = match self.read(mut row, id, body, mut r, mut behind) { ok(it) => it, err(_) => none }
+        row.counts()
+        return instead
+    }
+
+    fn read(self, row: mut Row, id: i32, body: List<u8>, r: mut Reader, out: mut List<Drawn>) -> List<u8>? ! Error {
+        if id == self.login or id == self.respawn {
+            row.clear()
+            return none
+        }
+        if id == self.removed {
+            for _ in 0usize..(try r.count(MAX_LIST)) { _ = row.all.remove(try r.varint()) }
+            return none
+        }
+        // This one alone has the whole number.
+        let its = if id == self.event { try r.i32() } else { try r.varint() }
+        if id == self.spawn { return try self.arrives(mut row, its, mut r, mut out) }
+        let (tick, model, how) = (row.tick, row.model, row.how)
+        let f = mut row.all.find(its) else return none
+        if id == self.event {
+            if (try r.u8()) != BITES or f.since != none { return none }
+            f.since = some(tick)
+            if let it = model { self.goes_on(mut f, how, it, 0, mut out) }
+            return none
+        }
+        if id == self.metadata {
+            var w = Writer.new()
+            w.varint(its)
+            w.u8(END)
+            return some(w.into_bytes())
+        }
+        // They stand still, but for what a plugin does with them. The server says every three seconds that they do.
+        let was = f.at
+        let to = try self.moves.after(id, mut r, (was.x, was.y, was.z), mut f.base)
+        let turned = try self.moves.turned(id, body)
+        if turned == none and to == (was.x, was.y, was.z) { return none }
+        f.at = Vec { x: to.0, y: to.1, z: to.2 }
+        if let (yaw, _) = turned { f.yaw = u8.wrap(i32(yaw) + QUARTER) }
+        // From there on it goes as it did.
+        let there = self.moves.stays(self.moves.path, its, f.at.x, f.at.y + f64(f.told) / PARTS, f.at.z)
+        let (look, faces) = self.moves.faces(its, f.yaw)
+        if id == self.moves.path {
+            out.push(Drawn { id: look, body: faces })
+            return some(there)
+        }
+        out.push(Drawn { id: self.moves.path, body: there })
+        out.push(Drawn { id: look, body: faces })
+        return none
+    }
+
+    // The spawn of fangs as that of their stand, which has nothing yet.
+    fn arrives(self, row: mut Row, id: i32, r: mut Reader, out: mut List<Drawn>) -> List<u8>? ! Error {
+        // The server has given its number to something else.
+        _ = row.all.remove(id)
+        let uuid = try r.bytes(16usize)
+        if (try r.varint()) != self.kind or row.model == none or row.all.len() >= MOST { return none }
+        let at = Vec { x: try r.f64(), y: try r.f64(), z: try r.f64() }
+        _ = try lpvec.read(mut r)
+        _ = try r.u8()
+        let yaw = u8.wrap(i32(try r.u8()) + QUARTER)
+        let begins = up(0.0)
+        row.all.insert(id, Fangs { id: id, at: at, base: (at.x, at.y, at.z), yaw: yaw, here: begins, told: parts(begins) })
+        var w = Writer.new()
+        w.varint(id)
+        for (index, bits) in [(FLAGS, INVISIBLE), (STAND_FLAGS, SMALL | NO_SIZE)] {
+            w.u8(index)
+            w.varint(BYTE)
+            w.u8(bits)
+        }
+        // By itself it holds its arms a little to the side and ahead, and these games lean what is in them back.
+        for index in ARMS {
+            w.u8(index)
+            w.varint(ANGLES)
+            for n in [-LEANS, 0.0, 0.0] { w.f32(f32.nearest(n)) }
+        }
+        w.u8(END)
+        out.push(Drawn { id: self.metadata, body: w.into_bytes() })
+        w = Writer.new()
+        w.varint(id)
+        w.raw(uuid)
+        arrival(mut w, self.stand, Vec { x: at.x, y: at.y + f64(parts(begins)) / PARTS, z: at.z }, yaw)
+        return some(w.into_bytes())
+    }
+
+    // What a client gets for the way from tick `n` of their bite to the next one.
+    fn goes_on(self, f: mut Fangs, how: How, model: (i32, i32), n: i64, out: mut List<Drawn>) {
+        let to = up(f64.nearest(n + 1) / f64.nearest(LASTS))
+        let told = parts(f.here + (to - f.here) * TICKS)
+        f.here = to
+        if told != f.told {
+            let (id, body) = self.moves.rises(f.id, i16.wrap(told - f.told))
+            f.told = told
+            out.push(Drawn { id: id, body: body })
+        }
+        let (base, jaw) = looks_at(n)
+        if base != f.has[0] { out.push(self.wears(f.id, HEAD, how, some((model.0 + base, model.1)))) }
+        if jaw != f.has[1] { for hand in HANDS { out.push(self.wears(f.id, hand, how, some((model.0 + jaw, model.1)))) } }
+        f.has = [base, jaw]
+    }
+
+    fn wears(self, id: i32, slot: u8, how: How, model: (i32, i32)?) -> Drawn {
+        var w = Writer.new()
+        w.varint(id)
+        w.u8(slot)
+        if let (number, item) = model { looks_like(mut w, how, item, number, WHITE) } else { w.varint(0) }
+        return Drawn { id: self.equipment, body: w.into_bytes() }
+    }
+
+    /// The pack has models for them now, or none.
+    pub fn renews(self, row: mut Row, model: (i32, i32)?, how: How, out: mut List<Drawn>) {
+        let anew = model != row.model
+        row.model = model
+        row.how = how
+        if not anew or row.all.is_empty() { return }
+        // They last a second, so nobody waits for them once more.
+        var gone = List<i32>()
+        for (id, _) in row.all { gone.push(id) }
+        out.push(Drawn { id: self.removed, body: listed(gone).into_bytes() })
+        row.clear()
+    }
+
+    /// Tick `now` has come: what the client gets for the time that has passed.
+    pub fn beat(self, row: mut Row, now: i64, out: mut List<Drawn>) {
+        row.tick = now
+        if not row.bites { return }
+        let model = row.model else return
+        let how = row.how
+        var chance = row.chance
+        for f in mut row.all.values() {
+            let since = f.since else continue
+            let n = now - since
+            if n <= 0 { continue }
+            if n >= LASTS {
+                for slot in [HEAD, HANDS[0], HANDS[1]] { out.push(self.wears(f.id, slot, how, none)) }
+                f.since = none
+                continue
+            }
+            self.goes_on(mut f, how, model, n, mut out)
+            if n != SPARKS_AT { continue }
+            for _ in 0..SPARKS {
+                let at = (f.at.x + aside(mut chance) * 0.25, f.at.y + 1.05 + f64(chance.roll()), f.at.z + aside(mut chance) * 0.25)
+                let goes = (f32.nearest(aside(mut chance) * 0.3), 0.3f32 + chance.roll() * 0.3, f32.nearest(aside(mut chance) * 0.3))
+                out.push(Drawn { id: self.particles, body: cloud_body([CRIT], false, at, goes, 1.0, 0) })
+            }
+        }
+        row.chance = chance
+        row.counts()
+    }
+}
+
+// How high the feet of the stand are over the fangs when these have come so far of their bite, from 0 to 1, in blocks. The model is 1.501 blocks high there and counts downward in sixteenths, and what is in the ground begins at 28.
+// At the end all of it gets small around where the ground is.
+fn up(far: f64) -> f64 {
+    let large = if far > 0.9 { ((1.0 - far) / 0.1).max(0.0) } else { 1.0 }
+    let top = 24.0 - 20.0 * large + (24.0 - (far + sin(2.7 * far)) * 7.2) * large
+    return 1.501 - top / 16.0 + OVER
+}
+
+fn parts(high: f64) -> i32 { return i32.wrap(i64.round(high * PARTS)) }
+
+// The models of the part in the ground and of the jaws in tick `n` of a bite. The jaws have hardly moved in the first three.
+fn looks_at(n: i64) -> (i32, i32) {
+    let last = i32.wrap(LASTS) - 1
+    let at = i32.wrap(n)
+    if at >= last - 1 { return (SMALLER + (at - last + 1) * 2, SMALLER + (at - last + 1) * 2 + 1) }
+    return (BASE, (at - 2).max(0).min(CLOSED - OPEN) + OPEN)
+}
+
+fn aside(chance: mut Chance) -> f64 { return f64(chance.roll()) * 2.0 - 1.0 }

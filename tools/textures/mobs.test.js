@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { FLUNG, TILTS, flying, squares, wearing } from './mobs.js'
+import { FLUNG, JAWS, SMALLER, TILTS, flying, grounded, jaw, squares, wearing } from './mobs.js'
 
 const base = (name, uses, looks) => ({ name, uses, looks, models: [] })
 
@@ -66,4 +66,39 @@ test('what flies is at the feet of its stand and points where it goes, whatever 
     near(worn(round, [8, 8, 9]), [0, 2 * cos + sin / 2, -2 * sin + cos / 2], `its front ${degrees}`)
     for (const { translation, scale } of [held, spat, round]) assert.ok(translation.every(n => Math.abs(n) <= 80) && scale.every(n => n <= 4))
   }
+})
+
+// The same of what it holds up to 1.10.2, with its arms told to hang straight down (`LayerHeldItem`, 1.9.4 and 1.10.2 jars). In the left hand all but the scale is the other way around.
+const held = ({ rotation, translation, scale }, dot, left) => {
+  const turned = (a, b, by) => [a * Math.cos(by) - b * Math.sin(by), a * Math.sin(by) + b * Math.cos(by)]
+  let [x, y, z] = dot.map((n, i) => (n - 8) * scale[i])
+  const [first, second, third] = rotation.map((n, i) => n * Math.PI / 180 * (left && i ? -1 : 1))
+  ;[x, y] = turned(x, y, third)
+  ;[z, x] = turned(z, x, second)
+  ;[y, z] = turned(y, z, first)
+  const [side, ahead, up] = [x + translation[0] * (left ? -1 : 1), y + translation[1], z + translation[2]].map(n => n / 2)
+  return [-(side + (left ? -3 : 3)), up + (0.376 + 0.1288) * 16, ahead + 0.0625 * 16 - 0.0214 * 16]
+}
+
+test('the fangs of an evoker close as they do in the newest game', () => {
+  // Where a dot of the model is there (`EvokerFangsModel`, 26.4.1 jar), counted from the top of what is in the ground: x and y are the other way around in the world, and z is ahead.
+  const real = ([x, y, z], open, lower, large) => {
+    const by = Math.PI + (lower ? 1 : -1) * open * Math.PI / 180
+    if (lower) [x, z] = [-x, -z]
+    ;[x, y] = [x * Math.cos(by) - y * Math.sin(by), x * Math.sin(by) + y * Math.cos(by)]
+    const at = [x + (lower ? -1.5 : 1.5), y, z + (lower ? 4 : -4)].map(n => n * large)
+    return [at[0], -at[1] - 6.4, -at[2]]
+  }
+  const near = (a, b, what) => assert.ok(a.every((n, i) => Math.abs(n - b[i]) < 0.01), `${what}: ${a} instead of ${b}`)
+  assert.equal(JAWS.length, 9)
+  for (const [open, large] of [...JAWS.map(degrees => [degrees, 1]), ...SMALLER.map(large => [0, large])]) {
+    const is = jaw(open, large)
+    // The box of a jaw is 4 by 14 by 8 dots, from its joint on.
+    for (const corner of [[0, 0, 0], [4, 0, 0], [0, 14, 0], [0, 0, 8], [4, 14, 8]]) {
+      const dot = [8 - corner[0], 8 - corner[1], 8 + corner[2]]
+      near(held(is.thirdperson_righthand, dot, false), real(corner, open, false, large), `the upper jaw at ${open}, ${large}: ${corner}`)
+      near(held(is.thirdperson_lefthand, dot, true), real(corner, open, true, large), `the lower jaw at ${open}, ${large}: ${corner}`)
+    }
+  }
+  for (const large of [1, ...SMALLER]) near(worn(grounded(large).head, [3, 14, 13]), [5 * large, -6.4, -5 * large], `the ground at ${large}`)
 })
