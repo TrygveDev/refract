@@ -32,7 +32,7 @@ Mojang fixed this in 1.9. On 1.8 a chat message explains how to create the folde
 
 ## Before you open your server
 
-Try your world on the versions your players use. Players on 1.16.5 and older can go to every height, but see only 256 of the overworld's 384 blocks at a time, those around them.
+Try your world on the versions your players use. Players on 1.16.5 and older can reach every height. They see 256 of the overworld's 384 blocks of height at a time.
 In online mode, players on 1.19.2 and older can join but cannot chat unless you [allow unsigned chat](https://github.com/TrygveDev/refract/blob/main/plugin/README.md#chat-on-a-server-in-online-mode).
 
 [What players see by version](https://github.com/TrygveDev/refract#compatibility) · [Test results](https://github.com/TrygveDev/refract/blob/main/docs/COMPATIBILITY.md) · [Known limits](https://github.com/TrygveDev/refract/blob/main/docs/dev/CALCITE_LIMITS.md) · [Report a problem](https://github.com/TrygveDev/refract/issues)

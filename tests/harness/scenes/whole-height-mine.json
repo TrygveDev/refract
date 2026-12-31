@@ -280,7 +280,7 @@
     { "point": [0, -8] },
     { "wait": 5000 },
     { "cut": 1 },
-    { "command": "tp {player} ~ ~ ~ 0 20" },
+    { "command": "rotate {player} 0 20" },
     { "wait": 500 },
     { "shot": "alive again above" },
     { "expect": "entity @a[name={player},x=95,y=128,z=115,dx=10,dy=8,dz=10]" }

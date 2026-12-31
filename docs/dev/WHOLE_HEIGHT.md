@@ -120,52 +120,45 @@ hears of this teleport or its answer. 1.8 answers nothing, so its next position 
 
 ## What it costs
 
-A move takes as much as a teleport to another place does: every chunk goes out once more. Refract doesn't keep them, so there is nothing to pay for a player whose window stands.
+A shift sends the chunks again, nearest first. It costs about as much traffic as a teleport. Refract keeps track of which chunks the game has.
+It can hold several MiB of land per player during a shift. It releases those chunks as they go out. That needn't give the memory back to the operating system.
 
-The dearest call of a move, with 10 chunks of hills around the player and 400 cows, boats and minecarts in sight, on GitHub's machines (`slowest.js --ms --all`, twice each), as the land left in one call and as it leaves now, 1 MiB a tick:
+On 31 December we played the same evening with `main` (`d9b8ce9a4`) and this branch (`d2c113619`), twice each, in turn on the same GitHub machine for each row
+(`evening-pair.js`, run 52969879245). Three minutes of play each time. The older games were 1.8.9, 1.12.2, 1.13.2, 1.14.4 and 1.16.5.
+The mixed groups went up to 26.4.1. At every height they also went down shafts and glided from y 300. Memory is the whole server's average in the last quarter.
+In every column the first number is `main`, the second this branch.
 
-| | 1.8.9 | 1.12.2 | 1.13.2 | 1.14.4 | 1.16.5 |
-|---|---|---|---|---|---|
-| All at once (run 51625606896) | 3.7 and 4.0 ms | 2.2 and 2.1 ms | 1.7 and 1.9 ms | 0.9 and 1.1 ms | 0.6 ms |
-| In portions (run 51625622563) | 2.2 ms | 1.5 ms | 1.1 ms | 1.0 ms | 0.5 ms |
-
-A window of full boxes or books takes more, up to 9.7 ms there, and Calcite ends a connection at 20. And however much land there is, a call gives Calcite no more than its portion, where it takes 8 MiB at most. More than that
-threw the player out.
-
-**An evening.** 20 players of 1.8.9, 1.12.2, 1.13.2, 1.14.4 and 1.16.5 who build, dig, fight and fly over new land for three minutes, twice with the window and twice without, in turn on one
-machine (`evening-pair.js`, run 51584293454): the window makes no difference that can be measured.
-
-| Players | Refract's part of a tick, without and with it | The whole tick | The longest call |
+| Players | Refract in a tick, ms | Whole tick, ms | Server memory, MiB |
 |---|---|---|---|
-| 20 on these five versions | 8.84 and 8.14 ms | 45.2 and 42.7 ms | 8.0 and 8.4 ms |
-| 10 on these five versions | 2.75 and 2.56 ms | 15.7 and 15.1 ms | 10.7 and 9.7 ms |
-| 20 on versions from 1.8.9 to 26.4.1 | 11.34 and 11.29 ms | 62.0 and 63.5 ms | 24.1 and 17.6 ms |
+| 10 older, usual evening | 2.67 / 2.53 | 18.55 / 17.84 | 721 / 726 |
+| 20 mixed, usual evening | 5.09 / 5.21 | 35.33 / 35.76 | 952 / 972 |
+| 20 older, at every height | 10.79 / 11.93 | 51.47 / 53.13 | 944 / 1,009 |
+| 50 mixed, at every height | 33.88 / 36.55 | 148.34 / 153.54 | 1,281 / 1,310 |
 
-**On 29 December, against `main`,** where nothing moves by default. The players of the first two rows go down shafts and glide from the sky besides, so theirs do. Three minutes, twice each way in turn on one machine (run 52489781730).
+At 20 players at every height the difference was 65 MiB, up from 56 MiB on 29 December (run 52489781730). Both builds went over the 50 ms a server has for a tick.
+In the usual evening the difference in a tick was under a millisecond. None died or timed out in any row.
+With 50 players only the bots on 26.4.1 lost connections. The server kicked them for flying in a shaft, eight times on `main` and 23 here across the two evenings each.
+Refract doesn't move their view. On 29 December the same kicks went the other way. This test is too slow to say what 50 players on a healthy server would see.
+In 44 trips down a shaft by those older games with 20 players, the server never reported a move that was too fast. With 50 players it reported a fall of more than ten blocks at once
+on 6 of 51 trips (11.6 to 14.3 blocks, once per trip), against 11 of 54 on `main`. We counted trips from the teleport to the shaft until the next teleport in the server log.
+In the separate round on 1.12.2 and 1.13.2 all 125 glides finished, with no deaths or lost connections.
 
-| Players | Refract's part of a tick, `main` and this | The whole tick | The server's memory at the end |
-|---|---|---|---|
-| 20 on the five versions, at every height | 16.5 and 14.4 ms | 62.9 and 54.9 ms | 957 and 1,013 MiB |
-| 50 on versions from 1.8.9 to 26.4.1, at every height | 34.8 and 34.4 ms | 138.0 and 136.5 ms | 1,281 and 1,291 MiB |
-| 20 on versions from 1.8.9 to 26.4.1, the usual evening | 6.0 and 5.7 ms | 38.8 and 38.7 ms | 964 and 960 MiB |
-| 10 on the five versions, the usual evening | 6.1 and 5.5 ms | 31.5 and 30.0 ms | 754 and 734 MiB |
+**Bytes sent.** We counted bytes the bots read from the connection between the start and end of each activity, including whatever else came then.
+With 20 older players a trip down a shaft and home took 0.24 MiB on `main` (37 trips) and 2.25 MiB here (39 trips). In the group of 50 the older games went from 0.46 to 2.21 MiB a trip.
+In the usual evening with 20 players the activities together averaged 368 and 317 MiB per evening. The players did different amounts of each thing.
+Those sums leave out joins, waits between activities and unfinished trips.
 
-The first two rows include [deaths and timeouts](#deaths-and-timeouts-in-the-evening-tests).
+**Slow calls.** In the same run, `slowest.js --ms --all` sent ten chunks of hills in each direction around the player, with 400 cows, boats and minecarts in sight.
+With the setting on in both builds the slowest single call during the shift took these times. These are calls in a replay. The whole shift takes several ticks.
 
-**An evening of nothing but moves.** 20 players on these five versions who do nothing else than go down a shaft and fall out of the sky, for five minutes (`evening.js --only shaft,sky`, run 51621070969): 592 times down,
-nobody thrown out, none of the 16.7 million calls over the limit, and the longest took 10.1 ms. All at once it was 11 to 18 ms in such evenings. The same again for three minutes, twice each way in turn on one machine (`evening-pair.js`,
-the same run):
+| Build | 1.8.9 | 1.9.4 | 1.12.2 | 1.13.2 | 1.14.4 | 1.16.5 |
+|---|---|---|---|---|---|---|
+| `main` | 2.0 ms | 1.7 ms | 1.6 ms | 1.2 ms | 1.1 ms | 0.6 ms |
+| This branch | 0.5 ms | 0.3 ms | 0.3 ms | 0.3 ms | 0.2 ms | 0.1 ms |
 
-| Players | Refract's part of a tick, all at once and in portions | The whole tick | The longest call |
-|---|---|---|---|
-| 5 | 6.1 and 6.3 ms | 16.5 and 16.9 ms | 9.0 and 7.9, then 3.8 and 8.1 ms |
-| 20 | 51.1 and 52.4 ms | 118.9 and 122.9 ms | 9.7 and 23.5, then 14.3 and 13.1 ms |
-
-The portions cost nothing that can be measured. 20 such players were more than that machine could do, with a tick of 120 ms where a server has 50. There the longest call says how long the machine was busy with something else,
-as Calcite's limit goes by the processor's time and stopped none of them.
-
-On 28 December the two were played in turn again, on Calcite's `main` of the 27th (run 52195636538). Refract took 5.5 ms of a tick both ways with 5 players, and 55.2 ms all at once and 55.6 in portions with 20. The longest calls
-were 4.9 and 6.4 ms all at once and 4.7 and 3.1 in portions with 5, and 25.6 and 16.4 against 17.9 and 15.1 with 20.
+The longest calls in the whole replay were for recipes, 13.6 and 12.9 ms. In the evenings the longest calls by elapsed time were 19.0 and 26.8 ms.
+Calcite limits processor time to 20 ms. No call hit that limit. In `small-packets.js` a common packet cost 176 and 179 turns on 1.8.9, 158 and 161 on 1.16.5 and 123 in both on 1.21.8.
+The measurements above predate the update to Calcite in #1027.
 
 ## Deaths and timeouts in the evening tests
 
