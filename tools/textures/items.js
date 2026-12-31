@@ -355,15 +355,15 @@ export function dressWorn (files, missing, named, uses, items) {
     const { maxDurability = 0 } = items.get(name)
     const { model } = newest.json(`items/${name}.json`)
     const [long, pronged] = [spear(files, name, model), trident(files, name, model)]
-    // A golden sword has only 32 uses. A diamond sword has room for the bars of all seven spears, up and down.
+    // A golden sword has only 32 uses. A diamond sword has room for all seven spears and the trident, up and down.
     // Nothing else borrows the golden sword, so a horn's cooldown leaves the shield and the other looks alone.
-    const as = long ? 'diamond_sword' : name === 'goat_horn' ? 'golden_sword' : leatherFor(name, files.protocol) ?? share(SHARES, resting, item) ?? share(STACKS, stacks, item) ?? (maxDurability && uses(base) ? base : CARRIER)
+    const as = long || pronged ? 'diamond_sword' : name === 'goat_horn' ? 'golden_sword' : leatherFor(name, files.protocol) ?? share(SHARES, resting, item) ?? share(STACKS, stacks, item) ?? (maxDurability && uses(base) ? base : CARRIER)
     const picture = leatherFor(name, files.protocol) ? overDye(files, name) : dyed(files, name, model) ?? long ?? pronged ?? shape(files, name, model) ?? painted(files, name, mainModel(model))
     // Up to 1.12.2 `stone_stairs` is cobblestone, and `pumpkin` has a face.
     const look = picture.startsWith('refract:') ? picture : bare(files.named(picture))
     const own = { id, name, as, look, uses: maxDurability, carried: as !== base, rests: resting.includes(item) }
     const other = long ? further(files, name, long) : pronged ? aimed(files, name, pronged) : heldUp(files, name, look)
-    const more = other.map(([add, look]) => ({ ...own, id: id + add, uses: long && add !== LYING ? maxDurability : 0, look, ...add === GUARD && { as: 'shield', carried: true } }))
+    const more = other.map(([add, look]) => ({ ...own, id: id + add, uses: add === OWN || (long && add === GUARD) ? maxDurability : 0, look, ...add === GUARD && { as: 'shield', carried: true } }))
     for (const one of [own, ...more]) {
       if (!groups.has(one.as)) groups.set(one.as, [])
       groups.get(one.as).push(one)
