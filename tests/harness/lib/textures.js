@@ -929,7 +929,8 @@ export async function runSlowAnswer ({ protocols, task, plugin, calcite, logDir,
       const run = { protocol, answer: `${gameVersionOf(protocol)}, answers after 35 s`, problems: [], parseErrors: [], handlerErrors: [], offers: [] }
       const username = `Slow${protocol}`
       const client = new MineflayerDriver({ port, protocol, username, trace: path.join(logDir, `${protocol}.txt`), report: run, log })
-      const joined = client.connect(75000)
+      // It counts from here on, and so has the time that it stands still in it.
+    const joined = client.connect(75000 + (stands ?? 0))
       const { wire } = client
       let heard = null
       let waiting = true
@@ -1015,7 +1016,8 @@ export async function runStandstill ({ protocols, waits, velocity = false, task,
         clock.read = clock.lines.length
       }
     }, 50)
-    const joined = client.connect(75000)
+    // It counts from here on, and so has the time that it stands still in it.
+    const joined = client.connect(75000 + (stands ?? 0))
     joined.catch(() => {})
     const { wire } = client
     wire.on('keep_alive', () => questions++)
