@@ -1,0 +1,381 @@
+{
+  "view": 6,
+  "max_fps": 60,
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule random_tick_speed 0",
+    "time set 6000",
+    "weather clear",
+    "kill @e[type=!player]",
+    "effect give {player} resistance infinite 4 true",
+    "fill -8 -61 -2 20 -61 12 smooth_stone",
+    "fill -8 -53 5 20 -53 8 packed_ice",
+    "setblock 0 -54 6 icicle[vertical_direction=down]",
+    "setblock 0 -55 6 icicle[vertical_direction=down]",
+    "setblock 0 -56 6 icicle[vertical_direction=down]",
+    "setblock 0 -57 6 icicle[vertical_direction=down]",
+    "setblock 0 -58 6 icicle[vertical_direction=down]",
+    "setblock 0 -59 6 icicle[vertical_direction=down]",
+    "setblock 4 -61 6 packed_ice",
+    "setblock 4 -60 6 icicle[vertical_direction=up]",
+    "setblock 4 -59 6 icicle[vertical_direction=up]",
+    "setblock 4 -58 6 icicle[vertical_direction=up]",
+    "setblock 4 -57 6 icicle[vertical_direction=up]",
+    "setblock 4 -56 6 icicle[vertical_direction=up]",
+    "setblock 4 -55 6 icicle[vertical_direction=up]",
+    "setblock 1 -61 6 end_stone",
+    "setblock -1 -61 6 end_stone",
+    "setblock 5 -61 6 end_stone",
+    "setblock 1 -60 6 chorus_plant[down=true,up=true]",
+    "setblock 1 -59 6 chorus_plant[down=true,up=true]",
+    "setblock 1 -58 6 chorus_plant[down=true,up=true]",
+    "setblock 1 -57 6 chorus_plant[down=true,up=true]",
+    "setblock 1 -56 6 chorus_flower",
+    "setblock -1 -60 6 chorus_plant[down=true,up=true]",
+    "setblock -1 -59 6 chorus_plant[down=true,up=true]",
+    "setblock -1 -58 6 chorus_plant[down=true,up=true]",
+    "setblock -1 -57 6 chorus_plant[down=true,up=true]",
+    "setblock -1 -56 6 chorus_flower",
+    "setblock 5 -60 6 chorus_plant[down=true,up=true]",
+    "setblock 5 -59 6 chorus_plant[down=true,up=true]",
+    "setblock 5 -58 6 chorus_plant[down=true,up=true]",
+    "setblock 5 -57 6 chorus_plant[down=true,up=true]",
+    "setblock 5 -56 6 chorus_flower",
+    "setblock 9 -59 6 chorus_plant[up=true] strict"
+  ],
+  "steps": [
+    {
+      "command": "gamemode survival {player}"
+    },
+    {
+      "command": "clear {player}"
+    },
+    {
+      "command": "item replace entity {player} hotbar.0 with minecraft:dirt 16"
+    },
+    {
+      "command": "item replace entity {player} hotbar.1 with minecraft:chorus_plant 16"
+    },
+    {
+      "command": "item replace entity {player} hotbar.2 with minecraft:iron_pickaxe"
+    },
+    {
+      "key": "1"
+    },
+    {
+      "stand": [
+        2.5,
+        0,
+        -1.5
+      ],
+      "look": [
+        2.5,
+        3,
+        6.5
+      ]
+    },
+    {
+      "wait": 3000
+    },
+    {
+      "shot": "icicles beside real chorus"
+    },
+    {
+      "stand": [
+        9.5,
+        0,
+        2.5
+      ],
+      "look": [
+        9.5,
+        1.5,
+        6.5
+      ]
+    },
+    {
+      "wait": 900
+    },
+    {
+      "shot": "one with an arm up that a command put there"
+    },
+    {
+      "stand": [
+        0.5,
+        0,
+        3.6
+      ],
+      "look": [
+        0.5,
+        3.5,
+        6.2
+      ]
+    },
+    {
+      "wait": 900
+    },
+    {
+      "shot": "aims at a middle piece that hangs"
+    },
+    {
+      "stand": [
+        0.5,
+        0,
+        3.6
+      ],
+      "look": [
+        0.5,
+        3.08,
+        6.2
+      ]
+    },
+    {
+      "wait": 700
+    },
+    {
+      "shot": "aims between two pieces"
+    },
+    {
+      "stand": [
+        4.5,
+        0,
+        3.6
+      ],
+      "look": [
+        4.5,
+        2.5,
+        6.2
+      ]
+    },
+    {
+      "wait": 900
+    },
+    {
+      "shot": "aims at a middle piece that stands"
+    },
+    {
+      "command": "fill -1 -59 2 6 -59 4 glass"
+    },
+    {
+      "stand": [
+        4.5,
+        2,
+        2.6
+      ],
+      "look": [
+        4.5,
+        3.6,
+        6.5
+      ]
+    },
+    {
+      "wait": 900
+    },
+    {
+      "hold": "w",
+      "ms": 1500
+    },
+    {
+      "wait": 500
+    },
+    {
+      "shot": "walked against a middle piece that stands"
+    },
+    {
+      "command": "data get entity {player} Pos"
+    },
+    {
+      "stand": [
+        0.5,
+        2,
+        2.6
+      ],
+      "look": [
+        0.5,
+        3.6,
+        6.5
+      ]
+    },
+    {
+      "wait": 900
+    },
+    {
+      "hold": "w",
+      "ms": 1500
+    },
+    {
+      "wait": 500
+    },
+    {
+      "shot": "walked against a middle piece that hangs"
+    },
+    {
+      "command": "data get entity {player} Pos"
+    },
+    {
+      "command": "fill -1 -59 2 6 -59 4 air"
+    },
+    {
+      "stand": [
+        2.5,
+        0,
+        3.6
+      ],
+      "look": [
+        2.05,
+        1.4,
+        6.4
+      ]
+    },
+    {
+      "wait": 900
+    },
+    {
+      "record": "dirt beside the chorus"
+    },
+    {
+      "wait": 900
+    },
+    {
+      "right": 80
+    },
+    {
+      "wait": 900
+    },
+    {
+      "cut": 1
+    },
+    {
+      "shot": "dirt beside the chorus"
+    },
+    {
+      "key": "2"
+    },
+    {
+      "command": "setblock 2 -58 6 air"
+    },
+    {
+      "stand": [
+        3.5,
+        0,
+        3.0
+      ],
+      "look": [
+        4.0,
+        2.4,
+        6.4
+      ]
+    },
+    {
+      "wait": 900
+    },
+    {
+      "record": "chorus put down beside an icicle"
+    },
+    {
+      "wait": 900
+    },
+    {
+      "right": 80
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "cut": 1
+    },
+    {
+      "shot": "chorus put down beside an icicle"
+    },
+    {
+      "key": "3"
+    },
+    {
+      "stand": [
+        0.5,
+        0,
+        3.6
+      ],
+      "look": [
+        0.5,
+        3.5,
+        6.2
+      ]
+    },
+    {
+      "wait": 900
+    },
+    {
+      "record": "a middle piece is dug"
+    },
+    {
+      "wait": 500
+    },
+    {
+      "press": "left"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "release": "left"
+    },
+    {
+      "wait": 900
+    },
+    {
+      "cut": 1
+    },
+    {
+      "shot": "the rest of it fell and the chorus stands"
+    },
+    {
+      "stand": [
+        4.5,
+        0,
+        3.6
+      ],
+      "look": [
+        4.5,
+        2.5,
+        6.2
+      ]
+    },
+    {
+      "wait": 700
+    },
+    {
+      "press": "left"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "release": "left"
+    },
+    {
+      "wait": 900
+    },
+    {
+      "shot": "the one that stood is cut"
+    },
+    {
+      "stand": [
+        2.5,
+        0,
+        -1.5
+      ],
+      "look": [
+        2.5,
+        3,
+        6.5
+      ]
+    },
+    {
+      "wait": 900
+    },
+    {
+      "shot": "what is left"
+    }
+  ]
+}
