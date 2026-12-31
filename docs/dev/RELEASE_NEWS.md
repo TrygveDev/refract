@@ -14,6 +14,7 @@ Before the next release, move those details into its release files. Remove each 
 - **A server's own pack can be 12 MB**, down from 13, for every version through 1.20.2 to hear newer sounds. The log says which don't.
 - **On 1.14 to 1.16.5, only one spyglass and one bucket of powder snow go in a slot, with the pack**, as it should be. They seemed to stack until the server took them apart again.
 - **On 1.14 to 1.15.2, wolf armor shows how worn it is, with the pack.** The bar hides while you ride.
+- **On 1.8 you can stay on top of a shulker.** After at most ten seconds you used to sink into it and be put back again and again, until it moved.
 
 ### Out with 0.5.0, but not in its texts
 
