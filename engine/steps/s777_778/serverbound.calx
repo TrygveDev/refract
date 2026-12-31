@@ -6,8 +6,8 @@ module steps.s777_778.serverbound
 import step.{Ctx, Handler}
 import steps.s777_778.clientbound.{settle, show}
 import steps.s777_778.coats.{dig, hand_out, lay, look_aside, shut, smoke, touches, writes_again}
-import steps.s777_778.hand.{SHIELD, as_sent, item_of}
-import steps.s777_778.items.{Turns, turns}
+import steps.s777_778.hand.{as_sent, item_of}
+import steps.s777_778.items.{SHIELD, Turns, turns}
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.obstacles.{Place}
 import steps.s777_778.stonecutter.{INPUT}
@@ -69,6 +69,7 @@ impl Handler<Store> for PlayerAction {
             ctx.store.coats.aside.dug()
         } else if (action == DROP_ALL_ITEMS or action == DROP_ITEM) and ctx.store.hand.wanted {
             ctx.store.hand.toss(action == DROP_ALL_ITEMS)
+            try settle(mut ctx)
         } else if (action == RELEASE_USE_ITEM or action == SWAP_HANDS) and ctx.store.hand.wanted {
             ctx.store.hand.let_go()
             try settle(mut ctx)
@@ -197,6 +198,7 @@ impl Handler<Store> for ContainerClose {
         if ctx.store.hand.wanted {
             let slots = ctx.store.hand.close()
             try show(mut ctx, slots, moved: true)
+            try settle(mut ctx)
         }
         // The answer to the last click comes too late, so a click that does nothing asks for the player's own window.
         if ctx.store.jukebox.clicked {
@@ -376,7 +378,8 @@ impl Handler<Store> for SetCreativeModeSlot {
         let given = out.into_bytes()
         ctx.w.raw(given)
         let stack = try as_sent(given)
-        var other = false
+        // A shield that was in the other hand may do nothing.
+        var other = item_of(stack) == some(SHIELD) and ctx.store.down.points(SHIELD, GUARD)
         if let looks = ctx.store.down.looks {
             if let item = item_of(stack) {
                 if let (look, _, _) = looks.goes_as(item) {
