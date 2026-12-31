@@ -19,6 +19,33 @@ import { shownOn } from '../../../tools/textures/shown.js'
 const USAGE = 'usage: slowest.js [path/to/xlate] [--ms] [--all] [clients ...]\n  xlate has to be built with calx build --release --fuel, and is $REFRACT_XLATE when none is named\n  --ms   go by the processor time instead of loop turns, the least of three runs\n  --all  print every case, not just the slowest'
 const args = process.argv.slice(2)
 const flag = name => args.includes(name) && !!args.splice(args.indexOf(name), 1)
+// Compare the two builds on the same runner for this branch.
+if (args.includes('--against')) {
+  const { buildHere, buildOf, commitOf } = await import('../lib/translator.js')
+  const { execFileSync } = await import('node:child_process')
+  const take = name => args.splice(args.indexOf(name), 2)[1]
+  const base = commitOf(take('--against'))
+  const out = take('--log-dir')
+  take('--slot')
+  take('--out')
+  const bytes = flag('--bytes')
+  process.env.REFRACT_CHEST_PAIR = '1'
+  const before = path.resolve(os.tmpdir(), 'xlate-before')
+  const after = path.resolve(os.tmpdir(), 'xlate-after')
+  await buildOf(base, before)
+  await buildHere(after)
+  const run = (side, exe, options) => {
+    const result = execFileSync(process.execPath, [process.argv[1], exe, '--all', ...options, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })
+    fs.writeFileSync(path.join(out, side + '.txt'), result)
+    console.log(side, result.split('\n').filter(row => /^\d|chest and an inventory of enchanted|full box of enchanted|enchanted sword/.test(row)).join('\n'))
+  }
+  run('before', before, [])
+  run('after', after, [])
+  run('before-ms', before, ['--ms'])
+  run('after-ms', after, ['--ms'])
+  if (bytes) execFileSync(process.execPath, ['tests/harness/bin/same-bytes.js', '--before', before, '--after', after, '--out', path.join(out, 'bytes.json')], { stdio: 'inherit' })
+  process.exit(0)
+}
 const [ms, all] = [flag('--ms'), flag('--all')]
 // What `real-client.yml` gives every program of its `bots`. This one starts no server and prints what it has to say.
 for (const name of ['--slot', '--log-dir', '--out']) if (args.includes(name)) args.splice(args.indexOf(name), 2)
@@ -229,7 +256,7 @@ try {
   fs.rmSync(dir, { recursive: true, force: true })
 }
 
-const show = n => ms ? `${n.toFixed(1)} ms` : `${Math.round(n)}k turns`
+const show = n => ms ? `${n.toFixed(3)} ms` : `${n.toFixed(3)}k turns`
 let over = 0
 const near = []
 const weigh = (protocol, what, spent, limit) => {

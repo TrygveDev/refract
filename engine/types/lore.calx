@@ -1,0 +1,59 @@
+/// The lore on several pieces of gear often has the same lines about damage, speed
+/// or enchantments. Keep a few for this packet only. Both a tag and a string have
+/// a definite end, so matching the bytes of a line tells it from every other one.
+module types.lore
+
+import wire.{Reader, Writer}
+
+const LINES: usize = 24
+const SIZE: usize = 512
+
+pub struct Lines<T> {
+    known: List<(u32, List<u8>, T)> = []
+}
+
+impl<T> Lines<T> {
+    fn already(self, r: mut Reader) -> usize? {
+        let first = r.next_four()
+        for (i, entry) in self.known.enumerate() {
+            if entry.0 == first and r.pass_same(entry.1) { return some(i) }
+        }
+        return none
+    }
+
+    fn room(self, r: Reader, start: usize, size: usize) -> bool {
+        return self.known.len() < LINES and size <= SIZE and r.mark() - start <= SIZE
+    }
+
+    fn keep(mut self, r: mut Reader, start: usize, made: own T) {
+        var came = Writer.new()
+        r.copy_since(start, mut came)
+        let end = r.mark()
+        r.seek(start)
+        let first = r.next_four()
+        r.seek(end)
+        self.known.push((first, came.into_bytes(), made))
+    }
+}
+
+/// A line written straight to the packet, in NBT or as letters.
+pub fn copy_line<S>(lines: mut Lines<Writer>, s: S, r: mut Reader, w: mut Writer, write: fn(S, mut Reader, mut Writer) ! Error) ! Error {
+    if let i = lines.already(mut r) {
+        w.append(lines.known[i].2)
+        return
+    }
+    let start = r.mark()
+    var made = Writer.new()
+    try write(s, mut r, mut made)
+    w.append(made)
+    if lines.room(r, start, made.len()) and made.problem() == none { lines.keep(mut r, start, made) }
+}
+
+/// A line kept as JSON in a stack's tag.
+pub fn read_line(lines: mut Lines<String>, r: mut Reader, read: fn(mut Reader) -> String ! Error) -> String ! Error {
+    if let i = lines.already(mut r) { return lines.known[i].2.copy() }
+    let start = r.mark()
+    let made = try read(mut r)
+    if lines.room(r, start, made.len()) { lines.keep(mut r, start, made.copy()) }
+    return made
+}

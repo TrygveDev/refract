@@ -8,13 +8,14 @@ import std.nbt.{Tag}
 import steps.s765_766.blocks.{CHANGED, entity_down}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through, WAKE}
-import steps.s765_766.items.{Stack, read_cost, read_stack, slot_down, write_slot}
+import steps.s765_766.items.{Stack, in_window, read_cost, read_stack, slot_down, write_slot}
 import steps.s765_766.sizes
 import steps.s765_766.spawners.{DISPLAYS, Told}
 import steps.s765_766.particles.{ENTITY_EFFECT_765, EXPLOSION_765, Particle, read_particle, rgb, write_particle}
 import steps.s765_766.store.{AREA_EFFECT_CLOUD_766, BOGGED_766, FALLING_BLOCK_766, HORSE_766, LLAMA_766, OMINOUS_ITEM_SPAWNER_766, Store, TRADER_LLAMA_766, named, plain}
 import steps.s765_766.names.{DYES, RECIPE_SERIALIZERS}
 import textures.bones.{Vec}
+import types.lore.{Lines}
 import types.changed.{pass_records}
 import types.chunk.{sections}
 import types.column.{Column}
@@ -844,9 +845,10 @@ impl Handler<Store> for ContainerContent {
         ctx.w.varint(try ctx.r.varint())
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(n))
+        var lines = some(Lines<String> {})
         for _ in 0usize..n {
             note(mut ctx)
-            try slot_down(ctx.store, mut ctx.r, mut ctx.w)
+            write_slot(mut ctx.w, try in_window(ctx.store, mut ctx.r, mut lines, 0, written: true))
         }
         note(mut ctx)
         try slot_down(ctx.store, mut ctx.r, mut ctx.w)

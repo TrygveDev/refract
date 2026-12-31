@@ -186,6 +186,12 @@ export function largeServer () {
   add('a double chest and an inventory of boxes of blocks', false, ...filled(81, double, n => box(many(27, i => plain(n * 27 + i)))))
   add('a full box in a slot', true, ['set_slot', { windowId: 0, stateId: 1, slot: 20, item: box(many(27, i => gear(9000 + i))) }])
   add('a chest and an inventory of enchanted gear', false, ...filled(chest, chest, i => gear(3000 + i)))
+  if (process.env.REFRACT_CHEST_PAIR) {
+    add('same chest opened again', false, ...filled(chest, chest, i => gear(3000 + i)))
+    add('a chest of cobblestone', false, ...filled(27, chest, i => stack('cobblestone', 1 + i)))
+    add('cobblestone in a slot', true, ['set_slot', { windowId: 0, stateId: 7, slot: 22, item: stack('cobblestone', 21) }])
+    add('a chest of different lines', false, ...filled(chest, chest, i => stack('paper', 1, [{ type: 'lore', data: many(4, j => compound({ text: s('Line ' + i + ', ' + j), color: s('blue') })) }])))
+  }
   add('a chest and an inventory of blocks', false, ...filled(chest, chest, i => plain(5000 + i)))
   add('a chest with 27 books of 50 pages', false, ...filled(27, chest, i => book(i, DAY, 290)))
   add('a chest with 27 Chinese books of 50 pages', false, ...filled(27, chest, i => book(i, '今天我们去了山上的矿洞，', 170)))
