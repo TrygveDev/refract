@@ -38,8 +38,8 @@ on:
         type: boolean
         default: true
       at_once:
-        description: How many versions to play at the same time, and how many programs of bots. The repository's other workflows share the machines
-        default: "4"
+        description: "How many versions to play at the same time, and how many programs of bots. Empty for ten, or four while others wait for a machine"
+        default: ""
       per_machine:
         description: "How many versions share a machine, one or two"
         default: "1"
@@ -100,6 +100,7 @@ jobs:
     outputs:
       machines: ${{ steps.plan.outputs.machines }}
       bots: ${{ steps.plan.outputs.bots }}
+      at_once: ${{ steps.plan.outputs.at_once }}
       calcite: ${{ steps.calcite.outputs.key }}
     steps:
       - uses: actions/checkout@v4
@@ -127,9 +128,17 @@ jobs:
           PER_MACHINE: ${{ inputs.together && '5' || inputs.per_machine }}
           TOGETHER: ${{ inputs.together }}
           SEVERAL: ${{ inputs.several }}
+          AT_ONCE: ${{ inputs.at_once }}
           GH_TOKEN: ${{ github.token }}
         run: |
           [[ "$PER_MACHINE" =~ ^[12]$ || "$TOGETHER" = true ]] || { echo "::error::per_machine is 1 or 2"; exit 1; }
+          # All workflows share the machines, and `ci` shouldn't stand in line behind a long round.
+          if [ -z "$AT_ONCE" ]; then
+            waiting="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=queued&per_page=1" --jq .total_count || echo unknown)"
+            if [ "$waiting" = 0 ]; then AT_ONCE=10; else AT_ONCE=4; fi
+            echo "At most $AT_ONCE at a time, as this many runs wait for a machine: $waiting"
+          fi
+          echo "at_once=$AT_ONCE" >> "$GITHUB_OUTPUT"
           # Only what the branch can have changed for: docs/dev/REAL_CLIENTS.md.
           if [ "$VERSIONS" = reached ]; then
             changed="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$(git -C refract rev-parse HEAD)" --jq '.files[] | .filename, .previous_filename // empty')"
@@ -266,7 +275,7 @@ jobs:
     strategy:
       fail-fast: false
       # The repository's other workflows share the same runners.
-      max-parallel: ${{ fromJSON(inputs.at_once) }}
+      max-parallel: ${{ fromJSON(needs.build.outputs.at_once) }}
       matrix:
         versions: ${{ fromJSON(needs.build.outputs.machines) }}
     env:
@@ -396,7 +405,7 @@ jobs:
     timeout-minutes: ${{ contains(matrix.run, '--minutes 60') && 90 || 45 }}
     strategy:
       fail-fast: false
-      max-parallel: ${{ fromJSON(inputs.at_once) }}
+      max-parallel: ${{ fromJSON(needs.build.outputs.at_once) }}
       matrix:
         include: ${{ fromJSON(needs.build.outputs.bots) }}
     steps:

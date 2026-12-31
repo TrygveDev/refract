@@ -231,6 +231,7 @@ pub fn done(g: GlobalCtx, target: u64) -> bool ! AbiError {
         return false
     }
     let r = try result(g, AsyncOp { raw: u64_le(try input(g)) })
+    if making.says_nothing(number, r.ok) { return true }
     let hash = if let p = r.pack { p.sha1.copy() } else { String() }
     var s = try server(g)
     let ours = making.took(mut s, number, Answer { ok: r.ok, error: r.error, data: r.data, status: r.status, sha1: hash })
@@ -264,7 +265,7 @@ pub fn asked(g: GlobalCtx) ! AbiError {
             return
         }
         // Without a word within a second the client is let in.
-        if let Coming = making.stands(s, at) { say(g, connection, ready_message(String(BEING_MADE))) }
+        if let Coming = making.stand(s)[at] { say(g, connection, ready_message(String(BEING_MADE))) }
     }
     answer(g, s)
 }
@@ -308,10 +309,11 @@ fn answer(g: GlobalCtx, s: Server) {
         return
     }
     let ok(now) = g.server_tick() else return
+    let stand = making.stand(s)
     var left = List<Waiting>()
     var changed = false
     for one in all {
-        match making.stands(s, one.pack) {
+        match stand[one.pack] {
             Served => {
                 let url = match g.resource_pack_url(Connection { raw: one.connection }, name_of(s.all[one.pack])) {
                     ok(at) => at,

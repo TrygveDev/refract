@@ -391,7 +391,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       since = { client: client.lines.length, server: server.lines.length }
     }
     // In by the first server of the list, which is on the screen. `ready` is waited for before the click that joins.
-    player.enter = async ({ joined: heard, ready } = {}) => {
+    player.enter = async ({ joined: heard, ready, seen } = {}) => {
       // Out of the game its pack goes, and on a slow machine the list is still under the loading screen, which takes no
       // clicks. A player clicks again. The game says "Connecting to" as soon as it has taken one. A double click on the
       // server would do too, but a game that draws slowly may not take it as one.
@@ -420,6 +420,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       if (asks && !want.early) await reply()
       await hears()
       await player.seesGame()
+      seen?.()
       await sleep(1000)
     }
     // Out by the last button of the game's menu, to the list of servers.
@@ -757,9 +758,9 @@ run(async () => {
   // The server's own pack without one of Refract's.
   if (pack?.answer === 'own') pack.alone = /^newer_textures = false\s*$/m.test(settings)
 
-  const startServer = (o) => untouched ? freshServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), feet: FEET, budgetMs: values.budget }) : calciteServer({ ...o, calcite: values.calcite, plugin: path.resolve(updates ? values.against : values.plugin), beside, dataPacks, settings: o.source ? `${settings}\nnewer_textures_source = "${o.source}"\n` : settings, operator, args: account?.server.args, properties: { ...world, ...account?.server.properties, ...(account ? { 'enforce-secure-profile': enforced } : {}), ...o.properties } })
+  const startServer = (o) => untouched ? freshServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), feet: FEET, budgetMs: values.budget }) : calciteServer({ ...o, soon: pack && !pack.alone && !['early', 'late'].includes(pack.comes), calcite: values.calcite, plugin: path.resolve(updates ? values.against : values.plugin), beside, dataPacks, settings: o.source ? `${settings}\nnewer_textures_source = "${o.source}"\n` : settings, operator, args: account?.server.args, properties: { ...world, ...account?.server.properties, ...(account ? { 'enforce-secure-profile': enforced } : {}), ...o.properties } })
   const startBoth = (o) => serversBehindVelocity({ ...o, account, calcite: values.calcite, plugin: path.resolve(values.plugin), settings })
-  // The server takes 20 seconds until it has its packs, and the game is downloaded meanwhile. Not when another server
+  // The server takes some seconds until it has its packs, and the game is downloaded meanwhile. Not when another server
   // comes first, or when it has to be told of a pack that isn't made yet. The session waits for it and says what went wrong.
   let ahead = null
   if (!control && !['own', 'early', 'late'].includes(pack?.answer)) {
@@ -832,6 +833,7 @@ async function inTurns ({ values, version, out, work, downloads, size, log }) {
   const { backend: port, slot: number } = portsFor(values.slot)
   const installed = await install(version, downloads, { log })
   const [rows, reports] = [[], []]
+  const pack = kindOf(values.pack || 'sounds')
   for (const name of values.against ? ['other', 'ours', 'ours', 'other'] : ['ours']) {
     const at = `${rows.length + 1}-${name}`
     log(`turn ${at}`)
@@ -846,18 +848,19 @@ async function inTurns ({ values, version, out, work, downloads, size, log }) {
       size,
       ...lineOf(values.latency),
       tools: values.tools,
-      pack: kindOf('sounds'),
+      pack,
       scenarios: [],
       others: Number(values.others),
       // The other build may be one without them.
-      discs: name === 'ours',
-      startServer: (o) => calciteServer({ ...o, calcite: values.calcite, plugin: path.resolve(builds[name]), settings: 'debug = true\nnewer_sounds = true\n' }),
+      discs: pack.sounds && name === 'ours',
+      startServer: (o) => calciteServer({ ...o, calcite: values.calcite, plugin: path.resolve(builds[name]), settings: `debug = true\nnewer_textures_1_8 = true\nnewer_sounds = ${pack.sounds}\n` }),
       log
     })
     reports.push(report)
     rows.push({ name, waits: report.waits })
   }
-  const text = `${besideEachOther(rows)}\n${summary(version, reports)}`
+  // How long a game loads says nothing without the processor.
+  const text = `On ${os.cpus().length} x ${os.cpus()[0]?.model.trim()}.\n${besideEachOther(rows)}\n${summary(version, reports)}`
   fs.writeFileSync(path.join(out, 'waits.json'), JSON.stringify(rows, null, 2) + '\n')
   fs.writeFileSync(path.join(out, 'summary.md'), text)
   process.stdout.write(text)

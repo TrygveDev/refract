@@ -25,7 +25,7 @@ module words.component
 import std.nbt.{Tag, parse_snbt}
 import words.english.{english}
 import words.lookup.{Known, all_keys, find}
-import words.readable.{readable}
+import words.readable.{make_readable}
 
 /// The first protocol (1.19.4) whose `translate` contents have a `fallback`.
 pub const FALLBACK_FROM: i32 = 762
@@ -69,18 +69,19 @@ impl Words {
     /// `tag` for this client. Anything that holds components may be given (a list, an item's
     /// components, a registry entry): every compound with a `translate` text in it is taken for
     /// one, which nothing else in the data a client gets has.
-    pub fn adapt(mut self, tag: Tag) -> Tag {
-        return adapted(tag, mut self)
+    pub fn adapt(mut self, tag: own Tag) -> Tag {
+        var text = tag
+        change(mut text, mut self)
+        return text
     }
 
     /// The component `tag` for this client, where only its own key is new: a step made it from
     /// texts that `adapt` has been through. Those are left alone, since an old client's own key
     /// isn't one the newest version has.
-    pub fn adapt_outer(mut self, tag: Tag) -> Tag {
-        return match tag {
-            Tag.Compound(m) => Tag.Compound(rewritten(m, m.copy(), mut self)),
-            other => other.copy(),
-        }
+    pub fn adapt_outer(mut self, tag: own Tag) -> Tag {
+        var text = tag
+        if let Tag.Compound(m) = mut text { rewrite(mut m, mut self) }
+        return text
     }
 
     fn note(mut self, key: String) {
@@ -90,43 +91,28 @@ impl Words {
     }
 }
 
-fn adapted(tag: Tag, words: mut Words) -> Tag {
-    return match tag {
+// A tree of texts is changed where it stands: a copy of it at each level is what took the longest.
+fn change(tag: mut Tag, words: mut Words) {
+    match mut tag {
         Tag.List(items) => {
-            var out = List<Tag>()
-            for item in items {
-                out.push(adapted(item, mut words))
-            }
-            Tag.List(out)
+            for item in mut items { change(mut item, mut words) }
         },
-        Tag.Compound(m) => Tag.Compound(component(m, mut words)),
-        other => other.copy(),
+        Tag.Compound(m) => {
+            // First what the client can't read at all: what stands in for it may be a key, too.
+            make_readable(mut m, words.client)
+            for v in mut m.values() { change(mut v, mut words) }
+            rewrite(mut m, mut words)
+        },
+        _ => {},
     }
 }
 
-fn component(m: LinkedMap<String, Tag>, words: mut Words) -> LinkedMap<String, Tag> {
-    // First what the client can't read at all: what stands in for it may be a key, too.
-    if let other = readable(m, words.client) {
-        return with_parts(other, mut words)
-    }
-    return with_parts(m, mut words)
-}
-
-fn with_parts(m: LinkedMap<String, Tag>, words: mut Words) -> LinkedMap<String, Tag> {
-    var out = LinkedMap<String, Tag>()
-    for (k, v) in m {
-        out.insert(k.copy(), adapted(v, mut words))
-    }
-    return rewritten(m, out, mut words)
-}
-
-// The component `m` itself, whose parts are already as the client gets them in `parts`.
-fn rewritten(m: LinkedMap<String, Tag>, parts: own LinkedMap<String, Tag>, words: mut Words) -> LinkedMap<String, Tag> {
-    var out = parts
-    let key = text_at(m, "translate") else return out
+// The component `m` itself, whose parts are already as the client gets them.
+fn rewrite(m: mut LinkedMap<String, Tag>, words: mut Words) {
+    let key = text_at(m, "translate") else return
     let own_fallback = text_at(m, "fallback")
     // The newest game reads past one that isn't a string. 1.19.4 to 1.20.2 close the connection over it.
-    if own_fallback == none { _ = out.remove("fallback") }
+    if own_fallback == none { _ = m.remove("fallback") }
     let known = match find(key, words.client) {
         Known.Foreign => Known.Foreign,
         _ if words.letters => Known.Lost,
@@ -135,35 +121,37 @@ fn rewritten(m: LinkedMap<String, Tag>, parts: own LinkedMap<String, Tag>, words
     match known {
         Known.Same => {},
         Known.As { key: old, order } => {
-            out.insert(String("translate"), Tag.String(old))
+            m.insert(String("translate"), Tag.String(old))
             if order.len() > 0usize {
-                out.insert(String("with"), Tag.List(reordered(arguments(out), order)))
+                let args = reordered(arguments(m), order)
+                m.insert(String("with"), Tag.List(args))
             }
         },
         Known.Lost => {
-            let args = arguments(out)
+            let args = arguments(m)
             let ours = english(key, args.len())
             if own_fallback == none and not ours.written {
                 words.note(key)
             }
             let text = own_fallback ?? ours.text
             if words.client >= FALLBACK_FROM {
-                out.insert(String("fallback"), Tag.String(text))
+                m.insert(String("fallback"), Tag.String(text))
             } else {
-                return written_out(out, text, args, mut words)
+                let written = written_out(m, text, args, mut words)
+                m = written
             }
         },
         Known.Foreign => {
             words.note(key)
             if let text = own_fallback {
                 if words.client < FALLBACK_FROM {
-                    let args = arguments(out)
-                    return written_out(out, text, args, mut words)
+                    let args = arguments(m)
+                    let written = written_out(m, text, args, mut words)
+                    m = written
                 }
             }
         },
     }
-    return out
 }
 
 fn text_at(m: LinkedMap<String, Tag>, key: str) -> String? {
@@ -449,8 +437,8 @@ fn a_fallback_the_server_sent_goes_first() {
 fn a_key_that_isn_t_vanilla_s_is_left_alone_and_noted() {
     var words = Words.new(47)
     let sent = parse(#"{translate:"my_pack.greeting"}"#)
-    assert(words.adapt(sent) == sent)
-    assert(words.adapt(sent) == sent)
+    assert(words.adapt(sent.copy()) == sent)
+    assert(words.adapt(sent.copy()) == sent)
     assert(words.missing == [String("my_pack.greeting")], "{words.missing}")
 }
 
@@ -489,7 +477,7 @@ fn a_text_has_a_limit_on_its_length() {
         tag = level
     }
     var words = Words.new(47)
-    let got = words.adapt(tag).to_snbt()
+    let got = words.adapt(tag.copy()).to_snbt()
     assert(got.len() > 1000usize and got.len() < 65535usize, "{got.len()}")
     // The limit is the packet's, whatever the number of texts in it.
     let more = words.adapt(Tag.List([tag.copy(), tag.copy(), tag])).to_snbt()
