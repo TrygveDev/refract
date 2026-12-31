@@ -5,9 +5,12 @@
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import http from 'node:http'
+import { createRequire } from 'node:module'
 import { chatKeyService } from '../chat-keys.js'
-import { toProtocol } from '../versions.js'
+import { clientLibrary, toProtocol } from '../versions.js'
 import { expect } from './player.js'
+
+const { createClient } = createRequire(import.meta.url)('minecraft-protocol')
 
 /** The newest version whose chat 26.4.1 can't check, 1.19.2: what the game signs there, it signs in another way. */
 const UNSIGNED = 760
@@ -31,36 +34,45 @@ const pem = (key, type, name) => `-----BEGIN RSA ${name} KEY-----\n${key.export(
 
 /**
  * The service for the player `name`, on `port`, or on a free one with 0. `client` is what the game is started with and `server` what Calcite is.
- * `asked` has the paths they asked for, without what was in the questions. Without `chatKey` the player gets none.
+ * `asked` has the paths they asked for, without what was in the questions. Without `chatKey` the player gets none. `another` adds a player
+ * who is no game of Mojang's, and gets no chat key.
  */
 export async function startAccount (port, name, { chatKey = true } = {}) {
-  const uuid = randomUUID()
-  const token = randomUUID()
-  const id = uuid.replaceAll('-', '')
+  const players = []
+  const another = (name) => {
+    const uuid = randomUUID()
+    const player = { name, uuid, id: uuid.replaceAll('-', ''), token: randomUUID(), joining: null }
+    players.push(player)
+    return player
+  }
+  const { uuid, id, token } = another(name)
   const keys = chatKeyService()
   const asked = []
   let origin
-  let joining = null
-  const profile = { id, name, properties: [] }
+  const profile = ({ id, name }) => ({ id, name, properties: [] })
   const allowed = { enabled: true }
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1')
     let body = ''
     for await (const part of req) if ((body += part).length > 65536) return req.destroy()
-    const what = `${req.method} ${url.pathname.replace(id, '<id>').replace(uuid, '<id>')}`
+    const named = players.find(p => url.pathname.includes(p.id) || url.pathname.includes(p.uuid))
+    const what = `${req.method} ${named ? url.pathname.replace(named.id, '<id>').replace(named.uuid, '<id>') : url.pathname}`
     asked.push(what)
     switch (what) {
       case 'POST /session/minecraft/join': {
         const { accessToken, selectedProfile, serverId } = JSON.parse(body)
-        if (accessToken !== token || String(selectedProfile).replaceAll('-', '') !== id) return res.writeHead(403).end()
-        joining = serverId
+        const player = players.find(p => p.token === accessToken && p.id === String(selectedProfile).replaceAll('-', ''))
+        if (!player) return res.writeHead(403).end()
+        player.joining = serverId
         return res.writeHead(204).end()
       }
-      case 'GET /session/minecraft/hasJoined':
-        if (!joining || url.searchParams.get('username') !== name || url.searchParams.get('serverId') !== joining) return res.writeHead(204).end()
-        joining = null
-        return json(res, profile)
-      case 'GET /session/minecraft/profile/<id>': return json(res, profile)
+      case 'GET /session/minecraft/hasJoined': {
+        const player = players.find(p => p.joining && p.name === url.searchParams.get('username') && p.joining === url.searchParams.get('serverId'))
+        if (!player) return res.writeHead(204).end()
+        player.joining = null
+        return json(res, profile(player))
+      }
+      case 'GET /session/minecraft/profile/<id>': return json(res, profile(named))
       case 'GET /player/attributes':
         return json(res, { privileges: { onlineChat: allowed, multiplayerServer: allowed, multiplayerRealms: allowed, telemetry: { enabled: false } }, profanityFilterPreferences: { profanityFilterOn: false } })
       case 'GET /privileges': return json(res, { privileges: { onlineChat: allowed, multiplayerServer: allowed, multiplayerRealms: allowed } })
@@ -96,6 +108,8 @@ export async function startAccount (port, name, { chatKey = true } = {}) {
   origin = `http://127.0.0.1:${server.address().port}`
   return {
     asked,
+    origin,
+    another,
     client: { origin, id, token },
     server: { args: [`-Dminecraft.api.discovery.host=${origin}/discovery`], properties: { 'online-mode': true } },
     close: () => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)) }
@@ -122,12 +136,47 @@ export async function startKeys (port, from = KEYS) {
   }
 }
 
+/** Whom the player meets with `unsigned-chat-for-older-versions`, and on which version. */
+const OLDER = { name: 'Older', version: '1.16.5' }
+
+/** That player, logged in with the service of `account`. `heard` has the chat they were sent, as JSON. */
+async function meetOlder (account, port) {
+  const { version } = clientLibrary(toProtocol(OLDER.version))
+  const player = account.another(OLDER.name)
+  const heard = []
+  const bot = createClient({
+    host: '127.0.0.1',
+    port,
+    version,
+    username: OLDER.name,
+    hideErrors: true,
+    sessionServer: account.origin,
+    haveCredentials: true,
+    accessToken: player.token,
+    auth (client, options) {
+      client.username = OLDER.name
+      client.session = { selectedProfile: { id: player.id } }
+      options.connect(client)
+    }
+  })
+  let ended = null
+  bot.on('error', err => { ended ??= err.message })
+  bot.on('end', why => { ended ??= why })
+  bot.on('position', p => bot.write('teleport_confirm', { teleportId: p.teleportId }))
+  bot.on('chat', p => heard.push(p.message))
+  const joined = once(bot, 'position').then(() => true, () => false)
+  if (!await Promise.race([joined, new Promise(resolve => setTimeout(resolve, 15000, false))])) throw new Error(`${OLDER.name} on ${OLDER.version} did not get in: ${ended}`)
+  return { heard, say: (message) => bot.write('chat', { message }), leave: () => bot.end() }
+}
+
 /**
- * Whether the others see what the player writes. `enforced` is the server's `enforce-secure-profile`. Up to 1.19.2 the
- * answer is no while it is on, and the player and the server's log have to say so.
+ * Whether the others see what the player writes. `enforced` is the server's `enforce-secure-profile`, and with `older` it lets those up to 1.19.2
+ * write unsigned all the same. Without it the answer is no for them while chat is enforced, and the player and the server's log have to say so.
+ * With it the player also meets one on 1.16.5, and each has to see what the other writes.
  */
-export function onlineChat (version, enforced) {
+export function onlineChat (version, { enforced, older = false }, account) {
   const signs = toProtocol(version) > UNSIGNED
+  const refused = enforced && !older && !signs
   return async (t) => {
     const { client, server } = t
     // The server marks what nobody signed.
@@ -138,7 +187,7 @@ export function onlineChat (version, enforced) {
       await t.sleep(2000)
       t.shot(name)
       const line = seen(from, shown)
-      if (enforced && !signs) {
+      if (refused) {
         expect(!line, `the server took it: ${line}`)
         expect(server.lines.slice(from).some(l => /Failed to update secure chat state|requires signable arguments/.test(l)), 'the server says nothing about it')
       } else {
@@ -148,6 +197,32 @@ export function onlineChat (version, enforced) {
     }
     await t.check('write something', () => write('Hello everybody', `<${t.name}> Hello everybody`, 'after writing something'))
     await t.check('write a command with words in it', () => write('/me waves', `* ${t.name} waves`, 'after a command with words'))
+    if (older) {
+      await t.check(`talk with a player on ${OLDER.version}`, async (notes) => {
+        const other = await meetOlder(account, server.port)
+        try {
+          const from = client.lines.length
+          for (const line of ['Hello from an older game', '/me nods', `/msg ${t.name} psst`]) {
+            other.say(line)
+            await t.sleep(1000)
+          }
+          await t.sleep(1000)
+          t.shot('after what an older player wrote')
+          const chat = notes.shown = client.lines.slice(from).filter(l => l.includes('[CHAT]')).map(l => l.slice(l.indexOf('[CHAT]') + 7))
+          for (const text of [`<${OLDER.name}> Hello from an older game`, `* ${OLDER.name} nods`]) expect(chat.includes(text), `the game doesn't show "${text}"`)
+          expect(chat.some(l => l.includes(OLDER.name) && l.endsWith('psst')), 'the game doesn\'t show the whisper')
+          expect(!chat.some(l => /validation/i.test(l)), 'the game says that chat is not valid')
+          for (const [line, word] of [['Hello yourself', 'yourself'], [`/msg ${OLDER.name} pssst`, 'pssst']]) {
+            await client.say(line)
+            await t.sleep(2000)
+            expect(other.heard.some(m => m.includes(word)), `${OLDER.name} doesn't hear "${line}"`)
+          }
+          t.shot('after an answer to an older player')
+        } finally {
+          other.leave()
+        }
+      })
+    }
     await t.check('write another command', async () => {
       await client.say('/help')
       await t.sleep(1500)
@@ -156,7 +231,7 @@ export function onlineChat (version, enforced) {
     await t.check('join again', () => t.leaveAndJoin())
     await t.check('the log says who can\'t chat, once and only where it happens', async (notes) => {
       notes.times = server.lines.filter(l => /can't chat on this server/.test(l)).length
-      expect(notes.times === (enforced && !signs ? 1 : 0), `${notes.times} times`)
+      expect(notes.times === (refused ? 1 : 0), `${notes.times} times`)
     })
   }
 }
