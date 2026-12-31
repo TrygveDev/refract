@@ -10,6 +10,7 @@ Record later changes here when the pull request title alone would miss something
 Before the next release, move those details into its release files. Remove each line once you have covered it.
 
 - On 1.13 to 1.13.2 with the pack, you can see whether a lectern has a book on it.
+- **On 1.8 with the pack, 141 newer whole blocks look like themselves up close**, up from 101: now also stripped logs, resin, sulfur, cinnabar and calcite bricks, packed mud, honeycomb and corals.
 - **The game downloads its pack again once.** Since 0.5.0, 26 of the 31 packs had changed anyway. Only 1.8 to 1.12.2 get a new download just for the order of the files. From now on, changing one pack leaves the others alone.
 - **On 1.16 to 1.19.3, floating text from plugins has its own size with the pack, with its own box and its shadow.** It used to look like a name tag, however large the plugin made it. On 1.19.3 and older, floating text also stands a pixel lower, as on 26.4.
 - **On 1.9 to 1.19.3, players are no longer thrown out when a plugin takes away more than 64 moving blocks, items or texts at once.** That could happen on 0.5.0 too.

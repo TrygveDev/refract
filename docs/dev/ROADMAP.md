@@ -25,10 +25,11 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
 
 ### Textures
 
-- **With the pack, 1.8 shows 210 of the 948 newer blocks with their own look.** *Measured.* The [block report](../BLOCK_LOOKS.md) lists the rest and explains why.
-  - 63 use spare states. [No useful spare states remain](LEGACY_TEXTURES.md#18-to-1122).
-  - 46 already look right. Some, such as banners and heads, use extra block data.
-  - 101 full blocks use [armor stands with one picture per side](LEGACY_TEXTURES.md#whole-blocks-on-18) up close. The stands can show full blocks and one lantern. They cannot show stairs, slabs, plants or doors.
+- **With the pack, 1.8 shows 253 of the 948 newer blocks with their own look.** *Measured.* The [block report](../BLOCK_LOOKS.md) lists the rest and explains why.
+  - 63 use spare states. 39 more states are spare and wait for a block: 16 of the comparator, 10 of each trapdoor, two of a tripwire and one of vines.
+  - 49 already look right. Some, such as banners and heads, use extra block data.
+  - 141 full blocks use [armor stands with one picture per side](LEGACY_TEXTURES.md#whole-blocks-on-18) up close. The stands can show full blocks and one lantern.
+    Another 77 full blocks still wait. Leaves, stained glass, trapdoors and what is drawn as a flat picture can carry more pictures, and nobody has tried stairs and slabs with half a picture yet.
   - A falling block could show any state without an item, but no state is free. Hiding it below or behind a block would also intercept clicks.
     When you aim, 1.8.9 expands each entity's box by 0.1 (`Entity.getCollisionBorderSize`, *read in the 1.8.9 jar*).
     That leaves 0.09 sticking out on the sides and 0.08 on top.
