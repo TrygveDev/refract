@@ -16,8 +16,11 @@ const MOST: i32 = 5
 /// in front of it.
 const REACH: f64 = 9.5
 
-/// For how many ticks after the world has moved, and after the last time that moves came at once: a slow computer stands still again and again.
-const LASTS: i64 = 200
+/// A slow computer can stand still several times after a shift. Stop after ten seconds even if moves still arrive together.
+const LASTS_MS: i64 = 10000
+
+/// Five moves in two ticks keep up with a game at 20 moves a second only while a tick takes at most 125 ms.
+const PAIR_MS: i64 = 250
 
 /// So many packets never wait. A player who says more is let go at once.
 const FULL: usize = 400
@@ -41,7 +44,11 @@ pub struct Strides {
     start: (f64, f64, f64)? = none
     last: (f64, f64, f64)? = none
     steered: bool = false
-    until: i64 = -1
+    until_ms: i64? = none
+    // When a row began to wait, its length then, and whether to let the whole row go.
+    sample: (i64, i64, usize)? = none
+    release: bool = false
+    pub keep_alive: i32 = -1
     tick: i64 = -1
     left: i32 = MOST
     went: i32 = 0
@@ -56,11 +63,14 @@ impl Strides {
         self.moves = moves
         self.steers = steers
         self.corrects = corrects
-        self.until = now + LASTS
+        self.budget(now)
+        self.until_ms = none
+        self.sample = none
+        self.release = false
     }
 
     /// It is tick `now`.
-    pub fn clock(mut self, now: i64) {
+    fn budget(mut self, now: i64) {
         if now == self.tick { return }
         let follows = now == self.tick + 1
         self.tick = now
@@ -69,6 +79,27 @@ impl Strides {
         self.from = if follows { self.start } else { self.last }
         self.start = self.last
         self.steered = false
+    }
+
+    /// Once per host tick. Compare whole pairs of ticks: one can have five moves and the next none.
+    pub fn clock(mut self, now: i64, ms: i64) {
+        self.budget(now)
+        if let end = self.until_ms {
+            if ms >= end { self.release = true }
+        } else {
+            self.until_ms = some(ms + LASTS_MS)
+        }
+        let count = self.waiting.len()
+        if count == 0 {
+            self.sample = none
+            return
+        }
+        if let (tick, at, before) = self.sample {
+            if now - tick < 4 { return }
+            // Give a burst two pairs to clear. A falling boat can take longer on a healthy server.
+            if count >= before and (ms - at) * 2 >= PAIR_MS * (now - tick) { self.release = true }
+        }
+        self.sample = some((now, ms, count))
     }
 
     /// The server has set back what the player steers. Where it was before that is of no use any more, and each such move would set it back once more.
@@ -87,22 +118,25 @@ impl Strides {
     pub fn waits(self) -> bool { return not self.waiting.is_empty() }
 
     /// Whether there is nothing more to do.
-    pub fn over(self) -> bool { return self.waiting.is_empty() and self.tick > self.until }
+    pub fn over(self) -> bool { return self.waiting.is_empty() and self.release }
 
-    pub fn add(mut self, one: own Said) { self.waiting.push_last(one) }
+    pub fn add(mut self, one: own Said) {
+        self.waiting.push_last(one)
+        if self.waiting.len() >= FULL { self.release = true }
+    }
 
     /// The next one, if this tick still has room for it.
     pub fn next(mut self) -> Said? {
+        if self.release { return self.waiting.pop_first() }
         if self.waiting.is_empty() { return none }
         let id = self.waiting[0usize].id
-        let full = self.waiting.len() >= FULL
         if id == self.steers {
             let to = place(self.waiting[0usize].body)
-            if not full and (not self.open or (self.steered and far(self.from, to) + far(self.last, to) > REACH)) { return none }
+            if not self.open or (self.steered and far(self.from, to) + far(self.last, to) > REACH) { return none }
             self.steered = true
             self.last = to
         } else if self.moves.contains(id) {
-            if not full and (not self.open or self.left == 0) { return none }
+            if not self.open or self.left == 0 { return none }
             self.left -= 1
             self.went += 1
         }
@@ -112,8 +146,8 @@ impl Strides {
     /// Nothing more goes up in this call. Whether to ask the host for a turn, as the player may say nothing by themselves.
     pub fn asks(mut self) -> bool {
         self.open = false
-        if not self.waiting.is_empty() { self.until = self.until.max(self.tick + LASTS) }
         if self.waiting.is_empty() {
+            self.sample = none
             self.asked = none
             return false
         }
@@ -142,7 +176,7 @@ fn far(from: (f64, f64, f64)?, to: (f64, f64, f64)?) -> f64 {
 // What goes to the server in tick `now`.
 fn said_in(all: mut Strides, now: i64) -> List<i32> {
     var ids: List<i32> = []
-    all.clock(now)
+    all.clock(now, now * 50)
     all.turn()
     while let one = all.next() { ids.push(one.id) }
     return ids
@@ -221,7 +255,7 @@ fn nothing_from_before_a_boat_was_set_back_goes_up() {
 fn moves_wait_for_the_player_or_the_host_and_nothing_else_does() {
     var c = Strides {}
     c.begin([1, 2], 3, 4, 10)
-    c.clock(11)
+    c.clock(11, 550)
     c.add(Said { id: 9, body: [] })
     c.add(Said { id: 1, body: [] })
     c.add(Said { id: 9, body: [] })
@@ -232,19 +266,37 @@ fn moves_wait_for_the_player_or_the_host_and_nothing_else_does() {
 }
 
 @test
-fn it_goes_on_for_as_long_as_moves_come_at_once() {
+fn a_burst_does_not_renew_the_ten_seconds() {
     var c = Strides {}
     c.begin([1, 2], 3, 4, 0)
-    for i in 1i64..=5 {
-        for _ in 0..10 { c.add(Said { id: 1, body: [] }) }
-        for wait in 0i64..3 {
-            _ = said_in(mut c, i * 60 + wait)
+    c.clock(1, 1000)
+    for _ in 0..10 { c.add(Said { id: 1, body: [] }) }
+    c.clock(66, 10999)
+    c.turn()
+    while let _ = c.next() {}
+    assert(c.asks() and not c.over())
+    c.clock(67, 11000)
+    while let _ = c.next() {}
+    assert(c.over() and not c.asks())
+}
+
+@test
+fn ticks_of_150_ms_let_everything_through_when_moves_pile_up() {
+    var c = Strides {}
+    c.begin([1, 2], 3, 4, 0)
+    var sent: List<u8> = []
+    var got: List<u8> = []
+    for tick in 1i64..=10 {
+        c.clock(tick, tick * 150)
+        for id in [1, 2, 9, 1] {
+            sent.push(u8.wrap(sent.len()))
+            c.add(Said { id: id, body: [sent[sent.len() - 1]] })
+            c.turn()
+            while let one = c.next() { got.push(one.body[0usize]) }
             _ = c.asks()
         }
-        assert(not c.waits())
+        if tick == 4 { assert(c.waits()) }
+        if c.over() { break }
     }
-    c.clock(500)
-    assert(not c.over())
-    c.clock(502)
-    assert(c.over())
+    assert(c.over() and sent == got and not c.asks())
 }

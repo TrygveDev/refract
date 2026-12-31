@@ -1266,6 +1266,15 @@ impl Output {
         return self.bytes[packet.start..packet.end]
     }
 
+    // A keep-alive answers the server's clock, independently of where the player is.
+    fn spread(mut self, moves: mut Strides) {
+        let reply = moves.keep_alive
+        for p in self.to_server { if p.id != reply { moves.add(Said { id: p.id, body: self.body(p) }) } }
+        self.to_server.retain(|p| p.id == reply)
+        if self.to_client.is_empty() and self.to_server.is_empty() { self.bytes.clear() }
+        while let one = moves.next() { self.push(Bound.Serverbound, one.id, one.body) }
+    }
+
     /// Adds a packet to the end of `out` as an uncompressed frame: length, ID, body.
     pub fn frame(self, packet: Packet, out: mut List<u8>) ! WireError {
         try put_packet(mut out, packet.id, self.bytes, packet.start, packet.end)
@@ -1708,14 +1717,8 @@ impl Translator {
 
     // Gives the server no more of the player's moves in a tick than it takes (`strides`).
     fn spread_moves(mut self, way: Bound, out: mut Output) {
-        self.strides.clock(self.digger.now)
         if way == Bound.Serverbound { self.strides.turn() }
-        if not out.to_server.is_empty() or self.strides.waits() {
-            for p in out.to_server { self.strides.add(Said { id: p.id, body: out.body(p) }) }
-            out.to_server.clear()
-            if out.to_client.is_empty() { out.bytes.clear() }
-            while let one = self.strides.next() { out.push(Bound.Serverbound, one.id, one.body) }
-        }
+        if not out.to_server.is_empty() or self.strides.waits() { out.spread(mut self.strides) }
         if self.strides.asks() { out.wakes = true }
         self.strided = not self.strides.over()
     }
@@ -3054,8 +3057,12 @@ impl Translator {
         return self.held != none or self.routes.value.dig_speeds != none or self.voiced.ticks() or not self.likeness.is_idle() or self.portioned or self.strided
     }
 
-    /// The host's clock, in server ticks. Call it before a packet while `times`.
-    pub fn clock(mut self, tick: i64) {
+    /// Only the first packet of a tick after a shift needs the wall clock as well.
+    pub fn times_moves(self, tick: i64) -> bool { return self.strided and tick != self.digger.now }
+
+    /// The host's clock, in server ticks. Hosts without a wall clock count 50 ms to a tick.
+    pub fn clock(mut self, tick: i64, millis: i64? = none) {
+        if self.times_moves(tick) { self.strides.clock(tick, millis ?? (tick * 50)) }
         self.digger.now = tick
         if let h = mut self.held {
             h.clock(tick)
@@ -3767,6 +3774,7 @@ impl Translator {
         var moves: List<i32> = []
         for name in ["position", "position_look", "look", "flying"] { moves.push(id_of(self.routes.value, last, up, name)) }
         self.strides.begin(moves, id_of(self.routes.value, last, up, "vehicle_move"), id_of(self.routes.value, last, t, "vehicle_move"), self.digger.now)
+        self.strides.keep_alive = id_of(self.routes.value, last, up, "keep_alive")
         self.strided = true
     }
 
@@ -3886,6 +3894,22 @@ fn an_output_keeps_packets_in_order_and_clears() {
     out.clear()
     assert(out.bytes.len() == 0usize and out.to_client.len() == 0usize and out.to_server.len() == 0usize)
     assert(out.close == none and out.problems.len() == 0usize)
+}
+
+@test
+fn a_keep_alive_passes_waiting_moves_but_a_click_does_not() {
+    var moves = Strides { keep_alive: 7 }
+    moves.begin([1], 3, 4, 10)
+    var out = Output.new()
+    out.push(Bound.Serverbound, 1, [10])
+    out.push(Bound.Serverbound, 9, [11])
+    out.push(Bound.Serverbound, 7, [12, 13])
+    out.spread(mut moves)
+    assert(out.to_server.len() == 1 and out.to_server[0].id == 7 and out.body(out.to_server[0]) == [12, 13])
+    out.clear()
+    moves.turn()
+    out.spread(mut moves)
+    assert(out.to_server.len() == 2 and out.body(out.to_server[0]) == [10] and out.body(out.to_server[1]) == [11])
 }
 
 @test
