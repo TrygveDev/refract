@@ -155,6 +155,8 @@ there, and a newer item would look like the owner's number 50. So the plugin rea
   answers, and goes on with the answer, or after 90 seconds. Behind that question goes more than one read has room for. Then the thread reads once more before it looks at its clock, and the clock starts anew.
   - *The question comes before the game begins to load:* nothing stops the thread, and it answers the server all the while. So 1.11.2 stayed that loaded for 73 seconds, on a Calcite that waits for 30 (run 53052555191).
   - *It comes later,* as on a slow line, and often with the server's own pack, which the game has before its `login`: the thread stops, and the server hears nothing until the pack is loaded. 1.8.9 was let go for that after 30 seconds in the same run.
+    With a Calcite that waits for 120 ([#2715](https://github.com/ellipog/calcite/pull/2715)) 1.8.9 and 1.11.2 stayed after 53 and 57 seconds of silence (run 53052548968), and with 100 ms each way 1.8.9, 1.9.4 and 1.11.2 after 54 to 55 (run 53052551901).
+  - A pack that comes in the world on a slow line isn't covered: what is on its way when the game says its word can stop the thread before the question is there.
 - **It can cost the server's own pack later.** Up to 1.16.5 a remembered no is given to every later pack of
   that server without asking. With `require-resource-pack=true` Calcite then removes the player. This
   can only happen if the operator adds a pack after players have said no to Refract's.
