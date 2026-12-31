@@ -2109,12 +2109,18 @@ impl Translator {
         self.deliver(entry, Bound.Clientbound, id, said, 0, mut out)
     }
 
-    // Sends the client packets of the engine's own, written as the server would.
+    // Sends the client packets of the engine's own, written as the server would. A sound has the client's own name, as one of the server's has.
     fn send_all(mut self, packets: List<Sent>, out: mut Output) {
         let entry = self.entry(Bound.Clientbound)
+        let plays = self.session.state(entry, Bound.Clientbound) == State.Play
         for p in packets {
             self.hops_left = MAX_HOPS
-            self.deliver(entry, Bound.Clientbound, p.id, p.body.copy(), 0, mut out)
+            var body = p.body.copy()
+            if plays {
+                let named = self.name_sound(p.id, body) else continue
+                body = named
+            }
+            self.deliver(entry, Bound.Clientbound, p.id, body, 0, mut out)
         }
     }
 
