@@ -1,5 +1,5 @@
 /// What burns, for the games that lack it and are shown it (`steps.s777_778.laid`): the smoke and the crackle of a campfire from 1.9 to 1.13.2, the flames and the soft crackle of candles from 1.9 to 1.16.5, and the smoke and the crackle of
-/// soul fire up to 1.12.2, with the pack.
+/// soul fire up to 1.12.2, with the pack. 1.8 has nothing over the blocks they go as, and is told all the same (`ALIGHT`): there a campfire smokes and crackles the same way, a candle crackles, and one on a cake has its flame.
 ///
 /// The server says nothing of either. Each game makes it by itself for the campfires it has (`CampfireBlockEntity.particleTick`, 26.4.1 jar): in a tick in nine two or
 /// three puffs, which go up by 0.07 blocks a tick for some five seconds, and over a bale of hay for fifteen (`CampfireSmokeParticle`). So there are some thirty of them
@@ -26,7 +26,8 @@ import world_events.{Chance}
 /// The first protocol that has campfires.
 const SMOKES_FROM: i32 = 477
 
-/// The first and the last that are shown candles which don't burn by themselves. On 1.8 there is a torch under them, with its own flame.
+/// The first and the last that are shown candles which don't burn by themselves. On 1.8 a candle is a torch, with its own flame, so only one on a cake gets some there. All
+/// are heard.
 const FLAMES: (i32, i32) = (107, 754)
 
 /// The first and the last whose soul fire lies over something that doesn't burn.
@@ -55,9 +56,14 @@ const CAKE_STATES: i32 = 2
 const CANDLE_OUT: i32 = 2
 const CAKE_OUT: i32 = 1
 
+/// What burns, for a client that has nothing over it: the first state, how many there are, and the bit that says that it is out (`Coats.bare`).
+pub const ALIGHT: [(i32, i32, i32); 3] = [(CAMPFIRE, 2 * STATES, OUT), (CANDLE, COLORS * CANDLE_STATES, CANDLE_OUT), (CAKE, COLORS * CAKE_STATES, CAKE_OUT)]
+
 /// Soul fire in 26.4, and what stands for it in place of one of `WICKS`.
 const SOUL_FIRE: i32 = 5443
 const NO_WICKS: usize = 5
+/// And what a cake has.
+const ON_CAKE: usize = 4
 /// How many puffs a fire makes each time the game comes by.
 const THREE: i32 = 3
 
@@ -155,8 +161,9 @@ fn visits(at: Position, eye: (f64, f64, f64)) -> f32 { return comes_by(f64(at.x)
 
 /// The campfires, the candles and the soul fire that the client is shown.
 pub struct Smoke {
-    /// Whether this client's game makes no smoke for a campfire, no flames for a candle, and neither smoke nor sound for soul fire.
+    /// Whether this client's game makes no smoke for a campfire, no sound and no flames for a candle, and neither smoke nor sound for soul fire.
     smokes: bool = false
+    candles: bool = false
     flames: bool = false
     souls: bool = false
     fires: List<Fire> = []
@@ -173,12 +180,13 @@ impl Smoke {
     /// Says which client this is for.
     pub fn serve(mut self, client: i32) {
         self.smokes = client < SMOKES_FROM
-        self.flames = client >= FLAMES.0 and client <= FLAMES.1
+        self.candles = client <= FLAMES.1
+        self.flames = self.candles and client >= FLAMES.0
         self.souls = client >= SOULS.0 and client <= SOULS.1
     }
 
     /// Whether this client's game lacks any of it.
-    pub fn is_wanted(self) -> bool { return self.smokes or self.flames }
+    pub fn is_wanted(self) -> bool { return self.smokes or self.candles }
 
     pub fn clear(mut self) {
         self.fires.clear()
@@ -188,7 +196,7 @@ impl Smoke {
     /// The client is shown the block `state` at `at`.
     pub fn sees(mut self, at: Position, state: i32) {
         if state >= CANDLE and state < CAKE + COLORS * CAKE_STATES {
-            if self.flames { self.burns(at, state) }
+            if self.candles { self.burns(at, state) }
             return
         }
         if state == SOUL_FIRE {
@@ -203,7 +211,7 @@ impl Smoke {
         let cake = state >= CAKE
         if (if cake { (state - CAKE) & CAKE_OUT } else { (state - CANDLE) & CANDLE_OUT }) != 0 { return }
         let count = if cake { 1 } else { ((state - CANDLE) % CANDLE_STATES >> 2) + 1 }
-        self.lit.push(Lit { at: at, wicks: if cake { 4usize } else { usize.wrap(count - 1) }, count: count })
+        self.lit.push(Lit { at: at, wicks: if cake { ON_CAKE } else { usize.wrap(count - 1) }, count: count })
     }
 
     /// Soul fire at `at`, for a second and a player whose eyes are at `eye`: its smoke, and now and then a crackle.
@@ -267,6 +275,7 @@ impl Smoke {
                 }
                 let flames = if away < NEAR * NEAR { FULL } else { 1 }
                 self.crackle(WICK, one.at, visits(one.at, eye) * f32.nearest(one.count))
+                if not self.flames and one.wicks != ON_CAKE { continue }
                 for i in 0..usize.wrap(one.count) {
                     let wick = WICKS[one.wicks][i]
                     let at = (f64(one.at.x) + wick.0 / 16.0, f64(one.at.y) + wick.1 / 16.0, f64(one.at.z) + wick.2 / 16.0)
@@ -314,6 +323,8 @@ fn a_campfire_smokes_while_it_burns_and_its_game_has_none() {
         assert(smoke.puffs(104, FAR_OFF).is_empty() and smoke.puffs(105, FAR_OFF).len() == times)
         smoke.clear()
         assert(smoke.puffs(200, FAR_OFF).is_empty())
+        // It is in `ALIGHT` if it smokes.
+        assert(ALIGHT.any(|a| state >= a.0 and state < a.0 + a.1 and (state - a.0) & a.2 == 0) == (times > 0), "{state}")
     }
     // One in three is dark.
     var smoke = Smoke {}
@@ -344,9 +355,10 @@ fn a_candle_burns_at_each_wick_while_the_player_is_near() {
             smoke.serve(client)
             smoke.sees(at, state)
             let flames = smoke.puffs(100, eye).filter(|p| p.particle == SMALL_FLAME)
-            assert(flames.len() == (if client >= 107 and client < 755 { wicks } else { 0usize }), "{client} {state}: {flames.len()}")
+            assert(flames.len() == (if client < 755 and (client >= 107 or state >= CAKE) { wicks } else { 0usize }), "{client} {state}: {flames.len()}")
             // A few for each, that lie where the wick is.
             assert(flames.all(|p| p.count == FULL and p.aside == 0.0 and not p.always and p.at.0 > 3.3 and p.at.0 < 3.7 and p.at.1 > -59.7 and p.at.1 <= -59.0), "{client} {state}")
+            assert(ALIGHT.any(|a| state >= a.0 and state < a.0 + a.1 and (state - a.0) & a.2 == 0) == (wicks > 0), "{state}")
             // Once a second.
             assert(smoke.puffs(119, eye).is_empty() and smoke.puffs(120, eye).is_empty() == flames.is_empty())
         }
@@ -403,7 +415,7 @@ fn campfires_and_candles_crackle_as_often_as_in_a_game_that_has_them() {
     let at = Position { x: 3, y: -60, z: -7 }
     // The state, up to which client, with what sound and how often in 1000 seconds, for a player beside it.
     for (state, until, noise, times) in [(CAMPFIRE + 3, 404, CAMP, 310.0), (SOUL_CAMPFIRE + 3, 404, CAMP, 310.0), (CAMPFIRE + 7, 404, CAMP, 0.0), (CANDLE + 1, 754, WICK, 520.0), (CAKE, 754, WICK, 520.0), (CANDLE + 3, 754, WICK, 0.0)] {
-        for client in [107, 340, 404, 477, 754, 755] {
+        for client in [47, 107, 340, 404, 477, 754, 755] {
             var smoke = Smoke {}
             smoke.serve(client)
             smoke.sees(at, state)
