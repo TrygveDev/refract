@@ -173,6 +173,12 @@ pub fn go(ctx: mut Ctx<Store>) {
         ctx.fetch_aside()
     }
     for (name, w) in entities(ctx.store, if not over or steers { mount } else { none }, true, before) { ctx.to_client(name, w) }
+    // A vehicle that has come back is a new entity to the client.
+    if let id = ctx.store.window.camera {
+        var eyes = Writer.new()
+        eyes.varint(id)
+        ctx.to_client("camera", eyes)
+    }
     if not steers and mount != none { ctx.to_client("title", no_hint()) }
     // The step that lays things over blocks (`steps.s777_778.coats`) has told of most of them past this one.
     var word = Writer.new()
@@ -462,7 +468,7 @@ fn moved(ctx: mut Ctx<Store>, name: str) ! Error {
     out.f64(z)
     out.raw(rest)
     ctx.to_server(name, out)
-    if not ctx.store.window.moves or ctx.store.window.fresh { return }
+    if not ctx.store.window.moves or ctx.store.window.fresh or ctx.store.window.camera != none { return }
     // One from before a teleport of the server's says nothing.
     if ctx.store.window.teleport != none or not ctx.store.window.asked.is_empty() { return }
     let ground = not rest.is_empty() and rest[rest.len() - 1] != 0
@@ -574,9 +580,29 @@ impl Handler<Store> for EntityTeleport {
     }
 }
 
-// The player goes where entity `id` goes if they ride it. Their game says nothing of it then.
+/// `camera`: a spectator who looks through another's eyes sends no moves of their own.
+pub struct Camera {}
+
+impl Handler<Store> for Camera {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        if not ctx.store.window.moves { return }
+        let id = try ctx.r.varint()
+        ctx.store.window.camera = if id == ctx.store.player { none } else { some(id) }
+        if id != ctx.store.player {
+            let at = ctx.store.window.things.get(id) else return
+            ctx.store.window.placed(at.x, at.y, at.z)
+            follow(mut ctx, true)
+        }
+    }
+}
+
+// The player goes where entity `id` goes if they ride it or look through its eyes.
 fn carried(ctx: mut Ctx<Store>, id: i32) {
-    if not ctx.store.window.moves or ctx.store.mount != some(id) or ctx.store.window.wheel != none { return }
+    if not ctx.store.window.moves { return }
+    if let camera = ctx.store.window.camera {
+        if camera != id { return }
+    } else if ctx.store.mount != some(id) or ctx.store.window.wheel != none { return }
     if ctx.store.window.teleport != none or not ctx.store.window.asked.is_empty() { return }
     let at = ctx.store.window.things.get(id) else return
     ctx.store.window.moved(at.x, at.y, at.z)
@@ -615,7 +641,7 @@ fn note(store: mut Store, r: mut Reader, goes: bool, turns: bool) -> Seen ! Erro
     if not store.window.moves { return Seen.Same }
     let id = try r.varint()
     // What carries the player along can move the window (`Carries`).
-    if goes and store.mount == some(id) { return Seen.Full }
+    if goes and (store.mount == some(id) or store.window.camera == some(id)) { return Seen.Full }
     try step(mut store, id, mut r, goes, turns)
     return Seen.Same
 }

@@ -48,18 +48,33 @@ impl Handler<Store> for Dig {
 }
 
 /// `update_command_block`, `update_structure_block`, `update_jigsaw_block` and
-/// `generate_structure`: a block position first, moved down by the lift.
+/// `generate_structure`: where the player opened the editor. A jigsaw can send both an update and a request to generate.
 pub struct BlockFirst {}
 
 impl Handler<Store> for BlockFirst {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.w.i64(world.moved(try ctx.r.i64(), -world.told_lift(ctx.store)))
+        let at = try ctx.r.i64()
+        var first = ctx.store.window.told
+        if let (used, then) = ctx.store.window.used { if used == at { first = then } }
+        ctx.w.i64(world.moved(at, -world.lift_in(ctx.store, first)))
         ctx.r.copy_rest_to(mut ctx.w)
     }
 }
 
-/// `block_place` and `query_block_nbt`: a VarInt, then a block position moved down
-/// by the lift.
+/// `block_place`: a hand and the block the player used. A command, structure or jigsaw block opens its screen in the game itself.
+pub struct UseBlock {}
+
+impl Handler<Store> for UseBlock {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.w.varint(try ctx.r.varint())
+        let at = try ctx.r.i64()
+        if ctx.store.window.moves { ctx.store.window.used = some((at, ctx.store.window.told)) }
+        ctx.w.i64(world.moved(at, -world.told_lift(ctx.store)))
+        ctx.r.copy_rest_to(mut ctx.w)
+    }
+}
+
+/// `query_block_nbt`: a VarInt, then a block position moved down by the lift.
 pub struct BlockSecond {}
 
 impl Handler<Store> for BlockSecond {

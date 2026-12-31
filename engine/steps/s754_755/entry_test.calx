@@ -1085,6 +1085,39 @@ fn a_shift_moves_sounds_explosions_and_the_servers_answer_to_a_boat() {
 }
 
 @test
+fn a_block_edited_through_a_teleport_stays_where_it_was_used() {
+    var t = whole_height()
+    let at = block_at(1, 41, 2)
+    let click = "013f0000003f8000003f00000000"
+    _ = up(mut t, "block_place", "00{at}{click}")
+    _ = down(mut t, "position", "{place(1.5, -20.0, 1.5)}{TURN}000200")
+    _ = up(mut t, "teleport_confirm", "02")
+    _ = up(mut t, "query_block_nbt", "01{block_at(1, 44, 2)}")
+    for name in ["update_command_block", "update_structure_block", "update_jigsaw_block", "generate_structure"] {
+        assert(up(mut t, name, "{at}0100") == ["{sb(name)}:{at}0100"])
+    }
+    _ = up(mut t, "block_place", "00{at}{click}")
+    assert(up(mut t, "update_command_block", "{at}0100") == ["{sb("update_command_block")}:{block_at(1, -23, 2)}0100"])
+}
+
+@test
+fn a_spectator_follows_the_eyes_they_look_through() {
+    var t = whole_height()
+    _ = down(mut t, "entity_teleport", "14{place(1.5, 35.0, 1.5)}000001")
+    let start = down(mut t, "camera", "14")
+    assert(start == ["{cb("camera")}:14"], "{start}")
+    let went = down(mut t, "rel_entity_move", "1400009000000001")
+    assert(went.contains("{cb("position")}:{place(0.0, 64.0, 0.0)}{TURN}1f{OWN}"), "{went}")
+    assert(went.contains("{cb("entity_teleport")}:14{place(1.5, 92.0, 1.5)}000001"))
+    _ = up(mut t, "teleport_confirm", String(OWN))
+    _ = down(mut t, "camera", "00")
+    let high = "14{place(1.5, 90.0, 1.5)}000001"
+    assert(down(mut t, "entity_teleport", high) == ["{cb("entity_teleport")}:14{place(1.5, 154.0, 1.5)}000001"])
+    let back = down(mut t, "camera", "14")
+    assert(back.contains("{cb("entity_teleport")}:{high}"), "{back}")
+}
+
+@test
 fn a_sign_edited_through_a_teleport_stays_where_it_was_opened() {
     var t = whole_height()
     let sign = block_at(1, 41, 2)

@@ -238,6 +238,10 @@ pub struct Window {
     pub dug: Dug? = none
     /// The sign the player writes on: where the client has it, and the window it was opened in.
     pub sign: (i64, i32)? = none
+    /// Where they used a block, in case that opened its editor.
+    pub used: (i64, i32)? = none
+    /// Whose eyes a spectator looks through, when not their own.
+    pub camera: i32? = none
     issued: i32 = OWN_TELEPORTS
 }
 
@@ -621,6 +625,7 @@ impl Window {
 
     /// An entity is gone.
     pub fn gone(mut self, id: i32) {
+        if self.camera == some(id) { self.camera = none }
         _ = self.things.remove(id)
         _ = self.kept.remove(id)
         _ = self.paintings.remove(id)
