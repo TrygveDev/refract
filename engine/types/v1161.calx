@@ -398,7 +398,15 @@ pub fn sections_burning(ids: Ids, r: mut Reader, w: mut Writer, first: i32, last
             }
             // Where `bits` divides 64 no entry can span, and the two packings are the same.
             if spanning and 64u8 % bits != 0u8 {
-                pack_spanning(mut w, try unpack(mut r, bits), bits)
+                let longs = try r.count(4096usize)
+                w.varint(i32(bits) * 64)
+                var words = List<i64>()
+                for _ in 0usize..longs {
+                    words.push(try r.i64())
+                }
+                for word in try made_spanning(words, bits, 4096usize) {
+                    w.i64(word)
+                }
                 continue
             }
             let longs = try r.count(4096usize)
@@ -485,6 +493,34 @@ pub fn spanning_longs(entries: List<i32>, bits: u8) -> List<i64> {
     return words
 }
 
+/// The first `n` entries of `bits` bits in `words`, none split across two longs, packed spanning (`spanning_longs`). `bits` doesn't divide
+/// 64, and `n` entries fill the last long. The entries of a long lie next to each other in both, so they move together.
+fn made_spanning(words: List<i64>, bits: u8, n: usize) -> List<i64> ! Error {
+    let per = 64usize / usize(bits)
+    if words.len() * per < n {
+        fail "{words.len()} longs of {bits} bits can't hold {n} entries"
+    }
+    let longs = n * usize(bits) / 64usize
+    var out = List<i64>()
+    out.reserve(longs)
+    // How many bits of a long are entries, and how many of `long` are there.
+    let filled = u64(per * usize(bits))
+    let mask = (1u64 << filled) - 1
+    var (long, there) = (0u64, 0u64)
+    for word in words {
+        let entries = u64.wrap(word) & mask
+        long = long | (entries << there)
+        there += filled
+        if there >= 64 {
+            out.push(i64.wrap(long))
+            if out.len() == longs { break }
+            there -= 64
+            long = entries >> (filled - there)
+        }
+    }
+    return out
+}
+
 /// Writes `entries` spanning (`spanning_longs`), with their VarInt count of longs.
 pub fn pack_spanning(w: mut Writer, entries: List<i32>, bits: u8) {
     let words = spanning_longs(entries, bits)
@@ -503,7 +539,7 @@ pub fn heightmaps_spanning(tag: Tag) -> Tag ! Error {
     var out = LinkedMap<String, Tag>()
     for (k, v) in m {
         match v {
-            Tag.LongArray(words) => out.insert(k.copy(), Tag.LongArray(spanning_longs(try unpack_longs(words, 9u8, 256usize), 9u8))),
+            Tag.LongArray(words) => out.insert(k.copy(), Tag.LongArray(try made_spanning(words, 9u8, 256usize))),
             _ => out.insert(k.copy(), v.copy()),
         }
     }
@@ -635,6 +671,26 @@ fn spanning_get(words: List<i64>, bits: usize, i: usize) -> i32 {
         v = v | (words[word + 1usize] << i64.wrap(64usize - shift))
     }
     return i32.wrap(v & ((1i64 << i64.wrap(bits)) - 1i64))
+}
+
+@test
+fn longs_made_spanning_have_the_entries_one_by_one() ! Error {
+    for (bits, n) in [(3u8, 4096usize), (5u8, 4096usize), (6u8, 4096usize), (7u8, 4096usize), (9u8, 256usize)] {
+        var entries = List<i32>()
+        for i in 0usize..n { entries.push(i32.wrap(i * i * 7usize + i / 3usize) & ((1 << i32(bits)) - 1)) }
+        var w = Writer.new()
+        pack(mut w, entries, bits)
+        var r = Reader.new(w.into_bytes())
+        var words = List<i64>()
+        for _ in 0usize..try r.count(4096usize) { words.push(try r.i64()) }
+        // What is behind the last entry isn't looked at, and neither is a long too many.
+        let last = words.len() - 1usize
+        let used = (n - last * (64usize / usize(bits))) * usize(bits)
+        words[last] = words[last] | (-1i64 << i64.wrap(used))
+        words.push(-1i64)
+        assert((try made_spanning(words, bits, n)) == spanning_longs(entries, bits), "{bits} bits")
+        if let ok(_) = made_spanning(words[..last].copy(), bits, n) { panic("too few longs were taken") }
+    }
 }
 
 @test
