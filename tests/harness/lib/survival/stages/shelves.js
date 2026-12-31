@@ -4,6 +4,7 @@
 // same tick, and after that the off hand's.
 import { at, describe } from '../context.js'
 import { listen } from '../entities.js'
+import { goesOn } from '../player.js'
 import { serverStack } from '../server.js'
 import { numbered } from './block-displays.js'
 import { seats } from './riders.js'
@@ -57,9 +58,10 @@ export default {
     const click = async (what, knows, face, point, block = false) => {
       const before = await owned()
       const held = client.slots()[36 + client.held()]
-      await client.use(pos, face, point)
-      if (!knows && held && !block) {
-        client.useItem()
+      const goes = !knows && held && !block
+      if (!goes) await client.use(pos, face, point)
+      else {
+        await goesOn(client, () => client.use(pos, face, point), () => client.useItem())
         // It eats for as long as the button is down.
         if (/bread$/.test(ctx.shownRaw(held))) { await ctx.idle(80); client.letGo() }
       }
