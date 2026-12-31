@@ -1,7 +1,7 @@
 # Compatibility boundaries
 
 Refract runs inside Calcite 26.4.1 (protocol 779). Unless noted, these limits also apply to stable Calcite 1.0.
-We pin the release SDK and test server to [bd5fdfe1](https://github.com/ellipog/calcite/commit/bd5fdfe1bb2bf31b344ecb5d0e022de4b952d4bc), Calcite's `main` on 27 December 2026.
+We pin the release SDK and test server to [a26b892e](https://github.com/ellipog/calcite/commit/a26b892eb2532cc2b9cd740ab25a3682e0e39f85), Calcite's `main` on 31 December 2026.
 See [Building Refract](BUILDING.md) for the builds.
 
 [Calcite #1296](https://github.com/ellipog/calcite/pull/1296) fixed the original login wait.
@@ -56,6 +56,10 @@ See [Building Refract](BUILDING.md) for the builds.
   ([through a restart](TESTING.md#through-a-restart), [how the packs are tested](TESTING.md#drag-and-drop-and-the-resource-packs)). On macOS Calcite does the same, but Refract has no library for it.
   Windows has no hot restart: the server tells everyone to join again, 26.4.1 too, stops, and starts again by itself. With
   `restart-transfer-address` in `calcite.properties` and `accepts-transfers` in `server.properties` it sends its players to that address instead. Games before 1.20.5 can't be sent on, so Calcite tells those to join again.
+- **When the server crashes, older players are out and have to join again.** On Linux and macOS Calcite keeps the connections in a process of its own, which holds its players on 26.4.1 until the server is back. On Windows a crash ends the server for everyone. That process writes to them itself and knows only the packets of 26.4.1, so it closes the
+  connection of everyone a plugin translates for ([D2641](https://github.com/ellipog/calcite/blob/main/docs/decisions/D2641.md)). To hold them, Calcite would need the bytes for each version from Refract beforehand, a keep-alive among them.
+- **Older players can't go from one server of a Calcite network to another.** From Calcite 1.2 on, one Calcite on Linux or macOS can run several servers behind one port (`network.toml`), and a plugin sends players from one to the next. The same process does that by asking the game back to
+  configuration, which it can't do for a game that a plugin translates for ([D2758](https://github.com/ellipog/calcite/blob/main/docs/decisions/D2758.md)). So it says no: they play on where they are, on the server that takes new players, and read "Can't connect to server" in chat. *Read in code and docs*, not played.
 - **Messages to a region or the plugin's global instance can arrive late.** Calcite delivers them while the plugin has time left in the tick.
   With many older clients, translating packets can use that time every tick. When a tick starts late, stable Calcite 1.0 delivers no messages.
   Newer builds allow a tenth of a tick ([Calcite #1949](https://github.com/ellipog/calcite/pull/1949)).

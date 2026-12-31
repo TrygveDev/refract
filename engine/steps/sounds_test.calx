@@ -224,9 +224,9 @@ fn learns_songs(one: mut Rig, newer: str) -> List<String> ! Error {
 @test
 fn a_jukebox_plays_the_recording_to_who_has_the_pack() ! Error {
     // Each with a disc its game doesn't have and its pack does.
-    for (client, disc) in [(761, "creator_music_box"), (763, "creator_music_box"), (764, "creator_music_box"), (766, "creator_music_box"), (767, "lava_chicken"), (770, "lava_chicken"), (776, "flurry"), (777, "flurry")] {
+    for (client, disc) in [(47, "lava_chicken"), (107, "lava_chicken"), (340, "lava_chicken"), (404, "lava_chicken"), (754, "lava_chicken"), (760, "lava_chicken"), (761, "creator_music_box"), (763, "creator_music_box"), (764, "creator_music_box"), (766, "creator_music_box"), (767, "lava_chicken"), (770, "lava_chicken"), (776, "flurry"), (777, "flurry")] {
         for action in [LOADED, DECLINED] {
-            var one = rig(client)
+            var one = rig(client, text: "newer_textures_1_8 = true")
             let songs = try learns_songs(mut one, disc)
             // The server's own keep their numbers, and nobody knows yet who gets the pack.
             assert(client < 767 or songs == ["minecraft:cat", "minecraft:{disc}", "refract:song_1"], "{client}: {songs}")
@@ -246,8 +246,28 @@ fn a_jukebox_plays_the_recording_to_who_has_the_pack() ! Error {
                     assert(got.len() == 1usize and body.ends_with("000000{to_hex([if ours { 2u8 } else { song }])}00"), "{client}: {body}")
                 } else {
                     // Its own disc, or the recording by its name.
-                    assert((first == "sound_effect") == ours, "{client}: {first}")
+                    assert((first == if client < 761 { "named_sound_effect" } else { "sound_effect" }) == ours, "{client}: {first}")
                     assert(body.contains(to_hex("refract:music_disc.{disc}".to_bytes())) == ours, "{client}: {body}")
+                }
+                if not ours or client >= 767 { continue }
+                // It stops as the disc is taken out. A game that can't be told so has other songs begun until this one ends (`steps.s109_110`).
+                var stops = Writer.new()
+                stops.i32(1011)
+                stops.position(Position { x: 3, y: 64, z: -5 }, SERVER)
+                stops.i32(0)
+                stops.bool(false)
+                let after = one.server("world_event", stops)
+                assert(after.filter(|p| p.0 == "named_sound_effect").len() == (if client < 110 { 3usize } else { 0usize }), "{client}: {after}")
+                assert(client < 110 or after.any(|p| to_hex(p.1).contains(to_hex("refract:music_disc.{disc}".to_bytes()))), "{client}: {after}")
+                if client >= 110 { continue }
+                // The rest come one by one, for which the host comes back.
+                assert(one.out.wakes and one.out.wakes_each, "{client}")
+                for (tick, begun) in [(1i64, 0usize), (5i64, 1usize), (6i64, 0usize), (10i64, 1usize), (15i64, 1usize), (20i64, 0usize)] {
+                    one.t.clock(tick)
+                    var turn = Writer.new()
+                    turn.raw(wake_message(true))
+                    let more = one.server("custom_payload", turn)
+                    assert(more.len() == begun and more.all(|p| p.0 == "named_sound_effect"), "{client}: {tick}: {more}")
                 }
             }
         }

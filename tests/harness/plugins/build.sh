@@ -7,6 +7,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../../.." && pwd)"
 name="${1:?usage: build.sh <folder>}"
 bash "$root/plugin/get-sdk.sh"
+. "$root/plugin/calx.sh"
 case "$(uname -s)" in
   Linux*) ext=so; to=linux-x64.so ;;
   MINGW* | MSYS* | CYGWIN*) ext=dll; to=windows-x64.dll ;;

@@ -70,7 +70,9 @@ test('no client has more to download than was said, and nobody takes the recordi
   const packs = read()
   assert.ok(packs.length > 25)
   for (const { protocols, bytes, sounds, discs } of packs) {
-    assert.ok(bytes < 16e6 && sounds.length > 20, `${protocols}: ${bytes}`)
+    assert.ok(bytes < 17e6 && sounds.length > 20, `${protocols}: ${bytes}`)
+    // A game that holds one pack has this song in it, whatever the others are.
+    if (protocols[0] < 765) assert.ok(sounds.includes('music_disc.lava_chicken'), `${protocols}`)
     // What a game fetches while its player goes on playing, and nothing but discs.
     if (discs) assert.ok(protocols[0] >= 765 && discs.bytes < 12e6 && discs.sounds.every(s => s.startsWith('music_disc.') && !sounds.includes(s)), `${protocols}: ${discs.bytes}`)
   }

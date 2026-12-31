@@ -5,8 +5,8 @@ See [how Refract works](ARCHITECTURE.md), [how to test it](TESTING.md) and [what
 
 **Which Calcite API can I use?**
 
-`plugin/get-sdk.sh` pins the SDK and test server to [Calcite bd5fdfe1](https://github.com/ellipog/calcite/commit/bd5fdfe1bb2bf31b344ecb5d0e022de4b952d4bc).
-That SDK has plugin API 1.38. In `plugin.toml` we request the lowest version Refract needs, API 1.26.
+`plugin/get-sdk.sh` pins the SDK and test server to [Calcite a26b892e](https://github.com/ellipog/calcite/commit/a26b892eb2532cc2b9cd740ab25a3682e0e39f85).
+That SDK has plugin API 1.178. In `plugin.toml` we request the lowest version Refract needs, API 1.26.
 Stable Calcite 1.0 has it and provides `connection_resend_chunk`.
 
 - For a required call, check which version added it. Stay within the latest stable Calcite API. The [nightly tests](CI.md) also use that server.
@@ -21,12 +21,14 @@ That server did not recognize the flag for older versions, so it refused everyon
 
 ## Build
 
-Use Calx `0.1.0-nightly.202612252353`, Bash, Git and a Calcite executable: a public build, or one built from that
+Use Calx `0.1.0-nightly.202612310930`, Bash, Git and a Calcite executable: a public build, or one built from that
 commit or a newer one. The Calx that Calcite itself is built with is named in `.github/scripts/get-calcite.sh`. From the Refract repository root:
 
 ```sh
 CALCITE=/absolute/path/to/calcite bash plugin/build.sh
 ```
+
+If your own Calx is another release, run `node tests/harness/bin/engine-tests.js` once. It fetches the right one into [a folder of its own](TESTING.md#while-you-work), where the script finds it.
 
 The script fetches the pinned SDK, builds a safe-only plugin with interrupt polling,
 and packs `build/plugin/refract.calcite` for the local OS and CPU. No compiler is needed to install it.

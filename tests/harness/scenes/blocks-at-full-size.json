@@ -31,6 +31,7 @@
   ],
   "steps": [
     {"key":"F1"},
+    {"expect":"entity @e[type=block_display,nbt={block_state:{id:\"minecraft:oak_stairs\"}}]"},
     {"stand":[3,0,-2],"look":[3,2,5]},
     {"wait":2500},
     {"shot":"beside the real ones"},

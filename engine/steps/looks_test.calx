@@ -3202,27 +3202,32 @@ fn the_players_own_spear_points_forward_while_they_charge() ! Error {
 
 const WOLF_ARMOR: i32 = 1027
 const HORSE_ARMOR: i32 = 1432
+const CARROT_ON_A_STICK: i32 = 994
 const FUNGUS_ON_A_STICK: i32 = 995
 const CUBE_BUCKET: i32 = 1164
 const BUCKET: i32 = 1151
+const SNOW_BUCKET: i32 = 1154
+const COMPASS: i32 = 1175
+const SPYGLASS: i32 = 1212
 const OAK_BOAT: i32 = 998
 
-// Up to 1.20.4 no stack can say that it wears out. Wolf armor goes as something that does and that does nothing by itself, from 1.16 on. On a mount that would steer a strider, so there it is the armor of a horse.
+// Up to 1.20.4 no stack can say that it wears out. Wolf armor goes as something that does and that does nothing by itself. On a mount that would steer a strider, or before 1.16 a pig, so there it is the armor of a horse.
 @test
 fn wolf_armor_shows_how_worn_it_is_but_on_no_mount() ! Error {
-    for client in [573, 735, 754, 757, 762, 765] {
+    for client in [477, 573, 578, 735, 754, 757, 762, 765] {
         let plain = below(client, Registry.Item)
+        let (stick, gone) = if client < 735 { (CARROT_ON_A_STICK, "0000000c") } else { (FUNGUS_ON_A_STICK, "00000032") }
         for answer in [LOADED, DECLINED] {
             var rig = Rig.new(client, ON)
             rig.login()
             _ = rig.server("chunk_batch_start", Writer.new())
             assert(rig.answer(answer).is_empty())
-            let wears = client >= 735 and answer == LOADED
-            // Of its 64 uses 32 are gone, and of the 100 of a fungus on a stick 50 are.
+            let wears = answer == LOADED
+            // Of its 64 uses 32 are gone, of the 100 of a fungus on a stick 50 are, and of the 25 of a carrot on one 12.
             let (rests, back) = try there_and_back(mut rig, WOLF_ARMOR, "01000320")
             let hex = to_hex(rests)
-            assert((try item_in(rests, client)) == plain[usize.wrap(if wears { FUNGUS_ON_A_STICK } else { HORSE_ARMOR })], "{client}, {answer}: {hex}")
-            if wears { assert(hex.contains("{hex_text("Damage")}00000032"), "{client}: {hex}") }
+            assert((try item_in(rests, client)) == plain[usize.wrap(if wears { stick } else { HORSE_ARMOR })], "{client}, {answer}: {hex}")
+            if wears { assert(hex.contains("{hex_text("Damage")}{gone}"), "{client}: {hex}") }
             assert(back == untouched(WOLF_ARMOR, "0100030120"), "{client}, {answer}: {back}")
             for rides in [true, false] {
                 rig.out = Output.new()
@@ -3233,10 +3238,10 @@ fn wolf_armor_shows_how_worn_it_is_but_on_no_mount() ! Error {
                 _ = rig.server("set_passengers", sits)
                 assert(rig.out.problems.is_empty(), "{client}: {rig.out.problems}")
                 let stack = at_hand(rig) else {
-                    assert(not wears, "{client}: it stays a fungus on a stick")
+                    assert(not wears, "{client}: it stays the armor of a horse")
                     continue
                 }
-                assert(wears and (try item_in(from_hex(stack), client)) == plain[usize.wrap(if rides { HORSE_ARMOR } else { FUNGUS_ON_A_STICK })], "{client}, {rides}: {stack}")
+                assert(wears and (try item_in(from_hex(stack), client)) == plain[usize.wrap(if rides { HORSE_ARMOR } else { stick })], "{client}, {rides}: {stack}")
                 assert(rides or stack == hex, "{client}: {stack}, and was {hex}")
                 var given = Writer.new()
                 given.i16(i16.wrap(HELD))
@@ -3251,7 +3256,7 @@ fn wolf_armor_shows_how_worn_it_is_but_on_no_mount() ! Error {
 
 // An empty bucket takes up water, sixteen go in a slot, and a click with it moves no arm. A boat has none of that.
 @test
-fn a_bucket_with_a_sulfur_cube_is_a_boat_with_the_pack() ! Error {
+fn a_bucket_of_a_sulfur_cube_or_powder_snow_is_a_boat_with_the_pack() ! Error {
     for client in [477, 735, 762, 765, 766, 769, 773, 775] {
         let plain = below(client, Registry.Item)
         for answer in [LOADED, DECLINED] {
@@ -3262,6 +3267,13 @@ fn a_bucket_with_a_sulfur_cube_is_a_boat_with_the_pack() ! Error {
             let (stack, back) = try there_and_back(mut rig, CUBE_BUCKET)
             assert((try item_in(stack, client)) == plain[usize.wrap(if answer == LOADED { OAK_BOAT } else { BUCKET })], "{client}, {answer}: {to_hex(stack)}")
             assert(back == untouched(CUBE_BUCKET), "{client}, {answer}: {back}")
+            // So is one with powder snow, and a spyglass is something else that goes one to a slot.
+            if client >= 755 { continue }
+            for (item, dressed, bare) in [(SNOW_BUCKET, OAK_BOAT, BUCKET), (SPYGLASS, HORSE_ARMOR, COMPASS)] {
+                let (other, its) = try there_and_back(mut rig, item)
+                assert((try item_in(other, client)) == plain[usize.wrap(if answer == LOADED { dressed } else { bare })], "{client}, {answer}, {item}: {to_hex(other)}")
+                assert(its == untouched(item), "{client}, {answer}, {item}: {its}")
+            }
         }
     }
 }
