@@ -106,7 +106,7 @@ packets. What is left:
   On a mount the spear goes up as in the newest game. Only the charge on foot leaves the count ([what isn't counted](../COMPATIBILITY.md#what-isnt-counted)).
 - **A spear on a mount without the pack** goes up as a sword from 1.21.2 to 1.21.10, and up to 1.21.1 it stays down, since that game has nothing to hold up that looks like a weapon.
 - **A rider's spear has no durability bar while it is held up** up to 1.13.2, as its look is in the wear there. It has one again when the button is up.
-- **Wolf armor doesn't show how worn it is while the player rides** from 1.16 to 1.20.4, and never up to 1.15.2. What shows it is a warped fungus on a stick, which steers a strider. 1.14 and 1.15 only have a carrot on a stick, which steers a pig and lasts 25 uses. That would do in the same way, and nobody has made it.
+- **Wolf armor doesn't show how worn it is while the player rides** from 1.14 to 1.20.4, and never up to 1.13.2. What shows it is a warped fungus on a stick, which steers a strider, and on 1.14 and 1.15 a carrot on one, which steers a pig.
 - **A rider's raised spear points 18 degrees too high from outside** up to 1.21.10, since those games lift the arms of who rides (`HumanoidModel`: 0.63 on a mount, half of it is left in `poseBlockingArm`, *read in the 1.20.4 and 1.21.10 jars*, *seen* in third person).
   Before the eyes it is right. A look of its own for riders would mend it, and nobody has made that.
 - **Both arms move when both hands hold something** from 1.9 to 26.2, if the main one has a block that game only knows as an item, such as a lantern up to 1.13.2, a candle up to 1.16.5, wildflowers up to 1.21.4 or, without the pack, a shelf mushroom up to 26.2, and the other a block like a torch.
@@ -203,7 +203,7 @@ packets. What is left:
   - A decorated pot could be a cactus from 1.18 on (up to 1.17.1 items that touch one go out of sight), up to 1.19.2 a shelf mushroom a lightning rod, a pale moss block on 1.15 to 1.18.2 leaves, and a pale oak sapling up to 1.15.2 another sapling. All of these have states to spare.
   - A brush could be a shield with another look, as goat horns and bundles are since. But a shield goes up wherever you click, and slows the player down, where a brush does nothing in the air. *Not tried.*
   - Glow berries, dripleaves, amethyst, ice crystals and candles are there when the server has answered up to 1.16.5. The vines that plants go down as have states to spare, but no berries to eat and no side to turn to. Of 17 candles each needs a look for the second as well, and
-    of what takes another of its own in the same place only one kind of slab has states to spare, six of them. On 1.14 and 1.15 the same goes for all plants, as there are no such vines. A spyglass, a bucket of powder snow and wolf armor could be something that goes one to a slot, or wears.
+    of what takes another of its own in the same place only one kind of slab has states to spare, six of them. On 1.14 and 1.15 the same goes for all plants, as there are no such vines.
   - A chorus plant in 2 of its 64 states up to 1.16.1, and a vine on all five sides up to 1.15.2, are states that are lent to others.
   A single wildflower lies over a pink petal for who is near, and pale moss over a moss carpet if it lies flat or has one low side. Under two to four wildflowers a third to a half of the petals' dots would show (*measured* in Mojang's models). Other pale moss that climbs is still a sugar cane, which breaks at one click: more than half of the clicks on it would go past a carpet.
   Of the blocks that are as near to aim at, only lichen, sculk veins and snow take about as long to dig, and a quarter of them or more would show (*measured* too).
@@ -398,7 +398,7 @@ out. All *read in the client's files* unless it says otherwise.
 - **What the pack's sounds don't reach**: what a player digs and steps on, and from 1.9 on what they place, which a game plays by itself.
   *Read in code*, with [the ways around it that don't work](LEGACY_TEXTURES.md#the-newer-sounds). What could help is a stand-in that sounds alike for more blocks. Start: `tools/textures/match.js`.
 - **Wax that comes off copper sounds like scraping** up to 1.16.5, unless the copper is oxidized: the server doesn't say which it was, only what the block is afterwards. Calcite's event `player_interact_block` comes before the
-  change and could tell, but it would call the plugin for every click of every player. *Read in code.* Start: `rubs` in `engine/own_hands.calx`.
+  change and could tell, but it would call the plugin for every click of every player. Since plugin API 1.43 a plugin can say which entities an event is for (`event_subscribe_filtered`), but not for this one, and not which item or block. *Read in code.* Start: `rubs` in `engine/own_hands.calx`.
 - **A few mobs are still silent where today's game makes the sound itself**: a bee's hum up to 1.14.4, the wind on the back of a happy ghast, an illusioner's mirror images. *Read in code.* Start: `engine/voices.calx`.
 - **What a player reads and sees, played but not mended.** *Seen in Mojang's own games* on 24 December 2026, with the `read-*` and `see-*` scenes in `tests/harness/scenes`:
   - Honey looks like a bottle of water on 1.9 to 1.10.2, in the player's own hand, and everywhere without the pack. *Seen* on 1.9.4 and 1.10.2 (runs 52259143587 and 52259147057). A stack there only has a color by an effect, and with one it shines purple, which turns honey pink (run 52255794195).
@@ -407,6 +407,9 @@ out. All *read in the client's files* unless it says otherwise.
   - Up to 1.20.4 a stack without a tooltip leaves a small empty box. *Those games always draw the name.*
 
 ### Joining and tags
+
+- **Older players stay behind when a Calcite network sends its players on**, and are out when the server crashes, where those on 26.4.1 are kept ([why](CALCITE_LIMITS.md#what-the-host-controls)). Networks come with Calcite 1.2. Both take work in Calcite: the process that holds the connections has to be told what to
+  write to each version, or leave that to the server. From 1.20.2 on a game can go back to configuration in play. An older one would have to be shown a new world, as it is now when it changes dimension. *Read in code and docs.* Start: `Translated` in Calcite's `src/server/proxy.calx`.
 
 - **Real accounts.** Mojang's own client has joined and stayed on all 52 versions, but offline. In online mode only four releases
   were tried by hand ([real-client checks](TESTING.md#real-client-checks)), the rest are bots. 1.21.2 was never started: it shares its
