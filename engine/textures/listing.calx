@@ -119,9 +119,14 @@ impl Listing {
         // Both have the file that describes them, and one of those goes.
         if self.only_about { return }
         let ours = r.before(self.pack, r.batches)
-        if self.count + ours.files - self.had.count() >= FULL_16 or theirs.start + theirs.len + ours.bytes + ours.lines >= FULL_32 {
+        if self.files_of_both(r, theirs) >= FULL_16 or theirs.start + theirs.len + ours.bytes + ours.lines >= FULL_32 {
             fail String("a zip can't have more than 65,534 files or 4 GB, and with those it is over that")
         }
+    }
+
+    /// How many files there are in the server's own and Refract's together, once all of its list has been gone through.
+    pub fn files_of_both(self, r: Recipe, theirs: Own) -> usize {
+        return theirs.count + r.before(self.pack, r.batches).files - self.had.count()
     }
 
     /// From where to where the file that describes the pack is in it, its header first.

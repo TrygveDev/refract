@@ -19,7 +19,7 @@ import { asDrawn, compareLooks, looksOf, recordedLooks } from '../lib/real-clien
 import { allTurnedUp, asksWhatIsHeard, earsFor, recordingsOf, soundLines } from '../lib/real-client/heard.js'
 import { connects, errors, inScene, inWords, newTroubles, rawKeys, troubles, withoutBroken, withoutLateItems, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
-import { ANSWERS, BY_CHAT, COPIED, DISCS_FETCHED, DISCS_MADE, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAID_OF_A_PACK, SAYS_IT_FAILED, SEVERAL_PACKS, SOUNDS_KEPT, SOUNDS_MADE, SOUNDS_WITH_OWN, TAKES_ONE, THINKS_MS, answerPack, breaker, discsIn, expected, isAnswer, itemsOf, kindOf, largestDiscs, newerSounds, ownFiles, ownPack, packFor, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
+import { ANSWERS, BY_CHAT, COPIED, DISCS_FETCHED, DISCS_MADE, DROPPED, JOINED, LARGER_MADE, LARGER_WITH_OWN, OFFERED_LATE, OWN_SENT, READY, SAID_OF_A_PACK, SAYS_IT_FAILED, SEVERAL_PACKS, SOUNDS_KEPT, SOUNDS_MADE, SOUNDS_WITH_OWN, TAKES_ONE, THINKS_MS, answerPack, breaker, discsIn, expected, isAnswer, itemsOf, kindOf, largestDiscs, newerSounds, ownFiles, ownPack, packFor, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
 import { another } from '../lib/real-client/other.js'
 import { Crowd, besideEachOther, waits } from '../lib/real-client/waits.js'
 import { onlineChat, startAccount, startKeys, takesAccount, takesChatKey } from '../lib/real-client/account.js'
@@ -103,6 +103,8 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
   const clientLog = path.join(out, 'client.log')
   let display, server, client, gate, own, mojang, crowd
   let played = 0
+  // How many downloads a scene lets break off.
+  let broke = 0
   let player = null
   const recorded = recordedLooks()[version]
   // Where in the client's log its player went out of the game.
@@ -183,6 +185,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     }
     // A game up to 1.19.4 that is told its server at start forgets the yes to a pack, and asks again when another comes in the world.
     // One that joins by its menu keeps it, as a player's does.
+    if (crowd) await server.handlers()
     start({ byMenu: Boolean(pack && (pack.answer === 'own' && pack.comes || pack.answer === 'broken' || pack.breaks || pack.byMenu) && toProtocol(version) < 763) })
     await client.joinByMenu()
     const picture = (name) => { display.shot(path.join(out, 'shots', name)); report.shots.push(name) }
@@ -374,6 +377,16 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     player.discs = () => client.lines.filter(l => DISCS_FETCHED.test(l)).length
     player.loads = (from) => client.lines.slice(from).filter(l => /Reloading ResourceManager/.test(l)).length
     player.loadedMs = loadedMs
+    player.largerMade = async (ms) => {
+      const asked = Date.now()
+      await server.waitFor(own ? LARGER_WITH_OWN : LARGER_MADE, ms).catch(() => { throw new Error('no larger pack was made') })
+      return Date.now() - asked
+    }
+    player.breaksOff = (times) => {
+      broke += times
+      gate.breaksOff(() => times-- > 0)
+    }
+    player.answers = (answer) => { pack.answer = answer }
     player.other = another(name => visit({ port, protocol: kind === 'calcite' ? NEWEST : toProtocol(version), name }))
     const seesList = async ({ byTitle } = {}) => {
       // The game takes the server's pack off first, and says when it has read its own things again. The loading screen goes
@@ -538,7 +551,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     }
     stage('the scenes')
     for (const scenario of scenarios) await scenario(player)
-    if (crowd) await waits({ version, crowd })(player)
+    if (crowd) await waits({ version, crowd, larger: discs })(player)
     // A client that was put out of the game still draws, and most of a scene's steps ask nothing of it.
     await player.check('still in the game', async () => { if (gaveUp()) throw new Error(gaveUp().slice(0, 400)) })
   } catch (e) {
@@ -587,7 +600,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     report.checks.push({ name: 'newer blocks and items look as they should', ok: !wrong.length, error: wrong.join('; ') || null, notes: { places, most, lateMs } })
   }
   // The downloads this run has fail.
-  const broken = pack?.answer === 'broken' ? 2 : pack?.dead ? 1 : pack?.breaks?.length ?? 0
+  const broken = (pack?.answer === 'broken' ? 2 : pack?.dead ? 1 : pack?.breaks?.length ?? 0) + broke
   if (untouched) {
     const changes = player?.worldChanges ?? []
     const { kept: told, late } = withoutLateItems(withoutBroken(withoutUnread((client?.lines ?? []).slice(0, played), leaves), broken), version)

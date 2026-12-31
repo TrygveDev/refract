@@ -1,0 +1,46 @@
+/// Another plugin on the server, for scenes: `/plain <x> <y> <z> <tall> <flags> <block>` sets a column of one block from
+/// the bottom up, as a plugin does that names a block and sets it. `/setblock` and `/fill` look at the blocks around first,
+/// so they never leave the values a block has by itself.
+import calcite.{AbiError, BlockPos, CALL_KIND_COMMAND, GlobalCtx, RegionCtx, STATUS_OK}
+import calcite.kit.{CommandInput, arg_spec, arg_text, arg_value, command_spec, input_of}
+import std.nbt.{Tag}
+
+fn put(c: RegionCtx, n: List<i32>, block: String) ! AbiError {
+    let world = try c.world_by_name(String("minecraft:overworld"))
+    let state = try c.block_state_resolve(block)
+    for i in 0..n[3] {
+        try c.block_set(world, BlockPos { x: n[0], y: n[1] + i, z: n[2] }, state, u32.wrap(n[4]))
+    }
+}
+
+@export_c("calcite_v1_on_load")
+fn load(ctx: u64) -> i32 {
+    var args: List<Tag> = []
+    for name in ["x", "y", "z", "tall", "flags"] {
+        args.push(arg_spec(name, String("integer"), LinkedMap<String, Tag>(), false))
+    }
+    args.push(arg_spec("block", String("greedy_string"), LinkedMap<String, Tag>(), false))
+    match (GlobalCtx { token: ctx }).command_register(command_spec([String("plain")], args, 0, String(), "region")) {
+        ok(_) => return STATUS_OK,
+        err(e) => return e.code,
+    }
+}
+
+@export_c("calcite_v1_on_call")
+fn call(ctx: u64, kind: u32, _target: u64, _len: u32) -> i32 {
+    if kind != CALL_KIND_COMMAND {
+        return STATUS_OK
+    }
+    let ok(bytes) = input_of(ctx) else return STATUS_OK
+    let ok(input) = CommandInput.read(bytes) else return STATUS_OK
+    var n: List<i32> = []
+    for name in ["x", "y", "z", "tall", "flags"] {
+        let ok(given) = arg_value<i32>(input, name) else return STATUS_OK
+        n.push(given ?? 0)
+    }
+    let ok(block) = arg_text(input, "block") else return STATUS_OK
+    match put(RegionCtx { token: ctx }, n, block ?? String()) {
+        ok => return STATUS_OK,
+        err(e) => return e.code,
+    }
+}

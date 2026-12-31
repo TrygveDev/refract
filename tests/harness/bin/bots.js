@@ -52,6 +52,8 @@ function versions (asked, program) {
   const all = program === 'survival.js' ? CLIENTS : program === 'refract-e2e.js' ? directClients().map(toProtocol) : null
   if (!asked || asked === 'all') return all ?? []
   if (asked === 'eras') return KINDS
+  // For a program that plays others besides, such as textures.js with --sounds.
+  if (asked === 'none') return ['none']
   if (asked === 'reached') {
     const root = repoRoot()
     const some = reach(changedFiles(root, mergeBase(root)), readSources(root)).versions.map(toProtocol)

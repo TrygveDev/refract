@@ -62,7 +62,7 @@
 /// `MAX_HOPS` hops, and a packet from the client that holds more than `CLIENT_WORK` is dropped.
 module pipeline
 
-import alike.{Alike, HEAD, form_of, marked}
+import alike.{Alike, HEAD, form_of, is_told_of, marked, stand_comes, stand_goes}
 import brushing.{Brush, Brushing, brushing}
 import captions.{Captions, LOOKS, Sight, captions}
 import checksums.{Checksums, Sent as Summed, checksums}
@@ -87,6 +87,7 @@ import mappings.mobs.{MOBS}
 import moods.{Moods, moods}
 import mounts.{Mounts, Ride, mounts}
 import own_hands.{Doings, HANDED, OwnHands, own_hands, put_for}
+import taken.{Taken, Taking, taken_clicks}
 import picks.{PICKED, Picker, Picks, Told, is_block, picks}
 import played.{Horns, Lately, PLAYED, Played, played}
 import portions.{Aside, Portions}
@@ -107,10 +108,10 @@ import version.{CONFIGURATION_FROM, describe, index_in, path, step_name}
 import types.column.{Column}
 import types.parts.{Parts}
 import types.plain
+import textures.met.{Larger}
 import textures.sounds.{Newer, newer_for}
 import types.sound.{Names as SoundNames, sound_names}
 import whole.{Known, Packets, TRIP_WORK, Stack, Whole, arrived, leaving, mend, noted, number, stack_packets}
-import water_plants.{Click, Reaching, WaterPlants, water_plants}
 import wire.{LARGE, NO_LIMIT, Position, Reader, WireError, Writer, roomy}
 import unheard.{Ear, Unheard, unheard}
 import voices.{Heard as Voiced, Voices, voices}
@@ -155,6 +156,8 @@ const FOR_NAMES: u32 = 8192
 const FOR_CAPTIONS: u32 = 16384
 /// `skins`: whose skin a mannequin has.
 const FOR_SKINS: u32 = 32768
+// `see_taken`
+const FOR_TAKEN: u32 = 65536
 
 /// What a translator does about packets its chain doesn't handle.
 pub enum Mode {
@@ -298,8 +301,6 @@ struct Routes {
     pours: Pours?
     // What the client places two blocks high, or none if it takes that back.
     halves: Halves?
-    // The plants under water a client sees and can't aim at, or none.
-    water_plants: WaterPlants?
     // The geysers its game doesn't have, or none.
     geysers: Geysers?
     // The blocks 1.8 doesn't put down, as a stand of ours is there, or none.
@@ -308,6 +309,8 @@ struct Routes {
     second_hand: SecondHand?
     // What the player clicked with a stack in the hand, for a server that does nothing with it.
     refusals: Refusals?
+    // The clicks its game keeps for a block it was only lent, or none if it has no such block.
+    taken: Taken?
     // What a client without a spyglass needs to look through one.
     spyglass: Spyglass?
     // What a client without a trident needs to be carried by one.
@@ -844,12 +847,6 @@ impl Atlas {
                 if let at = nodes[0].value.names[back].position(|n| n == watched) { fast[back][at] = -1 }
             }
         }
-        let sunk = water_plants(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
-        if sunk != none {
-            for watched in ["block_dig", "arm_animation", "use_entity"] {
-                if let at = nodes[0].value.names[back].position(|n| n == watched) { fast[back][at] = -1 }
-            }
-        }
         let thrown = geysers(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
         if thrown != none { if let at = nodes[top].value.names[play].position(|n| n == "custom_payload") { fast[play][at] = -1 } }
         let aimed = in_the_way(client, nodes[top].value.names[play], nodes[top].value.names[back])
@@ -865,6 +862,11 @@ impl Atlas {
             for watched in ["block_place", "arm_animation"] {
                 if let at = nodes[0].value.names[back].position(|n| n == watched) { fast[back][at] = -1 }
             }
+        }
+        let kept = taken_clicks(client, server, nodes[top].value.names[play], nodes[top].value.names[back], nodes[0].value.names[back])
+        if let k = kept {
+            for id in k.watched() { if id >= 0 { fast[play][usize.wrap(id)] = -1 } }
+            for id in k.heard() { if id >= 0 { fast[back][usize.wrap(id)] = -1 } }
         }
         let looked = spyglass(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
         if let s = looked {
@@ -969,6 +971,7 @@ impl Atlas {
             if let m = ridden { if m.watches(id) { who |= FOR_RIDE } }
             if let s = looked { if s.watches(id) { who |= FOR_EYE } }
             if let b = brushed { if b.watched().contains(id) { who |= FOR_BRUSH } }
+            if let k = kept { if k.watched().contains(id) { who |= FOR_TAKEN } }
             if let m = moody { if id == m.event { who |= FOR_MOODS } }
             if let c = captioned { if c.watched().contains(id) { who |= FOR_CAPTIONS } }
             if let c = clothed { if c.watched().contains(id) { who |= FOR_SKINS } }
@@ -1007,11 +1010,11 @@ impl Atlas {
             picks: picked,
             pours: poured,
             halves: halved,
-            water_plants: sunk,
             geysers: thrown,
             in_the_way: aimed,
             second_hand: skipped,
             refusals: denied,
+            taken: kept,
             spyglass: looked,
             riptide: carried,
             steady: steadied,
@@ -1162,10 +1165,6 @@ pub struct Output {
     /// Where the upper half of a door or a tall plant can be that the server is through with (`halves`): send the client the blocks
     /// there, as for `asks`, but not one without air beside it, where the client can't have put anything.
     pub halves: List<Position>
-    /// Clicks that may have been meant for a plant under water (`water_plants`): send the client a `custom_payload` on `water_plants.CHANNEL`, as a packet of the
-    /// server's, with the place (as in `block_change`) of the first plant in the player's line of sight, if `water_plants.meets` one before the block they hit.
-    /// A host without a world leaves them.
-    pub plants: List<Click>
     /// The potent sulfur near the player, whose own game has no geysers (`geysers`). For each place that is one (`geysers.sulfur`) and under water (`geysers.spring`, of the
     /// `geysers.ABOVE` blocks over it): with `shows` send the client what `Spring.shows` gives, in each of the next 20 ticks, and with `loud` `geysers.sound` for those that erupt.
     /// And always send it `geysers.jets_message` of all that erupt, as a packet of the server's. A host without a world leaves it.
@@ -1189,6 +1188,9 @@ pub struct Output {
     /// If set, the client would take the pack with the largest music discs (`Ctx.want_discs`), and whether it lost the one it had: at a quiet moment send
     /// it what `steps.s777_778.packs.discs_message` makes of it, as a packet of the server's, and say so in `Settings.discs` when they come back.
     pub discs: bool?
+    /// If set, what the host is to remember of the player whose client this is (`textures.met.after`), for `Settings.larger` and `Settings.joined` at their next visit. As they
+    /// have met one of the discs, the host may make the larger pack meanwhile.
+    pub larger: Larger?
     /// Whether a handler asked for the sheets of the mobs in the packs (`Ctx.ask_sheets`): send the client what `likeness.sheets_message` makes of
     /// them, on the channel `steps.s777_778.packs.SHEETS` as a packet of the server's. A host that has none leaves it.
     pub sheets: bool
@@ -1212,8 +1214,9 @@ pub struct Output {
     pub lights: List<(i32, i32, i32, i32)>
     /// Whether the server takes only signed chat, which this client can't write (`Ctx.chat_refused`).
     pub chat_refused: bool
-    /// Whether the client may read and answer nothing from now on until it has loaded a pack (`Packs.answered`). The server is to wait for it.
-    pub loads_pack: bool
+    /// If set, whether the client may read and answer nothing from now on until it has loaded a pack (`Packs.answered`), so the server is to wait for it,
+    /// or plays again (`Packs.plays_again`).
+    pub loads_pack: bool?
     /// If set, whether the server has to move what the player rides from now on, because the client
     /// can't (`mounts.calx`). It doesn't until the first time.
     pub steers: bool?
@@ -1224,7 +1227,7 @@ impl Output {
     pub fn new() -> Output {
         return Output {
             bytes: [], to_client: [], to_server: [], close: none, asks: [], recall: false, remember: none, around: [],
-            digs: [], picks: [], looks: [], halves: [], plants: [], springs: none, aims: [], tried: [], packs: [], awaits: false, discs: none, sheets: false, skins: [], wakes: false, wakes_each: false, resend: false, chunks: [], lights: [], chat_refused: false, loads_pack: false, steers: none,
+            digs: [], picks: [], looks: [], halves: [], springs: none, aims: [], tried: [], packs: [], awaits: false, discs: none, larger: none, sheets: false, skins: [], wakes: false, wakes_each: false, resend: false, chunks: [], lights: [], chat_refused: false, loads_pack: none, steers: none,
             problems: [],
         }
     }
@@ -1243,13 +1246,13 @@ impl Output {
         self.picks.clear()
         self.looks.clear()
         self.halves.clear()
-        self.plants.clear()
         self.springs = none
         self.aims.clear()
         self.tried.clear()
         self.packs.clear()
         self.awaits = false
         self.discs = none
+        self.larger = none
         self.sheets = false
         self.skins.clear()
         self.wakes = false
@@ -1258,7 +1261,7 @@ impl Output {
         self.chunks.clear()
         self.lights.clear()
         self.chat_refused = false
-        self.loads_pack = false
+        self.loads_pack = none
         self.steers = none
         self.problems.clear()
     }
@@ -1403,6 +1406,8 @@ pub struct Translator {
     body: Body = Body {}
     // The newer sounds the client has from Refract's pack, for `sounds`.
     newer: Newer? = none
+    // Whether the host was told that they have met a disc which only a larger pack has.
+    met: bool = false
     // What the sounds of `events` are drawn from.
     chance: Chance = Chance {}
     // Where a mace hit the ground, until the host has said which block is there.
@@ -1417,12 +1422,14 @@ pub struct Translator {
     poured: Poured = Poured {}
     // What the player has clicked, for `refused`.
     clicked: Clicked = Clicked {}
+    // The click that may go on, for `taken`.
+    taking: Taking = Taking {}
     // What their main hand did, for `second_hand`.
     first_hand: FirstHand = FirstHand {}
     // What the player has placed and dug, for `halves`.
     placing: Placing = Placing {}
-    // What they do with the left button, for `water_plants`.
-    reaching: Reaching = Reaching {}
+    // The plants under water that their click picks, and whether they get to hear and see it (`Ctx.picks`).
+    picked: List<(Position, i32, bool)> = []
     // The jets near them, for `geysers`.
     jets: Jets = Jets {}
     // What the player looks through, for `spyglass`.
@@ -1668,8 +1675,8 @@ impl Translator {
             self.enter(way, id, told, mut out)
             if way == Bound.Serverbound {
                 if skipped { self.click_first(mut out) }
-                self.follow_plants(mut out)
                 self.follow_digs(id, mut out)
+                self.pick_plants(mut out)
                 self.follow_picks(mut out)
                 self.follow_pours(out)
                 self.follow_halves(out)
@@ -1683,6 +1690,7 @@ impl Translator {
                 self.follow_hands(out)
                 self.follow_brush(out)
                 self.follow_played(out)
+                self.follow_taken(out)
                 self.follow_clicks(mut out)
                 self.follow_place(out)
             }
@@ -1698,6 +1706,7 @@ impl Translator {
         self.keep_steady(way, heard, mut out)
         if self.digger.now >= self.moves_at { self.go_on_moving(mut out) }
         self.go_on_digging(mut out)
+        if self.taking.click != none or self.taking.turn != none { self.go_on_clicking(mut out) }
         self.note_checksums(out)
         if self.portioned { self.portion(mut out) }
     }
@@ -1761,7 +1770,16 @@ impl Translator {
         let routes = self.routes.copy()
         let packets = routes.value.packs else return
         self.packs.comes(packets, way == Bound.Clientbound, self.server_state(Bound.Clientbound) == State.Play, id, body)
-        if way == Bound.Serverbound and packets.answers(self.client_state(way) == State.Play, id) { out.loads_pack = self.packs.answered(packets, body) }
+        if way != Bound.Serverbound { return }
+        let in_game = self.client_state(way) == State.Play
+        if packets.answers(in_game, id) {
+            if self.packs.answered(packets, body) {
+                self.packs.stands_still(self.digger.now)
+                out.loads_pack = some(true)
+            }
+        } else if in_game and self.packs.plays_again(packets, id, self.digger.now) {
+            out.loads_pack = some(false)
+        }
     }
 
     // Takes the resource packs the client has from before a restart out of what goes to it, from the packet at `from` on,
@@ -1796,6 +1814,9 @@ impl Translator {
         }
         if let watch = routes.value.refusals {
             if self.client_state(Bound.Serverbound) == State.Play { watch.hears(mut self.clicked, id, body, self.digger.now) }
+        }
+        if let watch = routes.value.taken {
+            if self.client_state(Bound.Serverbound) == State.Play { watch.hears(mut self.taking, id, body) }
         }
         let follower = routes.value.steady else return Heard.Other
         if self.client_state(Bound.Serverbound) != State.Play { return Heard.Other }
@@ -1966,18 +1987,17 @@ impl Translator {
         }
     }
 
-    // Looks for clicks that may have been meant for a plant under water among the packets that go to the server (`water_plants`).
-    fn follow_plants(mut self, out: mut Output) {
+    // The server gets the start of a dig at the plants that the player's click was meant for (`water_plants`). `follow_digs` doesn't hear of it, as the client is at the block behind.
+    fn pick_plants(mut self, out: mut Output) {
+        if self.picked.is_empty() { return }
+        let picked = self.picked.copy()
+        self.picked.clear()
         let routes = self.routes.copy()
-        let watch = routes.value.water_plants else return
-        if out.to_server.is_empty() or self.server_state(Bound.Serverbound) != State.Play or self.server_state(Bound.Clientbound) != State.Play {
-            return
-        }
-        for packet in out.to_server {
-            var r = Reader.new(out.body(packet))
-            // One that can't be read is the server's to refuse.
-            let ok(told) = watch.follow(mut self.reaching, self.digger.dressed, packet.id, self.digger.now, mut r) else continue
-            if let click = told { out.plants.push(click) }
+        let digs = routes.value.dig_speeds else return
+        for (at, state, shows) in picked {
+            let (dig, broken) = digs.picks(at.pack_xzy(), state)
+            out.push(Bound.Serverbound, dig.id, dig.body)
+            if shows { self.tell_digger(digs, [broken], mut out) }
         }
     }
 
@@ -2105,12 +2125,18 @@ impl Translator {
         self.deliver(entry, Bound.Clientbound, id, said, 0, mut out)
     }
 
-    // Sends the client packets of the engine's own, written as the server would.
+    // Sends the client packets of the engine's own, written as the server would. A sound has the client's own name, as one of the server's has.
     fn send_all(mut self, packets: List<Sent>, out: mut Output) {
         let entry = self.entry(Bound.Clientbound)
+        let plays = self.session.state(entry, Bound.Clientbound) == State.Play
         for p in packets {
             self.hops_left = MAX_HOPS
-            self.deliver(entry, Bound.Clientbound, p.id, p.body.copy(), 0, mut out)
+            var body = p.body.copy()
+            if plays {
+                let named = self.name_sound(p.id, body) else continue
+                body = named
+            }
+            self.deliver(entry, Bound.Clientbound, p.id, body, 0, mut out)
         }
     }
 
@@ -2174,11 +2200,23 @@ impl Translator {
         // It goes all the way at once.
         self.late_work = none
         var seen = Output.new()
+        let told = is_told_of(late.body)
+        if told { self.shows(late.node, "spawn_entity", stand_comes()) }
+        self.hops_left = MAX_HOPS
         self.deliver(late.node, Bound.Clientbound, late.id, marked(late.body), 0, mut seen)
+        if told { self.shows(late.node, "entity_destroy", stand_goes()) }
         self.late_work = left
         _ = self.rests(late.body.len() * (late.node + 1))
         let made = if seen.to_server.is_empty() and seen.problems.is_empty() { some(seen.to_client.map(|p| (p.id, seen.body(p)))) } else { none }
         self.alike.learn(kind, late.body, made)
+    }
+
+    // Has the steps below `node` see a packet that nobody gets.
+    fn shows(mut self, node: usize, name: str, body: own List<u8>) {
+        var nobody = Output.new()
+        let id = id_of(self.routes.value, node, table_index(State.Play, Bound.Clientbound), name)
+        self.hops_left = MAX_HOPS
+        self.deliver(node, Bound.Clientbound, id, body, 0, mut nobody)
     }
 
     // Whether the packet at `node` waits there for the next call: it can wait, and this call has done
@@ -2226,6 +2264,7 @@ impl Translator {
                 known = goes
             }
             if moves { self.follow_mobs(id, known) }
+            if who & FOR_TAKEN != 0 { self.see_taken(id, known, mut out) }
             if hears {
                 if self.moves_already(id, known) { return }
                 for p in self.add_sounds(id, known) { self.enter(way, p.id, p.body.copy(), mut out) }
@@ -2245,6 +2284,7 @@ impl Translator {
                 let (named, placed) = self.put_sound(id, known)
                 now = named
                 who = self.looks_at(now)
+                self.meet_disc(now, placed, mut out)
                 let heard = self.name_sound(now, placed) else return
                 known = heard
             }
@@ -2412,6 +2452,56 @@ impl Translator {
         }
     }
 
+    // Looks for clicks on blocks among the packets that go to the server (`taken`).
+    fn follow_taken(mut self, out: Output) {
+        let routes = self.routes.copy()
+        let watch = routes.value.taken else return
+        if out.to_server.is_empty() or self.server_state(Bound.Serverbound) != State.Play or self.server_state(Bound.Clientbound) != State.Play { return }
+        for packet in out.to_server {
+            var r = Reader.new(out.body(packet))
+            // One that can't be read is the server's to refuse.
+            if let err(_) = watch.follow(mut self.taking, self.hands, packet.id, mut r) { continue }
+        }
+    }
+
+    // Looks at the server's packet `id` for what became of such a click. Where the client's game took it for a block that leaves it alone, it did nothing of what the others here go by.
+    fn see_taken(mut self, id: i32, body: List<u8>, out: mut Output) {
+        let routes = self.routes.copy()
+        let watch = routes.value.taken else return
+        let at = watch.watch(mut self.taking, self.digger.dressed, id, body, self.digger.now) else return
+        self.doings.took(at)
+        self.clicked.took(at)
+        if let shared = routes.value.played {
+            if let sound = shared.took(mut self.lately, at) { self.enter(Bound.Clientbound, sound.id, sound.body.copy(), mut out) }
+        }
+    }
+
+    // Sends the server the rest of a click that the client's game took, once its time has come.
+    fn go_on_clicking(mut self, out: mut Output) {
+        let routes = self.routes.copy()
+        let watch = routes.value.taken else return
+        if self.server_state(Bound.Serverbound) != State.Play or self.client_state(Bound.Serverbound) != State.Play { return }
+        let rest = watch.goes_on(mut self.taking, self.hands, self.digger.now) else return
+        let first = out.to_server.len()
+        for (id, body) in rest.packets {
+            self.hops_left = MAX_HOPS
+            self.enter(Bound.Serverbound, id, body.copy(), mut out)
+        }
+        for packet in out.to_server[first..] {
+            var r = Reader.new(out.body(packet))
+            if rest.waits and packet.id == watch.used {
+                // The hand, and the number.
+                if let ok(_) = r.varint() { if let ok(sequence) = r.varint() { self.taking.goes_by(sequence) } }
+                r = Reader.new(out.body(packet))
+            }
+            if let hands = routes.value.own_hands { if let err(_) = hands.goes_on(mut self.doings, self.hands, packet.id, mut r) { continue } }
+            r = Reader.new(out.body(packet))
+            if let work = routes.value.brushing { if let err(_) = work.follow(mut self.brush, packet.id, mut r) { continue } }
+            r = Reader.new(out.body(packet))
+            if let shared = routes.value.played { if let err(_) = shared.follow(mut self.lately, self.hands, packet.id, mut r, itself: false) { continue } }
+        }
+    }
+
     // Looks for the block that is clicked among the packets that go to the server (`brushing`).
     fn follow_brush(mut self, out: Output) {
         let routes = self.routes.copy()
@@ -2512,6 +2602,19 @@ impl Translator {
         if id != events.event { return none }
         if let place = events.smashed(body, self.digger.now, mut self.smashes) { out.asks.push(place) }
         return events.instead(body, mut self.chance, newer: self.newer)
+    }
+
+    // Tells the host if the server's packet `id` plays a disc that only a larger pack than the client's has (`textures.met`). Once is enough.
+    fn meet_disc(mut self, id: i32, body: List<u8>, out: mut Output) {
+        if self.met { return }
+        let newer = self.newer else return
+        if not newer.lacks_any() { return }
+        let routes = self.routes.copy()
+        let sounds = routes.value.sounds else return
+        // A packet that can't be read is reported by the step that reads it.
+        let ok(true) = sounds.lacks(id, body, newer) else return
+        self.met = true
+        out.larger = some(Larger.Met)
     }
 
     // The server's packet `id` with the client's own name for the sound it names, if it names one. None if the
@@ -2715,12 +2818,6 @@ impl Translator {
                 for p in told.server { out.push(Bound.Serverbound, p.id, p.body) }
                 self.send_all(told.client, mut out)
                 self.follow_clicks(mut out)
-                return
-            }
-        }
-        if let watch = routes.value.water_plants {
-            if let dig = watch.answered(id, body) {
-                out.push(Bound.Serverbound, dig.id, dig.body)
                 return
             }
         }
@@ -3640,6 +3737,11 @@ impl Translator {
                 Effect.Pictured(on) => self.picture(on),
                 Effect.Sounding(on, discs) => self.sounding(on, discs: discs),
                 Effect.WantDiscs(lost) => out.discs = some(lost),
+                Effect.Larger(news) => {
+                    let is_met = if let Larger.Met = news { true } else { false }
+                    if not (is_met and self.met) { out.larger = some(news) }
+                    self.met = self.met or is_met
+                },
                 Effect.Hears { start, end } => self.voiced.call(bytes[start..end]),
                 Effect.Close(reason) => {
                     if out.close == none {
@@ -3648,6 +3750,8 @@ impl Translator {
                 },
                 Effect.AskBlock(place) => out.asks.push(place),
                 Effect.Breaks(at, what) => self.digger.soft = some((at.pack_xzy(), what)),
+                Effect.Unwaxes(at) => self.doings.unwaxed(at),
+                Effect.Picks(at, what, shows) => self.picked.push((at, what, shows)),
                 Effect.Recall => {
                     out.recall = true
                     if let h = mut self.held { h.wait(ANSWER_TICKS) }

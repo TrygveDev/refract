@@ -64,6 +64,15 @@ impl Player {
         assert(self.out.problems.is_empty(), "{self.client}: {self.out.problems.map(|p| p.message.copy()).join(" ")}")
     }
 
+    // The client's game says in tick `now` that it stands on the ground.
+    fn plays(mut self, now: i64) {
+        var w = Writer.new()
+        w.bool(true)
+        if self.t.times() { self.t.clock(now) }
+        _ = self.t.serverbound(id_of(self.client, Bound.Serverbound, "flying"), w.into_bytes(), mut self.out)
+        assert(self.out.problems.is_empty(), "{self.client}: {self.out.problems.map(|p| p.message.copy()).join(" ")}")
+    }
+
     // The server asks whether the client is there, in tick `now`. Gives what the client got, and whether the server has its answer already.
     fn asked(mut self, now: i64, question: i64) -> (List<u8>, bool) {
         var w = Writer.new()
@@ -137,16 +146,44 @@ fn the_host_hears_when_a_client_begins_to_load() ! Error {
             let client = if waits { STANDS_STILL[i] } else { GOES_ON[i] }
             var p = try Player.join(client)
             p.says(80, ACCEPTED)
-            assert(not p.out.loads_pack, "{client}: nobody offered it a pack")
+            assert(p.out.loads_pack == none, "{client}: nobody offered it a pack")
             p.offered(90)
             for (word, first) in [(ACCEPTED, true), (ACCEPTED, false), (LOADED, true), (LOADED, false)] {
                 p.says(100, word)
-                assert(p.out.loads_pack == (first and waits), "{client}: {word}, the first time: {first}")
+                assert(p.out.loads_pack == (if first and waits { some(true) } else { none }), "{client}: {word}, the first time: {first}")
             }
             for word in [DECLINED, FAILED] {
                 p.offered(200)
                 p.says(210, word)
-                assert(not p.out.loads_pack, "{client}: {word}")
+                assert(p.out.loads_pack == none, "{client}: {word}")
+            }
+        }
+    }
+}
+
+// The host hears too when the client plays again, by what its game says all the time, and not by the `keep_alive` another thread of it answers.
+@test
+fn the_host_hears_when_a_client_plays_again() ! Error {
+    for clients in 0..2 {
+        let waits = clients == 0
+        for i in 0usize..(if waits { STANDS_STILL.len() } else { GOES_ON.len() }) {
+            let client = if waits { STANDS_STILL[i] } else { GOES_ON[i] }
+            var p = try Player.join(client)
+            p.plays(50)
+            assert(p.out.loads_pack == none, "{client}: it loads nothing")
+            for (at, word) in [(100i64, ACCEPTED), (400, LOADED)] {
+                if word == ACCEPTED { p.offered(at) }
+                p.says(at, word)
+                // It hasn't begun yet.
+                p.plays(at + 19)
+                assert(p.out.loads_pack == none, "{client}: {word}, and it still plays")
+                let (question, _) = p.asked(at + 100, at)
+                _ = p.answers(question, at)
+                assert(p.out.loads_pack == none, "{client}: {word}, and it answers a question")
+                p.plays(at + 200)
+                assert(p.out.loads_pack == (if waits { some(false) } else { none }), "{client}: {word}, and it plays again")
+                p.plays(at + 201)
+                assert(p.out.loads_pack == none, "{client}: {word}, and it goes on playing")
             }
         }
     }

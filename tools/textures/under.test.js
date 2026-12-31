@@ -70,6 +70,15 @@ test('a rod that hangs down and was struck lies under icicles, up to where there
   assert.deepEqual(set([...all, { ...carrier(5, 'LightningRodBlock'), block: 'waxed_lightning_rod' }]), [])
 })
 
+test('two plants of chorus lie under an icicle from 1.17 to 1.21.8, and a real one keeps its value under a coat of its own', () => {
+  const plant = (id, ...sides) => ({ ...carrier(id, 'ChorusPlantBlock', Object.fromEntries(['north', 'east', 'south', 'west', 'up', 'down'].map(side => [side, String(sides.includes(side))]))), block: 'chorus_plant' })
+  const all = [plant(0, 'up', 'down'), plant(1, 'up'), plant(2), plant(3, 'up', 'east'), plant(4, 'down')]
+  const set = (protocol, of = all) => setAside([], of, id => id + 100, protocol).empty.map(({ carrier: c, bits, piece, restore }) => [c.id, c.to, c.as, bits, piece, restore])
+  const both = [[1, 0, 101, 'block/icicle_side', 'middle', true], [2, 4, 102, 'block/icicle_side', 'frustum', true]]
+  assert.deepEqual([754, 755, 772].map(protocol => set(protocol)), [[], both, both])
+  assert.deepEqual(set(772, all.slice(1)), both.slice(1))
+})
+
 test('a skull with a signal lies under a heavy core, for the games that know of one and have no core', () => {
   const skull = (id, powered, rotation = '0', block = 'wither_skeleton_skull') => ({ ...carrier(id, 'WitherSkullBlock', { rotation, ...powered && { powered } }), block, is: { key: 1, collision: [], outline: [] } })
   const all = [skull(0, 'true', '1'), skull(1, 'true'), skull(2, 'false'), skull(3, 'true', '0', 'skeleton_skull')]
@@ -210,6 +219,19 @@ test('real ones that go as the same state are all drawn as the first of them', (
   const facts = new Map([['lever', { class: 'LeverBlock', at: () => ({ key: 1, collision: [], outline: [] }) }]])
   const [{ block }] = owners([{ carrier: { block: 'lever', as: west, reals: [west, east] }, bits: 'any', of: /_button$/ }], jar, facts)
   assert.deepEqual(block.looks.map(l => [l.states, l.parts.map(p => [p.model, p.y])]), [[[west, east], [['block/lever_floor_true', 270]]]])
+})
+
+test('the two azaleas share the dry top slab on 1.13 to 1.13.2', () => {
+  const slab = (id, type, wet) => ({ ...carrier(id, 'SlabBlock', { type }), block: 'petrified_oak_slab', wet })
+  const states = [slab(0, 'top', true), slab(1, 'bottom', false), slab(2, 'top', false)]
+  const { empty } = setAside(states)
+  for (const protocol of [393, 401, 404]) {
+    const find = beneath({ client: {}, chosen: { states, empty, spare: [], free: [] }, protocol, down: [0, 1, 1, 2] })
+    for (const name of ['azalea', 'flowering_azalea']) {
+      const one = find({ name }, {}, null)
+      assert.deepEqual([one.as, one.carrier.id, one.bits], [3, 2, 'block/moss_block'])
+    }
+  }
 })
 
 test('what is lent for one block lies under that and no other', () => {

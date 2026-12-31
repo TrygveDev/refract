@@ -201,6 +201,18 @@ impl Names {
         return some(w)
     }
 
+    /// Whether the client would play the sound of the packet `id` with the body `body` with a larger pack than the one it has `newer` from.
+    pub fn lacks(self, id: i32, body: List<u8>, newer: Newer) -> bool ! Error {
+        if self.server != NEWEST or (id != self.play and id != self.play_entity) or body.is_empty() { return false }
+        // A number of one byte or two, as there are no 16,383 sounds. Nearly all come like that, and aren't worth a copy.
+        if body[0] != 0 {
+            if body[0] < 0x80 { return newer.lacks_number(i32(body[0]) - 1) }
+            return body.len() > 1usize and body[1] < 0x80 and newer.lacks_number((i32(body[0]) - 0x80) + i32(body[1]) * 128 - 1)
+        }
+        var r = Reader.new(body[1..].copy())
+        return newer.lacks_name(try r.string(MAX_STRING))
+    }
+
     /// Copies the packet `id` with the client's name for its sound, and as loud and high as the newest game plays it. False if the client
     /// has nothing like it. `newer` are those it has from Refract's pack, whose list says of them what the newest game's does.
     pub fn turn(self, id: i32, r: mut Reader, w: mut Writer, newer: Newer? = none) -> bool ! Error {

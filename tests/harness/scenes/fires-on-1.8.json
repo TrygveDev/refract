@@ -1,0 +1,42 @@
+{
+  "commands": [
+    "difficulty peaceful",
+    "gamerule advance_time false",
+    "time set 6000",
+    "gamerule spawn_mobs false",
+    "weather clear",
+    "kill @e[type=!player]",
+    "gamemode creative {player}",
+    "setblock -3 -60 8 campfire",
+    "setblock 0 -61 8 hay_block",
+    "setblock 0 -60 8 campfire[signal_fire=true]",
+    "setblock 2 -60 8 campfire[lit=false]",
+    "setblock 4 -60 8 soul_campfire",
+    "setblock 29 -60 3 candle_cake[lit=true]",
+    "setblock 31 -60 3 candle_cake[lit=false]"
+  ],
+  "steps": [
+    {"key": "F1"},
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 2.6, 8.5]},
+    {"wait": 9000},
+    {"shot": "four campfires"},
+    {"wait": 1500},
+    {"shot": "and a little later"},
+    {"command": "setblock -3 -60 8 campfire[lit=false]"},
+    {"command": "setblock 4 -60 8 air"},
+    {"wait": 6000},
+    {"shot": "one is out and one is gone"},
+    {"stand": [30.5, 0, 0.5], "look": [30.5, 0.5, 3.5]},
+    {"wait": 3000},
+    {"shot": "a cake with a candle and one that is out"},
+    {"hears": "block.candle.ambient", "within": 60000},
+    {"command": "setblock 29 -60 3 air"},
+    {"wait": 500},
+    {"command": "setblock 30 -60 3 campfire"},
+    {"hears": "block.campfire.crackle", "within": 60000},
+    {"shot": "a campfire that crackles"},
+    {"command": "setblock 30 -60 3 candle[lit=true,candles=4]"},
+    {"hears": "block.candle.ambient", "within": 60000},
+    {"shot": "candles that crackle"}
+  ]
+}

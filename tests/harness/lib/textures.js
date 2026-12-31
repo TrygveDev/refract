@@ -524,6 +524,17 @@ export function packsAfterUpdate (before, after, wanted, done = true) {
 }
 
 /**
+ * What the log warns of after an update that it didn't before it, without the time and the numbers in it. An owner who only puts a new file in the
+ * place of the old one is to have nothing to read or to answer. A machine that is too slow for a moment says so with any version.
+ */
+export function newWarnings (before, after) {
+  const said = lines => lines.filter(l => /\/(WARN|ERROR|FATAL)\]/.test(l) && !/ran over its time budget|Can't keep up/.test(l)).map(l => l.replace(/^\[[\d:.]+\] /, ''))
+  const plain = l => l.replace(/\d+(\.\d+)*/g, '#')
+  const known = new Set(said(before).map(plain))
+  return said(after).filter(l => !known.has(plain(l)))
+}
+
+/**
  * An update: a server that has run and been played on with an older `refract.calcite`, then the new file in the
  * place of the old one and a start in the same folder. With `grant` its owner had also written down what 0.1.0 asked
  * for. One player of each protocol joins, on every version that has a pack with it. Without `grant` the older version
@@ -539,7 +550,7 @@ export async function runUpdate ({ protocols, before, plugin, grant, task, calci
   const loaded = backend => backend.proc.lines.find(l => /Loaded plugin refract/.test(l))?.replace(/^.*?Loaded/, 'Loaded')
   const start = (name, options) => startCalcite({ port, calcite, dir, keep: true, sounds: true, copyLogTo: path.join(logDir, `${name}.log`), ...options })
   try {
-    let done = false
+    let [done, older] = [false, []]
     let backend = await start('before', { plugin: before, capabilities: grant ? GRANT_OF_0_1_0 : undefined })
     try {
       report.before = loaded(backend)
@@ -555,6 +566,7 @@ export async function runUpdate ({ protocols, before, plugin, grant, task, calci
       done = lines.some(l => READY.test(l))
     } finally {
       await backend.stop()
+      older = backend.proc.lines
     }
     const there = packFiles(dir)
     fs.rmSync(path.join(dir, 'plugins', 'refract.calcite'))
@@ -569,6 +581,7 @@ export async function runUpdate ({ protocols, before, plugin, grant, task, calci
       report.after = loaded(backend)
       if (!report.after || report.after === report.before) report.problems.push(`the server says "${report.after}" after the update`)
       for (const protocol of protocols) report.runs.push(await dropIn({ protocol, port, backend, packs, logDir, log, name: 'Update' }))
+      report.problems.push(...newWarnings(older, backend.proc.lines).map(l => `the log warns of something new: ${l}`))
     } finally {
       await backend.stop()
     }
@@ -578,6 +591,41 @@ export async function runUpdate ({ protocols, before, plugin, grant, task, calci
     await removeDir(dir)
   }
   report.ok = report.problems.length === 0 && report.runs.length === protocols.length && report.runs.every(r => r.problems.length === 0)
+  return report
+}
+
+/**
+ * The same while the server runs: the new file takes the place of the older one and is loaded there, as Calcite's own `/plugin update` does it. That works while nobody on an
+ * older version is on, unless the new version asks for a permission the older one didn't. Then a player on 1.16.5 joins.
+ */
+export async function runLiveUpdate ({ before, plugin, task, calcite, logDir, log }) {
+  fs.mkdirSync(logDir, { recursive: true })
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-update-'))
+  const report = { ok: false, problems: [] }
+  try {
+    const backend = await startCalcite({ port: portsFor(task).backend, calcite, dir, keep: true, plugin: before, pluginConfig: 'newer_textures = false\nnewer_sounds = false\n', copyLogTo: path.join(logDir, 'live.log') })
+    try {
+      const file = path.join(dir, 'plugins', 'refract.calcite')
+      fs.rmSync(file)
+      fs.copyFileSync(plugin, file)
+      const from = backend.proc.lines.length
+      await new ServerView(backend, 'Nobody').ask('plugin reload refract')
+      const answer = () => backend.proc.lines.slice(from).find(l => /Reloaded plugin refract|Plugin refract wasn't reloaded/.test(l))
+      await until(answer, 15000)
+      report.answer = answer()?.replace(/^.*?\]: /, '')
+      if (!/^Reloaded/.test(report.answer)) report.problems.push(`the server says "${report.answer}" to the new file while it runs`)
+      const bot = new MineflayerDriver({ port: backend.port, protocol: toProtocol('1.16.5'), username: 'Live754', trace: path.join(logDir, 'live-754.txt'), report: { parseErrors: [], handlerErrors: [] }, log })
+      await bot.connect(45000)
+      await bot.quit()
+    } finally {
+      await backend.stop()
+    }
+  } catch (e) {
+    report.problems.push(e.message)
+  } finally {
+    await removeDir(dir)
+  }
+  report.ok = report.problems.length === 0
   return report
 }
 

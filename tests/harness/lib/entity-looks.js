@@ -117,11 +117,11 @@ export const MADE = {
   // `engine/steps/s210_315/fangs.calx`.
   evoker_fangs: [{ as: 'armor_stand', to: 315, called: 'a skull that comes out of the ground, on the head of an invisible Armor Stand', lost: 'closing, and half of their size' }],
   text_display: [{ as: 'armor_stand', called: 'Name of an invisible Armor Stand for each line', lost: 'size, turning, alignment, background, shadow and see-through letters' }],
-  block_display: [{ as: 'armor_stand', called: 'its item on the head of an invisible Armor Stand', lost: 'the exact size, all of its state but the way it faces, sliding, glowing and anything under a fifth of a block' }],
+  block_display: [{ as: 'armor_stand', called: 'its item on the head of an invisible Armor Stand', lost: 'the exact size, all of its state but the way it faces, and anything under a fifth of a block' }],
   item_display: [
-    { as: 'armor_stand', to: 477, called: 'a dropped item on an invisible Armor Stand, or worn by it', lost: 'the exact size, sliding, and holding still unless it is a block or shines by itself' },
-    { as: 'armor_stand', to: 751, called: 'a picture that faces the player on an invisible Armor Stand, or worn by it', lost: 'the exact size, sliding, and turning unless it is a block or shines by itself' },
-    { as: 'armor_stand', called: 'worn by an invisible Armor Stand, or a picture on it if it faces the player', lost: 'the exact size, sliding, and shining by itself if it faces the player' }
+    { as: 'armor_stand', to: 477, called: 'a dropped item on an invisible Armor Stand, or worn by it', lost: 'the exact size, and holding still unless it is a block or shines by itself' },
+    { as: 'armor_stand', to: 751, called: 'a picture that faces the player on an invisible Armor Stand, or worn by it', lost: 'the exact size, and turning unless it is a block or shines by itself' },
+    { as: 'armor_stand', called: 'worn by an invisible Armor Stand, or a picture on it if it faces the player', lost: 'the exact size, and shining by itself if it faces the player' }
   ],
   // `engine/steps/s761_762/areas.calx`. On a mob or a player they ride potion clouds, which 1.8 lacks.
   interaction: [
