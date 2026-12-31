@@ -63,7 +63,7 @@ const REACHED: i32 = 8
 
 /// How many of those there are at most (`Kind.last`). A floor can be all pale moss, and each stand takes 1.19.3 longest to draw, 0.09 ms (docs/dev/LEGACY_TEXTURES.md, "Displays over a stand-in"): so
 /// they never take more than 2 ms of a picture. Of more than that those have one that are nearest to where the player looks, up to `ARM` away: the 24 nearest to the player would end 2.7 blocks away on a floor.
-const AT_HAND: usize = 24
+const AT_HAND: usize = 48
 const ARM: f64 = 5.0
 
 /// How far ahead of the eyes a place is looked at that has the choice made anew when it has gone `AGAIN` (`Laid.due`).
@@ -654,7 +654,7 @@ impl Around {
             all += near.count
             if last { at_hand += near.count }
         }
-        let share = if eye.0 < -60.0 { 0usize } else if eye.0 < -20.0 { AT_HAND } else if eye.0 < 20.0 { 64usize } else { 128usize }
+        let share = if eye.0 < -60.0 { 0usize } else if eye.0 < -20.0 { 32usize } else if eye.0 < 20.0 { AT_HAND } else { 64usize }
         self.crowded = at_hand > share
         if self.crowded {
             var there = List<(f64, usize)>()
