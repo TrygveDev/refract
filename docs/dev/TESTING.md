@@ -110,7 +110,7 @@ said, and it has passed. When one differs, it runs. Every version is by itself, 
 **Build the translator with `CALX_LTO=0`** when you do it by hand, as `check.js` does: `CALX_LTO=0 calx build --release --fuel tools/xlate/xlate.calx -o build/xlate`. By itself a release build optimizes the program as a whole when it links, which took 57 seconds
 of processors after a change in `wire.calx` and 11 after one in a step, and this takes 3 and 2 (23 December). It gives the same answers and the same count of loop turns, and is a tenth slower. Leave it out when you measure time.
 
-It uses the compiler `ci` uses. When the machine's own `calx` is another release, it fetches that one into the shared folder and leaves the machine's alone. The folder is `refract-dev` in `%LOCALAPPDATA%` or `~/.cache`, or
+It uses the compiler `ci` uses. When the machine's own `calx` is another release, it fetches that one into the shared folder and leaves the machine's alone. From there `plugin/build.sh` takes it too. For `calx` by hand, call `. plugin/calx.sh` first in that Bash. The folder is `refract-dev` in `%LOCALAPPDATA%` or `~/.cache`, or
 `REFRACT_SHARED`: up to 4 GB of programs and as much of compiled files (`CALX_CACHE_MB`), 2 GB of each for the one program with all tests, a compiler, a Calcite, the last thirty plugins, and what has passed. That is 14 GB after a night of ten threads. What nobody has used for two weeks goes by itself, and all of it can be deleted at any time.
 
 **What stays on the disk: nothing but that folder.** Every command that starts a server, a game or a compiler has a temporary folder of its own (`ownTemp` in `lib/own-temp.js`, `refract-run-<process>-…`), which all it starts use too, and which goes when it ends. When it is cut off, the next command removes that
@@ -137,9 +137,10 @@ node tests/harness/bin/engine-tests.js                                          
 What Calx has compiled already comes from its cache, so an answer about `looks_test.calx` came after 2 to 4 seconds on 23 December, where `calx test` took 30 to 145 on the same full machine, and all 1,587 tests after 24. Right after a merge of `main` they took 78. It says which test failed, where and why. For the calls that led there, run
 `calx test <file> <name>`. For the files of `tools/` and `plugin/` there is only `calx test`. It needs no turn in the queue.
 
-**Nothing here compiles only what has changed.** Calx does that by itself after an edit, and makes a wrong program now and then: when two modules have a type of the same name, as our steps all have a `Store`, it can link a call to the function made for the other one. Then a function is missing (`undefined symbol`), a block is freed with a size it wasn't
-allocated with, or a test simply gets a wrong answer (seen in `weight_test.calx` on 28 December, after a comment in `weight.calx`). So `check.js`, `engine-tests.js`, whatever else builds the translator, and `ci` set `CALX_NO_INCR=1`: Calx goes over all of the source and takes from its cache what is the same. On 28 December that took at most two seconds more after an edit. **Set it too when you call
-`calx test` or `calx run` by hand.** The plugin was never made the other way, whatever is set, so no release was either. [calx#288](https://github.com/ellipog/calx/pull/288) and [calx#289](https://github.com/ellipog/calx/pull/289) mend it. When `CALX_RELEASE` has both, the setting can go.
+**Nothing here compiles only what has changed.** Calx does that by itself after an edit. Before 29 December 2026 that made a wrong program now and then: when two modules have a type of the same name, as our steps all have a `Store`, it could link a call to the function made for the other one.
+Then a function was missing (`undefined symbol`), a block was freed with a size it wasn't allocated with, or a test simply got a wrong answer. [calx#288](https://github.com/ellipog/calx/pull/288) and [calx#289](https://github.com/ellipog/calx/pull/289) mended it, and the Calx in `CALX_RELEASE` has both,
+so `calx test` and `calx run` by hand need nothing. **With an older Calx, set `CALX_NO_INCR=1` for them.**
+`check.js`, `engine-tests.js`, whatever else builds the translator, and `ci` still set it, because there is nothing to gain: Calx goes over all of the source and takes from its cache what is the same. After an edit in `engine/weight.calx` on 31 December all the engine's tests took 30 and 61 seconds with it, and 39, 52 and 39 without.
 
 ## A round of bots
 
@@ -2462,6 +2463,19 @@ one, the block is missing, unless that one can't be used:
 
 For items `beyond` in `item-acts.js` is that program. It starts from what [ITEMS](../ITEMS.md#used-another-way-even-with-the-pack) says is still used another way with the pack, and asks of every item in that game whether it does the same at the click,
 in a slot and as it wears. If one does, the item is missing. If one does all but the size of a stack or the bar, the item counts by its use. Only if none does its work it leaves the count.
+
+**1.13 to 1.13.2.** `stacksByUse` checks only items whose sole difference is the stack limit. The model has to keep its own look alongside the original item.
+In the three client jars, look for the class with both `lefthanded` and `cooldown` (`asw`, `asz`, `ata`, in order). Its constructor registers `damage` and `damaged` only for positive durability.
+The nested builder sets the stack limit to one in that case and rejects a later stack limit. The other two properties depend on the player or on all stacks of one item.
+Find every caller of the same registration method by its descriptor (`(Lpc;Lasz;)V`, `(Lpc;Latc;)V`, `(Lpc;Latd;)V`).
+The only additions are the clock and compass, pulling a bow, a cast rod, broken elytra, a raised shield and a thrown trident. None lets the server choose a picture per stack.
+The [stack test](LEGACY_TEXTURES.md#in-the-hand) shows which clicks this affects. For an item that changes in the hand, check the action again. Only beds place both halves of a bed, and only milk and potions are drinks. Each takes a slot.
+The spare states in `again.json` start at 1.14. Their absence below that is no evidence against placing a block.
+
+**Windows on 1.13 to 1.13.2.** The window handlers (`csy`, `cti`, `ctj`) have just one furnace screen. The book screens (`ckq`, `cla`, `clb`) turn a written book's pages locally and have only Done beside the arrows.
+A pack cannot change where those clicks go. `windowsByUse` checks the bot's layout against [WINDOWS](../WINDOWS.md). In [run 52968949141](https://github.com/TrygveDev/refract/actions/runs/52968949141)
+all three games showed the titles, slots, flames and arrows, took iron and steak, changed the lectern to page three and took the book. Its book in the world is a separate question.
+The [same run](#the-same-bytes-as-before) compared all 37 later protocols against the branch point. All 135,544 packets matched.
 
 A block that an item puts down has to look right at the click too, so its item only helps if a pack can draw on enough of its states. What goes several times in one place, as petals do, needs the looks of the first and of the second from the same
 stack, as the next click can come before the server has answered the last. `node tools/blocks/again.mjs` asks the games which blocks go like that, and writes `again.json`.
