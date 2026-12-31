@@ -181,6 +181,7 @@ impl Handler<Store> for SetCarriedItem {
         ctx.pass()
         if ctx.store.hand.wanted {
             let slots = ctx.store.hand.take(i32(try ctx.r.i16()))
+            if ctx.store.coats.hopper > 0 { try look_aside(mut ctx, true) }
             try show(mut ctx, slots)
             try settle(mut ctx)
         }

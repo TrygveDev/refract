@@ -707,6 +707,7 @@ pub fn shut(ctx: mut Ctx<Store>) ! Error {
 /// no longer look at from there has it no longer.
 pub fn look_aside(ctx: mut Ctx<Store>, ended: bool) ! Error {
     let now = ctx.now()
+    if ctx.store.coats.hopper > 0 and ctx.store.coats.aside.any { ctx.store.coats.holds(ctx.store.hand.held()) }
     if let said = ctx.store.coats.looks_aside(now, ended) { try change(mut ctx, [said]) }
     if ended and ctx.words.client < SAYS_TICKS and ctx.store.coats.aside.waits() { ctx.come_back() }
 }
