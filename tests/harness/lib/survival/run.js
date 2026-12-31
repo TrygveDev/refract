@@ -12,11 +12,13 @@ import { MineflayerDriver } from './driver-mineflayer.js'
 import { ModernDriver } from './driver-modern.js'
 import { judge } from './known.js'
 import { slowRelay } from './latency.js'
-import { PACKS_OFF, PACKS_ON, READY, READY_WITHIN, hasPack, takePacks } from './packs.js'
+import { PACKS_OFF, PACKS_ON, hasPack, packsMade, takePacks } from './packs.js'
 import { ServerView } from './server.js'
 import { RULES, notReset, resetWorld } from './world.js'
 
 const USERNAME = 'RefractBot'
+/** What the log says when the server has started and the first stage begins. */
+export const IN = 'in the game'
 // The stages give the server from 1.2 s to act. An answer this late uses up a good part of that.
 const SLOW_MS = 500
 
@@ -65,7 +67,7 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
       pluginConfig: pluginConfig({ trace, username: USERNAME }) + (packs ? PACKS_ON : PACKS_OFF) + `${settings}\n`
     })
     if (!backend.proc.lines.some(l => /Loaded plugin refract /.test(l))) throw new Error('Refract failed to load')
-    if (packs && !await soon(() => backend.proc.lines.some(l => READY.test(l)), READY_WITHIN)) throw new Error('the plugin made no packs')
+    if (packs) await packsMade(backend)
     const server = new ServerView(backend, USERNAME)
     for (const rule of RULES) await server.order(rule)
     const Driver = driverFor(protocol)
@@ -88,6 +90,7 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
     const ends = []
     for (const stage of stages) if (stage.before) ends.push(await stage.before(server))
     try { await join() } finally { for (const end of ends) await end() }
+    log(IN)
 
     for (const stage of stages) {
       const result = { name: stage.name, status: 'fail', ms: 0, problems: [], advice: [], detail: null, rejoined: null, pluginFaults: [] }
