@@ -4,6 +4,7 @@ module spared_shield_test
 import gen.packets.{packet_names}
 import gen.versions.{protocols}
 import pipeline.{Atlas, Mode, Output, Translator}
+import settings.{Settings}
 import state.{Bound, State}
 import steps.all.{step_between}
 import wire.{MAX_STRING, Reader, Writer, to_hex}
@@ -16,6 +17,7 @@ const SPEAR: i32 = 1476
 const SHIELD: i32 = 1471
 const SWORD: i32 = 1073
 const BLOCKS_ATTACKS: u8 = 33
+const GOAT_HORN: i32 = 1530
 /// How many ticks a shield rests beside a spear.
 const REST: i32 = 100000000
 
@@ -33,6 +35,9 @@ struct Player {
     t: Translator
     // How many ticks its shields have to rest, each time it hears of that.
     rests: List<i32> = []
+    // The same of whatever else rests, and the number of a shield, which is the first to rest here. A group from 1.21.2 on.
+    others: List<i32> = []
+    shield: String = String()
 }
 
 // A plain stack of `item` as the server has it, or an empty slot for 0.
@@ -48,9 +53,14 @@ fn spawn(w: mut Writer) {
 }
 
 impl Player {
-    fn new(client: i32) -> Player ! Error {
+    fn new(client: i32, pack: bool = false) -> Player ! Error {
         var atlas = Atlas.new(protocols(), packet_names, step_between)
         var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
+        if pack {
+            var settings = Settings.read(String())
+            settings.pack_url = String("http://packs.example/refract.zip")
+            t.configure(settings)
+        }
         t.set_state(State.Play)
         return Player { client: client, t: t }
     }
@@ -73,9 +83,9 @@ impl Player {
                 if i32(try r.i16()) != (if window == -2 { OTHER } else { OTHER_SLOT }) { continue }
             } else {
                 if name == "set_cooldown" {
-                    // The item, whose number the games up to 1.12.2 have in common, and a group from 1.21.2 on.
-                    if self.client >= 768 { assert((try r.string(MAX_STRING)) == "minecraft:shield", "{self.client}") } else { assert((try r.varint()) == 442 or self.client > 340, "{self.client}") }
-                    self.rests.push(try r.varint())
+                    let item = if self.client >= 768 { try r.string(MAX_STRING) } else { "{try r.varint()}" }
+                    if self.shield == "" { self.shield = item.copy() }
+                    if item == self.shield { self.rests.push(try r.varint()) } else { self.others.push(try r.varint()) }
                 }
                 continue
             }
@@ -435,5 +445,71 @@ fn other_games_get_the_shield_as_it_is() ! Error {
         _ = try p.give(0, SPEAR)
         _ = try p.give(OTHER, SHIELD)
         assert(p.rested().is_empty() and (try p.tired(100)) == [100], "{client}")
+    }
+}
+
+// The packet of the client's own clicks: a left click on the first slot of the hotbar, which picks `shown` up. Up to 1.16.5 it has what the click found, and later what is where after it.
+fn picks_up(client: i32, shown: List<u8>) -> Writer {
+    var w = Writer.new()
+    w.u8(0)
+    if client >= 756 { w.varint(0) }
+    w.i16(36)
+    w.u8(0)
+    if client < 755 { w.i16(1) }
+    w.varint(0)
+    if client >= 755 {
+        w.varint(1)
+        w.i16(36)
+        w.u8(0)
+    }
+    w.raw(shown)
+    return w
+}
+
+@test
+fn a_spear_that_a_click_takes_out_of_the_hand_leaves_no_rest() ! Error {
+    for client in older() {
+        var p = try Player.new(client)
+        var w = Writer.new()
+        w.varint(0)
+        stack(mut w, SPEAR)
+        var out = Output.new()
+        _ = p.t.clientbound(id_of(SERVER, Bound.Clientbound, "set_player_inventory"), w.into_bytes(), mut out)
+        // What the client has for it, behind the window, its state and the slot.
+        let told = out.to_client.position(|one| one.id == id_of(client, Bound.Clientbound, if client >= 768 { "set_player_inventory" } else { "set_slot" })) else panic("{client}: no spear")
+        let body = out.body(out.to_client[told])
+        let shown = body[(if client >= 768 { 1usize } else if client >= 756 { 4usize } else { 3usize })..].copy()
+        _ = try p.give(OTHER, SHIELD)
+        assert(p.rested() == [REST], "{client}")
+        let click = p.send("window_click", picks_up(client, shown))
+        // Up to 1.16.5 a click doesn't say what is where after it, so there it is the server's answer that ends the rest.
+        let says = client >= 755
+        assert((try p.other_hand(click)).is_empty() and p.rested() == (if says { [0] } else { [] }), "{client}")
+        _ = try p.give(0, 0)
+        assert(p.rested() == (if says { [] } else { [0] }), "{client}: the server's answer")
+    }
+}
+
+/// How many ticks a horn rests, and its group for the server.
+const HORN: i32 = 140
+const HORNS: str = "minecraft:goat_horn"
+
+@test
+fn a_horn_and_a_shield_rest_apart() ! Error {
+    for client in older() {
+        var p = try Player.new(client, pack: true)
+        for (slot, item) in [(0, SPEAR), (1, SWORD), (2, GOAT_HORN), (OTHER, SHIELD)] { _ = try p.give(slot, item) }
+        assert(p.rested() == [REST] and (p.shield == "442" or client > 340) and (p.shield == "minecraft:shield" or client < 768), "{client}: {p.shield}")
+        _ = try p.takes(2)
+        assert(p.rested() == [0], "{client}: the horn in the hand")
+        var w = Writer.new()
+        w.string(HORNS, MAX_STRING)
+        w.varint(HORN)
+        _ = try p.server("set_cooldown", w)
+        assert(p.rested().is_empty() and p.others == [HORN], "{client}: {p.others}")
+        // The spear and then the sword: nobody says anything more of the horn, and the shield's rest is over.
+        _ = try p.takes(0)
+        _ = try p.takes(1)
+        assert(p.rested() == [REST, 0] and p.others == [HORN], "{client}")
     }
 }
