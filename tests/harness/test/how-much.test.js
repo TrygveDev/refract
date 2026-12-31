@@ -321,11 +321,11 @@ test('only items that no item of their game does the work of leave its count', (
   down([755, 756, 757, 758], ['frogspawn', 'sculk_vein'], [], ['shelf_mushroom'])
   const seventeen = what => Object.keys(FACTS).filter(name => name === what || name.endsWith(`_${what}`))
   const caves = ['shelf_mushroom', 'amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud', 'small_amethyst_bud', 'big_dripleaf', 'small_dripleaf', 'glow_berries', 'light',
-    'ice_crystal', 'powder_snow_bucket', 'spyglass', ...seventeen('candle')]
+    'ice_crystal', ...seventeen('candle')]
   down([735, 736, 751, 753, 754], ['frogspawn', 'sculk_vein', 'glow_lichen'], [], caves)
   // Below 1.16 no vine is to spare for what is put down once, though other blocks are.
   const plants = ['cactus_flower', 'firefly_bush', 'pale_hanging_moss', 'short_dry_grass', 'tall_dry_grass', 'spore_blossom', 'hanging_roots', 'icicle', 'pointed_dripstone', 'sulfur_spike']
-  const hot = [...caves, ...plants, 'crimson_roots', 'nether_sprouts', 'twisting_vines', 'warped_fungus', 'warped_roots', 'weeping_vines', 'wolf_armor']
+  const hot = [...caves, ...plants, 'crimson_roots', 'nether_sprouts', 'twisting_vines', 'warped_fungus', 'warped_roots', 'weeping_vines']
   down([573, 575, 578], ['frogspawn', 'sculk_vein', 'glow_lichen'], [], hot)
   down([477, 480, 485, 490, 498], ['frogspawn', 'sculk_vein', 'glow_lichen'], ['honey_bottle'], hot)
   for (const [id, { items: { left, gone } }] of except) {

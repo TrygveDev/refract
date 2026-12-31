@@ -1,17 +1,43 @@
-/// 1.9.3 sends the initial block entity updates inside the chunk and signs as action 9.
+/// 1.9.3 sends the initial block entity updates inside the chunk and signs as action 9. It is also the first that can be told to stop a sound.
 module steps.s109_110.entry
 
+import calls.{Calls}
 import gen.packets.{packet_names}
 import nbt.tag.{Form, read, skip, write}
 import pipeline.{Atlas, Mode, Output, Translator}
-import session.{Nothing, nothing}
 import state.{Bound, Dir, State}
 import std.bytes.{find_byte}
 import std.json.{Json, parse}
 import std.nbt.{Tag}
-import step.{Ctx, Handler, Step, Table, expect_complete}
+import session.{Seen}
+import step.{Ctx, Handler, Quick, Step, Table, WAKE, expect_complete}
+import steps.s777_778.packs.{wake_message}
 import types.tiles.{name_at, number_at}
-import wire.{Position, Reader, Writer, from_hex, to_hex}
+import wire.{MAX_STRING, Position, Reader, Writer, from_hex, to_hex}
+
+/// How many sounds of a song's length the game can play at once (`SoundSystemConfig`, 1.8.9's soundsystem-20120107.jar).
+const STREAMS: i32 = 4
+
+/// How many ticks it surely has begun one after.
+const BEGUN: i64 = 5
+
+/// The category of a jukebox's song, by its number and its name, and a pitch of 2, which this game has in 63rds.
+const RECORDS: i32 = 2
+const RECORD: str = "record"
+const TWICE_AS_FAST: u8 = 126
+
+/// The world event with which a jukebox plays a disc of the game's own.
+const PLAYS_RECORD: i32 = 1010
+
+pub struct Store {
+    /// The song that was stopped last, how many times more it is to be begun, and when next.
+    song: String
+    left: i32
+    due: i64
+    calls: Calls
+}
+
+fn new_store() -> Store { return Store { song: String(""), left: 0, due: 0, calls: Calls {} } }
 
 fn action(id: String) -> u8 {
     return match id {
@@ -56,7 +82,7 @@ fn is_plain(line: String) -> bool {
 }
 
 // Tells the client the lines of the sign whose data begins at `start`. The reader is behind it, and stays there.
-fn sign(ctx: mut Ctx<Nothing>, pos: Position, start: usize) ! Error {
+fn sign(ctx: mut Ctx<Store>, pos: Position, start: usize) ! Error {
     let end = ctx.r.mark()
     var body = Writer.new()
     body.position(pos, ctx.to)
@@ -79,8 +105,8 @@ fn sign(ctx: mut Ctx<Nothing>, pos: Position, start: usize) ! Error {
 
 struct Chunk {}
 
-impl Handler<Nothing> for Chunk {
-    fn run(ctx: mut Ctx<Nothing>) ! Error {
+impl Handler<Store> for Chunk {
+    fn run(ctx: mut Ctx<Store>) ! Error {
         try ctx.r.copy_to(mut ctx.w, 9usize)
         ctx.w.varint(try ctx.r.varint())
         let size = try ctx.r.count(2097152usize)
@@ -122,8 +148,8 @@ impl Handler<Nothing> for Chunk {
 
 struct Tile {}
 
-impl Handler<Nothing> for Tile {
-    fn run(ctx: mut Ctx<Nothing>) ! Error {
+impl Handler<Store> for Tile {
+    fn run(ctx: mut Ctx<Store>) ! Error {
         let pos = try ctx.r.position(ctx.from)
         if (try ctx.r.u8()) != 9 {
             ctx.pass()
@@ -139,12 +165,100 @@ impl Handler<Nothing> for Tile {
     }
 }
 
+// Begins the song that was stopped, too quiet to be heard and over in half the time.
+fn begins(ctx: mut Ctx<Store>) {
+    ctx.store.due = ctx.now() + BEGUN
+    var w = Writer.new()
+    w.string(ctx.store.song, MAX_STRING)
+    w.varint(RECORDS)
+    for _ in 0..3 { w.i32(0) }
+    w.f32(0.0001)
+    w.u8(TWICE_AS_FAST)
+    ctx.to_client("named_sound_effect", w)
+}
+
+// Begins it once more when it is time. `last` is whether the host has come back for the last time.
+fn go_on(ctx: mut Ctx<Store>, last: bool) {
+    if ctx.store.left > 0 and ctx.now() >= ctx.store.due {
+        ctx.store.left -= 1
+        begins(mut ctx)
+    }
+    let more = ctx.store.left > 0
+    if ctx.store.calls.asks(more, ctx.now(), last) { ctx.come_back() }
+}
+
+/// `custom_payload`: a song that stops. This game knows no such thing and would play it to its end. But it has only `STREAMS` places for songs, taken in turn,
+/// and one song more than that ends the one whose turn it is (`paulscode.sound.Library.getNextChannel`). So the song is begun again, unheard, until its own place
+/// has had its turn. A place whose song hasn't quite begun counts as free, so three at once take what is free, and three more come one after the other.
+/// Or the host has come back for them (`Ctx.come_back`), which ends here.
+struct Stops {}
+
+impl Handler<Store> for Stops {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let channel = try ctx.r.string(MAX_STRING)
+        if channel == WAKE {
+            let last = try ctx.r.bool()
+            go_on(mut ctx, last)
+            return
+        }
+        ctx.pass()
+        if channel != "MC|StopSound" { return }
+        let source = try ctx.r.string(MAX_STRING)
+        let song = try ctx.r.string(MAX_STRING)
+        if source != RECORD or song == "" { return }
+        ctx.store.song = song
+        ctx.store.left = STREAMS - 1
+        for _ in 1..STREAMS { begins(mut ctx) }
+        go_on(mut ctx, false)
+    }
+}
+
+// A song begins while another one stops. Once its place counts as taken, one for each of the other places ends whatever plays there, and it is too few to come round to its own.
+fn another_begins(ctx: mut Ctx<Store>) {
+    if ctx.store.left == 0 { return }
+    ctx.store.left = STREAMS - 1
+    ctx.store.due = ctx.now() + BEGUN
+}
+
+/// `named_sound_effect`: a song of the pack's.
+struct Named {}
+
+impl Handler<Store> for Named {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        _ = try ctx.r.string(MAX_STRING)
+        if (try ctx.r.varint()) == RECORDS { another_begins(mut ctx) }
+    }
+}
+
+/// `world_event`: a song of the game's own.
+struct Event {}
+
+impl Handler<Store> for Event {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        if (try ctx.r.i32()) == PLAYS_RECORD { another_begins(mut ctx) }
+    }
+}
+
+/// Neither matters while no song stops.
+struct WhileOneStops {}
+
+impl Quick<Store> for WhileOneStops {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error { return if store.left == 0 { Seen.Same } else { Seen.Full } }
+}
+
 /// Translates chunk and live updates for a 1.9.2 client.
 pub fn step() -> Step {
-    var table = Table<Nothing>.new(109, 110)
+    var table = Table<Store>.new(109, 110)
     table.rewrite<Chunk>(Dir.Down, State.Play, Bound.Clientbound, "map_chunk")
     table.custom<Tile>(Dir.Down, State.Play, Bound.Clientbound, "tile_entity_data")
-    return table.build(nothing)
+    table.custom<Stops>(Dir.Down, State.Play, Bound.Clientbound, "custom_payload")
+    table.custom<Named>(Dir.Down, State.Play, Bound.Clientbound, "named_sound_effect")
+    table.quick<WhileOneStops>(Dir.Down, State.Play, Bound.Clientbound, "named_sound_effect")
+    table.custom<Event>(Dir.Down, State.Play, Bound.Clientbound, "world_event")
+    table.quick<WhileOneStops>(Dir.Down, State.Play, Bound.Clientbound, "world_event")
+    return table.build(new_store)
 }
 
 @test
@@ -157,6 +271,69 @@ fn translator() -> Translator ! Error {
     var t = try Translator.new(mut atlas, 109, 110, Mode.Strict)
     t.set_state(State.Play)
     return t
+}
+
+@test
+fn a_song_that_stops_gives_its_place_to_ones_nobody_hears() ! Error {
+    var t = try translator()
+    var out = Output.new()
+    let id = |name: str| i32.wrap(packet_names(110, State.Play, Bound.Clientbound)[..].position(|n| n == name)!)
+    let says = |channel: str, source: str, song: str| {
+        var w = Writer.new()
+        for text in [channel, source, song] { w.string(String(text), MAX_STRING) }
+        w.into_bytes()
+    }
+    let song = "refract:music_disc.lava_chicken"
+    // Its name, the category, no place, and a loudness above nothing, which the game wouldn't play.
+    let unheard = "{to_hex([31u8])}{to_hex(song.to_bytes())}0200000000000000000000000038d1b7177e"
+    let plays = |sound: str, source: i32| {
+        var w = Writer.new()
+        w.string(String(sound), MAX_STRING)
+        w.varint(source)
+        for _ in 0..4 { w.i32(0) }
+        w.u8(63)
+        w.into_bytes()
+    }
+    let event = |number: i32| {
+        var w = Writer.new()
+        w.i32(number)
+        for _ in 0..3 { w.i32(0) }
+        w.u8(0)
+        w.into_bytes()
+    }
+    // Another song that is put on a tick after one of them has its place for itself, and is followed by three. A step or a door is no song.
+    let meanwhile: List<(str, List<u8>, List<i64>)> = [
+        ("named_sound_effect", plays("entity.cow.step", 6), [105, 110, 115]), ("world_event", event(1006), [105, 110, 115]),
+        ("named_sound_effect", plays(song, RECORDS), [105, 111, 116, 121]), ("world_event", event(1010), [105, 111, 116, 121]),
+    ]
+    for (name, body, expected) in meanwhile {
+        t.clock(100)
+        _ = t.clientbound(id("custom_payload"), says("MC|StopSound", "record", song), mut out)
+        let begun = out.to_client[1..].map(|p| to_hex(out.body(p)))
+        assert(out.problems.is_empty() and begun.len() == 3usize and begun.all(|one| one == unheard), "{begun}")
+        // The host comes back three times for each time it is asked.
+        var turns = if out.wakes and out.wakes_each { 3 } else { 0 }
+        var later = List<i64>()
+        for tick in 101i64..200 {
+            if turns == 0 { break }
+            turns -= 1
+            t.clock(tick)
+            _ = t.clientbound(id("custom_payload"), wake_message(turns == 0), mut out)
+            assert(out.problems.is_empty() and out.to_client.all(|p| to_hex(out.body(p)) == unheard))
+            for _ in out.to_client { later.push(tick) }
+            if out.wakes { turns = 3 }
+            if tick != 106 { continue }
+            _ = t.clientbound(id(name), body.copy(), mut out)
+            assert(out.problems.is_empty() and out.to_client.len() == 1usize and out.body(out.to_client[0]) == body)
+        }
+        assert(later == expected and turns == 0, "{name}: {later}")
+    }
+    // Another sound is over soon by itself, and a message about something else is none of this.
+    for (channel, source, one) in [("MC|StopSound", "block", song), ("MC|StopSound", "record", ""), ("MC|Brand", "record", song)] {
+        let other = says(channel, source, one)
+        _ = t.clientbound(id("custom_payload"), other.copy(), mut out)
+        assert(out.problems.is_empty() and out.to_client.len() == 1usize and out.body(out.to_client[0]) == other)
+    }
 }
 
 fn tile(id: str) -> Tag {
