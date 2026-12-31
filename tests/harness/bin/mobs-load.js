@@ -158,8 +158,10 @@ run(async () => {
             await server.order('kill @e[type=!player]')
             await summon()
           }
+          // Those of the version before lie where it left.
+          if (values.carries) await server.order('kill @e[tag=carried]')
           for (let n = 0; values.carries && n < players; n++) {
-            await server.order(`summon minecraft:text_display 0 -60 ${WIDE + 4} {Tags:["over${n}"],${values.carries}}`)
+            await server.order(`summon minecraft:text_display 0 -60 ${WIDE + 4} {Tags:["carried","over${n}"],${values.carries}}`)
             await server.order(`ride @e[tag=over${n},limit=1] mount Sees${n}`)
           }
           if (values.rows) {
