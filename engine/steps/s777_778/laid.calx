@@ -866,7 +866,13 @@ impl Laid {
         if self.shown.is_empty() { return none }
         let feet = self.at else return none
         let (yaw, pitch) = self.look_along else return none
-        let (eyes, reach) = (feet.1 + if self.sneaks { LOW_EYES } else { EYES }, if self.marks.creates { CREATIVE_REACH } else { REACH })
+        let eyes = feet.1 + if self.sneaks { LOW_EYES } else { EYES }
+        var reach = if self.marks.creates { CREATIVE_REACH } else { REACH }
+        // The client may have turned a little since it said where it looks, so that the line goes past the block. What is farther off than its middle is out of reach all the same.
+        if let block = hit {
+            let (x, y, z) = (f64(block.x) + 0.5 - feet.0, f64(block.y) + 0.5 - eyes, f64(block.z) + 0.5 - feet.2)
+            reach = reach.min((x * x + y * y + z * z).sqrt())
+        }
         for p in along(feet.0, eyes, feet.2, f64(yaw), f64(pitch)) {
             if hit == some(p) { return none }
             let state = self.worn(p)
