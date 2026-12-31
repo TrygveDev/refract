@@ -226,6 +226,8 @@ test('a different right click counts in both directions, even where both blocks 
   assert.ok(differs(404, 'lectern')) // The real one with a book takes it.
   assert.ok(!differs(404, 'barrel')) // Its stand-in and the barrel both take it.
   assert.ok(!differs(769, 'copper_chest'))
+  for (const id of [477, 480, 485, 490, 498, 573, 575, 578]) assert.ok(differs(id, 'smithing_table'))
+  assert.ok(!differs(735, 'smithing_table'))
   for (const [id, found] of acts) for (const [name, what] of found) {
     if (what.includes('click')) assert.ok(!except.get(id).blocks.has(name), `${name} on ${id}`)
   }

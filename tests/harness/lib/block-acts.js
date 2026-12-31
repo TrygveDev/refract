@@ -60,10 +60,11 @@ function takes (name, props, protocol) {
 }
 
 function clickDiffers (id, as, protocol) {
-  if (id === as) return false
+  // The smithing table had its own state before it took a click.
+  if (id === as && id !== blocks.get('smithing_table').minStateId) return false
   const [name, props] = stateOf(id)
   const [who, shown] = stateOf(as)
-  return name !== who && takes(name, props, 779) !== takes(who, shown, protocol)
+  return takes(name, props, 779) !== takes(who, shown, protocol)
 }
 
 /** What some clients get as another block than the mappings say, from the engine (`sent_as`): pairs of states, the real one first. */

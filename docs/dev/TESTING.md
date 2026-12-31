@@ -2513,8 +2513,10 @@ The server can still place it or open the right window, but the player notices t
   On 1.13 look for `bfw`, `bdt`, `bdx`, on 1.13.1 for `bge`, `beb`, `bef`, on 1.13.2 for `bgf`, `bec`, `beg`, in that order.
 - From 1.14 the classes that handle a click are in `tools/blocks/does.json`. A handler alone proves little. In 26.4.1 read `useItemOn` and `useWithoutItem`.
   The beehive tries the item in your hand. A berry bush takes the click once it bears berries. A shelf takes a click on the front and leaves the sides alone.
+  Even with the same name a block can take a different click. The smithing table returns false in all five 1.14 games
+  (classes `brj`, `brk`, `brk`, `bro`, `brt`) and PASS in all three 1.15 games (`bue`, `bue`, `buh`). Since 1.16 it opens a window.
 - Count one state per ordinary full block with both shapes right, even if that block would need its own display.
-  The test in `how-much.test.js` finds 159 such blocks on 1.13.2 for at most 120 full blocks with a different click, and 159 for 134 on 1.14.4.
+  The test in `how-much.test.js` finds 159 such blocks on 1.13.2 for at most 120 full blocks with a different click, and 159 for 135 on 1.14.4.
   A shortage of states takes nothing out here. We have not tried a display on each of those blocks or played every click.
 
 For blocks `allItCan` in `block-acts.js` looks through every shape the game has. One that gets collision or aim right without making the other worse keeps the block missing.
