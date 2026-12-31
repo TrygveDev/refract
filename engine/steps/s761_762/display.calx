@@ -15,6 +15,7 @@ import std.math
 import steps.s761_762.area.{Offset, Sort}
 import steps.s761_762.forms.{BLOCK, By, Form, SMALL, held, is_least, on_a_stand}
 import steps.s761_762.heads.{Heads, LIGHTS_ALL}
+import steps.s761_762.hung.{Block, Plane}
 import steps.s761_762.lines.{Layout}
 import steps.s761_762.mounts.{GLIDES, Mount, SITS, SNEAKS, Trail, trail}
 import steps.s761_762.printed.{USUAL, scaled}
@@ -156,6 +157,23 @@ pub struct Hat {
     pub at: Vec3 = (0.0, 0.0, 0.0)
 }
 
+/// A map that shows pieces of a text (`frames`): the numbers of its frame and of the map, the block that hangs in, and what was last written on it.
+pub struct Sheet {
+    pub id: i32
+    pub map: i32
+    pub block: Block
+    pub mark: u64 = 0u64
+}
+
+/// How a text hangs: its layout, where it is and how it is turned, how it looks and whether it shines.
+pub struct Hung {
+    pub how: Layout
+    pub spot: Spot
+    pub look: Look
+    pub bright: bool
+    pub wall: Plane
+}
+
 /// A display the client knows as armor stands.
 pub struct Shown {
     pub kind: Kind
@@ -255,6 +273,14 @@ pub struct Shown {
     /// How high they were to be when their places on a pile were sought, whether they burned, and those places.
     pub sought: (List<f64>, bool, List<Rung>) = ([], false, [])
     pub hat: Hat? = none
+    /// The maps with its text if it hangs still, and how it hangs. And where it was when that was last asked, since when, and how often it was somewhere else soon after.
+    pub sheets: List<Sheet> = []
+    pub hung: Hung? = none
+    /// What the pieces of its lines say there, each with what it was written from (`printed.piece_mark`).
+    pub pieces: List<(u64, String)> = []
+    pub lay: (Spot, Look)? = none
+    pub since: i64 = 0
+    pub restless: i32 = 0
     pub pile: List<i32> = []
     pub perched: List<i32> = []
 }
@@ -273,6 +299,9 @@ pub struct Displays {
     /// The next ID for what the server doesn't know of, and for a stand with a hat.
     pub next: i32
     pub next_hat: i32
+    /// How many maps show texts, and the numbers of those that did and don't any more. A client keeps the picture of each for as long as it is in a world.
+    pub maps: i32 = 0
+    pub spare: List<i32> = []
     /// The display the client sees the world from, as a plugin's camera is one.
     pub camera: i32?
     pub heads: Heads
@@ -323,6 +352,9 @@ impl Displays {
         self.lying = Map<i32, u8>()
         self.along = Map<i32, List<i32>>()
         self.camera = none
+        // Whatever they showed, the next text says what is on them.
+        self.spare = []
+        self.maps = 0
         self.moving = []
         self.rolling = []
         self.sees = false
@@ -779,6 +811,15 @@ impl Shown {
     fn moved(self, v: Vec3) -> Vec3 {
         return add(self.at, rotated(self.facing(self.yaw, self.pitch), v))
     }
+
+    /// Where the top and the front of a text are that turns with nobody.
+    pub fn lies(self) -> (Vec3, Vec3) {
+        let turn = product(self.facing(self.yaw, self.pitch), product(self.left, self.right))
+        return (rotated(turn, (0.0, 1.0, 0.0)), rotated(turn, (0.0, 0.0, 1.0)))
+    }
+
+    /// The place `right` and `up` blocks from the display's own on such a text.
+    pub fn on_it(self, right: f64, up: f64) -> Vec3 { return self.moved(add(self.translation, rotated(product(self.left, self.right), (right, up, 0.0)))) }
 
     // `DisplayRenderer.calculateOrientation`: about the vertical by the yaw, after the pitch.
     fn facing(self, yaw: u8, pitch: u8) -> Quat {

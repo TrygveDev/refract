@@ -1026,6 +1026,10 @@ fn a_mob_from_before_a_late_pack_looks_like_itself_once_it_is_there() {
     }
 }
 
+// How a display turns with the player (`Display.BillboardConstraints`).
+const FIXED: u8 = 0
+const CENTER: u8 = 3
+
 // What the client is told of the parts of a golem that walks: with `turning`, a display has turned its head since the golem came.
 fn walked(client: i32, turning: bool) -> List<List<u8>> {
     var rig = rig_late(client)
@@ -1072,7 +1076,7 @@ fn a_mob_walks_the_same_after_a_display_has_turned() {
 }
 
 // A text twice as large as usual comes to the player, with no box behind it.
-fn text_comes(rig: mut Rig, words: str = "Shop") {
+fn text_comes(rig: mut Rig, words: str = "Shop", turns: u8 = CENTER) {
     var w = Writer.new()
     w.varint(6)
     w.raw([9; 16])
@@ -1086,7 +1090,7 @@ fn text_comes(rig: mut Rig, words: str = "Shop") {
     for _ in 0..3 { w.f32(2.0) }
     w.raw([23, 5, 8, 0, u8.wrap(words.len())])
     w.raw(words.to_bytes())
-    w.raw([25, 1, 0, 0xFF])
+    w.raw([25, 1, 0, 15, 0, turns, 0xFF])
     _ = rig.server("entity_metadata", w)
 }
 
@@ -1236,6 +1240,89 @@ fn a_text_stays_whole_when_the_mob_it_is_on_goes_away() {
                 assert(on > 0usize and off == on, "{client}, {words}, {leaves}: {on} and {off}")
             }
         }
+    }
+}
+
+// It is on a map in a frame that nobody sees, behind the text's place.
+@test
+fn a_text_that_hangs_still_is_on_a_map() ! Error {
+    for client in [735, 754, 755, 758, 761] {
+        var rig = rig_late(client)
+        ground_comes(mut rig)
+        with_sheets(mut rig)
+        rig.t.clock(20)
+        text_comes(mut rig, "Shop", FIXED)
+        let got = rig.names()
+        assert(got.contains("map") and got.contains("spawn_entity"), "{client}: {got.join(" ")}")
+        assert(not got.contains("spawn_entity_living"), "{client}: {got.join(" ")}")
+        // Another word is another map, and nothing else.
+        rig.t.clock(40)
+        assert(text_says(mut rig, "Shut") == ["map"], "{client}: {rig.names().join(" ")}")
+        assert(text_says(mut rig, "Shut").is_empty(), "{client}: {rig.names().join(" ")}")
+        // Nobody the server knows of is there for a click.
+        _ = text_says(mut rig, "Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop")
+        var frames = 0
+        for (i, name) in rig.names().enumerate() {
+            if name != "spawn_entity" { continue }
+            frames += 1
+            var hit = Writer.new()
+            var r = Reader.new(rig.out.body(rig.out.to_client[i]))
+            hit.varint(try r.varint())
+            hit.raw([1, 0])
+            _ = rig.does("use_entity", hit)
+            assert(rig.out.to_server.is_empty(), "{client}")
+            break
+        }
+        assert(frames > 0, "{client}")
+        // Without words there is no frame, and one that goes away takes its frame along.
+        assert(text_says(mut rig, "").any(|name| name.starts_with("entity_destroy") or name.starts_with("destroy")), "{client}: {rig.names().join(" ")}")
+        _ = text_says(mut rig, "Shop")
+        let gone = rig.server("entity_destroy", Writer.on([1, 6]))
+        assert(gone.len() <= 2usize and gone.all(|name| name.starts_with("entity_destroy") or name.starts_with("destroy")), "{client}: {gone.join(" ")}")
+        // One of more lines hangs too, and so does one that is wider than it may be.
+        for words in ["Shop\nOpen", "Shop\n\nOpen", "Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop"] {
+            rig.t.clock(60)
+            text_comes(mut rig, words, FIXED)
+            assert(rig.names().contains("map") and not rig.names().contains("spawn_entity_living"), "{client}, {words}: {rig.names().join(" ")}")
+        }
+        // One that turns with the player is a name.
+        rig.t.clock(60)
+        text_comes(mut rig, "Shop", CENTER)
+        assert(not rig.names().contains("map"), "{client}: {rig.names().join(" ")}")
+    }
+}
+
+// A game from before the pack, or one that said no, has names.
+@test
+fn a_text_hangs_on_no_map_without_the_pack() {
+    for client in [340, 578, 735, 761] {
+        var rig = rig_late(client)
+        ground_comes(mut rig)
+        if client < 735 { with_sheets(mut rig) }
+        rig.t.clock(20)
+        text_comes(mut rig, "Shop", FIXED)
+        assert(not rig.names().contains("map"), "{client}: {rig.names().join(" ")}")
+    }
+}
+
+// A map with one mark of `kind`, and what the client gets for it.
+fn map_comes(rig: mut Rig, kind: u8) -> List<u8> {
+    var w = Writer.new()
+    // Its number, its scale and that it isn't locked, then its one mark and no colours.
+    w.raw([3, 1, 0, 1, 1, kind, 5, 6, 7, 0, 0])
+    let got = rig.server("map", w)
+    if got == ["forwarded"] or got.is_empty() { return [] }
+    return rig.out.body(rig.out.to_client[0])
+}
+
+@test
+fn a_mark_the_pack_leaves_empty_is_another_one() {
+    for client in [735, 754, 761] {
+        var rig = rig_late(client)
+        assert(map_comes(mut rig, 5) != map_comes(mut rig, 26), "{client}: without the pack")
+        with_sheets(mut rig)
+        assert(map_comes(mut rig, 5) == map_comes(mut rig, 26), "{client}: with it")
+        assert(map_comes(mut rig, 4) != map_comes(mut rig, 26), "{client}: another")
     }
 }
 

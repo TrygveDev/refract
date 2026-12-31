@@ -107,6 +107,12 @@ export const sheet = (width, parts, height = width) => ({ kind: 9, file: parts[0
  */
 export const enlarged = (file, times, mark, parts = []) => ({ kind: 15, file, times, mark, more: parts.map(p => p[0]), pieces: parts.map(p => p[1]) })
 
+/**
+ * The letters in the first `rows` of `file`, a picture with so many beside and below each other, each in a cell of a font for maps (`CELLS` in texts.js), and `how` they are there: with a shadow to the right and below, a quarter as bright,
+ * with 1, and bold with 2.
+ */
+export const celled = (file, letters, rows, { high, top }, how) => ({ kind: 16, file, letters, rows, high, top, how })
+
 // In the order the engine has them.
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
 
