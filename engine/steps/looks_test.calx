@@ -1304,15 +1304,55 @@ fn a_text_that_hangs_still_is_on_a_map() ! Error {
     }
 }
 
-// What a client has of texts that hang still: the item frames with the number of their map and where they are, what rides what, and everything that is there.
+// Where a text's pieces hang is kept while it says other words. In the end it is as one that never said any other.
+@test
+fn a_text_that_said_other_words_hangs_as_a_new_one() ! Error {
+    let words = ["Shop", "Shut", "Shop\nOpen", "Shop\nOpen\nNow", "A longer line\nOpen\nNow", "Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop", "Shop Shop Shop Shop Shop Shop Shop Shop Shop\nOpen", "Shop\n\n\n\n\n\n\n\n\nOpen", "Open", "1", "2", "12"]
+    for client in [735, 761] {
+        for (n, last) in words.enumerate() {
+            var ends = List<List<String>>()
+            for before in [List<str>(), [words[(n + 1) % words.len()]], [words[(n + 5) % words.len()], words[(n + 3) % words.len()], words[(n + 8) % words.len()]]] {
+                var rig = rig_late(client)
+                ground_comes(mut rig)
+                with_sheets(mut rig)
+                rig.t.clock(20)
+                var here = Walls { client: client }
+                let first = if before.is_empty() { last } else { before[0] }
+                text_comes(mut rig, first, FIXED)
+                try here.gets(rig)
+                for i in 1usize..before.len() {
+                    _ = text_says(mut rig, before[i])
+                    try here.gets(rig)
+                }
+                if not before.is_empty() {
+                    _ = text_says(mut rig, last)
+                    try here.gets(rig)
+                }
+                ends.push(here.hangs())
+            }
+            assert(not ends[0].is_empty() and ends[1] == ends[0] and ends[2] == ends[0], "{client}, {last}: {ends}")
+        }
+    }
+}
+
+// What a client has of texts that hang still: the item frames with the number of their map and where they are, what is on those maps, what rides what, and everything that is there.
 struct Walls {
     client: i32
+    says: Map<i32, List<u8>> = Map<i32, List<u8>>()
     maps: Map<i32, i32> = Map<i32, i32>()
     places: Map<i32, (f64, f64, f64)> = Map<i32, (f64, f64, f64)>()
     riders: Map<i32, List<i32>> = Map<i32, List<i32>>()
 }
 
 impl Walls {
+    // Where each frame hangs and what is on its map.
+    fn hangs(self) -> List<String> {
+        var out = List<String>()
+        for (id, map) in self.maps { if let on_it = self.says.find(map) { out.push("{self.places.get(id)} {to_hex(on_it)}") } }
+        out.sort()
+        return out
+    }
+
     // It gets what `rig` has for it now.
     fn gets(mut self, rig: Rig) ! Error {
         for one in rig.out.problems { panic("{self.client}, {one.name}: {one.message}") }
@@ -1334,6 +1374,9 @@ impl Walls {
                     var number = Reader.new(data[at + 6usize..].copy())
                     self.maps.insert(id, try number.i32())
                 }
+            } else if name == "map" {
+                let id = try r.varint()
+                self.says.insert(id, r.rest())
             } else if name == "set_passengers" {
                 let id = try r.varint()
                 var on = List<i32>()

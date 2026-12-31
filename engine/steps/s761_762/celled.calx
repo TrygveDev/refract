@@ -45,8 +45,16 @@ pub fn has_shadow(size: i32) -> bool { return size > ON_MAPS[0] and size < ON_MA
 /// How many dots of a map a dot of letters in this size is.
 pub fn dot_of(size: i32) -> f64 { return f64(size) / f64(USUAL) }
 
-/// The letters with an upright stroke that goes down to their foot, and in which of their dots from the left the first one is (`ascii.png`, 26.4.1 jar).
-const UPRIGHT: [(str, i32); 4] = [("@ABDEFHKLMNPRWX[bhikmnpr|", 0), ("#If", 1), ("17TY", 2), ("4adgjquy", 4)]
+// In which of its dots from the left a letter has the first upright stroke that goes down to its foot, if it has one (`ascii.png`, 26.4.1 jar).
+fn upright(ch: rune) -> i32? {
+    return match ch {
+        '@' | 'A' | 'B' | 'D' | 'E' | 'F' | 'H' | 'K' | 'L' | 'M' | 'N' | 'P' | 'R' | 'W' | 'X' | '[' | 'b' | 'h' | 'i' | 'k' | 'm' | 'n' | 'p' | 'r' | '|' => some(0),
+        '#' | 'I' | 'f' => some(1),
+        '1' | '7' | 'T' | 'Y' => some(2),
+        '4' | 'a' | 'd' | 'g' | 'j' | 'q' | 'u' | 'y' => some(4),
+        _ => none,
+    }
+}
 
 /// How many dots to the right of where the letters `span` begin the middle of such a stroke is, or of their first dot if none has one.
 pub fn stroke(letters: List<(rune, Ink)>, span: (usize, usize)) -> f64 {
@@ -55,7 +63,7 @@ pub fn stroke(letters: List<(rune, Ink)>, span: (usize, usize)) -> f64 {
     for i in span.0..span.1 {
         let (ch, its) = letters[i]
         if ch != ' ' and first == none { first = some(at) }
-        if not its.italic and not its.obfuscated { for (all, nth) in UPRIGHT { if all.contains("{ch}") { return f64(at + nth) + 0.5 } } }
+        if not its.italic and not its.obfuscated { if let nth = upright(ch) { return f64(at + nth) + 0.5 } }
         at += width_of(ch, its)
     }
     return f64(first ?? 0) + 0.5
