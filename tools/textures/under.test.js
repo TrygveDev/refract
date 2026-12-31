@@ -29,6 +29,8 @@ test('one state of each kind is kept to lie under coats, and the rest is lent as
   // From 1.19.4 on nothing lies over a sapling, so it is lent like any other.
   assert.deepEqual([761, 762].map(protocol => setAside(spare, [], undefined, protocol).empty.map(e => e.carrier.id)), [[1, 5, 4], [5, 4]])
   assert.deepEqual(setAside(spare, [], undefined, 762).spare.map(c => c.id), [1, 2, 3, 6, 7])
+  // A cactus lies under decorated pots up to 1.19.3, and is lent from there on.
+  assert.deepEqual([757, 761, 762].map(protocol => setAside([carrier(1, 'CactusBlock'), carrier(2, 'CactusBlock')], [], undefined, protocol).empty.map(e => e.carrier.id)), [[1], [1], []])
   // A campfire needs a dry one, and one under water a wet one.
   const low = (id, wet) => ({ ...carrier(id, 'SlabBlock', { type: 'bottom' }), wet })
   assert.deepEqual(setAside([low(1, true), low(2, true), low(3, false), low(4, false)]).empty.map(e => e.carrier.id), [3, 1])
@@ -413,6 +415,14 @@ test('a low block lies over one that is wider, as a player steps onto either', (
   assert.equal(lying({ collision: eggs }, pot, { empty: [{ collision: [[0, 0, 0, 16, 16, 16]] }] }), null)
   assert.equal(lying({ collision: [[1, 9, 1, 15, 16, 15]] }, pot, { empty: [{ collision: SLAB }] }), null)
   assert.equal(lying({ collision: [[1, 0, 1, 15, 16, 15]] }, pot, { empty: [{ collision: SLAB }] }), null)
+})
+
+test('a pot lies over a post that is as wide and a dot lower', () => {
+  const box = (top, side) => [[side, 0, side, 16 - side, top, 16 - side]]
+  const post = (top, side = 1) => ({ collision: box(top, side), outline: box(16, side), hard: 0.4 })
+  // Its stand-in stops a player as high up as the pot does.
+  const [pot, wall] = [{ ...post(16), hard: 0 }, post(16, 0)]
+  assert.deepEqual([15, 14, 12].map(top => lying(pot, wall, { empty: [post(top)] })), ['empty_0', 'empty_0', null])
 })
 
 test('what the player clicks still takes the click', () => {
