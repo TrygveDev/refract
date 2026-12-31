@@ -5,7 +5,7 @@ import { stateOf } from './data.js'
 import { apartBy, colorOf, nearest } from './far.js'
 import { fewer, least } from './fewer.js'
 import { bare, faint, lastOf, lit, resolve, text, tint } from './files.js'
-import { OWN, hung, match, prepare } from './match.js'
+import { OWN, closer, hung, match, prepare } from './match.js'
 import { FLAT, joined, oldCarriers, partsOfLine, readLine, said as told, toldOf, upright } from './old.js'
 import { SHADERS, UNSHADED } from './shaders.js'
 import { applies, drawer, drawings, halved, holed, locks, still, texture } from './states.js'
@@ -23,6 +23,13 @@ const SINCE = {
 }
 
 /**
+ * The protocols where a shelf mushroom goes on a player's wall head, and the class of that. From 1.21.9 the client takes a picture from a pack for one head by itself (`PlayerSkin.Patch`, 1.21.9 jar), so
+ * the engine gives this one a clear one. 26.3 has the mushroom. Nothing else goes there: the head is hit through like any skull, and only the mushroom comes off as fast.
+ */
+const HEADS = [773, 776]
+const HEAD = 'PlayerWallHeadBlock'
+
+/**
  * What `version` shows of the blocks it lacks. `newest` and `client` are { jar, facts }, `list` the
  * version's blocks as minecraft-data has them, `down` and `up` its mappings, and `often` what `met` gives. Before
  * 1.13 `old` are its states, as old.js gives them, in place of `list` and the client's facts.
@@ -36,7 +43,7 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   // From 1.9 to 1.13.2 we have coats for the plants that would otherwise take a crop's age.
   // Keep every height a player can aim at, even when two ages have the same picture.
   const keepAges = coats && protocol < OWN
-  const usable = mapped.filter(s => !strays(s.facts, protocol, coats) && !(keepAges && ['carrots', 'potatoes', 'nether_wart'].includes(s.block)))
+  const usable = mapped.filter(s => s.by !== HEAD && !strays(s.facts, protocol, coats) && !(keepAges && ['carrots', 'potatoes', 'nether_wart'].includes(s.block)))
   // In 1.13 a change next door can remove a cane growing away from water. Send its block again as for saplings.
   if (keepAges && !old) for (const s of usable) if (s.block === 'sugar_cane') s.turns = true
   const now = look => states[down[look.states[0]]]
@@ -58,13 +65,14 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   }
   const { spare: rest, empty } = coats ? setAside(usable, states, id => up[id], protocol) : { spare: usable, empty: [] }
   const clicks = keptForClicks(rest, missing, protocol)
+  const heads = protocol >= HEADS[0] && protocol <= HEADS[1] ? mapped.filter(c => c.by === HEAD) : []
   const lend = rest.filter(c => !strays(c.facts, protocol) && !clicks.some(({ carrier }) => carrier === c))
   // The upper half of a small pitcher crop is nothing, and goes as air. Any other block would have a frame around it, with nothing in it.
   const whole = new Map(missing.map(b => [b, b.looks]))
   const seen = l => l.shape.shape !== 'none' || l.is.outline.length || now(l)?.block !== 'air'
   const answer = () => {
     for (const [b, looks] of whole) if (looks.some(seen)) b.looks = looks.filter(seen)
-    const found = hung(match(missing, lend, now, protocol), lend, now, protocol)
+    const found = closer(hung(match(missing, lend, now, protocol), lend, now, protocol), heads, now, protocol)
     for (const [b, looks] of whole) b.looks = looks
     pairUp(found.shown, lend, newest.jar, client.jar)
     // Give mud the full pile itself. A swamp would otherwise take a stand for every block.

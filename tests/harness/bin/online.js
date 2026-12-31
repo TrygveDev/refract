@@ -20,8 +20,8 @@ With --any-chat it does the same on a server that doesn't ask for it, and with -
   --clients <a,b,...>  client versions, default all of them
   --secure-chat        with signed chat
   --any-chat           with enforce-secure-profile=false
-  --older-unsigned     with signed chat and unsigned-chat-for-older-versions=true, for a Calcite that has it
-  --every-way          the login and the first two, one after the other
+  --older-unsigned     with signed chat and unsigned-chat-for-older-versions=true, which Calcite 1.0.2 and older don't know
+  --every-way          the login and these three, one after the other
   --task <name>        name for the ports (default online)
   --slot <n>           port slot, instead of --task
   --log-dir <dir>      what the check said (default build/online)
@@ -41,7 +41,7 @@ run(async () => {
     'log-dir': { type: 'string', default: path.join(repoRoot(), 'build', 'online') },
     out: { type: 'string' }
   })
-  const ways = values['every-way'] ? [null, 'secure-chat', 'any-chat'] : [['secure-chat', 'any-chat', 'older-unsigned'].find(way => values[way]) ?? null]
+  const ways = values['every-way'] ? [null, 'secure-chat', 'any-chat', 'older-unsigned'] : [['secure-chat', 'any-chat', 'older-unsigned'].find(way => values[way]) ?? null]
   fs.mkdirSync(values['log-dir'], { recursive: true })
   // Not side by side: with four servers on one machine a login once took longer than Calcite allows.
   const reports = []

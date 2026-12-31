@@ -1076,7 +1076,7 @@ with the thirteen stages from `storage` on.
 | `wearing` | Copper and netherite armor, a turtle helmet, elytra, trimmed and dyed armor, heads and a shield go on with the use button, by hand and with a shift click, and come off again. A helmet used with another one on changes places with it. A second client sees each of them on the player as it should, and sees them gone. |
 | `bundle` | A bundle in the player's own window takes in stone and logs with the button the client's version has for it, gives them back on a right click, also from the cursor, changes round with a stack from 1.17 on, and keeps what it holds as it is moved. Up to 1.16.5 its lines say after each step what is in it, as every stage asks of a bundle and, up to 1.10.2, of a box. `read-boxes.json` has six of them for [Mojang's own client](REAL_CLIENTS.md). |
 | `shelves` | Books go into all six spots of a chiselled bookshelf and out again, six kinds of item into a decorated pot that is then broken, and stacks are swapped on the three spots of a shelf, one at a time and all at once with power. On a version without the block the bot uses the item in hand as well, as that game does. Nothing is lost, doubled, thrown or eaten. After each swap a client without shelves is shown what lies there now (`engine/steps/s777_778/shelves.calx`): each thing in its place from 1.19.4 on, as many as there are before (held by a stand from 1.9 on, or dropped), and none once the shelf is gone. With `--packs` the display that shows the shelf itself isn't one of them. 1.21.9 to 26.3, which have shelves, are shown a spear and snow bricks there if they don't know them. |
-| `shelf-sides` | Only with `--packs`, from 1.14 to 1.21.8. While the bot looks at the front of a shelf the client has the trapdoor of wood under it, and the one of iron while it looks at the top, and is told of no other change. A stone goes on top. A dig from the top has the one of wood until it is given up, and once the shelf is gone nothing comes back. |
+| `shelf-sides` | Only with `--packs`, from 1.9 to 1.21.8. While the bot looks at the front of a shelf the client has the trapdoor of wood under it, and from 1.14 on the one of iron while it looks at the top, and is told of no other change. A stone goes on top. Right after a turn from the front to the top the bot clicks as on the one of wood, and a snowball is thrown and a stone in the other hand put down, once each. A dig from the top has the one of wood until it is given up, and once the shelf is gone nothing comes back. |
 | `used-once` | 28 blocks that an older client has as another one are clicked with a pearl, a lava or water bucket, a snowball, a bow or food in the hand: once as a click that ends there, and once as the older game does it, which goes on and uses the item too. The player and the block are the same afterwards. Where a block takes no click, the item works. The same with a pearl in the other hand, and with mobs that take an item: an allay, an axolotl, a tadpole, a goat and a happy ghast. |
 | `creative` | A creative player moves stacks with a model, a stack size, colors, data of a plugin's own, things inside and more, and splits one. The server has them afterwards exactly as they were. Up to 1.20.4 the player also takes a sword with sharpness 1000 from a saved hotbar, and stays. |
 | `pick-block` | Up to 1.21.3: a creative player middle clicks on eight newer blocks, among them a slab, a wall and a chest, which the game answers by putting the stand-in in the hotbar. The server has the real block there, and the client shows it as it shows any other of that kind. A second click on the same block takes the first one in hand and leaves the other slot empty. The stand-in itself, taken out of the creative window, stays what it is. Mojang's own client plays `tests/harness/scenes/pick-block.json`. |
@@ -1876,6 +1876,29 @@ gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false
   --among 20 --only build,chest,fight,stroll,fly,land,nether,die --clients 1.8.9,1.9.4,1.10.2,1.12.2,1.13.2,1.14.4,1.15.2,1.16.5,1.17.1,1.18.2,1.19.2,1.19.4,1.20.1,1.20.4,1.21.1,1.21.4,1.21.8,1.21.11,26.2,26.3,26.4.1"
 ```
 
+**A mixed evening** checks what happens when players of different versions do all these things together.
+With `--strict` they compare their plots after each action and their inventories before each departure, including the last.
+A difference still there at a second look, a disconnect, a packet the game cannot read, a fault of Refract's or a missing report fails the run.
+The report lists failed attempts separately. A player might die in a fight or have no room for a purchase.
+
+`--seed` chooses the world and the players' plans. `1.8.9:no` declines every pack. In a strict run every fifth player who accepts waits three seconds to answer.
+With `--latency 100-300` every second player has a round trip of 100 to 300 ms with jitter. On GitHub a strict evening with latency also loses 0.2% of packets
+on the runner's local network, so TCP has to send them again. That part affects everybody.
+
+```sh
+gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="evening-pair.js --before v0.5.0 --rounds 1 --players 22 --minutes 60 --seed 631 --packs both --among 12 --strict --beside build/plugin/shown.calcite \
+  --only build,chest,fight,stroll,fly,land,nether,die,mine,farm,breed,trade,village,end,pack,display,town,bed,ride,windows \
+  --clients 1.8.9,1.8.9:no,1.9.4,1.12.2:no,1.13.2,1.13.2:no,1.14.4,1.16.5:no,1.18.2,1.17.1:no,1.19.3,1.19.2:no,1.19.4,1.20.4:no,1.21.8,1.21.4:no,1.21.11,1.21.10:no,26.1.2,26.3:no,26.4,26.4.1"
+```
+
+The two builds play in turn even if the first fails its checks. For one build use `evening.js --packs`, leaving out `--before` and `--rounds`.
+With the test plugin `halls` installed, add `halls` to `--only` and `build/plugin/halls.calcite` to `--beside` for a visit to its own world.
+The `display` scene turns a sign after a copper golem appears. The same two minutes failed before #1119 (run 53048455134) and passed with it (53048458150).
+
+Calcite keeps the last 6,000 individual ticks. For longer runs `ticks.all` has the means over the whole session, including the time of all plugins together.
+The Refract row gives its own calls during play, the longest one including joins and the peak of its plugin heap at the end of each quarter.
+This is a high water mark. It cannot tell how much is still in use in each player's connection.
+
 The players run on the same machine as the server, which has 4 processors, so they slow it down as well. The report says how long each of
 the server's threads ran and how long it waited for a processor, for each tick. Don't take the numbers for those of a server of your own.
 
@@ -2413,10 +2436,10 @@ speak the server's own login: `upstream/check-online.mjs` alone tests those two 
 
 With `--secure-chat` the server asks for signed chat, as it does by default. Each version below 26.2 joins once and says something: from 1.19.3 on it has to come through, and through 1.19.2 the server has to
 tell the player why it doesn't. With `--any-chat` the server doesn't ask for it, as the README tells an owner whose Calcite can't tell the versions apart. What each version says has
-to come through then, and the server's log has to mark it `[Not Secure]` through 1.19.2 and no later. `--older-unsigned` is the same on a server that asks for it and has `unsigned-chat-for-older-versions=true`. It needs
-a Calcite with that setting, so `--every-way` leaves it out.
+to come through then, and the server's log has to mark it `[Not Secure]` through 1.19.2 and no later. `--older-unsigned` is the same on a server that asks for it and has `unsigned-chat-for-older-versions=true`, which
+Calcite 1.0.2 and older don't know.
 
-`--every-way` does all three, one after the other, in two minutes and a half on GitHub. That is what runs every night and in the round before a release. For a branch: `node tests/harness/bin/bots.js online.js --every-way --github --machines 1`. The last line says how long Refract's slowest
+`--every-way` does all four, one after the other, in three minutes and a half on GitHub. That is what runs every night and in the round before a release. For a branch: `node tests/harness/bin/bots.js online.js --every-way --github --machines 1`. The last line says how long Refract's slowest
 call took. All versions join the same server, one after the other. With four servers side by side, each still making its packs, the first login on one took 20.8 ms where Calcite allows 20, and the
 player was thrown out (run 51072922504).
 
