@@ -194,12 +194,21 @@ export function startClient (installed, { display, dir, logFile, name, server, a
     leftClick: (ms = 80, last) => press(1, ms, last),
     middleClick: (ms = 80, last) => press(2, ms, last),
     rightClick: (ms = 80, last) => press(3, ms, last),
+    /** Writes in the chat. Says how many ms the game took to open it. */
     async say (text) {
+      // A game that stands still for a moment opens the chat late, and until it does every letter is a key: the e of a command opened the
+      // inventory on 1.14.1 and 1.14.3 (run 52707950902). The line for writing darkens the end of the hotbar, which looks the same all the time.
+      const end = () => display.part(display.width / 2 + 89 * GUI_SCALE, display.height - 12 * GUI_SCALE, 2 * GUI_SCALE, 8 * GUI_SCALE)
+      const shut = end()
+      const began = Date.now()
       display.key('t')
+      await within(10000, () => end() !== shut)
+      const opened = Date.now() - began
       await sleep(400)
       display.type(text)
       await sleep(200)
       display.key('Return')
+      return opened
     },
     /** Files the client wrote when it crashed. */
     crashes () {
