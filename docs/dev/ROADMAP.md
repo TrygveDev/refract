@@ -216,7 +216,6 @@ packets. What is left:
   - Up to 1.18.2 mud has the height of eight layers of snow with the pack. The game can take the layers away when their support changes, so the engine sends them again. Footsteps still sound like snow.
   - A shelf mushroom on 1.13 to 1.13.2 has nothing left to go on but a tripwire on the ground. Newer trapdoors have every state of a trapdoor there.
   - A pale oak sapling up to 1.15.2 would need a state of another sapling. Six are to spare, for seven newer plants (*counted*).
-  - A brush could be a shield with another look, as goat horns and bundles are since. But a shield goes up wherever you click, and slows the player down, where a brush does nothing in the air. *Not tried.*
   - Glow berries, dripleaves, amethyst, ice crystals and candles are there when the server has answered up to 1.16.5. The vines that plants go down as have states to spare, but no berries to eat and no side to turn to. Of 17 candles each needs a look for the second as well, and
     of what takes another of its own in the same place only one kind of slab has states to spare, six of them. On 1.14 and 1.15 the same goes for all plants, as there are no such vines.
   - From 1.14, a straight chorus branch has a stalk underneath up to 1.16.1, and a vine on all four walls loses its top up to 1.15.2. On 1.13 to 1.13.2 both keep their shape within reach with the pack.

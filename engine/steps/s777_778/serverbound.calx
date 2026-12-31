@@ -4,14 +4,15 @@
 module steps.s777_778.serverbound
 
 import step.{Ctx, Handler}
-import steps.s777_778.clientbound.{settle, show}
+import steps.s777_778.clientbound.{BYTE, LIVING_FLAGS, settle, show}
 import steps.s777_778.coats.{hand_out, lay, shut, smoke, touches, writes_again}
 import steps.s777_778.hand.{SHIELD, as_sent, item_of}
-import steps.s777_778.items.{Turns, turns}
+import steps.s777_778.items.{BRUSH, own_only, turns}
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.obstacles.{Place}
 import steps.s777_778.stonecutter.{INPUT}
 import steps.s777_778.store.{Store}
+import steps.s777_778.values.{END}
 import textures.looks.{GUARD, looks_for}
 import types.fires.{beside}
 import types.height.{MOVED}
@@ -96,6 +97,10 @@ impl Handler<Store> for UseItemOn {
         let at = try ctx.r.position(ctx.from)
         ctx.w.position(at, ctx.to)
         if hand == 0 and ctx.words.client < HAS_ONE { ctx.store.used = some(at) }
+        if ctx.store.hand.wanted {
+            ctx.store.hand.aim(hand == 1, ctx.now())
+            try settle(mut ctx)
+        }
         let side = try ctx.r.varint()
         ctx.w.varint(side)
         // Where on the side, whether the player's head is in the block, and whether it is the world's border.
@@ -111,14 +116,17 @@ impl Handler<Store> for UseItemOn {
     }
 }
 
-/// `use_item`, only watched: 1.8 says no more than this of a block that it won't put down (`in_the_way`), and a horn that is held up is no other item before the player lets go (`hand`).
+/// `use_item`, only watched: 1.8 says no more than this of a block that it won't put down (`in_the_way`), a horn that is held up is no other item before the player lets go, and a brush does nothing without a block (`hand`).
 pub struct UseItem {}
 
 impl Handler<Store> for UseItem {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.pass()
         let hand = try ctx.r.varint()
-        if ctx.store.hand.wanted { ctx.store.hand.begin(hand == 1) }
+        if ctx.store.hand.wanted {
+            if ctx.store.hand.begin(hand == 1, ctx.now()) and ctx.store.down.points(BRUSH, GUARD) { lower(mut ctx) }
+            try settle(mut ctx)
+        }
         if not ctx.store.coats.plates { return }
         // The number of the use.
         _ = try ctx.r.varint()
@@ -126,8 +134,25 @@ impl Handler<Store> for UseItem {
     }
 }
 
+// Tells the client that its player uses nothing, for all the server knows: a game lowers what it holds up then.
+fn lower(ctx: mut Ctx<Store>) {
+    var w = Writer.new()
+    w.varint(ctx.store.me)
+    w.u8(LIVING_FLAGS)
+    w.varint(BYTE)
+    w.u8(0)
+    w.u8(END)
+    ctx.to_client("entity_metadata", w)
+}
+
+// The client says where it is or looks, or that it did neither for a second. So a brush that is its usual stand-in for clicks at nothing hears here that they are over.
+fn passes(ctx: mut Ctx<Store>) ! Error {
+    if ctx.store.hand.passes(ctx.now()) { try settle(mut ctx) }
+}
+
 // The client says where it looks, if there is more to read than a byte of flags.
 fn turned(ctx: mut Ctx<Store>) ! Error {
+    try passes(mut ctx)
     if not ctx.store.coats.stands or ctx.r.left() <= 1usize { return }
     let start = ctx.r.mark()
     ctx.store.coats.turned(try ctx.r.f32(), try ctx.r.f32())
@@ -344,9 +369,8 @@ impl Handler<Store> for SetCreativeModeSlot {
                     let as_itself = (try ctx.store.down.maps.item(look)) == shown
                     other = looks.rests(item) and as_itself == ctx.store.hand.uses(0, i32(slot))
                 }
-                let how = turns(item)
-                if (how == Turns.Always or how == Turns.Rested) and ctx.store.down.points(item, GUARD) {
-                    other = (shown == (try ctx.store.down.maps.item(SHIELD))) != (ctx.store.hand.look(0, i32(slot), how) == GUARD)
+                if own_only(item) and ctx.store.down.points(item, GUARD) {
+                    other = (shown == (try ctx.store.down.maps.item(SHIELD))) != (ctx.store.hand.look(0, i32(slot), turns(item)) == GUARD)
                 }
             }
         }

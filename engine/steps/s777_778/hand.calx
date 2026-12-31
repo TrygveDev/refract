@@ -17,6 +17,10 @@
 /// - A cooldown is one of an item. The horn's is sent for its usual stand-in and never for a shield, and the horn is that stand-in until it can be blown again (`rests`).
 ///   It waits for the player to let go, as another item in the hand ends the use.
 ///
+/// **A brush** is a shield at hand too, up to 1.19.3. It works on a block alone, and a shield goes up wherever the player clicks. Nobody can know where they aim before they click, but such a click says no block
+/// (`UseItem` without `UseItemOn`). So the client hears at once that it uses nothing, and the brush goes down. If it clicks again while the button is down, which it does every four ticks, the brush is its usual
+/// stand-in until those clicks are over, or one is at a block (`begin`, `aim`, `passes`).
+///
 /// Somebody else's horn is never a shield, as they would seem to have one up.
 ///
 /// **Other items** matter to a client that tells them apart by how worn they are (`textures.worn`, 1.9 to
@@ -39,7 +43,7 @@
 /// player put in (`steps.s767_768.choices`). So whatever lies there is its stand-in (`chooses`), and then once more what it looks like (`types.window.LOOK`).
 module steps.s777_778.hand
 
-import steps.s777_778.items.{Turns, turns}
+import steps.s777_778.items.{Turns, own_only, turns}
 import textures.looks.{GUARD, OWN}
 import wire.{Reader, WireError, Writer}
 
@@ -52,6 +56,10 @@ const TO: i32 = 773
 /// The player's own living flags: they use something, and it is in the other hand.
 const USES: u8 = 1
 const USES_OTHER: u8 = 2
+
+/// Within how many ticks after a click at a block the use of the item in that hand belongs to it, and after how many without another click at nothing the button is up: a game clicks every four.
+const SAME_CLICK: i64 = 2
+const NO_MORE: i64 = 8
 
 /// 26.4's menu types (`MenuType`). The crafter has a slot behind those of the player.
 const CRAFTER: i32 = 7
@@ -89,9 +97,14 @@ pub struct Hand {
     // Whether a goat horn has to rest, for all the server says, and whether the player holds one up, for all their own game says.
     cools: bool = false
     up: bool = false
-    // What the client was sent goes by these two: whether a horn is its usual stand-in because it rests, and whether what is in the hotbar is because there is a shield in the other hand.
+    // The last click at a block, by its hand, and when, and the last at nothing with a brush. And whether there was more than one of those in a row.
+    aimed: (bool, i64)? = none
+    missed: i64? = none
+    again: bool = false
+    // What the client was sent goes by these three: whether a horn is its usual stand-in because it rests, whether what is in the hotbar is because there is a shield in the other hand, and whether a brush is because the player clicks at nothing.
     rests: bool = false
     guarded: bool = false
+    aside: bool = false
     // Each stack as in `set_slot`, or no bytes if it isn't known.
     stacks: List<List<u8>> = []
     // The open window, whether it is a crafter, where its hotbar begins, or -1 while that isn't known, and how many
@@ -160,8 +173,12 @@ impl Hand {
         self.rides = false
         self.cools = false
         self.up = false
+        self.aimed = none
+        self.missed = none
+        self.again = false
         self.rests = false
         self.guarded = false
+        self.aside = false
         self.stacks.clear()
         for _ in 0usize..PLACES { self.stacks.push([]) }
         self.window = 0
@@ -218,6 +235,7 @@ impl Hand {
             Turns.Riding => self.rides and (used or not self.worn),
             Turns.Always => not self.worn and (at == OTHER or not self.guarded),
             Turns.Rested => not self.worn and not self.rests and (at == OTHER or not self.guarded),
+            Turns.Aimed => not self.worn and not self.aside and (at == OTHER or not self.guarded),
         }
         if guards { return GUARD }
         return if used { OWN } else { 0 }
@@ -226,11 +244,35 @@ impl Hand {
     /// The server says that a goat horn has to rest, or no longer.
     pub fn cool(mut self, on: bool) { self.cools = on }
 
-    /// The player uses what is in a hand.
-    pub fn begin(mut self, other: bool) {
+    /// The player uses what is in a hand, at tick `now`. Gives whether it is a brush that their game holds up though they aim at nothing.
+    pub fn begin(mut self, other: bool, now: i64) -> bool {
         let at = if other { OTHER } else { self.selected }
-        let item = item_of(self.stacks[at]) else return
-        if turns(item) == Turns.Rested and self.look(0, BAR + i32.wrap(at), Turns.Rested) == GUARD { self.up = true }
+        let item = item_of(self.stacks[at]) else return false
+        let how = turns(item)
+        let held = self.look(0, BAR + i32.wrap(at), how) == GUARD
+        if how == Turns.Rested and held { self.up = true }
+        if how != Turns.Aimed { return false }
+        if let (hand, then) = self.aimed { if hand == other and now - then <= SAME_CLICK { return false } }
+        _ = self.passes(now)
+        if self.missed != none { self.again = true }
+        self.missed = some(now)
+        return held
+    }
+
+    /// The player clicks a block with a hand, at tick `now`.
+    pub fn aim(mut self, other: bool, now: i64) {
+        self.aimed = some((other, now))
+        self.missed = none
+        self.again = false
+    }
+
+    /// It is tick `now`. Gives whether that ends the clicks at nothing for which a brush went as its usual stand-in.
+    pub fn passes(mut self, now: i64) -> bool {
+        let last = self.missed else return false
+        if now - last <= NO_MORE { return false }
+        self.missed = none
+        self.again = false
+        return self.aside
     }
 
     /// The player lets go of it, or has something else in that hand.
@@ -238,15 +280,17 @@ impl Hand {
 
     /// Gives the slots of the inventory, as `uses_now`, whose stack is a shield now or no longer, though it stays where it is.
     pub fn settle(mut self) -> List<(i32, List<u8>)> {
-        let (rests, guarded) = (self.cools and not self.up, item_of(self.stacks[OTHER]) == some(SHIELD))
-        if rests == self.rests and guarded == self.guarded { return [] }
+        let (rests, guarded, aside) = (self.cools and not self.up, item_of(self.stacks[OTHER]) == some(SHIELD), self.again)
+        let others = rests != self.rests or guarded != self.guarded
+        let brushes = aside != self.aside or guarded != self.guarded
+        if not others and not brushes { return [] }
         self.rests = rests
         self.guarded = guarded
+        self.aside = aside
         var out = List<(i32, List<u8>)>()
         for (at, stack) in self.stacks.enumerate() {
             let item = item_of(stack) else continue
-            let how = turns(item)
-            if how == Turns.Always or how == Turns.Rested { out.push((if at == OTHER { INVENTORY_OTHER } else { i32.wrap(at) }, stack.copy())) }
+            if own_only(item) and (if turns(item) == Turns.Aimed { brushes } else { others }) { out.push((if at == OTHER { INVENTORY_OTHER } else { i32.wrap(at) }, stack.copy())) }
         }
         return out
     }
@@ -527,19 +571,19 @@ fn a_horn_rests_from_when_the_player_lets_go() {
     h.keep(0, 36, horn.copy())
     h.keep(0, 37, bundle.copy())
     // It is up while the server says that it has to rest, and stays so.
-    h.begin(false)
+    _ = h.begin(false, 0)
     h.cool(true)
     assert(h.settle().is_empty() and h.uses_now(USES).len() == 1 and h.settle().is_empty() and h.look(0, 36, Turns.Rested) == GUARD)
     h.let_go()
     assert(h.settle() == [(0, horn.copy()), (1, bundle.copy())] and h.look(0, 36, Turns.Rested) != GUARD and h.look(0, 37, Turns.Always) == GUARD)
     // A click then is one with its usual stand-in.
-    h.begin(false)
+    _ = h.begin(false, 0)
     assert(h.settle().is_empty() and h.uses_now(0).len() == 1 and h.settle().is_empty())
     h.cool(false)
     assert(h.settle().len() == 2 and h.look(0, 36, Turns.Rested) == GUARD)
     // Whoever lets go at once has done so before the server says anything, and with one that somebody else blew nothing is up.
     for (begins, other) in [(true, false), (false, false), (true, true)] {
-        if begins { h.begin(other) }
+        if begins { _ = h.begin(other, 0) }
         if not other { h.let_go() }
         h.cool(true)
         assert(h.settle().len() == 2 and h.look(0, 36, Turns.Rested) == 0, "{begins}, {other}")
@@ -548,7 +592,7 @@ fn a_horn_rests_from_when_the_player_lets_go() {
     }
     // Another slot, the end of the use, and what is thrown away end it too.
     for how in 0..3 {
-        h.begin(false)
+        _ = h.begin(false, 0)
         h.cool(true)
         assert(h.settle().is_empty(), "{how}")
         if how == 0 {
@@ -563,5 +607,46 @@ fn a_horn_rests_from_when_the_player_lets_go() {
         assert(h.settle().len() == (if how == 2 { 1 } else { 2 }), "{how}")
         h.cool(false)
         _ = h.settle()
+    }
+}
+
+// A brush of 26.4.1 as `set_slot` has it.
+fn a_brush() -> List<u8> { return [1, 0xC6, 0x0C, 0, 0] }
+
+// Whether a brush is held up in both hands.
+fn up(h: Hand) -> bool { return h.look(0, 36, Turns.Aimed) == GUARD and h.look(0, 45, Turns.Aimed) == GUARD }
+
+@test
+fn a_brush_is_held_up_at_a_block_and_not_in_the_air() {
+    var h = Hand {}
+    h.serve(761)
+    h.keep(0, 36, a_brush())
+    h.keep(0, 37, [1, 0xFA, 0x0B, 0, 0])
+    h.keep(0, 45, a_brush())
+    // At a block, by either hand, and at another a second later.
+    for (other, now) in [(false, 100i64), (true, 100), (false, 120)] {
+        h.aim(other, now)
+        assert(not h.begin(other, now) and not h.begin(other, now + 1) and h.settle().is_empty() and up(h))
+    }
+    // One click at nothing only lowers it. Behind one more, as while the button is down, it is another item until the clicks are over, and nothing else is sent.
+    assert(h.begin(false, 200) and h.settle().is_empty() and up(h))
+    assert(h.begin(false, 204) and h.settle() == [(0, a_brush()), (40, a_brush())] and not up(h) and h.look(0, 37, Turns.Rested) == GUARD)
+    assert(not h.begin(false, 208) and h.settle().is_empty() and not h.passes(216) and not up(h))
+    assert(h.passes(217) and h.settle().len() == 2 and up(h) and not h.passes(400) and h.settle().is_empty())
+    // One long after another is the first again.
+    assert(h.begin(false, 500) and h.begin(false, 509) and h.settle().is_empty() and up(h))
+    // Who comes to a block with the button down has it back at once.
+    assert(h.begin(false, 513) and h.settle().len() == 2 and not up(h))
+    h.aim(false, 515)
+    assert(h.settle().len() == 2 and up(h) and not h.begin(false, 515) and not h.passes(600) and h.settle().is_empty())
+    // The one in the first hand waits for a shield in the other.
+    h.keep(0, 45, [1, 0xBF, 0x0B, 0, 0])
+    assert(h.settle().len() == 2 and h.look(0, 36, Turns.Aimed) == 0)
+    // Nothing of that for one who has a brush, or no look for it.
+    for client in [340, 762] {
+        h.serve(client)
+        h.keep(0, 36, a_brush())
+        assert((client < 404) == (h.look(0, 36, Turns.Aimed) == 0))
+        assert(h.begin(false, 10) == (client > 404))
     }
 }

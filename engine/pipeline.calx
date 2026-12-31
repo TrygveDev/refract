@@ -2517,9 +2517,10 @@ impl Translator {
         if not self.brush.waits(self.digger.now) { return }
         let routes = self.routes.copy()
         let work = routes.value.brushing else return
-        let told = work.stroke(mut self.brush, self.digger.now, mut self.chance)
+        let held = work.held_up(self.brush, self.hands, self.digger.dressed.on)
+        let told = work.stroke(mut self.brush, self.digger.now, mut self.chance, held)
         if told.is_empty() { return }
-        self.doings.swings(self.digger.now)
+        if not held { self.doings.swings(self.digger.now) }
         self.send_all(told, mut out)
     }
 
