@@ -9,13 +9,14 @@ import session.{Seen}
 import step.{Ctx, Handler, Quick, Through, WAKE}
 import steps.s736_751.store.{THIN_AT_ONCE}
 import steps.s761_762.captions.{CLOUDS}
-import steps.s761_762.displays.{board, camera, displayed, go_on, metadata, remove, sits, spawn, step_by, teleport, turned_over}
+import steps.s761_762.displays.{board, camera, displayed, enlarges, go_on, metadata, remove, sits, spawn, step_by, teleport, turned_over}
 import steps.s761_762.names.{DROWN, FIRE, FREEZE, SWEET_BERRY_BUSH, THORNS}
 import steps.s761_762.store.{BOAT_WOOD, FALLING_BLOCK, KIND_BOAT, KIND_HORSE, KIND_SNIFFER, Store, kind_of, old_menu, old_wood}
 import types.changed.{pass_records}
 import types.json_text.{MAX_JSON}
 import types.chunk.{map_kinds, sections_counted}
 import types.column.{Column}
+import types.full
 import types.sound.{sound_held}
 import types.stats
 import types.substitute.{note}
@@ -347,12 +348,18 @@ impl Quick<Store> for Moved {
     }
 }
 
-/// `custom_payload`: the host has come back (`Ctx.come_back`), which ends here unless step s736_751 may have something due too.
+/// `custom_payload`: the host has come back (`Ctx.come_back`), which ends here unless step s736_751 may have something due too. So does which blocks the pack has at full size (`types.full`).
 pub struct Payload {}
 
 impl Handler<Store> for Payload {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        if (try ctx.r.string(MAX_STRING)) != WAKE {
+        let channel = try ctx.r.string(MAX_STRING)
+        if channel == full.CHANNEL {
+            let all = try full.hear(mut ctx.r)
+            try enlarges(mut ctx, all)
+            return
+        }
+        if channel != WAKE {
             ctx.pass()
             return
         }

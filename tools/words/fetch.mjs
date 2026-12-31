@@ -8,6 +8,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
+import { keepOut } from '../keep-out.mjs'
 import { PROTOCOLS } from './protocols.mjs'
 
 const MANIFEST = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json'
@@ -16,6 +17,7 @@ if (!folder) {
   console.error('usage: node tools/words/fetch.mjs <folder> [version ...]')
   process.exit(2)
 }
+keepOut(folder)
 fs.mkdirSync(folder, { recursive: true })
 
 async function request (url, headers = {}) {

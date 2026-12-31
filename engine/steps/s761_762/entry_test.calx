@@ -587,7 +587,7 @@ fn a_block_display_is_a_block_on_the_head_of_an_invisible_stand() {
     assert(diamond == wanted, "{diamond}")
     // It turns to the west with the display (`entity_look`): its middle goes around the corner, and the head turns.
     let turned = down(mut t, "entity_look", String("08400000"))
-    assert(turned.len() == 2usize and turned[1] == posture(8, "10", 0.0, 90.0, 0.0), "{turned}")
+    assert(turned.len() == 2usize and turned[1] == posture(8, "10", 0.0, 90.0, 0.0).replace("0f0010", ""), "{turned}")
     // A block nobody can see comes off, and the stand is a seat again.
     assert(down(mut t, "entity_metadata", data_of(8, "0b1a{"00".repeat(12usize)}")) == [worn(8, 0), moved_to(8, 70.0)])
     assert(down(mut t, "entity_metadata", data_of(8, "0b1a{"3f800000".repeat(3usize)}")).contains(worn(8, 73)))
@@ -598,16 +598,16 @@ fn a_block_display_is_a_block_on_the_head_of_an_invisible_stand() {
 @test
 fn stairs_and_chests_face_the_right_way_on_1_8() ! Error {
     // Oak stairs to the east and a chest to the south (states 2941 and 2957), as their models are drawn. The game turns a
-    // chest on a head by half, and stairs by a quarter from 1.9 on. The pose undoes that.
+    // chest on a head by half, and stairs by a quarter from 1.9 on. The pose undoes that. A chest to the north (2951) needs no more than the game's half.
     let (straight, quarter, half) = ("0000000000000000", "c3340000c2b40000", "c334000000000000")
-    for (state, client, pose) in [(2941, 47, straight), (2941, 107, quarter), (2957, 47, half), (2957, 107, half)] {
+    for (state, client, pose) in [(2941, 47, straight), (2941, 107, quarter), (2957, 47, half), (2957, 107, half), (2951, 47, half), (2951, 107, half)] {
         var atlas = Atlas.new(protocols(), packet_names, step_between)
         var t = try Translator.new(mut atlas, client, 762, Mode.Strict)
         t.set_state(State.Play)
         _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "08", 70.0))
         let shown = down(mut t, "entity_metadata", data_of(8, "160e{varint(state)}"))
         // The head's turn about x and y: entry 11, whose number and type 1.8 has in one byte.
-        assert(shown.any(|p| p.contains("{if client == 47 { "10eb" } else { "100b07" }}{pose}")), "{state} {client}: {shown}")
+        assert(shown.any(|p| p.contains("{if client == 47 { "10eb" } else { "100b07" }}{pose}")) == (state != 2951), "{state} {client}: {shown}")
     }
 }
 
@@ -956,4 +956,30 @@ fn a_display_is_seen_from_as_far_as_it_says() {
     has(walks(mut t, "position", 90.0), worn(8, 0))
     let cow = down(mut t, "set_passengers", String("070108"))
     assert(cow.contains(worn(HAT_IDS.0, 73)), "{cow}")
+}
+
+// The head of a stand is told to turn past the steps between (`stands.nods`). It has to get there as if it had gone through them, whatever number the display has.
+@test
+fn a_head_turns_the_same_on_every_client() ! Error {
+    let same = "11".repeat(16usize)
+    for client in protocols() {
+        if client < 107 or client > 761 { continue }
+        for entity in [8, 70000] {
+            var atlas = Atlas.new(protocols(), packet_names, step_between)
+            var t = try Translator.new(mut atlas, client, 762, Mode.Strict)
+            t.set_state(State.Play)
+            _ = down(mut t, "spawn_entity", spawned(entity, same, "08", 70.0))
+            // Its first turn is in the packet that makes it a stand, and the second in one of its own.
+            let first = down(mut t, "entity_metadata", data_of(entity, "160e{varint(4272)}0c1b3f3504f300000000000000003f3504f3"))
+            let second = down(mut t, "entity_metadata", data_of(entity, "0c1b00000000000000003f3504f33f3504f3"))
+            let data = "c {id_of(client, Bound.Clientbound, "entity_metadata")}:"
+            let had = first.filter(|p| p.starts_with(data) and p.contains("c2b4000000000000"))
+            let on = second.filter(|p| p.starts_with(data))
+            assert(had.len() == 1usize and on.len() == 1usize, "{client}: {first}, {second}")
+            // What is before the angles is the entry's place and kind, one byte each.
+            let at = had[0].find("c2b4000000000000")!
+            let which = had[0][at - 4usize..at]
+            assert(on[0].starts_with("{data}{varint(entity)}{which}") and on[0].len() == data.len() + varint(entity).len() + 4usize + 24usize + 2usize, "{client}: {had}, {on}")
+        }
+    }
 }

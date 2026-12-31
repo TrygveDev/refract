@@ -5,7 +5,8 @@ import nbt.tag.{Form, read, write}
 import std.nbt.{Tag}
 import steps.s761_762.worn.{OTHERS, TURNS, WORN}
 import textures.looks.{MODEL_BASE}
-import wire.{Reader, Writer}
+import types.full.{number_of}
+import wire.{Reader, WireError, Writer}
 
 struct Block {
     /// Its first state.
@@ -38,6 +39,8 @@ pub fn on_head(kind: rune, client: i32) -> rune {
 /// The first client that lights a stand without a size by the brightest block it would be in (`ArmorStand.getLightProbePosition`, 1.16.3 jar, not in the 1.16.1 one, and `likeness`
 /// goes by the same). Those before take the light at its feet, which are far below what it wears and may be in the ground.
 pub const LIGHTS_ALL: i32 = 751
+/// Where a stack has the number of its model.
+const NUMBER: str = "CustomModelData"
 /// The first game whose items have models by a number (`custom_model_data`, 1.14).
 const NUMBERED: i32 = 477
 /// How many of those numbers are Refract's own, from `MODEL_BASE` on: its items, blocks, mobs and windows.
@@ -55,9 +58,32 @@ pub fn by_number(kind: rune, item: i32, client: i32, r: mut Reader) -> rune {
     let tag = match read(mut r, Form.Named) { ok(it) => it, err(_) => none }
     let root = tag else return kind
     let Tag.Compound(fields) = root else return kind
-    let Tag.Int(number) = fields.find("CustomModelData") else return kind
+    let Tag.Int(number) = fields.find(NUMBER) else return kind
     if number == 0 or (number >= MODEL_BASE and number < MODEL_BASE + OURS) { return kind }
     return if client < LIGHTS_ALL and kind != 'u' and kind != 'f' { 'b' } else { 'm' }
+}
+
+/// `stack`, which is item `item` of 1.19.4 and drawn on a head as `kind`, as the client reads it, with the number of the model that is as large there as a block, if the pack has one: `full` is what that has. Else empty.
+pub fn larger(stack: List<u8>, kind: rune, item: i32, full: List<i32>) -> List<u8> {
+    if full.is_empty() or stack.is_empty() or not (kind == 'b' or kind == 'r' or kind == 't' or kind == 'l') { return [] }
+    return if let ok(its) = enlarged(stack, item, full) { its ?? [] } else { [] }
+}
+
+fn enlarged(stack: List<u8>, item: i32, full: List<i32>) -> List<u8>? ! WireError {
+    var r = Reader.new(stack.copy())
+    _ = try r.present()
+    _ = try r.varint()
+    _ = try r.u8()
+    let head = r.mark()
+    var fields = LinkedMap<String, Tag>()
+    if let root = try read(mut r, Form.Named) { if let Tag.Compound(had) = root { fields = had.copy() } }
+    let now = if let has = fields.find(NUMBER) { if let Tag.Int(n) = has { n } else { return none } } else { 0 }
+    let wanted = number_of(full, item, now) else return none
+    fields.insert(String(NUMBER), Tag.Int(wanted))
+    var w = Writer.new()
+    w.raw(stack[..head])
+    write(mut w, Form.Named, some(Tag.Compound(fields)))
+    return some(w.into_bytes())
 }
 
 /// The table, read when a connection first needs it.
