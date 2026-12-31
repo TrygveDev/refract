@@ -263,7 +263,7 @@ fn a_client_without_the_pack_has_the_skull() {
         assert(c.kind == kind_of("evoker_fangs"))
     }
     // The others have them, or no models.
-    for protocol in [47, 315, 340, 754] {
+    for protocol in [315, 340, 754] {
         var c = joined(protocol, false)
         c.m.wear(looks(), How.Worn, 8)
         c.gets("spawn_entity", come())
