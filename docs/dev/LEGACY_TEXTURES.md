@@ -247,6 +247,10 @@ The rule is for posts alone (`posts` in `match.js`): room on each side, at most 
 From 1.17 to 1.21.8 there is no rod with wax to lend, so displays or armor stands show the icicle, over a rod that hangs down and was just struck (`struckRod` in `under.js`). A real one of those is shown as one that wasn't, so it hangs there without the white it is drawn in for eight ticks.
 The thick parts have a cactus, a chorus flower or leaves under them. What flies off an icicle is ice there too, so where such a block is lent to others it gets one of its own (`freezing`).
 
+**The middle of an icicle lies on a plant of chorus with an arm up and no other** (`lentStump` in `under.js`) from 1.17 on. That is as thick as the icicle, 10 pixels, and only the lowest 3 pixels of it are open, so 5 % of what is aimed at one goes past, where 41 % went past the lightning rod.
+From 1.21.9 on the block below it was a cactus, 2 pixels too thick on each side. No world has such a plant: with none beside it, it stays only on another one or on the ground, and has its arm down then (`ChorusPlantBlock.canSurvive`, `updateShape` and `getStateWithConnections`, *read in the 26.4.1 jar*, and all
+that grows or generates goes through the last one). A command can put one there, and it goes as one with a stalk below. Up to 1.21.8 pieces that hang and that stand lie on it, and the tip of one that hangs. From 1.21.9 on the game draws icicles in the chunk, where one state has one picture, so only the piece that hangs has it.
+
 **What is dark doesn't go on what shines.** The game works out light by itself when a block changes, so two potted plants on copper lanterns lit up the room they were put in.
 
 From 1.14 on there are three rules more:

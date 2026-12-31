@@ -9,6 +9,7 @@ Check each claim against the release notes or [compatibility report](../COMPATIB
 Record later changes here when the pull request title alone would miss something important.
 Before the next release, move those details into its release files. Remove each line once you have covered it.
 
+- On 1.17 to 26.3 with the pack, the middle of a tall icicle that hangs is as thick to aim at and bump into as it looks. Up to 1.21.8 so is the middle of one that stands.
 - On 1.9 to 1.13.2 with the pack, the durability bar of copper and netherite armor is now within one pixel of the right length.
 - On 1.13 to 1.13.2 with the pack, you can aim at the ceiling of a vine on all four walls and reach under a straight chorus branch.
 - On 1.9 to 1.13.2 with the pack, you stand two pixels down in mud and can aim at its full height.
