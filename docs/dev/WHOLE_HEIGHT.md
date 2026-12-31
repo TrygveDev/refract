@@ -255,10 +255,11 @@ The test now sets up the shaft in creative and checks on the server that the pla
 The next scene checks that they reach the platform alive.
 
 **A fast fall.** In `falls` we counted the server's "moved too quickly" messages between teleports.
-There were two drops off a tower and one down a shaft in each of the six games, with and without the pack.
-One of the 36 drops had a correction. It was 18.3 blocks on 1.13.2 on the slow line, down the shaft. The player landed in the water with full health.
-We took the longest gap between different pictures near a shift for each drop. The median was 203 ms. Two of the 36 gaps lasted more than half a second, both on 1.13.2.
-In order from tower to shaft to tower again, 1.13.2 had gaps of 532, 435 and 172 ms without the pack and 699, 363 and 437 ms with it on the slow line.
+In runs 52976734180 and 52978628393 the six games went down a shaft once with the pack and once without it.
+One of the 12 drops had a correction, 18.3 blocks on 1.13.2 on the slow line. The player landed in the water with full health.
+The longest gap between different pictures near a shift on each drop was 137 to 435 ms, with a median of 223 ms.
+We left the tower drops from these two runs out. A platform at y 231 from an earlier scene caught the player on the way down from y 301.
+The scene now clears that column and checks on the server that the player reaches the ground both times and the water in the shaft, all with full health.
 
 Other scenes had corrections too. Among them were a drop from y 315 on 1.12.2 (15.4 blocks), one from y 100 on 1.14.4 (16.6), one from y 80 on 1.13.2 (11.1) and a glide on 1.12.2.
 The server also corrected moves on 26.4.1, where the view never shifts. These were deliberately long falls on machines without graphics cards.

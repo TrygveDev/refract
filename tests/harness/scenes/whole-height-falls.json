@@ -16,6 +16,7 @@
     { "wait": 12000 },
     { "command": "fill 100 60 100 100 300 100 minecraft:stone_bricks" },
     { "command": "fill 94 300 94 106 300 106 minecraft:oak_planks" },
+    { "command": "fill 107 90 100 107 300 100 minecraft:air" },
     { "command": "fill 127 -59 110 134 76 117 minecraft:stone_bricks" },
     { "command": "fill 128 -58 111 133 76 116 minecraft:air" },
     { "command": "fill 128 -58 111 133 -57 116 minecraft:water" },
@@ -31,6 +32,7 @@
     { "wait": 7000 },
     { "cut": 1 },
     { "shot": "at the foot of the tower" },
+    { "expect": "entity @a[name={player},x=104,y=55,z=97,dx=6,dy=34,dz=6,nbt={Health:20.0f}]" },
     { "turn": [360,0], "ms": 6000 },
     { "shot": "at the foot after a look around" },
     { "command": "tp {player} 130.5 99 113.5 0 60" },
@@ -40,13 +42,14 @@
     { "wait": 14000 },
     { "cut": 1 },
     { "shot": "at the bottom of the shaft" },
-    { "expect": "entity @a[name={player},x=127,y=-60,z=110,dx=8,dy=4,dz=8]" },
+    { "expect": "entity @a[name={player},x=127,y=-60,z=110,dx=8,dy=4,dz=8,nbt={Health:20.0f}]" },
     { "command": "tp {player} 100.5 301 102.5 -90 10" },
     { "wait": 6000 },
     { "record": "off the tower again", "marks": "(C>S play teleport_confirm 0x00|S>C play window_items)" },
     { "command": "tp {player} 107.5 301 100.5 -90 40" },
     { "wait": 7000 },
     { "cut": 1 },
-    { "shot": "at the foot once more" }
+    { "shot": "at the foot once more" },
+    { "expect": "entity @a[name={player},x=104,y=55,z=97,dx=6,dy=34,dz=6,nbt={Health:20.0f}]" }
   ]
 }
