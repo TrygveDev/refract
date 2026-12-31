@@ -1,6 +1,6 @@
 # What is left of displays before 1.19.4
 
-What the text, block and item displays of commands and plugins still lack before 1.19.4, and how it can be done. **None of it is written in code yet**, but for the sizes of texts with the pack, which are ready in [#1011](https://github.com/TrygveDev/refract/pull/1011). The first part changes the same files as that one, so it comes after it.
+What the text, block and item displays of commands and plugins still lack before 1.19.4, and how it can be done. The sizes of texts with the pack are done ([#1011](https://github.com/TrygveDev/refract/pull/1011)). **None of the rest is written in code yet.**
 
 What can be seen of displays there today is in [ENTITIES](../ENTITIES.md), and how it works in [the notes of the step](../steps/notes/s761_762.md).
 
