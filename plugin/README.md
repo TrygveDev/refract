@@ -119,6 +119,9 @@ If it fails, the log says why. The server tries again on its next start.
 - The game normally asks once. The server waits up to 30 seconds for an answer before it continues sending data.
 - Players can decline or keep playing after a failed download. On 1.17 to 1.20.2, choose *Proceed* if the game asks.
   The game remembers a refusal for later packs from the same server. To change your answer, edit the server in your multiplayer list.
+- Up to 16 players at one IP address can download packs at the same time. More than that join with older textures.
+  If a tunnel or proxy gives all your players the same address, raise `plugin-resource-pack-downloads-per-address` in `calcite.properties`,
+  or set it to `0` for no limit.
 - On 1.13.2 and older, the game pauses for a few seconds while it loads the pack. A slow computer can take 20 seconds or more.
   **On 1.12.2 and older, players lose the connection if loading takes more than 30 seconds.**
 
@@ -244,8 +247,9 @@ After an update that changes the sounds, the server rebuilds these files at star
 Before you accept, open your game folder (`.minecraft`). If it has no folder called `server-resource-packs`, create an empty one with that exact name.
 You only need to do this once. Mojang fixed the bug in 1.9.
 
-The server cannot check your folders. On 1.8 it sends two lines in chat explaining the pack and the risk. Choose one of three options.
+The server cannot check your folders. On 1.8 it explains the pack and the risk in chat. Choose one of four options.
 
+- **Turn it on** works right away if you have used a server's resource pack in this game before, because the folder is there then. If not, the game may crash.
 - **Make the folder** shows you where to create it. Once you have, click the last line to turn the pack on.
 - **Download it myself** gives you the file and shows where to put it. You can skip the `server-resource-packs` folder.
 - **No thanks** keeps the old textures.
@@ -254,8 +258,8 @@ Once you answer, the message stops. Type `/refract textures` to bring it back.
 If you turn the pack on, blocks and items change right away and the server offers it each time you join.
 If the game closes before it gets the pack, you get the message again on your next visit instead.
 
-The pack adds textures for [161 newer blocks](../docs/BLOCK_LOOKS.md#18-to-189), including leaf litter, moss, deepslate and copper ore.
-Six also have item textures. Of the 161 blocks, 101 use [armor stands](#newer-textures) and change only up close.
+The pack adds textures for [204 newer blocks](../docs/BLOCK_LOOKS.md#18-to-189), including leaf litter, moss, deepslate and copper ore.
+Six also have item textures. Of the 204 blocks, 141 use [armor stands](#newer-textures) and change only up close.
 Examples include cherry planks, concrete and blackstone bricks.
 
 If you wear an item used by those stands on your head, such as spruce planks, it looks like a flat plate in third person (F5).

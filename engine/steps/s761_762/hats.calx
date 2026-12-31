@@ -11,7 +11,7 @@ import step.{Ctx}
 import steps.s761_762.captions.{CLOUD_LIFTS, CLOUD_TYPE, FANGS, FANGS_LIFT, FANGS_TYPE, MOST_CLOUDS, MOST_FANGS, comes, rise, uncaptioned, uuid}
 import steps.s761_762.display.{Form, Hat, Kind, NORTH, Rung, Shown, Stance}
 import steps.s761_762.outlines.{colored}
-import steps.s761_762.stands.{cloud, contents, destroy, line, posture, ride, shines, stand, turned, wear}
+import steps.s761_762.stands.{cloud, contents, destroy, line, poses, posture, ride, shines, stand, turned, wear}
 import steps.s761_762.store.{Store}
 import wire.{Uuid}
 
@@ -54,7 +54,7 @@ fn looks_best(shown: Shown, higher: f64, fangs: bool) -> (Form, Rung) {
     let free = shown.form()
     if free == Form.Nothing { return (free, Rung {}) }
     var ways: List<(Form, f64)> = [(free, 0.0)]
-    if free == Form.Worn(false) { ways.push((Form.Worn(true), OTHER_SIZE)) }
+    if let Form.Worn(false, full) = free { ways.push((Form.Worn(true, full), OTHER_SIZE)) }
     if free != Form.Thrown and shown.may_be_thrown() { ways.push((Form.Thrown, FACES)) }
     if free != Form.Dropped { ways.push((Form.Dropped, SPINS)) }
     var out = (free, Rung {})
@@ -83,16 +83,16 @@ pub fn hat(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool) ! Error {
     if rung == (Rung {}) { shown.is_held() }
     let burns = shown.bright and form.is_worn()
     var stance = if let had = shown.hat { had.stance } else { Stance {} }
-    if let Form.Worn(small) = form { stance = shown.to_stand(stance, small, ctx.now()) }
+    if let Form.Worn(small, _) = form { stance = shown.to_stand(stance, small, ctx.now()) }
     if let had = shown.hat {
         // A stand becomes a small one where it is.
         if had.rung == rung and (had.form == form or (had.form.is_worn() and form.is_worn())) {
-            if had.stance.small != stance.small or had.stance.head != stance.head { posture(mut ctx, had.id, stance) }
+            poses(mut ctx, had.id, had.stance, stance)
             if had.stance.faces != stance.faces { turned(mut ctx, had.id, stance.faces) }
             let whose = above(shown)
             colored(mut ctx, mut shown, whose)
             if form.is_worn() and (had.burns != burns or had.glows != shown.glows) { shines(mut ctx, had.id, burns, shown.glows) }
-            if changed { if form.is_worn() { wear(mut ctx, had.id, shown.stack) } else { contents(mut ctx, had.id, shown.stack, shown.glows) } }
+            if form.is_worn() { if changed or had.form != form { wear(mut ctx, had.id, shown.worn_as(form)) } } else if changed { contents(mut ctx, had.id, shown.stack, shown.glows) }
             shown.hat = some(Hat { id: had.id, form: form, rung: rung, stance: stance, burns: burns, glows: shown.glows })
             return
         }
@@ -100,7 +100,7 @@ pub fn hat(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool) ! Error {
     unhat(mut ctx, mut shown)
     if form == Form.Nothing { return }
     // A new stand looks north.
-    if let Form.Worn(small) = form { stance = shown.to_stand(Stance {}, small, ctx.now()) }
+    if let Form.Worn(small, _) = form { stance = shown.to_stand(Stance {}, small, ctx.now()) }
     var below: i32? = none
     for i in 0..rung.clouds + rung.fangs + 1 {
         var id = 0
@@ -116,7 +116,7 @@ pub fn hat(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool) ! Error {
             line(mut ctx, id, "", true, burns, shown.glows)
             posture(mut ctx, id, stance)
             if stance.faces != NORTH { turned(mut ctx, id, stance.faces) }
-            wear(mut ctx, id, shown.stack)
+            wear(mut ctx, id, shown.worn_as(form))
         } else {
             id = try comes(mut ctx, mut shown, if form == Form.Thrown { SNOWBALL } else { ITEM })
             contents(mut ctx, id, shown.stack, shown.glows)
@@ -168,9 +168,9 @@ fn a_hat_that_floats_a_little_stays_on_what_it_is_on() {
 fn a_hat_holds_still_wherever_a_stand_can_bring_it() {
     // An item that is a block, and one that is flat, by how high above a player's head the middle is to be. Nothing on a head is lower than a small stand's.
     for (client, sort, up, wanted) in [
-        (761, 'b', 1.5, Form.Worn(false)), (761, 'b', 0.3, Form.Worn(true)), (761, 'b', 0.0, Form.Worn(true)), (761, 'b', -0.6, Form.Dropped),
-        (107, 'b', 0.3, Form.Worn(true)), (340, 'u', 1.5, Form.Worn(false)), (340, 'u', 0.5, Form.Worn(true)), (340, 'u', 0.0, Form.Dropped),
-        (498, 'u', 1.5, Form.Worn(false)), (498, 'u', 0.0, Form.Thrown), (498, 'f', 0.5, Form.Thrown), (404, 'f', 0.5, Form.Dropped),
+        (761, 'b', 1.5, Form.Worn(false, false)), (761, 'b', 0.3, Form.Worn(true, false)), (761, 'b', 0.0, Form.Worn(true, false)), (761, 'b', -0.6, Form.Dropped),
+        (107, 'b', 0.3, Form.Worn(true, false)), (340, 'u', 1.5, Form.Worn(false, false)), (340, 'u', 0.5, Form.Worn(true, false)), (340, 'u', 0.0, Form.Dropped),
+        (498, 'u', 1.5, Form.Worn(false, false)), (498, 'u', 0.0, Form.Thrown), (498, 'f', 0.5, Form.Thrown), (404, 'f', 0.5, Form.Dropped),
     ] {
         var thing = Shown { kind: Kind.Item, uuid: Uuid { most: 0, least: 0 }, at: (0.5, 64.0, 0.5), yaw: 0, pitch: 0, vehicle: some(7), client: client, stack: [1], worn: sort, translation: (0.0, up, 0.0) }
         let (form, rung) = looks_best(thing, 0.45, client >= FANGS)

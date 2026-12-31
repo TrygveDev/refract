@@ -1,0 +1,74 @@
+/// Which blocks Refract's pack has at full size for the head of an armor stand (tools/textures/full.js). Step s777_778 knows whether the client has the pack and what a server's own hides of it, and step s761_762 shows
+/// displays on such heads. So the one tells the other, with a packet that ends there.
+module types.full
+
+import textures.looks.{FULLER, MODEL_BASE, OWN_FULL}
+import wire.{MAX_STRING, Reader, WireError, Writer}
+
+/// The channel, as a `custom_payload` of the server's.
+pub const CHANNEL: str = "refract:full"
+
+/// The first client that such a pack is for (1.14), and the last without displays (1.19.3).
+pub const FIRST: i32 = 477
+pub const LAST: i32 = 761
+
+const MOST: i32 = 65536
+/// Behind the IDs of the newer items come other looks of theirs.
+const IDS: i32 = 10000
+
+/// What a client is told whose pack has `all` (`Looks.full`): runs of them, each as how far it begins behind the last, and how many.
+pub fn message(all: List<i32>) -> List<u8> {
+    var runs = List<(i32, i32)>()
+    var end = 0
+    for n in all {
+        if not runs.is_empty() and n == end { runs[runs.len() - 1].1 += 1 } else { runs.push((n - end, 1)) }
+        end = n + 1
+    }
+    var w = Writer.new()
+    w.string(String(CHANNEL), MAX_STRING)
+    w.varint(i32.wrap(runs.len()))
+    for (from, count) in runs {
+        w.varint(from)
+        w.varint(count)
+    }
+    return w.into_bytes()
+}
+
+/// Reads what follows the channel's name.
+pub fn hear(r: mut Reader) -> List<i32> ! WireError {
+    var all = List<i32>()
+    var next = 0
+    for _ in 0..(try r.varint()).min(MOST) {
+        next += try r.varint()
+        for _ in 0..(try r.varint()).min(MOST) {
+            all.push(next)
+            next += 1
+        }
+    }
+    return all
+}
+
+/// The number in `custom_model_data` for the model at full size of item `item` of 1.19.4, whose stack has the number `now`, or 0 for none. None if the pack has no such model.
+pub fn number_of(all: List<i32>, item: i32, now: i32) -> i32? {
+    let wanted = if now == 0 { OWN_FULL + item } else if now > MODEL_BASE and now < MODEL_BASE + IDS { now - MODEL_BASE + FULLER } else { return none }
+    var (low, high) = (0usize, all.len())
+    while low < high {
+        let middle = (low + high) / 2usize
+        if all[middle] < wanted { low = middle + 1usize } else { high = middle }
+    }
+    return if low < all.len() and all[low] == wanted { some(MODEL_BASE + wanted) } else { none }
+}
+
+@test
+fn the_blocks_there_are_come_across() ! WireError {
+    for all in [List<i32>(), [FULLER + 3, FULLER + 4, FULLER + 9, OWN_FULL + 1, OWN_FULL + 2]] {
+        var r = Reader.new(message(all))
+        assert((try r.string(MAX_STRING)) == CHANNEL)
+        assert((try hear(mut r)) == all and r.left() == 0usize)
+        let there = not all.is_empty()
+        assert((number_of(all, 1, 0) == some(MODEL_BASE + OWN_FULL + 1)) == there and number_of(all, 3, 0) == none)
+        assert((number_of(all, 1, MODEL_BASE + 9) == some(MODEL_BASE + FULLER + 9)) == there and number_of(all, 1, MODEL_BASE + 5) == none)
+        // A number of the server's own, and another look of a newer item.
+        assert(number_of(all, 1, 9) == none and number_of(all, 1, MODEL_BASE + IDS + 9) == none)
+    }
+}

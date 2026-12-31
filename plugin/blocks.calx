@@ -4,7 +4,7 @@
 /// A connection's calls can't touch the world, so the positions go to the region that holds the
 /// player as a message, and the region sends each block as the server would, in a `block_change`
 /// of the server's own protocol. That comes back through the connection's translator, so the step
-/// that asked needs nothing more.
+/// that asked needs nothing more. What the server itself has told of the same place since is newer, and the answer is left out then (`asking`).
 ///
 /// The blocks a player starts to dig (`Output.digs`) go the same way. What comes back is a packet of
 /// the plugin's own with the block and the tool, which the translator keeps (`dig_speed`).
@@ -199,6 +199,9 @@ pub fn answer(region: RegionCtx, channel: u64) {
     }
     let player = Player { raw: raw }
     let ok(connection) = region.player_connection(player) else return
+    if channel == BLOCKS or channel == AROUND or channel == LOOKS or channel == HALVES or channel == TRIED {
+        if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, custom_payload(), answers()) { return }
+    }
     if let ok(place) = region.player_location(player) { tell_what_was_asked(region, channel, player, connection, protocol, place, mut r) }
     if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, custom_payload(), heard()) { return }
 }
@@ -492,7 +495,7 @@ fn name_of(stack: List<u8>) -> String {
 }
 
 // The server's ID of the clientbound packet `wanted`.
-fn packet_id(wanted: str) -> u32? {
+pub fn packet_id(wanted: str) -> u32? {
     for (id, name) in packet_names(NEW, State.Play, Bound.Clientbound).enumerate() {
         if name == wanted {
             return some(u32.wrap(id))
@@ -546,5 +549,10 @@ pub fn heard() -> List<u8> {
     return w.into_bytes()
 }
 
-/// Whether `body`, a `custom_payload` of the server's, is that.
-pub fn is_heard(body: List<u8>) -> bool { return body == heard() }
+/// What the region sends before the blocks it was asked for. From there to `heard` every block is one of its answers, as all it sends in one go stays together.
+pub fn answers() -> List<u8> {
+    var w = Writer.new()
+    w.string(String(HEARD), MAX_STRING)
+    w.bool(true)
+    return w.into_bytes()
+}

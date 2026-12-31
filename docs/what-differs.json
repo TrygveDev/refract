@@ -85,7 +85,7 @@
   {"up_to": "1.19.3", "what": "your brush swings like a tool and raises no dust. Other players hear the brushing but cannot see it", "how": "measured"},
   {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, decorated pots have plain sides regardless of the pottery sherds used", "how": "read in code"},
   {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, copper chest lids stay shut while someone looks inside", "how": "read in code"},
-  {"up_to": "1.19.3", "from": "1.9", "what": "items and blocks that a plugin or a map puts up as displays come in two sizes, and jump from one to the other where they should grow. Their outlines have the nearest of 16 colors", "how": "its own game"},
+  {"up_to": "1.19.3", "from": "1.9", "what": "items and blocks that a plugin or a map puts up as displays come in two sizes, blocks in four with the pack from 1.14 on, and jump from one to the next where they should grow. Their outlines have the nearest of 16 colors", "how": "its own game"},
   {"up_to": "1.19.3", "from": "1.16.2", "what": "flat pictures from your server's own pack that a plugin puts up as items hang up to half a block too high, and some show their back. 3D models such as furniture are in their place, unless they are made to be worn on a head", "how": "its own game"},
   {"up_to": "1.19.3", "from": "1.9", "what": "an item or a block that a plugin puts on a player or a mob is always over the middle of them, and up to half a block too high. One that belongs lower still spins", "how": "its own game"},
   {"up_to": "1.19.3", "what": "text displays always face you, and you see them through walls. Without the pack they have the size and the box of a name tag, and no shadow", "how": "its own game"},
@@ -194,7 +194,7 @@
   {"up_to": "1.8.9", "what": "nearby campfires, glow berries and glow lichen go dark about once a minute for up to five seconds", "how": "measured"},
   {"up_to": "1.8.9", "what": "with the pack, nearby lanterns look like iron lanterns with a chain and a torch flame on top. Farther away they look like torches", "how": "measured"},
   {"up_to": "1.8.9", "what": "with the pack, campfire flames stay still and produce no smoke, and campfires and candles do not crackle", "how": "measured"},
-  {"up_to": "1.8.9", "what": "with the pack, wearing one of 100 older blocks on your head makes a flat image appear beside you in third person", "how": "measured"},
+  {"up_to": "1.8.9", "what": "with the pack, wearing one of 141 older blocks on your head makes a flat image appear beside you in third person", "how": "measured"},
   {"up_to": "1.8.9", "what": "there is no off hand", "how": "its own game"},
   {"up_to": "1.8.9", "what": "you cannot see players aim tridents", "how": "read in code"},
   {"up_to": "1.8.9", "what": "a line under the crosshair shows your attack cooldown in four steps in place of a small sword. Server titles hide the line", "how": "measured"},
@@ -206,5 +206,6 @@
   {"up_to": "1.8.9", "what": "text that a plugin puts over a player or a mob is one line inside their head", "how": "measured"},
   {"up_to": "1.8.9", "what": "a wind charge looks like a snowball and you cannot hit it away", "how": "measured"},
   {"up_to": "1.8.9", "what": "light blocks stay invisible while you hold one", "how": "read in code"},
-  {"up_to": "1.8.9", "what": "press jump twice in the air to open your elytra. Turns lag a little and hitting a wall hurts more on a slow connection", "how": "measured"}
+  {"up_to": "1.8.9", "what": "press jump twice in the air to open your elytra. Turns lag a little and hitting a wall hurts more on a slow connection", "how": "measured"},
+  {"up_to": "1.8.1", "what": "with the pack, stairs, slabs, carpets, pressure plates, snow layers and daylight detectors stand on their edge when dropped or in a frame. 1.8.2 to 1.8.9 show them right", "how": "measured"}
 ]

@@ -38,12 +38,12 @@ import steps.s761_762.areas.{INTERACTION, area, cleared}
 import steps.s761_762.captions.{CLOUDS, all_shine, captions, uncaptioned}
 import steps.s761_762.display.{Form, Kind, MOST_DEEP, MOST_PILES, NORTH, Said, Shown, Stance, quarters, spacing_of}
 import steps.s761_762.hats.{ITEM, SNOWBALL, hat, unhat}
-import steps.s761_762.heads.{by_number, on_head}
+import steps.s761_762.heads.{by_number, larger, on_head}
 import steps.s761_762.lines.{Layout, Side, laid}
 import steps.s761_762.slides.{EVERY, GLIDES, Glide, Slide, Spot, Vec3}
 import steps.s761_762.outlines.{colored, nearest, uncolored}
 import steps.s761_762.printed.{NAMED, Print, USUAL_BOX as BOX, nearest as nearest_size}
-import steps.s761_762.stands.{FLAGS, GLOWING, TEXT_DISPLAY, contents, destroy, goes_on, line, looks, posture, put, ride, shines, stand, teleported, wear}
+import steps.s761_762.stands.{FLAGS, GLOWING, TEXT_DISPLAY, contents, destroy, goes_on, line, looks, poses, posture, put, ride, shines, stand, teleported, wear}
 import steps.s761_762.store.{Store}
 import types.json_text.{MAX_JSON, parsing_work}
 import types.v120
@@ -248,6 +248,11 @@ fn hears(ctx: mut Ctx<Store>, shown: mut Shown, now: i64) -> bool ! Error {
         } else if shown.kind == Kind.Block and i == CONTENT and s == v120.S_BLOCK_STATE {
             try block(mut ctx, mut shown)
             changed = true
+        } else if shown.kind == Kind.Block and i == CONTENT and s == v120.S_ITEM {
+            // A newer block, by what the pack has for its item (`EntityMetadata` in steps/s777_778/clientbound.calx). It is turned as the one that stands in for it.
+            try item(mut ctx, mut shown)
+            if shown.worn == 'u' { shown.worn = 'f' }
+            changed = true
         } else if shown.kind == Kind.Area and i == WIDTH and s == v120.S_FLOAT {
             shown.size = (f64(try ctx.r.f32()), shown.size.1)
         } else if shown.kind == Kind.Area and i == HEIGHT and s == v120.S_FLOAT {
@@ -258,6 +263,19 @@ fn hears(ctx: mut Ctx<Store>, shown: mut Shown, now: i64) -> bool ! Error {
         }
     }
     return changed
+}
+
+/// The pack has these blocks at full size from now on (`types.full`).
+pub fn enlarges(ctx: mut Ctx<Store>, all: List<i32>) ! Error {
+    ctx.store.displays.full = all.copy()
+    var others = List<i32>()
+    for (id, shown) in ctx.store.displays.known { if not shown.stack.is_empty() { others.push(id) } }
+    for id in others {
+        var shown = ctx.store.displays.known.remove(id) else continue
+        shown.larger = larger(shown.stack, shown.worn, shown.item, ctx.store.displays.full)
+        try show(mut ctx, id, mut shown, false)
+        ctx.store.displays.known.insert(id, shown)
+    }
 }
 
 // How the lines of `shown` stand together. Names have a length on 1.8.
@@ -383,6 +401,7 @@ fn item(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
     let present = try ctx.r.present()
     if present {
         let id = try ctx.r.varint()
+        shown.item = id
         // How many there are says nothing.
         _ = try ctx.r.u8()
         shown.worn = by_number(on_head(ctx.store.displays.heads.of_item(id), ctx.words.client), id, ctx.words.client, mut ctx.r)
@@ -390,10 +409,12 @@ fn item(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
     ctx.r.seek(start)
     try v120.slot(ctx.store.down, mut ctx.r, mut w, false)
     shown.stack = if present { w.into_bytes() } else { [] }
+    shown.larger = larger(shown.stack, shown.worn, shown.item, ctx.store.displays.full)
 }
 
 fn block(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
     shown.stack = []
+    shown.larger = []
     if let look = ctx.store.displays.heads.of_state(try ctx.r.varint()) {
         // One of it, with no tag.
         var w = Writer.new()
@@ -402,7 +423,9 @@ fn block(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
         w.u8(1)
         w.u8(0)
         shown.stack = w.into_bytes()
+        shown.item = look.item
         shown.worn = on_head(look.kind, ctx.words.client)
+        shown.larger = larger(shown.stack, shown.worn, shown.item, ctx.store.displays.full)
         shown.state = quarters(look.turn)
     }
 }
@@ -609,7 +632,7 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
         try text(mut ctx, entity, mut shown, form == Form.Lines, changed)
         return
     }
-    if let Form.Worn(small) = form {
+    if let Form.Worn(small, full) = form {
         let whose = shown.uuid
         colored(mut ctx, mut shown, whose)
         let at = shown.wearer(small).0
@@ -617,10 +640,11 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
         let had = shown.stance
         var stance = shown.to_stand(had, small, ctx.now())
         if not go(mut ctx, entity, mut shown, at, stance.faces) { stance.faces = had.faces }
-        if not shown.wears or small != had.small or stance.head != had.head { posture(mut ctx, entity, stance) }
+        if not shown.wears { posture(mut ctx, entity, stance) } else { poses(mut ctx, entity, had, stance) }
         shown.stance = stance
-        if changed or not shown.wears { wear(mut ctx, entity, shown.stack) }
+        if changed or not shown.wears or full != shown.whole { wear(mut ctx, entity, shown.worn_as(form)) }
         shown.wears = true
+        shown.whole = full
     } else {
         if shown.wears { wear(mut ctx, entity, []) }
         shown.wears = false
