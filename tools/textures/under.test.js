@@ -212,6 +212,19 @@ test('real ones that go as the same state are all drawn as the first of them', (
   assert.deepEqual(block.looks.map(l => [l.states, l.parts.map(p => [p.model, p.y])]), [[[west, east], [['block/lever_floor_true', 270]]]])
 })
 
+test('the two azaleas share the dry top slab on 1.13 to 1.13.2', () => {
+  const slab = (id, type, wet) => ({ ...carrier(id, 'SlabBlock', { type }), block: 'petrified_oak_slab', wet })
+  const states = [slab(0, 'top', true), slab(1, 'bottom', false), slab(2, 'top', false)]
+  const { empty } = setAside(states)
+  for (const protocol of [393, 401, 404]) {
+    const find = beneath({ client: {}, chosen: { states, empty, spare: [], free: [] }, protocol, down: [0, 1, 1, 2] })
+    for (const name of ['azalea', 'flowering_azalea']) {
+      const one = find({ name }, {}, null)
+      assert.deepEqual([one.as, one.carrier.id, one.bits], [3, 2, 'block/moss_block'])
+    }
+  }
+})
+
 test('what is lent for one block lies under that and no other', () => {
   const post = { collision: [[4, 0, 4, 12, 24, 12]], outline: [[4, 0, 4, 12, 16, 12]] }
   const all = [post, post].map((is, id) => ({ id, block: `wall_${id}`, props: {}, wet: false, facts: { class: 'WallBlock', sound: 'any' }, is: { key: id, hard: 0, light: 0, dims: 0, solid: false, ...is } }))

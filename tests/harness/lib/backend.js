@@ -58,6 +58,12 @@ export function pluginProfile (line) {
   return { calls, meanUs, slowestMs, overBudget, faults }
 }
 
+/** Refract's handlers in a profile Calcite has saved, the one with the longest call first: `[{ handler, calls, slowestMs }]`. */
+export function handlersOf (saved) {
+  const rows = saved.plugins?.find(p => p.id === 'refract')?.handlers ?? []
+  return rows.map(h => ({ handler: h.handler, calls: h.calls, slowestMs: Math.round(h.max_ns / 1e4) / 100 })).sort((a, b) => b.slowestMs - a.slowestMs)
+}
+
 function sharedCacheDir () {
   return path.join(cacheRoot(), 'calcite-cache')
 }
@@ -112,7 +118,8 @@ export function unread (asked, lines) {
  *
  * Returns `{ port, dir, logFile, secret, proc, command(line), stop() }`. The process is killed if
  * the harness exits, and `stop()` always ends it and removes the folder unless `keep` is set. With a plugin, `stop()`
- * first asks how long its calls took and leaves the answer in `profile`. `askProfile()` does so meanwhile.
+ * first asks how long its calls took and leaves the answer in `profile`. `askProfile()` does so meanwhile. `handlers()` says
+ * which handlers ran since it was asked the last time, and how long the longest call of each took (`handlersOf`).
  */
 export async function startCalcite (opts) {
   const named = opts.calcite || defaultCalcite()
@@ -199,6 +206,7 @@ export async function startCalcite (opts) {
     proc,
     profile: null,
     askProfile: () => askProfile(),
+    handlers: () => handlers(),
     command: (line) => { if (proc.alive()) proc.child.stdin.write(`${line}\n`) },
     async stop () {
       if (stopping) return stopping
@@ -218,6 +226,21 @@ export async function startCalcite (opts) {
       }
     }
     return null
+  }
+  const saved = () => { try { return fs.readdirSync(path.join(dir, 'debug', 'profiling')).filter(f => f.endsWith('.calcite-profile.json')) } catch { return [] } }
+  let profiling = false
+  async function handlers () {
+    const before = saved()
+    let found = null
+    if (profiling) handle.command('profile stop --local')
+    for (const until = Date.now() + 5000; profiling && !found && Date.now() < until && proc.alive(); await new Promise(resolve => setTimeout(resolve, 20))) {
+      const file = saved().find(f => !before.includes(f))
+      // It may be half written.
+      try { found = file && JSON.parse(fs.readFileSync(path.join(dir, 'debug', 'profiling', file), 'utf8')) } catch {}
+    }
+    handle.command('profile start --local')
+    profiling = true
+    return found ? handlersOf(found) : []
   }
   const unregister = onCleanup(() => handle.stop())
   async function doStop () {

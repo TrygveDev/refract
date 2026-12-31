@@ -112,6 +112,7 @@ packets. What is left:
   A server that makes them five times as fast doesn't help: their game is back to normal when the button is up and hears of its speed later, so they shoot 6 to 9 blocks ahead at 100 ms (*tried in Mojang's own games*, `slowed-by-what-is-held-up.json`, run 52429815566).
   On a mount the spear goes up as in the newest game. Only the charge on foot leaves the count ([what isn't counted](../COMPATIBILITY.md#what-isnt-counted)).
 - **A spear on a mount without the pack** goes up as a sword from 1.21.2 to 1.21.10, and up to 1.21.1 it stays down, since that game has nothing to hold up that looks like a weapon.
+- **A brush and a warped fungus on a stick can be one pixel off on the durability bar** on 1.9 to 1.13.2 with the pack. They share the 25 uses of a carrot on a stick. Each picture comes round again after seven uses, the cost of a boost on a pig. The game still has no brushing action.
 - **The durability bar of copper and netherite armor can be one pixel off** on 1.9 to 1.13.2 with the pack. The game picks the picture by the wear of leather armor. The server alone wears it, so one use per picture is enough.
 - **A rider's spear has no durability bar while it is held up** up to 1.13.2, as its look is in the wear there. It has one again when the button is up.
 - **Wolf armor doesn't show how worn it is while the player rides** from 1.14 to 1.20.4, and never up to 1.13.2. What shows it is a warped fungus on a stick, which steers a strider, and on 1.14 and 1.15 a carrot on one, which steers a pig.
@@ -254,6 +255,7 @@ packets. What is left:
 - **What has no look of its own with the pack yet**: hanging signs up to 1.13.2.
 - **On 1.9 to 1.12.2 a mossy cobblestone wall loses its moss, and a pane of brown glass is gray,** farther off than 32 blocks, or past the nearest 512 blocks with a coat, with the pack. The wall is lent to spikes and the pane to chains, as those games
   have nothing else for them whose joints don't show ([more](LEGACY_TEXTURES.md#something-else-under-a-coat)). A wall of plain cobblestone beside a spike reaches out for it, and a pane or iron bars for a chain, since that game takes them for a wall and a pane.
+- **An azalea has no stem to aim at** on 1.13 to 1.13.2 with the pack. A top slab stops a player at the leaves and leaves the space under them open. From farther off a click anywhere on the block still hits the bush.
 - **A hanging sign stays a standing sign with its words on 1.13 to 1.13.2**, with the pack too. That is our choice: it could look like itself, but then every ordinary sign would lose its board in the editor, beyond the nearest 512 blocks with a coat and more than 64 blocks away.
   One board is drawn for all signs there, and no other block can carry words ([more](LEGACY_TEXTURES.md#signs-that-hang)). The 26 kinds count as missing.
 - **A chain is iron bars** from 1.9 to 1.15.2, without the pack or farther off than the pack's stands reach (`sent_as` in `engine/textures/alike.calx`). One that hangs is as thin as it should be, and a player stops at it, jumps onto it and digs it as in 26.4.1. But bars are lighter,
@@ -271,8 +273,6 @@ packets. What is left:
   two fifths. Nothing was changed for 1.8. *Seen* in Mojang's own games. Start: `engine/steps/s777_778/hands.calx`.
 - **The back of a sign flat on a wall** is blank up to 1.19.4, whose signs have one side, and can't be written on there. It is seen through what the sign hangs on, such as a fence or glass. One that stands or hangs is turned round for a player
   behind it, but the board of this one would then be at the other side of its block. And who rides in a minecart, or behind somebody else, sees each sign as it was when they got in: their game doesn't say where they are, and only what the server tells of the vehicle does. *Read in code.* Start: `engine/steps/s762_763/signs.calx`.
-- A hole dug from more than 5.5 blocks away stays open on the client up to 1.18.2, because the plugin tells of no block that far away: it
-  could be one Calcite hides from the player. *Read in code.*
 
 - **One click can use two things when the line loses half of it**, on every version older than the block that took the click. A snowball goes in a decorated pot up to 1.19.4, and another is thrown. An older game sends both halves in the same tick,
   and Calcite takes the second for a click of its own when it comes more than a tick later: now and then from 90 ms late on, nearly always from 120 ms. *Measured* with bots on 1.8.9, 1.12.2 and 1.16.5 (run 52982362068).
@@ -410,11 +410,12 @@ out. All *read in the client's files* unless it says otherwise.
 ### Interface
 
 - **Some sounds have a poor stand-in**: [SOUNDS](../SOUNDS.md) has them all. Since [the pack has newer sounds](LEGACY_TEXTURES.md#the-newer-sounds) this is about
-  players who say no to it, about their first visit, about those on 1.8 who put the pack in themselves, and about newer music discs up to 1.20.2: five of them there, seven on 1.19.3 and all but Lava Chicken up to 1.18.2, which would be up to 18 MB more. From 1.20.3 to 1.21.5
-  the game fetches those [while its player goes on](LEGACY_TEXTURES.md#the-largest-discs). An older one holds one pack and stands still for each, so everybody would wait for the discs on the way in.
-- **Long music and the hum of the Nether aren't in the pack of 1.20.2 and older**, so a plugin or a command that plays them there gets a stand-in or nothing. No server sends them by itself: the newest game plays them for the biome one is in, and an older one plays its own music there.
-  It is the music of cherry groves up to 1.19.4, of swamps and the deep dark up to 1.18.2, and of meadows, snowy slopes and lush caves up to 1.17.1, 2 to 4.3 MB each. Up to 1.15.2 it is also the hum of the five biomes of the Nether, 2.5 MB together, and up to 1.12.2 that under water and the music there, 3.8 MB. These games hold one pack, so
-  every player would download all of it before they come in, 15 MB more on 1.14.4 and 19 on 1.12.2. And it takes room from a server's own pack: with the hums alone the sounds would fit on every version beside one of 12 MB, not 12.5 (`has_room` in `engine/textures/gathering.calx`). *Measured.* Start: `SMALL` in `tools/textures/sounds.js`.
+  players who say no to it, about their first visit, about those on 1.8 who put the pack in themselves, and about [the largest music discs](LEGACY_TEXTURES.md#the-largest-discs): a player on 1.20.2 or older hears an old one the first time, and all of them as they are from the next visit on. On 1.19 to 1.19.4 the music of cherry groves comes with them.
+  That takes a pack of up to 42 MB in those games, and it is made only with the room all other packs leave, so with a server's own pack of more than about 9 MB the discs stay as they were.
+- **Long music and the hum of the Nether aren't in the pack of 1.18.2 and older**, so a plugin or a command that plays them there gets a stand-in or nothing. No server sends them by itself: the newest game plays them for the biome one is in, and an older one plays its own music there.
+  It is the music of cherry groves, of swamps and of the deep dark up to 1.18.2, and of meadows, snowy slopes and lush caves up to 1.17.1, 2 to 4.3 MB each. Up to 1.15.2 it is also the hum of the five biomes of the Nether, 2.5 MB together, and up to 1.12.2 that under water and the music there, 3.8 MB. These games hold one pack, so
+  every player would download all of it before they come in, 15 MB more on 1.14.4 and 19 on 1.12.2. And it takes room from a server's own pack: with the hums alone the sounds would fit on every version beside one of 12 MB, not 12.5 (`has_room` in `engine/textures/gathering.calx`). *Measured.*
+  The larger pack with the discs could have them too (`ALONG` in `tools/textures/sounds.js`). But then everybody who has heard one of those discs downloads 11 to 15 MB more from 1.15 to 1.18.2, 45 instead of 33 on 1.16.5, for what only a plugin or a command plays there. A larger pack of their own, for those who have met that music, would be a third one for each version beside the usual one and that with the discs, and one with both.
 - **What an older game still doesn't see of the world**: drops from dripstone up to 1.16.5, which are of what is above it, and the server only says where they fall. And up to 1.20.4 the dust under a mace farther away than the player
   could reach: the host names no block out there, since that could tell what is hidden.
   *Read in code.* Start: `LEFT` in `tests/harness/lib/world-events.js`, and `engine/world_events.calx`.

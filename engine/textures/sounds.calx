@@ -14,15 +14,16 @@
 ///                 named, and for each:
 ///                 recording, 1 byte: 1 volume, 2 pitch, 4 weight and 8 long; then those of the first three it has, volume
 ///                 and pitch in thousandths
-/// 3 packs:      bytes each: protocols, a bit for each sound it has, a bit for each recording that is in it, a bit for
+/// 3 packs:      bytes each: 8 bytes that are others as soon as anything in it is, but for its largest discs, protocols, a bit for each sound it has, a bit for each recording that is in it, a bit for
 ///                 each that the game has itself, and how many of those it calls otherwise: recording, text name there. Then, if
-///                 there is a second pack with the largest music discs, its sounds and its recordings, a bit for each
+///                 there is one with the largest music discs, their sounds and their recordings, a bit for each
 /// 4 recordings: u16 how many, u32 for each: where it is behind these, then each: 20 bytes SHA-1, size, text name, and if it is
 ///                 longer than `PART` a u32 CRC-32 and 20 bytes SHA-1 for each part. Those come last
 /// ```
 ///
 /// From 1.20.3 on a game holds several packs and fetches one while its player goes on playing. There the discs that would make everybody wait longer come
-/// in a pack of their own (`discs`), which is fetched like that and is there from the next visit on (`steps.s777_778.packs`).
+/// in a pack of their own (`discs`), which is fetched like that and is there from the next visit on (`steps.s777_778.packs`). An older game holds one pack and fetches it
+/// before its player is in, so there it is a larger one with all the others in it too, for who has met one of those discs (`has_larger`).
 module textures.sounds
 
 import gen.sounds.{SOUNDS}
@@ -33,7 +34,8 @@ import textures.subtitles.{subtitle}
 import wire.{MAX_STRING, Reader, Uuid, WireError}
 import words.lookup.{Known, find}
 
-const FORMAT: u8 = 5
+const FORMAT: u8 = 6
+const MARK: usize = 8
 const HEAD: usize = 5
 const MOST: usize = 65536
 const VOLUME: u8 = 1
@@ -45,6 +47,9 @@ const LONG: u8 = 8
 /// from 1.9 on the server says it each time.
 const GROUPS: [str; 9] = ["master", "music", "record", "weather", "block", "hostile", "neutral", "player", "ambient"]
 const GROUPS_UNTIL: i32 = 107
+
+/// The first protocol whose game holds several of a server's packs: 1.20.3.
+const APART: i32 = 765
 
 /// Whose the sounds are, before the colon of their names.
 pub const OURS: str = "refract"
@@ -120,6 +125,8 @@ pub struct Newer {
     // Where the bits of each pack are, one for each sound.
     bits: usize?
     discs: usize?
+    // Those of the largest discs that a game which holds one pack doesn't have with it.
+    lacks: usize?
 }
 
 /// The newer sounds for a client of `protocol`, if there are any for it: those of the pack with the `sounds`, and those of the one with the `discs`.
@@ -128,12 +135,23 @@ pub fn newer_for(protocol: i32, sounds: bool = true, discs: bool = false) -> New
     let bits = if sounds { some(at.sounds) } else { none }
     let later = if discs { at.discs } else { none }
     if bits == none and later == none { return none }
-    return some(Newer { bits: bits, discs: later })
+    return some(Newer { bits: bits, discs: later, lacks: if protocol < APART and later == none { at.discs } else { none } })
+}
+
+/// What tells the pack with the sounds for clients of `protocol` from that of another Refract, whatever other clients get.
+pub fn mark_for(protocol: i32) -> String {
+    let (at, _, _) = entry_of(protocol) else return String()
+    return hex(SOUNDS[at..at + MARK])
 }
 
 /// Whether there is a second pack with discs for a client of `protocol`.
 pub fn has_discs(protocol: i32) -> bool {
-    return pack_at(protocol)?.discs != none
+    return protocol >= APART and pack_at(protocol)?.discs != none
+}
+
+/// Whether there is a larger pack for a client of `protocol`, which holds one: with the largest discs beside all that is in the other.
+pub fn has_larger(protocol: i32) -> bool {
+    return protocol < APART and pack_at(protocol)?.discs != none
 }
 
 impl Newer {
@@ -151,13 +169,25 @@ impl Newer {
         return if let place = place_of(name) { self.has_disc(place) } else { false }
     }
 
+    /// Whether the client would play the newest game's sound number `id` with a larger pack than it has.
+    pub fn lacks_number(self, id: i32) -> bool {
+        let bits = self.lacks else return false
+        return if let place = place_with(id) { has(bits, place) } else { false }
+    }
+
+    /// The same for the sound `name`.
+    pub fn lacks_name(self, name: String) -> bool {
+        let bits = self.lacks else return false
+        return if let place = place_of(name) { has(bits, place) } else { false }
+    }
+
+    /// Whether there is a larger pack than the client has.
+    pub fn lacks_any(self) -> bool { return self.lacks != none }
+
     /// What the client calls the newest game's sound number `id` if its pack has it.
     pub fn by_number(self, id: i32) -> String? {
-        let numbers = section(1)
-        if id < 0 or usize.wrap(id) >= u16_at(numbers) { return none }
-        let place = u16_at(numbers + 2 + 2 * usize.wrap(id))
-        if place == 0 or not self.has(place - 1) { return none }
-        return some("{OURS}:{name_at(place - 1)}")
+        let place = place_with(id) else return none
+        return if self.has(place) { some("{OURS}:{name_at(place)}") } else { none }
     }
 
     /// The same for the sound `name`, with or without the game's own namespace.
@@ -165,6 +195,14 @@ impl Newer {
         let place = place_of(name) else return none
         return if self.has(place) { some("{OURS}:{name_at(place)}") } else { none }
     }
+}
+
+// The place of the newest game's sound number `id`.
+fn place_with(id: i32) -> usize? {
+    let numbers = section(1)
+    if id < 0 or usize.wrap(id) >= u16_at(numbers) { return none }
+    let place = u16_at(numbers + 2 + 2 * usize.wrap(id))
+    return if place == 0 { none } else { some(place - 1) }
 }
 
 // The place of the sound `name`, with or without the game's own namespace.
@@ -218,12 +256,26 @@ struct Bits {
 }
 
 fn pack_at(protocol: i32) -> Bits? {
+    let (_, sounds, to) = entry_of(protocol) else return none
+    let others = sounds + bytes_for(count_of_sounds()) + 2 * bytes_for(count_of_recordings())
+    var (names, after) = varint_at(others)
+    while names > 0 {
+        names -= 1
+        let (_, name) = varint_at(after)
+        let (letters, text) = varint_at(name)
+        after = text + letters
+    }
+    return some(Bits { sounds: sounds, others: others, discs: if after < to { some(after) } else { none } })
+}
+
+// Where all there is of those packs starts, where that is behind the protocols, and where it ends.
+fn entry_of(protocol: i32) -> (usize, usize, usize)? {
     var (packs, at) = varint_at(section(3))
     while packs > 0 {
         packs -= 1
         let (len, from) = varint_at(at)
         at = from + len
-        var (protocols, next) = varint_at(from)
+        var (protocols, next) = varint_at(from + MARK)
         var is_it = false
         while protocols > 0 {
             protocols -= 1
@@ -231,24 +283,46 @@ fn pack_at(protocol: i32) -> Bits? {
             is_it = is_it or i32.wrap(one) == protocol
             next = after
         }
-        if not is_it { continue }
-        let bits = bytes_for(count_of_sounds()) + 2 * bytes_for(count_of_recordings())
-        var (names, after) = varint_at(next + bits)
-        while names > 0 {
-            names -= 1
-            let (_, name) = varint_at(after)
-            let (letters, text) = varint_at(name)
-            after = text + letters
-        }
-        return some(Bits { sounds: next, others: next + bits, discs: if after < at { some(after) } else { none } })
+        if is_it { return some((from, next, at)) }
     }
     return none
 }
 
+// What is in a pack: where its bits are, one for each sound and behind them one for each recording. The larger one of a game that holds one has more behind another place.
+struct Held {
+    bits: usize
+    more: usize? = none
+}
+
 // The same, of the one pack or the other.
-fn bits_of(protocol: i32, discs: bool) -> usize? {
+fn held_by(protocol: i32, discs: bool) -> Held? {
     let at = pack_at(protocol) else return none
-    return if discs { at.discs } else { some(at.sounds) }
+    if not discs { return some(Held { bits: at.sounds }) }
+    let its = at.discs else return none
+    return some(if protocol < APART { Held { bits: at.sounds, more: some(its) } } else { Held { bits: its } })
+}
+
+impl Held {
+    // The first sound it has from `from` on, or `until` if it has none before that. It goes by eights, as most packs of discs have a handful.
+    fn next_sound(self, from: usize, until: usize) -> usize {
+        var at = from
+        while at < until {
+            let these = u32(SOUNDS[self.bits + at / 8] | (if let more = self.more { SOUNDS[more + at / 8] } else { 0 })) >> u32.wrap(at % 8)
+            if these != 0 { return (at + usize.wrap(these.trailing_zeros())).min(until) }
+            at = (at / 8 + 1) * 8
+        }
+        return until
+    }
+
+    // Eight recordings at once.
+    fn eight(self, b: usize) -> u8 {
+        let behind = bytes_for(count_of_sounds()) + b
+        return SOUNDS[self.bits + behind] | (if let more = self.more { SOUNDS[more + behind] } else { 0 })
+    }
+
+    fn has_recording(self, place: usize) -> bool {
+        return (u32(self.eight(place / 8)) >> u32.wrap(place % 8)) & 1 == 1
+    }
 }
 
 /// A longer recording, such as a music disc, is fetched in parts of so many bytes: a call of the plugin has 10 ms for what it gets.
@@ -273,10 +347,10 @@ pub struct Recording {
 pub const LIST: str = "assets/refract/sounds.json"
 
 /// A piece of that file for `protocol`: what it says of the `SOUNDS_A_PIECE` sounds from `from` on. The pieces one after another
-/// are the file, and after the last there is none. With `discs` it is that of the pack with those, here and below.
+/// are the file, and after the last there is none. With `discs` it is that of the pack with those, here and below: the second one, or the larger.
 pub fn list_for(protocol: i32, piece: usize, discs: bool = false) -> String? {
-    let bits = bits_of(protocol, discs) else return none
-    match listed(protocol, bits, pack_at(protocol)!.others, piece * SOUNDS_A_PIECE) {
+    let pack = held_by(protocol, discs) else return none
+    match listed(protocol, pack, pack_at(protocol)!.others, piece * SOUNDS_A_PIECE) {
         ok(text) => return text,
         err(e) => panic("gen/sounds.bin: {e.message}. Run node tools/textures/sounds.js --write"),
     }
@@ -287,20 +361,27 @@ const SOUNDS_A_PIECE: usize = 120
 
 /// How many recordings the pack for `protocol` has.
 pub fn files_for(protocol: i32, discs: bool = false) -> usize {
-    let at = bits_of(protocol, discs) else return 0
-    let there = at + bytes_for(count_of_sounds())
+    let pack = held_by(protocol, discs) else return 0
     var count = 0usize
-    for b in 0usize..bytes_for(count_of_recordings()) { count += usize.wrap(SOUNDS[there + b].count_ones()) }
+    for b in 0usize..bytes_for(count_of_recordings()) { count += usize.wrap(pack.eight(b).count_ones()) }
     return count
+}
+
+/// How many bytes they are together.
+pub fn size_for(protocol: i32, discs: bool = false) -> usize {
+    let pack = held_by(protocol, discs) else return 0
+    var size = 0usize
+    for i in 0usize..count_of_recordings() { if pack.has_recording(i) { size += size_at(i) } }
+    return size
 }
 
 /// How many there are to fetch for it, with each part of a longer one.
 pub fn count_for(protocol: i32, discs: bool = false) -> usize {
     var count = files_for(protocol, discs: discs)
     if count == 0 { return 0 }
-    let there = bits_of(protocol, discs)! + bytes_for(count_of_sounds())
+    let pack = held_by(protocol, discs)!
     for i in first_in_parts()..count_of_recordings() {
-        if has(there, i) { count += parts_of(size_at(i)) - 1 }
+        if pack.has_recording(i) { count += parts_of(size_at(i)) - 1 }
     }
     return count
 }
@@ -319,22 +400,21 @@ fn first_in_parts() -> usize {
 /// The recordings to fetch for the pack for `protocol`, or `most` of them from number `from` on.
 pub fn recordings_for(protocol: i32, from: usize = 0, most: usize = MOST, discs: bool = false) -> List<Recording> {
     var out = List<Recording>()
-    let bits = bits_of(protocol, discs) else return out
-    let there = bits + bytes_for(count_of_sounds())
+    let pack = held_by(protocol, discs) else return out
     var (before, i) = (0usize, 0usize)
     let count = count_of_recordings()
     let in_parts = first_in_parts()
     while i < count and out.len() < most {
-        if i % 8 == 0 and i + 8 <= in_parts {
+        if i % 8 == 0 {
             // Eight at once as long as none of them is wanted.
-            let some_of_them = usize.wrap(SOUNDS[there + i / 8].count_ones())
-            if before + some_of_them <= from {
+            let some_of_them = usize.wrap(pack.eight(i / 8).count_ones())
+            if some_of_them == 0 or (i + 8 <= in_parts and before + some_of_them <= from) {
                 before += some_of_them
                 i += 8
                 continue
             }
         }
-        if has(there, i) {
+        if pack.has_recording(i) {
             let at = indexed(section(4), i)
             let (whole, name) = varint_at(at + 20)
             let (file, path) = (hex(SOUNDS[at..at + 20]), "assets/{OURS}/sounds/{recording_name(i)}.ogg")
@@ -358,12 +438,12 @@ pub fn recordings_for(protocol: i32, from: usize = 0, most: usize = MOST, discs:
     return out
 }
 
-fn listed(protocol: i32, bits: usize, others: usize, first: usize) -> String? ! WireError {
+fn listed(protocol: i32, pack: Held, others: usize, first: usize) -> String? ! WireError {
     let sounds = count_of_sounds()
     if first >= sounds { return none }
     let last = (first + SOUNDS_A_PIECE).min(sounds)
     let files = count_of_recordings()
-    var names = Names { there: bits + bytes_for(sounds), its: others - bytes_for(files), other: Map<usize, String>() }
+    var names = Names { there: pack, its: others - bytes_for(files), other: Map<usize, String>() }
     var other = Reader.new(SOUNDS[others..section(4)])
     for _ in 0usize..(try other.count(MOST)) {
         let i = usize.wrap(try other.varint())
@@ -371,10 +451,12 @@ fn listed(protocol: i32, bits: usize, others: usize, first: usize) -> String? ! 
     }
     var out = String()
     var begun = false
-    for place in 0usize..first { begun = begun or has(bits, place) }
+    if pack.next_sound(0, first) < first { begun = true }
     if first == 0 { out.push_str("\{") }
-    for place in first..last {
-        if not has(bits, place) { continue }
+    var next = pack.next_sound(first, last)
+    while next < last {
+        let place = next
+        next = pack.next_sound(place + 1, last)
         let at = sound_at(place)
         let end = if place + 1 < sounds { sound_at(place + 1) } else { section(3) }
         if begun { out.push_str(",\n") }
@@ -385,9 +467,9 @@ fn listed(protocol: i32, bits: usize, others: usize, first: usize) -> String? ! 
     return some(out)
 }
 
-// What the recordings are called in a client: where the bits are of those its pack has and of those the game has, and the names that are others there.
+// What the recordings are called in a client: those its pack has, where the bits are of those the game has, and the names that are others there.
 struct Names {
-    there: usize
+    there: Held
     its: usize
     other: Map<usize, String>
 }
@@ -396,7 +478,7 @@ impl Names {
     // Nothing for one the client doesn't have.
     fn of(self, i: usize) -> String {
         if let name = self.other.find(i) { return "{GAMES}{name}" }
-        return if has(self.there, i) { "{OURS}:{recording_name(i)}" } else if has(self.its, i) { "{GAMES}{recording_name(i)}" } else { String() }
+        return if self.there.has_recording(i) { "{OURS}:{recording_name(i)}" } else if has(self.its, i) { "{GAMES}{recording_name(i)}" } else { String() }
     }
 }
 
@@ -568,9 +650,58 @@ fn the_discs_without_room_come_in_a_pack_of_their_own() {
         assert(second.by_name("block.sulfur.step") == none and both.by_name("block.sulfur.step") == first.by_name("block.sulfur.step") and not both.is_disc("block.sulfur.step"))
     }
     // An older game holds one pack, and a newer one has them all.
-    for protocol in [47, 762, 764, 771, 777, 779] {
-        assert(not has_discs(protocol) and newer_for(protocol, sounds: false, discs: true) == none and recordings_for(protocol, discs: true).is_empty() and list_for(protocol, 0, discs: true) == none)
+    for protocol in [47, 762, 764, 771, 777, 779] { assert(not has_discs(protocol)) }
+    for protocol in [771, 777, 779] {
+        assert(not has_larger(protocol) and newer_for(protocol, sounds: false, discs: true) == none and recordings_for(protocol, discs: true).is_empty() and list_for(protocol, 0, discs: true) == none)
+        assert(size_for(protocol, discs: true) == 0)
     }
+}
+
+@test
+fn a_game_that_holds_one_pack_has_a_larger_one_with_all_of_the_other_in_it() {
+    // With the music of the cherry groves on 1.19 to 1.19.4, as that is all those lack besides.
+    for (protocol, count) in [(47, 10usize), (110, 10), (340, 10), (404, 10), (498, 10), (754, 9), (756, 9), (758, 8), (760, 8), (761, 7), (762, 7), (763, 5), (764, 5)] {
+        assert(has_larger(protocol) and not has_discs(protocol))
+        let (first, both) = (recordings_for(protocol), recordings_for(protocol, discs: true))
+        var (at, more, size) = (0usize, 0usize, 0usize)
+        for one in both {
+            size += one.size
+            if at < first.len() and first[at].path == one.path and first[at].from == one.from { at += 1 } else if one.from == 0 { more += 1 }
+        }
+        // Each of its recordings, in the same order, and the discs' behind or between them.
+        assert(at == first.len() and more == count and size == size_for(protocol, discs: true) and size < 36000000usize, "{protocol}: {at}, {more}, {size}")
+        assert(both.len() == count_for(protocol, discs: true) and files_for(protocol, discs: true) == files_for(protocol) + count)
+        let (Json.Object(small), Json.Object(all)) = (parse(whole_list(protocol))!, parse(whole_list(protocol, discs: true))!) else panic("{protocol} has no list")
+        assert(all.len() == small.len() + count)
+        let (without, with) = (newer_for(protocol)!, newer_for(protocol, discs: true)!)
+        for (name, sound) in all {
+            assert(with.by_name(name) == some("refract:{name}") and not with.lacks_name(name))
+            if let its = small.find(name) {
+                assert(its == sound and without.by_name(name) != none and not without.lacks_name(name) and not with.is_disc(name), "{protocol}: {name}")
+            } else {
+                assert((name.starts_with("music_disc.") or name == "music.overworld.cherry_grove") and without.by_name(name) == none and without.lacks_name("minecraft:{name}") and with.is_disc(name), "{protocol}: {name}")
+            }
+        }
+        assert(without.lacks_any() and not with.lacks_any())
+    }
+    // Where the discs come by themselves, nobody has to be met by one first.
+    assert(not newer_for(765)!.lacks_any() and not newer_for(777)!.lacks_any())
+}
+
+@test
+fn a_disc_that_is_lacked_is_known_by_its_number_too() {
+    let (without, with) = (newer_for(763)!, newer_for(763, discs: true)!)
+    var lacked = List<String>()
+    for id in 0..3000 {
+        if without.lacks_number(id) {
+            assert(without.by_number(id) == none)
+            lacked.push(with.by_number(id)!)
+        }
+        assert(not with.lacks_number(id))
+    }
+    lacked.sort()
+    assert(lacked.join(" ") == "refract:music_disc.bounce refract:music_disc.creator refract:music_disc.flurry refract:music_disc.precipice refract:music_disc.tears", lacked.join(" "))
+    assert(not without.lacks_number(-1) and not without.lacks_name("") and not without.lacks_name("minecraft:music_disc.13") and not without.lacks_name("shop:bell"))
 }
 
 @test

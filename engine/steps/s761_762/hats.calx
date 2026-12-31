@@ -4,14 +4,16 @@
 /// something else shows the thing, on a pile of clouds and fangs as the lines of a text are (`captions`): a stand that wears it, a thrown item or a dropped one, whichever comes nearest to how it is to look.
 /// A small stand has its head lowest, 0.9 above its feet. A thing that is to be lower than that on who carries it is a dropped one, which spins, or a thrown one if it is flat.
 ///
-/// What rides is always in the middle of its mount. So a thing beside somebody or behind them is on them.
+/// What rides is always in the middle of its mount. So a thing that is to be beside somebody, behind them, or lower than a pile can have it is worn by a stand that rides nothing and goes along with them (`mounts`). So is each thing on
+/// 1.8, which has no clouds, and on a mob that carries too many for piles.
 module steps.s761_762.hats
 
 import step.{Ctx}
-import steps.s761_762.captions.{CLOUD_LIFTS, CLOUD_TYPE, FANGS, FANGS_LIFT, FANGS_TYPE, MOST_CLOUDS, MOST_FANGS, comes, rise, uncaptioned, uuid}
-import steps.s761_762.display.{Form, Hat, Kind, NORTH, Rung, Shown, Stance}
+import steps.s761_762.captions.{CLOUD_LIFTS, CLOUD_TYPE, FANGS, FANGS_LIFT, FANGS_TYPE, MOST_CLOUDS, MOST_FANGS, along, comes, elsewhere, loose_id, rise, uncaptioned, uuid}
+import steps.s761_762.display.{Form, Hat, Kind, NORTH, Rung, Shown, Stance, add}
 import steps.s761_762.outlines.{colored}
-import steps.s761_762.stands.{cloud, contents, destroy, line, poses, posture, ride, shines, stand, turned, wear}
+import steps.s761_762.slides.{EVERY, Vec3}
+import steps.s761_762.stands.{cloud, contents, destroy, goes_on, line, poses, posture, ride, shines, stand, turned, wear}
 import steps.s761_762.store.{Store}
 import wire.{Uuid}
 
@@ -28,6 +30,8 @@ const SPINS: f64 = 0.8
 const STAYS: f64 = 0.25
 /// How much a thing below counts for that, so that of two places as near as each other the one with less below it is taken.
 const A_THING: f64 = 0.002
+/// The same for a stand that goes along with who carries it. It is where it belongs, but takes a packet for each of their moves, so what is right on a pile stays on one.
+const GOES_ALONG: f64 = 0.1
 
 // How far off its place a thing is whose feet are to be `high` above the display's own stand.
 fn off_by(rung: Rung, high: f64) -> f64 { return (high - f64(rung.fangs) * FANGS_LIFT - f64(rung.clouds) * CLOUD_LIFTS).abs() + f64(rung.clouds + rung.fangs) * A_THING }
@@ -49,25 +53,34 @@ fn nearest(high: f64, fangs: bool) -> (Rung, f64) {
     return (best, least)
 }
 
-/// How `shown` is shown on something that has its riders `higher` in the newest game than for the client, and where. It stays as it is if that is about as good.
-fn looks_best(shown: Shown, higher: f64, fangs: bool) -> (Form, Rung) {
+/// How `shown` is shown on something that has its riders `higher` in the newest game than for the client, and where: on a pile if it may be on one (`piles`), or going along if it can (`loose`). It stays as it is if that is
+/// about as good.
+fn looks_best(shown: Shown, higher: f64, fangs: bool, piles: bool = true, loose: bool = false) -> (Form, Rung) {
     let free = shown.form()
     if free == Form.Nothing { return (free, Rung {}) }
+    let goes = Rung { loose: true }
+    if loose and (not piles or shown.aside() > GOES_ALONG or shown.hat.map(|had| had.rung) == some(goes)) { return (free, goes) }
     var ways: List<(Form, f64)> = [(free, 0.0)]
     if let Form.Worn(false, full) = free { ways.push((Form.Worn(true, full), OTHER_SIZE)) }
     if free != Form.Thrown and shown.may_be_thrown() { ways.push((Form.Thrown, FACES)) }
     if free != Form.Dropped { ways.push((Form.Dropped, SPINS)) }
     var out = (free, Rung {})
     var least = f64.INFINITY
-    for (form, bad) in ways {
-        let high = shown.feet(form) + higher
+    if loose {
+        out = (free, goes)
+        least = GOES_ALONG
+    }
+    let aside = shown.aside()
+    for (form, much) in ways {
+        let bad = much + aside
+        let high = shown.feet(form).1 + higher
         let (rung, off) = nearest(high, fangs)
         if off + bad < least {
             least = off + bad
             out = (form, rung)
         }
         if let had = shown.hat {
-            if had.form == form and off_by(had.rung, high) + bad - STAYS < least {
+            if had.form == form and not had.rung.loose and off_by(had.rung, high) + bad - STAYS < least {
                 least = off_by(had.rung, high) + bad - STAYS
                 out = (form, had.rung)
             }
@@ -76,24 +89,36 @@ fn looks_best(shown: Shown, higher: f64, fangs: bool) -> (Form, Rung) {
     return out
 }
 
-/// Brings what the client has of `shown`, which rides something that isn't a display at rest, in line with that. `changed`: its item may be another one.
-pub fn hat(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool) ! Error {
-    let (form, rung) = looks_best(shown, rise(ctx.store.displays, ctx.words.client, ctx.store.displays.root(shown)), ctx.words.client >= FANGS)
+/// Brings what the client has of display `entity`, which rides something that isn't a display at rest, in line with that. `changed`: its item may be another one. It may be on a pile or not (`piles`), and `over` is where it is in
+/// the world if its stand can go along.
+pub fn hat(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool, piles: bool, over: Vec3?) ! Error {
+    shown.loose = over != none
+    let (form, rung) = looks_best(shown, rise(ctx.store.displays, ctx.words.client, ctx.store.displays.root(shown)), ctx.words.client >= FANGS, piles, over != none)
+    shown.loose = rung.loose and form != Form.Nothing
+    along(mut ctx, entity, mut shown)
+    let at = add(over ?? shown.at, shown.feet(form))
     // Who rides a mob looks where that does, give or take (`RenderLivingBase.doRender`, 1.12.2 jar), and the display's own stand is one. A cloud and fangs aren't.
     if rung == (Rung {}) { shown.is_held() }
     let burns = shown.bright and form.is_worn()
     var stance = if let had = shown.hat { had.stance } else { Stance {} }
     if let Form.Worn(small, _) = form { stance = shown.to_stand(stance, small, ctx.now()) }
     if let had = shown.hat {
+        var where = had.at
         // A stand becomes a small one where it is.
         if had.rung == rung and (had.form == form or (had.form.is_worn() and form.is_worn())) {
             poses(mut ctx, had.id, had.stance, stance)
-            if had.stance.faces != stance.faces { turned(mut ctx, had.id, stance.faces) }
+            // One on its way is told every other tick.
+            let goes = rung.loose and elsewhere(had.at, at) and not (shown.is_moving() and ctx.now() - shown.went < EVERY)
+            if goes {
+                goes_on(mut ctx, shown.pile[0], had.at, at, if form.is_worn() { some(stance.faces) } else { none })
+                shown.went = ctx.now()
+                where = at
+            } else if had.stance.faces != stance.faces { turned(mut ctx, had.id, stance.faces) }
             let whose = above(shown)
             colored(mut ctx, mut shown, whose)
             if form.is_worn() and (had.burns != burns or had.glows != shown.glows) { shines(mut ctx, had.id, burns, shown.glows) }
             if form.is_worn() { if changed or had.form != form { wear(mut ctx, had.id, shown.worn_as(form)) } } else if changed { contents(mut ctx, had.id, shown.stack, shown.glows) }
-            shown.hat = some(Hat { id: had.id, form: form, rung: rung, stance: stance, burns: burns, glows: shown.glows })
+            shown.hat = some(Hat { id: had.id, form: form, rung: rung, stance: stance, burns: burns, glows: shown.glows, at: where })
             return
         }
     }
@@ -102,6 +127,13 @@ pub fn hat(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool) ! Error {
     // A new stand looks north.
     if let Form.Worn(small, _) = form { stance = shown.to_stand(Stance {}, small, ctx.now()) }
     var below: i32? = none
+    if rung.loose and not form.is_worn() {
+        let id = loose_id(mut ctx, shown, at)
+        try stand(mut ctx, id, uuid(shown, 0usize), at)
+        shown.pile.push(id)
+        line(mut ctx, id, "", true)
+        below = some(id)
+    }
     for i in 0..rung.clouds + rung.fangs + 1 {
         var id = 0
         if i < rung.clouds {
@@ -110,8 +142,8 @@ pub fn hat(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool) ! Error {
         } else if i < rung.clouds + rung.fangs {
             id = try comes(mut ctx, mut shown, FANGS_TYPE)
         } else if form.is_worn() {
-            id = ctx.store.displays.hat_id()
-            try stand(mut ctx, id, uuid(shown, shown.pile.len()), shown.at)
+            id = if rung.loose { loose_id(mut ctx, shown, at) } else { ctx.store.displays.hat_id() }
+            try stand(mut ctx, id, uuid(shown, shown.pile.len()), if rung.loose { at } else { shown.at })
             shown.pile.push(id)
             line(mut ctx, id, "", true, burns, shown.glows)
             posture(mut ctx, id, stance)
@@ -121,12 +153,12 @@ pub fn hat(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool) ! Error {
             id = try comes(mut ctx, mut shown, if form == Form.Thrown { SNOWBALL } else { ITEM })
             contents(mut ctx, id, shown.stack, shown.glows)
         }
-        if let it = below { ride(mut ctx, it, [id]) } else { shown.perched = [id] }
+        if let it = below { ride(mut ctx, it, [id]) } else if not rung.loose { shown.perched = [id] }
         below = some(id)
     }
     let whose = above(shown)
     colored(mut ctx, mut shown, whose)
-    if let id = below { shown.hat = some(Hat { id: id, form: form, rung: rung, stance: stance, burns: burns, glows: shown.glows }) }
+    if let id = below { shown.hat = some(Hat { id: id, form: form, rung: rung, stance: stance, burns: burns, glows: shown.glows, at: at }) }
 }
 
 // The UUID of what is on top of the pile, which came as the last.
@@ -179,7 +211,7 @@ fn a_hat_holds_still_wherever_a_stand_can_bring_it() {
         thing.billboard = 3
         if sort != 'b' and client >= 477 {
             let (faces, where) = looks_best(thing, 0.45, true)
-            assert(faces == Form.Thrown and (f64(where.clouds) * CLOUD_LIFTS + f64(where.fangs) * FANGS_LIFT - thing.feet(faces) - 0.45).abs() < (if up < 0.0 { 0.3 } else { 0.24 }), "{up}")
+            assert(faces == Form.Thrown and (f64(where.clouds) * CLOUD_LIFTS + f64(where.fangs) * FANGS_LIFT - thing.feet(faces).1 - 0.45).abs() < (if up < 0.0 { 0.3 } else { 0.24 }), "{up}")
         }
     }
 }
