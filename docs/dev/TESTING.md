@@ -117,7 +117,11 @@ It uses the compiler `ci` uses. When the machine's own `calx` is another release
 folder once an hour has passed. So copy what you want to keep out of a server's folder, or give the command a folder outside it. A program that writes more than 256 MB is ended and its log says so, and a trace stops there. On 23 December one that never ended wrote 54 GB in three minutes, by a script that had no limit.
 **A script of your own needs the same three things**: a time after which it ends what it started, a limit for what that writes to a file, and a `finally` that removes both.
 
-It runs as many at a time as there are processors and memory for, at low priority. On a machine with a queue for long jobs (`REFRACT_QUEUE`, or `cache/orchestrator/heavy.sh` in the reference folder) it takes its turn there by itself when there is much to do, so don't start
+It runs as many at a time as there are processors and memory for, at low priority, and leaves 10 GB of memory to whoever is at work on the machine. The pack build, the games that are asked for their
+blocks and the pages that are made for each client leave as much, and run four at a time (`tools/textures/room.js`). GitHub's machines have nobody to leave it to, so there it is 4 GB and as many as there are processors.
+Say `REFRACT_ALONE=1` on a machine of your own that has nothing else to do.
+
+On a machine with a queue for long jobs (`REFRACT_QUEUE`, or `cache/orchestrator/heavy.sh` in the reference folder) it takes its turn there by itself when there is much to do, so don't start
 it through the queue.
 
 **How long it takes** (22 December, on a machine with 16 threads that others used too): a fault in the step you work on is found after 1 to 3 seconds. Everything a change in `s107_108` reaches, 67 checks with all sweeps, takes 31 seconds after an edit that
@@ -216,7 +220,7 @@ Register new generators in `lib/made.js`. A test flags files marked "GENERATED b
 
 ### On GitHub
 
-Building packs uses all processors and 7 to 10 GB of memory. The measured reports can take minutes.
+Building every pack takes 4 GB of memory and 1.5 more for each version it works through at the same time. The machine you work at keeps 10 GB, so there it may be one or two at a time. The measured reports can take minutes.
 Use `--github` to run these jobs on GitHub while you work. Multiple branches can build at once.
 
 ```sh
@@ -1057,7 +1061,7 @@ with the thirteen stages from `storage` on.
 | `smithing` | A sword becomes netherite by clicks, an iron chestplate gets a trim by shift clicks, number keys put things in and take them out, and what does not belong in the table comes back. Before 1.19.4 it is a hopper with a pane, and clicks on the pane do nothing. |
 | `closing` | A window closed by the player, a chest or a full crafting table that breaks, a player taken far away, a second window straight after the first and a death: the stack on the cursor is never lost or doubled. 105 windows in a row open. |
 | `holding` | Items used by holding the button and letting go, with a second client watching: a spyglass, goat horn, spear and shield are in use for as long as the button is down, the second client is told to hold a spear up from 1.21.2 to 1.21.10 (`tests/harness/scenes/charging-spear.json` shows it in Mojang's own game), and a charge is over within a second after the button, also for who stands still (`letting-go-of-a-spear.json`), and up to 1.16.5 the spyglass zooms for just as long, a trident flies when it is let go, a crossbow takes its 25 ticks to load, also if the button stays down, shoots with a click and is empty then, with as many arrows left for the client as for the server, a bundle empties by one or by all, and no more once the button is up (`tests/harness/scenes/bundles-used.json` has Mojang's own 1.8.9, 1.12.2, 1.16.5 and 1.20.4 do it, run 51201075242), a player who isn't hungry eats a suspicious stew by holding and not by one click (`tests/harness/scenes/eating-on-1.8.json` has Mojang's own 1.8.9 do it, and eat and drink other things), a brush uncovers a diamond, and up to 1.19.3 the player is told of each stroke once (`tests/harness/scenes/brush.json` has Mojang's own game do it). A stab with a spear does 3 damage, a charge at a run hurts, and the client is neither slowed for it nor told that it is hurt itself (1.9 to 1.21.10). On a horse the spear is something that game holds up and the client is told that it uses it (with the pack, and from 1.21.2 on without), a stab does as much, and whoever gets off with the button down charges on until it is up (`spear-on-a-horse.json` is the same in Mojang's own game). With the pack a horn up to 1.18.2 and a bundle up to 1.16.5 are held up as a shield is, a real shield in the other hand goes up right after the horn, and no shield ever has to rest for one (`horns-and-bundles-held-up.json` in Mojang's own games). The bot repeats a use as Mojang's client does for an item it doesn't know as held, every fourth of its ticks, and up to 1.13.2 it begins anew when the stack in its hand changes, as that game does. `crossbows.json` is the crossbow and the bundle in Mojang's own game. |
-| `bubbles` | A player swims up in a shaft over soul sand and down in one over magma. Up to 1.12.2 each move is answered with the speed the newest game would go on with, up to 0.7 blocks per tick up and 0.3 down, and from 1.13 on nothing is said. Still water carries nobody. `tests/harness/scenes/elevators.json` has Mojang's own games ride. |
+| `bubbles` | A player swims up in a shaft over soul sand and down in one over magma. Up to 1.12.2 each move is answered with the speed the newest game would go on with, up to 0.7 blocks per tick up and 0.3 down, and from 1.13 on nothing is said. Still water carries nobody. `tests/harness/scenes/elevators.json` has Mojang's own games ride, and `heard-by-itself.json` with `pack=sounds` has them hear both. |
 | `falls` | A player comes down six blocks, without and with Slow Falling, and has Levitation. From 1.9 to 1.12.2 a slow fall is a Levitation below zero, a step lower each time, that is gone on the ground, and the server's own goes before it. 1.8 is told the speed of each tick for both, and newer versions nothing but their own effects. `tests/harness/scenes/falls.json` has Mojang's own games fall, jump, climb and rise with them. |
 | `particles` | The server shows every particle of the newest game with its own command. A client gets each of them as one that its game has, and as the one in the table of `steps/s777_778/particles.calx` where that has a word to say. `tests/harness/test/particles.test.js` holds the table to the games' own lists, and `tests/harness/scenes/particles.json` has Mojang's own games show it. |
 | `riptide` | A trident with each level of Riptide, let go in water with the player turned three ways. Up to 1.12.2 the client is pushed once, as far as the newest game goes by itself, and from 1.13 on not at all. Without water nothing happens. `tests/harness/scenes/riptide.json` has Mojang's own games fly, and says in the server's log where they land. |
@@ -1082,6 +1086,7 @@ with the thirteen stages from `storage` on.
 | `writing-signs` | The player puts down an oak and a cherry sign, writes four lines, clicks it and writes four others, dyes it and waxes it. The editor opens each time but after the wax, and what was written is on the server and comes back, in red once it is dyed. The player also writes on the back of an oak sign from behind it. Up to 1.19.4 they get each side as they walk round it, and the back after they were far away and have come back. An orange line that a command writes has the color the game knows for it. |
 | `there-and-back` | The player is teleported 400 blocks away and back, for 50 ms to 1.5 s each time, with six cows at both places. The cows are there again each time, and so is another player who goes away and comes back. Up to 1.13.2 no mob comes before the chunk it is in (`engine/early.calx`), and no chunk with a mob in it comes twice. The report has how many the server sent early on newer versions. |
 | `mounts` | Horse, camel, pig, strider, boat, raft, minecart, happy ghast and nautilus: got on with a right click, ridden ahead by that version's own rules, and got off with the sneak key. The distance is the one the game's formulas give, and server and client have the mount in the same place. Up to 1.21.5 who gets off a happy ghast has its back under them, as high as the server has it, until they are on the ground (`tests/harness/scenes/on-a-happy-ghast.json` in Mojang's own games). On 1.8 a horse and a camel also go where the player looks, the horse jumps as high as its jump strength says, and the camel dashes. Where the server moves the mount, the row says how long after the key the client sees it move. |
+| `late-click` | Only when asked for (`--stages late-click`), until the oldest Calcite the bots play on has ellipog/calcite#2698. Up to 1.19.4 a snowball goes in a decorated pot, and the line holds back the second half of that click for 100 to 400 ms. It is still one click. A snowball thrown after a click the game took itself counts, and so do two clicks 100 ms apart. |
 | `long-ride` | Only when asked for (`--stages long-ride`), as it takes over a minute. A player rides on with one key held for longer than the server's idle limit, on a mount the server moves: a horse on 1.8, a strider on newer games. They are still there after it. |
 
 A stage fails with the exact difference, and every fault the plugin logged during it is a failure too.
@@ -1302,7 +1307,7 @@ From 0.2.0 to `main` of 22 December, where #348 had changed every pack, 30 were 
 one is then ended three times: while it fetches, while it changes files, and when a third of the packs is written. On the other two the older one is ended itself, while it fetches and while it writes the packs, and the
 new file comes in its place. The start after that must make all that is missing and fetch no more than once. Every pack must have the SHA-1 it is named after, bots on 1.8.9, 1.16.5 and 1.21.4 must get theirs, and one
 more start must find everything there. The moments are told by the files the server has written since it started (`lib/textures-ended.js`). An older version with the same packs leaves none to
-write on the first server, only the pieces to fetch, and the report says so. The release workflow plays it with the version before.
+write on the first server, only the pieces to fetch, and with the same pieces too (0.5.0 to 0.5.1) it is done before it can be ended at all. The report says so. The release workflow plays it with the version before.
 
 `--slow-answer 1.8.9,1.12.2,1.16.5,1.20.1` gives the server a resource pack of its own, and the bots take 35 seconds to say yes to
 it. The server waits for that before it lets them in, and a game leaves that hears nothing for 30 seconds, so the longest
@@ -1710,7 +1715,7 @@ then has the client hear the block and move the arm. The stage `other-hand` has 
 
 Up to 1.19.2 a sound that goes with a mob is put where the mob is, and what a mob is heard doing by a number of the server's needs the recordings (`engine/voices.calx`). The check gives every client each of the 2,049 sounds with a copper golem
 and fails unless it hears what it does for that sound at a place, with the pack and without. It has fangs snap, a sniffer dig, an armadillo peek and a totem save somebody (`tests/harness/lib/mob-voices.js`). What goes by the clock is
-tested in the engine (`voices`, `voices_test`), since the translator has none, and `tests/harness/scenes/mobs-heard.json` with `pack=sounds` has a copper golem turn its head, a warden's heart beat, a phantom flap, a breeze whirl, fangs snap and a totem save the player in Mojang's own game. A golem that is
+tested in the engine (`voices`, `voices_test`), since the translator has none, and `tests/harness/scenes/mobs-heard.json` with `pack=sounds` has a copper golem turn its head, a warden's heart beat, a phantom flap, a breeze whirl, fangs snap and a totem save the player in Mojang's own game. `heard-by-itself.json` has a campfire and candles crackle, a bubble of air pop, a bee hum and get angry, an illusioner show its mirror images, and the player ride a happy ghast and a nautilus. A golem that is
 shown as itself is heard when its head turns: `a-golem-heard-as-it-turns.json` films that, with a sheet for each time.
 
 A few sounds have changed sides the other way: today's server tells everybody of flint and steel, shears on a hive, armor that is put on and a saddle on a pig, which older games play by themselves, so their player heard each twice. And since
@@ -1772,7 +1777,7 @@ On some versions it also watches the memory. A player's heap gives nothing back 
 bit leaves holes behind that nothing else fits in. The player gets 160 new chunks and a cow with each, and loses what lies 40 chunks behind, inside a heap like the one Calcite gives
 (`xlate --memory`), and the heap may not take more than 1 MiB from the 40th chunk to the 160th. `KEEPS GROWING` means that something large is
 made without the room it needs: use `Writer.room` for it.
-The same walk says what a chunk takes: at most 234,000 turns up to 1.15.2 and 49,000 from 1.16 on, with a limit a little above. With many
+The same walk says what a chunk takes: at most 127,000 turns up to 1.15.2 and 37,000 from 1.16 on, with a limit a little above. With many
 players on a server most of the time goes there ([how to write such a loop](STEPS.md#what-comes-many-times)).
 
 ## What a small packet costs
@@ -1807,7 +1812,7 @@ node tests/harness/bin/same-bytes.js --record visit.bin                # and an 
 ```
 
 It took 74 seconds on 24 December, on a machine others used too, for 7.3 million packets and 1.4 GiB of answers. When something differs it names the version, the packet before and now, the packet it came of, and the bytes where
-they part, and ends with 1. A painting that was one number off on purpose was found on all 39 versions it reaches, and on no other.
+they part, and ends with 1. The same when yours stops somewhere, also if the one before stops there too, as a player loses the connection there. A painting that was one number off on purpose was found on all 39 versions it reaches, and on no other.
 
 Each version has several conversations, each in the order the packets would come, so that what a step remembers counts too (`lib/same-bytes.js`):
 
@@ -1983,6 +1988,45 @@ Runs 52240275665 (the village), 52240279768 (the usual evening, and the village 
 
 It holds, but not at full speed: every tick was over 50 ms, as this machine is too small for the server and 100 players together. What each player costs in Refract, 0.7 to 0.8 ms of a tick, is as in the evenings of four minutes.
 Refract translates nothing for a player on 26.4.1, so that wasn't its doing. That the slow server took a player who glided for one who floats is *suspected*, not shown.
+
+### Where the time goes, by version and by part
+
+*Measured* on 31 December 2026 on GitHub's machines with 4 processors, one to four minutes each, players of seven versions with the pack. No call was over its time, nobody was thrown out and the memory didn't grow.
+Don't lay the rows beside each other: the machines weren't alike.
+
+| Who plays | A tick, and the slowest of a hundred | Refract in it, and in the slowest of a hundred | The server's memory at most | Run |
+|---|---|---|---|---|
+| 20, the usual evening | 33 and 89 ms | 7.3 and 30 ms | 1,127 MiB | 52981466186 |
+| 50, the usual evening | 217 and 433 ms | 68 and 148 ms | 1,373 MiB | 52967588701 |
+| 50 in a village (`--only build,chest,fight,stroll`) | 51 and 103 ms | 25 and 51 ms | 559 MiB | the same |
+| 20 in a town of displays and armor stands (`--town`), without the pack | 26 and 87 ms | 11 and 45 ms | 518 MiB | the same |
+| 50 who come in the same second | 24 and 55 ms | 11 and 22 ms | 552 MiB | the same |
+
+What one player costs in the usual evening of 20, by version (`--weigh --crowd 18`, run 52981466186, with #1054). The last column is what goes over the line in the four minutes. A player on 26.4.1 is sent 9.3 MiB.
+
+| | A packet, and the slowest of a hundred | The slowest packet | In each tick | Chunks in that | A chunk | The heap holds | Sent |
+|---|---|---|---|---|---|---|---|
+| 1.8.9 | 5.8 and 141 µs | 2.4 ms | 188 µs | 45 % | 150 µs | 2.9 MiB | 7.1 MiB |
+| 1.12.2 | 4.4 and 91 µs | 2.4 ms | 149 µs | 37 % | 97 µs | 2.8 MiB | 7.1 MiB |
+| 1.16.5 | 3.3 and 54 µs | 1.6 ms | 114 µs | 30 % | 61 µs | 2.3 MiB | 7.5 MiB |
+| 1.20.1 | 2.1 and 22 µs | 1.8 ms | 78 µs | 20 % | 27 µs | 1.9 MiB | 7.7 MiB |
+| 1.21.1 | 1.6 and 19 µs | 1.3 ms | 62 µs | 21 % | 23 µs | 1.5 MiB | 7.6 MiB |
+| 1.21.8 | 1.3 and 16 µs | 0.8 ms | 49 µs | 25 % | 21 µs | 0.9 MiB | 7.9 MiB |
+
+What Refract's own time goes to, by the profiles of the same runs (`--perf`):
+
+| | 20, the usual evening | 50, the usual evening | 50 in a village | 20 in a town |
+|---|---|---|---|---|
+| Finding the steps that want a packet, and taking it there (`pipeline`, `step`, `wire`) | 37 % | 51 % | 63 % | 36 % |
+| The steps from 26.4 down to 1.21.9, which are where the newer blocks and displays are | 31 % | 17 % | 5 % | 28 % |
+| The older steps together | 3 % | 6 % | 4 % | 12 % |
+| What reads items, texts and chunks for all steps (`types`, `mappings`) | 4 % | 6 % | 6 % | 4 % |
+| What follows mobs and players (`likeness`, `boats` and the like) | 5 % | 3 % | 4 % | 5 % |
+| The plugin around it | 9 % | 9 % | 10 % | 6 % |
+| Giving out memory, copies and the rest | 11 % | 8 % | 9 % | 8 % |
+
+No single step stands out, so there is no one place left that would make much of a difference. What Calcite does around each call takes another 11 to 12 % of the server's thread with 50 in a village
+(runs 52965339807 and 52967588701). [Calcite #2694](https://github.com/ellipog/calcite/pull/2694) makes that cheaper: a tick takes 5 and 8 % less for each packet in two pairs (run 52970326228).
 
 ### What a profile gives
 

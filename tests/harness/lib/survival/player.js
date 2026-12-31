@@ -11,6 +11,44 @@ export function send (client, name, fields) {
   else client.send(name, fields)
 }
 
+const turn = () => new Promise(resolve => setImmediate(resolve))
+
+// What a bot sends by its own clock, each tick.
+const BY_THE_CLOCK = new Set(['flying', 'position', 'position_look', 'look', 'tick_end'])
+
+/**
+ * The click of a game that thinks nothing took its `first` half, and goes on with the `second` in the same tick. It doesn't swing, as it does after
+ * a click it took itself, and both halves leave in one go. On a full machine a bot can stand still between two packets, and then the server takes
+ * one click for two (run 52974222364, 151 ms). With `late` the line loses the second half, which comes so many milliseconds later, and all that
+ * the client sends meanwhile comes behind it. A game has no tick in the middle of a click, so what the bot sends by its clock is left out there.
+ */
+export async function goesOn (client, first, second, late = 0) {
+  const wire = client.bot?._client ?? client.client
+  const { socket, write } = wire
+  const [who, name] = client.bot ? [client.bot, 'swingArm'] : [client, 'wave']
+  const swing = who[name]
+  who[name] = () => {}
+  wire.write = function (packet, ...rest) { if (!BY_THE_CLOCK.has(packet)) return write.call(this, packet, ...rest) }
+  if (!late) socket.cork()
+  try {
+    await first()
+    if (late) {
+      await turn()
+      await turn()
+      socket.cork()
+    }
+    await second()
+    wire.write = write
+    if (late) await new Promise(resolve => setTimeout(resolve, late))
+  } finally {
+    who[name] = swing
+    wire.write = write
+    // The packets go through the pipes of the library first, which takes until the loop has come round.
+    await turn()
+    socket.uncork()
+  }
+}
+
 /** `entity_action`, by the name of the action. */
 export const action = (client, actionId) => send(client, 'entity_action', { entityId: client.selfId(), actionId, jumpBoost: 0 })
 

@@ -6,6 +6,8 @@
 /// place, which does none of that. So here the client gets the sound of it where the mob is, as loud and as high as the game has it. Only a client
 /// that has the recordings, from Refract's pack or among its files: a stand-in would be heard over and over.
 ///
+/// The player is heard too: up to 1.21.1 no bubble of their air pops as it runs out, though the game shows it.
+///
 /// The mobs this is about are followed from their spawn on (`whereabouts.Followed`). So are those a server's own sounds go with
 /// (`GOES_WITH`): up to 1.19.2 a game can follow a mob with a sound only by the sound's number, and what only a name plays, as in
 /// Refract's pack, has to be put at a place (`types.sound`).
@@ -13,8 +15,11 @@
 /// What makes which sound is read in the 26.4.1 jar, and which games do it themselves in their own. All this is at the server's end of
 /// the chain and in the server's format, so the steps and the pack do the rest.
 ///
-/// Not here: a bee's hum and what one hears on the back of a happy ghast, which last as long as the mob is there and change with its speed,
-/// and an illusioner's mirror images, a mob that only a command brings.
+/// A bee hums as long as it flies, the louder the faster. No server can have an older game play a sound on and on, or move it, so the hum is begun anew
+/// each time its recording is over, where the bee is by then and as loud as it flies by then.
+///
+/// The player hears the wind on the back of a happy ghast, and the water on that of a nautilus. The newest game has that louder up to a fifth of a block per tick, which both are soon past. Here it
+/// begins halfway to that speed, as loud as it gets, goes with the player where a game can do that by a name (1.19.3), and stops as they do.
 module voices
 
 import dig_speed.{Sent}
@@ -37,9 +42,15 @@ const PHANTOM: str = "phantom"
 const WARDEN: str = "warden"
 const BREEZE: str = "breeze"
 const GOLEM: str = "copper_golem"
-const SPEAKS: [(str, i32); 7] = [(FANGS, 315), (ARMADILLO, 766), (SNIFFER, 762), (PHANTOM, 393), (WARDEN, 759), (BREEZE, 765), (GOLEM, 773)]
+const ILLUSIONER: str = "illusioner"
+const BEE: str = "bee"
+const GHAST: str = "happy_ghast"
+const NAUTILUS: str = "nautilus"
+const ZOMBIE_NAUTILUS: str = "zombie_nautilus"
+const SPEAKS: [(str, i32); 12] = [(FANGS, 315), (ARMADILLO, 766), (SNIFFER, 762), (PHANTOM, 393), (WARDEN, 759), (BREEZE, 765), (GOLEM, 773), (ILLUSIONER, 335), (BEE, 573), (GHAST, 771), (NAUTILUS, 774), (ZOMBIE_NAUTILUS, 774)]
 
-/// The first protocol (1.11) with a totem, and the first (1.19.3) that can play a sound by its name where a mob is, whoever that is.
+/// The first protocol (1.21.2) whose player hears a bubble of air pop, the first (1.11) with a totem, and the first (1.19.3) that can play a sound by its name where a mob is, whoever that is.
+const POPS_FROM: i32 = 768
 const SAVED_FROM: i32 = 315
 const NAMES_FROM: i32 = 761
 
@@ -82,13 +93,21 @@ const IDLE_AIR: i32 = 144
 const SPIN: i32 = 302
 const SPIN_WEATHERED: i32 = 303
 const SPIN_OXIDIZED: i32 = 304
+const POP: i32 = 561
+const MIRROR: i32 = 634
+const HUM: i32 = 111
+const ANGRY_HUM: i32 = 110
+const RIDING_GHAST: i32 = 560
+const RIDING_NAUTILUS: i32 = 85
 
 /// `SoundSource`.
 const HOSTILE: i32 = 5
 const NEUTRAL: i32 = 6
 const PLAYERS: i32 = 7
 
-/// `Entity.DATA_SILENT`, `Mob.DATA_MOB_FLAGS_ID` with the bit of `isNoAi`, `Warden.CLIENT_ANGER_LEVEL`, `Sniffer.DATA_STATE` and the two of a copper golem in 26.4.1.
+/// `Entity.DATA_SHARED_FLAGS_ID` with the bit of `isInvisible`, `Entity.DATA_AIR_SUPPLY_ID`, `Entity.DATA_SILENT`, `Mob.DATA_MOB_FLAGS_ID` with the bit of `isNoAi`, `Warden.CLIENT_ANGER_LEVEL`, `Sniffer.DATA_STATE` and the two of a copper golem in 26.4.1.
+const FLAGS: u8 = 0
+const AIR: u8 = 1
 const SILENT: u8 = 4
 const MANNER: u8 = 15
 const ANGER: u8 = 16
@@ -96,10 +115,41 @@ const STATE: u8 = 18
 const WEATHER: u8 = 16
 const DOES: u8 = 17
 const NO_WILL: u8 = 1
+const UNSEEN: u8 = 32
+/// `AgeableMob.DATA_BABY_ID` and `Bee.DATA_ANGER_END_TIME`.
+const YOUNG: u8 = 16
+const ANGRY_UNTIL: u8 = 19
 
 /// The state of a sniffer that searches, and how angry a warden is that attacks.
 const SEARCHES: i32 = 4
 const ANGRY: i32 = 80
+
+/// The ticks after which an illusioner nobody sees has other mirror images, and those after a hit (`Illusioner.aiStep`).
+const MIRRORS: i64 = 1200
+const AFTER_A_HIT: i64 = 9
+
+/// The tick at which there is anything to do when there is nothing.
+const NEVER: i64 = 9223372036854775807
+
+/// How often it is looked at how fast a bee flies, in ticks, and the least that is heard, in blocks per tick (`BeeSoundInstance.tick`).
+const LOOKS: i64 = 10
+const FLIES: f64 = 0.01
+/// How many ticks the one recording of each hum in Refract's packs lasts, and how high it is played, for a bee and for a young one.
+const HUMS: f64 = 84.2
+const HUMS_ANGRILY: f64 = 77.0
+const HIGH: f64 = 0.98
+const HIGH_YOUNG: f64 = 1.54
+/// How far off a bee is heard. An older game gives each sound one of its 28 voices however far it is, so no more hum at once than some.
+const HEARD_FROM: f64 = 16.0
+const MOST_HUMS: usize = 8
+
+/// How fast a mount has to go to be heard, in blocks per tick, how much slower it may get until it isn't any more, and how many ticks each recording lasts (`LocalPlayer.startRiding`).
+const RIDES: f64 = 0.1
+const RIDES_ON: f64 = 0.05
+const RIDES_GHAST: i64 = 235
+const RIDES_NAUTILUS: i64 = 120
+/// How loud that is where it stays behind at a place, so that it is still heard some 80 blocks further on.
+const FAR_HEARD: f32 = 16.0
 
 /// A sound of the newest game's by its number, whose it is, and how loud and how high.
 type Sound = (i32, i32, f32, f32)
@@ -115,11 +165,14 @@ pub struct Voices {
     spawn: i32
     metadata: i32
     status: i32
+    hurt: i32
+    riders: i32
     removed: i32
     login: i32
     respawn: i32
     sound: i32
     sound_of: i32
+    stop: i32
 }
 
 /// A mob with a voice.
@@ -133,23 +186,64 @@ struct Voice {
     /// How angry a warden is, what a sniffer or a copper golem does, and how far the golem's copper has turned.
     state: i32 = 0
     weather: i32 = 0
-    /// The ticks of its next sounds, or 0 before the clock was seen. A breeze has two.
+    /// The ticks of its next sounds, or 0 before the clock was seen. A breeze has two, and so has an illusioner who was hit, for whom -1 is a hit just now.
     next: i64 = 0
     other: i64 = 0
+    /// Where a bee or a mount was when it was last looked at, how fast it got there, and whether it is a young one.
+    at: (f64, f64, f64)? = none
+    speed: f64 = 0.0
+    young: bool = false
 }
 
-/// The mobs with a voice near one player.
+/// The mobs with a voice near one player, and what else they are to hear.
 pub struct Heard {
     voices: List<Voice> = List<Voice>()
+    /// What the steps have the player hear (`Ctx.hears`), as the server's own packets, until the one at hand is done.
+    calls: List<List<u8>> = []
+    /// From which tick on there is something here to look at. It is asked for every packet, so all of it is in one number.
+    due: i64 = NEVER
+    /// The player, and how much air they had.
+    me: i32 = -1
+    air: i32 = 0
+    /// What they ride, and whether that is heard.
+    mount: i32 = -1
+    rides: bool = false
+    sound: i32 = 0
     /// The tick `sounds` last looked at.
     looked: i64 = 0
 }
 
 impl Heard {
-    pub fn clear(mut self) { self.voices.clear() }
+    pub fn clear(mut self) {
+        self.voices.clear()
+        self.air = 0
+        self.mount = -1
+        self.settle(0)
+    }
 
-    /// Whether any of them goes by the clock, which `sounds` then has to be told.
-    pub fn ticks(self) -> bool { return not self.voices.is_empty() }
+    /// Whether any of them goes by the clock, something is heard that has to stop, or a step has called.
+    pub fn ticks(self) -> bool { return self.due != NEVER }
+
+    /// Whether `sounds` has anything to do at the tick `now`: once in each, and whenever something new came.
+    pub fn is_due(self, now: i64) -> bool { return now >= self.due }
+
+    // There is nothing more to look at before the tick `from`.
+    fn settle(mut self, from: i64) { self.due = if self.voices.is_empty() and not self.rides and self.calls.is_empty() { NEVER } else { from } }
+
+    /// Has the player hear the sound in that packet.
+    pub fn call(mut self, body: own List<u8>) {
+        self.calls.push(body)
+        self.due = 0
+    }
+
+    /// Those that have been called, which are gone from here then.
+    pub fn called(mut self) -> List<List<u8>> {
+        if self.calls.is_empty() { return [] }
+        let all = self.calls.copy()
+        self.calls.clear()
+        self.settle(0)
+        return all
+    }
 }
 
 /// What a client of protocol `client` needs on a server of protocol `server`, whose clientbound play packets are `names`. None if its game
@@ -170,14 +264,14 @@ pub fn voices(client: i32, server: i32, names: List<str>) -> Voices? {
     let ok(maps) = Maps.between(778, 777) else return none
     return some(Voices {
         client: client, items: Items.new(maps), speaks: speaks, goes_with: goes_with,
-        spawn: place(names, "spawn_entity"), metadata: place(names, "entity_metadata"), status: place(names, "entity_status"), removed: place(names, "entity_destroy"),
-        login: place(names, "login"), respawn: place(names, "respawn"), sound: place(names, "sound_effect"), sound_of: place(names, "entity_sound_effect"),
+        spawn: place(names, "spawn_entity"), metadata: place(names, "entity_metadata"), status: place(names, "entity_status"), hurt: place(names, "damage_event"), riders: place(names, "set_passengers"), removed: place(names, "entity_destroy"),
+        login: place(names, "login"), respawn: place(names, "respawn"), sound: place(names, "sound_effect"), sound_of: place(names, "entity_sound_effect"), stop: place(names, "stop_sound"),
     })
 }
 
 impl Voices {
     /// The server's packets that `hears` has to see.
-    pub fn watched(self) -> List<i32> { return [self.spawn, self.metadata, self.status, self.removed, self.login, self.respawn] }
+    pub fn watched(self) -> List<i32> { return [self.spawn, self.metadata, self.status, self.hurt, self.riders, self.removed, self.login, self.respawn] }
 
     /// Whether the place of mobs of the server's entity type `kind` is needed.
     pub fn follows(self, kind: usize) -> bool { return self.speaks[kind] >= 0 or self.goes_with[kind] }
@@ -193,6 +287,7 @@ impl Voices {
             ok(sound) => sound,
             err(_) => none,
         }
+        h.settle(0)
         let (mob, sound) = made else return []
         return self.played(near, mob, sound, mut chance, newer)
     }
@@ -201,6 +296,7 @@ impl Voices {
     fn look(self, h: mut Heard, id: i32, r: mut Reader, chance: mut Chance) -> (i32, Sound)? ! Error {
         if id == self.login or id == self.respawn {
             h.clear()
+            if id == self.login { h.me = try r.i32() }
         } else if id == self.spawn {
             let mob = try r.varint()
             try r.skip(16usize)
@@ -208,7 +304,7 @@ impl Voices {
             h.voices.retain(|v| v.mob != mob)
             if kind < 0 or usize.wrap(kind) >= self.speaks.len() or self.speaks[usize.wrap(kind)] < 0 { return none }
             h.voices.push(Voice { mob: mob, kind: usize.wrap(self.speaks[usize.wrap(kind)]) })
-        } else if h.voices.is_empty() and id != self.status {
+        } else if h.voices.is_empty() and id != self.status and id != self.metadata {
             return none
         } else if id == self.removed {
             for _ in 0usize..(try r.count(65536usize)) {
@@ -217,8 +313,21 @@ impl Voices {
             }
         } else if id == self.metadata {
             let mob = try r.varint()
+            if mob == h.me and self.client < POPS_FROM {
+                let sound = try self.breathes(mut h, mut r) else return none
+                return some((mob, sound))
+            }
             let at = h.voices.position(|v| v.mob == mob) else return none
             try self.told(mut h.voices[at], mut r)
+        } else if id == self.hurt {
+            let mob = try r.varint()
+            let at = h.voices.position(|v| v.mob == mob) else return none
+            if SPEAKS[h.voices[at].kind].0 == ILLUSIONER { h.voices[at].other = -1 }
+        } else if id == self.riders {
+            let mob = try r.varint()
+            var there = false
+            for _ in 0usize..(try r.count(65536usize)) { if (try r.varint()) == h.me { there = true } }
+            if there { h.mount = mob } else if h.mount == mob { h.mount = -1 }
         } else {
             let mob = try r.i32()
             let event = try r.u8()
@@ -233,6 +342,22 @@ impl Voices {
         return none
     }
 
+    // The bubble that pops if the server says the player has less air (`Hud.extractAirBubbles`): the fewer are left the louder and the higher.
+    fn breathes(self, h: mut Heard, r: mut Reader) -> Sound? ! Error {
+        loop {
+            let entry = try next(mut r) else return none
+            if entry.index == AIR {
+                let (had, has) = (bubbles(h.air), try r.varint())
+                h.air = has
+                let gone = 9 - bubbles(has)
+                if bubbles(has) >= had { return none }
+                return some((POP, PLAYERS, 0.5 + 0.1 * f32.nearest((gone - 2).max(0)), 1.0 + 0.1 * f32.nearest((gone - 4).max(0))))
+            }
+            var unused = Writer.new()
+            try value(self.items, entry.serializer, mut r, mut unused)
+        }
+    }
+
     // What the server says of a mob that matters to its voice.
     fn told(self, v: mut Voice, r: mut Reader) ! Error {
         let kind = SPEAKS[v.kind].0
@@ -243,6 +368,12 @@ impl Voices {
             } else if kind == GOLEM and entry.index == MANNER {
                 v.still = (try r.u8()) & NO_WILL != 0
                 v.next = 0
+            } else if kind == ILLUSIONER and entry.index == FLAGS {
+                v.state = i32((try r.u8()) & UNSEEN)
+            } else if kind == BEE and entry.index == YOUNG {
+                v.young = try r.bool()
+            } else if kind == BEE and entry.index == ANGRY_UNTIL {
+                v.state = if (try r.varlong()) > 0 { 1 } else { 0 }
             } else if kind == WARDEN and entry.index == ANGER {
                 v.state = try r.varint()
             } else if kind == SNIFFER and entry.index == STATE {
@@ -263,7 +394,12 @@ impl Voices {
     /// What the client hears by the clock, which is at `now`. `shown` are the mobs it sees as they are: a golem's head is heard when it turns.
     pub fn sounds(self, h: mut Heard, near: Followed, shown: Likeness, now: i64, chance: mut Chance, newer: Newer? = none) -> List<Sent> {
         var out = List<Sent>()
-        if now == h.looked { return out }
+        if now == h.looked {
+            h.settle(now + 1)
+            return out
+        }
+        // They got off, or it is gone.
+        if h.rides and not h.voices.any(|v| v.mob == h.mount) { out.push(self.stops(mut h)) }
         let before = h.looked
         h.looked = now
         for i in 0usize..h.voices.len() {
@@ -271,9 +407,41 @@ impl Voices {
             if SPEAKS[h.voices[i].kind].0 == GOLEM {
                 if let (from, every) = shown.turns_its_head(mob) { h.voices[i].next = turn_after(from, every, before) }
             }
+            if SPEAKS[h.voices[i].kind].0 == BEE {
+                let hums = h.voices.filter(|v| v.next > now and SPEAKS[v.kind].0 == BEE).len()
+                if let sound = hum(mut h.voices[i], near.at(mob), near.at(h.me), now, hums < MOST_HUMS) { out.extend(self.played(near, mob, sound, mut chance, newer)) }
+                continue
+            }
+            if h.voices[i].mob == h.mount {
+                if let sound = ride(mut h.voices[i], near.at(mob), now) { out.extend(self.goes_along(mut h, near, sound, mut chance, newer)) }
+                if h.rides and h.voices[i].speed < RIDES_ON { out.push(self.stops(mut h)) }
+                continue
+            }
             for sound in due(mut h.voices[i], near, now, mut chance) { out.extend(self.played(near, mob, sound, mut chance, newer)) }
         }
+        h.settle(now + 1)
         return out
+    }
+
+    // What the player hears of the mob they ride, wherever that takes them.
+    fn goes_along(self, h: mut Heard, near: Followed, sound: Sound, chance: mut Chance, newer: Newer?) -> List<Sent> {
+        let (number, source, volume, pitch) = sound
+        if not has_recordings(self.client, number, newer: newer) { return [] }
+        h.rides = true
+        h.sound = number
+        if self.client >= NAMES_FROM { return [Sent { id: self.sound_of, body: sound_from(h.me, number, source, volume, pitch, chance.next()) }] }
+        return self.played(near, h.mount, (number, source, FAR_HEARD, pitch), mut chance, newer)
+    }
+
+    // Has that stop.
+    fn stops(self, h: mut Heard) -> Sent {
+        h.rides = false
+        for i in 0usize..h.voices.len() { if [GHAST, NAUTILUS, ZOMBIE_NAUTILUS].contains(SPEAKS[h.voices[i].kind].0) { h.voices[i].next = 0 } }
+        var w = Writer.new()
+        // By its name alone.
+        w.u8(2)
+        w.string(String(if h.sound == RIDING_GHAST { "entity.happy_ghast.riding" } else { "entity.nautilus.riding" }), 32767)
+        return Sent { id: self.stop, body: w.into_bytes() }
     }
 
     // A sound where `mob` is, or one that goes with it if nobody knows where. Nothing if the client hasn't got it.
@@ -287,6 +455,9 @@ impl Voices {
     }
 }
 
+// How many whole bubbles the game shows for so much air, a tick before each is gone.
+fn bubbles(air: i32) -> i32 { return (air.max(0) + 27) / 30 }
+
 // Any of the ticks from `least` to `most`.
 fn between(least: i64, most: i64, chance: mut Chance) -> i64 {
     return least + i64(chance.next()) % (most - least + 1)
@@ -294,6 +465,37 @@ fn between(least: i64, most: i64, chance: mut Chance) -> i64 {
 
 // The first tick behind `before` at which something is heard that comes every so many ticks from `from` on.
 fn turn_after(from: i64, every: i64, before: i64) -> i64 { return from + ((before - from).max(0) / every + 1) * every }
+
+fn far(x: f64, y: f64, z: f64) -> f64 { return (x * x + y * y + z * z).sqrt() }
+
+// Looks at how fast one is that is at `at`, if it is time for that.
+fn looks(v: mut Voice, at: (f64, f64, f64), now: i64, level: bool) {
+    if v.other > now { return }
+    if let (x, y, z) = v.at { v.speed = far(at.0 - x, if level { 0.0 } else { at.1 - y }, at.2 - z) / f64.nearest(now - v.other + LOOKS) }
+    v.at = some(at)
+    v.other = now + LOOKS
+}
+
+// What the player hears of a mount that is at `at`, if it is time for that.
+fn ride(v: mut Voice, at: (f64, f64, f64)?, now: i64) -> Sound? {
+    let there = at else return none
+    looks(mut v, there, now, false)
+    if v.next > now or v.silent or v.speed < (if v.next == 0 { RIDES } else { RIDES_ON }) { return none }
+    let ghast = SPEAKS[v.kind].0 == GHAST
+    v.next = now + (if ghast { RIDES_GHAST } else { RIDES_NAUTILUS })
+    return some((if ghast { RIDING_GHAST } else { RIDING_NAUTILUS }, NEUTRAL, 1.0f32, 1.0f32))
+}
+
+// The hum of a bee that is at `at`, for a player at `ear`, if it is time for it and there is `room` for one more.
+fn hum(v: mut Voice, at: (f64, f64, f64)?, ear: (f64, f64, f64)?, now: i64, room: bool) -> Sound? {
+    let (x, y, z) = at else return none
+    looks(mut v, (x, y, z), now, true)
+    if v.next > now or v.speed < FLIES or v.silent or not room { return none }
+    if let (ear_x, ear_y, ear_z) = ear { if far(x - ear_x, y - ear_y, z - ear_z) > HEARD_FROM { return none } }
+    let high = if v.young { HIGH_YOUNG } else { HIGH }
+    v.next = now + i64.round((if v.state != 0 { HUMS_ANGRILY } else { HUMS }) / high)
+    return some((if v.state != 0 { ANGRY_HUM } else { HUM }, NEUTRAL, f32.nearest(v.speed.min(0.5) * 1.2), f32.nearest(high)))
+}
 
 // The sounds of a voice whose time has come, which also gets the time of its next ones.
 fn due(v: mut Voice, near: Followed, now: i64, chance: mut Chance) -> List<Sound> {
@@ -310,6 +512,8 @@ fn due(v: mut Voice, near: Followed, now: i64, chance: mut Chance) -> List<Sound
         if v.state == 0 and not v.still { between(210, 249, mut chance) } else { 0 }
     } else if kind == BREEZE {
         between(1, 80, mut chance)
+    } else if kind == ILLUSIONER {
+        MIRRORS
     } else {
         0
     }
@@ -327,6 +531,13 @@ fn due(v: mut Voice, near: Followed, now: i64, chance: mut Chance) -> List<Sound
             if not v.silent { out.push((if high == high.floor() { IDLE_GROUND } else { IDLE_AIR }, HOSTILE, 1.0f32, 1.0f32)) }
         }
     }
+    if kind == ILLUSIONER {
+        if v.other < 0 { v.other = now + AFTER_A_HIT }
+        if v.other > 0 and v.other <= now {
+            v.other = 0
+            if not v.silent and v.state != 0 { out.push((MIRROR, HOSTILE, 1.0f32, 1.0f32)) }
+        }
+    }
     if v.next > now { return out }
     v.next = now + pause
     if v.silent { return out }
@@ -334,6 +545,8 @@ fn due(v: mut Voice, near: Followed, now: i64, chance: mut Chance) -> List<Sound
         out.push((HEARTBEAT, HOSTILE, 5.0, chance.around(1.0, 0.2, true)))
     } else if kind == PHANTOM {
         out.push((FLAP, HOSTILE, chance.around(0.95, 0.05, false), chance.around(0.95, 0.05, false)))
+    } else if kind == ILLUSIONER {
+        if v.state != 0 { out.push((MIRROR, HOSTILE, 1.0, 1.0)) }
     } else if kind == SNIFFER {
         out.push((SEARCHING, NEUTRAL, 1.0, 1.0))
     } else if kind == GOLEM {
@@ -394,4 +607,55 @@ fn a_golem_that_is_seen_turning_is_heard_then() {
         if not due(mut v, Followed.new(), now, mut chance).is_empty() { at.push(now) }
     }
     assert(at == [352, 560, 770, 980], "{at}")
+}
+
+@test
+fn an_illusioner_nobody_sees_is_heard_as_its_mirror_images_change() {
+    let kind = SPEAKS.to_list().position(|s| s.0 == ILLUSIONER)!
+    for unseen in [32, 0] {
+        var v = Voice { mob: 1, kind: kind, state: unseen, other: -1 }
+        var chance = Chance {}
+        var at = List<i64>()
+        for now in 100i64..2600 { for s in due(mut v, Followed.new(), now, mut chance) { if s.0 == MIRROR { at.push(now) } } }
+        assert(if unseen == 0 { at.is_empty() } else { at == [109, 1300, 2500] }, "{unseen}: {at}")
+    }
+}
+
+@test
+fn a_bee_hums_without_a_pause_while_it_flies() {
+    let kind = SPEAKS.to_list().position(|s| s.0 == BEE)!
+    for (young, angry, every) in [(false, 0, 86i64), (true, 0, 55), (false, 1, 79)] {
+        var v = Voice { mob: 1, kind: kind, state: angry, young: young }
+        var x = 0.0
+        var at = List<i64>()
+        // It rests, flies to and fro, and rests again.
+        for now in 1i64..1000 {
+            if now >= 100 and now < 600 { x += if now % 40 < 20 { 0.2 } else { -0.2 } }
+            let sound = hum(mut v, some((x, 64.0, 0.0)), some((3.0, 64.0, 0.0)), now, true) else continue
+            assert(sound.0 == (if angry == 1 { ANGRY_HUM } else { HUM }) and sound.2 > 0.01 and sound.2 < 0.25, "{sound.0} {sound.2}")
+            at.push(now)
+        }
+        assert(at.len() >= 5usize and at[0] >= 100 and at[0] <= 112 and at[at.len() - 1usize] < 612, "{at}")
+        for i in 1usize..at.len() { assert(at[i] - at[i - 1usize] == every, "{at}") }
+    }
+    // Nobody hears one that is far off, or one more than there is room for.
+    for (ear, room) in [(30.0, true), (0.0, false)] {
+        var v = Voice { mob: 1, kind: kind }
+        for now in 1i64..100 { assert(hum(mut v, some((f64.nearest(now) * 0.1, 64.0, 0.0)), some((ear, 64.0, 0.0)), now, room) == none) }
+    }
+}
+
+@test
+fn a_mount_is_heard_as_long_as_it_goes_fast() {
+    for (kind, every) in [(GHAST, RIDES_GHAST), (NAUTILUS, RIDES_NAUTILUS)] {
+        var v = Voice { mob: 1, kind: SPEAKS.to_list().position(|s| s.0 == kind)! }
+        var x = 0.0
+        var at = List<i64>()
+        for now in 1i64..800 {
+            // It stands, creeps, flies, and creeps on.
+            x += if now < 50 { 0.0 } else if now < 100 { 0.07 } else if now < 500 { 0.25 } else { 0.03 }
+            if ride(mut v, some((0.0, x, 0.0)), now) != none { at.push(now) }
+        }
+        assert(at.len() == usize.wrap(400 / every + 1) and at[0] >= 100 and at[0] <= 112 and at[1] == at[0] + every and v.speed < RIDES_ON, "{kind}: {at}")
+    }
 }
