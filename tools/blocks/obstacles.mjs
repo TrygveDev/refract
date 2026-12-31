@@ -99,7 +99,7 @@ for (const id of until.keys()) marks[id >> 6] |= 1n << BigInt(id & 63)
 if (shapes.length > 255) throw new Error(`${shapes.length} shapes don't fit a byte`)
 
 const softs = [...soft].filter(([, protocol]) => protocol >= NEW).map(([name, protocol]) => ({ name, first: blocks.get(name).minStateId, count: blocks.get(name).maxStateId - blocks.get(name).minStateId + 1, protocol })).sort((a, b) => a.first - b.first)
-if (softs.length > 7) throw new Error(`${softs.length} blocks don't fit three bits`)
+if (softs.length > 15) throw new Error(`${softs.length} blocks don't fit four bits`)
 
 const firsts = []
 const boxes = shapes.flatMap(s => { firsts.push(firsts.length ? firsts.at(-1) + shapes[firsts.length - 1].boxes.length : 0); return s.boxes })
