@@ -74,8 +74,8 @@ const SHAPES = {
   stairs: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[8, 0, 16], [16, 8, 16]] },
   slab: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[8, 0, 16]] },
   daylight_detector: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[6, 0, 16]] },
-  pressure_plate: { flat: true, over: [1, 1, 15, 15], near: 6, behind: [[10, 1, 15]] },
-  snow: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[2, 0, 16]], inset: 0.01 },
+  pressure_plate: { flat: true, over: [1, 1, 15, 15], near: 6, behind: [[10, 1, 15]], inset: 0.005 },
+  snow: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[2, 0, 16]], inset: 0.005 },
   carpet: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[1, 0, 16]], inset: 0.005 }
 }
 export const shapeOf = name => SHAPES[name] ? name : /_(stairs|slab|pressure_plate|carpet)$/.exec(name)?.[1] ?? 'cube'
@@ -130,16 +130,18 @@ export function upright (display) {
 // So each side of the item that looks to the front or the back has a picture with its very corners, which is never farther than that side. The picture for a back is lit as one, which
 // is the same for a wall, but not for a floor. So that it is seldom seen there, the front has the picture `COPIES` times more, each a little smaller than the one before, by so much of a sixteenth of a
 // block on each side in turn: one of so many is nearly always nearest. How often something else than the picture was seen, worked out for floors and walls 2 to 16 blocks away: 1 to 2 % of it with
-// the smaller ones alone, as it was in Mojang's 1.8.9 too, and 0.02 % like this, drawn by a graphics card the way 1.8 does (docs/dev/LEGACY_TEXTURES.md).
+// the smaller ones alone, as it was in Mojang's 1.8.9 too, and hardly any like this, drawn by a graphics card the way 1.8 does (`THICK`, and docs/dev/LEGACY_TEXTURES.md).
 const COPIES = 16
 const LESS = 0.05
 const SHRINKS = [[1, 0.3, 0.6, 0.1], [0.1, 1, 0.3, 0.6], [0.6, 0.1, 1, 0.3], [0.3, 0.6, 0.1, 1]]
 // How far inside the item's own faces, in sixteenths of a block, so that they are what one sees of it in a hand, in a frame or on the ground, up to some twelve blocks away: that of the pictures with the
-// corners of a side, and how many times that the smaller ones are, which one would sooner see through it. And how thick a block's depth is on a head, in blocks. Thinner, a floor shows more of the picture for the back. A
-// side has the very numbers of its picture as long as the two are less apart than a number of 32 bits can tell, some 0.0000002 blocks: farther apart or thicker, more of the item's own front is seen.
+// corners of a side, and how many times that the smaller ones are, which one would sooner see through it. And how thick all of an item is on a head, in blocks, a cube as well as a carpet. Thinner, a floor shows more of the
+// picture for the back. A side has the very numbers of its picture as long as the two are less apart than a number of 32 bits can tell, some 0.0000002 blocks: farther apart or thicker, more of the item's own front is
+// seen, and all the more the thinner the item is by itself. How much of a floor and of a wall showed the item itself, 1 to 11 blocks away on a graphics card: 0.01 and 0.01 % for a cube, 0.03 and 0.03 % for a slab, 0.12 and
+// 0.29 % for a carpet, and 0.03 to 0.05 % of a floor its back. With 0.00003 it was 0.13 and 0.26 % for a cube, and 1.2 and 1.5 % for a carpet.
 const INSET = 0.015
 const DEEPER = 4
-const THICK = 3e-5
+const THICK = 6e-6
 // How much larger the picture is than the side of its block, on each edge, in blocks, so that two meet at an edge of it: each is in front of its side (`MIDDLE`), and 1.8 has a stand only at every 32nd of a block.
 const GROW = 0.0018
 
