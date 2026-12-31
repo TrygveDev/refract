@@ -1357,7 +1357,7 @@ fn told_another(dice: mut Dice, id: i32, kind: i32) -> Writer {
     }
     if kind == 0 {
         if dice.below(2) == 0 {
-            let all = ["", "One", "One\nTwo", "Six\nTwo", "One\nTwo", "Six\nTwo\nThree", "One\nTwo\nThree", "\n\nTwo", "a line that is so long that it takes more than one line of a text", "å•†åº—\nTwo"]
+            let all = ["", "One", "One\nTwo", "Six\nTwo", "One\nTwo", "Six\nTwo\nThree", "One\nTwo\nThree", "\n\nTwo", "a line that is so long that it takes more than one line of a text", "商店\nTwo"]
             let words = all[usize.wrap(dice.below(i32.wrap(all.len())))].to_bytes().copy()
             w.raw([23, 5, 8, 0, u8.wrap(words.len())])
             w.raw(words)
@@ -4197,13 +4197,13 @@ fn an_item_in_a_box_has_its_name_and_no_look() ! Error {
 @test
 fn an_enchanted_item_has_the_colour_of_one_behind_its_look() ! Error {
     // The same item as it comes, and with the first enchantment there is at level 1.
-    for (client, name) in [(110, "Â§rÂ§bCopper Pickaxe"), (316, "Â§rÂ§bCopper Pickaxe"), (340, "Â§rÂ§bCopper Pickaxe"), (404, "Copper Pickaxe")] {
+    for (client, name) in [(110, "§r§bCopper Pickaxe"), (316, "§r§bCopper Pickaxe"), (340, "§r§bCopper Pickaxe"), (404, "Copper Pickaxe")] {
         var rig = Rig.new(client, ON)
         rig.login()
         _ = rig.server("chunk_batch_start", Writer.new())
         assert(rig.answer(LOADED).is_empty())
         let (plain, _) = try there_and_back(mut rig, COPPER_PICKAXE)
-        assert(to_hex(plain).contains(hex_text("Copper Pickaxe")) and not to_hex(plain).contains(hex_text("Â§b")))
+        assert(to_hex(plain).contains(hex_text("Copper Pickaxe")) and not to_hex(plain).contains(hex_text("§b")))
         let (stack, back) = try there_and_back(mut rig, COPPER_PICKAXE, "01000d010001")
         assert(to_hex(stack).contains(hex_text(name)), "{client}: {to_hex(stack)}")
         assert(back == untouched(COPPER_PICKAXE, "01000d03010001"), "{client}: came back as {back}")
