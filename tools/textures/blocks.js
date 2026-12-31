@@ -10,7 +10,7 @@ import { FLAT, joined, oldCarriers, partsOfLine, readLine, said as told, toldOf,
 import { SHADERS, UNSHADED } from './shaders.js'
 import { applies, drawer, drawings, halved, holed, locks, still, texture } from './states.js'
 import { COLORS, tintOf } from './tint.js'
-import { lentStump, setAside } from './under.js'
+import { setAside } from './under.js'
 import { asUnseen } from './unseen.js'
 import { fromAfar, inOrder, wanted } from './wanted.js'
 
@@ -74,10 +74,6 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
       const mud = found.shown.find(one => one.block.name === 'mud')
       if (mud) mud.looks[0].carrier = snow.carrier
     }
-    // The same for the middle piece of an icicle that hangs, where the pack draws icicles in the chunk. There is one such state, and nobody meets a middle piece that is attached.
-    const [stump] = coats || old ? [] : lentStump(states, id => up[id])
-    const middle = stump && found.shown.find(one => one.block.name === 'icicle')?.looks.find(({ look: { props, wet } }) => !wet && props.thickness === 'middle' && props.vertical_direction === 'down' && props.attached === 'false')
-    if (middle) middle.carrier = stump.carrier
     return { ...found, spare: usable, empty, clicks, states, missing, pairs: pairs(found, down, up), without }
   }
   const without = names => {

@@ -64,14 +64,17 @@ function struckRod (states, newest) {
 }
 
 /**
- * A plant of chorus with an arm up and no other, for the middle piece of an icicle: it is as wide, and has a gap of three pixels below it. No world has one. A plant that has none to its side stays only on another or on end
- * stone, and has an arm down to that (`ChorusPlantBlock.canSurvive` and `updateShape`, which `ChorusFlowerBlock` and `ChorusPlantFeature` leave it to, 26.4.1 jar). A real one that a command put there goes as one with a stalk
- * below. Where the piece above it breaks it takes the arm in.
+ * Two plants of chorus for the middle and the thin piece of an icicle, on 1.17 to 1.21.8: one with an arm up and no other, which is as wide as the middle piece and has a gap of three pixels below it, and one with no arm at all,
+ * which is two pixels wider than the thin piece on each side. The game itself makes neither, nor do `/setblock` and `/fill`, as a plant stays only on another or on end stone and has an arm to that (`ChorusPlantBlock.canSurvive`
+ * and `updateShape`, 26.4.1 jar). But a plugin that sets the block as it comes leaves one with no arm, and one with an arm up at the foot of a column (*seen*, run 53020371788). So near the player a real one keeps its value and has
+ * a coat of its own, and farther off it goes as one that has a stalk below. Where the piece beside it breaks it takes the arm in.
  */
-export function lentStump (states, newest) {
+function lentStumps (states, newest) {
   const plant = (...sides) => states.find(s => s?.block === 'chorus_plant' && [...SIDES, 'up', 'down'].every(side => s.props[side] === String(sides.includes(side))))
-  const [stump, stalk] = [plant('up'), plant('up', 'down')]
-  return stump && stalk ? [{ carrier: { ...stump, to: stalk.id, as: newest(stump.id), by: 'stump', turns: true }, bits: ICE }] : []
+  return [['up'], []].flatMap(sides => {
+    const [stump, stalk] = [plant(...sides), plant(...sides, 'down')]
+    return stump && stalk ? [{ carrier: { ...stump, to: stalk.id, as: newest(stump.id), by: 'stump', turns: true }, bits: ICE, restore: true }] : []
+  })
 }
 
 /**
@@ -249,7 +252,7 @@ export function setAside (spare, states = [], newest = () => undefined, protocol
       empty.push({ carrier: { ...full, ...back, as: newest(full.id), by: 'snow', turns: true }, of: /^mud$/ })
     }
   }
-  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest, protocol), ...lentStalks(states, newest), ...struckRod(states, newest), ...protocol >= 755 ? lentStump(states, newest) : [], ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest, protocol), ...lentStalks(states, newest), ...struckRod(states, newest), ...protocol >= 755 ? lentStumps(states, newest) : [], ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }
 }
 
 // A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into

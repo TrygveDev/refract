@@ -411,7 +411,7 @@ test('fire is out of the count where nobody can aim at what burns, and what hang
   for (const id of [477, 578]) assert.deepEqual([...allItCan(id, ['fire', 'soul_fire'])].map(([name, { body, outline, of }]) => [name, body, outline, of]), [['fire', 0, 512, 512], ['soul_fire', 0, 1, 1]])
   assert.deepEqual([735, 754].map(id => acts.get(id).has('fire')), [false, false])
   assert.deepEqual(['vine', 'glow_lichen'].map(name => nearerOnes(578, name).of), [31, 127])
-  // The middle of an icicle lies on the chorus plant with only its arm up, which nobody meets. A real one acts as before.
+  // Two pieces of an icicle lie on plants of chorus. A real one keeps its body under a coat of its own.
   assert.deepEqual([755, 767, 777].map(id => acts.get(id).has('chorus_plant')), [false, false, false])
 })
 
