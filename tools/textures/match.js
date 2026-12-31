@@ -501,10 +501,20 @@ export function match (blocks, spare, now, protocol) {
     const on = (those, to) => those.reduce((sum, { block, l }) => sum + (offers(block, l.look, true).known.get(kindOf(to)) ?? Infinity), 0)
     const own = those => those.reduce((sum, { l }) => sum + l.cost, 0)
     let best = null
-    const all = [...held]
+    // On 1.13 two plants can change places between a tripwire and a cane. Both break at a touch.
+    // Require fewer misses on each and no larger difference in the outline.
+    const fits = (those, to) => those.every(({ l }) => {
+      const real = atRest(l.look.is)
+      const from = atRest(l.carrier.is)
+      const next = atRest(to.is)
+      const difference = outline => apart(real, outline).reduce((a, b) => a + b)
+      return missed(real, next) < missed(real, from) && difference(next) <= difference(from)
+    })
+    const all = [...held].filter(([c]) => protocol < FLAT || c.block === 'tripwire' || c.block === 'sugar_cane')
     for (const [i, [a, those]] of all.entries()) {
       for (const [b, others] of all.slice(i + 1)) {
         if (kindOf(a) === kindOf(b)) continue
+        if (protocol >= FLAT && (a.block === b.block || !fits(those, b) || !fits(others, a))) continue
         const less = own(those) + own(others) - on(those, b) - on(others, a)
         if (less > (best?.less ?? 0.05)) best = { less, moves: [[those, a, b], [others, b, a]] }
       }
@@ -523,7 +533,7 @@ export function match (blocks, spare, now, protocol) {
   // the oldest games what BADLY says.
   for (const block of blocks) give(block, false)
   for (const { block } of later) give(block, true)
-  if (protocol < FLAT) while (traded());
+  if (protocol < OWN) while (traded());
   for (const entry of shown.filter(s => s.fewer)) more(entry)
   return { shown, left, doubles: left.flatMap(({ block }) => doubled(block, shared, now, protocol)), free: [...free.values()].flat() }
 }

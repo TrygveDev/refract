@@ -54,6 +54,21 @@ const now = { block: 'stone', props: {}, is: is(), facts: facts(), wet: false }
 
 const TARGET = { class: 'TargetBlock', states: { power: ['0', '1', '2', '3'] } }
 
+test('on 1.13 a short flower leaves the taller cane to a plant that needs it', () => {
+  const plant = outline => is({ hard: 0, solid: false, dims: 0, collision: [], outline })
+  const cane = plant([[2, 0, 2, 14, 16, 14]])
+  const wire = plant([[0, 0, 0, 16, 8, 16]])
+  const { spare } = spareOf(game({
+    sugar_cane: { class: 'SugarCaneBlock', states: { age: ['0', '1'] }, is: () => cane },
+    tripwire: { class: 'TripWireBlock', sound: 'wool', states: { powered: ['false', 'true'] }, is: () => wire }
+  }))
+  const flower = block('cornflower', [look({ name: 'flower', is: plant([[1, 0, 1, 15, 10, 15]]), opaque: false })])
+  const bush = block('sweet_berry_bush', [look({ name: 'berries', is: plant(CUBE), opaque: false })])
+  const chosen = p => match([flower, bush], spare, () => now, p).shown.map(s => s.looks[0].carrier.block)
+  assert.deepEqual(chosen(404), ['tripwire', 'sugar_cane'])
+  assert.deepEqual(chosen(477), ['sugar_cane', 'tripwire'])
+})
+
 test('a state that looks and acts like another is spare, and real blocks go as the idle one', () => {
   const { spare } = spareOf(game({ stone: {}, target: TARGET }))
   assert.deepEqual(spare.map(s => [s.id, s.to]), [[2, 1], [3, 1], [4, 1]])
