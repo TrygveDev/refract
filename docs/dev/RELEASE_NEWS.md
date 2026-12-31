@@ -34,6 +34,8 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.18 to 1.19.3, the outline of a decorated pot is the size of the pot, with the pack.** It used to be a whole block.
 - **In online mode, players on 1.19.2 and older can chat while everyone else still signs**, with `unsigned-chat-for-older-versions=true` in `calcite.properties`. Until now secure chat had to be off for everybody.
   *For whoever makes the release:* only say this once Calcite is out with that setting ([Calcite #2710](https://github.com/ellipog/calcite/pull/2710)), and name the version.
+- **On 1.12.2 and older, a slow computer has two minutes to load the pack**, or as long as the owner sets with `resource-pack-load-seconds` in `calcite.properties`. After 30 seconds the player used to be thrown out.
+  *For whoever makes the release:* only say this once Calcite is out with that setting ([Calcite #NNNN](https://github.com/ellipog/calcite/pull/NNNN)), and name the version.
 
 ### Out with 0.5.0, but not in its texts
 
