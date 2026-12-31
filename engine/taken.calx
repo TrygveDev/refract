@@ -1,0 +1,382 @@
+/// Goes on with a click that an older game kept for a block it only lent.
+///
+/// With Refract's pack many newer blocks go as one of a note block's states, or a dispenser's or a dropper's, as nobody can tell two of those apart. But the player's own game answers a click on one by itself: it swings the arm, and is through with the
+/// click (`Minecraft.startUseItem` and `NoteBlock.use`, `DispenserBlock.use`, 1.14.4 to 1.20.4 client jars, and seen in the packets of Mojang's 1.14.4). The server only hears of the main hand on the block. With a cherry log
+/// there, which does nothing when it is clicked, today's game goes on: it uses the item in the main hand, and then the other hand does the same two things. So a player who looked at one couldn't eat, draw a bow, throw a pearl, raise a shield
+/// or put a torch down with the other hand.
+///
+/// Here the server gets the rest of such a click, as from a 26.4.1 client. The server says after each click how the block is that was clicked, and at the end of the tick that it is through (`ServerGamePacketListenerImpl.handleUseItemOn`,
+/// `block_changed_ack`). So nobody has to be asked, and the rest follows one tick behind:
+///
+/// - **Only if the client's game took the click.** Then the swing is right behind it, with nothing between. Somebody who sneaks with something in a hand isn't stopped by any block, and their game sends the rest by itself.
+/// - **Only if the server's block is another one, and leaves a click alone** (`gen.picks.TAKING` and `REACTING`). A real note block is tuned, and that is all.
+/// - **Only if the item did nothing with the block.** What has changed is told twice in that tick, and what hasn't only once. And a block, a spawn egg or flint and steel ends the click even where it does nothing (`ENDING`).
+/// - **The other hand** has its turn if the main one is empty or holds a tool that does nothing in the air (`IDLE`). Behind something that may be used for a while, such as food or a bow, it waits until the server is through with that too, and stays out if
+///   the server says that the player uses something. Behind what works at once, such as a pearl, it stays out always, as nothing says whether the pearl flew (`AT_ONCE`).
+/// - **Only while nothing else happens.** With the next click, dig or slot, what still waits is dropped.
+///
+/// What the player holds up is shown when the server says that they use it: the game starts by that (`LivingEntity.onSyncedDataUpdated`, from 1.9 on), and says itself when the button is let go. 1.8 doesn't, so it is left as it is.
+///
+/// The client's own packets are made here, so they go through every step as if its game had sent them. All that is read of the server's is in the server's format.
+module taken
+
+import dig_speed.{Dressed, sent_for}
+import gen.picks.{ANCHOR, AT_ONCE, BOOKSHELF, ENDING, IDLE, ON_WATER, ROCKET, TAKING}
+import mappings.lookup.{Registry, load}
+import mappings.mobs.{NEWEST}
+import mob_clicks.{Hands}
+import picks.{is_block}
+import refused.{reacts}
+import steps.s777_778.items.{Items}
+import steps.s777_778.maps.{Maps}
+import steps.s777_778.values.{next, value}
+import types.parts.{Parts}
+import wire.{Position, Reader, Writer}
+import world_events.{place}
+
+/// The first protocol (1.9) whose game starts to use an item when the server says so, and the last (1.20.6) whose click says nothing of where the player looks. Newer games have none of those blocks but in place of an operator's.
+const FROM: i32 = 107
+const TO: i32 = 766
+
+/// Where the hand is in the client's `block_place`: behind the place and the side up to 1.13.2, and in front from 1.14 on. Where its number is from 1.19 on: behind the hand, the place, the side, three numbers and a flag.
+const HAND_FIRST_FROM: i32 = 477
+const HAND: usize = 9
+const NUMBERED_FROM: i32 = 759
+const NUMBER: usize = 23
+
+/// How many ticks after the server's answer the swing of a click can still come. The two packets leave together, but the server can end a tick between them.
+const BEHIND: i64 = 2
+
+/// The off hand among the slots of `Hands`.
+const OFF_HAND: i32 = 9
+
+/// `LivingEntity.DATA_LIVING_ENTITY_FLAGS` in 26.4.1, a byte: whether something is in use.
+const FLAGS: u8 = 8
+const BYTE: i32 = 0
+const IN_USE: u8 = 1
+
+/// The sneak key among the keys the server is told of.
+const SNEAK: u8 = 0x20
+
+/// The components that let a tool be used in the air: `consumable`, `equippable`, `blocks_attacks` and `kinetic_weapon` of 26.4.1 (registry report). And `charged_projectiles`, what is loaded in a crossbow.
+const USABLE: [i32; 4] = [24, 32, 37, 39]
+const EQUIPPABLE: i32 = 32
+const CHARGED: i32 = 51
+
+/// The names of the client's packets that `hears` has to see.
+pub const HEARD: [str; 2] = ["block_place", "arm_animation"]
+
+/// What else a player does that a click doesn't go on behind.
+const OTHERS: [str; 5] = ["use_entity", "block_dig", "held_item_slot", "window_click", "close_window"]
+
+/// What a (client, server) pair needs.
+pub struct Taken {
+    client: i32
+    down: List<i32>
+    up: List<i32>
+    items: Items
+    // The client's packets, as it sends them.
+    place: i32
+    air: i32
+    swing: i32
+    // The same as the server gets them, the keys the player holds, and what else ends a click.
+    put: i32
+    pub used: i32
+    keys: i32
+    others: List<i32>
+    // The server's.
+    login: i32
+    respawn: i32
+    block: i32
+    blocks: i32
+    done: i32
+    metadata: i32
+}
+
+/// A click of the main hand on a block.
+struct Click {
+    // As the client sent it.
+    body: List<u8>
+    at: Position
+    beside: Position
+    side: i32
+    slot: i32
+    had: Parts?
+    sequence: i32
+    // How often the server says how the two blocks are if nothing changes: once for each click there that it hasn't answered.
+    due: i32
+    told: i32 = 0
+    told_beside: i32 = 0
+    // The game swung the arm for it, and did nothing else.
+    swung: bool = false
+    // The server's block leaves it alone, and the client's took it.
+    lent: bool = false
+    // The tick in which the server was through with it.
+    over: i64? = none
+}
+
+/// The other hand of a click whose main hand uses something, until the server is through with `sequence`.
+struct Turn {
+    click: Click
+    sequence: i32
+}
+
+/// The click of one connection's player that may go on.
+pub struct Taking {
+    // The client's last `block_place`, as it came.
+    body: List<u8> = []
+    click: Click? = none
+    // Nothing has come behind it.
+    fresh: bool = false
+    turn: Turn? = none
+    player: i32 = -1
+    sneaking: bool = false
+    // The server says that the player uses something.
+    uses: bool = false
+}
+
+/// What goes to the server of the rest of a click.
+pub struct Rest {
+    /// The client's packets, as it would send them: the number and the body.
+    pub packets: List<(i32, List<u8>)> = []
+    /// The main hand uses what it holds, and `waits` has to hear the number the server gets for that.
+    pub waits: bool = false
+}
+
+impl Taking {
+    /// Whether the server or the client may have something to say of a click.
+    pub fn waits(self) -> bool { return self.click != none or self.turn != none }
+
+    fn forget(mut self) {
+        self.click = none
+        self.turn = none
+        self.fresh = false
+    }
+
+    /// The server gets `sequence` as the number of the main hand's use.
+    pub fn goes_by(mut self, sequence: i32) {
+        if let turn = mut self.turn { turn.sequence = sequence }
+    }
+}
+
+/// What a client of protocol `client` needs on a server of protocol `server`, whose play packets are `clientbound` and `serverbound`, where the client has `sent` ones. None if its game has no such block.
+pub fn taken_clicks(client: i32, server: i32, clientbound: List<str>, serverbound: List<str>, sent: List<str>) -> Taken? {
+    if client < FROM or client > TO or server != NEWEST { return none }
+    let maps = load()
+    let down = maps.chain(server, client) else return none
+    let up = maps.chain(client, server) else return none
+    let ok(names) = Maps.between(778, 777) else return none
+    return some(Taken {
+        client, down, up, items: Items.new(names), place: place(sent, "block_place"), air: place(sent, "use_item"), swing: place(sent, "arm_animation"),
+        put: place(serverbound, "block_place"), used: place(serverbound, "use_item"), keys: place(serverbound, "player_input"),
+        others: OTHERS.to_list().map(|name| place(serverbound, name)),
+        login: place(clientbound, "login"), respawn: place(clientbound, "respawn"), block: place(clientbound, "block_change"), blocks: place(clientbound, "multi_block_change"),
+        done: place(clientbound, "acknowledge_player_digging"), metadata: place(clientbound, "entity_metadata"),
+    })
+}
+
+fn has(list: List<i32>, item: i32) -> bool { return list.contains(item) }
+
+// Whether a click on a block that leaves it alone ends with `stack`, done or not.
+fn ends(stack: Parts, glides: bool) -> bool {
+    if has(ON_WATER.to_list(), stack.item) { return false }
+    if stack.item == ROCKET { return not glides }
+    return has(ENDING.to_list(), stack.item) or is_block(stack.item)
+}
+
+impl Taken {
+    /// The server's packets that `watch` has to see.
+    pub fn watched(self) -> List<i32> { return [self.login, self.respawn, self.block, self.blocks, self.done, self.metadata] }
+
+    /// Looks at the client's packet `id` with `body` as it comes.
+    pub fn hears(self, t: mut Taking, id: i32, body: List<u8>) {
+        if id == self.place { t.body = body.copy() }
+        if id != self.swing or not t.fresh { return }
+        t.fresh = false
+        var r = Reader.new(body.copy())
+        let ok(arm) = r.varint() else return
+        if arm == 0 { if let click = mut t.click { click.swung = true } }
+    }
+
+    /// Looks at packet `id` on its way to the server, which `r` is at the start of.
+    pub fn follow(self, t: mut Taking, hands: Hands, id: i32, r: mut Reader) ! Error {
+        if id == self.keys {
+            t.sneaking = (try r.u8()) & SNEAK != 0
+        } else if id == self.put {
+            let last = t.click.copy()
+            t.forget()
+            // The other hand's: the game goes on by itself. So it does for somebody who sneaks with something in a hand.
+            if (try r.varint()) != 0 { return }
+            let slot = hands.hand()
+            let had = hands.stack(slot)
+            if t.sneaking and (had != none or hands.stack(OFF_HAND) != none) { return }
+            let at = try r.position(NEWEST)
+            let side = try r.varint()
+            let beside = at.beside(side) else return
+            // Where on that side, whether the player's head is in the block, and whether it is the world's border.
+            try r.skip(14usize)
+            let sequence = try r.varint()
+            let due = if let one = last { if one.over == none and one.at == at and one.side == side { 1 + (one.due - one.told).max(0) } else { 1 } } else { 1 }
+            t.click = some(Click { body: t.body.copy(), at, beside, side, slot, had, sequence, due })
+            t.fresh = true
+        } else if id == self.used or self.others.contains(id) {
+            t.forget()
+        }
+    }
+
+    /// Looks at the server's packet `id`, one of `watched`, at tick `now`. Returns the place of a block whose click the client's game took and the server's block leaves alone. A packet that can't be read is reported by the step that
+    /// reads it.
+    pub fn watch(self, t: mut Taking, dressed: Dressed, id: i32, body: List<u8>, now: i64) -> Position? {
+        if id == self.metadata {
+            // Everybody's comes here, many times a second in a village. Whose it is stands first, so another's isn't copied.
+            if not opens_with(body, t.player) { return none }
+        } else if id != self.login and id != self.respawn and not t.waits() {
+            return none
+        }
+        var r = Reader.new(body.copy())
+        return match self.read(mut t, dressed, id, mut r, now) {
+            ok(at) => at,
+            err(_) => none,
+        }
+    }
+
+    fn read(self, t: mut Taking, dressed: Dressed, id: i32, r: mut Reader, now: i64) -> Position? ! Error {
+        if id == self.metadata {
+            // The player's own, as `watch` has seen.
+            _ = try r.varint()
+            loop {
+                let entry = try next(mut r) else return none
+                if entry.index == FLAGS and entry.serializer == BYTE {
+                    t.uses = (try r.u8()) & IN_USE != 0
+                    return none
+                }
+                var unused = Writer.new()
+                try value(self.items, entry.serializer, mut r, mut unused)
+            }
+        } else if id == self.login {
+            t = Taking { player: try r.i32() }
+        } else if id == self.respawn {
+            t.forget()
+            t.uses = false
+        } else if id == self.done {
+            let sequence = try r.varint()
+            if let click = mut t.click { if click.sequence <= sequence and click.over == none { click.over = some(now) } }
+            if let turn = mut t.turn { if turn.sequence <= sequence and turn.click.over == none { turn.click.over = some(now) } }
+        } else if id == self.block {
+            let at = try r.position(NEWEST)
+            return self.told(mut t, dressed, at, try r.varint())
+        } else if id == self.blocks {
+            // The section: x in the top 22 bits, z in the next 22, y in the low 20. Then each state over its place in there, x, z and y.
+            let section = try r.i64()
+            let (x, y, z) = (i32.wrap(section >> 42) * 16, i32.wrap((section << 44) >> 44) * 16, i32.wrap((section << 22) >> 42) * 16)
+            for _ in 0..(try r.varint()) {
+                let one = try r.varlong()
+                let within = i32.wrap(one & 0xFFF)
+                _ = self.told(mut t, dressed, Position { x: x + (within >> 8), y: y + (within & 15), z: z + ((within >> 4) & 15) }, i32.wrap(one >> 12))
+            }
+        }
+        return none
+    }
+
+    // The server says that the block at `at` is `state` now. Returns the place if it is the one that was clicked, and the client's game took the click.
+    fn told(self, t: mut Taking, dressed: Dressed, at: Position, state: i32) -> Position? {
+        if let click = mut t.click {
+            if click.beside == at { click.told_beside += 1 }
+            if click.at != at { return none }
+            click.told += 1
+            click.lent = self.takes(dressed, state) and not answers(state, click.side)
+            if click.lent { return some(at) }
+        }
+        return none
+    }
+
+    // Whether the client has another block in place of the server's `state`, and one that takes every click.
+    fn takes(self, dressed: Dressed, state: i32) -> bool {
+        let sent = sent_for(self.client, dressed, state)
+        let maps = load()
+        let there = maps.trace(self.down, Registry.BlockState, sent) else return false
+        let back = maps.trace(self.up, Registry.BlockState, there) else return false
+        for (first, last) in TAKING { if back >= first and back <= last { return state < first or state > last } }
+        return false
+    }
+
+    /// What the server gets now of a click at tick `now`, if its time has come.
+    pub fn goes_on(self, t: mut Taking, hands: Hands, now: i64) -> Rest? {
+        if let turn = t.turn.copy() {
+            if turn.click.over == none { return none }
+            t.turn = none
+            // The main hand is at work.
+            if t.uses or hands.hand() != turn.click.slot { return none }
+            return self.other(hands, turn.click)
+        }
+        let click = t.click.copy() else return none
+        let over = click.over else return none
+        if not click.swung {
+            if not t.fresh or now - over > BEHIND { t.click = none }
+            return none
+        }
+        t.click = none
+        if not click.lent or t.uses or click.told > click.due or click.told_beside > click.due or hands.hand() != click.slot { return none }
+        let main = hands.stack(click.slot)
+        if main != click.had { return none }
+        let stack = main else return self.other(hands, click)
+        if ends(stack, hands.glides) { return none }
+        var rest = Rest { packets: [self.in_air(click, 0)] }
+        let kinds = stack.added.map(|one| one.0)
+        if has(IDLE.to_list(), stack.item) and not kinds.any(|kind| USABLE.to_list().contains(kind)) {
+            if let more = self.other(hands, click) { rest.packets.extend(more.packets) }
+        } else if not has(AT_ONCE.to_list(), stack.item) and not kinds.contains(EQUIPPABLE) and not loaded(stack) and hands.stack(OFF_HAND) != none {
+            rest.waits = true
+            var later = click.copy()
+            later.over = none
+            t.turn = some(Turn { click: later, sequence: 0x7FFFFFFF })
+        }
+        return some(rest)
+    }
+
+    // The other hand's part.
+    fn other(self, hands: Hands, click: Click) -> Rest? {
+        let stack = hands.stack(OFF_HAND) else return none
+        var on = click.body.copy()
+        let at = if self.client < HAND_FIRST_FROM { HAND } else { 0usize }
+        if on.len() <= at { return none }
+        on[at] = 1
+        // A block ends the click, and then the game swings that arm. Behind it the server would leave the use of the same hand out, and tell the client all it has.
+        return some(Rest { packets: [(self.place, on), if ends(stack, hands.glides) { (self.swing, [1u8]) } else { self.in_air(click, 1) }] })
+    }
+
+    // The use of what is in `hand` by itself.
+    fn in_air(self, click: Click, hand: i32) -> (i32, List<u8>) {
+        var w = Writer.new()
+        w.varint(hand)
+        // By the click's own number: the game takes the server's word on a higher one for its next click.
+        if self.client >= NUMBERED_FROM {
+            for at in NUMBER..click.body.len() { w.u8(click.body[at]) }
+        }
+        return (self.air, w.into_bytes())
+    }
+}
+
+/// Whether `body` starts with the VarInt `number`, as the server writes one.
+pub fn opens_with(body: List<u8>, number: i32) -> bool {
+    var left = u32.wrap(number)
+    for one in body {
+        let low = u8.wrap(left & 0x7F)
+        left = left >> 7
+        if left == 0 { return one == low }
+        if one != low | 0x80 { return false }
+    }
+    return false
+}
+
+// Whether the server's block `state` does something by itself when it is clicked at `side`. A chiseled bookshelf only does at its front, and a respawn anchor only with a charge.
+fn answers(state: i32, side: i32) -> bool {
+    if state >= BOOKSHELF and state < BOOKSHELF + 256 { return (state - BOOKSHELF) / 64 == side - 2 }
+    return state != ANCHOR and reacts(state)
+}
+
+// Whether `stack` is a crossbow with an arrow in it, which shoots at once.
+fn loaded(stack: Parts) -> bool {
+    for (kind, body) in stack.added { if kind == CHARGED and body.len() > 0 and body[0] != 0 { return true } }
+    return false
+}
