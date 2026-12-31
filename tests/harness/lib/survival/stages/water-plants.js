@@ -25,7 +25,10 @@ export default {
     const rows = []
     const evidence = start => ctx.packets(/block_dig|arm_animation|look|block_change|world_event/, start, 12)
     /** What the bot was told that broke where the plant stands, since `start`. */
-    const broke = start => client.packets.filter(p => p.at >= start && p.name === 'world_event' && p.data.effectId === 2001 && ['x', 'y', 'z'].every(k => p.data.location[k] === PLANT[k])).map(p => p.data.data)
+    const broke = start => {
+      const own = client.toClient ? client.toClient(PLANT) : PLANT
+      return client.packets.filter(p => p.at >= start && p.name === 'world_event' && p.data.effectId === 2001 && spot(p.data.location) === spot(own)).map(p => p.data.data)
+    }
     const grow = async plant => {
       await server.order(`kill @e[type=minecraft:item]`).catch(() => {})
       await server.setBlock(PLANT, plant)
