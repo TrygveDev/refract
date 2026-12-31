@@ -145,6 +145,7 @@
   {"up_to": "1.13.2", "from": "1.13", "what": "with the pack, the recipe book lists newer blocks such as planks under tools", "how": "its own game"},
   {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, some newer full blocks such as planks and sulfur look dark at the base on thin floors with little light underneath, like double slabs", "how": "measured"},
   {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, a ladder appears inside scaffolding", "how": "measured"},
+  {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, the durability bar of a brush, a carrot on a stick or a warped fungus on a stick can be one pixel off", "how": "measured"},
   {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, the durability bar of copper and netherite armor can be one pixel off", "how": "measured"},
   {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, steps on mud sound like snow. The eighth layer of snow can look like mud for an instant when you place it", "how": "read in code"},
   {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, a shelf mushroom can look like a brown mushroom from a distance", "how": "read in code"},
