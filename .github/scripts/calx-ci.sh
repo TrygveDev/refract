@@ -193,7 +193,10 @@ case "$mode" in
     for ((i = 0; i < parts; i++)); do sums+=(0); done
     for i in "${!slow[@]}"; do
       f="${slow[$i]#*:}"
-      [[ " ${with_tests[*]} " == *" $f "* ]] || continue
+      if [[ " ${with_tests[*]} " != *" $f "* ]]; then
+        if [ "${ONLY-all}" = all ]; then echo "::warning::calx-ci.sh says how long $f takes, and no such file has tests any more. Take it out of the list."; fi
+        continue
+      fi
       least=0
       for j in "${!sums[@]}"; do if [ "${sums[$j]}" -lt "${sums[$least]}" ]; then least="$j"; fi; done
       sums[least]=$((sums[least] + ${slow[$i]%%:*}))

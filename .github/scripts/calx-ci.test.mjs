@@ -82,7 +82,7 @@ test('a file is never started again when one of its tests had started or its pro
 test('a file that passes is started once', () => {
   const { green, said, starts } = play(passed)
   assert.deepEqual([green, starts], [true, 1], said)
-  assert.doesNotMatch(said, /::warning/)
+  assert.doesNotMatch(said, /::warning file=/)
 })
 
 test('with ONLY it looks at the files it names and no others', () => {
@@ -111,11 +111,12 @@ test('a list that is empty, or has a file that isn\'t there or has no tests, is 
 const script = readFileSync(new URL('calx-ci.sh', import.meta.url), 'utf8')
 const slow = new Map([...script.matchAll(/[ (](\d+):(engine\/[^ )\n]+)/g)].map(([, seconds, file]) => [file, Number(seconds)]))
 
-test('the files that take long are still there and have tests', () => {
-  assert.ok(slow.size > 5)
-  for (const file of slow.keys()) {
-    assert.match(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'), /^\s*@test\b/m, file)
-  }
+test('a file in the list of those that take long is named when it is gone, and only when all are looked at', () => {
+  const [gone, ...there] = slow.keys()
+  assert.ok(there.length > 5)
+  const said = run(['test', '1/2'], undefined, [passed], there).said
+  assert.deepEqual([...said.matchAll(/::warning::.*? how long (\S+) takes/g)].map(([, file]) => file), [gone])
+  assert.doesNotMatch(run(['test'], 'engine/a.calx', [passed]).said, /::warning/)
 })
 
 test('every file goes to one part, and the parts take about as long', () => {
