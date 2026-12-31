@@ -14,12 +14,14 @@ Before the next release, move those details into its release files. Remove each 
 - On 1.9 to 1.13.2 with the pack, you stand two pixels down in mud and can aim at its full height.
 - On 1.13 to 1.13.2 with the pack, you can see whether a lectern has a book on it.
 - **On 1.13 to 1.13.2, the recipe book of a blast furnace or a smoker shows only what that one can make.** It used to show everything a furnace makes.
+- **On 1.8 with the pack, 141 newer whole blocks look like themselves up close**, up from 101: now also stripped logs, resin, sulfur, cinnabar and calcite bricks, packed mud, honeycomb and corals.
 - **The game downloads its pack again once.** Since 0.5.0, 26 of the 31 packs had changed anyway. Only 1.8 to 1.12.2 get a new download just for the order of the files. From now on, changing one pack leaves the others alone.
 - **On 1.9 to 1.13.2 with the pack, you can aim at carrots, potatoes and nether wart at their full height as they grow.** A click near the top could hit the block behind them.
 - **On 1.16 to 1.19.3, floating text from plugins has its own size with the pack, with its own box and its shadow.** It used to look like a name tag, however large the plugin made it. On 1.19.3 and older, floating text also stands a pixel lower, as on 26.4.
 - **On 1.14 to 1.19.3, blocks that a plugin or a map puts up as displays are as large as they should be, with the pack.** They used to be five eighths of that. Newer blocks look like themselves there now too, such as resin bricks. Those players download 0.3 to 0.4 MB more.
 - **On 1.9 to 1.19.3, players are no longer thrown out when a plugin takes away more than 64 moving blocks, items or texts at once.** That could happen on 0.5.0 too.
   *For whoever makes the release:* then take the two sentences about 0.5.0 and the next release out of "Keep Refract running" in `plugin/README.md`.
+- **Many turning blocks and items from plugins cost the server far less with players on 1.9 to 1.12.2.** With 200 of them and 20 players, the longest ticks went from 56 to 24 ms on 1.9.4.
 - **On 1.9 to 1.19.3, floating text over a mob goes with it again when you walk away and come back.** It could stay behind in the air.
 - **On 1.9 to 1.19.3, many blocks, items or texts that set out at the same time move smoothly.** They could jump to where they were going, on 0.5.0 too.
 - **On 1.9 to 1.19.3, floating text over a player or a mob no longer comes back with its old words** when it changed while it was too far away to see. A text that changed while it was on its way somewhere could keep its old words too.
@@ -30,6 +32,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.14 to 1.16.5, only one spyglass and one bucket of powder snow go in a slot, with the pack**, as it should be. They seemed to stack until the server took them apart again.
 - **On 1.14 to 1.15.2, wolf armor shows how worn it is, with the pack.** The bar hides while you ride.
 - **On 1.8 you can turn the pack on with one click**, if you have used a server's pack in that game before. The chat message has a new button for it, and still tells everybody else to make the folder first.
+- **Up to 1.18.2, no hole stays behind when you are teleported while you dig.** The block was still there for the server, and now you see it again after a second or two. A block you put down at that moment no longer stays as a ghost either.
 - **On 1.8 you can stay on top of a shulker.** After at most ten seconds you used to sink into it and be put back again and again, until it moved.
 - **On 1.14 to 1.21.4, some newer blocks no longer change when an arrow hits them, with the pack.** From 1.16 on planks and logs such as cherry and mangrove could turn into another kind, and up to 1.16.5 a copper grate could vanish, each until you came back to the place.
 - **On 1.14 to 1.21.3, kelp, twisting vines and weeping vines are themselves as soon as you place them, with the pack.** Kelp in particular looked like a dripleaf or another newer plant for a moment.
@@ -40,6 +43,8 @@ Before the next release, move those details into its release files. Remove each 
   Then turn the two ways around in "Chat on a server in online mode" in `plugin/README.md` and in the log (`plugin/unsigned.calx`): `enforce-secure-profile=false` comes first there as long as no released Calcite has the setting.
 - **On 1.8 to 1.16.5, taking wax off copper with an axe sounds and looks like that.** It used to be the same as scraping, except on copper that had turned all green.
 - **On 1.17 to 1.19.3, you can click and bump into a sulfur spike where it is, with the pack.** The outline was thinner than the spike.
+- **On 1.9 to 26.2, a block your game doesn't know is heard and moves your arm even when your machine or line stutters in the middle of the click.** That was seldom, and only with something in the other hand. The block was put down all the same.
+- **On 1.13 to 1.16.5, no piece of an icicle stays in the air when you dig what it hung on, with the pack.** It could stay there until you came back to the place, on 0.5.0 too.
 
 ### Out with 0.5.0, but not in its texts
 

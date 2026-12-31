@@ -2,9 +2,13 @@
 ///
 /// Calcite lets a plugin's messages wait while a server has no time for them, and hands out all that wait once it has. So a player has one portion on its way at
 /// most. What comes up meanwhile is gathered here, each question once, and goes when the region is done with what it was asked before.
+///
+/// What a region sends goes out as the next tick starts, and what the server changes in this one goes out before that. So a block that falls a tick after the
+/// one it hung on was dug would be told as air first and then as it hung, and stay there for good. Hence an answer that the server has told of the same place
+/// since the question went is left out: the client has it right by then.
 module asking
 
-import blocks.{ask, ask_aims, ask_plants, ask_tried, heard, is_heard}
+import blocks.{answers, ask, ask_aims, ask_plants, ask_tried, heard, packet_id}
 import calcite.{Connection, NetCtx}
 import memory.{custom_payload}
 import refract.geysers.{Near}
@@ -13,7 +17,7 @@ import refract.in_the_way.{Aim}
 import refract.pipeline.{Output}
 import refract.pours.{Look}
 import refract.water_plants.{Click}
-import refract.wire.{MAX_STRING, Position, Writer}
+import refract.wire.{MAX_STRING, Position, Reader, Writer}
 import springs.{ask_springs}
 
 /// How many questions go at once. For each the region looks at some blocks.
@@ -24,6 +28,9 @@ const KEPT: usize = 64
 
 /// How many ticks later a portion of which nothing is heard is taken for lost.
 const PATIENCE: i64 = 200
+
+/// How many places the server has told of are remembered while a portion is on its way: a chunk section of them.
+const TOLD: usize = 4096
 
 /// Questions by their kind, as `Output` has them.
 struct Questions {
@@ -55,8 +62,14 @@ pub struct Asking {
     /// How many messages the region isn't done with, and since when.
     flying: usize = 0
     since: i64 = 0
-    /// The packet it says so in.
+    /// The packet it says so in, and those with a block and with several.
     said_in: u32 = 0
+    one_in: u32 = 0
+    more_in: u32 = 0
+    /// The places the server has told of since the portion went, as `Position.pack_xzy` packs them.
+    told: Set<i64> = Set<i64>()
+    /// Whether the blocks that come in now are the region's answers.
+    answering: bool = false
 }
 
 impl Asking {
@@ -80,12 +93,23 @@ impl Asking {
     /// Whether there is something to ask.
     pub fn waits(self) -> bool { return not self.waiting.is_empty() }
 
-    /// Whether the server's packet `id` may be the region's word that it is done with a message.
-    pub fn listens(self, id: u32) -> bool { return self.flying > 0 and id == self.said_in }
+    /// Whether the server's packet `id` may be the region's word that it is done with a message, or a block that has to do with its answers.
+    pub fn listens(self, id: u32) -> bool { return self.flying > 0 and (id == self.said_in or id == self.one_in or id == self.more_in) }
 
-    /// Whether `body` is that word.
-    pub fn takes(mut self, body: List<u8>) -> bool {
-        if not is_heard(body) { return false }
+    /// Whether the server's packet `id` with `body` isn't for the client: the region's word, or an answer that is older than what the server has told since.
+    pub fn takes(mut self, id: u32, body: List<u8>) -> bool {
+        if id != self.said_in {
+            let places = changed(body, id == self.more_in)
+            if self.answering { return places.any(|p| self.told.contains(p)) }
+            for p in places { if self.told.len() < TOLD { self.told.insert(p) } }
+            return false
+        }
+        if body == answers() {
+            self.answering = true
+            return true
+        }
+        if body != heard() { return false }
+        self.answering = false
         if self.flying > 0 { self.flying -= 1 }
         return true
     }
@@ -94,6 +118,8 @@ impl Asking {
     pub fn send(mut self, net: NetCtx, current: Connection, protocol: i32, now: i64) {
         let p = self.next(now) else return
         self.said_in = custom_payload()
+        self.one_in = packet_id("block_change") ?? self.said_in
+        self.more_in = packet_id("multi_block_change") ?? self.said_in
         // The server may not know the player yet, and then there is nobody to wait for.
         self.flying = ask(net, current, protocol, p.asks, p.around, p.digs, p.picks, p.looks, p.halves) + ask_tried(net, current, p.tried) + ask_plants(net, current, protocol, p.plants) + ask_aims(net, current, protocol, p.aims) + ask_springs(net, current, p.springs)
     }
@@ -111,8 +137,30 @@ impl Asking {
         // Each kind is a message.
         self.flying = p.sizes()[..].filter(|n| n > 0).len()
         self.since = now
+        self.told.clear()
+        self.answering = false
         return some(p)
     }
+}
+
+// The places in a `block_change`, or in a `multi_block_change` if `many`, as `Position.pack_xzy` packs them.
+fn changed(body: List<u8>, many: bool) -> List<i64> {
+    var out = List<i64>()
+    var r = Reader.new(body.copy())
+    let ok(first_word) = r.i64() else return out
+    if not many {
+        out.push(first_word)
+        return out
+    }
+    // The section and the blocks in it, as step s777_778 reads them (`MultiBlockChange`).
+    let (x, y, z) = (i32.wrap(first_word >> 42), i32.wrap((first_word << 44) >> 44), i32.wrap((first_word << 22) >> 42))
+    let ok(n) = r.count(TOLD) else return out
+    for _ in 0usize..n {
+        let ok(record) = r.varlong() else return out
+        let within = i32.wrap(record & 0xFFF)
+        out.push(Position { x: x * 16 + (within >> 8), y: y * 16 + (within & 15), z: z * 16 + ((within >> 4) & 15) }.pack_xzy())
+    }
+    return out
 }
 
 // Adds those of `more` that aren't in `all` yet.
@@ -155,7 +203,7 @@ fn a_players_questions_go_in_portions() {
     var around = List<Position>()
     var tried = 0usize
     while a.flying > 0 {
-        for _ in 0..a.flying { assert(a.takes(heard())) }
+        for _ in 0..a.flying { assert(a.takes(0, heard())) }
         let p = a.next(100) else break
         let n = p.sizes()[..].sum()
         assert(n <= PORTION, "{n}")
@@ -180,9 +228,45 @@ fn one_question_at_a_time_and_the_next_when_that_is_answered() {
     // What isn't the region's word is somebody else's.
     var w = Writer.new()
     w.string(String("minecraft:brand"), MAX_STRING)
-    assert(not a.takes(w.into_bytes()) and a.next(7) == none)
-    assert(a.takes(heard()) and a.next(7)!.digs.len() == 1)
+    assert(not a.takes(0, w.into_bytes()) and a.next(7) == none)
+    assert(a.takes(0, heard()) and a.next(7)!.digs.len() == 1)
     // A word that never comes isn't waited for.
     a.hear(out)
     assert(a.next(7 + PATIENCE - 1) == none and a.next(7 + PATIENCE) != none)
+}
+
+// A `block_change` at `x`, `y`, -6.
+fn block(x: i32, y: i32, state: i32) -> List<u8> {
+    var w = Writer.new()
+    w.i64(Position { x: x, y: y, z: -6 }.pack_xzy())
+    w.varint(state)
+    return w.into_bytes()
+}
+
+@test
+fn an_answer_older_than_what_the_server_said_is_left_out() {
+    var a = Asking { said_in: 1, one_in: 2, more_in: 3 }
+    // Nothing is asked, so nothing is looked at.
+    assert(not a.listens(1) and not a.listens(2) and not a.listens(3))
+    var out = Output.new()
+    out.around.push(Position { x: 12, y: -57, z: -6 })
+    a.hear(out)
+    assert(a.next(5) != none and a.listens(1) and a.listens(2) and a.listens(3))
+    // What hung on the block that was dug falls, and so do two further along, which come in one packet.
+    assert(not a.takes(2, block(12, -58, 0)))
+    var w = Writer.new()
+    // Section -1, -4, -1, and in it 15, 6, 10 and 14, 6, 10, both air.
+    w.i64((i64(-1) << 42) | ((i64(-1) & 0x3FFFFF) << 20) | (i64(-4) & 0xFFFFF))
+    w.varint(2)
+    w.varlong(0xFA6)
+    w.varlong(0xEA6)
+    assert(not a.takes(3, w.into_bytes()))
+    // The region looked before that. Of its answers those three are too old, and the fourth is news.
+    assert(a.takes(1, answers()))
+    assert(a.takes(2, block(12, -58, 35670)) and a.takes(2, block(-1, -58, 35670)) and a.takes(2, block(-2, -58, 35670)))
+    assert(not a.takes(2, block(13, -57, 35670)))
+    assert(a.takes(1, heard()) and not a.listens(2))
+    // The next portion starts afresh.
+    a.hear(out)
+    assert(a.next(6) != none and a.takes(1, answers()) and not a.takes(2, block(12, -58, 35670)))
 }
