@@ -291,9 +291,9 @@ fn drawn(r: mut Reader) -> bool ! Error {
 fn shows(ctx: mut Ctx<Store>, entity: i32, index: u8) ! Error {
     let state = try ctx.r.varint()
     ctx.w.varint(ctx.store.look.plain_of(ctx.store.down.maps.ids.maps.value.states, state))
-    let looks = ctx.store.down.looks else return
     let item = given(state)
-    if ctx.words.client < NUMBERED or item == 0 or not looks.draws(item) { return }
+    let there = if let looks = ctx.store.down.looks { item != 0 and looks.draws(item) } else { false }
+    if ctx.words.client < NUMBERED or not there { return }
     ctx.w.u8(u8.wrap(ctx.store.metadata_index(entity, index)))
     ctx.w.varint(ITEM_STACK)
     // One of it, which says nothing of itself.

@@ -12,7 +12,7 @@ pub const CHANNEL: str = "refract:full"
 pub const FIRST: i32 = 477
 pub const LAST: i32 = 761
 
-const MOST: usize = 65536
+const MOST: i32 = 65536
 /// Behind the IDs of the newer items come other looks of theirs.
 const IDS: i32 = 10000
 
@@ -38,9 +38,9 @@ pub fn message(all: List<i32>) -> List<u8> {
 pub fn hear(r: mut Reader) -> List<i32> ! WireError {
     var all = List<i32>()
     var next = 0
-    for _ in 0usize..(try r.count(MOST)) {
+    for _ in 0..(try r.varint()).min(MOST) {
         next += try r.varint()
-        for _ in 0usize..(try r.count(MOST)) {
+        for _ in 0..(try r.varint()).min(MOST) {
             all.push(next)
             next += 1
         }
@@ -49,7 +49,7 @@ pub fn hear(r: mut Reader) -> List<i32> ! WireError {
 }
 
 /// The number in `custom_model_data` for the model at full size of item `item` of 1.19.4, whose stack has the number `now`, or 0 for none. None if the pack has no such model.
-pub fn number(all: List<i32>, item: i32, now: i32) -> i32? {
+pub fn number_of(all: List<i32>, item: i32, now: i32) -> i32? {
     let wanted = if now == 0 { OWN_FULL + item } else if now > MODEL_BASE and now < MODEL_BASE + IDS { now - MODEL_BASE + FULLER } else { return none }
     var (low, high) = (0usize, all.len())
     while low < high {
@@ -66,9 +66,9 @@ fn the_blocks_there_are_come_across() ! WireError {
         assert((try r.string(MAX_STRING)) == CHANNEL)
         assert((try hear(mut r)) == all and r.left() == 0usize)
         let there = not all.is_empty()
-        assert((number(all, 1, 0) == some(MODEL_BASE + OWN_FULL + 1)) == there and number(all, 3, 0) == none)
-        assert((number(all, 1, MODEL_BASE + 9) == some(MODEL_BASE + FULLER + 9)) == there and number(all, 1, MODEL_BASE + 5) == none)
+        assert((number_of(all, 1, 0) == some(MODEL_BASE + OWN_FULL + 1)) == there and number_of(all, 3, 0) == none)
+        assert((number_of(all, 1, MODEL_BASE + 9) == some(MODEL_BASE + FULLER + 9)) == there and number_of(all, 1, MODEL_BASE + 5) == none)
         // A number of the server's own, and another look of a newer item.
-        assert(number(all, 1, 9) == none and number(all, 1, MODEL_BASE + IDS + 9) == none)
+        assert(number_of(all, 1, 9) == none and number_of(all, 1, MODEL_BASE + IDS + 9) == none)
     }
 }

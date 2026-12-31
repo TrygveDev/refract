@@ -5,7 +5,7 @@ import nbt.tag.{Form, read, write}
 import std.nbt.{Tag}
 import steps.s761_762.worn.{OTHERS, TURNS, WORN}
 import textures.looks.{MODEL_BASE}
-import types.full.{number}
+import types.full.{number_of}
 import wire.{Reader, WireError, Writer}
 
 struct Block {
@@ -66,7 +66,7 @@ pub fn by_number(kind: rune, item: i32, client: i32, r: mut Reader) -> rune {
 /// `stack`, which is item `item` of 1.19.4 and drawn on a head as `kind`, as the client reads it, with the number of the model that is as large there as a block, if the pack has one: `full` is what that has. Else empty.
 pub fn larger(stack: List<u8>, kind: rune, item: i32, full: List<i32>) -> List<u8> {
     if full.is_empty() or stack.is_empty() or not (kind == 'b' or kind == 'r' or kind == 't' or kind == 'l') { return [] }
-    return (enlarged(stack, item, full) catch none) ?? []
+    return if let ok(its) = enlarged(stack, item, full) { its ?? [] } else { [] }
 }
 
 fn enlarged(stack: List<u8>, item: i32, full: List<i32>) -> List<u8>? ! WireError {
@@ -78,8 +78,8 @@ fn enlarged(stack: List<u8>, item: i32, full: List<i32>) -> List<u8>? ! WireErro
     var fields = LinkedMap<String, Tag>()
     if let root = try read(mut r, Form.Named) { if let Tag.Compound(had) = root { fields = had.copy() } }
     let now = if let has = fields.find(NUMBER) { if let Tag.Int(n) = has { n } else { return none } } else { 0 }
-    let number = number(full, item, now) else return none
-    fields.insert(String(NUMBER), Tag.Int(number))
+    let wanted = number_of(full, item, now) else return none
+    fields.insert(String(NUMBER), Tag.Int(wanted))
     var w = Writer.new()
     w.raw(stack[..head])
     write(mut w, Form.Named, some(Tag.Compound(fields)))
