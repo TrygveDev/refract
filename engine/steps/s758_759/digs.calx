@@ -9,6 +9,10 @@
 /// what the server last said of each block being dug, to say it again when the number comes. Of
 /// some refusals the server says nothing at all; the host is asked for those blocks.
 ///
+/// The server says nothing either of what is out of the player's reach, which happens when it has teleported them while the dig
+/// was on its way. The host doesn't look that far, so there the chunk comes once more. A block the client has put
+/// down is told of at once when the server hears of it, so one that it says nothing of (`puts`) goes the same way.
+///
 /// A client that breaks a block at once sends only the start of the dig (`startDestroyBlock`:
 /// creative mode, or a block one tick digs through, 1.18.2 client jar; the same in 1.8.9's
 /// `clickBlock`). The server breaks it at the start too, if it is the block the client sees. A
@@ -18,6 +22,8 @@
 /// itself until the time has passed (`ServerPlayerGameMode.tick`, 1.18.2 jar). What the client is
 /// shown plays no part, only what it does.
 module steps.s758_759.digs
+
+import wire.{Position}
 
 /// `player_action`'s first three actions, the ones that dig (`ServerboundPlayerActionPacket.Action`,
 /// 1.18.2 and 1.19 jars).
@@ -33,6 +39,12 @@ const MOST: usize = 64
 /// when the tick is short of time, and up to 29d55d1 a message to a region is lost with it, one in
 /// five on a busy machine. It has no answer either for a block out of the player's reach.
 const REPEATS: i32 = 10
+
+/// How far from the player's eyes the host looks, and how high these are (`REACH` and `EYES` in `plugin/blocks.calx`).
+const REACH: f64 = 5.5
+const EYES: f64 = 1.62
+/// So many chunks at most are sent once more in one second. The others wait for the next.
+const CHUNKS: usize = 4
 
 /// So many movements in a row without a swing say that the client digs no more. It swings its arm
 /// in every tick of a dig, before it moves (`Minecraft.continueAttack`, 1.18.2 client jar;
@@ -86,22 +98,42 @@ struct Asked {
     left: i32
 }
 
+/// Where the client may have put a block down.
+struct Put {
+    /// The block position, packed as on the wire.
+    at: i64
+    /// The number of the click.
+    sequence: i32
+}
+
+/// What is to be shown again.
+pub struct Owed {
+    /// The blocks to ask the host for.
+    pub blocks: List<i64> = []
+    /// The chunks to send once more, by x and z.
+    pub chunks: List<(i32, i32)> = []
+}
+
 pub struct Digs {
     list: List<Dig>
     asked: List<Asked>
+    puts: List<Put>
+    /// Where the client last said that the player is, since there is something here.
+    feet: (f64, f64, f64)?
     /// Blocks that have come back to the client by what the server said after the finish, and those of which it isn't known any more (`parted`).
     back: List<i64>
 }
 
 impl Digs {
     pub fn new() -> Digs {
-        return Digs { list: List<Dig>(), asked: List<Asked>(), back: [] }
+        return Digs { list: List<Dig>(), asked: List<Asked>(), puts: [], feet: none, back: [] }
     }
 
     /// The client sent `action` for the side `face` of the block at `at`, and the server gets it as
     /// `sequence`. Before a start, the digs of `unfinished` are to be finished.
     pub fn client(mut self, action: i32, at: i64, face: u8, sequence: i32) {
         if action == START {
+            if self.is_empty() { self.feet = none }
             if self.list.len() >= MOST {
                 _ = self.list.remove(0usize)
             }
@@ -117,6 +149,18 @@ impl Digs {
             }
         }
     }
+
+    /// The client used what it holds on a block, and the server gets that as `sequence`. It may have put a block down in one of `places`.
+    pub fn put(mut self, places: List<i64>, sequence: i32) {
+        if self.is_empty() { self.feet = none }
+        for at in places {
+            if self.puts.len() >= MOST { _ = self.puts.remove(0usize) }
+            self.puts.push(Put { at: at, sequence: sequence })
+        }
+    }
+
+    /// The client says that the player is at `x`, `y` and `z`.
+    pub fn stands(mut self, x: f64, y: f64, z: f64) { self.feet = some((x, y, z)) }
 
     /// The client is about to start another dig. Returns the ones it has left without a finish, for
     /// the step to finish: it aborts every other dig before it starts the next.
@@ -156,14 +200,24 @@ impl Digs {
         }
     }
 
-    /// A second has gone by. Returns the blocks to ask the host for.
-    pub fn owed(mut self) -> List<i64> {
-        var out = List<i64>()
+    /// A second has gone by. Returns the blocks to ask the host for, and the chunks of those it doesn't look at.
+    pub fn owed(mut self) -> Owed {
+        var out = Owed {}
         for i in 0usize..self.asked.len() {
             self.asked[i].left -= 1
-            if self.asked[i].left < REPEATS {
-                out.push(self.asked[i].at)
+            if self.asked[i].left >= REPEATS { continue }
+            let at = self.asked[i].at
+            if not self.far(at) {
+                out.blocks.push(at)
+                continue
             }
+            let chunk = chunk_of(at)
+            if not out.chunks.contains(chunk) {
+                if out.chunks.len() >= CHUNKS { continue }
+                out.chunks.push(chunk)
+            }
+            // Once is enough: a client that no longer has the chunk gets it with all that is in it when it comes near.
+            self.asked[i].left = 0
         }
         self.asked.retain(|a| a.left > 0)
         return out
@@ -172,6 +226,7 @@ impl Digs {
     /// The server said the block at `at` is `state`.
     pub fn told(mut self, at: i64, state: i32) {
         self.asked.retain(|a| a.at != at)
+        self.puts.retain(|p| p.at != at)
         for i in 0usize..self.list.len() {
             if self.list[i].at == at {
                 self.hear(i, state)
@@ -179,15 +234,16 @@ impl Digs {
         }
     }
 
-    /// Whether no block is being dug or asked for, which spares `told` the blocks of a long packet.
+    /// Whether no block is being dug, put down or asked for, which spares `told` the blocks of a long packet.
     pub fn is_empty(self) -> bool {
-        return self.list.len() == 0 and self.asked.len() == 0
+        return self.list.len() == 0 and self.asked.len() == 0 and self.puts.len() == 0
     }
 
     /// The server sent chunk `x`, `z` whole: the client has every block of it again, and what
     /// was said before may be old.
     pub fn chunk(mut self, x: i32, z: i32) {
         self.asked.retain(|a| not in_chunk(a.at, x, z))
+        self.puts.retain(|p| not in_chunk(p.at, x, z))
         for i in 0usize..self.list.len() {
             if in_chunk(self.list[i].at, x, z) {
                 let doubted = self.list[i].told >= 0 or self.list[i].doubted
@@ -207,6 +263,7 @@ impl Digs {
     /// `parted` has it as well: the host is asked for it now.
     pub fn answered(mut self, sequence: i32) -> List<Kept> {
         var kept = List<Kept>()
+        var unheard = List<i64>()
         for d in self.list {
             if d.finish == 0 or d.finish > sequence { continue }
             if d.settled {
@@ -217,14 +274,17 @@ impl Digs {
                 kept.push(Kept { at: d.at, state: d.told })
                 continue
             }
-            self.asked.retain(|a| a.at != d.at)
-            if self.asked.len() >= MOST {
-                _ = self.asked.remove(0usize)
-            }
-            self.asked.push(Asked { at: d.at, left: REPEATS + 1 })
+            unheard.push(d.at)
             if d.doubted { self.back.push(d.at) }
         }
         self.list.retain(|d| d.finish == 0 or d.finish > sequence)
+        for p in self.puts { if p.sequence <= sequence { unheard.push(p.at) } }
+        self.puts.retain(|p| p.sequence > sequence)
+        for at in unheard {
+            self.asked.retain(|a| a.at != at)
+            if self.asked.len() >= MOST { _ = self.asked.remove(0usize) }
+            self.asked.push(Asked { at: at, left: REPEATS + 1 })
+        }
         return kept
     }
 
@@ -240,7 +300,17 @@ impl Digs {
     pub fn clear(mut self) {
         self.list.clear()
         self.asked.clear()
+        self.puts.clear()
         self.back.clear()
+    }
+
+    // Whether the host doesn't look at the block at `at` from where the player is, measured to the block's near side as it does.
+    fn far(self, at: i64) -> bool {
+        let feet = self.feet else return false
+        let p = Position.unpack_xzy(at)
+        let gap = |v: f64, low: i32| (f64(low) - v).max(v - f64(low) - 1.0).max(0.0)
+        let (dx, dy, dz) = (gap(feet.0, p.x), gap(feet.1 + EYES, p.y), gap(feet.2, p.z))
+        return dx * dx + dy * dy + dz * dz >= REACH * REACH
     }
 
     fn hear(mut self, i: usize, state: i32) {
@@ -265,10 +335,11 @@ impl Digs {
     }
 }
 
+// The chunk of the block at `at`, by x and z.
+fn chunk_of(at: i64) -> (i32, i32) { return (i32.wrap(at >> 42), i32.wrap((at << 26) >> 42)) }
+
 // Whether the block at `at` is in the chunk `x`, `z`.
-fn in_chunk(at: i64, x: i32, z: i32) -> bool {
-    return i32.wrap(at >> 42) == x and i32.wrap((at << 26) >> 42) == z
-}
+fn in_chunk(at: i64, x: i32, z: i32) -> bool { return chunk_of(at) == (x, z) }
 
 fn pos(x: i64, y: i64, z: i64) -> i64 {
     return ((x & 0x3FFFFFF) << 38) | ((z & 0x3FFFFFF) << 12) | (y & 0xFFF)
@@ -310,7 +381,7 @@ fn a_refused_dig_gets_its_block_back_at_once_though_its_chunk_came_meanwhile() {
         // What is there now only the host knows, and it is asked again if it doesn't answer.
         assert(is_kept(d.answered(2), if chunks == 0 { [(stone, 1)] } else { [] }), "{chunks}")
         assert(d.parted() == (if chunks == 0 { [] } else { [stone] }) and d.parted() == [], "{chunks}")
-        assert(d.owed() == [] and d.owed() == (if chunks == 0 { [] } else { [stone] }), "{chunks}")
+        assert(d.owed().blocks == [] and d.owed().blocks == (if chunks == 0 { [] } else { [stone] }), "{chunks}")
         d.told(stone, 1)
         assert(d.is_empty())
     }
@@ -344,8 +415,8 @@ fn a_block_the_server_never_spoke_of_is_asked_for() {
     assert(is_kept(d.answered(1), []))
     d.client(STOP, here, UP, 2)
     assert(is_kept(d.answered(2), []))
-    assert(d.owed() == [])
-    assert(d.owed() == [here])
+    assert(d.owed().blocks == [])
+    assert(d.owed().blocks == [here])
 }
 
 @test
@@ -355,9 +426,9 @@ fn a_block_the_server_needs_longer_for_does_not_come_back() {
     d.client(START, deepslate, UP, 1)
     d.client(STOP, deepslate, UP, 2)
     assert(is_kept(d.answered(2), []))
-    assert(d.owed() == [])
+    assert(d.owed().blocks == [])
     d.told(deepslate, 0)
-    assert(d.owed() == [] and d.is_empty())
+    assert(d.owed().blocks == [] and d.is_empty())
 }
 
 @test
@@ -369,23 +440,34 @@ fn a_block_is_asked_for_until_it_is_told() {
     d.client(STOP, here, UP, 2)
     d.client(START, there, UP, 3)
     d.client(STOP, there, UP, 4)
-    assert(is_kept(d.answered(4), []) and d.owed() == [])
-    assert(d.owed() == [here, there])
+    assert(is_kept(d.answered(4), []) and d.owed().blocks == [])
+    assert(d.owed().blocks == [here, there])
     // An acknowledgement comes every tick, too soon to ask again.
     assert(is_kept(d.answered(4), []))
-    assert(d.owed() == [here, there])
+    assert(d.owed().blocks == [here, there])
     d.told(here, 9)
-    assert(d.owed() == [there])
+    assert(d.owed().blocks == [there])
     d.chunk(1, 0)
-    assert(d.owed() == [] and d.is_empty())
+    assert(d.owed().blocks == [] and d.is_empty())
     // And not forever: there is no answer for a block out of reach.
     d.client(START, here, UP, 5)
     d.client(STOP, here, UP, 6)
-    assert(is_kept(d.answered(6), []) and d.owed() == [])
+    assert(is_kept(d.answered(6), []) and d.owed().blocks == [])
     for _ in 0..REPEATS {
-        assert(d.owed() == [here])
+        assert(d.owed().blocks == [here])
     }
-    assert(d.owed() == [] and d.is_empty())
+    assert(d.owed().blocks == [] and d.is_empty())
+}
+
+@test
+fn far_blocks_bring_their_chunks_a_few_at_a_time() {
+    var d = Digs.new()
+    for i in 0i64..6 { d.put([pos(i * 16, 64, 0), pos(i * 16 + 1, 64, 0)], 1) }
+    d.stands(8.0, 90.0, 8.0)
+    assert(is_kept(d.answered(1), []) and d.owed().chunks == [])
+    assert(d.owed().chunks == [(0, 0), (1, 0), (2, 0), (3, 0)])
+    let left = d.owed()
+    assert(left.chunks == [(4, 0), (5, 0)] and left.blocks == [] and d.is_empty())
 }
 
 @test
@@ -400,7 +482,7 @@ fn a_block_broken_at_once_is_finished_at_the_next_dig() {
     d.client(STOP, lantern, 4u8, 2)
     d.client(START, grass, UP, 3)
     d.told(grass, 0)
-    assert(is_kept(d.answered(3), []) and d.owed() == [])
+    assert(is_kept(d.answered(3), []) and d.owed().blocks == [])
     d.told(lantern, 0)
     // The server broke the grass at once too, and said so.
     assert(is_left(d.unfinished(), []) and d.is_empty())
