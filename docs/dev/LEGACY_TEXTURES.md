@@ -891,6 +891,9 @@ Without the pack some 2 s of the 5 are one picture, the first of the world, whic
 **1.16.5** is the slowest by far, and was again on another machine: 15.6 s first and 9.1 later (run 52976442049). From 1.14 on a game shows its loading screen meanwhile and doesn't stand still. By its thread dumps it reads files and models for some 3.5 s in several threads, makes sprites and their
 smaller copies for 2 to 3, puts the models together for 2 more, and then hands the large picture to the graphics card, which is 4096 by 2048 dots there and 1024 by 1024 without the pack.
 
+The size of that picture isn't the reason: 1.19.3 has one of the same size with the pack, for nearly as many pictures of mobs, and loads it in half the time. Up to 1.13.2 the pictures of mobs are
+[laid out closer](#how-long-a-game-loads). From 1.14 on that would take away 0.86 of the 1.58 million dots that 1.16.5 has of mobs (counted on 31 December 2026). It isn't done, as nothing says that a player would wait less.
+
 ## How it works
 
 **Items.** Every item of 26.4 an older game lacks goes to it as today's stand-in, with a mark that tells the game which
