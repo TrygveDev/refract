@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { itemId } from './data.js'
 import { FULLER, OWN_FULL, dressFull, placed, shownAsBlocks } from './full.js'
+import { addNumbers, edit, text } from './files.js'
 import { above } from './mappings.js'
 
 const BASE = 14000000
@@ -94,4 +95,20 @@ test('so does a newer one, by the model the pack has for it, and not what has ot
 
 test('a block that is flat for this game stops the build', () => {
   assert.throws(() => packed(754, [], name => name === 'stone' ? 'ladder' : name), /no block on a head/)
+})
+
+test('the numbers of the mobs and windows go before those of the items in a model that has both', () => {
+  const own = { parent: 'item/generated', textures: { layer0: 'item/book' } }
+  const client = { json: () => own }
+  const number = (n, model) => ({ predicate: { custom_model_data: n }, model })
+  const [mobs, sizes] = [[number(5, 'mob'), number(6, 'book')], [number(50, 'large'), number(51, 'book')]]
+  const file = 'assets/minecraft/models/item/book.json'
+  for (const had of [text({ ...own, overrides: sizes }), edit('book.json', [[90, 0, `,"overrides":${JSON.stringify(sizes)}`]])]) {
+    const files = new Map([[file, had]])
+    addNumbers(files, client, 'book', mobs)
+    assert.deepEqual(files.get(file).json, { ...own, overrides: [...mobs, ...sizes] })
+  }
+  const files = new Map()
+  addNumbers(files, client, 'book', mobs)
+  assert.deepEqual(files.get(file).json, { ...own, overrides: mobs })
 })

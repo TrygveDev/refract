@@ -2,7 +2,7 @@
 // whole window, cut from the newest client's own picture of it and laid so that each of its slots is where the chest has one. What changes while the
 // window is open, such as a slot of a crafter that is off, is an item too. The engine puts them there (engine/types/pictures.calx) and has the same numbers.
 import { itemId } from './data.js'
-import { SINCE, copy, filled, sheet, text } from './files.js'
+import { SINCE, addNumbers, copy, filled, sheet, text } from './files.js'
 import { DEFINED, NAMED } from './items.js'
 import { alphaOf } from './states.js'
 import { wornModel } from './worn.js'
@@ -262,9 +262,6 @@ export function dressWindows (pack, client, newest) {
   } else if (protocol >= NAMED) {
     pack.files.set('assets/refract/models/item/window.json', text({ parent: usual, overrides }))
   } else {
-    const file = `assets/minecraft/models/item/${BOOK}.json`
-    if (pack.files.has(file)) throw new Error(`${BOOK} shows something else already`)
-    const { parent, textures, overrides: old = [] } = client.json(`models/item/${BOOK}.json`)
-    pack.files.set(file, text({ parent, textures, overrides: [...old, ...overrides] }))
+    addNumbers(pack.files, client, BOOK, overrides)
   }
 }

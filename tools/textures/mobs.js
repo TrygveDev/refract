@@ -4,7 +4,7 @@
 import { NUMBERED } from './coats.js'
 import { itemId, items } from './data.js'
 import { DEFINED, NAMED } from './items.js'
-import { SINCE, copy, faint, isSquare, misread, mobPart, repaint, sheet, square, text } from './files.js'
+import { SINCE, addNumbers, copy, faint, isSquare, misread, mobPart, repaint, sheet, square, text } from './files.js'
 import { WORN } from './version.js'
 import { wornModel } from './worn.js'
 
@@ -1148,10 +1148,7 @@ export function dressMobs (pack, client, newest) {
   } else if (protocol >= NAMED) {
     pack.files.set('assets/refract/models/item/mob.json', text({ parent: usual, overrides }))
   } else {
-    const file = `assets/minecraft/models/item/${CARRIER}.json`
-    if (pack.files.has(file)) throw new Error(`${CARRIER} shows something else already`)
-    const { parent, textures, overrides: old = [] } = client.json(`models/item/${CARRIER}.json`)
-    pack.files.set(file, text({ parent, textures, overrides: [...old, ...overrides] }))
+    addNumbers(pack.files, client, CARRIER, overrides)
   }
 }
 

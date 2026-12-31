@@ -57,6 +57,20 @@ export function asOlder (newest, file, own, overrides) {
 }
 
 /**
+ * Puts `overrides`, each with a number, into the model of `item` in `files`, the pack of a game whose own files are `client`, among those it may have there already. A game takes the last one that fits, so
+ * the higher numbers come later.
+ */
+export function addNumbers (files, client, item, overrides) {
+  const file = `assets/minecraft/models/item/${item}.json`
+  const { parent, textures, overrides: own = [] } = client.json(`models/item/${item}.json`)
+  const there = files.get(file)
+  // As `text` or as an edit has it, whose last one that is.
+  const had = !there ? own : there.kind === 0 ? there.json.overrides : JSON.parse(`{${there.edits.at(-1)[2].slice(1)}}`).overrides
+  const number = ({ predicate }) => predicate.custom_model_data ?? 0
+  files.set(file, text({ parent, textures, overrides: [...had, ...overrides].sort((a, b) => number(a) - number(b)) }))
+}
+
+/**
  * The model in `file` cut along the holes in `pictures`: [{ key, name, file }], where a picture without holes
  * has no `file`. `how` as engine/textures/cutout.calx reads it. The models in the files `more` become part of it.
  */
