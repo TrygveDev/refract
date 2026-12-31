@@ -741,7 +741,7 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
     if rides {
         if wants and (changed or other or shown.words.lines.is_empty()) {
             try costs(mut ctx, shown.text)
-            shown.words = written(shown, how, shown.words)
+            shown.words = written(shown, how, false, shown.words)
             shown.printed = shown.words.size
             shown.laid = how
         } else if changed {
@@ -765,7 +765,7 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
     let had_size = shown.printed
     if not drawn { wanted = some(Said { lines: [String()] }) } else if changed or other or blank or shown.behind {
         try costs(mut ctx, shown.text)
-        let its = written(shown, how, shown.lines)
+        let its = written(shown, how, shown.vehicle != none and shown.client < CLOUDS, shown.lines)
         shown.printed = its.size
         wanted = some(its)
     }
@@ -811,9 +811,9 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
 // Counts what it takes to read `text`, where a client may ask for too much. What the server says has no limit, and then there is nothing to count.
 fn costs(ctx: mut Ctx<Store>, words: String) ! Error { if ctx.r.work_left() < NO_LIMIT / 2 { try ctx.r.work(parsing_work(words)) } }
 
-// What the text of `shown` says in lines that stand together as `how` says, where the client has `had`. Only those that aren't as they were there are written anew.
-fn written(shown: Shown, how: Layout, had: Said) -> Said {
-    let its = laid(shown.text, shown.width, shown.vehicle != none and shown.client < CLOUDS, how, if had.marks.len() == had.lines.len() { had.marks.copy() } else { [] })
+// What the text of `shown` says in lines that stand together as `how` says, or `joined` in one, where the client has `had`. Only those that aren't as they were there are written anew.
+fn written(shown: Shown, how: Layout, joined: bool, had: Said) -> Said {
+    let its = laid(shown.text, shown.width, joined, how, if had.marks.len() == had.lines.len() { had.marks.copy() } else { [] })
     var out = Said { lines: [], marks: its.marks.copy(), size: its.size }
     for (i, one) in its.lines.enumerate() { out.lines.push(if let words = one { words.copy() } else { had.lines[i].copy() }) }
     return out
