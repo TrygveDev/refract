@@ -152,7 +152,11 @@ export async function make (entry, world, minecraftData) {
   const marks = chosen?.left.flatMap(({ block }) => markOf(block)) ?? []
   const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same' && !marks.some(({ block }) => block === one.block)), ...hangs?.left ?? [], ...owners(chosen.empty, newest, world.facts).map(({ block }) => ({ block: flat ? drawnHere(block) : block })), ...lain(newest, world.facts, protocol)]) : { coats: [], not: [] }
   coats.push(...marks)
-  if (chosen && !flat && wearing) coats.push(...bookOn(chosen.shown, newest))
+  if (chosen && !flat && wearing) {
+    // Keep the bush on leaves in the distance. Up close, leave the space below the crown open.
+    const bushes = chosen.shown.filter(({ block }) => block.name === 'azalea' || block.name === 'flowering_azalea')
+    coats.push(...lay(bushes).coats, ...bookOn(chosen.shown, newest))
+  }
   if (chosen && !stands) {
     const find = beneath({ newest, client, chosen, protocol, down: below(protocol) })
     coats.push(...closeUp(newest, chosen.shown, (block, look, coat, now) => find(block, look, coat, false, now)))
