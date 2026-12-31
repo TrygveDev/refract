@@ -46,9 +46,9 @@ async function soon (check, ms) {
  * summary of every connection. `latency` puts a relay with that round trip before the server, and
  * `clicks: { gap, tries }` sets the fast-clicks stage. With `packs` the player has said yes to the
  * resource pack Refract offers, and the stages start once it is loaded. `beside` are other plugins
- * on the server. A stage can name `dataPacks` of ours (lib/data-pack.js) it needs there.
+ * on the server, and `calciteProperties` are more lines of its calcite.properties, which `hides` has a name for (hidden-ores.js). A stage can name `dataPacks` of ours (lib/data-pack.js) it needs there.
  */
-export async function runSurvival ({ client: version, stages, plugin, calcite, task, logDir, log = () => {}, trace = false, latency = 0, clicks, packs = false, settings = '', beside = [], budget }) {
+export async function runSurvival ({ client: version, stages, plugin, calcite, task, logDir, log = () => {}, trace = false, latency = 0, clicks, packs = false, settings = '', beside = [], budget, calciteProperties, hides }) {
   const protocol = toProtocol(version)
   fs.mkdirSync(logDir, { recursive: true })
   const report = {
@@ -62,7 +62,7 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
     backend = await startCalcite({
       port: portsFor(task).backend, calcite, plugin, beside, gamemode: 'survival', dataPacks: [...new Set(stages.flatMap(s => s.dataPacks ?? []))],
       // Without an op the area protects nothing. Stage `protected` makes one for a while.
-      properties: { difficulty: 'easy', 'spawn-protection': 16 }, copyLogTo: logFile,
+      properties: { difficulty: 'easy', 'spawn-protection': 16 }, copyLogTo: logFile, calciteProperties,
       ...budget && { capabilities: `${fs.readFileSync(path.join(repoRoot(), 'plugin', 'capabilities.toml'), 'utf8')}frame-budget-ms = ${budget}\n` },
       pluginConfig: pluginConfig({ trace, username: USERNAME }) + (packs ? PACKS_ON : PACKS_OFF) + `${settings}\n`
     })
@@ -113,7 +113,7 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
           if (still) throw new Error(`no clean start: ${still}`)
         }
         server.unloaded = 0
-        ctx = new StageContext({ server, client, log, options: { latency, clicks, packs } })
+        ctx = new StageContext({ server, client, log, options: { latency, clicks, packs, hides } })
         await timed((async () => {
           result.detail = await stage.run(ctx) ?? null
           await ctx.compare()
