@@ -1,7 +1,7 @@
 // The blocks of one version's pack: which states they go on, and the files that give those their looks.
 import { carriers, idle, strays } from './carriers.js'
 import { keptForClicks } from './clicks.js'
-import { stateOf } from './data.js'
+import { blocks, stateOf } from './data.js'
 import { apartBy, colorOf, nearest } from './far.js'
 import { fewer, least } from './fewer.js'
 import { bare, faint, lastOf, lit, resolve, text, tint } from './files.js'
@@ -12,7 +12,7 @@ import { applies, drawer, drawings, halved, holed, locks, still, texture } from 
 import { COLORS, tintOf } from './tint.js'
 import { lentMet, setAside } from './under.js'
 import { asUnseen } from './unseen.js'
-import { fromAfar, inOrder, wanted } from './wanted.js'
+import { fromAfar, inOrder, looked, wanted } from './wanted.js'
 
 /** The protocols that first read a form of model or blockstate that older games fail on. */
 const SINCE = {
@@ -40,6 +40,7 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   // In 1.13 a change next door can remove a cane growing away from water. Send its block again as for saplings.
   if (keepAges && !old) for (const s of usable) if (s.block === 'sugar_cane') s.turns = true
   const now = look => states[down[look.states[0]]]
+  const met = coats ? setAside(usable, states, id => up[id], protocol).empty.filter(e => e.near) : []
   const lacks = wanted(newest.jar, newest.facts, down, up, idle, protocol < SINCE.z ? halved : undefined).map(prepare)
   const unlike = block => {
     const look = block.looks.find(l => l.usual) ?? block.looks[0]
@@ -48,11 +49,15 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
     return mine && its ? apartBy(mine, its) : null
   }
   const missing = old ? coats ? fromAfar(lacks.map(upright), often, unlike) : inOrder(lacks.map(upright), often, true) : inOrder(lacks, often, false, protocol >= OWN ? needs : undefined)
+  // What is lent for who is within reach is a block players meet. Farther off it takes a spare state as any newer block does, and before those.
+  const reals = [...new Set(met.map(({ carrier }) => carrier.block))].map(name => prepare(looked(newest.jar, blocks.get(name), newest.facts, idle)))
+  missing.unshift(...reals)
   const right = alreadyRight(newest.jar, client.jar, now, up)
   for (const b of missing) {
     if (old && !coats) settle(b)
     // Both halves of a door have to be of one kind.
     if (old && idle(b.facts.class)) b.alike = true
+    if (reals.includes(b)) continue
     if (toldOf(b.name, protocol) || asUnseen(b, now) || b.looks.every(l => right(b, l))) b.why = 'same'
     else if (!b.why && b.looks.some(l => !reads(newest.jar, l, protocol))) b.why = 'unread'
   }
@@ -67,6 +72,9 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
     const found = hung(match(missing, lend, now, protocol), lend, now, protocol)
     for (const [b, looks] of whole) b.looks = looks
     pairUp(found.shown, lend, newest.jar, client.jar)
+    for (const { carrier, near } of empty) {
+      if (near) carrier.to = found.shown.find(({ block }) => block.name === carrier.block)?.looks.find(({ look }) => look.states.includes(carrier.as))?.carrier.id ?? carrier.id
+    }
     return { ...found, spare: usable, empty, clicks, states, missing, pairs: pairs(found, down, up), without }
   }
   const without = names => {

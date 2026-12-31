@@ -99,7 +99,8 @@ pub struct Coats {
 }
 
 // What flies off what lies under these is their own, what lies under these can't be seen, and these are only shown to who is near.
-const PLACE: i32 = 5
+const PLACE: i32 = 6
+const NEAR: i32 = 32
 const ITSELF: i32 = 16
 const UNSEEN: i32 = 2
 const CLOSE: i32 = 1
@@ -114,6 +115,8 @@ pub struct Under {
     pub unseen: bool = false
     /// The block is small, and there can be hundreds of it: it is only shown to who is near.
     pub close: bool = false
+    /// The block is only shown to who is within reach of it, and farther off it is right without.
+    pub near: bool = false
     /// What flies off it is what flies off the block itself, and not off the stand-in.
     pub itself: bool = false
 }
@@ -159,7 +162,7 @@ impl Coats {
         let pattern = self.blocks[block].pattern
         if self.has_lid(pattern, at) { return Under {} }
         let code = self.codes[pattern][at]
-        return Under { place: code >> PLACE, leans: (code >> 2) & 3, unseen: code & UNSEEN != 0, close: code & CLOSE != 0, itself: code & ITSELF != 0 }
+        return Under { place: code >> PLACE, leans: (code >> 2) & 3, unseen: code & UNSEEN != 0, close: code & CLOSE != 0, near: code & NEAR != 0, itself: code & ITSELF != 0 }
     }
 
     /// What lies under a chest while its lid is up, as `Under.place`: something drawn as nothing, or the lid of the client's own chest would show. 0 if there is nothing for it, and for all else.

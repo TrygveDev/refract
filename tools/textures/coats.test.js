@@ -104,9 +104,9 @@ test('a coat goes along with a stand-in that the game draws as far off its place
     const { patterns, unders } = dressCoats(new Files(newest, client, 767), coats)
     return [...unders, ...patterns.flatMap(states => states.map(([code]) => code))]
   }
-  assert.deepEqual([over(true, SLAB), over(false, SLAB)], [[7, 32 + 4 + 2], [7, 32 + 2]])
+  assert.deepEqual([over(true, SLAB), over(false, SLAB)], [[7, 64 + 4 + 2], [7, 64 + 2]])
   const goes = { moved: () => true, along: () => 1 }
-  assert.deepEqual([over(true, POST, { ...goes, stands: true }), over(true, POST, goes)], [[7, 32 + 4 + 2], [4]])
+  assert.deepEqual([over(true, POST, { ...goes, stands: true }), over(true, POST, goes)], [[7, 64 + 4 + 2], [4]])
 })
 
 test('a stand-in that would show may have another state in its place, but not under a sign', () => {
@@ -589,7 +589,7 @@ test('who is near what acts otherwise gets the game\'s own block that acts as it
   assert.deepEqual(near({ is: cane }), [])
   const files = new Files(jar, jar, 767)
   const coat = { block: { name: 'new', facts, looks: [{ parts: parts('low'), states: [0], is: is(9, low) }] }, bare: [], close: true }
-  assert.equal(dressCoats(files, [{ ...coat, unders: new Map([[coat.block.looks[0], { as: 1 }]]) }]).patterns[0][0][0], 33)
+  assert.equal(dressCoats(files, [{ ...coat, unders: new Map([[coat.block.looks[0], { as: 1 }]]) }]).patterns[0][0][0], 65)
 })
 
 test('an armor stand that faces south has the block on its head in the place it is for', () => {

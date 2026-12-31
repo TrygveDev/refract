@@ -57,6 +57,16 @@ const HORIZON: i32 = 256
 /// what all others leave over, or the walls of the house behind the meadow would be stand-ins.
 const CLOSE: i32 = 16
 
+/// What is right without a coat to who can't touch it (`Under.near`) has one only up to here, and keeps it a little farther, so that it doesn't come and go with every step along the edge. A player reaches 5 blocks from their eyes, which
+/// is up to 6 to the middle of a block, and has gone a block before the nearest are looked for.
+const NEAR: f64 = 8.0
+const KEPT: f64 = 2.0
+
+/// Who is fast has it as much earlier as they get on in so many ticks, or it would come behind them: a tick until the server hears of a step, the way there and back, and what the game needs for it. Up to so far.
+const AHEAD: f64 = 6.0
+const FAST: f64 = 32.0
+const JUMP: f64 = 8.0
+
 /// How far the player goes until the nearest are looked for anew.
 const AGAIN: f64 = 1.0
 
@@ -382,6 +392,8 @@ pub struct Laid {
     /// Where the player is, and where they were when the nearest were looked for. None if what is near changed since.
     at: Place?
     looked: Place?
+    /// How far they got in the last tick, or a little less than before that if they are slower now.
+    pace: f64 = 0.0
     /// What the client was shown in the world before.
     left: List<Shown>
     /// Whether the player is a spectator who sees armor stands that are invisible, and whether those would be ghosts to them. Then they see none.
@@ -467,6 +479,8 @@ struct Around {
     // The states they are of, and which of `kinds` each is. They stay when others are gathered.
     kinds: List<Kind> = []
     known: Map<i32, usize> = Map<i32, usize>()
+    // Up to where those are among them that only have a coat within reach, if there are more farther off.
+    near: f64 = f64(BEYOND)
 }
 
 impl Around {
@@ -481,10 +495,13 @@ impl Around {
     }
 
     // Gathers the blocks around `eye`, so many that the nearest with `most` displays are among them until the player has gone `STRIDE`, or all within `far` and `STROLL` if those have fewer.
-    fn gather(mut self, chunks: Map<i64, List<Coated>>, coats: Coats, most: usize, far: i32, plates: bool, marks: bool, shown: Map<i64, Shown>, eye: Place, counts: mut List<usize>) {
+    fn gather(mut self, chunks: Map<i64, List<Coated>>, coats: Coats, most: usize, far: i32, plates: bool, marks: bool, shown: Map<i64, Shown>, eye: Place, within: f64, counts: mut List<usize>) {
         self.ready = true
         self.eye = eye
         self.blocks.clear()
+        self.near = f64(BEYOND)
+        let stays_to = i32.saturate((within + KEPT) * (within + KEPT))
+        let known = i32.saturate((within + KEPT + STRIDE) * (within + KEPT + STRIDE))
         // Most blocks near each other are of a few states.
         var (last, kind) = (-1, 0usize)
         // How many displays there are, how many nearer than `nearer`, and whether that is enough.
@@ -570,16 +587,22 @@ impl Around {
                         kind = self.kind_of(coats, state)
                     }
                     if self.kinds[kind].mark and not marks { continue }
+                    let near = self.kinds[kind].under.near
+                    // There can be thousands of them in a meadow.
+                    if near and away > known {
+                        self.near = within + KEPT + STRIDE
+                        continue
+                    }
                     let closed = found[i].shut[n]
                     let shut = if plates { closed | (closed / TWO_BELOW) } else { closed }
                     // One in the ground has none wherever the player goes.
                     if shut != 0 and takes(self.kinds[kind].sides, 63 & ~shut) == 0 { continue }
                     let at = Position { x: x + i32.wrap(bx), y: y + i32.wrap(by), z: z + i32.wrap(bz) }
-                    let on = plates and shown.contains(key_of(at))
+                    let on = (plates or near) and shown.contains(key_of(at))
                     self.blocks.push(Near { away: away, at: at, kind: kind, shut: shut, on: on })
-                    if enough or (not first and all <= most) or away > far * far or (away > CLOSE * CLOSE and not on and self.kinds[kind].under.close) or (away > WITHIN * WITHIN and self.kinds[kind].mark) or (plates and not on and away > NEW * NEW) { continue }
+                    if enough or (not first and all <= most) or away > far * far or (near and away > stays_to) or (away > CLOSE * CLOSE and not on and self.kinds[kind].under.close) or (away > WITHIN * WITHIN and self.kinds[kind].mark) or (plates and not on and away > NEW * NEW) { continue }
                     let count = takes(self.kinds[kind].sides, (side_x[bx] | side_y[by] | side_z[bz]) & ~shut)
-                    counts[usize.wrap(place_in(if on { held(away) } else { away }))] += count
+                    counts[usize.wrap(place_in(if plates and on { held(away) } else { away }))] += count
                     total += count
                 }
             }
@@ -593,7 +616,11 @@ impl Around {
 
     // Has each block say how far off it counts as from `eye`, and gives how far off the last of the nearest is (`Near.counts`), with `most` displays. On 1.8, with `plates`, those that are shown count
     // as nearer than they are. None if one that isn't among these blocks can be nearer.
-    fn nearest(mut self, most: usize, far: i32, plates: bool, eye: Place, counts: mut List<usize>) -> i32? {
+    fn nearest(mut self, most: usize, far: i32, plates: bool, eye: Place, within: f64, counts: mut List<usize>) -> i32? {
+        let (mx, my, mz) = (eye.0 - self.eye.0, eye.1 - self.eye.1, eye.2 - self.eye.2)
+        let since = (mx * mx + my * my + mz * mz).sqrt()
+        if since + within + KEPT > self.near + 0.001 { return none }
+        let (comes, stays_to) = (i32.saturate(within * within), i32.saturate((within + KEPT) * (within + KEPT)))
         var all = 0usize
         let last_place = place_in(far * far)
         for near in mut self.blocks {
@@ -601,7 +628,7 @@ impl Around {
             let (dx, dy, dz) = (x + 0.5 - eye.0, y + 0.5 - eye.1, z + 0.5 - eye.2)
             near.away = i32.saturate(dx * dx + dy * dy + dz * dz)
             near.counts = NOT_NEAR
-            if near.away > far * far { continue }
+            if near.away > far * far or (self.kinds[near.kind].under.near and near.away > (if near.on { stays_to } else { comes })) { continue }
             let after = near.away > CLOSE * CLOSE and self.kinds[near.kind].under.close
             if (after and near.away > FAR * FAR) or (near.away > WITHIN * WITHIN and self.kinds[near.kind].mark) { continue }
             // As `seen` has it.
@@ -623,8 +650,7 @@ impl Around {
             counts[usize.wrap(near.counts)] += near.count
             all += near.count
         }
-        let (dx, dy, dz) = (eye.0 - self.eye.0, eye.1 - self.eye.1, eye.2 - self.eye.2)
-        let left = self.reach - (dx * dx + dy * dy + dz * dz).sqrt()
+        let left = self.reach - since
         // From here on some can be missing.
         let gap = if left >= f64(far) { i32.MAX } else if left <= 0.0 { 0 } else { place_in(if plates { held(i32.saturate((left * left).floor())) } else { i32.saturate((left * left).floor()) }) }
         var limit: i32? = if gap == i32.MAX { some(i32.MAX) } else { none }
@@ -1174,8 +1200,16 @@ impl Laid {
         self.looked = none
     }
 
-    /// The player is at `to`.
-    pub fn went(mut self, to: Place) { self.at = some(to) }
+    /// The player is at `to`. A game says so once a tick.
+    pub fn went(mut self, to: Place) {
+        if let was = self.at {
+            let (dx, dy, dz) = (to.0 - was.0, to.1 - was.1, to.2 - was.2)
+            let by = (dx * dx + dy * dy + dz * dz).sqrt()
+            // Who is somewhere else at once isn't fast.
+            if by < JUMP { self.pace = by.max(self.pace * 0.8) }
+        }
+        self.at = some(to)
+    }
 
     /// Where the player is, as far as the client has said.
     pub fn place(self) -> Place? { return self.at }
@@ -1195,6 +1229,7 @@ impl Laid {
         self.signs_left = false
         var signs = 0
         let eye = (at.0, at.1 + EYES, at.2)
+        let within = (NEAR + self.pace * AHEAD).min(FAST).min(f64(self.far) - KEPT)
         for old in self.left { gone(old, mut out) }
         self.left.clear()
         self.turn = i32.wrap(i64(self.turn) + 1)
@@ -1214,12 +1249,12 @@ impl Laid {
         } else {
             var found: i32? = none
             if self.around.ready {
-                found = self.around.nearest(most, self.far, self.plates, eye, mut self.counts)
+                found = self.around.nearest(most, self.far, self.plates, eye, within, mut self.counts)
                 anew = found == none
             }
             if anew {
-                self.around.gather(self.chunks, self.coats, most, self.far, self.plates, self.marks.are_seen(), self.shown, eye, mut self.counts)
-                found = self.around.nearest(most, self.far, self.plates, eye, mut self.counts)
+                self.around.gather(self.chunks, self.coats, most, self.far, self.plates, self.marks.are_seen(), self.shown, eye, within, mut self.counts)
+                found = self.around.nearest(most, self.far, self.plates, eye, within, mut self.counts)
             }
             limit = found ?? NOT_NEAR
         }
@@ -1325,7 +1360,8 @@ impl Laid {
                     continue
                 }
             }
-            gone(old, mut out)
+            // Its block is drawn in the chunk again, and not in the very same place if the game puts what lies under it off its own.
+            gone(old, mut out, self.coats.under(old.state).near)
             if still { out.push(Said.Over(place_of(key), old.state)) }
         }
         if signs > SIGNS {

@@ -20,7 +20,7 @@ import { dressArmor } from './armor.js'
 import { HANGS, dressSigns, fewer, real, thinned, under } from './signs.js'
 import { partsOf } from './states.js'
 import { dressTexts } from './texts.js'
-import { SHOWS, beneath, emptied, lain, overSkulls, owners, undrawn, under as lying } from './under.js'
+import { SHOWS, beneath, emptied, lain, overSkulls, owners, reached, undrawn, under as lying } from './under.js'
 
 // The first protocol (1.17) whose client learns from the server which tools dig a block.
 const TAGGED = 755
@@ -157,6 +157,7 @@ export async function make (entry, world, minecraftData) {
     const find = beneath({ newest, client, chosen, protocol, down: below(protocol) })
     coats.push(...closeUp(newest, chosen.shown, (block, look, coat, now) => find(block, look, coat, false, now)))
   }
+  if (chosen) coats.push(...reached(chosen))
   const empty = [...emptied(coats, client), ...putDown(chosen?.clicks ?? [], protocol)]
   if (empty.length) {
     chosen.pairs = pairsOf(chosen, below(protocol), up, empty)
