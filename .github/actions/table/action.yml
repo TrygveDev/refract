@@ -9,6 +9,9 @@ inputs:
   sheets:
     description: Also put the pictures of the same name from all the versions beside each other
     default: "false"
+  label:
+    description: What the names of the artifacts begin with
+    default: ""
 runs:
   using: composite
   steps:
@@ -16,10 +19,14 @@ runs:
       shell: bash
       env:
         RUNS: ${{ inputs.runs }}
-      run: node tests/harness/bin/real-client-table.js "$RUNS" | tee table.md >> "$GITHUB_STEP_SUMMARY"
+        LABEL: ${{ inputs.label }}
+      run: |
+        # A folder of its own for each artifact, called as that is.
+        if [ -n "$LABEL" ]; then for folder in "$RUNS/$LABEL"*; do if [ -d "$folder" ]; then mv "$folder" "$RUNS/${folder#"$RUNS/$LABEL"}"; fi; done; fi
+        node tests/harness/bin/real-client-table.js "$RUNS" | tee table.md >> "$GITHUB_STEP_SUMMARY"
     - uses: actions/upload-artifact@v4
       with:
-        name: table
+        name: ${{ inputs.label }}table
         path: table.md
         retention-days: 14
     - if: inputs.sheets == 'true'
@@ -37,7 +44,7 @@ runs:
     - if: always() && inputs.sheets == 'true'
       uses: actions/upload-artifact@v4
       with:
-        name: sheets
+        name: ${{ inputs.label }}sheets
         path: |
           ${{ runner.temp }}/sheets/*.jpg
           ${{ runner.temp }}/sheets/index.txt
