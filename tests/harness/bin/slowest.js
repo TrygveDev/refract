@@ -39,8 +39,8 @@ const DRESSED = { turns: 450, ms: 1.5 }
 // the 160th.
 const GROWTH = 1
 // Nothing else comes as often and is as large as a chunk, so on a server with many players this is where the time goes. In thousands of
-// turns, for a chunk of the walk. Up to 1.15.2 the blocks of a chunk are packed anew one by one.
-const chunkLimit = protocol => protocol < 735 ? 280 : 65
+// turns, for a chunk of the walk. Up to 1.15.2 the blocks of a chunk are packed anew.
+const chunkLimit = protocol => protocol < 735 ? 160 : 65
 
 // A sprint through a town of newer blocks, by a player whose pack lays displays over them: the nearest thousand change with every block they
 // go. In thousands of turns for each tick. It was 150 before the displays went past the steps (`engine/alike.calx`).

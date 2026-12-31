@@ -77,6 +77,8 @@ pub enum Effect {
     Close(String)
     /// Have the host send the client the block at a position of the server's world.
     AskBlock(Position)
+    /// The player hears a sound, as the newest server's packet for one at a place, whose body is `bytes[start..end]` (`Ctx.hears`).
+    Hears { start: usize, end: usize }
     /// The dig that begins at a position breaks the block there, of this state (`Ctx.breaks`).
     Breaks(Position, i32)
     /// Have the host say what it remembers about the player (`Ctx.recall`).

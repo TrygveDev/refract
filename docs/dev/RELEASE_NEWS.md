@@ -9,11 +9,14 @@ Check each claim against the release notes or [compatibility report](../COMPATIB
 Record later changes here when the pull request title alone would miss something important.
 Before the next release, move those details into its release files. Remove each line once you have covered it.
 
+- On 1.13 to 1.13.2 with the pack, you can see whether a lectern has a book on it.
 - **On 1.16 to 1.19.3, floating text from plugins has its own size with the pack, with its own box and its shadow.** It used to look like a name tag, however large the plugin made it. On 1.19.3 and older, floating text also stands a pixel lower, as on 26.4.
+- **On 1.9 to 1.19.3, players are no longer thrown out when a plugin takes away more than 64 moving blocks, items or texts at once.** That could happen on 0.5.0 too.
 - **On 1.9 to 1.19.3, floating text over a player or a mob no longer comes back with its old words** when it changed while it was too far away to see. A text that changed while it was on its way somewhere could keep its old words too.
 - **On 1.8 to 1.16.5 you can dig and build from y -64 to 319 by default.** You see 256 blocks of height at a time. When the view shifts, the picture can pause and F3 can be 64 blocks off. An update keeps `whole_height = false` if it is already in your file. Set it to `true` and restart the server to use the moving view.
 - **On 1.8 to 1.12.2, cod, salmon and tropical fish are silent while they swim, as they are today.** You used to hear a silverfish. On 1.8 a snow golem no longer sounds like steps in the snow while it stands still.
 - **Lava Chicken plays its own song on 1.8 to 1.20.2** with the pack. It used to play disc 13 there. Those players download 1.4 MB more, and each their whole pack once more, as the sounds are in it. On 1.8 to 1.9.2 the song goes on for up to a second after the disc is taken out.
+- **You hear more of what is around you on 1.9 and newer, with the pack.** Bubble columns fizz up to 1.12.2, campfires crackle up to 1.13.2 and candles up to 1.16.5. Bees hum up to 1.14.4, and sound angry when they are. Your bubbles of air pop up to 1.21.1, and you hear the wind on a happy ghast up to 1.21.5 and the water on a nautilus up to 1.21.10. An illusioner is heard when its mirror images scatter, up to 1.11.2.
 - **A server's own pack can be 12 MB**, down from 13, for every version through 1.20.2 to hear newer sounds. The log says which don't.
 - **On 1.14 to 1.16.5, only one spyglass and one bucket of powder snow go in a slot, with the pack**, as it should be. They seemed to stack until the server took them apart again.
 - **On 1.14 to 1.15.2, wolf armor shows how worn it is, with the pack.** The bar hides while you ride.

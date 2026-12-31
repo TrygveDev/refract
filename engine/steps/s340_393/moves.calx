@@ -21,6 +21,14 @@ const LASTS: i32 = 1200
 /// The particle of a bubble.
 const BUBBLE: i32 = 4
 
+/// What a column is heard doing, one that lifts and one that pulls down: around the player, and as they come into it.
+const AROUND: (str, str) = ("block.bubble_column.upwards_ambient", "block.bubble_column.whirlpool_ambient")
+const INSIDE: (str, str) = ("block.bubble_column.upwards_inside", "block.bubble_column.whirlpool_inside")
+
+/// `SoundSource`.
+const BLOCKS: i32 = 4
+const PLAYERS: i32 = 7
+
 /// Of `abilities`: who flies, and in a spectator's way too.
 const FLIES: u8 = 2
 
@@ -54,12 +62,19 @@ fn carries(ctx: mut Ctx<Store>, push: Push) {
     ctx.to_client("transaction", asks)
 }
 
-// The bubbles in the columns around the player.
+// The bubbles in the columns around the player, and what is heard of them.
 fn fizz(ctx: mut Ctx<Store>) {
+    let enters = ctx.store.lift.enters()
     let feet = ctx.store.lift.feet() else return
+    if let up = enters { ctx.hears(if up { INSIDE.0 } else { INSIDE.1 }, PLAYERS, (feet.x, feet.y, feet.z), 1.0, 1.0) }
     var w = Writer.new()
     for step in ctx.store.fizz.due(ctx.now()) {
-        for puff in ctx.store.fizz.puffs(ctx.store.lift.around(feet, step, HIGH), feet) {
+        let turn = ctx.store.fizz.round(ctx.store.lift.around(feet, step, HIGH), feet)
+        if let (at, up) = turn.heard {
+            let (volume, pitch) = ctx.store.fizz.voice()
+            ctx.hears(if up { AROUND.0 } else { AROUND.1 }, BLOCKS, at, volume, pitch)
+        }
+        for puff in turn.puffs {
             w.clear()
             w.i32(BUBBLE)
             // Also for who has turned particles down, as in the newest game.

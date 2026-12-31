@@ -315,7 +315,7 @@ gh workflow run real-client.yml -f versions=1.20.4 -f scenario=waits -f pack=sou
 
 `waits` plays the game four times on one machine: with the build of the run `against`, twice with this one, and with the other once more, since GitHub's machines differ. `others` bots come in with the player and say yes in the same moment, and
 all their packs come over one line, so with `20/10` ten players share the 10 Mbit/s of a server. Then the player stays as long as it takes until the last of them would have [the largest discs](LEGACY_TEXTURES.md#the-largest-discs), with a line of chat every 200 ms, and comes
-back three times. `summary.md` begins with a table of both builds: how long the packs took at the first visit and later, how late chat was, and what the game and the server held in memory. The game's heap is measured after it has thrown away
+back three times. Without `against` the game is played once, and `pack` can have any answer: `pack=yes` is the pack of textures alone, and with `pack=no` the join of a player who said no to all. `summary.md` begins with the processor and a table of both builds: how long the packs took at the first visit and later, how late chat was, and what the game and the server held in memory, and how long it took from the click until the game was on the screen. The game's heap is measured after it has thrown away
 what it doesn't need. `waits.json` has each number.
 
 ## What comes back
