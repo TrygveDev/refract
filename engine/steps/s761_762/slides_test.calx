@@ -357,6 +357,25 @@ fn the_lines_of_a_text_go_together() ! Error {
 }
 
 @test
+fn a_text_that_changes_on_its_way_says_so() ! Error {
+    var t = translator()
+    t.clock(100)
+    _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "64", 70.0))
+    _ = down(mut t, "entity_metadata", data_of(8, text_entry("\"Two\"")))
+    t.clock(110)
+    _ = down(mut t, "entity_metadata", data_of(8, "{begins(20)}0a1a{floats([0.0, 4.0, 0.0])}"))
+    // The new words come while the stand still waits for its next step.
+    t.clock(111)
+    var told = down(mut t, "entity_metadata", data_of(8, text_entry("\"One\"")))
+    for tick in 112..118 {
+        t.clock(i64(tick))
+        told.extend(wake(mut t, false))
+    }
+    let one = to_hex("One".to_bytes().copy())
+    assert(told.filter(|p| p.contains(one)).len() == 1usize, "{told}")
+}
+
+@test
 fn a_hat_turns_with_its_stand_on_a_pile_and_with_its_head_on_another_stand() {
     for (high, moves, most) in [(1.5, "entity_look", 11usize), (0.0, "entity_metadata", 21usize)] {
         var t = translator()
