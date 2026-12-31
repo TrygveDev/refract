@@ -75,12 +75,12 @@ export const PARTS = [
   {
     part: 'its size', values: ['scale'], why: 'A size is one of a stand\'s, or one that a model or a font of the pack was made in.',
     // From 1.16 on there are sixteen, from three eighths of the usual one to eight times it.
-    // A block has two sizes on a head, and two more with the pack from 1.14 on.
-    left: (kind, p) => kind === 'block' && p >= FULL ? 'more than four sizes, by models of the pack' : kind !== 'text' ? 'more than two sizes, by models of the pack' : p < FONTS ? 'sizes in steps, by a stand for each letter' : 'other letters than the pack has, such as Chinese ones, by a stand for each'
+    // A head has two sizes of a thing, and head and hands have six with the pack from 1.14 on.
+    left: (kind, p) => kind !== 'text' && p >= FULL ? 'more than six sizes, by models of the pack' : kind !== 'text' ? 'more than two sizes, by models of the pack' : p < FONTS ? 'sizes in steps, by a stand for each letter' : 'other letters than the pack has, such as Chinese ones, by a stand for each'
   },
   {
     part: 'how it is turned', values: ['left_rotation', 'right_rotation', 'billboard_render_constraints'],
-    left: (kind, p) => ({ text: p < FONTS ? 'text that hangs still, by a stand for each letter' : 'text that hangs still and leans to one side, by a stand for each letter', block: 'blocks that face the player', item: p < LIT_AT_THE_HEAD ? 'flat items that don\'t face the player' : null })[kind]
+    left: (kind, p) => ({ text: p < FONTS ? 'text that hangs still, by a stand for each letter' : 'text that hangs still and leans to one side, by a stand for each letter', block: 'blocks that face the player', item: p < FULL ? 'flat items that don\'t face the player' : null })[kind]
   },
   { part: 'its light', values: ['brightness_override'], why: 'Those games light a thing by its place or as bright as can be.', left: kind => kind === 'item' ? 'flat items that face the player and shine' : null },
   {

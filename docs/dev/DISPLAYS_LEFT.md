@@ -1,6 +1,6 @@
 # What is left of displays before 1.19.4
 
-What the text, block and item displays of commands and plugins still lack before 1.19.4, and how it can be done. The sizes of texts with the pack are done ([#1011](https://github.com/TrygveDev/refract/pull/1011)), and so are what rides beside a mob (part 1), blocks at their full size (part 2) and, from 1.16 on, text that hangs still ([how](LEGACY_TEXTURES.md#text-that-hangs-still)).
+What the text, block and item displays of commands and plugins still lack before 1.19.4, and how it can be done. The sizes of texts with the pack are done ([#1011](https://github.com/TrygveDev/refract/pull/1011)), and so are what rides beside a mob (part 1), blocks and items at their full size (part 2) and, from 1.16 on, text that hangs still ([how](LEGACY_TEXTURES.md#text-that-hangs-still)).
 
 What can be seen of displays there today is in [ENTITIES](../ENTITIES.md), and how it works in [the notes of the step](../steps/notes/s761_762.md).
 
@@ -28,9 +28,11 @@ What it costs, in microseconds a tick for each player (`mobs-load.js` on GitHub,
 - A mount newer than 1.19.4 has the height of what it is shown as.
 - Chickens, foxes, frogs, llamas, turtles, wolves and ravagers have riders up to 0.3 behind the middle, which turns with the body.
 
-## 2. Blocks at their full size
+## 2. Blocks and items at their full size
 
-Done with the pack on 1.14 to 1.19.3 ([#1042](https://github.com/TrygveDev/refract/pull/1042)). A stand's head has a block at 5/8 or 7/16 of its size. The pack has a second model of each block (`tools/textures/full.js`), chosen by `custom_model_data`, which is as large on a head as the block is in the world, and 7/10 of that on a small stand. So there are four sizes. A newer block is itself there too.
+Done with the pack on 1.14 to 1.19.3 ([#1042](https://github.com/TrygveDev/refract/pull/1042)). A stand's head has a block at 5/8 or 7/16 of its size. The pack has a second model of each block (`tools/textures/full.js`), chosen by `custom_model_data`, which is as large on a head as the block is in the world, and 7/10 of that on a small stand. So there were four sizes. A newer block is itself there too.
+
+The same model has more places to be in, and flat items have one too now. So all of them come in six sizes: a quarter and a half in the right hand of a stand, seven tenths and one on its head, and two and four in the left hand ([how](../steps/notes/s761_762.md), `forms.calx`). The nearest is at most 41 % off, from a fifth to nearly six times their own size.
 
 What it cost, six rounds of the pack just before and of this one in Mojang's own games (`tests/harness/bin/pack-loads.js`, run 52975060000), the middle of each. Seconds until the game reads again:
 
@@ -43,11 +45,12 @@ What it cost, six rounds of the pack just before and of this one in Mojang's own
 
 The rounds of one pack lie up to 1.8 s apart. The most it may take was half a second.
 
-**Not done, by choice:** models for three sizes, and for the 2,900 exact states a block can have that its item doesn't show, such as lit or open. Trial packs with them were 1.34 to 1.47 and 2.11 to 2.24 MB larger, and took up to 1.5 s longer on 1.19.3 (run 52487110805, three rounds). They stay counted as missing. 1.9 to 1.13.2 have the two sizes of a head: a model there takes a number that says how worn a tool is, and a block has none.
+**Not done, by choice:** a second and a third model of each for sizes in between, and models for the 2,900 exact states a block can have that its item doesn't show, such as lit or open. Trial packs with them were 1.34 to 1.47 and 2.11 to 2.24 MB larger, and took up to 1.5 s longer on 1.19.3 (run 52487110805, three rounds). They stay counted as missing. 1.9 to 1.13.2 have the two sizes of a head: a model there takes a number that says how worn a tool is, and a block has none.
 
 ## 3. Also left
 
-- Blocks that face the player, flat items up to 1.16.1 that neither face the player nor shine (their picture faces the player there), and the small shadow a display can have.
+- Blocks that face the player, flat items that do and shine, and the small shadow a display can have.
+- Tridents, spyglasses, compasses, clocks, crossbows, bundles, lights, beds, banners and shields have the two sizes of a head, and up to 1.16.1 the flat ones among them face the player.
 - A glow item frame shines on 1.14 to 1.16.5 only with a stand over it that wears its look. Not begun.
 - Who sits on a happy ghast sees an ordinary ghast up to 1.19.3. Several riders on one ghast weren't tried.
 - The red of a hurt glow squid is a little pale.

@@ -994,7 +994,7 @@ model to draw. Up to 1.21.1 that is the number 14000000 + the item's 26.4 ID in 
 has the stand-in's own model again with one line more for each number. From 1.21.2 it is the item's name in
 `item_model`. The mark comes off again when the client sends the item back.
 
-From 1.14 to 1.19.3 a block has one more number, 500000 higher, and every block those games know themselves has one from 14600000 on. The model behind it is as large on the head of a stand as the block is in the world. Only the
+From 1.14 to 1.19.3 a block or an item has one more number, 500000 higher, and those that these games know themselves have one from 14600000 on. The model behind it is as large on the head of a stand as the display is, and has another size in each hand. Only the
 displays of plugins and maps go with these ([`full.js`](../../tools/textures/full.js), [notes](../steps/notes/s761_762.md)).
 
 From 1.21.2 on what a recipe takes has that name in the recipe book as well (`shown_of` in [`values.calx`](../../engine/steps/s777_778/values.calx)). The server names a set of items there, which has no room for a look, so
