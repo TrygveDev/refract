@@ -7,13 +7,8 @@ set -euo pipefail
 
 # The Calcite commit the plugin is built and tested against. Change it together with
 # docs/dev/CALCITE_LIMITS.md, which was checked against the same commit.
-<<<<<<< HEAD
 COMMIT=0d8bd89e58f3ec345fbbe021cdb4abe13300d8d4
 REPO=https://github.com/TrygveDev/calcite.git
-=======
-COMMIT=0d8bd89e58f3ec345fbbe021cdb4abe13300d8d4
-REPO=https://github.com/TrygveDev/calcite.git
->>>>>>> calcite/pack-loading
 
 here="$(cd "$(dirname "$0")" && pwd)"
 dest="$here/sdk"
