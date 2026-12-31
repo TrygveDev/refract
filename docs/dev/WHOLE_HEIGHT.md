@@ -90,7 +90,7 @@ The player's new place is a `position` that is relative in all, so speed, a fall
 else steers would glide to a new place for three ticks, so they are taken away and come back.
 When a teleport gives a relative y, Refract adds the difference between the two windows to the distance. From y 80 to -20, for instance, the client moves down 36 blocks.
 The game can discard a drop, arrow or experience orb below its world. When the window brings one back into view, Refract sends its spawn packet and data again.
-An object that stayed in view gets just its new position.
+A fishing bobber gets its spawn packet again on every shift, with the ID of the player who cast the line. Other objects that stayed in view get just their new position.
 
 **The old land.** A game goes on showing what it has drawn until it has drawn that piece anew, and it draws only what the player looks at. So the land from before would hang 64 blocks too high or too low in a new direction, for as long as the
 game has more to draw than it can.
@@ -126,7 +126,11 @@ the chunk under it is there. Up to 1.13.2 it gets a new world anyway ([why](../s
 
 **What is on its way.** The game answers a teleport as it carries it out. Whatever it sent before that answer counts from the old window,
 and whatever comes behind it from the new one. That holds with any latency, because both directions keep their order. The server never
-hears of this teleport or its answer. 1.8 answers nothing, so its next position says it: one that is where the player was sent.
+hears of a teleport that only moves the window or of the answer to it.
+
+On 1.8 the answer is a `position_look` without a teleport ID. The reply to a `transaction` sent just behind the teleport confirms it.
+During a fall Refract compares the answer with the last height the game reported, even if that move came without a turn.
+A player can fall more than half the 64 blocks of the shift in one round trip. For a teleport from the server the destination stays fixed.
 
 If a sign, command block, structure block or jigsaw editor is open during a shift, Refract sends the edit back at the height where the screen opened.
 A spectator looking through another entity's eyes sends no moves. Its `camera` packet and that entity's moves take the place of the player's.
@@ -375,6 +379,21 @@ The view had stayed at the same height throughout that glide. The median pause i
 In the five runs of `falls` after #1053 above, the server gave no speed warning in 90 drops. The median pause was 183 ms and eight lasted over half a second,
 all on 1.13.2 or 1.16.5. These were repeated falls on the same route. A warning in the log tells us when the server noticed a move that was too fast.
 It cannot tell us about every change of position a player saw.
+
+**A long round trip on 1.8.9.** At 300 ms each way and 10 Mbit/s the server saw a jump of exactly 64 blocks three times in two falls from the tower
+([run 53008944490](https://github.com/TrygveDev/refract/actions/runs/53008944490)). The second time, the player was still at y 122 after seven seconds.
+Refract had taken the game's answer to the shift for a move in the old window. With the last reported height kept while the answer was on its way,
+1.8.9 and 1.9.4 reached the ground on both drops and the water in the shaft with no speed warning ([run 53010117662](https://github.com/TrygveDev/refract/actions/runs/53010117662)).
+The players had Resistance. These drops check where they landed and when.
+
+In a separate test at 150 ms each way and 10 Mbit/s, the line also went silent about every four seconds to simulate packet loss.
+Of nine drops on 1.8.9, 1.13.2 and 1.16.5 before the fix, the server put two players back once, 16.5 blocks on 1.8.9 and 11.2 on 1.16.5.
+
+**Fishing.** In run 53008597716 the player cast a line at y 35 and went down to y 30. On 1.12.2, 1.13.2 and 1.16.5 the line disappeared,
+though the server still had the bobber. With the bobber sent again, the pictures in `return` showed the line and the bobber in the water after the shift
+on 1.8.9, 1.9.4, 1.12.2, 1.13.2 and 1.16.5, as on 1.17.1 ([run 53010695742](https://github.com/TrygveDev/refract/actions/runs/53010695742)).
+The server checked that the bobber stayed until the player reeled it in. We also repeated the original cast on 1.12.2 and 1.16.5.
+Both showed the line again ([run 53011772047](https://github.com/TrygveDev/refract/actions/runs/53011772047)). Both tests used 150 ms each way and 10 Mbit/s.
 
 **Spectating.** In 1.8.9 and 1.16.5 the player looked through the eyes of a cow while it went down in steps of five blocks. In run 52992668937 both games
 showed the void at y -24. After following the cow's movement, both showed the room and its lit floor with the pack on the slow line (52995868440).
