@@ -235,16 +235,16 @@ test('a grown shelf mushroom goes on a head on a wall where that comes closer, a
   const door = facing => ({ block: 'iron_trapdoor', props: { facing }, is: is({ collision: [facing === 'north' ? [0, 0, 13, 16, 16, 16] : [0, 0, 0, 16, 16, 3]], outline: [facing === 'north' ? [0, 0, 13, 16, 16, 16] : [0, 0, 0, 16, 16, 3]], solid: false }), facts: facts({ class: 'TrapDoorBlock' }), wet: false })
   const stand = l => door(l.props.facing)
   const found = () => ({ shown: [{ block: mushroom, looks: mushroom.looks.map((l, i) => ({ look: { ...l, states: [i] }, carrier: { ...door(l.props.facing), id: i }, cost: i % 2 ? 6.5 : 3.9, how: 'whole' })), cost: 5.2 }], left: [], doubles: [], free: [] })
-  const got = closer(found(), heads, stand, 776)
+  const got = closer(found(), heads, stand, 776, true)
   // There are as many as it has sides, and the grown one gains more by them.
   assert.deepEqual(got.shown[0].looks.map(l => [l.look.props.age, l.look.props.facing, l.carrier.block, l.carrier.props.facing]), [['0', 'north', 'iron_trapdoor', 'north'], ['1', 'north', 'player_wall_head', 'north'], ['0', 'south', 'iron_trapdoor', 'south'], ['1', 'south', 'player_wall_head', 'south']])
   assert.ok(got.shown[0].cost < 5.2)
   // The pack draws it on both, and no state of the server's goes as the trapdoor.
   assert.deepEqual([got.besides.map(({ looks: [{ look, carrier }] }) => [look.drawn, look.states.length, carrier.id]), got.free], [[['north_1', 0, 1], ['south_1', 0, 3]], []])
   // No client with heads lacks a mushroom, or lets it have none.
-  assert.equal(closer(found(), [], stand, 776).besides, undefined)
+  assert.equal(closer(found(), [], stand, 776, true).besides, undefined)
   const none = { shown: [], left: [], doubles: [], free: [] }
-  assert.equal(closer(none, heads, stand, 776), none)
+  assert.equal(closer(none, heads, stand, 776, true), none)
 })
 
 test('what takes a click goes on what takes one, from 1.19.4 on, and what takes none on what takes none', () => {
@@ -261,6 +261,33 @@ test('what takes a click goes on what takes one, from 1.19.4 on, and what takes 
   const newer = block('oxidized_copper_door', ['true', 'false'].map(open => ({ ...look({ is: is({ open, solid: false }), opaque: false }), drawn: `copper_${open}`, props: { open, powered: 'false' } })), { class: 'DoorBlock', sound: 'copper', ...does })
   const goes = protocol => [...new Set(match([newer], doors, l => ({ ...now, is: l.is }), protocol).shown[0].looks.map(l => l.carrier.block))]
   assert.deepEqual([goes(761), goes(762)], [['iron_door'], ['oak_door']])
+})
+
+test('a hook that is pulled but tied to nothing is for young shelf mushrooms alone, and a real one goes as one that is tied', () => {
+  const small = { north: [5, 0, 10, 11, 10, 16], south: [5, 0, 0, 11, 10, 6] }
+  const bare = box => is({ collision: [], outline: [box], solid: false, hard: 0 })
+  const HOOK = {
+    class: 'TripWireHookBlock', layer: 'cutout', states: { facing: ['north', 'south'], attached: ['true', 'false'], powered: ['true', 'false'] },
+    look: p => `hook_${p.facing}_${p.attached}_${p.powered}`, is: p => bare(small[p.facing])
+  }
+  const WIRE = { class: 'TripWireBlock', layer: 'tripwire', states: { powered: ['true', 'false'], disarmed: ['true', 'false'] }, look: () => 'wire', is: () => bare([0, 0, 0, 16, 8, 16]) }
+  const { spare, states } = spareOf(game({ tripwire_hook: HOOK, tripwire: WIRE }))
+  const hooks = spare.filter(s => s.by === 'unmet')
+  assert.deepEqual(hooks.map(s => [s.props.facing, s.props.attached, s.props.powered, states[s.to].props.facing, states[s.to].props.attached, states[s.to].props.powered]), [['north', 'false', 'true', 'north', 'true', 'true'], ['south', 'false', 'true', 'south', 'true', 'true']])
+  const grows = (age, facing, outline) => ({ ...look({ opaque: false, shape: { shape: 'other', veil: 0 } }), is: bare(outline), drawn: `${facing}_${age}`, props: { age, facing } })
+  const young = [grows('0', 'north', [3, 8, 9, 13, 11, 16]), grows('0', 'south', [3, 8, 0, 13, 11, 7])]
+  const wires = spare.filter(s => s.by !== 'unmet')
+  const cane = () => ({ block: 'sugar_cane', props: {}, is: bare([2, 0, 2, 14, 16, 14]), facts: facts({ class: 'SugarCaneBlock' }), wet: false })
+  const on = (name, its = hooks) => { const found = match([block(name, young, { sound: 'stone' })], wires, cane, 758); return [found, closer(found, its, cane, 758)] }
+  const [, found] = on('shelf_mushroom')
+  assert.deepEqual(found.shown[0].looks.map(l => [l.look.props.facing, l.carrier.block, l.carrier.props.facing]), [['north', 'tripwire_hook', 'north'], ['south', 'tripwire_hook', 'south']])
+  // What it had is free again, and no state is there twice.
+  assert.deepEqual([found.free.length, new Set(found.free).size], [wires.length, wires.length])
+  for (const [before, after] of [on('resin_clump'), on('shelf_mushroom', [])]) assert.equal(after, before)
+  // Nor where more clicks would go past the hook than past what it has.
+  const high = hooks.map(s => ({ ...s, is: { ...s.is, outline: [[0, 0, 0, 1, 1, 1]] } }))
+  const [before, after] = on('shelf_mushroom', high)
+  assert.equal(after, before)
 })
 
 test('what is as low and as wide as a bed goes on a daylight detector, and the pillow somebody sleeps on stays a bed', () => {

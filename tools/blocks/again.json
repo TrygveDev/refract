@@ -227,6 +227,7 @@
     "target": [[735,15]],
     "tnt": [[477,1]],
     "tripwire": [[477,97]],
+    "tripwire_hook": [[477,4]],
     "tuff_brick_slab": [[765,1]],
     "tuff_slab": [[765,1]],
     "twisting_vines": [[735,25]],

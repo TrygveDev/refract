@@ -239,6 +239,12 @@ that need one.
 served. **From 1.19.3 to 26.2 that is an iron trapdoor**, open and held by a signal: a plate on the same wall, 3 pixels thick, that one bumps into and no hand shuts (`juts` in `match.js`). A click finds it more often than any
 other, and only what sticks out farther is still walked through. An iron trapdoor takes time to dig and the mushroom none, so the server is through at the first hit and the game is told that it broke (`ends` in `dig_speed.calx`, by what `obstacles.calx` remembers of where they are).
 Up to 1.20.2 a trapdoor of oxidized copper went as one of iron. It is one of warped wood now, which leaves the iron ones to the mushroom and opens as soon as it is clicked (`hung`). On 1.13 to 1.13.2 and 1.17 to 1.19.2 the mushroom has states of a tripwire.
+From 1.17 to 1.19.2 a young one has a tripwire hook on its wall that is pulled but tied to nothing (`UNMET` in `carriers.js`, `closer` in `match.js`). It is nearly as small, where a tripwire lies over the whole floor of the place: the frame is 404 cubic pixels off and not 2212, and 30 % of the clicks go past and not 34 %.
+The game never leaves a hook like that, as it works out both values together (`TripWireHookBlock.calculateState`, *read in the 26.4.1 jar*). A command or a debug stick does, and that one is shown as a hook that is pulled and tied. In 1.19.3 the iron trapdoor lets fewer clicks through.
+Eight blocks hold a mushroom and not a hook: honey, trial spawners, vaults, pale moss and the two copper grates that let light through as leaves do, and up to 1.18.2 mangrove roots and mud. The hook stays on those too. A game never takes a block off
+its wall by itself, but leaves that to the server (`Block.updateOrDestroy`, *read in the 1.17.1 and 1.19.2 jars*), also when the player digs the wall and the server refuses (`refused-wall-of-a-mushroom.json`, run 53054935083).
+The hooks are for nothing else: with four more
+to lend for all blocks, propagules got a worse one.
 **On 1.14 to 1.16.5 there aren't eight left**, so there an armor stand shows it, over [a sapling nobody sees](#something-else-under-a-coat).
 
 **A grown one is the head of a player on the wall from 1.21.9 to 26.2** (`closer` in `match.js`, `heads.calx`). A head is 8 pixels wide, high and thick, and the mushroom's cap 14 wide and 10 thick, so one stops at it, stands on it and hits it far closer to where it is
@@ -248,6 +254,8 @@ down beside redstone would be a mushroom until the server has answered.
   - The face is no part of the block's state. So it goes with every state and every chunk, and the game takes both as one (`Ctx.as_one`, a bundle). When a creative player digs one and the server doesn't let them, the game puts the state back by itself but not the face, so the face goes again then.
   - A block display draws a head's face whatever the pack says, so a mushroom in one is still the trapdoor, which has kept its picture (`besides`).
   - A young one is 2 pixels high and stays a trapdoor. Its four states with a signal are taken, and without one every real head would look like it. Painted on the face itself it can't look right either: its cap is 10 pixels wide and 9 to 11 up, and the larger box of a face is 8.5 wide and goes from 3.75 to 12.25.
+    A head without a signal and a block display over it would come closer: 2 % of the clicks would go past and not 14 %. But the game draws both by themselves. 20 in view would cost 2 to 3 % of the pictures a second against the trapdoor,
+    and 60 would cost 7 % on 1.21.9 and 5 to 6 % on 26.2 (*measured* on a machine that draws on its processor, six runs, 53051706173, 53051709361 and 53051712502 the last). That is dearer than the grown one, so it is not done.
   - Without the pack, before it is loaded and after a no, both are what they were.
   - The game draws each head by itself, also a clear one. On a machine that draws on its processor, 20 in view cost 0 to 3 % of the pictures a second, 60 cost 3 to 6 % and 200 cost 13 to 15 %. With the trapdoor 200 cost 0 to 4 % (*measured*, 1.21.9 and 26.2, runs 53029822202, 53047614485 and 53047617503 against 53029825665, 53047611331 and 53047620935).
 

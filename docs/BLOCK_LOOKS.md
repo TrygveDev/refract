@@ -52,9 +52,9 @@ These tables show what Refract sends. See [what we checked in Mojang's own game]
 | 1.15 to 1.15.2 | 631 | **242** | **388** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1329 of 1724 |
 | 1.16 to 1.16.1 | 548 | **212** | **335** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1383 of 1939 |
 | 1.16.2 to 1.16.5 | 548 | **212** | **335** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1383 of 1939 |
-| 1.17 to 1.17.1 | 413 | **166** | **246** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1528 of 2433 |
-| 1.18 to 1.18.2 | 413 | **167** | **245** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1529 of 2448 |
-| 1.19 to 1.19.2 | 378 | **145** | **232** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1496 of 2687 |
+| 1.17 to 1.17.1 | 413 | **166** | **246** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1524 of 2433 |
+| 1.18 to 1.18.2 | 413 | **167** | **245** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1525 of 2448 |
+| 1.19 to 1.19.2 | 378 | **145** | **232** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1492 of 2687 |
 | 1.19.3 | 339 | **136** | **202** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1166 of 3119 |
 | 1.19.4 | 313 | **118** | **194** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1086 of 3227 |
 | 1.20 to 1.20.1 | 308 | **113** | **194** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1062 of 3465 |
@@ -86,7 +86,7 @@ Each row names a difference you cannot see in the game. Each cell shows how many
 | Whether a fence gate has a redstone signal (for fence gates only) |  | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 80 of 128 | 80 of 128 | 80 of 128 | 80 of 128 | 64 of 144 | 48 of 160 | 32 of 176 | 32 of 176 | 32 of 176 | 32 of 176 | 32 of 176 | 32 of 176 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 0 of 208 |
 | How far leaves are from a log, and that a player placed them |  | 18 of 18 | 18 of 18 | 18 of 18 | 18 of 18 | 78 of 78 | 78 of 78 | 78 of 78 | 78 of 78 | 78 of 78 | 78 of 78 | 68 of 104 | 54 of 104 | 66 of 208 | 66 of 208 | 62 of 208 | 59 of 208 | 59 of 208 | 34 of 208 | 8 of 208 | 8 of 208 | 5 of 234 | 5 of 208 | 4 of 156 | 3 of 156 | 3 of 156 | 7 of 156 | 7 of 156 | 7 of 156 | 7 of 156 | 4 of 156 |
 | Signal strength of a calibrated sculk sensor and whether it is resting |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 |
-| What touches a tripwire, what it connects to and whether it has been cut |  |  |  |  |  | 97 of 97 | 93 of 97 | 94 of 97 | 94 of 97 | 97 of 97 | 97 of 97 | 84 of 97 | 84 of 97 | 91 of 97 | 83 of 97 | 63 of 97 | 54 of 97 | 54 of 97 | 54 of 97 | 54 of 97 | 54 of 97 | 82 of 97 | 32 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 |
+| What touches a tripwire, what it connects to and whether it has been cut |  |  |  |  |  | 97 of 97 | 93 of 97 | 94 of 97 | 94 of 97 | 97 of 97 | 97 of 97 | 80 of 97 | 80 of 97 | 87 of 97 | 83 of 97 | 63 of 97 | 54 of 97 | 54 of 97 | 54 of 97 | 54 of 97 | 54 of 97 | 82 of 97 | 32 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 |
 | Whether a copper door has a redstone signal (for doors only) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 |
 | Whether a copper trapdoor has a redstone signal (for trapdoors only) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 |
 | Signal strength of a sculk sensor and whether it is resting |  |  |  |  |  |  |  |  |  |  |  | 12 of 62 | 12 of 62 | 8 of 62 | 8 of 62 | 8 of 62 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 2 of 60 |
