@@ -388,13 +388,14 @@ test('only items that no item of their game does the work of leave its count', (
   down([573, 575, 578], ['frogspawn', 'sculk_vein', 'glow_lichen'], [], hot)
   down([477, 480, 485, 490, 498], ['frogspawn', 'sculk_vein', 'glow_lichen'], ['honey_bottle'], hot)
   for (const [ids, parts, lacks] of [
-    [[401, 404], 84, 215], [[393], 84, 220], [[335, 338, 340], 88, 260], [[316], 88, 262],
-    [[315], 89, 262], [[210], 90, 292], [[107, 108, 109, 110], 90, 294]
+    [[401, 404], 84, 210], [[393], 84, 215], [[335, 338, 340], 88, 255], [[316], 88, 257],
+    [[315], 89, 257], [[210], 90, 287], [[107, 108, 109, 110], 90, 289]
   ]) for (const id of ids) {
     const { gone, part, missing } = on(id)
     const { left } = except.get(id).items
     assert.deepEqual([gone.length, part.length, missing.length], [0, parts, lacks], `protocol ${id}`)
     assert.deepEqual(part, [...left].filter(([, what]) => what.join() === 'stack').map(([name]) => name).sort())
+    for (const name of ['copper_helmet', 'copper_leggings', 'copper_boots', 'netherite_leggings', 'netherite_boots']) assert.ok(!left.has(name), name)
     for (const name of ['lantern', 'goat_horn', 'oak_hanging_sign', 'iron_spear', 'frogspawn', 'wildflowers']) assert.ok(missing.includes(name))
   }
   for (const [id, { items: { left, gone } }] of except) {
