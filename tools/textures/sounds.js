@@ -11,7 +11,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { crc32 } from 'node:zlib'
 import { VERSIONS } from '../registries/collect.mjs'
-import { sameAs, soundsOf } from '../registries/same.mjs'
+import { SILENT, sameAs, soundsOf } from '../registries/same.mjs'
 import { CLIENTS } from './clients.js'
 import { VERSION, about, fetched } from './jar.js'
 import { ROOT, SHARED } from './places.js'
@@ -150,6 +150,8 @@ export async function soundPacks (clients = CLIENTS) {
   const worthOf = rulesFrom(fs.readFileSync(new URL('./sounds.txt', import.meta.url), 'utf8'))
   const newest = await gameOf(VERSION)
   const all = soundsOf(NEWEST)
+  const silent = all.filter(sound => !entriesOf(newest, sound).length)
+  if (silent.join() !== all.filter(sound => SILENT.has(sound)).join()) throw new Error(`SILENT in tools/registries/same.mjs should have ${silent.join(', ')}`)
   const packs = await Promise.all(clients.map(async ({ version, protocols }) => {
     const games = await Promise.all(protocols.map(p => gameOf(VERSIONS[p])))
     // Only what every game of the group has under the same name.
