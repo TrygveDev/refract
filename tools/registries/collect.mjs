@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
+import { keepOut } from '../keep-out.mjs'
 import { KINDS, write } from './lists.mjs'
 
 // The last release of each protocol.
@@ -93,6 +94,7 @@ async function lists (protocol, version, folder, manifest) {
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const cache = process.argv[2]
   if (!cache) throw new Error('usage: collect.mjs <folder outside the repository>')
+  keepOut(cache)
   const manifest = (await (await fetch('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json')).json()).versions
   const found = {}
   const waiting = Object.entries(VERSIONS)
