@@ -1423,7 +1423,7 @@ fn a_pack_that_takes_long_is_offered_in_the_world() ! Error {
         assert(rig.ready("").is_empty() and rig.ready(URL).is_empty())
     }
     // Who is only told of it, on 1.8, hears of it then. A yes from another day still counts.
-    for (said, names) in [("", "chat chat chat"), ("yes", "resource_pack_send"), ("no", "")] {
+    for (said, names) in [("", "chat chat chat chat"), ("yes", "resource_pack_send"), ("no", "")] {
         var told = Rig.new(47, "", url: COMING)
         told.login()
         _ = told.server("chunk_batch_start", Writer.new())
@@ -1627,7 +1627,7 @@ fn what_the_host_remembers_counts_also_when_it_comes_late() ! Error {
     rig = rig_unheard()
     assert(rig.remembered("hand {pack_for(47)!.sha1}").is_empty() and rig.out.resend)
     rig = rig_unheard()
-    assert(rig.remembered(String()) == ["chat", "chat", "chat"] and not rig.out.resend)
+    assert(rig.remembered(String()) == ["chat", "chat", "chat", "chat"] and not rig.out.resend)
     rig = rig_unheard()
     assert(rig.remembered(String("no")).is_empty() and not rig.out.resend)
 }
