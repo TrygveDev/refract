@@ -15,7 +15,7 @@ On 1.8 the pack is off by default. The two rows show what changes when you turn 
 
 We round percentages down. 🟩 90 % or more · 🟨 75 % or more · 🟧 50 % or more · 🟥 less.
 
-This page covers the latest code. The notes flag differences players may notice in the last release, 0.5.0.
+This page covers the latest code. The notes flag differences players may notice in the last release, 0.5.1.
 
 | Version | Protocol | Bots | Mojang's own game | Blocks | Items | Mobs | Sounds | Use: blocks | Use: items | Use: windows | What works differently, from here down |
 |---|---:|:---:|---|---:|---:|---:|---:|---:|---:|---:|---|
