@@ -179,7 +179,7 @@ light. What the code was read for besides is what the client does by itself:
 
 | | What it means for a carrier |
 |---|---|
-| **A click** on a note block, dispenser, dropper, crafter, hopper, lectern or daylight detector is the client's own | It sends the click and does nothing more: what the other hand holds isn't used. A block costs more on such a carrier |
+| **A click** on a note block, dispenser, dropper, crafter, hopper, lectern or daylight detector is the client's own | It sends the click for the main hand and does nothing more: nobody could eat, draw a bow, throw a pearl or put a torch down with the other hand there. From 1.9 on [`taken.calx`](../../engine/taken.calx) goes on with the click when the server has answered, so all of that works a moment late. On 1.8 it doesn't work. A block costs more on such a carrier, and those that players build with belong on others |
 | **Doors, trapdoors and gates open** before the server has answered | They carry only doors, trapdoors and gates, where that is right. No hand opens a trapdoor of iron, so an open one also carries what juts out from a wall |
 | **A change beside it**, up to 1.18.2: a note block takes its instrument from the block below, a tripwire ties itself to the next, vines and kelp grow a body, a sapling on stone is gone. The client does so when the player digs or builds, and keeps it | The server is asked what is there once it has done the action, and the client told again (`Ctx.ask_around`), unless the server has said more of that block since. For one round trip such a block can look wrong. Those that players meet most sit on the notes of the harp, which digging below doesn't change |
 | **A dig**: from 1.19 on the client puts back what the server didn't grant, and says only once that it hit a block that breaks at a touch | The engine tells the server that such a dig is done, and the server goes on until its own time is up. Until then the block comes back, and a player who holds the button digs it with cracks from the second try on. None goes there that would come back for over a second by hand or with a tool meant for it. With another tool it may: a crafter on a note block, hit with the best axe |
@@ -246,6 +246,16 @@ in the middle of the icicle and is as high, so the server is told that the playe
 The rule is for posts alone (`posts` in `match.js`): room on each side, at most 4.5 pixels thinner and two thicker there, and at most one lower.
 From 1.17 to 1.21.8 there is no rod with wax to lend, so displays or armor stands show the icicle, over a rod that hangs down and was just struck (`struckRod` in `under.js`). A real one of those is shown as one that wasn't, so it hangs there without the white it is drawn in for eight ticks.
 The thick parts have a cactus, a chorus flower or leaves under them. What flies off an icicle is ice there too, so where such a block is lent to others it gets one of its own (`freezing`).
+
+**The middle and the thin piece of an icicle lie on plants of chorus** (`lentStumps` in `under.js`) from 1.17 to 1.21.8. One with an arm up and no other is as thick as the middle piece, 10 pixels, and only its lowest 3 pixels are open, so 5 % of what is aimed at one
+goes past. It was the lightning rod up to 1.21.4, where 41 % went past, and a cactus from 1.21.5 on, which is two pixels thicker on each side. One with no arm at all is under the thin piece: 10 % go past, where 31 % did. The tip stays on its rod: no click goes past the plant, but it is two pixels thicker on each side.
+The game makes neither, and `/setblock` and `/fill` look at the blocks around and don't either (`ChorusPlantBlock.canSurvive`, `updateShape` and `getStateWithConnections`, *read in the 26.4.1 jar*). But a plugin that sets the block as it comes leaves one with no arm, and one with an
+arm up at the foot of a column (*seen* on Calcite, scene `plain-chorus.json`, run 53020371788). So a real one keeps its value near the player and has a coat of its own. Its body and outline are its own. When somebody digs it, it is gone from sight about as late as the server's answer, and the crumbs are those of the icicle, as a state has one picture for them.
+To the game the icicle is a plant too. So one that a player puts down right beside it, which only works in creative mode, has an arm to it until the server has answered (*seen*, run 53024542882).
+From 1.21.9 on the game draws icicles in the chunk, where one state has one picture. A real plant would have to go as another there, so the icicle lies on rods and a cactus as before.
+
+**Two more that look free and are not.** A pale moss carpet that is only sides is broken after three ticks by hand, where a dry bush, eyeblossoms and resin on a wall break at the first hit, and the game itself makes it air as soon as something beside it changes (`MossyCarpetBlock.updateShape`).
+Redstone dust to one side only is worked out anew by the game when the block above it changes (`RedStoneWireBlock.updateShape`, both *read in the jars*). So neither is lent.
 
 **What is dark doesn't go on what shines.** The game works out light by itself when a block changes, so two potted plants on copper lanterns lit up the room they were put in.
 
@@ -323,13 +333,17 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
 - **Eight layers of snow under mud** on 1.9 to 1.13.2. The game takes a click at 16 pixels and stops the feet at 14. A full pile takes no more snow.
   Soul sand slows a player to 40% on each axis. Snow leaves movement alone, though a step sounds like snow. A neighbor change can take unsupported snow away, so the engine sends it again (`turns`).
   The client classes are `aon` in 1.9, `atw` in 1.12.2 and `bho` in 1.13.2. Mud itself needs no stands. A real eighth layer has a coat nearby. Farther off the pile looks like a snow block.
-- **A vine that hangs on nothing**, up to 1.12.2, for weeping, twisting and cave vines: it draws nothing in the open, and can be climbed. Right under a ceiling the game hangs it there by itself: it
+- **A vine that hangs on nothing**, up to 1.12.2, for weeping, twisting and cave vines: the player can climb it even where the pack draws nothing. Right under a ceiling the game hangs it there by itself: it
   adds a tuft of green at the top, and only that can be aimed at, so nobody could pick the berries there. No player has their feet in that place, so the vine there has the sapling that isn't drawn, as flowers do
   (`below_a_ceiling` in `laid.calx`). Glow lichen lies flat against the ceiling and keeps the vine.
   *Seen* in Mojang's own 1.9.4, 1.11.2 and 1.12.2 at 100 ms (scene `berries-under-a-ceiling.json`, run 52250381885, and 52252152107 beside 26.4.1), where the server says that the berries are picked and the vines gone. On `main` it said no (run 52248274100).
-- **The two azaleas on 1.13 to 1.13.2** keep their picture on leaves in the distance. Close up the dry top slab of petrified oak sits under the leaves of the model.
+  A plugin can put down a vine with no sides. All 14 games from 1.9 to 1.12.2 call that line of the blockstates file the same as the south face. The pack has lent it, so the real vine needs a coat.
+  Near the player it has all four walls and the ceiling as on 26.4.1. Farther off it has the four walls. In every one of those games a vine with no sides or with more than one takes a click anywhere in the block.
+  A vine on the ceiling alone has the same number on the wire. The game adds its ceiling from the block above, so only the bare vine changes before the states are numbered.
+  On 1.13 to 1.16.5 the bare vine has no outline. The game draws it as the south face anyway. Send that face so the player can cut it, even without a pack.
+- **The two azaleas on 1.9 to 1.13.2** have a dry top slab of petrified oak under the leaves of the model up close. From farther off the bush takes up the whole block.
   The upper half has the shape of the crown. The slab has no stem. The game can join only another slab of the same kind to it, and only a command gives that slab.
-  The client leaves filling it with water to the server.
+  On 1.13 to 1.13.2 the client leaves filling it with water to the server. A bush breaks at the first hit even though the game expects to dig stone.
 - **A vine on all four sides and the ceiling, that is lent**, from 1.13 to 1.15.2 (`lentVine`). Those games know from the server which sides a vine is on, and can't aim at one that is on none.
   The real vine loses the leaves overhead except within reach on 1.13 to 1.13.2. There it keeps all five sides under its own coat. The game can take leaves off when a neighbor changes, so the engine sends the vine again (`turns`).
   Over it lie the vines of the Nether, cave vines, resin, sculk veins and glow lichen in the states nothing is left for. All can be climbed as far as that game lets one climb a vine: up to 1.13.2 only against something solid.
@@ -458,6 +472,9 @@ they can be anything.
 
 Not on 1.9 to 1.13.2: those games draw every sign with one picture (`entity/sign.png`). If that were lent, each real sign would be nothing but its words where it has no coat: farther off than 64 blocks, or 32 up to 1.12.2, past the nearest 512, and while a player writes on it. Up to 1.12.2 a pack can't add letters either, only change the picture of those there are.
 
+A wall hanging sign runs through the middle of its block. From 1.9 to 1.13.2 a standing sign puts the words there. In the sample of clicks at the hanging sign, 7 in 100 miss the standing sign and 73 miss a wall sign. All three take 30 ticks to break by hand.
+The post can catch a click below the board, and the bar at the top has no collision. Scene `wall-hanging-sign.json` looks from four sides, edits the words, puts wool under the sign, takes the wool away and breaks the sign from the side.
+
 No other block can lie under one there. *Read in the 1.13.2 jar*, by every class that draws with the game's font: in the world that is the sign and the name over a head, and nothing else. The game writes what a sign says only where it has a sign, and a name always turns to the player, on a gray plate.
 A map shows only its picture, and only flat on the side of a block, never in the middle of one or turned a little. What is left is a picture of each letter on a stand of its own. A full one has some 40 on a side, so a dozen of them would take all 512 stands, and every other block would lose its coat.
 
@@ -560,9 +577,13 @@ What an old world has of its own, on 1.9.4 and 1.12.2: sugar cane of all 16 ages
 air in the sea, so they go as the water they stand in. Corals are too much of a reef to be left out, and go as flowers in such a hole. A coral fan has its own look there.
 
 From 1.9 on displays draw kelp, seagrass and sea pickles over that water, but the crosshair still goes through them: a click on kelp began to dig the sand behind it, or was a swing at
-nothing. So with each start of a dig, and with a swing that is a click of its own, the host is asked for the first of these plants on the player's line of sight, up to the block they hit or as
-far as they reach (`engine/water_plants.calx`, `tell_plants` in `plugin/blocks.calx`). If there is one, the server gets the start of a dig at it, and as it has no hardness it is gone at once. The
-boxes are those a 26.4.1 game aims at. The block behind is dug as well while the button is held, since the player's own game does so. In creative both go with one click.
+nothing. So with each start of a dig, and with a swing that is a click of its own, the newest step looks for the first of these plants on the player's line of sight, up to the block they hit or as
+far as they reach (`engine/water_plants.calx`, `plant_ahead` in `engine/steps/s777_778/laid.calx`). It knows where they are from the displays it has shown. If there is one, the server gets the start of a dig
+at it, and as it has no hardness it is gone at once. The boxes are those a 26.4.1 game aims at. The block behind is dug as well while the button is held, since the player's own game does so. In creative both go
+with one click.
+
+Today's server leaves the sound and the pieces of a broken block to the digger's own game, which has only water there. So the player is told of the plant's end too. That game would break the water like
+stone, as it did for whoever stood by, so up to 1.12.2 these plants break as grass, and sea pickles as slime (`IN_WATER` in `engine/world_events.calx`). With the newer sounds each has its own.
 
 A line has room for one model. Where the newest game puts several together, such as the parts of a sculk shrieker, the plugin joins them if they
 lie alike and don't mean two pictures by one name. 1.8 to 1.8.9 take a model's parent or its elements but not both, so the pack has them joined there.
@@ -725,8 +746,12 @@ the spear's name comes up over the hotbar too, as for an item just taken in hand
 ([how](../steps/notes/s773_774.md#spears)).
 Seen beside 26.4.1 in Mojang's own 1.9.4, 1.10.2, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.20.4, 1.20.6, 1.21.1 and 1.21.3 (`charging-spear.json`, run 52197252571, every picture looked at).
 
+**On 1.9 to 1.13.2 the bar stays when a player raises a spear.** A golden sword has only 32 uses, too few for the bars of both a sword and a spear. A diamond sword has 1,561. The pack has room there for all seven spears, up and down, and the netherite sword. Each picture has three uses in a row so that a hit or a dig in the player's game leaves the same picture until the server answers.
+A rider's spear goes as a shield while charging. The 336 uses of a shield leave 24 stretches of 14 uses. Each fits the seven spears and the shield itself, both at rest and held up. In all 17 client jars the call that wears a shield is in the part of the hit that only the server handles.
+The step from 1.21.11 to 1.21.10 reads the mark on the sword just as on a shield. That is how it knows when a click is a stab.
+
 **On a mount** nobody is slowed, so there the game is told, and holds the spear up by itself: with the arm, at the click, and until the button is up. What it holds is what somebody else's spear is (`GUARD`), so from 1.14 to 1.21.3 both spears at hand
-are shields for as long as the player rides, with the wear of the spear on a shield's scale. Up to 1.13.2 the look is in the wear, and it is a shield only while the player charges. From 1.21.2 on a sword can say that it is held up (`consumable`), so 1.21.4 to 1.21.10 need no other item. Before the eyes it is where the newest game has it (`HELD_UP` in `files.js`). When a rider gets off with the button down, the game is told that nothing is used, and what is said above goes from there.
+are shields for as long as the player rides, with the wear of the spear on a shield's scale. From 1.21.2 on a sword can say that it is held up (`consumable`), so 1.21.4 to 1.21.10 need no other item. Before the eyes it is where the newest game has it (`HELD_UP` in `files.js`). When a rider gets off with the button down, the game is told that nothing is used, and what is said above goes from there.
 Seen beside 26.4.1 in Mojang's own 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.19.4, 1.20.4, 1.21.1, 1.21.3, 1.21.4, 1.21.8 and 1.21.10 (`spear-on-a-horse.json`, run 52437374488, every picture looked at), and in 1.14, 1.14.4 and 1.15.2 once more since a spear stays up there after a hit (run 52438677547). From outside it points 18 degrees higher than there, as those games lift a rider's arms, and it doesn't sink as the charge wears off.
 
 The newest game's arm also follows the head (`SpearAnimations.thirdPersonHandUse`, 26.4.1) and an older one's the body, so there a spear leans to the side while somebody looks over their shoulder. A model can't know of that.
@@ -1005,7 +1030,7 @@ goes as another that does wear out, its *base*, with a number of its own
 The stack's own wear, and what was put on it, is noted in the stack and undone when the client sends it back.
 
 What else a sword is, for the items that aren't one (read in the 1.12.2 jar, and played in Mojang's own 1.9.4, 1.11.2, 1.12.2 and
-1.13.2 but for the crafting grid and the cooldown):
+1.13.2, apart from the crafting grid):
 
 | | In that game | What is done |
 |---|---|---|
@@ -1016,7 +1041,11 @@ What else a sword is, for the items that aren't one (read in the 1.12.2 jar, and
 | Creative | A sword breaks no block | Nothing. The click reaches the server, which breaks it, so it goes one round trip later |
 | Two in a crafting grid | Up to 1.11.2 the game shows a repaired sword by itself | Nothing. The server says at once what the grid gives |
 | Right click | Nothing, on a block, on an animal or in the air | The game goes on to the other hand, as with any stand-in that does nothing. Calcite leaves that out where the real item took the click |
-| Cooldown | A goat horn's is the horn's, not the sword's | Not shown. The server keeps it |
+| Cooldown | A goat horn and a golden sword share it | The sword has no action on a right click. The shield stays free |
+
+The horn goes as a golden sword while it rests and as a shield in the hotbar and the other hand while it is ready. A bundle goes as a shield there too.
+With a real shield in the other hand both stay swords in the hotbar so the shield can go up. On 1.9 to 1.10.2 the game dyes the first layer of a shield like a banner.
+The pack draws the same picture on a second layer to keep the colors, as on leather armor.
 
 Up to 1.12.2 the game reads its pictures with Java's own reader. That makes a gray one too bright, and one that names a single
 color as see-through black there. The pack has those anew, with the same pixels in full color (`readable` in
@@ -1275,6 +1304,7 @@ What was looked at:
 | **Weeping and twisting vines, on 1.13 to 1.15.2**, in Mojang's own 1.13.2, 1.14.4 and 1.15.2 beside 26.4.1 (scene `nether-vines.json`, run 52289152269, and with 100 ms each way 52283141608 on 1.13.2 and 1.15.2), all pictures read | As in 26.4.1, hanging and standing, by day, by night and from 26 blocks, where one is climbed, broken in the middle and put down. From 42 blocks they are green vines, as before. Resin and a sculk vein show on all five sides, glow lichen on 1.14.4 and 1.15.2 only on the floor, as before. On 1.14.4 a plant is seen mirrored from behind |
 | **Dripstone and sulfur spikes that lean, on 1.14 to 1.19.3**, in Mojang's own 1.14.4, 1.16.5, 1.17.1, 1.18.2 and 1.19.3 beside 26.4.1 (scene `leaning-spikes.json`, run 52289166999, and 1.19.2 in 52283129617), with 100 ms each way (52283137767) and on stable Calcite (52283145747), all pictures read | Each has its own form and stands where 26.4.1 has it, standing, hanging and grown together, by day, by night and from 25 blocks. One stays when a sword hits it once, and those put down and dug by hand are right. Bamboo that has grown out is as it was. On 1.14.4 and 1.16.5 a player gets some pixels nearer to a thick one, and from 1.17.1 on a few brown dots of the dripstone show at the edges of a sulfur spike |
 | **Flowers that lean, up to 1.19.2**, in Mojang's own 1.9.4, 1.12.2 and 1.19.2 beside 26.4.1 (scene `leaning-flowers.json`, run 52289181598, all pictures read) | Torchflowers, golden dandelions and open eyeblossoms stand where 26.4.1 has them, by day and by night, and one that is picked is gone. The frame around one is that of a sapling |
+| **The middle and the thin piece of an icicle on plants of chorus**, in Mojang's own 1.17.1, 1.18.2, 1.19.2, 1.21.1 and 1.21.8 beside 26.4.1 with 100 ms each way (scenes `icicles-in-play.json`, run 53023992336, `icicle-beside-chorus.json`, run 53024542882, and on 1.17.1, 1.18.2 and 1.21.8 `plain-chorus.json`, run 53023995764), every picture read | An icicle looks as before, stands and hangs, is aimed at where one sees it at the middle and the thin piece, stops who walks against it and is dug, put down and hung up. Real chorus beside it looks like itself, also when a block is put down against it, and stays when the icicle is dug. A plant put down by hand right beside it had an arm to it for about 200 ms. Plants a plugin set down bare look like themselves near by and 30 blocks away. Dug, one is gone with the server's answer, and its crumbs are blue like ice |
 | **What hangs or stands on itself, with its root dug**: weeping and twisting vines, pale moss, an icicle and bamboo, in Mojang's own 1.13.2, 1.16.5, 1.17.1 and 1.18.2 (scene `what-hangs-falls.json`, run 53014212156, every picture read) | All of it falls and nothing stays. On `main` before it, 1.13.2 and 1.16.5 kept a piece of the icicle in the air (run 53014208438) |
 | <a id="seen-planes-on-a-stand"></a>**Crossed planes on an armor stand**, in Mojang's own 1.13.2, 1.14.4, 1.16.5 and 1.19.3 beside 26.4.1 (scenes `crossed-planes.json`, run 52289195260, and `planes-on-a-stand.json`, run 52289209187, also on 1.12.2), all pictures read | Both planes are as bright as each other for amethyst, crystals of ice, plants in a pot, the rings of copper and soul lanterns, copper chains, campfires, hanging roots, cave vines and sulfur spikes. A crystal on a wall still has a lighter and a darker side. Since their pictures are brighter (`planes-on-a-stand.json`, run 52371942594, and `plants-in-the-light.json` on 1.12.2, 1.14.4, 1.16.5 and 1.19.3, run 52371947553, all pictures read) nothing is brighter than in 26.4.1, and amethyst has 83 to 84 % of its light up to 1.16.5. Ice and what is in a pot have about three quarters, and amethyst on a wall half, on 1.14.4 and 1.16.5 ([why](ROADMAP.md)) |
 | **Light without shade and a spectator on 1.17 to 1.19.3**, in Mojang's own 1.17.1, 1.18.2, 1.19.2 and 1.19.3 beside 26.4.1 (`crossed-planes.json`, `planes-on-a-stand.json`, `stands-in-motion.json` and `icicles-in-play.json`) and in 1.17, 1.18, 1.18.1 and 1.19 (`planes-on-a-stand.json`), runs 52411028223, 52411033931, 52411039148, 52411044020 and 52411050561 | Crystals of ice and amethyst, on a wall too, lanterns, plants in a pot, chains, campfires, roots, vines and spikes are as bright as in 26.4.1 by day, and at night beside a torch. What has shade in a block keeps it. A spectator sees the newer blocks themselves, with nothing of the stands and no holes, and a stand that glows has its line |
