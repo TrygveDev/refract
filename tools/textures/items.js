@@ -352,12 +352,12 @@ export function dressWorn (files, missing, named, uses, items) {
   for (const item of all) {
     const { name, id, base } = item
     const { maxDurability = 0 } = items.get(name)
-    const as = leatherFor(name, files.protocol) ?? share(SHARES, resting, item) ?? share(STACKS, stacks, item) ?? (maxDurability && uses(base) ? base : CARRIER)
-    const own = { id, name, as, uses: maxDurability, carried: as !== base, rests: resting.includes(item) }
     const { model } = newest.json(`items/${name}.json`)
     const [long, pronged] = [spear(files, name, model), trident(files, name, model)]
-    // How worn it is only the player's own shows, in a slot.
-    const more = long || pronged ? (long ? further(files, name, long) : aimed(files, name, pronged)).map(([add, look]) => ({ ...own, id: id + add, uses: 0, look, ...add === GUARD && { as: 'shield', carried: true } })) : []
+    // A golden sword has only 32 uses. A diamond sword has room for the bars of all seven spears, up and down.
+    const as = long ? 'diamond_sword' : leatherFor(name, files.protocol) ?? share(SHARES, resting, item) ?? share(STACKS, stacks, item) ?? (maxDurability && uses(base) ? base : CARRIER)
+    const own = { id, name, as, uses: maxDurability, carried: as !== base, rests: resting.includes(item) }
+    const more = long || pronged ? (long ? further(files, name, long) : aimed(files, name, pronged)).map(([add, look]) => ({ ...own, id: id + add, uses: long && add !== LYING ? maxDurability : 0, look, ...add === GUARD && { as: 'shield', carried: true } })) : []
     for (const one of [own, ...more]) {
       if (!groups.has(one.as)) groups.set(one.as, [])
       groups.get(one.as).push(one)
