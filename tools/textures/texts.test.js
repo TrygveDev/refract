@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { alpha } from './states.js'
-import { BOXED, BOXES, FAR, LEADS, LINES, NEAR, OPAQUE, SHADED, SIZES, WIDE, dressTexts, picture, scaled } from './texts.js'
+import { BOXED, BOXES, FAR, LEADS, LINES, LOWER, MARKS, NEAR, ON_MAPS, OPAQUE, SHADED, SHADED_ON_MAPS, SIZES, UNSEEN_MARK, WIDE, dressTexts, picture, scaled } from './texts.js'
 
 const newest = { json: () => ({ providers: [{ type: 'bitmap', file: 'minecraft:font/a.png', ascent: 7, chars: ['AB'] }, { type: 'bitmap', file: 'minecraft:font/b.png', height: 12, ascent: 10, chars: ['é'] }] }) }
 const packed = protocol => {
@@ -11,6 +11,8 @@ const packed = protocol => {
   return all
 }
 const fontOf = (all, name) => all.get(`assets/refract/font/${name}.json`).json.providers
+/** How much lower what is of `size` stands: that for maps does. */
+const down = size => ON_MAPS.includes(size) ? LOWER : 0
 
 test('only a game that can name a font and has no text displays gets these', () => {
   for (const protocol of [47, 498, 578, 762, 776]) assert.equal(packed(protocol).size, 0, `${protocol}`)
@@ -19,14 +21,14 @@ test('only a game that can name a font and has no text displays gets these', () 
 
 test('letters of every size stand on the same line, and those of a shadow as much lower as it is', () => {
   const all = packed(758)
-  for (const size of SIZES) {
+  for (const size of [...SIZES, ...ON_MAPS]) {
     const [usual, tall] = fontOf(all, `text_${size}`)
-    assert.deepEqual([usual.height, usual.ascent, tall.height, tall.ascent], [size, scaled(7, size), scaled(12, size), scaled(10, size)])
+    assert.deepEqual([usual.height, usual.ascent, tall.height, tall.ascent], [size, scaled(7, size) - down(size), scaled(12, size), scaled(10, size) - down(size)])
     // A game says no to a font whose letters stand higher than they are.
     for (const p of [usual, tall]) assert.ok(p.ascent <= p.height, `${size}`)
   }
-  for (const size of SHADED) {
-    const lower = Math.max(Math.round(size / 8), 1)
+  for (const size of [...SHADED, ...SHADED_ON_MAPS]) {
+    const lower = Math.max(Math.round(size / 8), 1) + down(size)
     assert.equal(fontOf(all, `shadow_${size}`)[0].ascent, scaled(7, size) - lower)
   }
   assert.ok(!all.has('assets/refract/font/text_8.json'), 'the usual size is the game\'s own font')
@@ -54,7 +56,7 @@ test('a box is as high as a line, and as wide and as opaque as its letter says',
   for (const [i, { file, height, ascent, chars }] of boxes.entries()) {
     const size = BOXED[i]
     assert.equal(height, Math.round(10 * size / 8))
-    assert.equal(ascent, size)
+    assert.equal(ascent, size - down(size))
     assert.ok(ascent <= height)
     assert.equal(chars[0].codePointAt(0), BOXES + i * OPAQUE.length * WIDE.length)
     const { width, height: high, at: dots } = alpha(Buffer.from(all.get(`assets/refract/textures/${file.replace('refract:', '')}`).base64, 'base64'))
@@ -76,7 +78,7 @@ test('a line under words is below their foot, one through them above it, and tho
     const size = BOXED[Math.floor(i / 4)]
     const thick = Math.max(Math.round(size / 8), 1)
     const [through, shadow] = [i % 2 === 1, i % 4 >= 2]
-    assert.equal(ascent, (through ? Math.round(3.5 * size / 8) : 0 - Math.round(size / 8)) - (shadow ? thick : 0))
+    assert.equal(ascent, (through ? Math.round(3.5 * size / 8) : 0 - Math.round(size / 8)) - (shadow ? thick : 0) - down(size))
     assert.ok(ascent <= height)
     assert.equal(chars[0].codePointAt(0), LINES + i * WIDE.length)
     const { width, height: high, at } = alpha(Buffer.from(all.get(`assets/refract/textures/${file.replace('refract:', '')}`).base64, 'base64'))
@@ -85,6 +87,20 @@ test('a line under words is below their foot, one through them above it, and tho
     for (const [n, wide] of WIDE.entries()) for (let y = 0; y < height; y++) assert.deepEqual([at[(n * height + y) * 32], at[(n * height + y) * 32 + wide - 1]], y < thick ? [255, 255] : [0, 0])
   }
   assert.ok(LINES + lines.length * WIDE.length < 0xF900, 'no language has any of these letters')
+})
+
+test('no size is on maps and over a stand, and a bar behind the words of a mark is behind a letter', () => {
+  assert.equal(new Set(BOXED).size, BOXED.length)
+  // The bar goes from eight dots above the usual foot of the letters to two below it, and those here are three lower. From half the size of a display's text on that is no higher than a letter.
+  for (const size of ON_MAPS.slice(2)) assert.ok(8 + LOWER <= scaled(7, size) && LOWER > 2, `${size}`)
+})
+
+test('every mark of a map has its picture in its place, but for the one that nobody is to see', () => {
+  const { kind, file, more, width, height, pieces } = packed(758).get('assets/minecraft/textures/map/map_icons.png')
+  assert.deepEqual([kind, width, height, MARKS.length], [9, 128, 128, 27])
+  const all = [file, ...more].map((path, i) => [/([a-z_]+)\.png$/.exec(path)[1], pieces[i]])
+  for (const [mark, [piece]] of all) assert.deepEqual(piece, [0, 0, 8, 8, MARKS.indexOf(mark) % 16 * 8, MARKS.indexOf(mark) < 16 ? 0 : 8])
+  assert.deepEqual(MARKS.filter(mark => !all.some(([name]) => name === mark)), [UNSEEN_MARK])
 })
 
 test('a picture of ours is one the game can read', () => {

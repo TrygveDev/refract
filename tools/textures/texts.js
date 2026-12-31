@@ -6,10 +6,11 @@
 // - **Shadows**: the same letters once more, as much lower as a shadow is. The engine writes the text in them first, in a darker color, leads back and writes it again.
 // - **Boxes**: plain rectangles, 1 to 32 dots wide, which the engine puts beside each other. A line of text that leads back to less than nothing has no box of the game's own.
 // - **Lines under and through words**: low ones of those. A game draws its own a little behind the letters, so a box of ours hides them.
+// - **Text that hangs still**: what a mark on a map says under it, in an item frame nobody sees (engine/steps/s761_762/frames.calx). A dot is a fifth as large there, so those letters are larger. The mark has a picture nobody sees.
 //
 // Letters before 1.19 that lead anywhere are ones of a picture that has less than no height. From 1.19 on a font can say it.
 import { crc32, deflateSync } from 'node:zlib'
-import { bytes, text } from './files.js'
+import { bytes, sheet, text } from './files.js'
 
 /** The first (1.16) and the last protocol (1.19.3) this is for. */
 export const TEXTS = [735, 761]
@@ -21,8 +22,19 @@ const USUAL = 8
 export const SIZES = [3, 4, 5, 6, 7, 9, 10, 12, 14, 16, 20, 24, 32, 40, 64]
 /** Those that have a shadow. */
 export const SHADED = [6, 8, 10, 12, 16, 24]
+/** The same for text on a map, where one 38 eighths large is about as large as one of the usual size is on a display. */
+export const ON_MAPS = [11, 19, 29, 38, 48, 58, 77, 115, 154]
+export const SHADED_ON_MAPS = [19, 29, 38, 48, 58, 77, 115]
+/** How many dots lower those stand. The game has a bar of two by ten dots behind the words of a mark, and one stroke of a letter hides it then. */
+export const LOWER = 3
 /** What has a box: every size, and the usual one. */
-export const BOXED = [...SIZES, USUAL].sort((a, b) => a - b)
+export const BOXED = [...[...SIZES, USUAL].sort((a, b) => a - b), ...ON_MAPS]
+const down = size => ON_MAPS.includes(size) ? LOWER : 0
+
+/** The marks on a map by their number up to 1.19.3 (`MapDecoration.Type`), of which the last is a red cross, and the one whose picture is left out. The engine makes that a red cross on every map of the server's own. */
+export const MARKS = ['player', 'frame', 'red_marker', 'blue_marker', 'target_x', 'target_point', 'player_off_map', 'player_off_limits', 'woodland_mansion', 'ocean_monument',
+  ...['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black'].map(color => `${color}_banner`), 'red_x']
+export const UNSEEN_MARK = 'target_point'
 
 /** The first letter that leads, and by how many dots: in `refract:text`, and in each font of letters. */
 export const LEADS = 0xE000
@@ -72,14 +84,16 @@ export function dressTexts (files) {
       ...leads(NEAR, protocol, { ' ': 4 })
     ]
   })
-  for (const size of SIZES) files.put(`assets/refract/font/text_${size}.json`, letters(size, 0))
-  for (const size of SHADED) files.put(`assets/refract/font/shadow_${size}.json`, letters(size, Math.max(scaled(1, size), 1)))
+  for (const size of [...SIZES, ...ON_MAPS]) files.put(`assets/refract/font/text_${size}.json`, letters(size, down(size)))
+  for (const size of [...SHADED, ...SHADED_ON_MAPS]) files.put(`assets/refract/font/shadow_${size}.json`, letters(size, Math.max(scaled(1, size), 1) + down(size)))
+  // Sixteen marks in a row, each eight dots wide and high.
+  files.put('assets/minecraft/textures/map/map_icons.png', sheet(128, MARKS.flatMap((mark, i) => mark === UNSEEN_MARK ? [] : [[`textures/map/decorations/${mark}.png`, [[0, 0, 8, 8, i % 16 * 8, Math.floor(i / 16) * 8]]]])))
   const boxes = BOXED.map((size, i) => ({ size, high: scaled(HIGH, size), first: BOXES + i * OPAQUE.length * WIDE.length }))
   for (const high of new Set(boxes.map(b => b.high))) files.put(of(`font/text/box_${high}.png`), bytes(picture(WIDE.at(-1), OPAQUE.flatMap((_, a) => WIDE.map(wide => [wide, a])), high)))
   // No letter may begin higher above its foot than it is high. So one through words has nothing below its line.
   const lines = BOXED.flatMap((size, i) => [false, true].flatMap((shadow, s) => LINED.map((up, n) => {
     const [thick, ascent] = [Math.max(scaled(1, size), 1), up < 0 ? 0 - scaled(-up, size) : scaled(up, size)]
-    return { thick, high: Math.max(ascent, thick), ascent: shadow ? ascent - thick : ascent, first: LINES + ((i * 2 + s) * LINED.length + n) * WIDE.length }
+    return { thick, high: Math.max(ascent, thick), ascent: (shadow ? ascent - thick : ascent) - down(size), first: LINES + ((i * 2 + s) * LINED.length + n) * WIDE.length }
   })))
   for (const { thick, high } of lines) files.put(of(`font/text/line_${high}_${thick}.png`), bytes(picture(WIDE.at(-1), WIDE.map(wide => [wide, OPAQUE.length - 1]), high, thick)))
   files.put('assets/refract/font/text.json', text({
@@ -89,7 +103,7 @@ export function dressTexts (files) {
         type: 'bitmap',
         file: `refract:font/text/box_${high}.png`,
         height: high,
-        ascent: scaled(ABOVE, size),
+        ascent: scaled(ABOVE, size) - down(size),
         chars: Array.from({ length: OPAQUE.length * WIDE.length }, (_, n) => String.fromCodePoint(first + n))
       })),
       ...lines.map(({ thick, high, ascent, first }) => ({

@@ -5,7 +5,7 @@
 module steps.s761_762.lines
 
 import std.json.{Json, parse}
-import steps.s761_762.printed.{Ink, Print, USUAL, has_shadow, line as print_line, look_of, mark_of}
+import steps.s761_762.printed.{Ink, Look, Print, USUAL, has_shadow, line as print_line, look_of, mark_of}
 import types.json_text.{add_string}
 import types.letters.{WORD_WIDTH, advance_of}
 import types.named_colors.{NAMES, nearest, rgb_of}
@@ -72,28 +72,12 @@ pub struct Written {
 ///
 /// A game gives each name a box of its own and has it in the middle. So where there are more lines, they get spaces beside them until all are as wide as each other (`beside`).
 pub fn laid(text: String, width: i32, joined: bool, layout: Layout, had: List<u64> = []) -> Written {
-    var all = Text {}
-    // It has hardly ever more letters than it has bytes as JSON.
-    all.letters.reserve(text.len())
-    match parse(text) {
-        ok(tree) => flatten(tree, Style {}, mut all),
-        err(_) => add(text, Style {}, mut all),
-    }
+    var all = read(text)
     if joined {
         for i in 0usize..all.letters.len() { if all.letters[i].0 == '\n' { all.letters[i].0 = ' ' } }
         return Written { lines: [some(line(all, 0usize, all.letters.len()))] }
     }
-    var parts = List<(usize, usize)>()
-    var start = 0usize
-    while parts.len() < MAX_LINES {
-        let end = line_end(all, start, width)
-        parts.push((start, end))
-        if end == all.letters.len() {
-            break
-        }
-        let ch = all.letters[end].0
-        start = if ch == '\n' or ch == ' ' { end + 1usize } else { end }
-    }
+    let parts = broken(all, width)
     if not layout.print.is_usual() and not all.unknown { if let done = in_print(all, parts, layout, had) { return done } }
     let pads = if parts.len() > 1usize and (layout.boxed or layout.side != Side.Middle) { beside(all, parts, layout) } else { none }
     var out = List<String?>()
@@ -102,6 +86,95 @@ pub fn laid(text: String, width: i32, joined: bool, layout: Layout, had: List<u6
         out.push(some(line(all, from, to, if let of = pads { of[i] } else { (0, 0) }, layout.boxed)))
     }
     return Written { lines: out }
+}
+
+// The letters of `text`, a component as JSON.
+fn read(text: String) -> Text {
+    var all = Text {}
+    // It has hardly ever more letters than it has bytes as JSON.
+    all.letters.reserve(text.len())
+    match parse(text) {
+        ok(tree) => flatten(tree, Style {}, mut all),
+        err(_) => add(text, Style {}, mut all),
+    }
+    return all
+}
+
+// Which letters each line has, if none is wider than `width` pixels.
+fn broken(all: Text, width: i32) -> List<(usize, usize)> {
+    var parts = List<(usize, usize)>()
+    var start = 0usize
+    while parts.len() < MAX_LINES {
+        let end = line_end(all, start, width)
+        parts.push((start, end))
+        if end == all.letters.len() { break }
+        let ch = all.letters[end].0
+        start = if ch == '\n' or ch == ' ' { end + 1usize } else { end }
+    }
+    return parts
+}
+
+// How many pixels to the right of where the longest line begins, which is `most` wide, one begins that is `wide`.
+fn aside_of(side: Side, most: i32, wide: i32) -> f64 {
+    return match side {
+        Side.Left => 0.0,
+        Side.Right => f64(most - wide),
+        Side.Middle => f64(most - wide) / 2.0,
+    }
+}
+
+/// A piece of a line before it is written: its letters, which line it is of from the top, where the first letter begins and where its part of the box does and ends, in dots to the right of the display's place.
+pub struct Row {
+    pub span: (usize, usize)
+    pub look: Look
+    pub nth: usize
+    pub from: f64
+    pub box: (f64, f64)
+}
+
+/// The letters of a text, the pieces of its lines, and how many of those there are.
+pub struct Rows {
+    pub letters: List<(rune, Ink)> = []
+    pub rows: List<Row> = []
+    pub lines: usize = 0
+}
+
+/// The lines of `text`, `width` pixels wide at most, for who writes them somewhere else than over a stand (`frames`). One that is wider than `longest` is in pieces that aren't. None if the pack doesn't have all of the letters.
+pub fn rows(text: String, width: i32, side: Side, longest: i32) -> Rows? {
+    let all = read(text)
+    if all.unknown { return none }
+    let parts = broken(all, width)
+    let looks = parts.map(|part| look_of(all.letters, part))
+    if looks.any(|look| look.strange > 0) { return none }
+    var most = 0
+    for look in looks { most = most.max(look.wide) }
+    let left = -f64(most) / 2.0
+    var out = Rows { letters: all.letters.copy(), lines: parts.len() }
+    for (i, span) in parts.enumerate() {
+        var at = left + 1.0 + aside_of(side, most, looks[i].wide)
+        // The box begins a dot before the letters and ends where the longest line does, which has one behind its last letter (`TextDisplayRenderer.submitInner`, 26.4.1 jar).
+        let (from, to) = (left, left + f64(most) + 1.0)
+        let count = (most + longest - 1) / longest.max(1)
+        if count <= 1 {
+            out.rows.push(Row { span: span, look: looks[i], nth: i, from: at, box: (from, to) })
+            continue
+        }
+        // Each piece has the letters whose middle is over its part of the box.
+        let each = (to - from) / f64(count)
+        var next = span.0
+        for piece in 0..count {
+            let (its_from, its_to) = (from + each * f64(piece), if piece == count - 1 { to } else { from + each * f64(piece + 1) })
+            let (first, began) = (next, at)
+            while next < span.1 {
+                let wide = f64(width_of(all, (next, next + 1usize)))
+                if piece < count - 1 and at + wide / 2.0 > its_to { break }
+                at += wide
+                next += 1usize
+            }
+            out.rows.push(Row { span: (first, next), look: look_of(all.letters, (first, next)), nth: i, from: began, box: (its_from, its_to) })
+        }
+    }
+    return some(out)
 }
 
 // The lines in the fonts of the pack. None if there is no need for them.
@@ -117,11 +190,7 @@ fn in_print(all: Text, parts: List<(usize, usize)>, layout: Layout, had: List<u6
     let left = -f64(most) / 2.0
     var out = Written { lines: [], size: how.size }
     for (i, span) in parts.enumerate() {
-        let aside = match layout.side {
-            Side.Left => 0.0,
-            Side.Right => f64(most - looks[i].wide),
-            Side.Middle => f64(most) / 2.0 - f64(looks[i].wide) / 2.0,
-        }
+        let aside = aside_of(layout.side, most, looks[i].wide)
         let mark = mark_of(looks[i], how, left + aside, most)
         out.marks.push(mark)
         out.lines.push(if i < had.len() and had[i] == mark { none } else { some(print_line(all.letters, span, looks[i], how, left + 1.0 + aside, (left, left + f64(most) + 1.0))) })
@@ -556,4 +625,27 @@ fn only_the_lines_that_changed_are_written_anew() {
     // Another size and another side.
     assert(anew(laid(text(17, "gold"), 200, false, how(Side.Middle, 16), first.marks)) == [true, true, true])
     assert(anew(laid(text(17, "gold"), 200, false, how(Side.Left, 12), first.marks)) == [true, false, true])
+}
+
+@test
+fn a_long_line_is_in_pieces_that_have_all_of_it() {
+    let text = "\"The quick brown fox\\njumps\""
+    let whole = rows(String(text), 2000, Side.Middle, 1000)!
+    assert(whole.lines == 2usize and whole.rows.len() == 2usize and whole.rows[1].nth == 1usize)
+    let cut = rows(String(text), 2000, Side.Middle, 40)!
+    // As many for the short line, whose box is as wide.
+    assert(cut.lines == 2usize and cut.rows.len() == 6usize, "{cut.rows.len()}")
+    for (nth, first) in [(0usize, 0usize), (1usize, 3usize)] {
+        let its = whole.rows[nth]
+        assert(cut.rows[first].box.0 == its.box.0 and cut.rows[first + 2usize].box.1 == its.box.1 and cut.rows[first].span.0 == its.span.0 and cut.rows[first + 2usize].span.1 == its.span.1)
+        for i in first..first + 2usize { assert(cut.rows[i].box.1 == cut.rows[i + 1usize].box.0 and cut.rows[i].span.1 == cut.rows[i + 1usize].span.0) }
+        // Each begins where the ones before it end, and hardly reaches out of its part of the box.
+        for i in first..first + 3usize {
+            let row = cut.rows[i]
+            assert(row.from == its.from + f64(look_of(cut.letters, (its.span.0, row.span.0)).wide), "{i}")
+            assert(row.from >= row.box.0 - 3.0 and row.from + f64(row.look.wide) <= row.box.1 + 4.0, "{i}: {row.from} {row.look.wide} {row.box}")
+        }
+    }
+    // The client fills something in, or the pack doesn't have it.
+    assert(rows(String("\{\"translate\":\"item.minecraft.apple\"\}"), 200, Side.Middle, 100) == none and rows(String("\"商店\""), 200, Side.Middle, 100) == none)
 }
