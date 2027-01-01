@@ -678,7 +678,7 @@ run(async () => {
     calcite: { type: 'string' },
     settings: { type: 'string' },
     stay: { type: 'string', default: '35000' },
-    size: { type: 'string', default: '1280x720' },
+    size: { type: 'string', default: '480x270' },
     downloads: { type: 'string' },
     tools: { type: 'string' },
     latency: { type: 'string', default: '0' },
