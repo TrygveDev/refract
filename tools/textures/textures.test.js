@@ -658,9 +658,9 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
     for (const [at, length, by] of [...edits].reverse()) s = s.slice(0, at) + by + s.slice(at + length)
     return JSON.parse(s)
   }
-  // From 1.21.4 on a game has a model for the hand, which gets the arm's 26 degrees.
+  // From 1.21.4 on a game has a model for the hand.
   const { gui_light: light, parent, display } = turned(769, 'held')
-  assert.deepEqual([light, parent, ...Object.values(display).map(d => d.rotation.join(' '))], ['front', 'item/generated', '-20 90 -35', '-20 -90 35', '31 270 -40', '31 -270 40'])
+  assert.deepEqual([light, parent, ...Object.values(display).map(d => d.rotation.join(' '))], ['front', 'item/generated', '-20 90 -35', '-20 -90 35', '72 -84.27 0.84', '-108 84.27 179.16'])
   const older = turned(340, 'held')
   assert.deepEqual([older.gui_light, older.parent], [undefined, 'refract:item/spear'])
 
@@ -703,6 +703,42 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
       ;[c, a] = turn([c, a], out * 13.365 * Math.PI / 180)
       ;[b, c] = turn([b, c], -102.25 * Math.PI / 180)
       near([a - out * 0.14142136 * 16, b + 0.08 * 16, c + 0.14142136 * 16], [x + 4 * out, y + 1.6, z], `held up by the game, ${hand}`)
+    }
+  }
+  // Where the others see it. An item is 10 dots down an arm, 2 in front of it and 1 farther in, in a hand turned around and by a quarter. Both arms hang from the same place.
+  const around = (point, [a, b, c], by) => by(point.map((n, i) => n - [a, b, c][i])).map((n, i) => n + [a, b, c][i])
+  const inArm = ([x, y, z], raised, inward, out) => {
+    ;[x, y, z] = [-(x + out), y + 2, -(z - 10)]
+    ;[y, z] = turn([y, z], -Math.PI / 2 - raised)
+    ;[z, x] = turn([z, x], -out * inward)
+    return [x, y, z]
+  }
+  const [rad, tip, end] = [Math.PI / 180, [0, 16, 8], [16, 0, 8]]
+  for (const [hand, as, out] of [['right', d => d, 1], ['left', inLeft, -1]]) {
+    const held = how => as(how[`thirdperson_${hand}hand`])
+    const newest = as(model.display[`thirdperson_${hand}hand`])
+    // It charges with the arm up by another 30, the spear 0.38 blocks forward, and turned by 70 degrees and by a quarter.
+    const charges = corner => {
+      let p = placed(newest, corner)
+      p = around(p, [0, 0, 2], ([x, y, z]) => { [z, x] = turn([z, x], out * Math.PI / 2); return [x, y, z] })
+      p = around(p, [0, -0.5, 2], ([x, y, z]) => [x, ...turn([y, z], -70 * rad)])
+      return inArm([p[0], p[1], p[2] - 0.38 * 16], 120 * rad - 0.8, 0.1, out)
+    }
+    for (const corner of [tip, end, [16, 16, 8]]) {
+      near(inArm(placed(held(display), corner), 18 * rad, 0, out), inArm(placed(newest, corner), Math.PI / 2 - 0.8, 0.1, out), `at rest, ${hand}`)
+      const [x, y, z] = charges(corner)
+      near(inArm(placed(held(charged), corner), 54 * rad, 30 * rad, out), [x + 1.39 * out, y + 2.05, z], `charging, ${hand}`)
+    }
+    // The fist is the last three of an arm of four by four dots, that ends 10 below its shoulder and lies a dot farther out.
+    for (const [how, raised, inward] of [[display, 18, 0], [charged, 54, 30]]) {
+      const [a, b] = [end, tip].map(corner => inArm(placed(held(how), corner), raised * rad, inward * rad, out))
+      const through = Array.from({ length: 1000 }, (_, i) => {
+        let [x, y, z] = a.map((n, j) => n + (b[j] - n) * i / 1000)
+        ;[z, x] = turn([z, x], out * inward * rad)
+        ;[y, z] = turn([y, z], raised * rad)
+        return [x + out, y - 8.5, z]
+      })
+      assert.ok(through.some(([x, y, z]) => Math.abs(x) <= 2 && Math.abs(y) <= 1.5 && Math.abs(z) <= 2), `in the fist, ${hand}, ${raised}`)
     }
   }
   // No game takes a model that reaches farther.
