@@ -74,6 +74,7 @@ Before the next release, move those details into its release files. Remove each 
 - **In online mode, players on 1.19.2 and older can chat while everyone else still signs**, with `unsigned-chat-for-older-versions=true` in `calcite.properties`. Until now secure chat had to be off for everybody.
   *For whoever makes the release:* only say this once Calcite is out with that setting ([Calcite #2710](https://github.com/ellipog/calcite/pull/2710)), and name the version.
   Then turn the two ways around in "Chat on a server in online mode" in `plugin/README.md` and in the log (`plugin/unsigned.calx`): `enforce-secure-profile=false` comes first there as long as no released Calcite has the setting.
+- On 1.20.5 to 26.3 with the pack, a tool that may break only some newer blocks in adventure mode cracks just those, such as poplar planks and not a jungle slab too. If it is for poplar logs that stand up, it works now.
 - **Many players on older versions cost the server less.** With 50 of them in one village a tick takes a third less, and with 20 in a usual evening a sixth.
   *For whoever makes the release:* only say this once Calcite is out with plugin API 1.181 ([Calcite #2712](https://github.com/ellipog/calcite/pull/2712)), and name the version. On an older one nothing changes.
 - **On 1.8 to 1.16.5, taking wax off copper with an axe sounds and looks like that.** It used to be the same as scraping, except on copper that had turned all green.

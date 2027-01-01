@@ -1,6 +1,6 @@
 [
   {"up_to": "26.3", "from": "1.19.4", "what": "with the pack, some newer blocks look like older ones if hundreds of other blocks are closer to you", "how": "measured"},
-  {"up_to": "26.3", "what": "in adventure mode, a tool allowed to break a newer block may also crack its older replacement, which reappears", "how": "read in code"},
+  {"up_to": "26.3", "what": "in adventure mode, a tool allowed to break a newer slab, stairs, wall or other block in the shape of an older one may also crack that one, which reappears. Up to 1.20.4, and without the pack, that goes for every newer block", "how": "read in code"},
   {"up_to": "26.3", "from": "1.16.2", "what": "in biomes added by server data packs, newer particles and sounds use similar older ones, and fragments of newer blocks and items are missing", "how": "measured"},
   {"up_to": "26.3", "what": "without the pack, packed ice bricks are as slippery as packed ice", "how": "measured"},
   {"up_to": "26.2", "from": "1.19.3", "what": "with the pack, placing a shelf mushroom sounds like iron. If you click where nothing holds it, you see one for a moment", "how": "its own game"},
