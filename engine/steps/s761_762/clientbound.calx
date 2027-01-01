@@ -10,6 +10,7 @@ import step.{Ctx, Handler, Quick, Through, WAKE}
 import steps.s736_751.store.{THIN_AT_ONCE}
 import steps.s761_762.displays.{board, camera, displayed, enlarges, go_on, is_put, is_turned, leads, metadata, mounted, remove, sits, spawn, step_by, teleport, turned_over}
 import steps.s761_762.frames.{laden}
+import steps.s761_762.glowing.{GLOW_ITEM_FRAME, changes, hears, hung_up, taken_down, told}
 import steps.s761_762.mounts.{Mount, PLAYER, newcomer}
 import steps.s761_762.names.{DROWN, FIRE, FREEZE, SWEET_BERRY_BUSH, THORNS}
 import steps.s761_762.printed.{NAMED}
@@ -319,6 +320,7 @@ impl Handler<Store> for SpawnEntity {
         w.varint(if kind == FALLING_BLOCK { try ctx.store.down.state(data) } else { data })
         ctx.r.copy_rest_to(mut w)
         ctx.to_client("spawn_entity", w)
+        if kind == GLOW_ITEM_FRAME { try hung_up(mut ctx, entity, uuid, at, data) }
     }
 }
 
@@ -349,6 +351,7 @@ impl Handler<Store> for RemoveEntities {
             _ = ctx.store.displays.lying.remove(entity)
             gone.push(entity)
             gone.extend(try remove(mut ctx, entity))
+            gone.extend(try taken_down(mut ctx, entity))
         }
         ctx.w.count(gone.len())
         for entity in gone {
@@ -407,7 +410,9 @@ impl Handler<Store> for Payload {
         let channel = try ctx.r.string(MAX_STRING)
         if channel == full.CHANNEL {
             let all = try full.hear(mut ctx.r)
+            try changes(mut ctx, true)
             try enlarges(mut ctx, all)
+            try changes(mut ctx, false)
             return
         }
         if channel != WAKE {
@@ -576,6 +581,7 @@ impl Handler<Store> for EntityMetadata {
         }
         let kind = ctx.store.entities.get(entity) ?? 0
         let size = ctx.store.displays.sized_by(entity)
+        let glows = ctx.store.displays.glowing.contains(entity)
         var turned = false
         var w = Writer.new()
         w.varint(entity)
@@ -591,6 +597,7 @@ impl Handler<Store> for EntityMetadata {
                 w.varint(v120.pose(ctx.store.down, pose))
                 continue
             }
+            if glows and (try hears(mut ctx, entity, entry, mut w)) { continue }
             let keep = s != S_BLOCK_STATE_762 and s <= S_PAINTING_VARIANT_762 and not (kind == KIND_SNIFFER and entry.index > BEAR_BABY)
             if not keep {
                 var gone = Writer.new()
@@ -614,6 +621,7 @@ impl Handler<Store> for EntityMetadata {
         w.u8(v120.END)
         ctx.to_client("entity_metadata", w)
         if turned { try turned_over(mut ctx, entity) }
+        if glows { try told(mut ctx, entity) }
     }
 }
 
@@ -624,7 +632,7 @@ fn sized(serializer: i32, r: mut Reader) -> i32 ! Error { return if serializer =
 impl Quick<Store> for EntityMetadata {
     fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
         let entity = try r.varint()
-        if store.displays.has(entity) { return Seen.Full }
+        if store.displays.has(entity) or store.displays.glowing.contains(entity) { return Seen.Full }
         let size = store.displays.sized_by(entity)
         // Somebody nothing is on is noted here. The other handler does it all over for the others.
         let carries = store.displays.carried.contains(entity)

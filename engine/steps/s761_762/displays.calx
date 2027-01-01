@@ -172,6 +172,16 @@ pub fn spawn(ctx: mut Ctx<Store>, entity: i32, uuid: Uuid, kind: Kind) ! Error {
     ctx.store.displays.known.insert(entity, shown)
 }
 
+/// A display that the server doesn't know of comes, with what it shows.
+pub fn comes(ctx: mut Ctx<Store>, entity: i32, what: own Shown) ! Error {
+    var shown = what
+    shown.stood = some(shown.at)
+    try stand(mut ctx, entity, shown.uuid, shown.at)
+    line(mut ctx, entity, "", true)
+    try show(mut ctx, entity, mut shown, true)
+    ctx.store.displays.known.insert(entity, shown)
+}
+
 /// `entity_metadata` of display `entity`, read up to its entries.
 pub fn metadata(ctx: mut Ctx<Store>, entity: i32) ! Error {
     var shown = ctx.store.displays.known.remove(entity) else return
@@ -408,7 +418,8 @@ fn ranks(ctx: mut Ctx<Store>, now: i64) -> bool {
     return true
 }
 
-fn item(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
+/// Has `shown` be what the stack says that comes next.
+pub fn item(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
     let start = ctx.r.mark()
     var w = Writer.new()
     let present = try ctx.r.present()

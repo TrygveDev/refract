@@ -7,10 +7,12 @@ module steps.s761_762.serverbound
 import step.{Ctx, Handler}
 import steps.s761_762.display.{FIRST_ID, HAT_IDS}
 import steps.s761_762.displays.{sees_from}
+import steps.s761_762.glowing.{nearest}
+import steps.s761_762.heads.{smaller}
 import steps.s761_762.store.{Store}
 import types.v120
 import types.window.{NOWHERE, NO_STATE}
-import wire.{Writer}
+import wire.{Reader, Writer}
 
 const MAX_LIST: usize = 128
 
@@ -36,7 +38,26 @@ pub struct SetCreativeModeSlot {}
 
 impl Handler<Store> for SetCreativeModeSlot {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try ctx.r.copy_to(mut ctx.w, 2usize)
+        let slot = try ctx.r.i16()
+        ctx.w.i16(slot)
+        // A middle click on a frame that shines, which the game answers itself. It has the stack as it is in the frame then.
+        if not ctx.store.displays.glowing.is_empty() {
+            let start = ctx.r.mark()
+            let usual = smaller(mut ctx.r)
+            ctx.r.seek(start)
+            if not usual.is_empty() {
+                _ = ctx.r.rest()
+                var w = Writer.new()
+                w.u8(0)
+                w.varint(0)
+                w.i16(slot)
+                w.raw(usual)
+                ctx.to_client("set_slot", w)
+                var r = Reader.new(usual)
+                try v120.slot(ctx.store.up, mut r, mut ctx.w)
+                return
+            }
+        }
         try v120.slot(ctx.store.up, mut ctx.r, mut ctx.w)
     }
 }
@@ -154,6 +175,7 @@ impl Handler<Store> for Walk {
         let at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
         // Who rides says where they are by what they steer, if they do.
         if ctx.store.displays.seat == none { try sees_from(mut ctx, some((at.0, at.1 + EYES, at.2))) }
+        try nearest(mut ctx)
         ctx.pass()
     }
 }
@@ -165,6 +187,7 @@ impl Handler<Store> for Steer {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
         try sees_from(mut ctx, some((at.0, at.1 + EYES, at.2)))
+        try nearest(mut ctx)
         ctx.pass()
     }
 }

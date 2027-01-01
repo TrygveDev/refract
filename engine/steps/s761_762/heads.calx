@@ -5,7 +5,7 @@ import nbt.tag.{Form, read, write}
 import std.nbt.{Tag}
 import steps.s761_762.worn.{OTHERS, TURNS, WORN}
 import textures.looks.{MODEL_BASE}
-import types.full.{number_of}
+import types.full.{number_of, without}
 import wire.{Reader, WireError, Writer}
 
 struct Block {
@@ -88,6 +88,26 @@ fn enlarged(stack: List<u8>, item: i32, full: List<i32>) -> List<u8>? ! WireErro
     var w = Writer.new()
     w.raw(stack[..head])
     write(mut w, Form.Named, some(Tag.Compound(fields)))
+    return some(w.into_bytes())
+}
+
+/// The stack `r` comes to, as the client writes it, as it is anywhere but in a frame that shines (`glowing`). Empty if there is nothing to take off it.
+pub fn smaller(r: mut Reader) -> List<u8> { return if let ok(its) = lessened(mut r) { its ?? [] } else { [] } }
+
+fn lessened(r: mut Reader) -> List<u8>? ! WireError {
+    if not (try r.present()) { return none }
+    let item = try r.varint()
+    let count = try r.u8()
+    let Tag.Compound(had) = (try read(mut r, Form.Named)) ?? Tag.Int(0) else return none
+    let Tag.Int(now) = had.find(NUMBER) else return none
+    let usual = without(now) else return none
+    var fields = had.copy()
+    if usual == 0 { _ = fields.remove(NUMBER) } else { fields.insert(String(NUMBER), Tag.Int(usual)) }
+    var w = Writer.new()
+    w.present(true)
+    w.varint(item)
+    w.u8(count)
+    write(mut w, Form.Named, if fields.is_empty() { none } else { some(Tag.Compound(fields)) })
     return some(w.into_bytes())
 }
 

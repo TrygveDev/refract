@@ -4,7 +4,7 @@ module steps.s761_762.stands
 
 import alike.{NONE, any_stand, floats}
 import step.{Ctx}
-import steps.s761_762.display.{Mark, NORTH, Stance, pose}
+import steps.s761_762.display.{FILLED_MAP, Mark, NORTH, Stance, pose}
 import steps.s761_762.heads.{LIGHTS_ALL}
 import steps.s761_762.slides.{Vec3}
 import steps.s761_762.store.{Store}
@@ -32,10 +32,9 @@ const AIR: i32 = 0
 /// How far a game draws a thing hangs on its size, and without a radius a cloud's name is gone from eleven blocks on. One of this radius is an even block in the middle of its three sides, and seen as
 /// far as any name is.
 const SEEN: f32 = 0.625f32
-/// `ItemFrame`'s stack and its turn, and the map in 1.19.4's registry of items.
-const FRAMED: u8 = 8
-const FRAME_TURNED: u8 = 9
-const FILLED_MAP: i32 = 937
+/// `ItemFrame`'s stack and its turn.
+pub const FRAMED: u8 = 8
+pub const FRAME_TURNED: u8 = 9
 /// The mark on a map that has no picture in the pack (`UNSEEN_MARK` in tools/textures/texts.js), and the one that takes its place on the server's own maps, a red cross.
 pub const UNSEEN_MARK: i32 = 5
 pub const RED_CROSS: i32 = 26

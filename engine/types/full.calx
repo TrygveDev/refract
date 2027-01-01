@@ -15,6 +15,9 @@ pub const LAST: i32 = 761
 const MOST: i32 = 65536
 /// Behind the IDs of the newer items come other looks of theirs.
 const IDS: i32 = 10000
+/// The back of a glow item frame, and of one with a map in it, which no item has (`BACKS` in tools/textures/full.js).
+pub const BACK: i32 = OWN_FULL + 9998
+pub const BACK_OF_A_MAP: i32 = OWN_FULL + 9999
 
 /// What a client is told whose pack has `all` (`Looks.full`): runs of them, each as how far it begins behind the last, and how many.
 pub fn message(all: List<i32>) -> List<u8> {
@@ -51,12 +54,23 @@ pub fn hear(r: mut Reader) -> List<i32> ! WireError {
 /// The number in `custom_model_data` for the model at full size of item `item` of 1.19.4, whose stack has the number `now`, or 0 for none. None if the pack has no such model.
 pub fn number_of(all: List<i32>, item: i32, now: i32) -> i32? {
     let wanted = if now == 0 { OWN_FULL + item } else if now > MODEL_BASE and now < MODEL_BASE + IDS { now - MODEL_BASE + FULLER } else { return none }
+    return if has_model(all, wanted) { some(MODEL_BASE + wanted) } else { none }
+}
+
+/// The number a stack has elsewhere that has `now` from `number_of`, or 0 for none. None if it isn't one of those.
+pub fn without(now: i32) -> i32? {
+    let its = now - MODEL_BASE
+    return if its >= OWN_FULL and its < OWN_FULL + IDS { some(0) } else if its >= FULLER and its < FULLER + IDS { some(now - FULLER) } else { none }
+}
+
+/// Whether the pack has model `wanted` of those at full size.
+pub fn has_model(all: List<i32>, wanted: i32) -> bool {
     var (low, high) = (0usize, all.len())
     while low < high {
         let middle = (low + high) / 2usize
         if all[middle] < wanted { low = middle + 1usize } else { high = middle }
     }
-    return if low < all.len() and all[low] == wanted { some(MODEL_BASE + wanted) } else { none }
+    return low < all.len() and all[low] == wanted
 }
 
 @test

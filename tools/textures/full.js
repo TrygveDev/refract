@@ -3,7 +3,7 @@
 // same place, in three sizes by where the stand has it. A small stand makes three more of them.
 import fs from 'node:fs'
 import { items } from './data.js'
-import { bare, resolve, text } from './files.js'
+import { bare, copy, resolve, text } from './files.js'
 import { above, below } from './mappings.js'
 
 /** The first (1.14) and the last protocol (1.19.3) this is for. */
@@ -31,6 +31,15 @@ const TO_HEAD = 1.6885 * 16 / ON_HEAD
 const TO_SHOULDER = 22
 /** Where a hand has a thing, from the shoulder (`ItemInHandLayer`). */
 const IN_HAND = [1, 2, -10]
+/**
+ * The last without glow item frames (1.16.5). There a stand over the frame shows what is in it, as bright as it is in one of those (engine/steps/s761_762/glowing.calx). The frame has the same thing with the same number, so that
+ * it has its name and can be picked, and draws it as next to nothing.
+ */
+const PLAIN_FRAMES = 754
+const HIDDEN = 0.01
+/** The back of that frame, and of one with a map in it, by the numbers the engine knows them by: how far it is from the edges of its block, and from the wall in pixels (`template_item_frame` and `template_item_frame_map`, 26.4.1 jar). A hair before the plain one. */
+export const BACKS = [[OWN_FULL + 9998, 'glow_frame', 3, 15.5], [OWN_FULL + 9999, 'glow_frame_map', 1, 15.001]]
+const BEFORE = 0.04
 /** A thrown item is an eighth above its place, as it is without a number (`item/generated`). */
 const THROWN = [0, 2, 0]
 
@@ -52,7 +61,8 @@ export function placed (name, turn, protocol) {
     thirdperson_righthand: { rotation: [90, turn, 0], translation: at(down), scale: size(right) },
     thirdperson_lefthand: { rotation: [90, (360 - turn) % 360, 0], translation: at(1), scale: size(SIZES.left) },
     // A thrown item shows its back to the player, and a display its front.
-    ground: { rotation: [0, 180, 0], translation: THROWN, scale: size(SIZES.thrown) }
+    ground: { rotation: [0, 180, 0], translation: THROWN, scale: size(SIZES.thrown) },
+    ...protocol <= PLAIN_FRAMES && { fixed: { scale: size(HIDDEN) } }
   }
 }
 
@@ -101,6 +111,17 @@ export function dressFull (files, numbers, named, base) {
     }
     put(OWN_FULL + id, name, `item/${name}`)
     numbers.set(name, list)
+  }
+  if (protocol <= PLAIN_FRAMES) {
+    const [name, picture] = [named('item_frame'), 'refract:item/glow_frame']
+    files.put(`assets/refract/textures/${bare(picture).slice(8)}.png`, copy('textures/block/glow_item_frame.png'))
+    for (const [number, as, edge, wall] of BACKS) {
+      const [from, to, at] = [edge, 16 - edge, wall - BEFORE]
+      const elements = [{ from: [from, from, at], to: [to, to, at], faces: { north: { uv: [from, from, to, to], texture: '#0' } } }]
+      files.put(`assets/refract/models/full/${as}.json`, text({ textures: { 0: picture }, elements, display: placed('', 0, protocol) }))
+      numbers.get(name).push([base + number, `refract:full/${as}`])
+      out.push(number)
+    }
   }
   return out.sort((a, b) => a - b)
 }

@@ -310,6 +310,50 @@ pub const FIRST_ID: i32 = -536870912
 /// The first and the last of the stands that carry a thing over somebody or beside them (`hats`). They are in the air, so step s736_751 leaves them the light of their place.
 pub const HAT_IDS: (i32, i32) = (-402653184, -268435457)
 
+/// 1.19.4's item of a map with something on it.
+pub const FILLED_MAP: i32 = 937
+
+/// A glow item frame of a client that has none (`glowing`).
+pub struct Glow {
+    pub uuid: Uuid
+    /// The middle of its block, and the side it looks to, by the numbers of `Direction`.
+    pub middle: Vec3
+    pub side: i32
+    /// Whether nobody sees the frame itself.
+    pub unseen: bool = false
+    /// By how many eighths its item is turned.
+    pub turn: i32 = 0
+    /// What is in it, as the display that shows it.
+    pub thing: Shown
+    /// Whether it is one of the nearest. Then the IDs of the two displays, or 0, and as what they are there.
+    pub near: bool = false
+    pub shows: i32 = 0
+    pub back: i32 = 0
+    pub as: (List<u8>, i32, bool) = (List<u8>(), 0, false)
+    pub behind: i32 = 0
+}
+
+impl Glow {
+    /// Whether its item can shine.
+    pub fn can(self) -> bool { return not self.thing.larger.is_empty() and self.thing.item != FILLED_MAP }
+
+    /// What the frame itself has in it.
+    pub fn holds(self) -> List<u8> { return if self.near and self.can() { self.thing.larger.copy() } else { self.thing.stack.copy() } }
+
+    /// Where something is that is `off` from the middle toward the wall, and its yaw and pitch.
+    pub fn hangs(self, off: f64) -> (Vec3, u8, u8) {
+        let (x, y, z) = self.middle
+        return match self.side {
+            0 => ((x, y + off, z), 0u8, 64u8),
+            1 => ((x, y - off, z), 0u8, 192u8),
+            2 => ((x, y, z + off), 128u8, 0u8),
+            3 => ((x, y, z - off), 0u8, 0u8),
+            4 => ((x + off, y, z), 64u8, 0u8),
+            _ => ((x - off, y, z), 192u8, 0u8),
+        }
+    }
+}
+
 /// The displays of one connection.
 pub struct Displays {
     pub known: Map<i32, Shown>
@@ -337,6 +381,11 @@ pub struct Displays {
     pub rolling: List<i32> = []
     /// The blocks the client's pack has at full size (`types.full`).
     pub full: List<i32> = []
+    /// The glow item frames of a client without any, by their IDs, and how many of them shine (`glowing`).
+    pub glowing: Map<i32, Glow> = Map<i32, Glow>()
+    pub shining: usize = 0usize
+    /// Where the player was when the nearest of them were sought.
+    pub sought: Vec3 = (f64.INFINITY, 0.0, 0.0)
     /// Those on their way, when the host was asked to come back for them, and where the player is.
     pub moving: List<i32> = []
     pub calls: Calls = Calls {}
@@ -370,6 +419,9 @@ impl Displays {
         self.known = Map<i32, Shown>()
         self.carried = Map<i32, List<i32>>()
         self.tiles = Map<i32, (i32, Offset)>()
+        self.glowing = Map<i32, Glow>()
+        self.shining = 0usize
+        self.sought = (f64.INFINITY, 0.0, 0.0)
         self.mounts = Map<i32, Mount>()
         self.lying = Map<i32, u8>()
         self.along = Map<i32, List<i32>>()

@@ -36,6 +36,7 @@ import textures.met.{Larger}
 import textures.recipe.{recipe}
 import textures.theirs.{Hidden, left_message}
 import types.patch.{MAX_STACK_SIZE, own_word}
+import types.full.{BACK}
 import types.substitute.{rarity_color}
 import textures.sounds.{Served, newer_for}
 import textures.walks.{Walk}
@@ -1606,11 +1607,14 @@ fn block_comes(rig: mut Rig, state: i32, scale: f32 = 1.0) {
 }
 
 // The numbers of what the client's stands have on their heads from now on, in `CustomModelData`: 0 for something that has none.
-fn worn_told(rig: Rig) -> List<i32> {
+fn worn_told(rig: Rig) -> List<i32> { return numbers_told(rig, "entity_equipment") }
+
+// The same of the stacks in each packet `wanted`.
+fn numbers_told(rig: Rig, wanted: str) -> List<i32> {
     let key = to_hex("CustomModelData".to_bytes())
     var out = List<i32>()
     for (i, name) in rig.names().enumerate() {
-        if name != "entity_equipment" { continue }
+        if name != wanted { continue }
         let said = to_hex(rig.out.body(rig.out.to_client[i]))
         out.push(if let at = said.find(key) { i32.parse_radix(said[at + key.len()..at + key.len() + 8usize], 16)! } else { 0 })
     }
@@ -1649,6 +1653,74 @@ fn a_block_of_a_plugin_is_as_large_as_it_is_with_the_pack() {
         // Another pack takes its place.
         _ = rig.server("add_resource_pack", theirs(Uuid { most: 1, least: 2 }))
         assert(worn_told(rig) == (if there { [0] } else { List<i32>() }), "{client}: {worn_told(rig)}")
+    }
+}
+
+// A glow item frame with an item in it, in the block at 8, 64, 8 and looking north. `more` goes before its end.
+fn frame_told(id: i32, stack: List<u8>, more: List<u8> = []) -> Writer {
+    var w = Writer.new()
+    w.varint(id)
+    if not stack.is_empty() {
+        w.raw([9, 7])
+        w.raw(stack)
+    }
+    w.raw(more)
+    w.u8(0xFF)
+    return w
+}
+
+fn frame_comes(rig: mut Rig, id: i32, at: f64 = 8.5) {
+    var w = Writer.new()
+    w.varint(id)
+    w.raw([u8.wrap(id); 16])
+    w.varint(i32.wrap(MOBS[..].position(|mob| mob.0 == "glow_item_frame")!))
+    for n in [at, 64.5, 8.97] { w.f64(n) }
+    w.raw([0, 0, 128, 128])
+    w.varint(2)
+    w.raw([0; 6])
+    _ = rig.server("spawn_entity", w)
+}
+
+@test
+fn a_glow_item_frame_shines_with_the_pack() {
+    for client in [404, 477, 578, 735, 754, 755] {
+        let there = client >= 477 and client <= 754
+        var rig = rig_late(client)
+        ground_comes(mut rig)
+        frame_comes(mut rig, 6)
+        assert(rig.names() == ["spawn_entity"], "{client}: {rig.names()}")
+        // Stone, the item: one of it, with nothing else about it.
+        _ = rig.server("entity_metadata", frame_told(6, [1, 1, 0, 0]))
+        assert(rig.names() == ["entity_metadata"], "{client}: {rig.names()}")
+        _ = rig.ready(URL)
+        _ = rig.answer(LOADED)
+        let full = MODEL_BASE + OWN_FULL + 1
+        if not there {
+            assert(worn_told(rig).is_empty(), "{client}: {worn_told(rig)}")
+            continue
+        }
+        var told = worn_told(rig)
+        told.sort()
+        assert(told == [full, MODEL_BASE + BACK], "{client}: {told}")
+        assert(numbers_told(rig, "entity_metadata") == [full], "{client}: {numbers_told(rig, "entity_metadata")}")
+        // It is turned, which is another pose and nothing in the frame.
+        _ = rig.server("entity_metadata", frame_told(6, [], [10, 1, 3]))
+        assert(worn_told(rig) == [full], "{client}: {worn_told(rig)}")
+        // Nobody sees the frame, so its back is gone, and then there is nothing in it.
+        _ = rig.server("entity_metadata", frame_told(6, [], [0, 0, 0x20]))
+        assert(worn_told(rig) == [full] and rig.names().contains("entity_destroy"), "{client}: {worn_told(rig)} {rig.names()}")
+        _ = rig.server("entity_metadata", frame_told(6, [0], [0, 0, 0]))
+        assert(worn_told(rig) == [MODEL_BASE + BACK] and numbers_told(rig, "entity_metadata") == [0], "{client}: {worn_told(rig)}")
+        // With it goes all that came for it.
+        _ = rig.server("entity_metadata", frame_told(6, [1, 1, 0, 0]))
+        _ = rig.server("entity_destroy", Writer.on([1, 6]))
+        let i = rig.names().position(|name| name == "entity_destroy")!
+        assert(rig.out.body(rig.out.to_client[i])[0] == 3, "{client}: {rig.names()}")
+        // Farther off it is a plain one, and shines as the player comes near.
+        ground_comes(mut rig, 5)
+        frame_comes(mut rig, 7, 88.5)
+        _ = rig.server("entity_metadata", frame_told(7, [1, 1, 0, 0]))
+        assert(worn_told(rig).is_empty() and numbers_told(rig, "entity_metadata") == [0], "{client}: {rig.names()}")
     }
 }
 

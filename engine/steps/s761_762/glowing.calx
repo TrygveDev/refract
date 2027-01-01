@@ -1,0 +1,230 @@
+/// A glow item frame, for a game from 1.14 to 1.16.5 that has the pack. Those have the plain frame alone: 1.17 brought the one that shines.
+///
+/// The client keeps its plain frame with the item in it, for all that a player does with one. Two displays of Refract's own come over that (`displays`), which the server doesn't know of:
+///
+/// - **The item**, in the same place and as large, on a stand that burns. So it is as bright as by a torch, wherever it hangs. The one in the frame gets the number of the same model, which is next to nothing in a frame (`fixed` in
+///   tools/textures/full.js). So it still has its name for who aims at it, and a middle click finds it.
+/// - **The glowing back**, a hair before that of the plain frame. The rest of the two is alike.
+///
+/// A map stays as it is, as only a frame shows one, and so does what the pack has no model for, such as a compass. Each of these displays is a stand to draw, so only the nearest frames have them.
+module steps.s761_762.glowing
+
+import nbt.tag.{Form, write}
+import std.math.{PI, cos, sin}
+import std.nbt.{Tag}
+import step.{Ctx}
+import steps.s761_762.display.{FILLED_MAP, Glow, Kind, Shown}
+import steps.s761_762.displays.{comes, item, remove}
+import steps.s761_762.heads.{larger}
+import steps.s761_762.slides.{Vec3}
+import steps.s761_762.stands.{FRAMED, FRAME_TURNED, INVISIBLE, destroy}
+import steps.s761_762.store.{Store}
+import textures.looks.{MODEL_BASE}
+import types.full.{BACK, BACK_OF_A_MAP, has_model}
+import types.metadata.{END}
+import types.v120
+import types.v120.{Entry}
+import wire.{Uuid, Writer}
+
+/// 1.19.4's entity type (registry report), and the item whose models the two backs are.
+pub const GLOW_ITEM_FRAME: i32 = 43
+const ITEM_FRAME_ITEM: i32 = 1044
+/// The games this is for: the first whose items have models by a number (1.14), and the last without such a frame (1.16.5).
+const FIRST: i32 = 477
+const LAST: i32 = 754
+
+const FLAGS: u8 = 0
+/// How far the middle of the item is from that of the block the frame is in, and how far if nobody sees the frame. It is half as large as elsewhere (`ItemFrameRenderer`, 26.4.1 jar).
+const TO_THE_WALL: f64 = 0.4375
+const ON_THE_WALL: f64 = 0.5
+const SIZE: f64 = 0.5
+/// An `ItemDisplayContext`: how an item is in a frame.
+const FIXED: u8 = 8
+/// Up to how many blocks away a frame shines, how much farther away it goes on to, and how many do at most.
+const WITHIN: f64 = 32.0
+const LINGERS: f64 = 4.0
+const MOST: usize = 48
+/// How far the player walks until the nearest are sought again, squared.
+const A_STEP: f64 = 1.0
+/// From one stand to another that is seen as far as the game draws them.
+const FAR: f32 = 16.0f32
+
+/// `spawn_entity` of such a frame, which is in the block at `at` and looks to `side`.
+pub fn hung_up(ctx: mut Ctx<Store>, entity: i32, uuid: Uuid, at: Vec3, side: i32) ! Error {
+    let client = ctx.words.client
+    if client < FIRST or client > LAST { return }
+    let middle: Vec3 = (at.0.floor() + 0.5, at.1.floor() + 0.5, at.2.floor() + 0.5)
+    var it = Glow { uuid: uuid, middle: middle, side: side, thing: Shown { kind: Kind.Item, uuid: uuid, at: middle, yaw: 0, pitch: 0, client: client } }
+    it.near = ctx.store.displays.shining < MOST and (not ctx.store.displays.sees or away(ctx.store.displays.eye, middle) < WITHIN * WITHIN)
+    if it.near { ctx.store.displays.shining += 1usize }
+    try shines(mut ctx, mut it)
+    ctx.store.displays.glowing.insert(entity, it)
+}
+
+/// Entry `entry` of the `entity_metadata` of frame `entity`. Whether it is in `w` already.
+pub fn hears(ctx: mut Ctx<Store>, entity: i32, entry: Entry, w: mut Writer) -> bool ! Error {
+    var it = ctx.store.displays.glowing.remove(entity) else return false
+    var done = false
+    let start = ctx.r.mark()
+    if entry.index == FLAGS and entry.serializer == v120.S_BYTE {
+        it.unseen = (try ctx.r.u8()) & INVISIBLE != 0
+        ctx.r.seek(start)
+    } else if entry.index == FRAME_TURNED and entry.serializer == v120.S_INT {
+        it.turn = (try ctx.r.varint()) & 7
+        ctx.r.seek(start)
+    } else if entry.index == FRAMED and entry.serializer == v120.S_ITEM {
+        try item(mut ctx, mut it.thing)
+        framed(mut w, it)
+        done = true
+    }
+    ctx.store.displays.glowing.insert(entity, it)
+    return done
+}
+
+/// Its entries are all read.
+pub fn told(ctx: mut Ctx<Store>, entity: i32) ! Error {
+    var it = ctx.store.displays.glowing.remove(entity) else return
+    try shines(mut ctx, mut it)
+    ctx.store.displays.glowing.insert(entity, it)
+}
+
+/// Frame `entity` goes, and these go with it.
+pub fn taken_down(ctx: mut Ctx<Store>, entity: i32) -> List<i32> ! Error {
+    let it = ctx.store.displays.glowing.remove(entity) else return List<i32>()
+    if it.near { ctx.store.displays.shining -= 1usize }
+    var gone = List<i32>()
+    for id in [it.shows, it.back] {
+        if id == 0 { continue }
+        gone.push(id)
+        gone.extend(try remove(mut ctx, id))
+    }
+    return gone
+}
+
+/// The player is somewhere else: other frames may be the nearest now.
+pub fn nearest(ctx: mut Ctx<Store>) ! Error {
+    if ctx.store.displays.glowing.is_empty() or not ctx.store.displays.sees { return }
+    let eye = ctx.store.displays.eye
+    if away(eye, ctx.store.displays.sought) < A_STEP { return }
+    ctx.store.displays.sought = eye
+    var all = List<(f64, i32)>()
+    for (id, it) in ctx.store.displays.glowing {
+        let (far, most) = (away(eye, it.middle), if it.near { WITHIN + LINGERS } else { WITHIN })
+        if far < most * most { all.push((far, id)) }
+    }
+    if all.len() > MOST { all.sort_by(|a, b| if a.0 < b.0 { Ordering.Less } else if a.0 > b.0 { Ordering.Greater } else { a.1.cmp(b.1) }) }
+    var near = Set<i32>()
+    for (i, (_, id)) in all.enumerate() { if i < MOST { near.insert(id) } }
+    var others = List<i32>()
+    for (id, it) in ctx.store.displays.glowing { if it.near != near.contains(id) { others.push(id) } }
+    ctx.store.displays.shining = near.len()
+    for id in others {
+        var it = ctx.store.displays.glowing.remove(id) else continue
+        let had = it.holds()
+        it.near = not it.near
+        try shines(mut ctx, mut it)
+        if it.holds() != had { refilled(mut ctx, id, it) }
+        ctx.store.displays.glowing.insert(id, it)
+    }
+}
+
+/// The pack has other models at full size from now on, or none (`types.full`): `before` they are known, and after.
+pub fn changes(ctx: mut Ctx<Store>, before: bool) ! Error {
+    var all = List<i32>()
+    for (id, _) in ctx.store.displays.glowing { all.push(id) }
+    for id in all {
+        var it = ctx.store.displays.glowing.remove(id) else continue
+        if before {
+            it.thing.larger = []
+            try lays(mut ctx, mut it.shows, none)
+            try lays(mut ctx, mut it.back, none)
+            it.behind = 0
+        } else {
+            it.thing.larger = larger(it.thing.stack, it.thing.worn, it.thing.item, ctx.store.displays.full)
+            try shines(mut ctx, mut it)
+            refilled(mut ctx, id, it)
+        }
+        ctx.store.displays.glowing.insert(id, it)
+    }
+}
+
+// The client has of `it` what it should.
+fn shines(ctx: mut Ctx<Store>, it: mut Glow) ! Error {
+    let as = (if it.near and it.can() { it.thing.larger.copy() } else { List<u8>() }, it.turn, it.unseen)
+    if as != it.as or (it.shows == 0) != as.0.is_empty() {
+        it.as = (as.0.copy(), as.1, as.2)
+        if as.0.is_empty() { try lays(mut ctx, mut it.shows, none) } else {
+            let (at, yaw, pitch) = it.hangs(if it.unseen { ON_THE_WALL } else { TO_THE_WALL })
+            let half = -f64(it.turn) * PI / 8.0
+            var shown = Shown { kind: Kind.Item, uuid: Uuid { most: it.uuid.most ^ 1, least: ~it.uuid.least }, at: at, yaw: yaw, pitch: pitch, client: ctx.words.client, came: ctx.now() }
+            shown.scale = (SIZE, SIZE, SIZE)
+            shown.left = (0.0, 0.0, sin(half), cos(half))
+            shown.context = FIXED
+            shown.bright = true
+            shown.view_range = FAR
+            shown.stack = it.thing.stack.copy()
+            shown.larger = it.thing.larger.copy()
+            shown.item = it.thing.item
+            shown.worn = it.thing.worn
+            shown.armor = it.thing.armor
+            try lays(mut ctx, mut it.shows, some(shown))
+        }
+    }
+    let wanted = if it.thing.item == FILLED_MAP and not it.thing.stack.is_empty() { BACK_OF_A_MAP } else { BACK }
+    let behind = if it.near and not it.unseen and has_model(ctx.store.displays.full, wanted) { wanted } else { 0 }
+    if behind == it.behind { return }
+    it.behind = behind
+    if behind == 0 {
+        try lays(mut ctx, mut it.back, none)
+        return
+    }
+    let (at, yaw, pitch) = it.hangs(0.0)
+    var shown = Shown { kind: Kind.Item, uuid: Uuid { most: it.uuid.most ^ 2, least: ~it.uuid.least }, at: at, yaw: yaw, pitch: pitch, client: ctx.words.client, came: ctx.now() }
+    shown.view_range = FAR
+    shown.worn = 'b'
+    shown.item = ITEM_FRAME_ITEM
+    var w = Writer.new()
+    w.present(true)
+    w.varint(try ctx.store.down.item(ITEM_FRAME_ITEM))
+    w.u8(1)
+    var fields = LinkedMap<String, Tag>()
+    fields.insert("CustomModelData", Tag.Int(MODEL_BASE + behind))
+    write(mut w, Form.Named, some(Tag.Compound(fields)))
+    shown.stack = w.into_bytes()
+    shown.larger = shown.stack.copy()
+    try lays(mut ctx, mut it.back, some(shown))
+}
+
+// Has `next` be there instead of the display `id`. Both happen between two pictures.
+fn lays(ctx: mut Ctx<Store>, id: mut i32, next: Shown?) ! Error {
+    if id != 0 {
+        var gone: List<i32> = [id]
+        gone.extend(try remove(mut ctx, id))
+        destroy(mut ctx, gone)
+        id = 0
+    }
+    if let it = next {
+        id = ctx.store.displays.id()
+        try comes(mut ctx, id, it.copy())
+    }
+}
+
+fn framed(w: mut Writer, it: Glow) {
+    w.u8(FRAMED)
+    w.varint(v120.S_ITEM)
+    let has = it.holds()
+    if has.is_empty() { w.present(false) } else { w.raw(has) }
+}
+
+fn refilled(ctx: mut Ctx<Store>, entity: i32, it: Glow) {
+    var w = Writer.new()
+    w.varint(entity)
+    framed(mut w, it)
+    w.u8(END)
+    ctx.to_client("entity_metadata", w)
+}
+
+fn away(a: Vec3, b: Vec3) -> f64 {
+    let (x, y, z) = (a.0 - b.0, a.1 - b.1, a.2 - b.2)
+    return x * x + y * y + z * z
+}
