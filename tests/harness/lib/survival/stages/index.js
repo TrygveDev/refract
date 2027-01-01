@@ -23,6 +23,7 @@ import use from './use.js'
 import fight from './fight.js'
 import blows from './blows.js'
 import shield from './shield.js'
+import besideASpear from './beside-a-spear.js'
 import missiles from './missiles.js'
 import swing from './swing.js'
 import mobNames from './mob-names.js'
@@ -151,7 +152,7 @@ export const STAGES = [
   ownWorlds, pluginWorlds,
   fight,
   blows,
-  shield,
+  besideASpear, shield,
   missiles,
   swing,
   mobNames,
