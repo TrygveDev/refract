@@ -24,7 +24,7 @@
   {"command": "summon item 1.5 -59.0 4.5 {PickupDelay:32767s,Item:{id:\"minecraft:diamond\",count:1}}"},
   {"command": "summon item 0.5 -59.0 3.5 {PickupDelay:32767s,Item:{id:\"minecraft:emerald\",count:1}}"},
   {"command": "summon item 2.5 -59.0 3.5 {PickupDelay:32767s,Item:{id:\"minecraft:iron_ingot\",count:1}}"},
-  {"command": "summon tnt 2.5 -59.0 5.5 {fuse:400}"},
+  {"command": "summon tnt 2.5 -59.0 5.5 {fuse:30000}"},
   {"wait": 700},
   {"shot": "mud at once"},
   {"wait": 4500},
@@ -40,13 +40,13 @@
   {"stand": [15.0, 0.0, -0.5], "look": [15.0, 0.4, 4.5]},
   {"wait": 1500},
   {"command": "summon item 13.5 -59.0 4.5 {PickupDelay:32767s,Item:{id:\"minecraft:diamond\",count:1}}"},
+  {"command": "summon item 13.5 -59.0 5.5 {PickupDelay:32767s,Item:{id:\"minecraft:gold_ingot\",count:1}}"},
   {"command": "summon item 16.5 -59.0 4.5 {PickupDelay:32767s,Item:{id:\"minecraft:emerald\",count:1}}"},
   {"command": "summon item 15.5 -59.0 3.5 {PickupDelay:32767s,Item:{id:\"minecraft:iron_ingot\",count:1}}"},
   {"wait": 700},
   {"shot": "a bed of straw and soul sand at once"},
   {"wait": 4500},
   {"shot": "a bed of straw and soul sand later"},
-  {"command": "kill @e[type=tnt]"},
   {"stand": [200.5, 0, 200.5], "look": [200.5, 0.4, 205.5]},
   {"wait": 3000},
   {"stand": [1.5, 0.0, -0.5], "look": [1.5, 0.4, 4.5]},
@@ -54,6 +54,9 @@
   {"shot": "mud after coming back"},
   {"stand": [7.5, 0.0, -0.5], "look": [7.5, 0.4, 4.5]},
   {"wait": 1500},
-  {"shot": "a statue and a dried ghast after coming back"}
+  {"shot": "a statue and a dried ghast after coming back"},
+  {"stand": [15.0, 0.0, -0.5], "look": [15.0, 0.4, 4.5]},
+  {"wait": 1500},
+  {"shot": "a bed of straw and soul sand after coming back"}
  ]
 }

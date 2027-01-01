@@ -544,9 +544,9 @@ impl Obstacles {
         let shape = (kept_in(found, block.y >> 4, index_of(block)) ?? NO_SHAPE) & 255
         if shape == NO_SHAPE or SHAPES[usize.wrap(shape)].3 < 0 { return none }
         for (kind, real, first, last, plain, dressed) in TOPS {
-            if kind != SHAPES[usize.wrap(shape)].3 or self.client < first or self.client > last { continue }
+            if kind != SHAPES[usize.wrap(shape)].3 or self.client < first or self.client > last or (low - f64(real)).abs() >= 0.001 { continue }
             let there = if pack { dressed } else { plain }
-            return if there > 0 and (low - f64(real)).abs() < 0.001 { some(f64(block.y) + f64(there) / 64.0) } else { none }
+            return if there > 0 { some(f64(block.y) + f64(there) / 64.0) } else { none }
         }
         return none
     }
@@ -1009,6 +1009,19 @@ fn what_lies_on_a_lower_block_lies_on_top_of_the_one_the_client_has() {
         // It is gone.
         _ = o.set(Position { x: -3, y: -5, z: 20 }, 0)
         assert(o.on_top((-2.6, real - 5.0, 20.3), false) == none)
+    }
+}
+
+// The pillow of a straw bed is a pixel higher than the rest of it, and an item in the middle lies on that.
+@test
+fn what_lies_on_any_height_of_a_lower_block_lies_on_top_of_the_one_the_client_has() {
+    let (head, foot) = (2286, 2287)
+    for (client, state, real, there) in [(340, head, 0.3125, 0.5625), (340, head, 0.25, 0.5625), (758, head, 0.3125, 0.5625), (758, foot, 0.25, 0.5625), (758, foot, 0.3125, 0.0), (776, head, 0.3125, 0.5625), (777, head, 0.3125, 0.0)] {
+        var o = Obstacles.new()
+        o.serve(client)
+        _ = o.set(Position { x: 1, y: 70, z: 2 }, state)
+        let want: f64? = if there > 0.0 { some(there + 70.0) } else { none }
+        assert(o.on_top((1.5, real + 70.0, 2.5), false) == want, "{client}, {state}, {real}")
     }
 }
 
