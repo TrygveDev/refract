@@ -7,7 +7,8 @@
 import { places, use } from '../../tests/harness/lib/item-kinds.js'
 import { clickedAs } from './clicks.js'
 import { GUARD, LYING, OWN, blocks } from './data.js'
-import { HELD, SINCE, SPEARS, asOlder, bare, copy, edit, resolve, sheet, text, tint } from './files.js'
+import { HELD, SINCE, SPEARS, asOlder, bare, copy, edit, marked, resolve, sheet, text, tint } from './files.js'
+import { MATTE, SAYS_GLINT, SHADERS, matte } from './shaders.js'
 import { BRUSH, placed, shape, SPEAR, TRIDENT } from './shapes.js'
 import { same } from './states.js'
 import { held, wornModel } from './worn.js'
@@ -23,6 +24,9 @@ const MATERIALS = ['quartz', 'iron', 'netherite', 'redstone', 'copper', 'gold', 
 
 /** The first protocol (1.19.3) with iron trapdoors a pack can show as shelf mushrooms. Before it they go as hoppers at the click (clicks.js), as the item of what they are there would put down string. */
 const HUNG = 761
+
+// An item that goes as one that always glints, and doesn't itself. What draws that has to be told (`matte` in shaders.js), so it is only from 1.17 to 1.20.4.
+const PLAIN = 'wind_charge'
 
 /** An item's `custom_model_data` is this plus its ID. */
 export const NUMBERS = 14000000
@@ -55,9 +59,7 @@ function uncolored (base, definition, flat) {
 // A spyglass goes one to a slot too, so up to 1.16.5 it is armor for a horse. The game hears from the server that the player looks through it (engine/spyglass.calx).
 // A sulfur cube is let out of its bucket by a click on any block, which swings the arm (`MobBucketItem.emptyContents`, 26.4.1 jar). An empty bucket would take up water there, and every other one pours something out. A boat
 // swings the arm, and leaves the rest to the server (`BoatItem.use`, 1.14.4 to 1.20.4 jars). So it does for powder snow, which a click on any block puts there (`SolidBucketItem.useOn`, 26.4.1 jar).
-// From 1.17 an empty map swings the arm and leaves the sound, stack and map to the server (EmptyMapItem.use). It stacks to 64 like a wind charge. A bottle o' enchanting always glints.
-const usedAs = (name, protocol) => name === 'wind_charge' && protocol >= 755 && protocol <= 765 ? 'map' :
-  name.endsWith('_cushion') ? 'armor_stand' : name === 'shelf_mushroom' && protocol >= HUNG ? 'iron_trapdoor' : /^(sulfur_cube|powder_snow)_bucket$/.test(name) ? 'oak_boat' : name === 'goat_horn' ? 'golden_horse_armor' :
+const usedAs = (name, protocol) => name.endsWith('_cushion') ? 'armor_stand' : name === 'shelf_mushroom' && protocol >= HUNG ? 'iron_trapdoor' : /^(sulfur_cube|powder_snow)_bucket$/.test(name) ? 'oak_boat' : name === 'goat_horn' ? 'golden_horse_armor' :
   name === 'spyglass' ? 'iron_horse_armor' : wearsAsStick(name, protocol) ? 'warped_fungus_on_a_stick' : clickedAs(name, protocol)
 
 /** The last protocol whose stacks can't say that they wear out. */
@@ -255,6 +257,10 @@ export function dressItems (files, missing, named, more = new Map(), last = () =
     let model = leather ? overDye(files, name) : long ?? shape(files, name, definition.model)
     if (!model) model = kept(files, name, base, mainModel(definition.model).model, definition)
     files.model(model)
+    if (name === PLAIN && protocol >= SHADERS && protocol < SAYS_GLINT) {
+      files.files.set(`assets/minecraft/textures/item/${name}.png`, marked(`textures/item/${name}.png`, MATTE.alpha, MATTE.mark))
+      for (const [path, how] of Object.entries(matte(protocol))) files.files.set(path, text(how))
+    }
     const flat = !model.startsWith('refract:') && !resolve(newest, model).elements
     const other = leather ?? nearest ?? uncolored(base, definition, flat)
     const shownAs = other ? named(other) : base

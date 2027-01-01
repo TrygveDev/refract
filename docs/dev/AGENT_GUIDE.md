@@ -33,7 +33,7 @@ downloads you want to keep between runs.
 Read [CALX.md](CALX.md) first. It covers compiler errors, tests and common mistakes.
 Run `sh docs/dev/calx-examples/check.sh` to compile and run the examples. Add what you learn if it could save someone else time.
 
-Use `calx 0.1.0-nightly.202612310930`. **Do not run `calx update`.** If you have another version, `check.js` fetches the right one for itself.
+Use `calx 0.1.0-nightly.202612312203`. **Do not run `calx update`.** If you have another version, `check.js` fetches the right one for itself.
 
 - Check syntax in `calx-full.md` before you write. Pay particular attention to ownership, errors, optionals, modules, packages and strictness.
 - For examples of a protocol codec, see Calcite's `src/protocol/wire.calx`, `frame.calx` and `play.calx`.

@@ -66,6 +66,25 @@ pub fn repaint(png: List<u8>, paint: List<u8>) -> List<u8> ! String {
 /// `png` with `alpha` for each dot that shows.
 pub fn faint(png: List<u8>, alpha: u8) -> List<u8> ! String { return try redone(png, [255, 255, 255, 0], some(alpha)) }
 
+/// The same with the color `mark` for each dot that doesn't show. Nobody sees that, but what a pack tells a game of how to draw can (`matte` in tools/textures/shaders.js).
+pub fn marked(png: List<u8>, alpha: u8, mark: List<u8>) -> List<u8> ! String {
+    let p = try decode(png, MOST_PIXELS)
+    var rows = List<u8>()
+    for y in 0usize..p.height {
+        rows.push(0)
+        for x in 0usize..p.width {
+            let (r, g, b, a) = pixel(p, x, y)
+            if a < 128 {
+                rows.extend(mark)
+                rows.push(0)
+            } else {
+                rows.extend([r, g, b, alpha])
+            }
+        }
+    }
+    return try encode(p.width, p.height, rows)
+}
+
 fn redone(png: List<u8>, paint: List<u8>, alpha: u8?) -> List<u8> ! String {
     let p = try decode(png, MOST_PIXELS)
     var rows = List<u8>()
@@ -574,6 +593,12 @@ fn a_picture_that_moves_fits() ! String {
 fn what_shows_is_faint_and_the_rest_nothing() ! String {
     let p = try decode(try faint(drawing(|x, _| x == 3), 28))
     assert(pixel(p, 3, 5) == (200, 100, 50, 28) and pixel(p, 4, 5).3 == 0)
+}
+
+@test
+fn a_marked_picture_has_its_marks_where_nothing_shows() ! String {
+    let p = try decode(try marked(drawing(|x, _| x == 3), 253, [82, 102, 116]))
+    assert(pixel(p, 3, 5) == (200, 100, 50, 253) and pixel(p, 4, 5) == (82, 102, 116, 0) and p.height == 16)
 }
 
 @test
