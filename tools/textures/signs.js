@@ -18,6 +18,7 @@ import { quarters, swung } from './code.js'
 import { blocks, states } from './data.js'
 import { edit, resolve, text } from './files.js'
 import { alpha } from './states.js'
+import { rowsOf } from './texts.js'
 import { looked } from './wanted.js'
 
 /** The first and the last protocol this is for: 1.14 is the first with a sign for each wood, and 1.20 writes a hundredth of a block off the board of a sign that hangs, which is enough for a coat (coats.js). */
@@ -188,10 +189,14 @@ export const letters = jar => runs(sorted(lettersIn(jar, FONT)))
 /** The same for `client` of `protocol`, if it is one that has them under free numbers. */
 export const fewer = (client, newest, protocol) => protocol >= HANGS[0] && protocol < NAMED ? runs(own(client, newest)) : undefined
 
-/** How wide each of these letters is, in their order, with the dot behind it, as the game works it out from the picture (`BitmapProvider`, 1.19.4 jar). A space is 4 wide. */
+/**
+ * How wide each of these letters is, in their order, with the dot behind it, as the game works it out from the picture (`BitmapProvider`, 1.19.4 jar). A space is 4 wide. What a map can show of it is in the same number (texts.js): 16 more for one that is
+ * higher than the usual ones, 32 more for one that has no bold one there, and 64 more for one that isn't there at all.
+ */
 export function widths (jar) {
   const out = new Map([[32, 4]])
-  for (const { file, height = USUAL, chars } of jar.json(FONT).providers) {
+  for (const { file, height = USUAL, ascent, chars } of jar.json(FONT).providers) {
+    const [plain, bold] = rowsOf(file)
     const picture = alpha(jar.read(file.replace('minecraft:', 'textures/')))
     const high = picture.height / chars.length
     chars.forEach((row, y) => {
@@ -201,7 +206,7 @@ export function widths (jar) {
         if (c === '\0' || out.has(c.codePointAt(0))) return
         const shows = i => Array.from({ length: high }, (_, j) => picture.at[(y * high + j) * picture.width + x * wide + i]).some(Boolean)
         const last = Array.from({ length: wide }, (_, i) => i).findLastIndex(shows)
-        out.set(c.codePointAt(0), Math.floor(0.5 + (last + 1) * height / high) + 1)
+        out.set(c.codePointAt(0), Math.floor(0.5 + (last + 1) * height / high) + 1 + (ascent > 7 ? 16 : 0) + (y < bold ? 0 : 32) + (y < plain ? 0 : 64))
       })
     })
   }

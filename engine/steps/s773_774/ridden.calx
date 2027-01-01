@@ -16,16 +16,19 @@
 /// - **It wears a saddle while the nautilus does**, or its game shows no bar for the jump. A saddle is drawn on a horse nobody sees too, so it is a stone that is worn as one.
 /// - **The squid is told not to think.** To the client a mob steers what it rides, and the player steers the horse, so the client would move the squid itself.
 ///
-/// 1.8 moves no mount by itself and has neither (`mounts`).
+/// Somebody else on a nautilus just needs a seat. The squid carries a click area of no width, or a cloud of no radius before 1.19.4, so the
+/// rider goes along without another move. Neither can take a click. 1.8 moves no mount by itself and has neither (`mounts`).
 module steps.s773_774.ridden
 
 import step.{Ctx}
-import steps.s773_774.store.{Store}
+import steps.s773_774.store.{PLAYER, Seat, Store}
 import types.metadata.{END}
 import wire.{MAX_STRING, Writer}
 
 /// 1.9, the first game in which something can sit on what sits on something, 1.20.2, which seats a rider by the whole height of the mount, and 1.20.5, the first with the attribute `scale`.
 const SITS: i32 = 107
+/// 1.19.4 is the first with click areas.
+const AREAS: i32 = 762
 const LOWERED: i32 = 764
 const SCALES: i32 = 766
 
@@ -34,6 +37,7 @@ const HORSE: i32 = -671088640
 const SEAT: i32 = -671088639
 
 /// 1.21.10's `donkey`, `interaction`, `skeleton_horse` and `stone` (registry report), and its effect Water Breathing.
+const CLOUD: i32 = 3
 const DONKEY: i32 = 35
 const INTERACTION: i32 = 68
 const SKELETON_HORSE: i32 = 113
@@ -55,6 +59,8 @@ const FLAGS: u8 = 0
 const SILENT: u8 = 4
 const POSE: u8 = 6
 pub const HEALTH: u8 = 9
+const WIDTH: u8 = 8
+const RADIUS: u8 = 8
 const HEIGHT: u8 = 9
 pub const MOB_FLAGS: u8 = 15
 const BABY: u8 = 16
@@ -80,12 +86,21 @@ pub fn sits_on_a_horse(client: i32) -> bool { return client >= SITS }
 // Whether the horse of client `client` sits on an interaction, and not on the squid itself.
 fn is_lowered(client: i32) -> bool { return client >= LOWERED and client < SCALES }
 
-/// `riders` sit on `vehicle` from now on. Whether the client has been told, because it is the player on a nautilus.
+/// `riders` sit on `vehicle` from now on. Whether the client has been told who sits on a nautilus.
 pub fn sit(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool {
     let mine = riders.contains(ctx.store.player)
     if ctx.store.ridden == some(vehicle) and mine { return true }
     if ctx.store.ridden == some(vehicle) or (mine and ctx.store.ridden != none) { leave(mut ctx) }
-    if not mine or not sits_on_a_horse(ctx.words.client) or not ctx.store.nautiluses.contains(vehicle) { return false }
+    if not sits_on_a_horse(ctx.words.client) or not ctx.store.nautiluses.contains(vehicle) { return false }
+    if let seat = ctx.store.seats.get(vehicle) {
+        if riders.len() == 1usize and riders[0] == seat.rider { return true }
+        off(mut ctx, vehicle)
+    }
+    if not mine {
+        if riders.len() != 1usize or ctx.store.entities.get(riders[0]) != some(PLAYER) { return false }
+        lift(mut ctx, vehicle, riders[0])
+        return true
+    }
     ctx.store.ridden = some(vehicle)
     put(mut ctx, vehicle)
     if is_lowered(ctx.words.client) {
@@ -95,6 +110,64 @@ pub fn sit(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool {
     let player = ctx.store.player
     carries(mut ctx, HORSE, some(player))
     return true
+}
+
+// Until 1.20.2 a squid seats a rider 0.75 * 0.8 - 0.35 above its feet, instead of 1.1375 - 0.6. An area then lifts by three quarters
+// of its height (Entity.getPassengersRidingOffset, 1.20.1 jar). A cloud is always 0.5 high, so the rider is 0.0875 high up to 1.19.3.
+fn lift(ctx: mut Ctx<Store>, vehicle: i32, rider: i32) {
+    off(mut ctx, rider)
+    let seat = Seat { vehicle: vehicle, rider: rider, id: ctx.store.next_seat }
+    ctx.store.next_seat += 1
+    ctx.store.seats.insert(vehicle, seat)
+    ctx.store.seats.insert(rider, seat)
+    if ctx.words.client < AREAS {
+        comes(mut ctx, vehicle, seat.id, CLOUD)
+        var w = Writer.new()
+        w.varint(seat.id)
+        w.u8(RADIUS)
+        w.varint(FLOAT)
+        w.f32(0.0f32)
+        w.u8(END)
+        ctx.to_client("entity_metadata", w)
+    } else {
+        comes(mut ctx, vehicle, seat.id, INTERACTION)
+        height(mut ctx, seat)
+    }
+    carries(mut ctx, vehicle, some(seat.id))
+    carries(mut ctx, seat.id, some(rider))
+}
+
+fn height(ctx: mut Ctx<Store>, seat: Seat) {
+    let scale = if let it = ctx.store.nautiluses.find(seat.vehicle) { it.scale } else { return }
+    let up = if ctx.words.client < LOWERED { (1.1375 - 0.6 - (0.8 * 0.75 - 0.35)) / 0.75 } else {
+        (1.1375 - 0.8) * (if ctx.words.client >= SCALES { scale } else { 1.0 })
+    }
+    var w = Writer.new()
+    w.varint(seat.id)
+    w.u8(WIDTH)
+    w.varint(FLOAT)
+    w.f32(0.0f32)
+    w.u8(HEIGHT)
+    w.varint(FLOAT)
+    w.f32(f32.nearest(up))
+    // Until 1.20.4 the game reads the size anew on a pose, as for the donkey below.
+    w.u8(POSE)
+    w.varint(POSES)
+    w.varint(0)
+    w.u8(END)
+    ctx.to_client("entity_metadata", w)
+}
+
+/// The other player gets off, or either rider or mount is gone.
+pub fn off(ctx: mut Ctx<Store>, id: i32) {
+    if ctx.store.seats.is_empty() { return }
+    let seat = ctx.store.seats.remove(id) else return
+    _ = ctx.store.seats.remove(if id == seat.rider { seat.vehicle } else { seat.rider })
+    carries(mut ctx, seat.id, none)
+    var w = Writer.new()
+    w.varint(1)
+    w.varint(seat.id)
+    ctx.to_client("entity_destroy", w)
 }
 
 /// The player is off it, or it is gone.
@@ -137,6 +210,7 @@ pub fn saddle(ctx: mut Ctx<Store>, id: i32, on: bool) {
 pub fn grow(ctx: mut Ctx<Store>, id: i32) ! Error {
     let old = ctx.store.nautiluses.remove(id) else return
     var it = old
+    let before = it.scale
     for _ in 0usize..(try ctx.r.count(MAX_MODIFIERS)) {
         let key = try ctx.r.varint()
         let base = try ctx.r.f64()
@@ -152,8 +226,12 @@ pub fn grow(ctx: mut Ctx<Store>, id: i32) ! Error {
         if key == SCALE { it.scale = base }
         if key == MAX_HEALTH { it.most = some(w.into_bytes()) }
     }
+    let changed = it.scale != before
     ctx.store.nautiluses.insert(id, it)
     if ctx.store.ridden == some(id) { measures(mut ctx, id) }
+    if ctx.words.client >= SCALES and changed {
+        if let seat = ctx.store.seats.get(id) { height(mut ctx, seat) }
+    }
 }
 
 // The horse comes, and what it sits on.

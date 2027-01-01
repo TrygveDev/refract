@@ -141,6 +141,7 @@ impl Handler<Store> for Login {
         ctx.store.entities.insert(id, PLAYER)
         ctx.store.player = id
         ctx.store.nautiluses.clear()
+        ctx.store.seats.clear()
         ctx.store.ridden = none
         ctx.store.spears.off()
         ctx.pass()
@@ -176,6 +177,7 @@ impl Handler<Store> for RemoveEntities {
             _ = ctx.store.entities.remove(id)
             _ = ctx.store.anger.remove(id)
             _ = ctx.store.names.remove(id)
+            ridden.off(mut ctx, id)
             _ = ctx.store.nautiluses.remove(id)
             if ctx.store.ridden == some(id) { thrown = true }
             rides(mut ctx, id, false)
@@ -185,7 +187,7 @@ impl Handler<Store> for RemoveEntities {
     }
 }
 
-/// `set_passengers`: the client's own player rides a nautilus on a horse (`ridden`), and holds up a spear on anything it rides (`spears`).
+/// `set_passengers`: riders of a nautilus sit above the squid (`ridden`). The client's own player holds a spear up on anything it rides (`spears`).
 pub struct Passengers {}
 
 impl Handler<Store> for Passengers {
@@ -253,8 +255,10 @@ pub struct EntityStatus {}
 
 impl Handler<Store> for EntityStatus {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        _ = try ctx.r.i32()
-        if try ctx.r.i8() != SPEAR_HITS { ctx.pass() }
+        let id = try ctx.r.i32()
+        let status = try ctx.r.i8()
+        if status == 3 { ridden.off(mut ctx, id) } // death
+        if status != SPEAR_HITS { ctx.pass() }
     }
 }
 

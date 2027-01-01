@@ -3,7 +3,7 @@
 /// One whose name always shows stays the silverfish: those games show no name of what is invisible.
 module steps.s340_393.fish
 
-import fish.{ARMOR_STAND, BURNS, KINDS, LAST, MOST, RAW_FISH, STANDS, UNSEEN, on_1_9}
+import fish.{ARMOR_STAND, BURNS, KINDS, MOST, RAW_FISH, UNSEEN, has_stand, on_1_9, stand_of}
 import session.{Seen}
 import state.{Bound, Dir, State}
 import step.{Ctx, Handler, Quick, Table}
@@ -41,7 +41,7 @@ fn stand(it: Swimmer) -> [i64; 3] {
 
 /// Entity `id` came, and is a fish if its `kind` is one.
 pub fn comes(store: mut Store, id: i32, kind: i32, at: [f64; 3], yaw: u8) {
-    if id < 0 or id >= LAST { return }
+    if not has_stand(id) { return }
     for (fish, damage) in KINDS {
         if fish == kind { store.fish.all.insert(id, Swimmer { damage: damage, at: at.map(|v| i64.saturate((v * PARTS).floor())), yaw: yaw }) }
     }
@@ -75,7 +75,7 @@ fn update(ctx: mut Ctx<Store>, id: i32) {
 
 fn place(ctx: mut Ctx<Store>, id: i32, it: Swimmer) {
     var body = Writer.new()
-    body.varint(STANDS + id)
+    body.varint(stand_of(id))
     body.uuid(Uuid { most: UUIDS, least: i64(id) })
     body.varint(i32(ARMOR_STAND))
     for v in stand(it) { body.f64(f64.nearest(v) / PARTS) }
@@ -86,7 +86,7 @@ fn place(ctx: mut Ctx<Store>, id: i32, it: Swimmer) {
     body.u8(255)
     ctx.to_client("spawn_entity_living", body)
     var held = Writer.new()
-    held.varint(STANDS + id)
+    held.varint(stand_of(id))
     held.varint(i32(LEFT_HAND))
     held.i16(RAW_FISH)
     held.u8(1)
@@ -98,7 +98,7 @@ fn place(ctx: mut Ctx<Store>, id: i32, it: Swimmer) {
 fn gone(ctx: mut Ctx<Store>, ids: List<i32>) {
     var body = Writer.new()
     body.count(ids.len())
-    for id in ids { body.varint(STANDS + id) }
+    for id in ids { body.varint(stand_of(id)) }
     ctx.to_client("entity_destroy", body)
 }
 
@@ -135,7 +135,7 @@ fn goes(ctx: mut Ctx<Store>, id: i32, by: [i64; 3], to: [i64; 3]?, yaw: u8?) {
     var near = true
     for i in 0usize..3 { if i16.try_from(at[i] - from[i]) == none { near = false } }
     var body = Writer.new()
-    body.varint(STANDS + id)
+    body.varint(stand_of(id))
     for i in 0usize..3 { if near { body.i16(i16.wrap(at[i] - from[i])) } else { body.f64(f64.nearest(at[i]) / PARTS) } }
     body.u8(it.yaw)
     body.u8(0)
