@@ -115,6 +115,7 @@ impl Handler<Store> for Login {
         ctx.store.lines.clear()
         let me = try ctx.r.i32()
         ctx.store.seats.joins(me)
+        ctx.store.passenger.rides = false
         ctx.w.i32(me)
         try ctx.r.copy_to(mut ctx.w, 1usize)
         let n = try ctx.r.count(MAX_LIST)
@@ -172,18 +173,25 @@ impl Handler<Store> for UpdateTime {
 /// velocity to set and widened the relative flags to an int (1.21.1 and 1.21.3 jars). The
 /// velocity goes, and with it the flags 1.21.1 lacks: a 1.21.1 client keeps its velocity along an
 /// axis whose position is relative and zeroes it otherwise (`ClientPacketListener.handleMovePlayer`
-/// of the 1.21.1 jar), where 1.21.3 sets or adds what the packet says.
+/// of the 1.21.1 jar), where 1.21.3 sets or adds what the packet says. Who rides isn't told (`passenger`).
 pub struct Position {}
 
 impl Handler<Store> for Position {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let id = try ctx.r.varint()
-        try ctx.r.copy_to(mut ctx.w, 24usize)
+        var w = Writer.new()
+        if ctx.store.passenger.rides and ctx.store.seats.mine() != none {
+            w.i32(ctx.store.passenger.asks(id))
+            ctx.to_client("ping", w)
+            return
+        }
+        try ctx.r.copy_to(mut w, 24usize)
         try ctx.r.skip(24usize)
-        try ctx.r.copy_to(mut ctx.w, 8usize)
+        try ctx.r.copy_to(mut w, 8usize)
         let flags = try ctx.r.u32()
-        ctx.w.u8(u8.wrap(flags & REL_OLD))
-        ctx.w.varint(id)
+        w.u8(u8.wrap(flags & REL_OLD))
+        w.varint(id)
+        ctx.to_client("position", w)
     }
 }
 

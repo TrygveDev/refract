@@ -8,13 +8,14 @@
 /// A fish always shows its name: nobody sees the mob one would aim at for it (`fish`).
 module steps.s047_107.names
 
+import by_plugins.{beside, has, whose}
 import step.{Ctx}
 import steps.s047_107.seats.{vehicle_of}
 import steps.s047_107.store.{Entity, Store}
 import wire.{Reader, Uuid, Writer}
 
 /// The ID of the stand over entity 0. No server gives out these, and nothing else in Refract does (`likeness`, `textures.looks`). The next one is over entity 1.
-pub const STANDS: i32 = -1610612736
+const STANDS: i32 = -1610612736
 const LAST: i32 = 0x10000000
 /// How many there are at once: each is one more thing that the game draws.
 const MOST: i32 = 256
@@ -62,7 +63,10 @@ pub fn over(mob: Entity) -> Entity {
 }
 
 /// The mob that is under a stand, if `id` is one of these. A click on it is one on the mob: in 1.8.0 a stand has a size.
-pub fn under(id: i32) -> i32 { return if id >= STANDS and id < STANDS + LAST { id - STANDS } else { id } }
+pub fn under(id: i32) -> i32 { return whose(id, STANDS, LAST) ?? id }
+
+/// The ID of the stand over entity `id`.
+pub fn stand_of(id: i32) -> i32 { return beside(id, STANDS, LAST) }
 
 // The flags of the stand over `mob`, whose name is `clear` or not.
 fn flags(mob: Entity, clear: bool) -> u8 { return if clear { UNSEEN } else { UNSEEN | (mob.flags & SNEAKS) } }
@@ -81,7 +85,7 @@ pub fn nearer(ctx: mut Ctx<Store>, id: i32) {
     if not mob.titled or clear == mob.clear { return }
     if let there = mut ctx.store.entities.find(id) { there.clear = clear }
     var body = Writer.new()
-    body.varint(STANDS + id)
+    body.varint(stand_of(id))
     body.u8(0)
     body.u8(flags(mob, clear))
     body.u8(127)
@@ -163,7 +167,7 @@ pub fn update_all(ctx: mut Ctx<Store>) {
 pub fn update(ctx: mut Ctx<Store>, id: i32, named: bool = false, flagged: bool = false) {
     let mob = ctx.store.entities.get(id) else return
     let wanted = mob.shows or mob.fish != 0
-    if (not wanted and not mob.titled) or not is_mob(mob.kind) or id < 0 or id >= LAST { return }
+    if (not wanted and not mob.titled) or not is_mob(mob.kind) or not has(id, LAST) { return }
     let name = ctx.store.names.find(id)?.copy() ?? String("")
     let full = is_full(ctx.store)
     let shows = wanted and not name.is_empty() and mob.flags & UNSEEN == 0 and not is_seated(ctx.store, id) and (mob.titled or not full) and not is_hidden(ctx.store, mob)
@@ -176,10 +180,10 @@ pub fn update(ctx: mut Ctx<Store>, id: i32, named: bool = false, flagged: bool =
     var body = Writer.new()
     if not shows {
         body.varint(1)
-        body.varint(STANDS + id)
+        body.varint(stand_of(id))
         ctx.to_client("entity_destroy", body)
     } else {
-        body.varint(STANDS + id)
+        body.varint(stand_of(id))
         if not mob.titled {
             let stand = over(mob)
             body.u8(ARMOR_STAND)

@@ -1,6 +1,8 @@
 import { at } from '../context.js'
 import { act, openScreen } from '../containers.js'
 import { describe, stackProblems, clientStack } from '../items.js'
+import { entityData } from '../entities.js'
+import { Mirror } from '../player.js'
 import { chooseTrade } from '../menu.js'
 
 const OFFERS = [
@@ -55,5 +57,60 @@ export default {
     const [paid, had] = [bought / 3, await server.count('emerald')]
     if (had !== 10 - paid) ctx.problem(`${paid} trades for ${bought} bread left ${had} of 10 emeralds`)
     return { bought, shown: describe(clientStack(ctx.protocol, bread)) }
+  }
+}
+
+// An evening on 1.21.10 looked like six emeralds paid for no bread. The player died with the offer selected.
+// Even with keep_inventory a merchant's unpaid inputs fall on the ground. Look there before calling it a loss.
+export const tradeAtDeath = {
+  name: 'trade-at-death',
+  onRequest: true,
+  timeoutMs: 45000,
+  async run (ctx) {
+    const { server, client, username } = ctx
+    const pos = at(0, 0, 2)
+    const villager = '@e[type=minecraft:villager,tag=seller,limit=1]'
+    const emeralds = '@e[type=minecraft:item,nbt={Item:{id:"minecraft:emerald"}},limit=1]'
+    const mine = new Mirror(client)
+    try {
+      await server.order('gamerule minecraft:keep_inventory true')
+      await server.order(`summon minecraft:villager ${pos.x}.5 ${pos.y} ${pos.z}.5 {Tags:["seller"],NoAI:1b,VillagerData:{type:"minecraft:plains",profession:"minecraft:farmer",level:2},Offers:{Recipes:[{buy:${tag(OFFERS[0].buy)},sell:${tag(OFFERS[0].sell)},maxUses:99,uses:0,rewardExp:0b,xp:0}]}}`)
+      await ctx.give(42, 'emerald', 6)
+      await client.select(6)
+      const id = await ctx.until(() => client.entityAt({ x: pos.x + 0.5, y: pos.y, z: pos.z + 0.5 }, 1, 'villager'))
+      if (!id) throw new Error('the villager never reached the client')
+      const screen = await openScreen(ctx, 'villager', () => client.useEntity(id), { kind: 'merchant' })
+      if (!screen || !await ctx.until(() => screen.trades?.length)) throw new Error('the villager showed no trades')
+      chooseTrade(client, 0)
+      if (!await ctx.until(() => screen.read(2))) throw new Error('the bread was never offered')
+      const offered = describe(clientStack(ctx.protocol, screen.read(2)))
+      const held = await server.count('emerald')
+      if (held !== 0) ctx.problem(`the merchant took only ${6 - held} emeralds into the window`)
+      const before = mine.respawns
+      await server.order(`kill ${username}`)
+      if (!await ctx.until(() => mine.respawns > before, 6000)) throw new Error('the player never respawned')
+      const recipe = await entityData(server, villager, 'Offers.Recipes[0]')
+      if (!recipe) throw new Error('the offer was gone after the player died')
+      const uses = recipe.uses ?? 0
+      const floor = await entityData(server, emeralds, 'Item.count') ?? 0
+      const kept = await server.count('emerald')
+      const bread = await server.count('bread')
+      if (uses || bread || kept + floor !== 6) ctx.problem(`after death, ${uses} trades, ${bread} bread, ${kept} emeralds kept and ${floor} on the ground`)
+      // The emeralds are still flying when a player nearby respawns quickly.
+      if (floor) {
+        const landed = await ctx.until(async () => {
+          const where = await entityData(server, emeralds, 'Pos')
+          return where?.[1] <= pos.y + 0.05 && where
+        })
+        if (landed) await server.order(`tp ${username} ${landed.join(' ')}`)
+      }
+      if (!await ctx.until(async () => await server.count('emerald') === 6, 5000)) ctx.problem('the player never got the six emeralds back')
+      await ctx.compare(500)
+      return { offered, uses, floor, kept, bread, recovered: await server.count('emerald') }
+    } finally {
+      mine.stop()
+      await server.ask('gamerule minecraft:keep_inventory false')
+      await server.ask(`kill ${villager}`)
+    }
   }
 }

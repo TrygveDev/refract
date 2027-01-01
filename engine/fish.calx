@@ -7,6 +7,7 @@
 /// A fish that rides something is told no places. For as long it is the silverfish.
 module fish
 
+import by_plugins.{beside, has, whose}
 import std.math.{PI, cos, sin}
 
 /// What each fish is to 1.13, and the damage of its item up to 1.12.2, where it is raw fish.
@@ -14,8 +15,8 @@ pub const KINDS: [(i32, u8); 4] = [(8, 0), (57, 1), (72, 2), (52, 3)]
 pub const RAW_FISH: i16 = 349
 
 /// The ID of the stand of entity 0. No server gives out these, and nothing else in Refract does (`likeness`, `textures.looks`, `steps.s047_107.names`).
-pub const STANDS: i32 = -1879048192
-pub const LAST: i32 = 0x10000000
+const STANDS: i32 = -1879048192
+const LAST: i32 = 0x10000000
 /// How many there are at once: each is one more thing that the game draws.
 pub const MOST: i32 = 128
 
@@ -56,7 +57,11 @@ impl Held {
 }
 
 /// The fish whose stand `id` is, if it is one of these.
-pub fn of(id: i32) -> i32? { return if id >= STANDS and id < STANDS + LAST { some(id - STANDS) } else { none } }
+pub fn of(id: i32) -> i32? { return whose(id, STANDS, LAST) }
+
+/// Whether entity `id` can have a stand, and the ID of that.
+pub fn has_stand(id: i32) -> bool { return has(id, LAST) }
+pub fn stand_of(id: i32) -> i32 { return beside(id, STANDS, LAST) }
 
 @test
 fn a_stand_is_beside_the_fish_wherever_it_looks() {

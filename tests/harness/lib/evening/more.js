@@ -2,6 +2,7 @@
 // take a pack the server sends while they play. And how to find out whether a game shows what the server has.
 import { setTimeout as sleep } from 'node:timers/promises'
 import { blockProblem, inventoryDiff } from '../survival/compare.js'
+import { entityData } from '../survival/entities.js'
 import { chooseTrade } from '../survival/menu.js'
 import { ServerView } from '../survival/server.js'
 import { roam } from './land.js'
@@ -112,11 +113,19 @@ async function trade (player) {
     await sleep(300 + player.rtt)
     await client.closeWindow()
     await sleep(200 + player.rtt)
-    const paid = emeralds - await server.count('emerald')
+    const gone = emeralds - await server.count('emerald')
     const got = await server.count('bread') - bread
-    if (paid === 0 && got === 0) throw new Error('the villager was never paid')
-    if (got !== 3 * paid) {
-      const problem = `paid ${paid} emeralds for ${got} bread, expected ${3 * paid}`
+    if (gone === 0 && got === 0) throw new Error('the villager was never paid')
+    if (got !== 3 * gone) {
+      // A death drops the emeralds in the window where the player stood, even with keep_inventory.
+      let problem = `${gone} emeralds gone, ${got} bread received`
+      try {
+        const recipe = await entityData(server, `@e[type=minecraft:villager,tag=${name},limit=1]`, 'Offers.Recipes[0]')
+        if (recipe) problem += `, ${recipe.uses ?? 0} sales`
+        const near = `x=${home.x},y=${home.y},z=${home.z},distance=..5,sort=nearest,limit=1`
+        const floor = await entityData(server, `@e[type=minecraft:item,nbt={Item:{id:"minecraft:emerald"}},${near}]`, 'Item.count')
+        if (floor) problem += `, found ${floor} emeralds on the ground`
+      } catch (e) { problem += `, could not check the sale: ${e.message}` }
       if (player.strict) player.report.items.push({ time: Date.now(), after: 'trade', problem })
       throw new Error(problem)
     }
