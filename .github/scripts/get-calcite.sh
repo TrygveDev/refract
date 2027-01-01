@@ -64,7 +64,7 @@ fi
 case "$mode" in
   key)
     if [ -n "$release" ]; then echo "calcite-$os-$arch-$release-${sum:0:16}"
-    else echo "calcite-$os-$arch-$commit-$calx"; fi
+    else echo "calcite-$os-$arch-$commit-$calx-wasm"; fi
     ;;
   get)
     mkdir -p "${2:?usage: get-calcite.sh get <dir>}"
@@ -76,6 +76,11 @@ case "$mode" in
       # Beside the runner's own Calx, which finds its library in the home folder. So this one gets a home of its own.
       CALX_RELEASE="$calx" CALX_DEST="$work/home/.calx" bash "$here/install-calx.sh"
       (cd "$work/src" && HOME="$work/home" CALX_CACHE="$work/cache" "$work/home/.calx/bin/calx" build --release src/calcite.calx -o "$dir/calcite$([ "$os" = linux ] || echo .exe)")
+      # Calcite's releases have the library for WASM plugins beside the server, and some plugins that owners use beside Refract are such ones.
+      # Calcite's own tool fetches it and checks its sum. An old commit has none.
+      if [ -f "$work/src/tools/wasmtime_sidecar.calx" ]; then
+        (cd "$work/src" && HOME="$work/home" CALX_CACHE="$work/cache" "$work/home/.calx/bin/calx" tools/wasmtime_sidecar.calx --target "$os-$arch" --out "$dir")
+      fi
       exit 0
     fi
     fetch "$asset"
