@@ -1679,6 +1679,20 @@ fn comes_to(rig: mut Rig, x: f64) {
     _ = rig.does("position", w)
 }
 
+// What number a stone has for the steps above once the client has put one with `number` in its first slot, or 0 for none. The newest server has none of these numbers, so this looks at what the client is given in its place.
+fn picked(rig: mut Rig, number: i32) -> i32 {
+    var w = Writer.new()
+    w.i16(36)
+    w.raw([1, 1, 1])
+    var fields = LinkedMap<String, Tag>()
+    fields.insert("CustomModelData", Tag.Int(number))
+    write(mut w, Form.Named, some(Tag.Compound(fields)))
+    _ = rig.does("set_creative_slot", w)
+    assert(rig.out.to_server.len() == 1usize)
+    let told = numbers_told(rig, "set_slot")
+    return if told.is_empty() { number } else { told[0] }
+}
+
 // What the client hears of the item in frame 6.
 fn in_the_frame(rig: Rig) -> List<i32> {
     var out = List<i32>()
@@ -1725,6 +1739,10 @@ fn a_glow_item_frame_shines_with_the_pack() {
         told.sort()
         assert(told == [full, MODEL_BASE + BACK], "{client}: {told}")
         assert(in_the_frame(rig) == [full], "{client}: {in_the_frame(rig)}")
+        // A middle click in creative mode takes it as it is in the frame, and it is plain stone.
+        for (number, usual) in [(full, 0), (MODEL_BASE + FULLER + 20, MODEL_BASE + 20), (MODEL_BASE + 20, MODEL_BASE + 20)] {
+            assert(picked(mut rig, number) == usual, "{client}, {number}: {picked(mut rig, number)}")
+        }
         // It is turned, which is another pose and nothing in the frame.
         _ = rig.server("entity_metadata", frame_told(6, [], [10, 1, 3]))
         assert(worn_told(rig) == [full], "{client}: {worn_told(rig)}")

@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { itemId } from './data.js'
-import { FULLER, OWN_FULL, dressFull, placed, shownAsBlocks } from './full.js'
+import { BACKS, FULLER, OWN_FULL, dressFull, placed, shownAsBlocks } from './full.js'
 import { addNumbers, edit, text } from './files.js'
 import { above } from './mappings.js'
 
@@ -10,12 +10,12 @@ const BASE = 14000000
 const flat = new Set(['item/ladder'])
 // A game that has all items under their own names, and a pack that has something for some newer ones: the numbers it ends up with, and the models by their names.
 function packed (protocol, had = [], name = n => n) {
-  const models = new Map()
+  const [models, pictures] = [new Map(), []]
   const client = { has: () => true, json: file => file === 'models/block/any.json' ? { elements: [] } : { parent: flat.has(file.slice(7, -5)) ? 'item/generated' : 'block/any' } }
   client.has = file => file !== 'models/item/generated.json'
   const numbers = new Map(had)
-  const made = dressFull({ client, protocol, put: (path, { json }) => models.set(path.slice(path.lastIndexOf('/') + 1, -5), json) }, numbers, name, BASE)
-  return { models, numbers, made }
+  const made = dressFull({ client, protocol, put: (path, { json }) => path.endsWith('.png') ? pictures.push(path) : models.set(path.slice(path.lastIndexOf('/') + 1, -5), json) }, numbers, name, BASE)
+  return { models, pictures, numbers, made }
 }
 // The ID that an item of 26.4 has in 1.19.4, the last game before which there are no displays.
 const before = name => above(762, 'item').indexOf(itemId(name))
@@ -92,6 +92,21 @@ test('so does a newer one, by the model the pack has for it, and not what has ot
   assert.ok(!models.has('test_block'))
   assert.deepEqual(made, [...made].sort((a, b) => a - b))
   assert.equal(new Set(made).size, made.length)
+})
+
+test('up to 1.16.5 a frame draws such a thing as next to nothing, and there is a back of a glow item frame to go over its own', () => {
+  for (const [protocol, plain] of [[477, true], [754, true], [755, false]]) {
+    const { models, pictures, numbers, made } = packed(protocol)
+    assert.equal(models.get('stone').display.fixed?.scale[0], plain ? 0.01 : undefined, `${protocol}`)
+    assert.deepEqual(pictures, plain ? ['assets/refract/textures/item/glow_frame.png'] : [], `${protocol}`)
+    for (const [number, name, edge] of BACKS) {
+      assert.deepEqual([made.includes(number), models.has(name), numbers.get('item_frame').some(one => one[0] === BASE + number)], [plain, plain, plain], `${protocol} ${name}`)
+      if (!plain) continue
+      const [{ from, to, faces }] = models.get(name).elements
+      assert.deepEqual([from[0], to[0], from[2] === to[2], Object.keys(faces)], [edge, 16 - edge, true, ['north']], name)
+    }
+    assert.deepEqual(made, [...made].sort((a, b) => a - b))
+  }
 })
 
 test('a block that is flat for this game stops the build', () => {
