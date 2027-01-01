@@ -73,10 +73,25 @@ pub fn meets(eye: (f64, f64, f64), yaw: f64, pitch: f64, at: Position, state: i3
     let kind = says(state)
     if kind == 0 { return Met.Unsure }
     if kind == 1 { return Met.Past }
-    let box = BOXES[usize.wrap((kind - 2) >> 1)]
+    let box = usize.wrap((kind - 2) >> 1)
     let (turn, tilt) = (yaw * PI / 180.0, pitch * PI / 180.0)
     let to = [0.0 - sin(turn) * cos(tilt), 0.0 - sin(tilt), cos(turn) * cos(tilt)]
     let from = [eye.0 - f64(at.x), eye.1 - f64(at.y), eye.2 - f64(at.z)]
+    let (one, step) = (into(box, from, to, (kind & 1) == 1), BOXES[box][6])
+    if step == 0 { return one }
+    // Of stairs the look meets what is nearer.
+    let other = into(usize.wrap(step - 1), from, to, false)
+    return match (one, other) {
+        (Met.Unsure, _) | (_, Met.Unsure) => Met.Unsure,
+        (Met.Past, _) => other,
+        (Met.Side(near, _, _, _), Met.Side(far, _, _, _)) if far < near => other,
+        _ => one,
+    }
+}
+
+// The same for box `n`, in the place of its block. `gives` says whether that gives way.
+fn into(n: usize, from: [f64; 3], to: [f64; 3], gives: bool) -> Met {
+    let box = BOXES[n]
     var (near, far, axis) = (0.0, 1000.0, 3usize)
     for i in 0usize..3usize {
         let (low, high) = (f64(box[i]) / GRID, f64(box[i + 3usize]) / GRID)
@@ -97,7 +112,7 @@ pub fn meets(eye: (f64, f64, f64), yaw: f64, pitch: f64, at: Position, state: i3
     let side = [4, 0, 2][axis] + (if to[axis] > 0.0 { 0 } else { 1 })
     var where_on: [f32; 3] = [0.0f32; 3]
     for i in 0usize..3usize { where_on[i] = f32.nearest((from[i] + to[i] * near).max(0.0).min(1.0)) }
-    return Met.Side(near, side, where_on, (kind & 1) == 1)
+    return Met.Side(near, side, where_on, gives)
 }
 
 /// Where a block goes that is put on side `side` of the one at `at`, which it takes the place of if that `gives` way.
@@ -174,6 +189,8 @@ const WALL: i32 = 31898
 const PANE: i32 = 10461
 const TORCH: i32 = 4930
 const BREWING_STAND: i32 = 11599
+// Stairs that go up to the north, on the ground.
+const STAIRS: i32 = 14243
 
 // The side met, or -1 past it and -2 where that isn't known, and how far off.
 fn side_of(met: Met) -> (i32, f64) {
@@ -219,6 +236,18 @@ fn a_look_goes_past_what_is_narrow() {
     assert(south(0.1, 64.5, PANE) == (2, 3.4375))
     // A torch that leans from the wall in the west.
     assert(south(0.1, 64.5, TORCH) == (2, 3.35) and south(0.5, 64.5, TORCH).0 == -1 and south(0.1, 64.1, TORCH).0 == -1)
+}
+
+@test
+fn a_look_meets_stairs_where_they_are() {
+    let meets_at = |eye: (f64, f64, f64), yaw: f64, pitch: f64| side_of(meets(eye, yaw, pitch, Position { x: 0, y: 64, z: 3 }, STAIRS))
+    // From behind both halves, from in front the lower half and then the step, and from above the step and what lies before it.
+    assert(meets_at((0.5, 64.25, 0.0), 0.0, 0.0) == (2, 3.0) and meets_at((0.5, 64.75, 0.0), 0.0, 0.0) == (2, 3.0))
+    assert(meets_at((0.5, 64.25, 6.0), 180.0, 0.0) == (3, 2.0) and meets_at((0.5, 64.75, 6.0), 180.0, 0.0) == (3, 2.5))
+    assert(meets_at((0.5, 67.0, 3.25), 0.0, 90.0) == (1, 2.0) and meets_at((0.5, 67.0, 3.75), 0.0, 90.0) == (1, 2.5))
+    // At an end, and past it where nothing is.
+    assert(meets_at((-2.0, 64.75, 3.25), -90.0, 0.0) == (4, 2.0) and meets_at((-2.0, 64.25, 3.75), -90.0, 0.0) == (4, 2.0))
+    assert(meets_at((-2.0, 64.75, 3.75), -90.0, 0.0).0 == -1)
 }
 
 @test

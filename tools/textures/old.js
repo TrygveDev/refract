@@ -300,16 +300,16 @@ const CARRIED = { infested_cobblestone: 'leaf_litter', infested_mossy_stone_bric
 
 /**
  * Puts the looks of the items in `files` and returns [{ name, as }]: each item with what it is sent as. Those in `dressed`
- * have a look by their wear already.
+ * have a look by their wear already. `as` says what the model of one is that carries a picture besides (`redressed` in plates.js).
  */
-export function dressStones (files, shown, dressed = new Set()) {
+export function dressStones (files, shown, dressed = new Set(), as = (file, model) => model) {
   const out = []
   for (const [stone, file, plain] of STONES) {
     const those = [CARRIED[stone], ...shown.filter(s => s.looks.some(l => l.carrier.block === stone)).map(s => s.block.name)]
     const name = those.find(n => items.has(n) && !dressed.has(n))
     const model = name && posed(files, name)
     if (!model) continue
-    files.put(`assets/minecraft/models/item/${file}.json`, text(model))
+    files.put(`assets/minecraft/models/item/${file}.json`, text(as(file, model)))
     out.push({ name, as: stone }, { name: stone, as: plain })
   }
   return out

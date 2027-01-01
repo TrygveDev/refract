@@ -59,6 +59,7 @@ const USAGE = `usage: node bin/evening.js --task <name> [options]
   --weigh             and send it through the translator for each older version (bin/weigh.js)
   --crowd <n>         and among this many players who get each packet in turn, with --perf function by function
   --count <a,b,..>    and count its instructions, function by function, for these versions. Needs valgrind
+                      with --packs also for a player who has the pack, up to 1.20.1
   --against <commit>  with --weigh: whether each version gets the same bytes of that commit's engine, and with --count how many
                       instructions that one needs
   --perf <seconds>    look with Linux's perf at what the server spends its time on, from a minute into the evening
@@ -270,12 +271,17 @@ run(async () => {
     const what = { xlate: values.xlate || process.env.REFRACT_XLATE || path.join(repoRoot(), 'build/xlate'), record: visits[0], log }
     report.weights = await weighAll({ ...what, clients: OLDER.map(toProtocol), crowd: Number(values.crowd) })
     if (values.perf && Number(values.crowd)) report.sampled = sampleCrowd({ ...what, clients: OLDER.map(toProtocol), crowd: Number(values.crowd) })
-    if (values.count) report.counts = countInstructions({ ...what, clients: values.count.split(',').map(v => toProtocol(v.trim())) })
+    const counted = values.count ? values.count.split(',').map(v => toProtocol(v.trim())) : []
+    if (counted.length) report.counts = countInstructions({ ...what, clients: counted })
+    // From 764 on a game has to answer more before it is in, which an evening doesn't have.
+    const dressed = packs ? counted.filter(p => p < 764) : []
+    if (dressed.length) report.withPack = countInstructions({ ...what, clients: dressed, pack: true })
     if (values.against) {
       const commit = commitOf(values.against)
       log(`against the engine of ${commit}:`)
       const before = await buildOf(commit, path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'refract-against-')), 'xlate'))
       report.against = { commit, ...await against({ before, after: path.resolve(what.xlate), record: what.record, clients: OLDER.map(toProtocol), counts: report.counts, log }) }
+      if (dressed.length) report.against.withPack = await against({ before, after: path.resolve(what.xlate), record: what.record, clients: dressed, counts: report.withPack, pack: true, log })
     }
   }
   writeJson(values.out || path.join(dir, 'report.json'), report)

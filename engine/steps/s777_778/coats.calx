@@ -10,7 +10,7 @@ import steps.s777_778.aside.{SAYS_TICKS}
 import steps.s777_778.laid.{DISPLAYS, Laid, Place, RINGS, Said}
 import steps.s777_778.marks.{IN_WATER, SNOWBALLS}
 import steps.s777_778.obstacles.{lean}
-import steps.s777_778.plates.{carrier, standing}
+import steps.s777_778.plates.{carrier, is_lantern, posed, standing}
 import steps.s777_778.store.{Store}
 import steps.s777_778.values.{END}
 import textures.looks.{COAT_BASE, COAT_IDS, How, Model, looks_for}
@@ -522,7 +522,7 @@ fn tell_of_plates(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
             Said.Drops(_) => {},
             Said.Under(_, _) => {},
             Said.Over(_, _) => {},
-            Said.Moves(id, model, way, _) => { if model.side > 0 { holds(mut ctx, mut w, id, model, way.3) } },
+            Said.Moves(id, model, way, _) => { if not is_lantern(model.number) { holds(mut ctx, mut w, id, model, way.3) } },
             Said.Shows(id, at, _, model, way, _) => {
                 let stand = standing(model, way.3)
                 let (x, y, z) = stand.feet
@@ -542,19 +542,18 @@ fn tell_of_plates(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
 // How stand `id` holds the plate or lantern `model` for a block in ring `ring`, written to `w`.
 fn holds(ctx: mut Ctx<Store>, w: mut Writer, id: i32, model: Model, ring: i32) {
     let stand = standing(model, ring)
+    let hangs = is_lantern(model.number)
     w.varint(id)
-    for (index, flags) in [(FLAGS, if stand.sneaks { INVISIBLE | SNEAKING } else { INVISIBLE }), (STAND_FLAGS, if model.side == 0 { LARGE_MARKER } else { SMALL_MARKER })] {
+    for (index, flags) in [(FLAGS, if stand.sneaks { INVISIBLE | SNEAKING } else { INVISIBLE }), (STAND_FLAGS, if hangs { LARGE_MARKER } else { SMALL_MARKER })] {
         w.u8(index)
         w.varint(BYTE)
         w.u8(flags)
     }
-    w.u8(if model.side == 0 { ARM_POSE } else { HEAD_POSE })
+    w.u8(if hangs { ARM_POSE } else { HEAD_POSE })
     w.varint(ROTATIONS)
     for turned in [stand.pose.0, stand.pose.1, stand.pose.2] { w.f32(turned) }
     w.u8(END)
-    // What lies is turned by its body alone, and what stands has one pose for each side.
-    let pose = if model.side < 3 { model.side } else { 3 + (model.number & 1) }
-    ctx.to_client_alike(HELD_AS + (ring << 8) + (pose << 12), "entity_metadata", w, [alike.number(0usize), alike.NONE, alike.NONE])
+    ctx.to_client_alike(HELD_AS + (ring << 8) + (posed(model.number) << 12), "entity_metadata", w, [alike.number(0usize), alike.NONE, alike.NONE])
 }
 
 /// `SoundSource.BLOCKS`.

@@ -15,7 +15,7 @@ import { above, below } from './mappings.js'
 import { markOf, marked } from './marks.js'
 import { ASKS } from './match.js'
 import { FLAT, dressStones, drawnHere, oldStates, partsBeside } from './old.js'
-import { LAMP, dressPlates } from './plates.js'
+import { LAMP, dressPlates, redressed } from './plates.js'
 import { SHADERS } from './shaders.js'
 import { dressArmor } from './armor.js'
 import { HANGS, dressSigns, fewer, real, thinned, under } from './signs.js'
@@ -173,7 +173,7 @@ export async function make (entry, world, minecraftData) {
     dressSigns(files)
   }
   dressTexts(files)
-  // What newer games have a display for, 1.8 has as pictures on the heads of armor stands, and only whole blocks.
+  // What newer games have a display for, 1.8 has as pictures on the heads of armor stands, and only whole blocks, slabs and stairs.
   const plates = protocol < COATS && chosen ? dressPlates(files, chosen.left.filter(one => one.why !== 'same')) : null
   let laid = plates ?? (coats.length && !wearing ? dressCoats(files, coats, undefined, [...aside.values()].map(one => one.as)) : null)
   let looks = []
@@ -212,7 +212,7 @@ export async function make (entry, world, minecraftData) {
   // What a shelf mushroom's head has for a face (`steps.s777_778.heads`).
   if (chosen?.besides) files.put('assets/refract/textures/clear.png', bytes(picture(1, [[0, 0]], 1)))
   // Among those told apart by their wear these have no number: they go as another item, and that is all.
-  const stones = chosen && flat ? dressStones(files, chosen.shown, new Set(looks.map(i => i.name))) : []
+  const stones = chosen && flat ? dressStones(files, chosen.shown, new Set(looks.map(i => i.name)), (file, model) => redressed(files, file, model)) : []
   looks.push(...stones.map(({ name, as }) => ({ id: itemId(name), name, as, look: 0, uses: 0 })))
   if (plates) looks.push({ id: itemId(LAMP.name), name: LAMP.name, as: LAMP.as, look: 0, uses: 0 })
   if (!looks.length && !chosen?.shown.length) return null

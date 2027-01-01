@@ -4,9 +4,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { deflateSync } from 'node:zlib'
 import { alpha, mean } from './states.js'
-import { CARRIERS, LAMP_STAND, amiss, cheapest, choose, fileOf, headOf, held, inTurn, lampHand, outside, quadsOf, shapeOf, spots, standFor, standing, uncovered, upright, worn } from './plates.js'
+import { CARRIERS, LAMP_SIDE, LAMP_STAND, LARGER, PLATE, SMALLER, amiss, cheapest, choose, chooseParts, fileOf, headOf, held, inTurn, lampHand, larger, lowest, numbered, outside, placed, plateOf, quadsOf, shapeOf, smaller, spots, standFor, standOf, standing, tiles, uncovered, upright, worn } from './plates.js'
 
-const SHAPES = [...new Set(CARRIERS.map(c => shapeOf(c.name)))]
+const SHAPES = [...new Set(LARGER.map(c => shapeOf(c.name)))]
+const SMALL = [...new Set(SMALLER.map(c => shapeOf(c.name)))]
 const turns = side => side < 2 ? [0, 1, 2, 3] : [0, 1]
 
 test('a picture lies on its side of the block, a hair outside it', () => {
@@ -26,10 +27,33 @@ test('a picture lies on its side of the block, a hair outside it', () => {
   }
 })
 
+test('a quarter of a picture lies on its quarter of a side, in the middle of a block as well', () => {
+  assert.deepEqual(SMALL.toSorted(), ['cube', 'dragon_egg', 'fence', 'wall'])
+  for (const shape of SMALL) {
+    const [front] = quadsOf(shape, 0.5).reverse()
+    for (const side of [0, 1, 2, 3, 4, 5]) {
+      for (const turn of turns(side)) {
+        for (const deep of [0, 1]) {
+          const axis = [1, 2, 0][side >> 1]
+          for (const at of [[0, 0], [0, 1], [1, 0], [1, 1]].map(two => two.toSpliced(axis, 0, side % 2 ^ deep))) {
+            const number = numbered(3, { side, turn, deep, at })
+            assert.deepEqual(plateOf(number), { item: 3, side, turn, deep, at })
+            assert.deepEqual(placed(number, front, headOf(shape, false, 0.5)), [at], `${shape} on side ${side}, turned by ${turn}, at ${at}`)
+          }
+        }
+      }
+      // One that is made for a whole side lies on four of them.
+      assert.equal(placed(numbered(0, { side, turn: 0 }), quadsOf(shape).at(-1), headOf(shape))?.length, 4, shape)
+    }
+  }
+})
+
 test('what most blocks go on is cheaper to paint', () => {
   const smaller = shape => quadsOf(shape).filter(q => q.faces.north).length - 1
   assert.deepEqual(['cube', 'end_portal_frame', 'stairs', 'slab'].map(smaller), [8, 8, 8, 8])
   assert.deepEqual(['enchanting_table', 'daylight_detector', 'pressure_plate', 'snow', 'carpet'].map(smaller), [16, 16, 16, 16, 16])
+  // A quarter of a side has more, whatever it is on.
+  for (const shape of SMALL) assert.ok(quadsOf(shape, 0.5).filter(q => q.faces.north).length > 16, shape)
 })
 
 test('all of an item is covered on a head, its back as well', () => {
@@ -43,9 +67,18 @@ test('all of an item is covered on a head, its back as well', () => {
   }
   assert.deepEqual(Object.keys(items).sort(), SHAPES.toSorted())
   for (const [shape, own] of Object.entries(items)) assert.deepEqual(uncovered([...own, ...quadsOf(shape)]), [], shape)
+  // As 1.8.9 has those that carry a quarter: a post or an egg of several boxes, of which none may reach out beside the picture.
+  const parts = {
+    wall: [box([4, 0, 4], [12, 16, 12], all), box([5, 0, 0], [11, 13, 16], all)],
+    fence: larger([box([6, 0, 0], [10, 16, 4], all), box([6, 0, 12], [10, 16, 16], all), box([7, 13, -2], [9, 15, 18], all), box([7, 5, -2], [9, 7, 18], all)]),
+    dragon_egg: standing(outside([box([6, 15, 6], [10, 16, 10], all), box([5, 14, 5], [11, 15, 11], all), box([3, 11, 3], [13, 13, 13], all), box([2, 8, 2], [14, 11, 14], all), box([1, 3, 1], [15, 8, 15], all), box([2, 1, 2], [14, 3, 14], all), box([3, 0, 3], [13, 1, 13], all), box([5, 13, 5], [11, 14, 11], all)]))
+  }
+  for (const shape of SMALL) for (const part of [0.5, 1]) assert.deepEqual(uncovered([...{ ...items, ...parts }[shape], ...quadsOf(shape, part)]), [], shape)
   // What lies on another box only in part has a side one can see.
   const [low, over] = [box([0, 0, 0], [16, 8, 16], all), box([8, 8, 0], [16, 16, 17], all)]
   assert.deepEqual(outside([low, over]), [low, over])
+  // And what lies whole under another one has none above.
+  assert.deepEqual(outside([box([4, 0, 4], [8, 8, 8], all), box([0, 8, 0], [16, 16, 16], all)]).map(e => Object.keys(e.faces).join(' ')), ['down north south west east', all])
   // A lower item under a picture as wide as it is high would reach out on both sides, and nothing hides a back without a picture of its own.
   assert.deepEqual(uncovered([box([-1, 0, 0], [16, 16, 16], all), ...quadsOf('cube')]), ['north', 'south', 'x'])
   assert.deepEqual(uncovered([...items.cube, ...quadsOf('cube').slice(1)]), ['south'])
@@ -53,8 +86,8 @@ test('all of an item is covered on a head, its back as well', () => {
 
 // Beyond these it takes the limit instead (`ItemTransformVec3f.Deserializer`, 1.8.9 jar).
 test('the game takes what a model says for a head as it is', () => {
-  for (const shape of SHAPES) {
-    for (const { translation, scale } of [headOf(shape), headOf(shape, true)]) assert.ok(translation.every(n => Math.abs(n) <= 24) && scale.every(n => Math.abs(n) <= 4), `${shape}: ${translation}, ${scale}`)
+  for (const [shape, part] of [...SHAPES.map(s => [s, 1]), ...SMALL.map(s => [s, 0.5])]) {
+    for (const { translation, scale } of [headOf(shape, false, part), headOf(shape, true, part)]) assert.ok(translation.every(n => Math.abs(n) <= 24) && scale.every(n => Math.abs(n) <= 4), `${shape}: ${translation}, ${scale}`)
   }
 })
 
@@ -75,25 +108,40 @@ test('what stands on its edge in the pack is seen as it lies', () => {
   assert.throws(() => upright({ gui: { scale: [1, 2, 1] } }), /stretched/)
 })
 
+test('what is larger in the pack is seen as large as it is', () => {
+  const textures = { own: 'blocks/own' }
+  const faces = Object.fromEntries('down up north south west east'.split(' ').map(side => [side, { texture: '#own' }]))
+  const elements = [{ from: [6, 0, 0], to: [10, 16, 4], faces }, { from: [7, 13, -2], to: [9, 15, 18], faces }]
+  const display = { thirdperson: { rotation: [0, 0, 180], translation: [0, 1.5, -2.75], scale: [0.375, 0.375, 0.375] } }
+  for (const where of ['thirdperson', 'firstperson', 'gui', 'ground', 'fixed']) {
+    assert.deepEqual(spots({ elements: larger(elements), textures, display: smaller(display) }, where), spots({ elements, textures, display }, where), where)
+  }
+  assert.throws(() => larger([{ from: [0, 0, 0], to: [1, 1, 1], faces, rotation: {} }]), /rotation/)
+})
+
 test('the engine has the same stands', () => {
   const source = fs.readFileSync(new URL('../../engine/steps/s777_778/plates.calx', import.meta.url), 'utf8')
   const list = name => JSON.parse(new RegExp(`const ${name}: \\[.*?; 24\\] = (\\[[^\\]]*\\])`, 's').exec(source)[1].replaceAll('(', '[').replaceAll(')', ']').replace(/,\s*\]$/, ']'))
-  const [feet, yaw] = [list('FEET'), list('YAW')]
+  const [feet, yaw, least] = [list('FEET'), list('YAW'), list('LOWEST')]
   for (let side = 0; side < 6; side++) {
     for (const turn of turns(side)) {
       const stand = standFor(side, turn)
       const at = side * 4 + turn
       assert.deepEqual([feet[at], yaw[at] * 90, side !== 0], [stand.feet.map(n => n + 0), stand.yaw, stand.sneaks], `side ${side}, turned by ${turn}`)
     }
+    for (const turn of [0, 1, 2, 3]) assert.deepEqual(least[side * 4 + turn], lowest(side, turn), `side ${side}, turned by ${turn}`)
   }
+  const looks = fs.readFileSync(new URL('../../engine/textures/looks.calx', import.meta.url), 'utf8')
+  assert.deepEqual([`PLATE: i32 = ${PLATE}`, 'DEEP: i32 = 32'].filter(line => !looks.includes(`pub const ${line}\n`) && !looks.includes(`pub const ${line}\r\n`)), [])
 })
 
 test('a plate that leans comes out of its block, all of it but one edge, which stays as far out as it was', () => {
   const source = fs.readFileSync(new URL('../../engine/steps/s777_778/plates.calx', import.meta.url), 'utf8')
   const leans = /const LEANS: .* = \[(.*)\]/.exec(source)[1].split(', ').map(parseFloat)
   assert.equal(leans[0], 0)
-  const [front] = quadsOf('cube').reverse()
-  for (const lean of leans) {
+  // A quarter is half as wide, and leans twice as far.
+  for (const [lean, part] of leans.flatMap(n => [[n, 1], [2 * n, 0.5]])) {
+    const [front] = quadsOf('cube', part).reverse()
     for (const side of [1, 2, 3, 4, 5]) {
       for (const turn of turns(side)) {
         const stand = standFor(side, turn)
@@ -101,9 +149,9 @@ test('a plate that leans comes out of its block, all of it but one edge, which s
         const middle = [0.5, 0.5, 0.5]
         const [axis, out] = [[1, 2, 0][side >> 1], side % 2 ? 1 : -1]
         middle[axis] += out / 2
-        const far = [[0, 0], [16, 0], [0, 16], [16, 16]].map(([x, y]) => (worn([x, y, front.from[2]], { ...stand, pose }, headOf('cube'))[axis] + stand.feet[axis] / 32 - middle[axis]) * out)
-        assert.ok(Math.min(...far) > 0.0007, `side ${side}, turned by ${turn}, leans by ${lean}: ${far}`)
-        assert.ok(Math.abs(Math.max(...far) - Math.min(...far) - Math.sin(lean * Math.PI / 180)) < 1e-4)
+        const far = [[0, 0], [16, 0], [0, 16], [16, 16]].map(([x, y]) => (worn([x, y, front.from[2]], { ...stand, pose }, headOf('cube', false, part))[axis] + stand.feet[axis] / 32 - middle[axis]) * out)
+        assert.ok(Math.min(...far) > (part < 1 ? 0.0004 : 0.0007), `side ${side}, turned by ${turn}, leans by ${lean}: ${far}`)
+        assert.ok(Math.abs(Math.max(...far) - Math.min(...far) - part * Math.sin(lean * Math.PI / 180)) < 1e-4)
       }
     }
   }
@@ -129,6 +177,43 @@ test('no item carries two pictures, and none is worn in the place of one that ca
   assert.deepEqual(CARRIERS.filter(c => carriers.includes(c.hat)), [])
 })
 
+// The eighths of a block that `solid` says are there, as `parted` has them.
+function formOf (solid) {
+  const cells = []
+  for (let side = 0; side < 6; side++) {
+    const axis = [1, 2, 0][side >> 1]
+    for (const deep of [0, 1]) {
+      for (const two of [[0, 0], [0, 1], [1, 0], [1, 1]]) {
+        const at = two.toSpliced(axis, 0, side % 2 ^ deep)
+        if (solid(at) && !(deep && solid(at.with(axis, side % 2)))) cells.push({ side, deep, at, of: 0, turn: 0 })
+      }
+    }
+  }
+  return { solid, cells }
+}
+
+test('a slab and stairs have as few plates as show all of them, each lit by a place that is free', () => {
+  const forms = { slab: ([, y]) => y === 0, stairs: ([, y, z]) => y === 0 || z === 0, inner: ([x, y, z]) => y === 0 || z === 0 || x === 0, outer: ([x, y, z]) => y === 0 || (z === 0 && x === 0), hangs: ([, y, z]) => y === 1 || z === 1 }
+  const counts = Object.entries(forms).map(([name, solid]) => {
+    const plates = tiles(formOf(solid))
+    for (const plate of plates) {
+      const { feet } = standOf(numbered(0, plate))
+      const beside = [[0, -2 + plate.deep, 0], [0, 1 - plate.deep, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]][plate.side]
+      assert.deepEqual(feet.map(n => n >> 5), beside, `${name}: ${JSON.stringify(plate)}`)
+    }
+    // What lies on a step goes on under what is above it. Only at an outer corner a side in the middle is as wide as a quarter.
+    assert.equal(plates.filter(p => p.deep && p.at).length, name === 'outer' ? 2 : 0, name)
+    return [name, plates.length]
+  })
+  assert.deepEqual(Object.fromEntries(counts), { slab: 10, stairs: 14, inner: 15, outer: 15, hangs: 14 })
+  assert.equal(tiles(formOf(() => true)).length, 6)
+})
+
+test('the engine knows a lantern by the side it has', () => {
+  const [under, stands] = [0, 1].map(turn => numbered(7, { side: LAMP_SIDE, turn }))
+  assert.deepEqual([standOf(under).feet, standOf(stands).feet], [[16, 16, 16], [16, 14, 16]])
+})
+
 /** A block whose sides are `side`, but for its lower and upper one. */
 const block = (name, side, top = side) => ({ block: { name, looks: [] }, states: new Map([[0, [[top, 0], [top, 0], ...Array(4).fill([side, 0])]]]) })
 
@@ -146,6 +231,14 @@ test('a picture that several blocks or sides have is carried once', () => {
   assert.deepEqual(choose(all, 2).pictures.sort(), ['end', 'side'])
   assert.equal(choose(all, 2).blocks.length, 2)
   assert.deepEqual(choose(all, 1), { blocks: [choose(all, 1).blocks[0]], pictures: ['end'] })
+})
+
+test('slabs and stairs have only pictures that an item carries whole for a block', () => {
+  const all = [['cut_copper_slab', 'cut_copper'], ['waxed_cut_copper_slab', 'cut_copper'], ['purpur_slab', 'purpur_block'], ['tuff_slab', 'tuff']].map(([name, of]) => ({ block: { name }, picture: `block/${of}` }))
+  const names = most => chooseParts(all, ['block/cut_copper', 'block/purpur_block'], most).blocks.map(b => b.block.name)
+  assert.deepEqual(names(), ['purpur_slab', 'cut_copper_slab', 'waxed_cut_copper_slab'])
+  assert.deepEqual(names(1), ['purpur_slab'])
+  assert.deepEqual(chooseParts(all, []).pictures, [])
 })
 
 test('each picture goes to an item so that all of them together look most like theirs', () => {

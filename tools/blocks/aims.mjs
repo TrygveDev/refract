@@ -37,6 +37,9 @@ const STANDING = [6.4, 0, 6.4, 9.6, 9.6, 9.6]
 const AS_THE_SERVER = [54, 64, 71, 146, 193, 194, 195, 196, 197]
 /** A brewing stand has one of two, by what was asked for last. */
 const EITHER = 117
+/** The step of stairs that go up to the east, west, south and north, by the block's data, as its least and most along x and z. A look goes by that of straight ones round a corner too (`BlockStairs.collisionRayTrace`). */
+const STEPS = [[8, 0, 16, 16], [0, 0, 8, 16], [0, 8, 16, 16], [0, 0, 16, 8]]
+const UPSIDE_DOWN = 4
 
 /** The box of a post that is joined to what lies where `props` says. */
 function joined ({ from, straight, alone }, props) {
@@ -54,8 +57,11 @@ const dressed = new Map([...packed.looks, ...packed.real, ...packed.under])
 /** Boxes by their number. */
 const boxes = []
 const numberOf = box => { const key = box.join(); const at = boxes.findIndex(b => b.join() === key); return at < 0 ? boxes.push(box) - 1 : at }
+const fine = box => box.map(n => Math.round(n * FINE))
+// One of two boxes has the number of the other, plus 1, at its end.
+const written = ({ box, step }) => numberOf([...fine(box), step ? numberOf([...fine(step), 0]) + 1 : 0])
 
-/** What the client aims at in state `id`: `through`, or { box, gives }, or null where that isn't known. */
+/** What the client aims at in state `id`: `through`, or { box, gives } and for stairs the box of their `step`, or null where that isn't known. */
 export function aimOf (name, id, props) {
   const client = down[dressed.get(id) ?? id]
   const [block, data] = [client >> 4, client & 15]
@@ -63,8 +69,10 @@ export function aimOf (name, id, props) {
   if (!aim || block === EITHER) return null
   if (!aim.length) return 'through'
   const is = (box, gives = false) => ({ box, gives })
-  // Stairs have two or three boxes, and nearly every look into their place meets one of them.
-  if (/_stairs$/.test(name)) return is([0, 0, 0, 16, 16, 16])
+  if (/_stairs$/.test(name)) {
+    const [[x0, z0, x1, z1], over] = [STEPS[data & 3], data & UPSIDE_DOWN]
+    return { ...is([0, over ? 8 : 0, 0, 16, over ? 16 : 8, 16]), step: [x0, over ? 0 : 8, z0, x1, over ? 8 : 16, z1] }
+  }
   // The upper half has no kind of its own there.
   if (block === TALL) return is([0, 0, 0, 16, 16, 16], TALL_GRASS.includes(data) || (props.half === 'upper' && /^(tall_grass|large_fern)$/.test(name)))
   if (TORCHES.includes(block)) return is(TORCH[data] ?? STANDING)
@@ -81,7 +89,7 @@ const firsts = new Map()
 for (const [name, block] of blocks) {
   const its = [...states(block)].map(([id, props]) => {
     const aim = aimOf(name, id, props)
-    const says = !aim ? 0 : aim === 'through' ? 1 : 2 + numberOf(aim.box.map(n => Math.round(n * FINE))) * 2 + (aim.gives ? 1 : 0)
+    const says = !aim ? 0 : aim === 'through' ? 1 : 2 + written(aim) * 2 + (aim.gives ? 1 : 0)
     return { first: id, says }
   })
   const key = its.map(r => r.says).join()
@@ -107,8 +115,8 @@ pub const AIMS: [u32; ${runs.length}] = [
 ${Array.from({ length: Math.ceil(runs.length / 12) }, (_, i) => `    ${runs.slice(i * 12, i * 12 + 12).map(r => r.first * 65536 + r.says).join(', ')},`).join('\n')}
 ]
 
-/// Boxes in ${16 * FINE}ths of a block: the least x, y and z, and the most.
-pub const BOXES: [[i32; 6]; ${boxes.length}] = [
+/// Boxes in ${16 * FINE}ths of a block: the least x, y and z, the most, and for the lower half of stairs the number of the box of their step, from 1 on.
+pub const BOXES: [[i32; 7]; ${boxes.length}] = [
 ${boxes.map(b => `    [${b.join(', ')}],`).join('\n')}
 ]
 `

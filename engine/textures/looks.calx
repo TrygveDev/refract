@@ -100,12 +100,16 @@ pub struct Coats {
     codes: List<List<i32>>
     blocks: List<Coat>
     /// What makes the place of a model its number: `COAT_BASE`, or 1 for a client that goes by wear, where they start anew with each item. 0 for 1.8, where a
-    /// number is the place of its item in `items` times 4, plus how often the picture is turned on its side (`steps.s777_778.plates`).
+    /// number has the place of its item in `items` as many bits up as `PLATE` says, and in the lower ones how it lies (`steps.s777_778.plates`).
     base: i32
     /// Blocks that are to be known of though nothing lies over them, as they do something by themselves: the first state, how many, and a bit of its place among those that such a state lacks. Each counts as one
     /// model that isn't there.
     pub bare: List<(i32, i32, i32)> = []
 }
+
+/// The place of a plate's item in its number, and the bit in it for one that lies in the middle of the block (`numbered` in tools/textures/plates.js).
+pub const PLATE: i32 = 10
+pub const DEEP: i32 = 32
 
 // What flies off what lies under these is their own, what lies under these can't be seen, and these are only shown to who is near.
 const PLACE: i32 = 5
@@ -190,11 +194,13 @@ impl Coats {
     }
 
     /// How many models over `state` are shown from its own place, in 3 bits, and over those from each side, each number spread over three
-    /// groups of 6 bits: a bit for each side in the ones, then in the twos, then in the fours.
-    pub fn sides(self, state: i32) -> i32 {
-        let (block, at) = self.find(state) else return self.barely(state)
+    /// groups of 6 bits: a bit for each side in the ones, then in the twos, then in the fours. Of a block of 1.8 those that lie in the middle of it are counted by themselves, if `deep`.
+    pub fn sides(self, state: i32, deep: bool = false) -> i32 {
+        let (block, at) = self.find(state) else return if deep { 0 } else { self.barely(state) }
+        if deep and self.base != 0 { return 0 }
         var out = 0
         for n in self.patterns[self.blocks[block].pattern][at] {
+            if self.base == 0 and (model_of(n) & DEEP != 0) != deep { continue }
             if side_of(n) == 0 {
                 if out & 7 < 7 { out += 1 }
                 continue
@@ -228,7 +234,7 @@ impl Coats {
     /// What model `number` of item `item` is called where a server's own pack is looked through (`textures.theirs`): it counts from `MODEL_BASE`, and
     /// one number is the same for two items that go by wear.
     pub fn key(self, item: usize, number: i32) -> i32 {
-        return COAT_BASE - MODEL_BASE + (if self.base == COAT_BASE { number - COAT_BASE } else if self.base == 0 { number >> 2 } else { i32.wrap(item) * MOST_USES + number })
+        return COAT_BASE - MODEL_BASE + (if self.base == COAT_BASE { number - COAT_BASE } else if self.base == 0 { number >> PLATE } else { i32.wrap(item) * MOST_USES + number })
     }
 
     /// The number of the first model of each block that goes as item `item`. `without` asks for no other: a pickaxe has up to 1,561.
