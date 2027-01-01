@@ -330,7 +330,7 @@ impl Items {
 
     /// A stack that somebody has on or, if `held`, in their hand (`set_equipment`): as `slot`, but for armor that the client would see as
     /// another (`armor`).
-    pub fn on_somebody(self, r: mut Reader, w: mut Writer, held: bool) ! Error {
+    pub fn on_somebody(self, r: mut Reader, w: mut Writer, held: bool, player: bool) ! Error {
         let count = try r.varint()
         if count <= 0 {
             w.varint(0)
@@ -348,7 +348,7 @@ impl Items {
                 item = leather
             }
         }
-        let look = if held and (item == GOAT_HORN or item == SPYGLASS) { RAISED } else if held and not own_only(item) { GUARD } else { LYING }
+        let look = if held and player and (item == GOAT_HORN or item == SPYGLASS) { RAISED } else if held and not own_only(item) { GUARD } else { LYING }
         w.varint(try self.stand_in(item, mut patch, 0, true, stays_usual(item, self.client), look))
         patch.write(mut w)
     }
