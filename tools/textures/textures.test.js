@@ -161,6 +161,11 @@ test('a model goes by how worn a stack is, and a real one looks like itself', ()
   const bow = { ...own, overrides: [{ predicate: { pulling: 1 }, model: 'drawn' }] }
   const both = wornModel({ newest: jar(own), client: jar(bow) }, 'x', 250, ['crossbow'], 1)
   assert.deepEqual([[0, false], [40, false], [40, true], [43, true]].map(([n, d]) => seen(both, n, d, { pulling: 1 })), ['drawn', 'drawn', 'drawn', 'crossbow'])
+  // A raised horn or spyglass shares a bow, including the pose. A real bow with the same damage keeps its own model.
+  const raised = wornModel({ newest: jar(own), client: jar(bow) }, 'bow', 384, [['horn', 'blowing'], ['glass', 'looking']], 0)
+  for (const [n, worn, idle, active] of [[0, false, 'itself', 'drawn'], [1, false, 'horn', 'blowing'], [2, false, 'glass', 'looking'], [1, true, 'item/bow', 'drawn'], [2, true, 'item/bow', 'drawn']]) {
+    assert.deepEqual([0, 1].map(pulling => seen(raised, n, worn, { pulling }, 384)), [idle, active])
+  }
   assert.throws(() => wornModel({ newest: jar(own), client: jar(own) }, 'x', 20, Array(6).fill('y'), 6), /don't fit/)
   // The 55 uses of a cap leave room for thirteen stretches of four and three uses at the end.
   const cap = wornModel({ newest: jar(own), client: jar(own) }, 'leather_helmet', 55, ['copper', 'netherite'], 2)

@@ -4,9 +4,9 @@ module steps.spyglass_test
 import gen.packets.{packet_names}
 import gen.versions.{protocols}
 import pipeline.{Atlas, Mode, Output, Translator}
-import spyglass.{SPYGLASS}
 import state.{Bound, State}
 import steps.all.{step_between}
+import steps.s777_778.items.{SPYGLASS}
 import wire.{Reader, Writer}
 
 const SERVER: i32 = 779

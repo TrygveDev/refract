@@ -32,7 +32,7 @@ import std.nbt.{Tag}
 import std.zlib.{crc32}
 import textures.alike.{sent_as}
 import textures.joined.{Joined, mark_of}
-import textures.looks.{COAT_IDS, Coats, FULLER, GUARD, How, Item, LYING, MOB_IDS, MODEL_BASE, OWN, OWN_FULL, looks_for, pack_for, packs, states_for}
+import textures.looks.{COAT_IDS, Coats, FULLER, GUARD, How, Item, LYING, MOB_IDS, MODEL_BASE, OWN, OWN_FULL, RAISED, looks_for, pack_for, packs, states_for}
 import textures.met.{Larger}
 import textures.recipe.{recipe}
 import textures.theirs.{Hidden, left_message}
@@ -6760,6 +6760,7 @@ fn a_horn_and_a_bundle_are_a_shield_in_the_players_own_hands() ! Error {
             rig.login()
             _ = rig.server("chunk_batch_start", Writer.new())
             assert(rig.answer(answer).is_empty())
+            let glass = plain[usize.wrap(if not empties { SPYGLASS } else if client < 477 { STONE_SWORD } else { HORSE_ARMOR })]
             var other = Writer.new()
             other.varint(78)
             other.uuid(Uuid { most: 1, least: 78 })
@@ -6769,7 +6770,7 @@ fn a_horn_and_a_bundle_are_a_shield_in_the_players_own_hands() ! Error {
             var chunk = Writer.new()
             chunk.raw([0; 8])
             _ = rig.server("map_chunk", chunk)
-            for (item, up, usual) in [(GOAT_HORN, blows, resting), (RED_BUNDLE, empties, red)] {
+            for (item, up, usual) in [(GOAT_HORN, blows, resting), (RED_BUNDLE, empties, red), (SPYGLASS, false, glass)] {
                 for (slot, in_hand) in [(20, false), (OTHER_HAND, true), (HELD, true)] {
                     let (stack, back) = try there_and_back(mut rig, item, "0000", slot)
                     assert((try item_in(stack, client)) == (if up and in_hand { guard } else { usual }), "{client}, {answer}, {slot}: {item} is {to_hex(stack)}")
@@ -6785,8 +6786,11 @@ fn a_horn_and_a_bundle_are_a_shield_in_the_players_own_hands() ! Error {
                     rig.out = Output.new()
                     let got = rig.server("entity_equipment", w)
                     assert(got == ["entity_equipment"], "{client}, {answer}: {id} has {item} in {slot}, {got} {rig.out.problems}")
-                    let seen = if item == GOAT_HORN and blows and id == 78 and (slot == 0 or (slot == 1 and client >= 401)) { plain[usize.wrap(BOW)] } else { usual }
-                    assert((try item_in(rig.out.body(rig.out.to_client[0])[2..].copy(), client)) == seen, "{client}, {answer}: {id} has {item} in {slot}")
+                    let raised = ((item == GOAT_HORN and blows) or (item == SPYGLASS and empties)) and id == 78 and (slot == 0 or (slot == 1 and client >= 401))
+                    let stack = rig.out.body(rig.out.to_client[0])[2..].copy()
+                    let seen = if raised { plain[usize.wrap(BOW)] } else { usual }
+                    assert((try item_in(stack, client)) == seen, "{client}, {answer}: {id} has {item} in {slot}: {to_hex(stack)}")
+                    if raised and client >= 477 { assert(to_hex(stack).contains("{hex_text("CustomModelData")}{to_hex(number_of(item + RAISED))}")) }
                 }
             }
             // A shield in the other hand, and none there again.

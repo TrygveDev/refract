@@ -20,16 +20,13 @@ module spyglass
 import dig_speed.{Sent}
 import mappings.mobs.{NEWEST}
 import mob_clicks.{Hands}
-import steps.s777_778.items.{Items}
+import steps.s777_778.items.{Items, SPYGLASS}
 import steps.s777_778.maps.{Maps}
 import steps.s777_778.values.{next, value}
 import wire.{Reader, Writer}
 
 /// The first protocol (1.17) with a spyglass.
 const HAS_ONE_FROM: i32 = 755
-
-/// `spyglass` among the items of 26.4 (registry report).
-pub const SPYGLASS: i32 = 1212
 
 /// `LivingEntity.DATA_LIVING_ENTITY_FLAGS` in 26.4.1, a byte: whether something is in use, and whether in the off hand.
 const FLAGS: u8 = 8
