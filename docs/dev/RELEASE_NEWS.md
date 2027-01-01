@@ -9,15 +9,19 @@ Check each claim against the release notes or [compatibility report](../COMPATIB
 Record later changes here when the pull request title alone would miss something important.
 Before the next release, move those details into its release files. Remove each line once you have covered it.
 
-- On 1.21.5 to 1.21.10 you can charge with a spear while you have a shield in your other hand.
-- **On 1.14 to 1.21.8 with the pack, you can use what you hold at the sides, the back and the top of a shelf.** You can put a block there, eat and throw, as on 26.4. A click there used to do nothing.
+- On 1.9 to 1.21.10 you can charge with a spear while you have a shield in your other hand. Up to 1.21.4 shields are white in their slots until you hold something else.
+- Lodestone compasses keep their shine, even when the lodestone is gone. So do debug sticks through 1.12.2 and end crystals on 1.8.
+- **On 1.14 to 1.21.8 with the pack, you can use what you hold at the sides, the back and the top of a shelf.** You can put a block there, eat and throw, as on 26.4. A click there used to do nothing. On 1.9 to 1.13.2, and without the pack, it works too but takes a moment.
 - On 1.19.4 to 1.20.2 with the pack, an oxidized copper door opens right at your click, and the block in your hand isn't put down for a moment. It sounds of wood when you hit it, like the other copper doors, and no longer of iron.
+- On 1.17 to 1.20.4 with the pack, wind charges no longer glow purple.
 - On 1.9 to 1.13.2 with the pack you can hold the button to blow a goat horn or empty a bundle. You can use a shield while the horn cools down.
 - On 1.9 to 1.12.2 with the pack you can see a vine that a plugin puts down without setting any sides. On 1.13 to 1.16.5 you can cut it.
 - On 1.9 to 1.13.2 with the pack you can see how worn your spear is while you charge, on foot and on a mount.
 - On 1.9 to 1.12.2 with the pack you can see how worn your trident is while you aim.
 - On 1.9 to 1.13.2 you can read and hit a wall hanging sign in the middle of its block, even from the side.
+- **On 1.9 to 1.10.2 with the pack, aim at a shulker box from two blocks away for a moment before you open it.** You keep the block in your hand even when you hold the button down. Sneak to put it down.
 - On 1.9 to 1.13.2 with the pack, a brush and a warped fungus on a stick show how many uses they have left to within one pixel on the bar.
+- On 1.21.9 to 26.2 with the pack, a grown shelf mushroom stops you, holds you and is hit about where you see it. You used to walk through most of it.
 - On 1.17 to 1.21.8 with the pack, the middle of a tall icicle is as thick to aim at and bump into as it looks, and fewer clicks go past the thin piece next to its tip.
 - On 1.9 to 1.13.2 with the pack, the durability bar of copper and netherite armor is now within one pixel of the right length.
 - On 1.9 to 1.13.2 with the pack, you can now aim under the leaves of both kinds of azalea.
@@ -26,6 +30,7 @@ Before the next release, move those details into its release files. Remove each 
 - On 1.13 to 1.13.2 with the pack, you can see whether a lectern has a book on it.
 - **On 1.13 to 1.13.2, the recipe book of a blast furnace or a smoker shows only what that one can make.** It used to show everything a furnace makes.
 - **On 1.8 with the pack, 141 newer whole blocks look like themselves up close**, up from 101: now also stripped logs, resin, sulfur, cinnabar and calcite bricks, packed mud, honeycomb and corals.
+- **On 1.8 with the pack, the game runs smoother in front of many newer whole blocks**, such as a floor of deepslate tiles. Fewer specks of another block show through them too.
 - **The game downloads its pack again once.** Since 0.5.0, 26 of the 31 packs had changed anyway. Only 1.8 to 1.12.2 get a new download just for the order of the files. From now on, changing one pack leaves the others alone.
 - **On 1.9 to 1.13.2 with the pack, you can aim at carrots, potatoes and nether wart at their full height as they grow.** A click near the top could hit the block behind them.
 - **On 1.16 to 1.19.3, floating text from plugins has its own size with the pack, with its own box and its shadow.** It used to look like a name tag, however large the plugin made it. On 1.19.3 and older, floating text also stands a pixel lower, as on 26.4.
@@ -50,6 +55,7 @@ Before the next release, move those details into its release files. Remove each 
 - **Up to 1.18.2, no hole stays behind when you are teleported while you dig.** The block was still there for the server, and now you see it again after a second or two. A block you put down at that moment no longer stays as a ghost either.
 - **In a data pack's or a plugin's world where time stands still, it is as light as on 26.4, up to 1.21.10.** It was midnight on 1.16 to 1.21.10, and day and night came and went on 1.15.2 and older.
 - **On 1.8 you can stay on top of a shulker.** After at most ten seconds you used to sink into it and be put back again and again, until it moved.
+- **On 1.9 to 26.1 a geyser throws up your boat, your horse and whatever else you steer**, as high as on 26.4. You can steer out of the jet, and the fall hurts as much as it does there.
 - **On 1.14 to 1.21.4, some newer blocks no longer change when an arrow hits them, with the pack.** From 1.16 on planks and logs such as cherry and mangrove could turn into another kind, and up to 1.16.5 a copper grate could vanish, each until you came back to the place.
 - **On 1.14 to 1.21.3, kelp, twisting vines and weeping vines are themselves as soon as you place them, with the pack.** Kelp in particular looked like a dripleaf or another newer plant for a moment.
 - **On 1.13 to 1.19.3 with the pack, what you hold works again while you look at newer blocks.** You couldn't eat, draw a bow, throw a pearl, raise a shield, empty a bucket or place a torch from your other hand on many of them, such as cherry wood and, up to 1.16.5, deepslate. On 0.5.0 too.

@@ -40,6 +40,7 @@ import nbt.tag.{Form, copy}
 import std.nbt.{Tag}
 import steps.s777_778.brews
 import steps.s777_778.armor.{HIDES_DYE_FROM, leather_for, own_leather, stays_usual}
+import steps.s777_778.heads
 import steps.s777_778.jukebox
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
@@ -53,7 +54,7 @@ import textures.looks.{GUARD, LYING, OWN}
 import textures.trims.{LACKS_PATTERNS, PICTURED, off_copper, on_copper}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
-import types.patch.{BLOCKS_ATTACKS_778, BLOCK_STATE_778, CONSUMABLE_778, CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778}
+import types.patch.{BLOCKS_ATTACKS_778, BLOCK_STATE_778, CONSUMABLE_778, CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, LODESTONE_TRACKER_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778}
 import types.rules.{FLAT_FROM, Redrawn, has, instead_of}
 import types.substitute.{checked}
 import types.tags.{tagged}
@@ -181,7 +182,7 @@ const BY_CHANCE: [(i32, i32, i32); 4] = [(340, 477, 758), (340, 768, 768), (338,
 const YOUNG: str = "age=0"
 // What a stack is called by: custom_name, item_name, potion_contents, written_book_content, lodestone_tracker,
 // profile and base_color.
-const NAMING: [i32; 7] = [6, 9, 54, WRITTEN_BOOK, 70, PROFILE, 76]
+const NAMING: [i32; 7] = [6, 9, 54, WRITTEN_BOOK, LODESTONE_TRACKER_778, PROFILE, 76]
 
 /// How many of the stacks in a closed box a game shows, by name and count. It only counts the others
 /// (`ItemContainerContents.addToTooltip` in 26.3, `ShulkerBoxBlock.appendHoverText` before 1.21.5).
@@ -452,7 +453,7 @@ impl Items {
                 if let line = own_lines.line_of(its, self.client) { others.push((JUKEBOX_PLAYABLE_778, line)) }
             }
             let hides = try self.brewed(mut patch, item, named, depth == 0, usual, mut others)
-            try self.unseen.show(mut patch, self.maps, named, others)
+            try self.unseen.show(mut patch, self.maps, item, named, others)
             if hides { try self.cover(mut patch) }
         } else {
             try jukebox.unsay(mut patch)
@@ -509,6 +510,7 @@ impl Items {
                 return try self.maps.item(shown)
             }
             if depth == 0 and self.looks != none and ages(item, self.client) { _ = patch.give(BLOCK_STATE_778, (try self.maps.component(BLOCK_STATE_778)) ?? BLOCK_STATE_778, says(YOUNG)) }
+            if depth == 0 and self.looks != none and heads.is_plain(item, self.client) { _ = patch.give(BLOCK_STATE_778, (try self.maps.component(BLOCK_STATE_778)) ?? BLOCK_STATE_778, says(heads.NO_SIGNAL)) }
             return try patch.settle(self.maps.ids, item, mapped, named, kinds)
         }
         try self.off_copper(mut patch)
@@ -536,6 +538,7 @@ impl Items {
         if is_spear(back) { patch.take_back(CONSUMABLE_778, held_up()) }
         for state in put_down(back, none) { patch.take_back(BLOCK_STATE_778, state) }
         if ages(back, self.client) { patch.take_back(BLOCK_STATE_778, says(YOUNG)) }
+        if heads.is_plain(back, self.client) { patch.take_back(BLOCK_STATE_778, says(heads.NO_SIGNAL)) }
         if let looks = self.looks {
             // One that a creative player took out of a frame by a click has the look it had there, and one from their hand may have that of a charge or a ride.
             for look in [back, looks.there(back, LYING), looks.there(back, OWN), looks.there(back, GUARD)] {
@@ -703,6 +706,8 @@ impl Items {
             let hash = try r.i32()
             if click.takes_mark(kind, hash, self.maps.ids.to) { continue }
             let c = try self.maps.canon(kind)
+            // The server doesn't know of what a head says for our sake.
+            if c == BLOCK_STATE_778 and hash == heads.no_signal_sum() and heads.is_plain(try self.maps.item(item), self.client) { continue }
             if let k = try self.maps.component(kind) { click.add(k, hash, c == CUSTOM_DATA) }
         }
         var gone = Writer.new()
@@ -1325,7 +1330,7 @@ impl Items {
             65 => try self.holder(mut r, mut w, Inline.TrimMaterial),
             67 => try self.holder(mut r, mut w, Inline.Song),
             // lodestone_tracker
-            70 => {
+            LODESTONE_TRACKER_778 => {
                 if try present(mut r, mut w) {
                     try string(mut r, mut w)
                     try r.copy_to(mut w, 8usize)
