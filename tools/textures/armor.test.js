@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import test from 'node:test'
 import { deflateSync } from 'node:zlib'
 import { dressArmor } from './armor.js'
-import { COPPER, FINER, MARKS, WITHIN, armored } from './shaders.js'
+import { COPPER, FINER, MARKS, MATTE, WITHIN, armored, matte } from './shaders.js'
 import { faults } from './verify.js'
 
 // A gray picture of 64 by 32 with something at `dots`.
@@ -63,4 +63,23 @@ test('a shader of the pack may only take what the game gives', () => {
   assert.deepEqual([...dots.matchAll(/^in (\w+) ([^;]+);/gm)].flatMap(m => m[2].split(', ').map(n => `${m[1]} ${n}`)).sort(), outs)
   // Only a game with other shapes of fog is asked for its shape.
   assert.deepEqual([755, 757, 761].map(p => /FogShape/.test(Object.values(armored(p))[0])), [false, true, true])
+})
+
+test('a picture that says it is one without a glint is the only one that is drawn nearer', () => {
+  const path = 'assets/minecraft/shaders/core/one.vsh'
+  const own = { [path]: 'in vec2 UV0;\n', [path.replace('.vsh', '.json')]: '{"samplers":[{"name":"Sampler0"}]}' }
+  const game = files => ({ files: new Map(Object.keys(files).map(f => [f, 0])), readPath: f => Buffer.from(files[f]) })
+  const pack = game({ [path]: 'in vec2 UV0;\nuniform sampler2D Sampler0;\nuniform sampler2D Sampler1;\n' })
+  // What the game has for the other step it has for this one too.
+  assert.deepEqual(faults(pack, game(own), 761), [`${path}: the game gives it no uniform sampler2D Sampler1`])
+  const all = [755, 757, 761, 765].map(p => Object.entries(matte(p)))
+  for (const files of all) {
+    assert.deepEqual(files.map(([f]) => f.split('/').at(-1)), ['rendertype_entity_translucent_cull.vsh', 'rendertype_item_entity_translucent_cull.vsh'])
+    for (const [, how] of files) {
+      // The glint of everything else fits only if this is worked out as in the game's own.
+      assert.match(how, /^ {2}gl_Position = ProjMat \* ModelViewMat \* vec4\(Position, 1\.0\);$/m)
+      assert.match(how, new RegExp(`its\\.a - ${MATTE.alpha}\\.0.*vec4\\(${MATTE.mark.map(n => `${n}\\.0`).join(', ')}, 0\\.0\\).*gl_Position\\.z -=`))
+    }
+  }
+  assert.deepEqual(all.map(([[, how]]) => /FogShape/.test(how)), [false, true, true, true])
 })

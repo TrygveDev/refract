@@ -48,20 +48,20 @@ These tables show what Refract sends. See [what we checked in Mojang's own game]
 | 1.12 to 1.12.2 | 863 | **94** | **677** | 66 | 26 | 0 | 0 | 0 | 0 | 0 | 0 | 401 of 426 |
 | 1.13 | 718 | **255** | **435** | 2 | 26 | 0 | 0 | 0 | 0 | 0 | 0 | 1069 of 1362 |
 | 1.13.1 to 1.13.2 | 713 | **250** | **435** | 2 | 26 | 0 | 0 | 0 | 0 | 0 | 0 | 1060 of 1362 |
-| 1.14 to 1.14.4 | 635 | **245** | **389** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1333 of 1692 |
-| 1.15 to 1.15.2 | 631 | **242** | **388** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1329 of 1724 |
-| 1.16 to 1.16.1 | 548 | **212** | **335** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1383 of 1939 |
-| 1.16.2 to 1.16.5 | 548 | **212** | **335** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1383 of 1939 |
-| 1.17 to 1.17.1 | 413 | **166** | **246** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1528 of 2433 |
-| 1.18 to 1.18.2 | 413 | **167** | **245** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1529 of 2448 |
+| 1.14 to 1.14.4 | 635 | **245** | **389** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1339 of 1692 |
+| 1.15 to 1.15.2 | 631 | **242** | **388** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1335 of 1724 |
+| 1.16 to 1.16.1 | 548 | **212** | **335** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1389 of 1947 |
+| 1.16.2 to 1.16.5 | 548 | **212** | **335** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1389 of 1947 |
+| 1.17 to 1.17.1 | 413 | **166** | **246** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1530 of 2433 |
+| 1.18 to 1.18.2 | 413 | **167** | **245** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1531 of 2448 |
 | 1.19 to 1.19.2 | 378 | **145** | **232** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1496 of 2687 |
-| 1.19.3 | 339 | **136** | **202** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1166 of 3119 |
-| 1.19.4 | 313 | **118** | **194** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1086 of 3227 |
-| 1.20 to 1.20.1 | 308 | **113** | **194** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1062 of 3465 |
-| 1.20.2 | 308 | **113** | **194** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1062 of 3465 |
-| 1.20.3 to 1.20.4 | 253 | **71** | **181** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 803 of 4276 |
-| 1.20.5 to 1.20.6 | 251 | **70** | **180** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 771 of 4276 |
-| 1.21 to 1.21.1 | 251 | **70** | **180** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 771 of 4276 |
+| 1.19.3 | 339 | **136** | **202** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1165 of 3119 |
+| 1.19.4 | 313 | **118** | **194** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1084 of 3227 |
+| 1.20 to 1.20.1 | 308 | **113** | **194** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1060 of 3465 |
+| 1.20.2 | 308 | **113** | **194** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1060 of 3465 |
+| 1.20.3 to 1.20.4 | 253 | **71** | **181** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 801 of 4276 |
+| 1.20.5 to 1.20.6 | 251 | **70** | **180** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 769 of 4276 |
+| 1.21 to 1.21.1 | 251 | **70** | **180** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 769 of 4276 |
 | 1.21.2 to 1.21.3 | 227 | **55** | **171** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 716 of 4384 |
 | 1.21.4 | 216 | **49** | **166** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 623 of 4336 |
 | 1.21.5 | 207 | **40** | **166** | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 578 of 4395 |
@@ -86,7 +86,7 @@ Each row names a difference you cannot see in the game. Each cell shows how many
 | Whether a fence gate has a redstone signal (for fence gates only) |  | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 80 of 128 | 80 of 128 | 80 of 128 | 80 of 128 | 64 of 144 | 48 of 160 | 32 of 176 | 32 of 176 | 32 of 176 | 32 of 176 | 32 of 176 | 32 of 176 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 0 of 208 |
 | How far leaves are from a log, and that a player placed them |  | 18 of 18 | 18 of 18 | 18 of 18 | 18 of 18 | 78 of 78 | 78 of 78 | 78 of 78 | 78 of 78 | 78 of 78 | 78 of 78 | 68 of 104 | 54 of 104 | 66 of 208 | 66 of 208 | 62 of 208 | 59 of 208 | 59 of 208 | 34 of 208 | 8 of 208 | 8 of 208 | 5 of 234 | 5 of 208 | 4 of 156 | 3 of 156 | 3 of 156 | 7 of 156 | 7 of 156 | 7 of 156 | 7 of 156 | 4 of 156 |
 | Signal strength of a calibrated sculk sensor and whether it is resting |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 |
-| What touches a tripwire, what it connects to and whether it has been cut |  |  |  |  |  | 97 of 97 | 93 of 97 | 94 of 97 | 94 of 97 | 97 of 97 | 97 of 97 | 84 of 97 | 84 of 97 | 91 of 97 | 83 of 97 | 63 of 97 | 54 of 97 | 54 of 97 | 54 of 97 | 54 of 97 | 54 of 97 | 82 of 97 | 32 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 |
+| What touches a tripwire, what it connects to and whether it has been cut |  |  |  |  |  | 97 of 97 | 93 of 97 | 97 of 97 | 97 of 97 | 97 of 97 | 97 of 97 | 86 of 97 | 86 of 97 | 85 of 97 | 81 of 97 | 61 of 97 | 52 of 97 | 52 of 97 | 52 of 97 | 52 of 97 | 52 of 97 | 82 of 97 | 32 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 |
 | Whether a copper door has a redstone signal (for doors only) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 |
 | Whether a copper trapdoor has a redstone signal (for trapdoors only) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 |
 | Signal strength of a sculk sensor and whether it is resting |  |  |  |  |  |  |  |  |  |  |  | 12 of 62 | 12 of 62 | 8 of 62 | 8 of 62 | 8 of 62 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 2 of 60 |
@@ -94,9 +94,9 @@ Each row names a difference you cannot see in the game. Each cell shows how many
 | The age of cave vines |  |  |  |  |  |  |  |  |  |  |  | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 |
 | Signal strength of a daylight detector | 20 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 0 of 30 |
 | How far cherry and pale oak leaves are from a log, and that a player placed them |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 1 of 104 | 1 of 104 | 1 of 104 | 0 of 104 | 0 of 104 | 0 of 104 | 0 of 104 | 0 of 182 |
-| Weight on a gold or iron pressure plate | 28 of 28 | 28 of 28 | 28 of 28 | 28 of 28 | 28 of 28 | 17 of 28 | 17 of 28 | 17 of 28 | 17 of 28 | 11 of 28 | 11 of 28 | 11 of 28 | 11 of 28 | 9 of 28 | 7 of 28 | 5 of 28 | 5 of 28 | 5 of 28 | 5 of 28 | 5 of 28 | 5 of 28 | 3 of 28 | 3 of 28 | 3 of 28 | 3 of 28 | 3 of 28 | 2 of 28 | 2 of 28 | 2 of 28 | 2 of 28 | 0 of 28 |
+| Weight on a gold or iron pressure plate | 28 of 28 | 28 of 28 | 28 of 28 | 28 of 28 | 28 of 28 | 17 of 28 | 17 of 28 | 22 of 28 | 22 of 28 | 11 of 28 | 11 of 28 | 12 of 28 | 12 of 28 | 10 of 28 | 8 of 28 | 5 of 28 | 5 of 28 | 5 of 28 | 5 of 28 | 5 of 28 | 5 of 28 | 3 of 28 | 3 of 28 | 3 of 28 | 3 of 28 | 3 of 28 | 2 of 28 | 2 of 28 | 2 of 28 | 2 of 28 | 0 of 28 |
 | Honey level in a hive or nest, except when full |  |  |  |  |  |  |  |  | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 27 of 32 | 23 of 32 | 23 of 32 | 16 of 32 | 16 of 32 | 16 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 |
-| The age of kelp |  |  |  |  |  | 22 of 25 | 17 of 25 | 21 of 25 | 21 of 25 | 21 of 25 | 21 of 25 | 2 of 25 | 2 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 25 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 |
+| The age of kelp |  |  |  |  |  | 22 of 25 | 17 of 25 | 23 of 25 | 23 of 25 | 23 of 25 | 23 of 25 | 5 of 25 | 5 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 25 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 |
 | The age of weeping vines |  |  |  |  |  |  |  |  |  | 4 of 25 | 4 of 25 | 1 of 25 | 1 of 25 | 1 of 25 | 1 of 25 | 1 of 25 | 1 of 25 | 1 of 25 | 1 of 25 | 1 of 25 | 1 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 |
 | The age of twisting vines |  |  |  |  |  |  |  |  |  | 11 of 25 | 11 of 25 | 4 of 25 | 4 of 25 | 3 of 25 | 3 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 |
 | Age of a planted propagule and whether it is about to grow |  |  |  |  |  |  |  |  |  |  |  |  |  | 4 of 28 | 4 of 28 | 1 of 28 | 1 of 28 | 1 of 28 | 1 of 28 | 1 of 28 | 1 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 |
@@ -112,14 +112,15 @@ Each row names a difference you cannot see in the game. Each cell shows how many
 | Whether a dispenser has a redstone signal |  |  |  |  |  | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 4 of 6 | 4 of 6 | 5 of 6 | 3 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 |
 | Whether a dropper has a redstone signal |  |  |  |  |  | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 4 of 6 | 4 of 6 | 0 of 6 | 4 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 |
 | Whether a crafter has a signal or is crafting |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 |
-| Whether a redstone signal locks a hopper |  |  |  |  |  | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 |
+| Whether a redstone signal locks a hopper |  |  |  |  |  | 0 of 5 | 0 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 |
 | Age of a living chorus flower |  | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 2 of 4 | 2 of 4 | 2 of 4 | 2 of 4 | 1 of 4 | 1 of 4 | 1 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 |
-| The age of carrots, where two look the same | 4 of 4 |  |  |  |  |  |  | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 |
-| The age of potatoes, where two look the same | 4 of 4 |  |  |  |  |  |  | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 |
+| The age of carrots, where two look the same | 4 of 4 |  |  |  |  |  |  | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 |
+| The age of potatoes, where two look the same | 4 of 4 |  |  |  |  |  |  | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 |
 | Whether a creaking heart grew naturally |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 3 | 0 of 9 | 0 of 9 | 0 of 9 | 0 of 9 | 0 of 9 | 0 of 9 | 0 of 9 | 0 of 9 |
 | A mushroom block with no skin on any side | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 |
 | Stone with a silverfish in it | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| The age of nether wart, where two look the same | 1 of 1 |  |  |  |  |  |  | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 |
+| The age of nether wart, where two look the same | 1 of 1 |  |  |  |  |  |  | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 |
+| Redstone dust that runs to one side only, which never happens in the game |  |  |  |  |  |  |  |  |  | 8 of 8 | 8 of 8 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | Whether TNT ignites when mined |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 |
 
 ## 1.8 to 1.8.9

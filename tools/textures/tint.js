@@ -22,5 +22,5 @@ export function tintOf (name, facts) {
  */
 export const COLORS = { grass: 0x91BD59, leaves: 0x77AB2F, litter: 0xA36D46, stem: 0xE0C71C }
 
-/** The name of a picture painted in one of them, or brighter, or both: `$1` is the picture's. */
-export const PAINTED = `refract:([a-z0-9_/]+?)_(?:bright_)?(?:bright|${Object.keys(COLORS).join('|')})`
+/** The name of a picture painted in one of them, or brighter, or for who is near, or more of that (`paint` in blocks.js): `$1` is the picture's. */
+export const PAINTED = `refract:([a-z0-9_/]+?)_(?:bright_)?(?:near_)?(?:bright|near|${Object.keys(COLORS).join('|')})`

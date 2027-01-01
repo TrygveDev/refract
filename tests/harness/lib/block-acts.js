@@ -89,6 +89,7 @@ const shownInstead = kept((protocol, pack) => {
 })
 
 const HANGS = /^(vine|glow_lichen|sculk_vein|resin_clump)$/
+const FLAT_SIDES = ['north', 'east', 'south', 'west']
 /** The states of `block` that count on `protocol`. What a game works out by itself from the blocks around is left out. */
 function * counted (block, protocol) {
   for (const [id, props] of states(block)) {
@@ -97,6 +98,8 @@ function * counted (block, protocol) {
     if (protocol >= 107 && protocol < 393 && props.in_wall === 'true') continue
     // On no side at all it can't stay (`canSurvive` of `VineBlock` and `MultifaceBlock`, 26.4.1 jar). Only a plugin that sets it as it comes leaves one, until something beside it changes.
     if (HANGS.test(block.name) && !Object.values(props).includes('true')) continue
+    // A wire that something ties to one side runs on to the other, so no game leaves one with a single side (`RedstoneWireBlock.getConnectionState` and `updateShape`, 26.4.1 jar).
+    if (block.name === 'redstone_wire' && FLAT_SIDES.filter(side => props[side] !== 'none').length === 1) continue
     yield id
   }
 }
@@ -368,6 +371,12 @@ export function outOfReach (protocol, pack = protocol > 47) {
 const inOrder = [...blocks.values()].sort((a, b) => a.minStateId - b.minStateId)
 /** The name of the block that has the state `id` of 26.4.1. */
 const nameOf = id => inOrder.find(b => id <= b.maxStateId).name
+
+/** How many states of the block `who` of `protocol`'s own game the pack draws a newer block on. */
+export const lentOut = kept((protocol, who) => {
+  const [down, up, { looks, under }] = [below(protocol), above(protocol), shownOn(protocol)]
+  return new Set([...looks, ...under].map(([, as]) => down[as]).filter(id => nameOf(up[id]) === who)).size
+})
 
 /** Every other block of 26.4.1 that a client of `protocol` has as `who` in some state or other, far off or near. */
 export function goingAs (protocol, who, pack = protocol > 47) {

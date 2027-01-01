@@ -30,8 +30,8 @@ test('a shelf mushroom in the hand puts down the very state that shows a young o
 })
 
 test('a plant in the hand puts down what the pack draws it on', () => {
-  const pack = CLICKS.map(({ name, as, props }) => [itemId(name), itemId(as), props])
-  assert.deepEqual(engine.filter(([item]) => item !== MUSHROOM), pack)
+  const pack = CLICKS.map(({ name, as, held = as, props }) => [itemId(name), itemId(held), props])
+  assert.deepEqual(engine.filter(([, as]) => as !== itemId('iron_trapdoor')), pack)
 })
 
 // One that lay on something else too would be a cactus flower there, or have another block flash at the click.
@@ -39,10 +39,10 @@ test('nothing else is on a state that a plant in the hand puts down, and a real 
   for (const protocol of PROTOCOLS.filter(id => id < 777)) {
     const { items, looks, real, under } = shownOn(protocol)
     const [down, up] = [below(protocol, 'item'), above(protocol, 'item')]
-    for (const { name, as, props } of CLICKS) {
+    for (const { name, as, held = as, props } of CLICKS) {
       const lacks = up[down[itemId(name)]] !== itemId(name)
       const goes = lacks && clicksOf(protocol).some(c => c.name === name && c.as === as)
-      assert.equal(items.get(name) === as, goes, `protocol ${protocol}: ${name} as ${items.get(name)}`)
+      assert.equal(items.get(name) === held, goes, `protocol ${protocol}: ${name} as ${items.get(name)}`)
       if (!goes) continue
       for (const [id] of statesOf(as, props)) {
         for (const [from, to] of [...looks, ...real, ...under]) assert.notEqual(to, id, `protocol ${protocol}: ${stateOf(from)} is on what ${name} puts down`)

@@ -5,12 +5,13 @@
 // has today. Of the carriers that pass, the one that costs least is taken: digging time and sound,
 // then what a click does, then what is aimed at. Blocks come in the order of wanted.js, and one that
 // can't have all of its looks gets none.
+import { DISPLAYS } from './coats.js'
 import { apart, atRest, besideMiddle, missed } from './facts.js'
 import { fewer } from './fewer.js'
 import { FLAT } from './old.js'
 import { reach } from './states.js'
 import { tintOf } from './tint.js'
-import { LAST } from './wanted.js'
+import { LAST, worth } from './wanted.js'
 
 /** Why a block has no look, as the report counts them. */
 export const WHY = {
@@ -78,8 +79,14 @@ const volume = ([missing, extra]) => missing * 4 + extra
 // goes where is a matter of its own.
 export const OWN = 477
 
-// The first protocol (1.19) where a crop that lends an age costs more than that, so that carrots, potatoes and nether wart keep theirs as long as there is anything else. Before it nothing else is left.
-const KEEPS = 759
+// The first protocol (1.14) where a crop that lends an age costs more than that, so that carrots, potatoes and nether wart keep theirs as long as there is anything else. Before it nothing else is left.
+const KEEPS = 477
+// How much worse it may be for others that a crop gets an age back.
+const KEPT = 9
+
+// A flat carpet of moss is a carpet for who can reach it, on an armor stand (`few` in version.js, `Kind.last` in engine/steps/s777_778/laid.calx). So all one notices of what it is lent is its frame, until the stand is there
+// after a quick turn: that may not be higher than the carpet.
+const atHand = (block, look, protocol) => protocol >= OWN && protocol < DISPLAYS && /^(pale_)?moss_carpet$/.test(block.name) && look.is.outline.every(b => b[4] <= 1)
 
 // Whether a player on the ground beside it hardly notices going up on it.
 const low = boxes => boxes.every(b => b[1] === 0 && b[4] <= 2)
@@ -214,6 +221,31 @@ export function hung (found, spare, now, protocol) {
 }
 
 /**
+ * A shelf mushroom in `found`, for a game without a trapdoor to spare that `hung` gives it, and with lightning rods (1.17 to 1.19.2). `states` are all of that game's, and `newest` gives the newest game's number for one. A rod that
+ * lies and was just struck looks as one that wasn't but for a moment, so it is shown as that, as under an icicle (`struckRod` in under.js). A mushroom has eight looks and only four such rods are dry, so the young ones go on those. A
+ * rod goes on to the other end of its place, but one can aim at it and stand on it where the mushroom is, and a tripwire is on the ground. Under a grown one that is near by lies the rod of the young one, which it hides (`rodUnder`).
+ */
+export function onRods (found, states, newest, protocol) {
+  const last = found.shown.find(s => s.block.name === LAST)
+  if (!last || last.looks.some(l => l.carrier.hangs)) return found
+  const rod = (facing, powered) => states.find(s => s?.block === 'lightning_rod' && s.props.facing === facing && s.props.powered === powered && !s.wet)
+  const looks = last.looks.map(l => {
+    const [struck, idle] = l.look.props.age === '0' ? ['true', 'false'].map(powered => rod(l.look.props.facing, powered)) : []
+    return struck ? { ...l, carrier: { ...struck, to: idle.id, as: newest(struck.id), by: ROD }, how: way(l.look, struck, protocol) } : l
+  })
+  const back = last.looks.filter((l, i) => l !== looks[i]).map(l => l.carrier)
+  if (back.length) Object.assign(last, { looks })
+  return { ...found, free: [...found.free, ...back] }
+}
+const ROD = 'struck rod'
+
+/** What lies under `look` of `block` for who is near, if that is a grown mushroom and `shown` has the young one that grows the same way on a rod. */
+export function rodUnder (shown, block, look) {
+  const rod = block.name === LAST && look.props.age !== '0' && shown.find(s => s.block === block).looks.find(l => l.carrier.by === ROD && l.look.props.facing === look.props.facing)
+  return rod ? { as: rod.carrier.as } : undefined
+}
+
+/**
  * Gives a shelf mushroom in `found`, which `match` gave, those of `heads` that come closer to one of its looks than what it has, where they gain the most first. None where more clicks would go past.
  * What it had before stays its own, as `shown` has it (`besides`): a game draws the face of a head that isn't in the world whatever its pack says, as in a block display.
  */
@@ -288,6 +320,8 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   // Nor may one shine that is dark. The game works out light by itself when a block changes.
   if (is.light > 9 && is.light - real.light > Math.abs(real.light - now.is.light)) return 'light'
 
+  if (atHand(block, look, protocol)) return 4 * apart(real.outline, is.outline)[1]
+
   let sum = 0
   // The server breaks what is as soft as a mushroom at the first hit, whatever the client makes of it, and Refract plays its end (`dig_speed`). So it is only a moment late.
   const digs = out && real.hard === 0 ? 1 : pace(real, block.facts, is, facts, protocol, slowly)
@@ -343,6 +377,9 @@ const SOUNDS = [
   /gravel|sand|mud|soul_soil|dirt|snow|sculk|nylium/,
   /wool|bed|slime|honey|sponge|ghast/
 ]
+
+const clicked = block => about(block.name, block.facts).clicked
+const sounds = (block, carrier) => about(block.name, block.facts).sound === about(carrier.block, carrier.facts).sound
 
 const abouts = new WeakMap()
 function about (name, facts) {
@@ -415,7 +452,7 @@ export function match (blocks, spare, now, protocol) {
       }
     }
     fits.sort((a, b) => a.cost - b.cost || a.at - b.at)
-    const made = { said, fits, known: new Map(fits.map(o => [o.kind, o.cost])) }
+    const made = { said, fits, known: new Map(fits.map(o => [o.kind, o.cost])), flat: atHand(block, look, protocol) }
     asked[slowly ? 1 : 0].set(look, made)
     return made
   }
@@ -442,13 +479,14 @@ export function match (blocks, spare, now, protocol) {
     }
   }
 
-  // A block there is no room for: others move to carriers that do for them too.
+  // A block there is no room for: others move to carriers that do for them too. What one of them has left stays for the block, or two looks that want each other's would send others to and fro without an end.
   const squeezed = block => {
     const moved = []
+    const left = new Set()
     for (;;) {
       const found = pick(block, true)
       if (!found.why) return found
-      const back = found.lacks && moves(found.lacks)
+      const back = found.lacks && moves(found.lacks, left)
       if (!back) break
       moved.push(back)
     }
@@ -478,8 +516,8 @@ export function match (blocks, spare, now, protocol) {
     take(found.why ? before : found.looks)
   }
 
-  // Frees a carrier for the look of `option`, and gives what undoes that, or null if nobody can move.
-  const moves = ({ known: its }) => {
+  // Frees a carrier for the look of `option`, puts it in `left` and gives what undoes that, or null if nobody can move. Nobody goes to one of `left`.
+  const moves = ({ known: its }, left) => {
     let best = null
     const held = new Map()
     for (const { block, looks } of shown) {
@@ -489,7 +527,7 @@ export function match (blocks, spare, now, protocol) {
         held.get(l.carrier).push({ block, l })
       }
     }
-    const open = [...free].filter(([kind, list]) => list.length && !its.has(kind)).map(([, list]) => list[0])
+    const open = [...free].filter(([kind]) => !its.has(kind)).map(([, list]) => list.find(c => !left.has(c))).filter(Boolean)
     for (const [carrier, those] of held) {
       for (const to of open) {
         let more = -Infinity
@@ -515,6 +553,7 @@ export function match (blocks, spare, now, protocol) {
       free.get(kindOf(from)).push(from)
     }
     swap(carrier, to)
+    left.add(carrier)
     those.forEach(({ l }, i) => Object.assign(l, { carrier: to, cost: costs[i], how: way(l.look, to, protocol) }))
     return () => {
       swap(to, carrier)
@@ -538,22 +577,161 @@ export function match (blocks, spare, now, protocol) {
         if (less > (best?.less ?? 0.05)) best = { less, moves: [[those, a, b], [others, b, a]] }
       }
     }
-    if (!best) return false
-    const moved = best.moves.map(([those, from, to]) => ({ those, from, to, key: sameness(those[0].l.look) }))
+    if (best) change(best.moves)
+    return !!best
+  }
+
+  const change = moves => {
+    const moved = moves.map(([those, from, to]) => ({ those, from, to, key: sameness(those[0].l.look) }))
     for (const { key, from } of moved) shared.get(key).delete(from)
     for (const { those, to, key } of moved) {
       shared.get(key).add(to)
       for (const { block, l } of those) Object.assign(l, { carrier: to, cost: offers(block, l.look, true).known.get(kindOf(to)), how: way(l.look, to, protocol) })
     }
-    return true
+  }
+
+  // Few whole blocks can be lent that leave a click alone, and they go to what players click on most with something in their hands (`worth` in wanted.js). So those change places with the others, as long as that
+  // makes it better for both together. What a block sounds like counts for more than the click: that one still works, a moment later, and every step and every hit is heard. True if any did.
+  const freed = () => {
+    const held = new Map()
+    for (const [i, { block, looks }] of shown.entries()) for (const l of looks) held.set(l.carrier, [...held.get(l.carrier) ?? [], { block, l, i }])
+    const all = [...held].filter(([c]) => c.is.solid).map(([c, those]) => {
+      const known = those.map(({ block, l, i }) => [block, offers(block, l.look, true).known, worth(block.name) * (1 - i / 2000)])
+      const costs = new Map()
+      const on = to => {
+        const kind = kindOf(to)
+        if (!costs.has(kind)) {
+          costs.set(kind, known.reduce((sum, [block, its, much]) => {
+            const takes = to.clicks && !clicked(block)
+            return sum + much * ((takes ? 1 : 0) + ((its.get(kind) ?? Infinity) - (takes ? CLICK : 0)) / 3 + (sounds(block, to) ? 0 : 1))
+          }, 0))
+        }
+        return costs.get(kind)
+      }
+      return { c, on, now: on(c), those }
+    })
+    const better = []
+    for (const [i, a] of all.entries()) {
+      for (const b of all.slice(i + 1)) {
+        if (kindOf(a.c) === kindOf(b.c)) continue
+        const less = a.now + b.now - a.on(b.c) - b.on(a.c)
+        if (less > 0.05) better.push({ less, a, b })
+      }
+    }
+    const moved = new Set()
+    for (const { a, b } of better.sort((x, y) => y.less - x.less)) {
+      if (moved.has(a) || moved.has(b)) continue
+      change([[a.those, a.c, b.c], [b.those, b.c, a.c]])
+      moved.add(a).add(b)
+    }
+    return moved.size > 0
+  }
+
+  // An age of a crop goes back to its crop where what is on it can go elsewhere, also if others have to move one after the other for it. True if one did. What is flat ends up on a plate that way, which nobody took before.
+  const kept = () => {
+    const held = new Map()
+    for (const { block, looks } of shown) for (const l of looks) held.set(l.carrier, [...held.get(l.carrier) ?? [], { block, l }])
+    const on = new Map()
+    for (const c of held.keys()) if (!c.goes) on.set(kindOf(c), [...on.get(kindOf(c)) ?? [], c])
+    // How much worse each of those is on carriers it could go on, by their kind. Nobody is to bump into more there.
+    const others = (from, those) => {
+      const [first, ...rest] = those.map(({ block, l }) => ({ l, known: offers(block, l.look, true).known }))
+      const out = []
+      for (const kind of first.known.keys()) {
+        const to = on.get(kind)?.[0] ?? free.get(kind)?.[0]
+        if (!to || to.goes || kind === kindOf(from) || !rest.every(({ known }) => known.has(kind))) continue
+        if (those.some(({ l }) => volume(apart(l.look.is.collision, to.is.collision)) > volume(apart(l.look.is.collision, from.is.collision)) + 1e-6)) continue
+        out.push([kind, [first, ...rest].reduce((sum, { l, known }) => sum + known.get(kind) - l.cost, 0) / those.length])
+      }
+      return out
+    }
+    // The way that costs least from the ages to a carrier nothing is on.
+    const [cost, from, done] = [new Map(), new Map(), new Set()]
+    for (const c of held.keys()) if (c.goes) cost.set(c, 0)
+    for (;;) {
+      let [at, least] = [null, KEPT]
+      for (const [c, sum] of cost) if (!done.has(c) && sum <= least && (sum < least || !at)) [at, least] = [c, sum]
+      if (!at) return false
+      done.add(at)
+      if (!held.has(at)) {
+        for (let to = at; from.has(to); to = from.get(to)) {
+          const [before, those] = [from.get(to), held.get(from.get(to))]
+          const key = sameness(those[0].l.look)
+          shared.get(key).delete(before)
+          shared.get(key).add(to)
+          for (const { block, l } of those) Object.assign(l, { carrier: to, cost: offers(block, l.look, true).known.get(kindOf(to)), how: way(l.look, to, protocol) })
+          if (!from.has(before)) free.get(kindOf(before)).push(before)
+        }
+        free.get(kindOf(at)).splice(free.get(kindOf(at)).indexOf(at), 1)
+        return true
+      }
+      for (const [kind, more] of others(at, held.get(at))) {
+        for (const to of free.get(kind)?.length ? [free.get(kind)[0]] : on.get(kind) ?? []) {
+          const sum = least + Math.max(0, more)
+          if (!done.has(to) && sum < (cost.get(to) ?? Infinity)) {
+            cost.set(to, sum)
+            from.set(to, at)
+          }
+        }
+      }
+    }
+  }
+
+  // A sapling belongs on another one, which sounds, digs and is aimed at as it does. True if one took the place of something else there that does about as well elsewhere.
+  const kin = () => {
+    const held = new Map()
+    for (const { block, looks } of shown) for (const l of looks) held.set(l.carrier, [...held.get(l.carrier) ?? [], { block, l }])
+    const own = ({ block }, c) => c.facts.class === block.facts.class
+    const on = (those, to) => those.reduce((sum, { block, l }) => sum + (offers(block, l.look, true).known.get(kindOf(to)) ?? Infinity) - l.cost, 0)
+    let best = null
+    for (const [a, those] of held) {
+      if (a.is.solid || those.some(one => own(one, a))) continue
+      for (const [b, others] of held) {
+        if (b.is.solid || !those.every(one => own(one, b)) || others.some(one => own(one, b))) continue
+        const more = on(those, b) + on(others, a)
+        if (more < (best?.more ?? 0.5)) best = { more, moves: [[those, a, b], [others, b, a]] }
+      }
+    }
+    if (best) change(best.moves)
+    return !!best
+  }
+
+  const lent = () => shown.some(({ looks }) => looks.some(l => l.carrier.goes))
+
+  // How everything stands now, as what brings it back.
+  const remembered = () => {
+    const [carriers, both, n] = [[...free].map(([kind, list]) => [kind, [...list]]), [...shared].map(([key, on]) => [key, new Set(on)]), left.length]
+    const before = shown.map(entry => [entry, { ...entry, looks: entry.looks.map(l => ({ ...l })) }])
+    return () => {
+      for (const [kind, list] of carriers) free.set(kind, list)
+      shared.clear()
+      for (const [key, on] of both) shared.set(key, on)
+      shown.length = before.length
+      left.length = n
+      for (const [entry, was] of before) Object.assign(entry, was)
+    }
   }
 
   // What only a carrier can show that is far too slow to dig by itself waits until the others have had their turn, and on
   // the oldest games what BADLY says.
   for (const block of blocks) give(block, false)
-  for (const { block } of later) give(block, true)
+  // From 1.14 on a crop has its ages back before that, and what only gets in by keeping one of them stays out.
+  if (protocol >= KEEPS) while (kept());
+  for (const { block } of later) {
+    const back = protocol >= KEEPS && !lent() ? remembered() : null
+    give(block, true)
+    if (!back || !lent()) continue
+    while (kept());
+    if (!lent()) continue
+    back()
+    left.push({ block, why: 'room' })
+  }
   if (protocol < FLAT) while (traded());
+  // Where there is room for all of those nothing moves.
+  else if (shown.some(({ block, looks }) => !clicked(block) && worth(block.name) >= 1 && looks.some(l => l.carrier.clicks))) while (freed());
   for (const entry of shown.filter(s => s.fewer)) more(entry)
+  if (protocol >= KEEPS) while (kept());
+  if (protocol >= FLAT) while (kin());
   return { shown, left, doubles: left.flatMap(({ block }) => doubled(block, shared, now, protocol)), free: [...free.values()].flat() }
 }
 
@@ -572,9 +750,9 @@ const sameness = look => look.drawn
 
 function choose (block, free, shared, offers, slowly) {
   const options = block.looks.map(look => {
-    const { said, fits, known } = offers(block, look, slowly)
+    const { said, fits, known, flat } = offers(block, look, slowly)
     const both = [...shared.get(sameness(look)) ?? []].filter(c => known.has(kindOf(c)))
-    return { look, said, known, fits: fits.filter(o => free.get(o.kind).length), both }
+    return { look, said, known, flat, fits: fits.filter(o => free.get(o.kind).length), both }
   })
   const none = options.filter(o => !o.fits.length && !o.both.length)
   const bare = none.find(o => !o.known.size) ?? none[0]
@@ -596,7 +774,7 @@ function choose (block, free, shared, offers, slowly) {
 
 // Gives each look the cheapest carrier that is left, of one family or of any: the look with the fewest to
 // choose from first. Looks that are drawn alike may take the same. `{ lacks }`: the look there is none for.
-// `sparing`: they take the same where they can, even if another did better.
+// `sparing`: they take the same where they can, even if another did better, but for a flat carpet (`atHand`), as those that climb a wall go on what is higher than that.
 function assign (options, free, family, sparing) {
   const may = o => family === null || familyOf(o) === family
   const lists = options.map((o, i) => ({ ...o, i, fits: o.fits.filter(f => may(f.one)), both: o.both.filter(may) }))
@@ -610,7 +788,7 @@ function assign (options, free, family, sparing) {
     const next = l.fits.find(f => (used.get(f.kind) ?? 0) < free.get(f.kind).length)
     if (!same && !next) return { lacks: l }
     let carrier = same?.[1]
-    if (!same || (!sparing && next && next.cost < same[0])) {
+    if (!same || ((!sparing || l.flat) && next && next.cost < same[0])) {
       const n = used.get(next.kind) ?? 0
       carrier = free.get(next.kind)[n]
       used.set(next.kind, n + 1)

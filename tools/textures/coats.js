@@ -12,6 +12,7 @@ import { gray, paint } from './blocks.js'
 import { itemId } from './data.js'
 import { leans as offBy } from './facts.js'
 import { BRIGHT, FLAT_X, LEANS_BACK, ONE_SIDE, bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
+import { bloom, brightens, wilted } from './flowers.js'
 import { DEFINED, NAMED } from './items.js'
 import { SHADERS } from './shaders.js'
 import { dressMark, isMark, wrongMark } from './marks.js'
@@ -398,7 +399,7 @@ function cracked (newest, client, parts, theirs) {
 }
 
 // Whether a look acts on a state of the client's as in the newest game: the same to bump into and to aim at, but for less than a pixel.
-const acts = (look, is) => same(look.is.collision, is.collision) && same(look.is.outline, is.outline)
+export const acts = (look, is) => same(look.is.collision, is.collision) && same(look.is.outline, is.outline)
 
 // How many states some looks are for.
 const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
@@ -518,14 +519,17 @@ export function betterUnder (shown, lay, at) {
  * - States that show fewer of their sides than they have (fewer.js), as a pale moss carpet that climbs a wall. All sides are on a display in front of what the block is lent.
  * - What acts otherwise on what it is lent, where the game has a block of its own that acts just as it should and doesn't show under the coat: a carpet of moss under a pale one that lies flat, or a pink petal
  *   under one wildflower. `twin` gives that one, for a block, its look and what the coat shows (`beneath` in under.js).
+ *
+ * What the game puts off its place has none, unless `along` says how far off a coat goes with it, as in `coated`.
  */
-export function closeUp (newest, shown, twin) {
+export function closeUp (newest, shown, twin, along = () => 0) {
   return shown.map(({ block, looks, fewer }) => {
     const lent = new Map(looks.flatMap(({ look, carrier }) => look.states.map(id => [id, { parts: JSON.stringify(look.parts), is: carrier.is }])))
-    const unders = new Map(block.looks.filter(look => look.is.outline.length && !look.is.moved && look.states.some(id => !acts(look, lent.get(id).is)) && plain(newest, look.parts))
+    const goes = new Map(block.looks.filter(look => look.is.moved).map(look => [look, Math.min(...look.states.map(id => along(id, look)))]))
+    const unders = new Map(block.looks.filter(look => look.is.outline.length && goes.get(look) !== 0 && look.states.some(id => !acts(look, lent.get(id).is)) && plain(newest, look.parts))
       .map(look => [look, twin(block, look, seen(newest, look.parts), look.states.map(id => lent.get(id).is))]).filter(([, one]) => one))
     const whole = ({ states, parts }) => !fewer || states.every(id => lent.get(id).parts === JSON.stringify(parts))
-    return { block, bare: block.looks.filter(look => !unders.has(look) && whole(look)), unders, close: true }
+    return { block, bare: block.looks.filter(look => !unders.has(look) && whole(look)), unders, leaning: goes, close: true }
   }).filter(({ block, bare }) => bare.length < block.looks.length)
 }
 
@@ -584,6 +588,8 @@ function picked (files, part, picture) {
   const lights = !painted && files.protocol >= SHADERS && files.protocol < DISPLAYS ? shadeless : (once || dims(files.protocol)) && leafy
   const bright = lights && lights(files.newest, part, picture) && !moves(files.newest, bare(picture))
   if (painted || bright) return paint(files, bare(picture), painted && color, bright)
+  // Farther off the same block is drawn by the game, so it has the same light near by.
+  if (part.near && files.protocol >= SHADERS && files.protocol < DISPLAYS && !moves(files.newest, bare(picture))) return paint(files, bare(picture), false, false, true)
   files.texture(picture)
   return picture
 }
@@ -693,7 +699,28 @@ function bright (files, part) {
 // Where the lid of a chest that code.js made is joined, or nothing for all else.
 const hingeOf = (newest, part) => ours(part) ? newest.json(`models/${part.model}.json`).hinge : undefined
 
+// Whether a part is a flower over one of the game's own on a stand of 1.14 to 1.16.5, whose planes would lose some of their light there, and what flowers.js needs of it.
+const blooms = (protocol, newest, part, close) => close && brightens(protocol) && !ours(part) && isCross(newest, part)
+function planesOf (newest, part) {
+  const { elements, textures } = resolve(newest, part.model)
+  const faces = facesOf(newest, part, elements)
+  return { textures, faces, shows: (name, c, r) => alphaOf(newest, texture(textures, `#${name}`)).at[r * 16 + c] > 0 }
+}
+
+function dressBloom (files, part) {
+  const { textures, faces, shows } = planesOf(files.newest, part)
+  const { head } = onHead(files).display
+  const pictures = Object.fromEntries(faces.map(({ name }) => [name, textures[name]]))
+  Object.values(pictures).forEach(picture => files.texture(picture))
+  return bloom(files.protocol, faces, shows, GROW / 1000, WORN).map(({ elements, display }, i) => {
+    const name = `coat/bloom${i ? `_${i + 1}` : ''}/${bare(part.model).replace(/^block\//, '')}`
+    files.put(`assets/refract/models/${name}.json`, text({ textures: { particle: pictures[faces[0].name], ...pictures }, elements, display: { head: { ...head, ...display, scale: display.scale.map(round) } } }))
+    return [`refract:${name}`, 0]
+  })
+}
+
 function dress (files, part) {
+  if (blooms(files.protocol, files.newest, part, part.near)) return dressBloom(files, part)
   if (isMark(part)) return [[dressMark(files, part, onHead(files).display?.head), part.wet ? MARK + 1 : MARK]]
   const out = []
   const { newest } = files
@@ -872,7 +899,7 @@ export function dressCoats (files, coats, wears, asides = []) {
   const all = [...coats].map(c => ({ ...c, from: Math.min(...c.block.looks.flatMap(l => l.states)) })).sort((a, b) => a.from - b.from)
   for (const [i, { block, bare: none, from, unders: its = new Map(), overs = new Map(), leaning = new Map(), fills = new Map(), pots = new Set(), close = false }] of all.entries()) {
     const color = block.facts.tinted && tintOf(block.name, block.facts)
-    const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(p => ({ ...first(p), ...color && { paint: color }, ...overs.has(look) && { over: overs.get(look) }, ...fills.has(look) && { fill: fills.get(look) }, ...pots.has(look) && { pot: true }, ...once(files, its.get(look)) && { once: true }, ...its.get(look)?.skull && { skull: true } }))])))
+    const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(p => ({ ...first(p), ...color && { paint: color }, ...overs.has(look) && { over: overs.get(look) }, ...fills.has(look) && { fill: fills.get(look) }, ...pots.has(look) && { pot: true }, ...once(files, its.get(look)) && { once: true }, ...its.get(look)?.skull && { skull: true }, ...close && files.protocol < DISPLAYS && { near: true } }))])))
     const local = []
     const whole = new Set([...parts.values()].filter(l => l.length > 1).map(l => JSON.stringify(l))).size <= FEW
     const codes = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? 0 : (leaning.get(look) ?? 0) * 4 + codeOf(its.get(look), look, unders, files.protocol, close)])))
@@ -915,12 +942,12 @@ export function dressCoats (files, coats, wears, asides = []) {
 
 // What lies under a look: 0 for the stand-in, or its place in `unders` from 1 on, times 32, and 16 more if what flies off it is the block's own (`own` in under.js), 2 more if nothing of it is seen, so that its coat needn't be in front of it, and 1 more
 // if the block is only shown to who is near (`CLOSE` in engine/steps/s777_778/laid.calx): what nobody bumps into is small, and there can be hundreds of it in a meadow or a sea. `far` is for what is shown farther off all the same.
-// With displays only what `closeUp` gives is.
+// With displays only what `closeUp` gives is. An armor stand is one that lies over a block of the game's own only to who can reach it, and after all others, as it has a look without it too (`Kind.last` there).
 // Where the coat goes along with what the game puts off its place, that comes on top: by how many eighths of a block, times 4.
 function codeOf (one, look, unders, protocol, close) {
   if (!one) return close ? 1 : 0
   if (one.as !== undefined && !unders.includes(one.as)) unders.push(one.as)
-  const near = protocol >= DISPLAYS ? close : !look.is.collision.length && !one.far
+  const near = close || (protocol < DISPLAYS && !look.is.collision.length && !one.far)
   return (one.as === undefined ? 0 : unders.indexOf(one.as) + 1) * 32 + (one.own ? 16 : 0) + (one.as === undefined || one.carrier || one.unseen ? 2 : 0) + (near ? 1 : 0)
 }
 
@@ -979,7 +1006,7 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
   const hinges = new Map()
   const shut = { has: file => files.has(file), json: file => hinges.has(file) ? { ...files.json(file), elements: shifted(hinges.get(file).map(n => n - 8), files.json(file).elements) } : files.json(file) }
   for (const [from, pattern, base, item] of blocks) {
-    const { block, bare: none, overs, unders, fills, pots } = coats.find(c => c.block.looks.some(l => l.states.includes(from)))
+    const { block, bare: none, overs, unders, fills, pots, close } = coats.find(c => c.block.looks.some(l => l.states.includes(from)))
     for (const look of block.looks) {
       for (const id of look.states) {
         const its = patterns[pattern][id - from].slice(1)
@@ -988,6 +1015,12 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
           const wrong = wrongMark(files, look.parts, given)
           if (wrong) out.push(`${block.name} ${JSON.stringify(look.props)}: ${wrong}`)
           break
+        }
+        if (given.length && blooms(protocol, newest, first(look.parts[0]), close)) {
+          const { faces, shows } = planesOf(newest, first(look.parts[0]))
+          const wrong = wilted(protocol, given.map(m => { const { elements, display } = files.json(`models/${m}.json`); return { elements, display: display.head } }), faces, shows, WORN)
+          if (wrong) { out.push(`${block.name} ${JSON.stringify(look.props)}: ${wrong}`); break }
+          continue
         }
         const upright = its.map(turnsOf)
         const stands = upright.some(Boolean)

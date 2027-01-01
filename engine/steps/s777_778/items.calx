@@ -71,6 +71,8 @@ pub enum Turns {
     Always
     /// The same, but not while it has to rest: a goat horn that was blown.
     Rested
+    /// The same, but not while the player clicks at nothing: a brush, which works on a block alone.
+    Aimed
     /// A shield. It blocks, but not beside a spear (`IDLE`).
     Beside
 }
@@ -78,12 +80,13 @@ pub enum Turns {
 pub fn turns(item: i32) -> Turns {
     if is_spear(item) or item == WOLF_ARMOR { return Turns.Riding }
     if item == GOAT_HORN { return Turns.Rested }
+    if item == BRUSH { return Turns.Aimed }
     if item == SHIELD { return Turns.Beside }
     return if item >= FIRST_BUNDLE and item <= LAST_BUNDLE { Turns.Always } else { Turns.Never }
 }
 
 // Whether it is that in the player's own hands alone: somebody else would seem to have a shield up.
-fn own_only(item: i32) -> bool { return turns(item) == Turns.Always or turns(item) == Turns.Rested }
+pub fn own_only(item: i32) -> bool { return turns(item) == Turns.Always or turns(item) == Turns.Rested or turns(item) == Turns.Aimed }
 
 // The component `consumable` of a spear that is held up.
 fn held_up() -> Writer {
@@ -160,6 +163,7 @@ const IDLED: str = "Refract|idle"
 const FIRST_BUNDLE: i32 = 1177
 const LAST_BUNDLE: i32 = 1193
 pub const GOAT_HORN: i32 = 1530
+pub const BRUSH: i32 = 1606
 /// The games in which a stack can say itself how it is used, and that don't know a spear: 1.21.2 to 1.21.10. What a spear in a hand is there says that it is held up like a shield (`ItemUseAnimation.BLOCK`), for an
 /// hour, as nobody may be seen to finish. Of the ways these games have that is closest to the arm of 1.21.11 (`SpearAnimations.thirdPersonHandUse`): raised 54 degrees and not 44, along the look.
 const HOLDS_FROM: i32 = 768
@@ -180,16 +184,23 @@ pub const CAN_PLACE_ON: i32 = 14
 pub const CAN_BREAK: i32 = 15
 const CONTAINER: i32 = 78
 /// The items that go as another block with the pack, one that stands where they do, and the state of it that the item says it puts down (registry report, `tools/textures/items.js` and `clicks.js`). The game
-/// puts it down by itself then, and the pack draws the newer block on that state, so it is there at the click (`BlockItem.place`, `BlockItem.updateBlockStateFromTag`, 1.19.3 to 26.2 jars).
+/// puts it down by itself then, and the pack draws the newer block on that state, so it is there at the click (`BlockItem.place`, `BlockItem.updateBlockStateFromTag`, 1.14.4 to 26.2 jars).
 ///
 /// A shelf mushroom goes as an iron trapdoor from 1.19.3 on. The game sets it facing away from the wall like the real one. It has to be open, with a signal nobody gave it, or a closed trapdoor would be seen until
-/// the server has answered. A plant and a spike go as a cactus, a sapling, a propagule or a vine of the Nether, from 1.16 on (`CLICKS` in clicks.js).
-const AT_THE_CLICK: [(i32, i32, str); 16] = [
+/// the server has answered. Before that it goes as a hopper, which the game turns to the wall too, and which is locked. A plant and a spike go as a cactus, a sapling, a propagule or a vine of the Nether, from 1.16 on (`CLICKS` in clicks.js).
+const AT_THE_CLICK: [(i32, i32, str); 35] = [
     (331, 933, "half=top,open=true,powered=true,waterlogged=false"),
     (430, 429, "age=15"), (258, 429, "age=14"), (259, 429, "age=13"), (257, 93, "stage=1"), (347, 337, "age=25"),
     (257, 97, "age=3,hanging=false,stage=1,waterlogged=false"), (257, 338, "age=25"), (258, 338, "age=24"), (259, 338, "age=23"), (430, 338, "age=22"),
     (1599, 338, "age=21"), (1600, 338, "age=20"), (1598, 338, "age=19"),
     (328, 337, "age=24"), (349, 337, "age=23"),
+    (331, 857, "enabled=false"),
+    (258, 229, "distance=1,persistent=true"), (259, 229, "distance=2,persistent=true"), (257, 229, "distance=3,persistent=true"), (333, 229, "distance=4,persistent=true"),
+    (334, 229, "distance=5,persistent=true"), (335, 229, "distance=6,persistent=true"), (336, 229, "distance=7,persistent=true"), (338, 229, "distance=2,persistent=false"),
+    (430, 229, "distance=3,persistent=false"), (337, 229, "distance=4,persistent=false"), (328, 229, "distance=5,persistent=false"), (347, 229, "distance=6,persistent=false"),
+    (349, 229, "distance=7,persistent=false"),
+    (1599, 897, "power=15"), (1600, 897, "power=14"), (1598, 897, "power=13"),
+    (350, 1553, "lit=false,signal_fire=true"), (595, 1085, "attached=true,disarmed=true,east=true,north=true,powered=true,south=true,west=true"),
 ]
 /// Kelp, twisting vines and weeping vines, for the clients in between. A game gives such a plant one of 25 ages by chance when a player puts it down (`KelpBlock` and `GrowingPlantHeadBlock.getStateForPlacement`, 1.14.4, 1.16.5
 /// to 1.18.2 and 1.21.3 jars), and all look the same to it. The pack draws other blocks on most of those, so until the server had answered kelp was a dripleaf, or resin on 1.21.2. The item says which age it is then: the one that is always itself.

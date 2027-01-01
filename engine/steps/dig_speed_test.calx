@@ -703,13 +703,13 @@ fn what_the_server_breaks_at_the_first_hit_ends_for_a_client_that_is_slower() ! 
     for client in protocols() {
         if client >= 778 { continue }
         for pack in [false, true] {
-            // Older clients have a decorated pot as a dragon egg, and resin as terracotta. A shelf mushroom lies on an open trapdoor of iron, but only with the pack.
+            // Older clients have a decorated pot as a dragon egg, and resin as terracotta. A shelf mushroom lies on an open trapdoor of iron and up to 1.19.2 on a lightning rod, but only with the pack.
             for (state, until) in [(POT, 761), (RESIN, 768), (SHELF_MUSHROOM, 776), (STONE, 0)] {
                 if pack and state != SHELF_MUSHROOM { continue }
                 var p = if pack { try Player.with_the_pack(client) } else { try Player.join(client) }
                 try p.respawn(0)
                 try p.there(AT.x, state)
-                let late = client <= until and (state != SHELF_MUSHROOM or (pack and client >= 761))
+                let late = client <= until and (state != SHELF_MUSHROOM or (pack and client >= 755))
                 try p.dig(0)
                 assert(p.broke == (if late { 1 } else { 0 }), "{client}: {state} broke {p.broke} times")
                 if late { if pack { dressed += 1 } else { slower += 1 } }

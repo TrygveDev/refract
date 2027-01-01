@@ -35,30 +35,30 @@ This tells us what reaches the game. It cannot tell us what happens on screen. S
 | 1.13 | 901 | 1565 | 1405 | 7 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
 | 1.13.1 | 896 | 1565 | 1410 | 7 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
 | 1.13.2 | 896 | 1565 | 1410 | 7 | 0 | 111 | 77 | 0 | 28 | 33 | 1 | 134 | 0 | 0 of 31102 |
-| 1.14 | 809 | 1588 | 1624 | 7 | 0 | 94 | 64 | 0 | 28 | 23 | 1 | 132 | 3 | 0 of 31102 |
-| 1.14.1 | 809 | 1588 | 1624 | 7 | 0 | 94 | 64 | 0 | 28 | 23 | 1 | 132 | 3 | 0 of 31102 |
-| 1.14.2 | 809 | 1588 | 1624 | 7 | 0 | 94 | 64 | 0 | 28 | 23 | 1 | 132 | 3 | 0 of 31102 |
-| 1.14.3 | 809 | 1588 | 1624 | 7 | 0 | 94 | 64 | 0 | 28 | 23 | 1 | 132 | 3 | 0 of 31102 |
-| 1.14.4 | 809 | 1588 | 1624 | 7 | 0 | 94 | 64 | 0 | 28 | 23 | 1 | 132 | 3 | 0 of 31102 |
-| 1.15 | 802 | 1589 | 1625 | 7 | 0 | 94 | 64 | 0 | 28 | 22 | 1 | 131 | 3 | 0 of 31102 |
-| 1.15.1 | 802 | 1589 | 1625 | 7 | 0 | 94 | 64 | 0 | 28 | 22 | 1 | 131 | 3 | 0 of 31102 |
-| 1.15.2 | 802 | 1589 | 1625 | 7 | 0 | 94 | 64 | 0 | 28 | 22 | 1 | 131 | 3 | 0 of 31102 |
-| 1.16 | 711 | 1595 | 1641 | 7 | 0 | 79 | 58 | 0 | 28 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.16.1 | 711 | 1595 | 1641 | 7 | 0 | 79 | 58 | 0 | 28 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.16.2 | 710 | 1595 | 1641 | 7 | 0 | 79 | 58 | 0 | 28 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.16.3 | 710 | 1595 | 1641 | 7 | 0 | 79 | 58 | 0 | 28 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.16.4 to 1.16.5 | 710 | 1595 | 1641 | 7 | 0 | 79 | 58 | 0 | 28 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.17 | 586 | 1646 | 1667 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
-| 1.17.1 | 586 | 1646 | 1667 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
-| 1.18 to 1.18.1 | 585 | 1646 | 1667 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
-| 1.18.2 | 585 | 1646 | 1667 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
-| 1.19 | 534 | 1648 | 1669 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
-| 1.19.1 to 1.19.2 | 534 | 1648 | 1669 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
-| 1.19.3 | 500 | 1648 | 1670 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
-| 1.19.4 | 458 | 1650 | 1672 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 92 | 9 | 0 of 31102 |
-| 1.20 to 1.20.1 | 431 | 1650 | 1672 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 90 | 4 | 0 of 31102 |
-| 1.20.2 | 431 | 1650 | 1672 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 90 | 4 | 0 of 31102 |
-| 1.20.3 to 1.20.4 | 374 | 1650 | 1672 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 65 | 4 | 0 of 31102 |
+| 1.14 | 809 | 1588 | 1626 | 7 | 0 | 94 | 64 | 0 | 28 | 23 | 1 | 132 | 3 | 0 of 31102 |
+| 1.14.1 | 809 | 1588 | 1626 | 7 | 0 | 94 | 64 | 0 | 28 | 23 | 1 | 132 | 3 | 0 of 31102 |
+| 1.14.2 | 809 | 1588 | 1626 | 7 | 0 | 94 | 64 | 0 | 28 | 23 | 1 | 132 | 3 | 0 of 31102 |
+| 1.14.3 | 809 | 1588 | 1626 | 7 | 0 | 94 | 64 | 0 | 28 | 23 | 1 | 132 | 3 | 0 of 31102 |
+| 1.14.4 | 809 | 1588 | 1626 | 7 | 0 | 94 | 64 | 0 | 28 | 23 | 1 | 132 | 3 | 0 of 31102 |
+| 1.15 | 802 | 1589 | 1627 | 7 | 0 | 94 | 64 | 0 | 28 | 22 | 1 | 131 | 3 | 0 of 31102 |
+| 1.15.1 | 802 | 1589 | 1627 | 7 | 0 | 94 | 64 | 0 | 28 | 22 | 1 | 131 | 3 | 0 of 31102 |
+| 1.15.2 | 802 | 1589 | 1627 | 7 | 0 | 94 | 64 | 0 | 28 | 22 | 1 | 131 | 3 | 0 of 31102 |
+| 1.16 | 711 | 1595 | 1643 | 7 | 0 | 79 | 58 | 0 | 28 | 22 | 1 | 121 | 2 | 0 of 31102 |
+| 1.16.1 | 711 | 1595 | 1643 | 7 | 0 | 79 | 58 | 0 | 28 | 22 | 1 | 121 | 2 | 0 of 31102 |
+| 1.16.2 | 710 | 1595 | 1643 | 7 | 0 | 79 | 58 | 0 | 28 | 22 | 1 | 121 | 2 | 0 of 31102 |
+| 1.16.3 | 710 | 1595 | 1643 | 7 | 0 | 79 | 58 | 0 | 28 | 22 | 1 | 121 | 2 | 0 of 31102 |
+| 1.16.4 to 1.16.5 | 710 | 1595 | 1643 | 7 | 0 | 79 | 58 | 0 | 28 | 22 | 1 | 121 | 2 | 0 of 31102 |
+| 1.17 | 586 | 1646 | 1670 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
+| 1.17.1 | 586 | 1646 | 1670 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
+| 1.18 to 1.18.1 | 585 | 1646 | 1670 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
+| 1.18.2 | 585 | 1646 | 1670 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
+| 1.19 | 534 | 1648 | 1672 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
+| 1.19.1 to 1.19.2 | 534 | 1648 | 1672 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
+| 1.19.3 | 500 | 1648 | 1672 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
+| 1.19.4 | 458 | 1650 | 1673 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 92 | 9 | 0 of 31102 |
+| 1.20 to 1.20.1 | 431 | 1650 | 1673 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 90 | 4 | 0 of 31102 |
+| 1.20.2 | 431 | 1650 | 1673 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 90 | 4 | 0 of 31102 |
+| 1.20.3 to 1.20.4 | 374 | 1650 | 1673 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 65 | 4 | 0 of 31102 |
 | 1.20.5 to 1.20.6 | 356 | 1653 | 1675 | 7 | 0 | 26 | 24 | 0 | 8 | 0 | 0 | 64 | 0 | 0 of 31102 |
 | 1.21 to 1.21.1 | 353 | 1653 | 1675 | 7 | 0 | 26 | 24 | 0 | 8 | 0 | 0 | 64 | 0 | 0 of 31102 |
 | 1.21.2 to 1.21.3 | 311 | 1655 | 1675 | 7 | 0 | 26 | 23 | 0 | 7 | 0 | 0 | 57 | 0 | 0 of 31102 |
@@ -426,7 +426,6 @@ These items work like the original only without the pack.
 | `axolotl_bucket`, `tadpole_bucket` | pour or fill as nothing | 1.9 to 1.13.2 |
 | `frogspawn` | a block as an item, put on water as nothing | 1.14 to 1.18.2 |
 | `frogspawn` | a block as an item, put on water as nothing, 64 as 1 | 1.9 to 1.13.2 |
-| `wind_charge` | throw as fill | 1.17 to 1.20.4 |
 | `firefly_bush` | a block as an item | 1.14 to 1.15.2 |
 | `parrot_spawn_egg` | spawn as nothing, 64 as 1 | 1.9 to 1.11.2 |
 | `iron_nugget` | 64 as 1 | 1.9 to 1.11 |
@@ -445,12 +444,13 @@ These items work like the original only with the pack.
 | `flower_banner_pattern`, `creeper_banner_pattern`, `skull_banner_pattern`, `mojang_banner_pattern`, `globe_banner_pattern`, `piglin_banner_pattern`, `flow_banner_pattern`, `guster_banner_pattern`, `field_masoned_banner_pattern`, `bordure_indented_banner_pattern` | 1 as 64 | 1.9 to 1.13.2 |
 | `short_dry_grass`, `tall_dry_grass`, `cactus_flower` | a block as an item | 1.16 to 1.21.4 |
 | `wolf_armor` | no durability bar | 1.9 to 1.20.4 |
+| `shelf_mushroom` | a block as an item | 1.14 to 26.2 |
 | `goat_horn` | can't blow, 1 as 64 | 1.9 to 1.18.2 |
 | `spyglass` | 1 as 64 | 1.9 to 1.16.5 |
 | `spore_blossom`, `hanging_roots`, `icicle`, `pointed_dripstone`, `sulfur_spike` | a block as an item | 1.16 to 1.16.5 |
 | `sulfur_cube_bucket` | let out as pour or fill, 1 as 16 | 1.14 to 1.20.4 |
+| `brush` | can't brush | 1.14 to 1.19.3 |
 | `pale_hanging_moss` | a block as an item | 1.16 to 1.21.1 |
-| `shelf_mushroom` | a block as an item | 1.19.3 to 26.2 |
 | `powder_snow_bucket` | let out as pour or fill, 1 as 16 | 1.14 to 1.16.5 |
 | `debug_stick` | 1 as 64 | 1.9 to 1.12.2 |
 | `sulfur_cube_bucket` | let out as pour or fill | 1.20.5 to 1.21.1 |
@@ -490,13 +490,11 @@ Some of these are the best your version can do. [What isn't counted](COMPATIBILI
 | `pufferfish_bucket`, `salmon_bucket`, `cod_bucket`, `tropical_fish_bucket` | Used another way | pour or fill as nothing | 1.9 to 1.12.2 |
 | `ice_ball`, `blue_egg`, `brown_egg` | Used another way, Another stack size | throw as nothing, 16 as 1 | 1.9 to 1.13.2 |
 | `straw_bed` | Another stack size | 16 as 1 | 1.9 to 1.20.4 |
-| `brush` | Used another way | can't brush | 1.9 to 1.19.3 |
 | `resin_clump` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.21.3 |
 | `glow_berries` | A block for an item, or an item for a block | a block as an item | 1.9 to 1.16.5 |
 | `powder_snow_bucket`, `sulfur_cube_bucket` | Used another way | let out as nothing | 1.9 to 1.13.2 |
 | `axolotl_bucket`, `tadpole_bucket` | Used another way | pour or fill as nothing | 1.9 to 1.13.2 |
 | `pink_petals` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.19.3 |
-| `shelf_mushroom` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.19.2 |
 | `ominous_bottle` | Another stack size | 64 as 16 | 1.15 to 1.20.4 |
 | `honey_bottle` | Another stack size | 16 as 1 | 1.9 to 1.14.4 |
 | `ominous_bottle` | Another stack size | 64 as 1 | 1.9 to 1.14.4 |
@@ -504,7 +502,7 @@ Some of these are the best your version can do. [What isn't counted](COMPATIBILI
 | `frogspawn` | A block for an item, or an item for a block, Used another way | a block as an item, put on water as nothing | 1.14 to 1.18.2 |
 | `sweet_berries` | A block for an item, or an item for a block | a block as an item | 1.9 to 1.13.2 |
 | `frogspawn` | A block for an item, or an item for a block, Used another way, Another stack size | a block as an item, put on water as nothing, 64 as 1 | 1.9 to 1.13.2 |
-| `wind_charge` | Used another way | throw as fill | 1.17 to 1.20.4 |
+| `brush` | Used another way | can't brush | 1.9 to 1.13.2 |
 | `trident` | Used another way | can't aim | 1.9 to 1.12.2 |
 | `knowledge_book` | Used another way | read as nothing | 1.9 to 1.11.2 |
 | `parrot_spawn_egg` | Used another way, Another stack size | spawn as nothing, 64 as 1 | 1.9 to 1.11.2 |

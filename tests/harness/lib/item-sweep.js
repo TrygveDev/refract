@@ -373,8 +373,8 @@ const letsOut = (does, seems) => does === 'let out' && seems === 'put on water'
 /** Whether a game that has `stack`, a `shown`, holds that up before the player for as long as the button is down, and says when it is let go: a shield, and from 1.21.2 on what says so itself for a minute or more. */
 const heldUp = (shown, stack) => shown === 'shield' || Boolean(stack.components?.some(({ type, data }) => type === 'consumable' && data.animation === 'block' && data.consume_seconds >= 60))
 
-/** What Refract's pack has a shield look like while it is held up: a spear that is charged with, a horn that is blown, a bundle that is emptied. The server does the rest of each. */
-const RAISED = ['charge', 'blow', 'empty']
+/** What Refract's pack has a shield look like while it is held up: a spear that is charged with, a horn that is blown, a bundle that is emptied, a brush that sweeps. The server does the rest of each. */
+const RAISED = ['charge', 'blow', 'empty', 'brush']
 
 /**
  * Why `shown` isn't the same sort of thing as `item` to the player's own game: a list of `[class, detail]`.

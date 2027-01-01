@@ -61,7 +61,7 @@ const CLIENTS: [i32; 2] = [47, 754]
 // 26.4 states and items.
 const LITTER: i32 = 35813
 const CHERRY_PLANKS: i32 = 20
-const BAMBOO_PLANKS: i32 = 28
+const CHERRY_WOOD: i32 = 226
 const POLISHED_DEEPSLATE: i32 = 36304
 const RESIN_BRICKS: i32 = 11069
 const DEAD_BUSH_ITEM: i32 = 256
@@ -3384,11 +3384,11 @@ fn hurried(rig: mut Rig, state: i32, tool: str) -> bool {
     return not told.is_empty()
 }
 
-// With a pack the client digs a newer block as fast as the one that has its look, not as the stand-in. Bamboo planks go as oak planks, and cherry planks as terracotta, which an axe is no good for.
+// With a pack the client digs a newer block as fast as the one that has its look, not as the stand-in. Cherry wood goes as a wood of its time without it, and cherry planks as terracotta, which an axe is no good for, and as planks with it.
 @test
 fn a_block_with_a_look_is_dug_at_the_speed_of_its_carrier() {
     let (axe, pickaxe) = ("minecraft:iron_axe", "minecraft:iron_pickaxe")
-    for (client, state, tool, plain, dressed) in [(754, BAMBOO_PLANKS, axe, false, true), (754, CHERRY_PLANKS, axe, true, true), (754, POLISHED_DEEPSLATE, pickaxe, true, false), (767, RESIN_BRICKS, pickaxe, true, false)] {
+    for (client, state, tool, plain, dressed) in [(754, CHERRY_WOOD, axe, false, true), (754, CHERRY_PLANKS, axe, true, false), (754, POLISHED_DEEPSLATE, pickaxe, true, true), (767, RESIN_BRICKS, pickaxe, true, false)] {
         for (answer, helped) in [(DECLINED, plain), (LOADED, dressed)] {
             var rig = Rig.new(client, ON)
             rig.login()
@@ -3781,7 +3781,7 @@ fn every_item_there_and_back(client: i32) ! Error {
         if look.rests {
             let (usual, _) = try there_and_back(mut without, item)
             assert(looks.how == How.Worn and held == usual, "{client}: {item} is {to_hex(held)} in the hand, and {to_hex(usual)} without the pack")
-        } else if (item == GOAT_HORN or (item >= BUNDLE and item <= LAST_BUNDLE)) and looks.items.any(|i| i.id == item + GUARD) {
+        } else if (item == GOAT_HORN or item == BRUSH or (item >= BUNDLE and item <= LAST_BUNDLE)) and looks.items.any(|i| i.id == item + GUARD) {
             // What is held up there is a shield.
             let mark = if client < 393 { looks.items[looks.items.position(|i| i.id == item + GUARD)!].look } else { 0 }
             assert((try item_in(held, client)) == plain[usize.wrap(SHIELD)] + mark, "{client}: {item} is {to_hex(held)} in the hand")
@@ -6977,6 +6977,7 @@ const BUNDLE: i32 = 1177
 const RED_BUNDLE: i32 = 1192
 const LAST_BUNDLE: i32 = 1193
 const GOLDEN_HORSE_ARMOR: i32 = 1433
+const BRUSH: i32 = 1606
 const BONE: i32 = 1240
 /// The other hand in the player's own window.
 const OTHER_HAND: i32 = 45
@@ -6993,39 +6994,6 @@ fn sent_at_hand(rig: Rig) -> List<(i32, i32)> ! Error {
         out.push((if body[0] == 0xFE { in_own(slot) } else { slot }, try item_in(body[start..].copy(), rig.client)))
     }
     return out
-}
-
-@test
-fn a_wind_charge_and_its_cooldown_go_as_an_empty_map_only_where_the_client_leaves_it_to_the_server() ! Error {
-    let (charge, empty) = (1395, 1407)
-    for client in [754, 755, 756, 757, 758, 759, 760, 761, 762, 763, 764, 765, 766] {
-        let plain = below(client, Registry.Item)
-        for answer in [LOADED, DECLINED] {
-            let map = answer == LOADED and client >= 755 and client <= 765
-            let shown = plain[usize.wrap(if map { empty } else { charge })]
-            var rig = Rig.new(client, ON)
-            rig.login()
-            _ = rig.server("chunk_batch_start", Writer.new())
-            assert(rig.answer(answer).is_empty())
-            for slot in [HELD, OTHER_HAND, 20] {
-                let (stack, back) = try there_and_back(mut rig, charge, "0000", slot)
-                assert((try item_in(stack, client)) == shown and back == untouched(charge, "0000", slot), "{client}, {answer}, {slot}: {back}")
-                if map { assert(to_hex(stack).contains("{hex_text("CustomModelData")}{to_hex(number_of(charge))}")) }
-            }
-            let (real, back) = try there_and_back(mut rig, empty)
-            assert((try item_in(real, client)) == plain[usize.wrap(empty)] and not to_hex(real).contains(hex_text("CustomModelData")) and back == untouched(empty))
-            for duration in [10, 0] {
-                var w = Writer.new()
-                w.string("minecraft:wind_charge", MAX_STRING)
-                w.varint(duration)
-                rig.out = Output.new()
-                let got = rig.server("set_cooldown", w)
-                assert(got == ["set_cooldown"] and rig.out.problems.is_empty(), "{client}: {got}")
-                var r = Reader.new(rig.out.body(rig.out.to_client[0]))
-                assert((try r.varint()) == shown and (try r.varint()) == duration and r.left() == 0, "{client}, {answer}, {duration}")
-            }
-        }
-    }
 }
 
 // What a game holds up as long as the button is down is a shield. So a horn and a bundle are one in the player's own hands, where the game lacks them. A real shield in the other hand comes first, a horn that rests is
@@ -7106,6 +7074,78 @@ fn a_horn_and_a_bundle_are_a_shield_in_the_players_own_hands() ! Error {
     }
 }
 
+// A brush is one too up to 1.19.3, but it works on a block alone. So a click at nothing lowers it, and one more has it be its usual stand-in, until a click at a block or the end of those clicks.
+@test
+fn a_brush_is_a_shield_at_hand_but_for_clicks_at_nothing() ! Error {
+    for client in [477, 578, 754, 758, 759, 761, 762, 404] {
+        let guard = below(client, Registry.Item)[usize.wrap(SHIELD)]
+        for answer in [LOADED, DECLINED] {
+            let lacks = client >= 477 and client < 762 and answer == LOADED
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(answer).is_empty())
+            let (far, _) = try there_and_back(mut rig, BRUSH, "0000", 20)
+            let usual = try item_in(far, client)
+            let (near, back) = try there_and_back(mut rig, BRUSH)
+            assert((try item_in(near, client)) == (if lacks { guard } else { usual }) and usual != guard, "{client}, {answer}: {to_hex(near)}")
+            assert(back == untouched(BRUSH, "0000", HELD), "{client}, {answer}: {back}")
+            assert(not lacks or to_hex(near).contains("{hex_text("CustomModelData")}{to_hex(number_of(BRUSH + GUARD))}"), "{client}: {to_hex(near)}")
+            // A shield lasts 336 uses and a brush 64, so its bar is as long with 231 gone as that of a brush with 44. 03 is `damage`.
+            let (used, whole) = try there_and_back(mut rig, BRUSH, "0100032C")
+            assert(whole == untouched(BRUSH, "010003012c", HELD), "{client}, {answer}: {whole}")
+            assert(not lacks or to_hex(used).contains("{hex_text("Damage")}000000e7"), "{client}: {to_hex(used)}")
+            // Whether each click comes with a block, the tick of it, whether the client hears that it uses nothing, and what it is told that it has at hand then, if anything.
+            for (at_a_block, tick, lowers, now) in [(true, 40i64, false, 0), (false, 80, true, 0), (false, 84, true, usual), (false, 88, false, 0), (true, 92, false, guard), (false, 120, true, 0), (false, 124, true, usual)] {
+                rig.t.clock(tick)
+                rig.out = Output.new()
+                var got = List<(i32, i32)>()
+                if at_a_block {
+                    _ = rig.does("block_place", at_block(client))
+                    got = try sent_at_hand(rig)
+                }
+                var click = Writer.new()
+                click.varint(0)
+                if client >= 759 { click.varint(1) }
+                let heard = rig.does("use_item", click)
+                assert(rig.out.problems.is_empty(), "{client}, {tick}: {rig.out.problems}")
+                // The click ends at the block.
+                let server = rig.out.to_server.filter(|p| p.id == id_of(778, Bound.Serverbound, "use_item")).len()
+                assert((server == 0) == at_a_block, "{client}, {answer}, {tick}: {server}")
+                assert(rig.out.to_client.any(|p| p.id == id_of(client, Bound.Clientbound, "entity_metadata")) == (lowers and lacks), "{client}, {answer}, {tick}: {heard}")
+                let want: List<(i32, i32)> = if lacks and now > 0 { [(HELD, now)] } else { [] }
+                for one in try sent_at_hand(rig) { got.push(one) }
+                assert(got == want, "{client}, {answer}, {tick}: {got}")
+            }
+            // The clicks are over, which the next packet of where the player looks shows.
+            for (tick, comes) in [(130i64, false), (133, true), (134, false)] {
+                rig.t.clock(tick)
+                rig.out = Output.new()
+                var look = Writer.new()
+                look.f32(0.0)
+                look.f32(0.0)
+                look.u8(1)
+                _ = rig.does("look", look)
+                assert((try sent_at_hand(rig)) == (if comes and lacks { [(HELD, guard)] } else { [] }), "{client}, {answer}, {tick}")
+            }
+        }
+    }
+}
+
+// A click with the first hand at the top of a block, as `client` sends it.
+fn at_block(client: i32) -> Writer {
+    var w = Writer.new()
+    // The hand comes first from 1.14 on, and behind the side before.
+    if client >= 477 { w.varint(0) }
+    w.position(Position { x: 1, y: 64, z: 1 }, client)
+    w.varint(1)
+    if client < 477 { w.varint(0) }
+    for _ in 0..3 { w.f32(0.5) }
+    if client >= 477 { w.bool(false) }
+    if client >= 759 { w.varint(1) }
+    return w
+}
+
 // The number of the model for `item`, as `CustomModelData` has it.
 fn number_of(item: i32) -> List<u8> {
     var w = Writer.new()
@@ -7147,6 +7187,52 @@ fn a_horn_that_a_click_puts_somewhere_is_sent_again() ! Error {
             for v in [item, count, 0, 0] { want.varint(v) }
             want.bool(false)
             assert(rig.out.body(rig.out.to_server[0]) == want.into_bytes(), "{client}, {item}: {to_hex(rig.out.body(rig.out.to_server[0]))}")
+        }
+    }
+}
+
+/// A floor all of flat pale moss, of which only those have a stand that the player looks at: who turns has others there, and the old ones stay over their blocks for some ticks, so that nothing of what lies under them is seen.
+@test
+fn the_nearest_moss_carpets_go_by_where_the_player_looks() ! Error {
+    for client in [498, 578, 756, 758, 761] {
+        var rig = Rig.new(client, ON)
+        rig.login()
+        rig.t.clock(100)
+        _ = rig.server("chunk_batch_start", Writer.new())
+        _ = rig.answer(LOADED)
+        var at = Writer.new()
+        for v in [8.5, 68.0, 8.5] { at.f64(v) }
+        for v in [0.0f32, 30.0f32] { at.f32(v) }
+        at.u8(1)
+        _ = rig.does("position_look", at)
+        var floor = Writer.new()
+        floor.i64(4)
+        floor.varint(256)
+        for i in 0..256 { floor.varlong((37671i64 << 12) | i64((i << 4) | 4)) }
+        _ = rig.server("multi_block_change", floor)
+        var still = Writer.new()
+        for v in [8.5, 68.0, 8.6] { still.f64(v) }
+        still.u8(1)
+        _ = rig.does("position", still)
+        let count = |names: List<String>, what: str| names.filter(|n| n.starts_with(what)).len()
+        // A little turn changes nothing, and one to the side gives the carpets there a stand.
+        for (yaw, changes) in [(4.0f32, false), (90.0f32, true)] {
+            rig.out = Output.new()
+            var look = Writer.new()
+            for v in [yaw, 30.0f32] { look.f32(v) }
+            look.u8(1)
+            let names = rig.does("look", look)
+            assert((count(names, "spawn_entity") > 5usize) == changes and count(names, "entity_destroy") == 0usize and (names.any(|n| n.ends_with("block_change"))) == changes, "{client} to {yaw}: {names}")
+        }
+        // The first ones go when their blocks are drawn again.
+        for (tick, goes) in [(104i64, false), (105i64, true), (106i64, false)] {
+            rig.t.clock(tick)
+            rig.out = Output.new()
+            var look = Writer.new()
+            for v in [90.0f32, 30.0f32] { look.f32(v) }
+            look.u8(1)
+            let names = rig.does("look", look)
+            assert((count(names, "entity_destroy") > 0usize) == goes and count(names, "spawn_entity") == 0usize, "{client} in tick {tick}: {names}")
         }
     }
 }

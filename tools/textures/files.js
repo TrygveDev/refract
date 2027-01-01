@@ -3,7 +3,7 @@
 // A pack holds the newest client's files under their own names, as they are, wherever the older
 // client has no file of that name. What an older game can't read is changed where the pack is made,
 // by the edits here: the repository has the edits, never the files.
-import { SHADED, SHADERS } from './shaders.js'
+import { SHADERS, shaded } from './shaders.js'
 
 /** The patterns of trims that engine/textures/trims.calx knows on copper armor. */
 export const PATTERNS = ['coast', 'dune', 'eye', 'host', 'raiser', 'rib', 'sentry', 'shaper', 'silence', 'snout', 'spire', 'tide', 'vex', 'ward', 'wayfinder', 'wild', 'bolt', 'flow']
@@ -24,6 +24,8 @@ export const repaint = (file, color, redder) => ({ kind: 11, file, color, ...red
 export const isSquare = png => png.readUInt32BE(16) === png.readUInt32BE(20)
 /** The picture `file`, whose dots that show let all but `alpha` of 255 through. */
 export const faint = (file, alpha) => ({ kind: 3, file, alpha })
+/** The same, and the dots that don't show have the color `mark`, for a shader to know the picture by. */
+export const marked = (file, alpha, mark) => ({ kind: 16, file, alpha, mark })
 /** The picture in `file`, which has a list of its colors, with a gray where there is nothing: none of its models may show such a dot. */
 export const filled = file => ({ kind: 14, file })
 /** `file` with each [from, length, replacement] of `edits` done to its text, in order. */
@@ -612,7 +614,7 @@ export class Files {
 
   /** How a game from 1.17 to 1.19.3 draws what an armor stand wears, and its ghost. */
   shade () {
-    for (const [path, how] of Object.entries(SHADED)) this.files.set(path, text(how))
+    for (const [path, how] of Object.entries(shaded(this.protocol))) this.files.set(path, text(how))
   }
 
   /** A picture that code draws with, such as a chest's. */

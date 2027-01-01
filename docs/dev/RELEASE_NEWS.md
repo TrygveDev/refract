@@ -14,7 +14,8 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.14 to 1.21.8 with the pack, you can use what you hold at the sides, the back and the top of a shelf.** You can put a block there, eat and throw, as on 26.4. A click there used to do nothing. On 1.9 to 1.13.2, and without the pack, it works too but takes a moment.
 - **On 1.13 to 1.18.2 with the pack, newer blocks stay what they are when you dig beside them.** Dig the dirt under a pillar of stripped logs, and the logs above could turn into bamboo planks. Dig one wildflower, and a part of the meadow could turn into leaf litter. It was the same beside a moving piston and over a door, and it stayed so until you left and came back.
 - On 1.19.4 to 1.20.2 with the pack, an oxidized copper door opens right at your click, and the block in your hand isn't put down for a moment. It sounds of wood when you hit it, like the other copper doors, and no longer of iron.
-- On 1.17 to 1.20.4 with the pack, wind charges no longer glow purple.
+- On 1.17 to 1.20.4 with the pack, wind charges no longer glow purple. With a shader mod such as Iris they still do.
+- On 1.14 to 1.16.5 with the pack, you aim at a golden dandelion where you see it once you are within eight blocks.
 - On 1.9 to 1.13.2 with the pack you can hold the button to blow a goat horn or empty a bundle. You can use a shield while the horn cools down.
 - On 1.9 to 1.12.2 with the pack you can see a vine that a plugin puts down without setting any sides. On 1.13 to 1.16.5 you can cut it.
 - On 1.9 to 1.13.2 with the pack you can see how worn your spear is while you charge, on foot and on a mount.
@@ -27,7 +28,7 @@ Before the next release, move those details into its release files. Remove each 
 - On 1.9 to 1.13.2 with the pack, the durability bar of copper and netherite armor is now within one pixel of the right length.
 - On 1.9 to 1.13.2 with the pack, you can now aim under the leaves of both kinds of azalea.
 - On 1.13 to 1.13.2 with the pack, you can aim at the ceiling of a vine on all four walls and reach under a straight chorus branch.
-- On 1.9 to 1.13.2 with the pack, you stand two pixels down in mud and can aim at its full height.
+- On 1.9 to 1.18.2 with the pack, you stand two pixels down in mud and can aim at its full height.
 - On 1.13 to 1.13.2 with the pack, you can see whether a lectern has a book on it.
 - **On 1.13 to 1.13.2, the recipe book of a blast furnace or a smoker shows only what that one can make.** It used to show everything a furnace makes.
 - **On 1.8 with the pack, 141 newer whole blocks look like themselves up close**, up from 101: now also stripped logs, resin, sulfur, cinnabar and calcite bricks, packed mud, honeycomb and corals.
@@ -53,6 +54,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.14 to 1.15.2, wolf armor shows how worn it is, with the pack.** The bar hides while you ride.
 - **On 1.8 you can turn the pack on with one click**, if you have used a server's pack in that game before. The chat message has a new button for it, and still tells everybody else to make the folder first.
 - **Up to 1.18.2, no hole stays behind when you are teleported while you dig.** The block was still there for the server, and now you see it again after a second or two. A block you put down at that moment no longer stays as a ghost either.
+- **On 1.14 to 1.19.3, you hold a brush up and sweep with it, with the pack**, as in the newest game. It used to swing like a tool. A click at nothing still raises it for a moment.
 - **On 1.9 to 1.21.1, a command or a plugin can teleport the horse or boat you steer.** You were put back where you came from at once, on 0.5.0 too. Whoever sits behind you comes along.
 - **In a data pack's or a plugin's world where time stands still, it is as light as on 26.4, up to 1.21.10.** It was midnight on 1.16 to 1.21.10, and day and night came and went on 1.15.2 and older.
 - **On 1.16.2 to 1.19.3, items that a plugin shows right on the ground have their colors.** They were black. They are up to a quarter of a block higher now.
@@ -74,6 +76,12 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.17 to 1.19.3, you can click and bump into a sulfur spike where it is, with the pack.** The outline was thinner than the spike.
 - **On 1.9 to 26.2, a block your game doesn't know is heard and moves your arm even when your machine or line stutters in the middle of the click.** That was seldom, and only with something in the other hand. The block was put down all the same.
 - **On 1.13 to 1.16.5, no piece of an icicle stays in the air when you dig what it hung on, with the pack.** It could stay there until you came back to the place, on 0.5.0 too.
+- **On 1.17 to 1.19.3, the outline of a golden dandelion is that of a flower, with the pack.** So is that of a heavy core on 1.18 to 1.19.3, and you stand on it at the right height.
+- **On 1.14 to 1.18.2, you can aim at carrots, potatoes and nether wart of every age where they are, with the pack.** The outline of some was a few pixels too low. Through 1.15.2 the same goes for a vine on every side of its place, and through 1.16.1 for a straight branch of a chorus plant.
+- **On 1.14 to 1.19.3, you stand on a carpet of pale moss and can aim at it, with the pack.** The same goes for a carpet of moss through 1.16.5.
+- **On 1.14 to 1.19.2, a shelf mushroom is there as soon as you place it, with the pack.** From 1.17 on you can also aim at it and stand on it.
+- **On 1.14 to 1.15.2, newer plants, dripstone, sulfur spikes and icicles are there as soon as you place them, with the pack.** Through 1.16.5 the same goes for a big dripleaf and a light.
+- **On 1.13 to 1.18.2, what you hold works at once in front of more newer blocks, with the pack**, such as planks, logs, deepslate and copper. In front of some others it still waits for the server.
 
 ### Out with 0.5.0, but not in its texts
 

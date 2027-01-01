@@ -11,10 +11,9 @@ const always = () => true
  */
 const KNOWN = [
   // Nothing comes of it in the player's own game, which leaves it to the server.
-  { what: ['entityInside BasePressurePlateBlock', 'entityInside TripWireBlock', 'fallOn FarmBlock', 'stepOn SculkSensorBlock', 'attack NoteBlock', 'onProjectileHit AmethystBlock', 'onProjectileHit LightningRodBlock',
+  { what: ['entityInside BasePressurePlateBlock', 'entityInside TripWireBlock', 'stepOn SculkSensorBlock', 'attack NoteBlock', 'onProjectileHit AmethystBlock', 'onProjectileHit LightningRodBlock',
     'playerWillDestroy BeehiveBlock', 'playerWillDestroy DoublePlantBlock', 'playerWillDestroy TripWireBlock'], why: 'begins by asking whether it is the server' },
   { what: ['fallOn HayBlock', 'fallOn PointedDripstoneBlock', 'fallOn BedBlock'], why: 'how much a fall hurts, which the server says' },
-  { what: ['entityInside CropBlock'], why: 'a ravager that tramples it, and mobs only do that on the server' },
   { what: ['entityInside CactusBlock'], from: 757, why: 'from 1.18 on what it hurts is left to the server. Before, it took items' },
   { what: ['onProjectileHit ChorusFlowerBlock'], from: 755, why: 'from 1.17 on the server alone breaks it' },
   // Stairs hand all of it on to the block they are of, and none of those does anything.
@@ -22,12 +21,13 @@ const KNOWN = [
   // Only in a state that is never lent.
   { what: ['use BeehiveBlock', 'animateTick BeehiveBlock'], when: p => p.honey_level !== '5', why: 'only a full one drips and gives honey' },
   { what: ['animateTick SculkSensorBlock'], when: p => p.sculk_sensor_phase !== 'active', why: 'only one that hears something' },
+  { what: ['use RedStoneWireBlock', 'animateTick RedStoneWireBlock'], from: 735, to: 754, when: p => p.power === '0' && ['north', 'south', 'west', 'east'].filter(side => p[side] !== 'none').length === 1, why: 'a click changes only a dot and a cross, and one without a signal doesn\'t spark' },
   { what: ['use TrapDoorBlock'], when: always, as: 'iron_trapdoor', why: 'no hand opens one of iron' },
   { what: ['entityInside LiquidBlock'], block: 'light', why: 'a light block in water is water' },
   // What a player can notice. `match.js` counts it as a cost, or there is nothing better.
   { what: ['use NoteBlock', 'use DispenserBlock', 'use DaylightDetectorBlock'], why: 'the game keeps the click for itself. The engine goes on with it when the server has answered (engine/taken.calx)' },
   { what: ['animateTick LeavesBlock'], why: 'a drop falls from it now and then in the rain, if there is air under it' },
-  { what: ['animateTick LightningRodBlock'], how: 'under', why: 'sparks fly off it in a thunderstorm, if it is the highest block there' },
+  { what: ['animateTick LightningRodBlock'], why: 'sparks fly off it in a thunderstorm, if it is the highest block there' },
   { what: ['onProjectileHit ChorusFlowerBlock'], how: 'under', to: 754, why: 'gone under the picture once it is shot at, until the chunk comes again. Nothing else in those games is empty and stops the player' },
   // Without the pack, where a stand-in looks like what it is.
   { what: ['animateTick FurnaceBlock'], how: 'without', block: 'lava_cauldron', why: 'it is lit, and crackles' },

@@ -2,16 +2,19 @@
 // long it lasts. So what the player's game does by itself with an item is what one of its own items does, and here is asked of each of those.
 //
 // A block that an item puts down at the click has to look like the newer one, and a pack can only draw something else on a state that is to spare (`tools/blocks/again.json`, asked of the games themselves). Of what goes
-// in the same place several times, as petals do, the first and the second have to be right by the same stack: the next click can come before the server has answered the last.
+// in the same place several times, as petals do, the first and the second have to be right by the same stack: the next click can come before the server has answered the last. The game puts a second one only into its own block, so
+// that has to be what stands there for good as well. What turns to the side that is clicked needs a look for each side of a block that turns like that, and what hangs from a ceiling a block that goes there. What is two blocks
+// high needs one that is put down two blocks high too, which only a door and a tall flower are, with a state to spare that no newer block has for good.
 import fs from 'node:fs'
 import { blocks, items, states } from '../../../tools/textures/data.js'
 import { restsFor, staysFor } from '../../../tools/textures/items.js'
 import { lackedWorn } from '../../../tools/textures/version.js'
 import { load } from '../../../tools/registries/lists.mjs'
+import { goesAs, lentOut, nearerOnes } from './block-acts.js'
 import { FACTS, HELD, itemName, kind, places, use } from './item-kinds.js'
 import { differences } from './item-sweep.js'
 
-const { again: AGAIN, spare: SPARE, puts: PUTS } = JSON.parse(fs.readFileSync(new URL('../../../tools/blocks/again.json', import.meta.url), 'utf8'))
+const { again: AGAIN, turns: TURNS, hangs: HANGS, falls: FALLS, spare: SPARE, puts: PUTS } = JSON.parse(fs.readFileSync(new URL('../../../tools/blocks/again.json', import.meta.url), 'utf8'))
 
 /** What a player notices of an item in the hand or in a slot, of the classes of `differences`. */
 export const IN_USE = ['places', 'held back', 'use', 'stack', 'wear']
@@ -20,22 +23,38 @@ const COUNTS = ['stack', 'wear']
 // From 1.20.5 on a stack says how many go in a slot and how long it lasts, and from 1.21.2 on whether it is eaten, drunk or held up.
 const SAID = [[766, COUNTS], [768, ['use']]]
 /**
- * An item that a game from 1.9 on holds up while the button is down, and that does nothing by itself meanwhile. With another look it does for a horn and a bundle (`GUARD` in tools/textures/items.js). A brush could be one as
- * well where it is used on a block, so it counts as missing. But a shield goes up in the air too, where a brush does nothing.
+ * An item that a game from 1.9 on holds up while the button is down, and that does nothing by itself meanwhile. With another look it does for a horn, a bundle and a brush (`GUARD` in tools/textures/items.js). A shield
+ * goes up in the air too, where a brush does nothing: the client hears then that it uses nothing, and the brush goes down again (`Turns.Aimed` in engine/steps/s777_778/items.calx).
  */
 const HELD_UP = 'shield'
 
-const blockOf = item => PUTS[item] ?? item
+/** The block an item puts down. */
+export const blockOf = item => PUTS[item] ?? item
 /** Whether the block `name` takes another of the same item where it stands: on `protocol`, or without one in any game that has it. */
 const goesAgain = (name, protocol) => name in AGAIN && (!protocol || (protocol >= AGAIN[name][0] && protocol <= AGAIN[name][1]))
 /** How many states of the block `name` are to spare on `protocol`. */
 const toSpare = (name, protocol) => (SPARE[name] ?? []).findLast(([from]) => protocol >= from)?.[1] ?? 0
+
+/** Blocks that turn to the side that is clicked and are newer than the games that were asked, by an older one with the same code (`AbstractCrystalClusterBlock.getStateForPlacement`, 26.4.1 jar). */
+const ALIKE = { ice_crystal: 'amethyst_cluster' }
+const within = (table, name, protocol) => (table[ALIKE[name] ?? name] ?? []).some(([from, to]) => !protocol || (protocol >= from && protocol <= to))
+/** Whether the block `name` turns to each of the six sides that can be clicked: on `protocol`, or without one in any game that has it. */
+export const turnsToSide = (name, protocol) => within(TURNS, name, protocol)
+/** Whether it only goes below another block. */
+export const onlyHangs = name => within(HANGS, name)
+
+/** Whether the block `name` is put down two blocks high, as a door and a tall flower are. A pitcher crop grows that high, and is one block when it is put down. */
+export const twoHigh = name => {
+  const all = [...states(blocks.get(name))].map(([, props]) => props)
+  return all.some(({ half }) => half === 'upper') && !('age' in all[0])
+}
 
 const AMOUNTS = ['flower_amount', 'segment_amount', 'candles', 'pickles', 'eggs', 'layers']
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
 /** How many looks a click with `item` has to put down: one at the least, and of what goes several times in one place each that the first and the second can have. */
 export function looksAtTheClick (item) {
   const name = blockOf(item)
+  if (turnsToSide(name)) return SIDES.length
   if (!goesAgain(name)) return 1
   return [...states(blocks.get(name))].filter(([, props]) => {
     if (props.waterlogged === 'true' || props.lit === 'true' || Number(props.hatch) > 0) return false
@@ -44,8 +63,18 @@ export function looksAtTheClick (item) {
   }).length
 }
 
+/** Whether the block `name` goes as `as` for good on `protocol`, or could without a worse form. */
+const standsAs = (protocol, name, as) => goesAs(protocol, name) === as || nearerOnes(protocol, name).nearer.has(as)
+
 /** Whether what the item `shown` puts down on `protocol` can look like the block of `item` at each click. */
-const putsDown = (protocol, item, shown) => toSpare(blockOf(shown), protocol) >= looksAtTheClick(item) && (!goesAgain(blockOf(item)) || goesAgain(blockOf(shown), protocol))
+function putsDown (protocol, item, shown) {
+  const [name, as] = [blockOf(item), blockOf(shown)]
+  if (toSpare(as, protocol) < looksAtTheClick(item)) return false
+  if (turnsToSide(name) && !turnsToSide(as, protocol)) return false
+  if (onlyHangs(name) && within(FALLS, as, protocol)) return false
+  if (twoHigh(name) && !(twoHigh(as) && toSpare(as, protocol) > lentOut(protocol, as))) return false
+  return !goesAgain(name) || (goesAgain(as, protocol) && standsAs(protocol, name, as))
+}
 
 /** The items of `protocol`'s own game that are used like `item`, but for what `apart` names of `IN_USE`. */
 export function usedLike (protocol, item, apart = []) {

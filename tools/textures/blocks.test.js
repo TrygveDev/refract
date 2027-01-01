@@ -8,12 +8,14 @@ import path from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { aims } from './aims.js'
 import { pairUp, partsLeft } from './blocks.js'
-import { carriers, strays } from './carriers.js'
+import { carriers, FREE, strays } from './carriers.js'
+import { keptForClicks, putDown } from './clicks.js'
 import { CLIENTS } from './clients.js'
 import { atRest, besideMiddle, factsOf, held, leans, missed } from './facts.js'
 import { nearest } from './far.js'
 import { fewer, least } from './fewer.js'
-import { PAST, closer, hung, match, posts, way } from './match.js'
+import { PAST, closer, hung, match, onRods, posts, rodUnder, way } from './match.js'
+import { OF } from './report.js'
 import { shownOn } from './shown.js'
 import { dots, locks, partsOf, reach, shapeOf, still } from './states.js'
 import { strangers } from './verify.js'
@@ -59,6 +61,10 @@ test('a state that looks and acts like another is spare, and real blocks go as t
   assert.deepEqual(spare.map(s => [s.id, s.to]), [[2, 1], [3, 1], [4, 1]])
 })
 
+test('the page about the packs can say of each kind of spare state what it is', () => {
+  assert.deepEqual(Object.keys(FREE).filter(by => (FREE[by].free.length || FREE[by].never) && !OF[by]), [])
+})
+
 test('a state is not spare if anything about it shows', () => {
   const two = own => spareOf(game({ target: { ...TARGET, ...own } })).spare.map(s => s.props.power)
   assert.deepEqual(two({ look: p => p.power === '3' ? 'lit' : 'target' }), ['1', '2'])
@@ -89,6 +95,20 @@ test('the oak slab only a command gives lends its states though it sounds like s
   const spare = other => spareOf(game({ oak_slab: { ...slab, sound: 'wood' }, [other]: slab })).spare.map(s => [s.id, s.to])
   assert.deepEqual(spare('petrified_oak_slab'), [[3, 0], [4, 1], [5, 2]])
   assert.deepEqual(spare('waxed_oak_slab'), [])
+})
+
+test('from 1.16 to 1.16.5 a wire that is tied on one side only is spare, as no game makes one', () => {
+  const tied = ['up', 'side', 'none']
+  const wire = game({ redstone_wire: { class: 'RedStoneWireBlock', states: { north: tied, south: tied, west: tied, east: tied, power: ['0', '1'] }, look: p => `wire_${Object.values(p).join('_')}`, is: p => is({ solid: false, collision: [], key: JSON.stringify(p) }) } })
+  const on = protocol => carriers(wire.jar, wire.facts, wire.list, protocol)
+  const { spare, states } = on(754)
+  const sides = p => ['north', 'south', 'west', 'east'].map(side => p[side]).join()
+  assert.deepEqual(spare.map(s => `${sides(s.props)} ${s.props.power} ${sides(states[s.to].props)} ${states[s.to].props.power}`).sort(), [
+    'none,none,none,side 0 none,none,side,side 0', 'none,none,none,up 0 none,none,side,up 0', 'none,none,side,none 0 none,none,side,side 0', 'none,none,up,none 0 none,none,up,side 0',
+    'none,side,none,none 0 side,side,none,none 0', 'none,up,none,none 0 side,up,none,none 0', 'side,none,none,none 0 side,side,none,none 0', 'up,none,none,none 0 up,side,none,none 0'
+  ])
+  assert.ok(spare.every(s => s.turns && !s.clicks))
+  assert.deepEqual([735, 736, 755, 578, undefined].map(protocol => on(protocol).spare.length), [8, 8, 0, 0, 0])
 })
 
 test('blocks get a look in their order, all of it or none', () => {
@@ -122,21 +142,45 @@ test('a block moves to another carrier to make room, but not to one much worse',
   assert.deepEqual(on('stone', 404), [['mud', 'target']])
 })
 
+test('two looks that each want what another block can move to end without room, and not never', () => {
+  // The first block does on either of the two, and each look of the second on one of them alone.
+  const wide = (from, to) => is({ collision: [], solid: false, hard: 0, outline: [[from, 0, from, to, 16, to]] })
+  const carrier = (id, name, its) => ({ id, to: id + 10, block: name, props: {}, wet: false, is: its, facts: facts({ class: name, layer: 'cutout' }) })
+  const plant = (name, its) => look({ name, usual: false, is: its, opaque: false, shape: { shape: 'planes', veil: 0 } })
+  const blocks = [['both', [plant('a', wide(0, 16))]], ['each', [plant('b', wide(0, 4)), plant('c', wide(12, 16))]]].map(([name, looks]) => block(name, looks, { layer: 'cutout' }))
+  const { shown, left } = match(blocks, [carrier(1, 'northwest', wide(0, 8)), carrier(2, 'southeast', wide(8, 16))], () => ({ ...now, is: wide(0, 16) }), 754)
+  assert.deepEqual([shown.map(s => s.block.name), left.map(l => [l.block.name, l.why])], [['both'], [['each', 'room']]])
+})
+
+test('what players build with goes on what leaves a click alone, but not to sound like something else', () => {
+  // One state of each. The dropper takes every click, and what comes first gets the target.
+  const on = (protocol, names, sound = 'stone', first = 'stone') => {
+    const { spare } = spareOf(game({ target: { ...TARGET, states: { power: ['0', '1'] } }, dropper: { class: 'DropperBlock', states: { triggered: ['false', 'true'] }, look: () => 'dropper', sound } }))
+    return match(names.map((name, i) => block(name, [look({ name })], { sound: i ? sound : first })), spare, () => now, protocol).shown.map(s => [s.block.name, s.looks[0].carrier.block])
+  }
+  assert.deepEqual(on(754, ['chiseled_copper', 'cherry_planks']), [['chiseled_copper', 'dropper'], ['cherry_planks', 'target']])
+  assert.deepEqual(on(754, ['cherry_planks', 'chiseled_copper']), [['cherry_planks', 'target'], ['chiseled_copper', 'dropper']])
+  // Planks that sound like wood on the dropper, and wouldn't on the target.
+  assert.deepEqual(on(754, ['chiseled_copper', 'cherry_planks'], 'wood'), [['chiseled_copper', 'target'], ['cherry_planks', 'dropper']])
+  // There is room for all: a block for operators may be on the dropper.
+  assert.deepEqual(on(765, ['chiseled_copper', 'test_block']), [['chiseled_copper', 'target'], ['test_block', 'dropper']])
+})
+
 test('what lies on any side shows fewer of them where there is no room for all', () => {
   const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
   const looks = Array.from({ length: 64 }, (_, n) => Object.fromEntries(SIDES.map((s, i) => [s, String(!!(n >> i & 1))]))).map((props, i) => look({ name: SIDES.filter(s => props[s] === 'true').join() || 'none', props, states: [i] }))
   const vein = block('vein', looks, { class: 'SculkVeinBlock' })
-  assert.deepEqual([least(vein), fewer(vein).length, fewer(block('stone', [look()])).length], [7, 2, 0])
+  assert.deepEqual([least(vein), fewer(vein).length, fewer(block('stone', [look()])).length], [6, 2, 0])
   const [two, one] = fewer(vein).map(b => Object.fromEntries(b.looks.map((l, i) => [looks[i].drawn, l.drawn])))
-  assert.deepEqual([two['down,up,north'], two['up,east'], one['down,up,north'], one['up,east'], one.up, one.none], ['down,north', 'up,east', 'down', 'east', 'up', 'none'])
+  assert.deepEqual([two['down,up,north'], two['up,east'], one['down,up,north'], one['up,east'], one.up, two.none, one.none], ['down,north', 'up,east', 'down', 'east', 'up', 'down,north', 'down'])
   const free = n => spareOf(game({ target: { ...TARGET, states: { power: Array.from({ length: n + 1 }, (_, i) => String(i)) } } })).spare
   const drawn = (n, after = []) => { const { shown, left } = match([vein, ...after], free(n), () => now, 754); return [new Set(shown.find(s => s.block === vein)?.looks.map(l => l.look.drawn)).size, shown.find(s => s.block === vein)?.fewer, left.length] }
-  assert.deepEqual([64, 63, 22, 21, 7, 6].map(n => drawn(n)), [[64, false, 0], [22, true, 0], [22, true, 0], [7, true, 0], [7, true, 0], [0, undefined, 1]])
+  assert.deepEqual([64, 63, 21, 20, 6, 5].map(n => drawn(n)), [[64, false, 0], [21, true, 0], [21, true, 0], [6, true, 0], [6, true, 0], [0, undefined, 1]])
   // A block that comes later goes before the sides nobody needs.
-  assert.deepEqual(drawn(64, [block('late', [look({ name: 'late' })])]), [22, true, 0])
-  // Nor does a crop give up an age for those, from 1.19 on.
+  assert.deepEqual(drawn(64, [block('late', [look({ name: 'late' })])]), [21, true, 0])
+  // Nor does a crop give up an age for those, from 1.14 on.
   const aged = protocol => match([vein], free(64).map((c, i) => i ? c : { ...c, block: 'carrots', goes: c.is }), () => now, protocol).shown[0].fewer
-  assert.deepEqual([758, 759].map(aged), [false, true])
+  assert.deepEqual([404, 477].map(aged), [undefined, true])
 })
 
 test('crops lend the ages that look like another, though they are aimed at a little higher', () => {
@@ -144,11 +188,34 @@ test('crops lend the ages that look like another, though they are aimed at a lit
   const g = game({ carrots: crop, wheat: { ...crop, class: 'CropBlock' } })
   const { spare } = spareOf(g)
   assert.deepEqual(spare.map(s => [s.id, s.to, s.turns]), [[1, 0, true]])
-  // A real one is aimed at as it should be then, so from 1.19 on something else is lent, even if that is a little worse for the look.
+  // A real one is aimed at as it should be then, so from 1.14 on something else is lent, even if that is a little worse for the look.
   const plant = () => is({ collision: [], solid: false, hard: 0, outline: [[0, 0, 0, 16, 3, 16]] })
   const other = { id: 9, block: 'tripwire', props: {}, wet: false, is: is({ ...plant(), outline: [[0, 0, 0, 16, 2, 16]] }), facts: { ...spare[0].facts, class: 'TripWireBlock' } }
   const on = protocol => match([block('new', [look({ is: plant(), opaque: false, shape: { shape: 'planes', veil: 0 } })], { layer: 'cutout' })], [...spare, other], () => ({ ...now, is: plant() }), protocol).shown[0].looks[0].carrier.block
-  assert.deepEqual([758, 759].map(on), ['carrots', 'tripwire'])
+  assert.deepEqual([404, 477].map(on), ['carrots', 'tripwire'])
+})
+
+test('others move one after the other so that a crop has its ages back', () => {
+  const thin = (high, own = {}) => is({ collision: [], solid: false, hard: 0, outline: [[0, 0, 0, 16, high, 16]], ...own })
+  const carrier = (id, block, its, own = {}) => ({ id, to: id + 10, block, props: {}, wet: false, is: its, facts: facts({ class: block, layer: 'cutout' }), ...own })
+  const [crop, wire, plate] = [carrier(1, 'carrots', thin(11), { goes: thin(9) }), carrier(2, 'tripwire', thin(8)), carrier(3, 'plate', thin(1, { hard: 0.5 }))]
+  const plant = (name, high) => block(name, [look({ name, is: thin(high), opaque: false, shape: { shape: 'planes', veil: 0 } })], { layer: 'cutout' })
+  const on = (spare, protocol = 754) => Object.fromEntries(match([plant('low', 4), plant('high', 13)], spare, () => ({ ...now, is: thin(16) }), protocol).shown.map(s => [s.block.name, s.looks[0].carrier.block]))
+  // Clicks on what is high would go past a plate, so it takes the wire, and what is low the plate.
+  assert.deepEqual(on([crop, wire]), { low: 'tripwire', high: 'carrots' })
+  assert.deepEqual(on([crop, wire, plate]), { low: 'plate', high: 'tripwire' })
+  // What finds room only by others moving on stays out if that would cost the crop an age for good, and before 1.14 it does not.
+  const late = own => match([plant('low', 2), plant('high', 13), block('late', [look({ name: 'late', is: thin(13), opaque: false, shape: { shape: 'planes', veil: 0 } })], { layer: 'cutout' })], own, () => ({ ...now, is: thin(16) }), 754)
+  const cane = carrier(4, 'sugar_cane', thin(16))
+  assert.deepEqual([late([crop, wire, plate]), late([crop, wire, plate, cane])].map(({ shown, left }) => [shown.map(s => s.looks[0].carrier.block).includes('carrots'), left.map(l => [l.block.name, l.why])]), [[false, [['late', 'room']]], [false, []]])
+})
+
+test('a new sapling has the state of another one, if what is there does about as well elsewhere', () => {
+  const thin = high => is({ collision: [], solid: false, hard: 0, outline: [[2, 0, 2, 14, high, 14]] })
+  const carrier = (id, name, type, sound) => ({ id, to: id + 10, block: name, props: {}, wet: false, is: thin(12), facts: facts({ class: type, layer: 'cutout', sound }) })
+  const plant = (name, type, sound) => block(name, [look({ name, is: thin(12), opaque: false, shape: { shape: 'planes', veil: 0 } })], { layer: 'cutout', class: type, sound })
+  const on = sound => Object.fromEntries(match([plant('fungus', 'FungusBlock', sound), plant('pale_oak_sapling', 'SaplingBlock', 'stone')], [carrier(1, 'oak_sapling', 'SaplingBlock', sound), carrier(2, 'sugar_cane', 'SugarCaneBlock', 'stone')], () => ({ ...now, is: thin(16) }), 498).shown.map(s => [s.block.name, s.looks[0].carrier.block]))
+  assert.deepEqual([on('stone'), on('wood')], [{ fungus: 'sugar_cane', pale_oak_sapling: 'oak_sapling' }, { fungus: 'oak_sapling', pale_oak_sapling: 'sugar_cane' }])
 })
 
 test('from 1.19 on what is not gone at a touch goes on what is not either, if there is such a one', () => {
@@ -163,6 +230,15 @@ test('a carpet may go on what the client has nothing of, and a slab may not', ()
   const wire = { ...TARGET, layer: 'cutout', is: () => is({ collision: [], solid: false, hard: 0, outline: [[0, 0, 0, 16, 1, 16]] }) }
   const why = (high, protocol) => match([block('new', [look({ is: flat(high), opaque: false, shape: { shape: 'boxes', veil: 0, covers: {} } })])], spareOf(game({ wire })).spare, () => ({ ...now, is: flat(high) }), protocol).left[0]?.why
   assert.deepEqual([why(1, 477), why(8, 477), why(1, 404)], [undefined, 'shape', 'shape'])
+})
+
+test('a flat carpet of moss has a frame no higher than it, and one that climbs a wall goes on what is', () => {
+  const cane = { class: 'SugarCaneBlock', layer: 'cutout', states: { age: ['0', '1', '2'] }, is: () => is({ collision: [], outline: [[2, 0, 2, 14, 16, 14]], solid: false, hard: 0 }) }
+  const plate = { class: 'WeightedPressurePlateBlock', layer: 'cutout', states: { power: ['0', '1', '2'] }, sound: 'metal', tool: true, is: () => is({ collision: [], outline: [[1, 0, 1, 15, 0.5, 15]], solid: false, hard: 5 }) }
+  const moss = (south, outline) => look({ drawn: south, props: { bottom: 'true', north: 'none', south, west: 'none', east: 'none' }, opaque: false, shape: { shape: 'boxes', veil: 0, covers: {} }, is: is({ collision: [[0, 0, 0, 16, 1, 16]], outline, solid: false, hard: 0.1 }) })
+  const carpet = block('pale_moss_carpet', [moss('none', [[0, 0, 0, 16, 1, 16]]), moss('tall', [[0, 0, 0, 16, 1, 16], [0, 0, 15, 16, 16, 16]])], { class: 'MossyCarpetBlock', dug: [] })
+  const on = protocol => match([carpet], spareOf(game({ cane, plate })).spare, l => ({ ...now, is: l.is }), protocol).shown[0].looks.map(l => l.carrier.block)
+  assert.deepEqual([on(477), on(761), on(762)], [['plate', 'cane'], ['plate', 'cane'], ['cane', 'cane']])
 })
 
 test('a post may go on one that is a little thinner, wider or lower, and on nothing that is higher or fills its place', () => {
@@ -222,6 +298,47 @@ test('what juts out from a wall goes on an iron trapdoor that is open there, and
   // What stands on the ground has no use for it, whatever it takes.
   const lamp = block('shelf_mushroom', [ledge('up', [1, 0, 1, 15, 8, 15])])
   assert.notEqual(on(match([lamp], spare, stand, 763)).shelf_mushroom, 'iron_trapdoor')
+})
+
+// Its young looks are first in a game's list, and each comes in four ways.
+const WALLS = ['north', 'south', 'west', 'east']
+const mushrooms = () => block('shelf_mushroom', ['0', '1'].flatMap(age => WALLS.map(facing => look({ drawn: `${facing}_${age}`, props: { facing, age }, usual: age === '0' && facing === 'north' }))))
+
+test('a young shelf mushroom goes on a rod that lies and was just struck, and a grown one near by over it', () => {
+  const ROD = { class: 'LightningRodBlock', layer: 'cutout', states: { facing: [...WALLS, 'up', 'down'], powered: ['true', 'false'], waterlogged: ['true', 'false'] } }
+  const { states } = spareOf(game({ stone: {}, lightning_rod: ROD }))
+  states.forEach(s => { s.wet = s.props.waterlogged === 'true' })
+  const found = hangs => { const b = mushrooms(); return { shown: [{ block: b, looks: b.looks.map((l, i) => ({ look: l, carrier: { block: 'tripwire', id: 100 + i, hangs, facts: facts() }, how: 'whole' })) }], left: [], free: [] } }
+  const old = found(false)
+  const on = onRods(old, states, id => id + 1000, 760)
+  const [{ block: its, looks }] = on.shown
+  for (const { look: { props }, carrier: c } of looks) {
+    if (props.age === '1') { assert.equal(c.block, 'tripwire'); continue }
+    assert.deepEqual([c.block, c.props.facing, c.props.powered, c.props.waterlogged, c.as], ['lightning_rod', props.facing, 'true', 'false', c.id + 1000])
+    // A real one is shown as one that wasn't struck.
+    assert.deepEqual({ ...states[c.to].props }, { ...c.props, powered: 'false' })
+  }
+  // What it was on is free again.
+  assert.deepEqual(on.free.map(c => c.id), [100, 101, 102, 103])
+  assert.deepEqual(looks.map(({ look }) => rodUnder(on.shown, its, look)?.as), [undefined, undefined, undefined, undefined, ...looks.slice(0, 4).map(l => l.carrier.as)])
+  // Not where it hangs on trapdoors, nor in a game without rods.
+  const kept = found(true)
+  assert.equal(onRods(kept, states, id => id, 761), kept)
+  const none = onRods(found(false), states.slice(0, 1), id => id, 754)
+  assert.ok(none.shown[0].looks.every(l => l.carrier.block === 'tripwire') && !none.free.length && rodUnder(none.shown, none.shown[0].block, none.shown[0].looks[4].look) === undefined)
+})
+
+test('a shelf mushroom in the hand puts down a locked hopper, which points to the wall it grows from', () => {
+  const HOPPER = { class: 'HopperBlock', states: { enabled: ['true', 'false'], facing: ['down', ...WALLS] }, look: p => `hopper_${p.facing}` }
+  const { spare } = spareOf(game({ stone: {}, hopper: HOPPER }))
+  // One at work is what a player puts down, so that one is kept for real ones.
+  assert.deepEqual([spare.length, new Set(spare.map(s => s.props.enabled))], [5, new Set(['false'])])
+  const clicks = keptForClicks(spare, [mushrooms()], 760)
+  assert.deepEqual(clicks.map(({ look: l, carrier: { props } }) => [props.facing, l?.props.facing, l?.props.age]), [['north', 'south', '0'], ['east', 'west', '0'], ['south', 'north', '0'], ['west', 'east', '0'], ['down', undefined, undefined]])
+  const put = putDown(clicks, 760)
+  assert.deepEqual(put.map(({ block: b, looks: [{ look: { states, parts }, how }] }) => [b.name, states, parts?.length, how]), [...Array(4).fill(['shelf_mushroom', [], undefined, 'whole']), ['air', [], 0, 'whole']])
+  assert.equal(put[4].looks[0].look.bits, 'block/shelf_mushroom_particle')
+  assert.deepEqual([keptForClicks(spare, [mushrooms()], 761), keptForClicks(spare, [mushrooms()], 404)], [[], []])
 })
 
 test('a grown shelf mushroom goes on a head on a wall where that comes closer, and keeps the trapdoor for one that is no block', () => {

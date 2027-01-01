@@ -13,9 +13,9 @@ import { Files, PATTERNS, SINCE, bare, resolve } from './files.js'
 import { NUMBERS, dressItems, dressWorn, looksRight, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
 import { above, below } from './mappings.js'
-import { placed as places, shape, SPEAR, TRIDENT } from './shapes.js'
+import { BRUSH, placed as places, shape, SPEAR, TRIDENT } from './shapes.js'
 import { shownOn, stateText } from './shown.js'
-import { clouds, faults } from './verify.js'
+import { clouds, faults, slanted } from './verify.js'
 import { lackedWorn, runs } from './version.js'
 import { wornModel } from './worn.js'
 
@@ -467,16 +467,26 @@ test('wolf armor goes as what wears out and does nothing, but for a rider, a buc
   assert.deepEqual(dressed(766)[0].map(i => [i.id, i.as]), [[wolf, undefined]])
 })
 
-test('a goat horn and a bundle are held up as a shield at hand, by a game that has neither', () => {
+test('light from the front falls right on what a slot shows straight on', () => {
+  const turned = gui => ({ display: { gui: { rotation: gui } } })
+  assert.deepEqual(['south', 'north', 'up', 'east'].map(side => slanted(side, undefined, {})), Array(4).fill(false))
+  // A block in a slot, of which one sees three sides.
+  assert.deepEqual(['up', 'north', 'south', 'east', 'west', 'down'].map(side => slanted(side, undefined, turned([30, 225, 0]))), [true, true, false, true, false, false])
+  assert.deepEqual(['up', 'down', 'south'].map(side => slanted(side, undefined, turned([90, 0, 0]))), [false, false, false])
+  assert.equal(slanted('south', { axis: 'y', angle: 22.5 }, {}), true)
+  assert.equal(slanted('south', { axis: 'z', angle: 22.5 }, {}), false)
+})
+
+test('a goat horn, a bundle and a brush are held up as a shield at hand, by a game that has none', () => {
   const at = name => ({ name, id: items.get(name).id, base: name === 'goat_horn' ? 'bone' : 'saddle' })
-  const [horn, plain, red] = ['goat_horn', 'bundle', 'red_bundle'].map(at)
+  const [horn, plain, red, brush] = ['goat_horn', 'bundle', 'red_bundle', 'brush'].map(at)
   const flat = name => [`item/${name}`, { parent: 'item/generated', textures: { layer0: `item/${name}` } }]
   const own = { 'item/generated': {}, ...Object.fromEntries(['bone', 'golden_horse_armor', 'saddle', 'shield', 'bundle'].map(flat)) }
-  const newer = { ...own, ...Object.fromEntries(['goat_horn', 'tooting_goat_horn', 'red_bundle'].map(flat)), ...Object.fromEntries([horn, plain, red].map(({ name }) => [`items/${name}`, { model: { type: 'minecraft:model', model: `minecraft:item/${name}` } }])) }
+  const newer = { ...own, ...Object.fromEntries(['goat_horn', 'tooting_goat_horn', 'red_bundle', 'brush'].map(flat)), ...Object.fromEntries([horn, plain, red, brush].map(({ name }) => [`items/${name}`, { model: { type: 'minecraft:model', model: `minecraft:item/${name}` } }])) }
   const dressed = (protocol, missing) => {
     const files = new Files({ ...jar(newer), has: () => true }, { ...jar(own), version: 'test' }, protocol)
     files.texture = () => {}
-    return [dressItems(files, missing, name => name).map(i => [i.id, i.as]), files.files.get('assets/minecraft/models/item/shield.json')?.edits.at(-1)[2] ?? '']
+    return [dressItems(files, missing, name => name).map(i => [i.id, i.as]), files.files.get('assets/minecraft/models/item/shield.json')?.edits.at(-1)[2] ?? '', files.files]
   }
   const all = [horn, plain, red]
   for (const protocol of [477, 754]) {
@@ -510,6 +520,14 @@ test('a goat horn and a bundle are held up as a shield at hand, by a game that h
   // 1.17 has a bundle, which the others go as there.
   assert.deepEqual(dressed(758, [horn, { ...red, base: 'bundle' }])[0], [[horn.id, 'golden_horse_armor'], [horn.id + GUARD, 'shield'], [red.id, undefined]])
   assert.deepEqual(dressed(759, [{ ...red, base: 'bundle' }])[0], [[red.id, undefined]])
+  // The brush came with 1.19.4. At work it is six in one, and in each tick one of them is there.
+  assert.deepEqual(dressed(762, [brush])[0], [[brush.id, undefined]])
+  const [list, shield, made] = dressed(761, [brush])
+  assert.deepEqual(list, [[brush.id, undefined], [brush.id + GUARD, 'shield']])
+  assert.match(shield, /"blocking":1\},"model":"refract:item\/brushing"/)
+  const { textures } = made.get('assets/refract/models/item/brushing.json').json
+  const frames = [...Array(BRUSH.turns).keys()].map(i => made.get(`assets/${textures[i].replace(':', '/textures/')}.png.mcmeta`).json.animation.frames)
+  for (let tick = 0; tick < 10; tick++) assert.deepEqual(frames.map(f => f[tick]), frames.map((_, i) => i === BRUSH.shows[tick] ? 1 : 0), `tick ${tick}`)
 })
 
 test('up to 1.21.3 a spear has another look where it lies and while the player charges, and one on a shield for somebody else, whose game holds that up', () => {
@@ -644,6 +662,66 @@ test('a trident is boxes in the hand and a picture in a slot up to 1.12.2, held 
   assert.deepEqual(boxes.toReversed(), TRIDENT.held.map(e => { const { up, ...faces } = e.faces; return { ...e, faces } }))
   assert.ok(boxes.every(e => Object.keys(e.faces).join() === open) && TRIDENT.held.every(e => Object.keys(e.faces).join() === closed))
   assert.ok(boxes.some(({ from, to }) => [0, 1, 2].every(i => from[i] < slot.from[i] && slot.to[i] < to[i])))
+})
+
+test('a brush at work is where the newest game has it in each tick, before the eyes of who holds it', () => {
+  const turn = ([a, b], angle) => [a * Math.cos(angle * Math.PI / 180) - b * Math.sin(angle * Math.PI / 180), a * Math.sin(angle * Math.PI / 180) + b * Math.cos(angle * Math.PI / 180)]
+  const inLeft = ({ rotation: [x, y, z], translation: [a, ...rest], ...more }) => ({ ...more, rotation: [x, -y, -z], translation: [-a, ...rest] })
+  // `applyBrushTransform` around what `brush` and `generated` say, 26.4.1.
+  const newest = {
+    right (p, swing) {
+      let [x, y, z] = placed({ rotation: [0, -90, 25], translation: [1.13, 3.2, 1.13], scale: [0.68, 0.68, 0.68] }, p)
+      ;[y, z] = turn([y, z], swing)
+      ;[z, x] = turn([z, x], 90)
+      ;[y, z] = turn([y, z], -80)
+      return [x - 4, y + 3.52, z + 5.6]
+    },
+    left (p, swing) {
+      let [x, y, z] = placed(inLeft({ rotation: [55, -85, 0], translation: [8, 0.5, -5.5], scale: [1, 1, 1] }), p)
+      ;[y, z] = turn([y + 3.52, z + 5.6], swing)
+      ;[z, x] = turn([z, x - 4.8], -90)
+      ;[y, z] = turn([y, z], -80)
+      return [x + 1.6, y + 13.28, z + 5.6]
+    }
+  }
+  // Which corner of a side has which of the picture (`FaceInfo` and `BlockFaceUV`), as [x, y] of the side and of the picture, that with y up.
+  const corners = ({ from, to, faces, rotation }, side) => {
+    const [[west, down], [east, up]] = [from, to]
+    const { uv: [l, t, r, b], rotation: by = 0 } = faces[side]
+    const at = side === 'south' ? [[west, up], [west, down], [east, down], [east, up]] : [[east, up], [east, down], [west, down], [west, up]]
+    const pictures = [[l, t], [l, b], [r, b], [r, t]]
+    return at.map(([x, y], i) => {
+      if (rotation) {
+        const { origin: [a, b], angle } = rotation
+        ;[x, y] = turn([x - a, y - b], angle).map((n, k) => n + [a, b][k])
+      }
+      const [u, v] = pictures[(i + by / 90) % 4]
+      return [[x, y], [u, 16 - v]]
+    })
+  }
+  const all = BRUSH.elements.slice(0, -1)
+  const many = all.length / BRUSH.turns
+  // In the left hand the brush is half a swing on, and turns about a place a little beside.
+  for (const [hand, as, on, most] of [['right', d => d, 0, 1.7], ['left', inLeft, 5, 3.6]]) {
+    const how = as(BRUSH.display[`firstperson_${hand}hand`])
+    for (let tick = 0; tick < 10; tick++) {
+      const copies = all.slice(BRUSH.shows[tick] * many, (BRUSH.shows[tick] + 1) * many)
+      const swing = -15 + 75 * Math.cos((tick + on) * Math.PI / 5)
+      for (const [side, z, theirs] of [['south', copies.at(-1).to[2], 8.5], ['north', copies[0].from[2], 7.5]]) {
+        for (const [[x, y], picture] of corners(side === 'south' ? copies.at(-1) : copies[0], side)) {
+          const off = placed(how, [x, y, z]).map((n, i) => n - newest[hand]([...picture, theirs], swing)[i])
+          assert.ok(Math.hypot(...off) < most, `${hand}, tick ${tick}, ${side}: ${off}`)
+        }
+      }
+    }
+  }
+  // An element turns by a step a model may say, and lies where a game takes it.
+  assert.ok(BRUSH.elements.every(e => [...e.from, ...e.to].every(n => n >= -16 && n <= 32) && [undefined, 22.5, 45, -22.5, -45].includes(e.rotation?.angle)))
+  // In a slot the last piece fills it, and all others are looked at from the side, without any height.
+  const slot = BRUSH.elements.at(-1)
+  near(placed(BRUSH.display.gui, slot.from).slice(0, 2), [-8, 8], 'slot')
+  near(placed(BRUSH.display.gui, slot.to).slice(0, 2), [8, -8], 'slot')
+  for (const { from: [, , a], to: [, , b], faces } of all) assert.ok(a < b && Object.keys(faces).join() === 'south,north')
 })
 
 test('a spear is held upright in a game that does not lift the arm for it, and has a picture for a slot and one for the hand', () => {

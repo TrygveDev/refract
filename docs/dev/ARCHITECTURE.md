@@ -467,6 +467,8 @@ just what a spyglass does in the newer games. When it is let go the client gets 
 A brush is much the same up to 1.19.3: the server knows that the player brushes and tells the others what they hear, and leaves the player's own strokes to a game that knows
 of none. So `engine/brushing.calx` tells the client of each when the server makes it, five ticks after the beginning and then every ten, by a swing of the arm
 and the sound. Refract has no clock that wakes it. It goes by the first packet either way that comes at that time or later.
+From 1.14 on the pack has a shield that looks like a brush at work (`BRUSH` in `tools/textures/shapes.js`), and the client has that in the brush's place in the player's own hands, so it is held up and sweeps. A
+shield goes up at a click in the air too, and a brush doesn't. Nobody can know before a click where it goes, so then the client hears at once that it uses nothing (`steps/s777_778/hand.calx`).
 
 Up to 1.13.2 the game goes on using only the very stack it began with, and takes each slot the server sends for another one: it stops without a word, and begins anew while the button
 is down. The server changes a stack in use and goes on: a crossbow is loaded with the button down, a bundle gets emptier. So the two counted from different moments. From 1.9 to 1.13.2

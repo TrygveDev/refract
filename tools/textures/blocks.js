@@ -5,9 +5,9 @@ import { stateOf } from './data.js'
 import { apartBy, colorOf, nearest } from './far.js'
 import { fewer, least } from './fewer.js'
 import { bare, faint, lastOf, lit, resolve, text, tint } from './files.js'
-import { OWN, closer, hung, match, prepare } from './match.js'
+import { OWN, closer, hung, match, onRods, prepare } from './match.js'
 import { FLAT, joined, oldCarriers, partsOfLine, readLine, said as told, toldOf, upright } from './old.js'
-import { SHADERS, UNSHADED } from './shaders.js'
+import { BESIDE, SHADERS, UNSHADED } from './shaders.js'
 import { applies, drawer, drawings, halved, holed, locks, still, texture } from './states.js'
 import { COLORS, tintOf } from './tint.js'
 import { setAside } from './under.js'
@@ -37,7 +37,7 @@ const HEAD = 'PlayerWallHeadBlock'
  * `without`, which gives the same for when some blocks, by their names, are to have no carriers.
  */
 export function chooseBlocks ({ newest, client, list, old, protocol, down, up, often, coats = false }) {
-  const { spare, states } = old ? { spare: oldCarriers(client.jar, old, down), states: old } : carriers(client.jar, client.facts, list)
+  const { spare, states } = old ? { spare: oldCarriers(client.jar, old, down), states: old } : carriers(client.jar, client.facts, list, protocol)
   // A state the mappings never give, or give as another, is no use.
   const mapped = old ? spare : spare.filter(s => down[up[s.id]] === s.id && down[up[s.to]] === s.to)
   // From 1.9 to 1.13.2 we have coats for the plants that would otherwise take a crop's age.
@@ -72,7 +72,7 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   const seen = l => l.shape.shape !== 'none' || l.is.outline.length || now(l)?.block !== 'air'
   const answer = () => {
     for (const [b, looks] of whole) if (looks.some(seen)) b.looks = looks.filter(seen)
-    const found = closer(hung(match(missing, lend, now, protocol), lend, now, protocol), heads, now, protocol)
+    const found = closer(onRods(hung(match(missing, lend, now, protocol), lend, now, protocol), states, id => up[id], protocol), heads, now, protocol)
     for (const [b, looks] of whole) b.looks = looks
     pairUp(found.shown, lend, newest.jar, client.jar)
     // Give mud the full pile itself. A swamp would otherwise take a stand for every block.
@@ -289,11 +289,11 @@ export function gray ({ elements = [], textures }) {
   return new Set(elements.flatMap(e => Object.values(e.faces)).filter(f => f.tintindex !== undefined).map(f => lastOf(textures, f.texture.slice(1))))
 }
 
-/** The picture `name` painted in one color, or in none, and `bright` for a leaf that a stand wears. Where the pack can say so, that is without shade. */
-export function paint (files, name, kind, bright) {
-  const picture = `${name}${bright ? '_bright' : ''}${kind ? `_${kind}` : ''}`
+/** The picture `name` painted in one color, or in none, and `bright` for a leaf that a stand wears. Where the pack can say so, that is without shade. One that is `near` lies beside the block itself (shaders.js). */
+export function paint (files, name, kind, bright, near) {
+  const picture = `${name}${bright ? '_bright' : ''}${near ? '_near' : ''}${kind ? `_${kind}` : ''}`
   const file = `textures/${name}.png`
-  files.put(`assets/refract/textures/${picture}.png`, bright && !kind && files.protocol >= SHADERS ? faint(file, UNSHADED) : (bright ? lit : tint)(file, COLORS[kind] ?? 0xFFFFFF))
+  files.put(`assets/refract/textures/${picture}.png`, near ? faint(file, BESIDE) : bright && !kind && files.protocol >= SHADERS ? faint(file, UNSHADED) : (bright ? lit : tint)(file, COLORS[kind] ?? 0xFFFFFF))
   return `refract:${picture}`
 }
 

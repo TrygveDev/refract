@@ -27,7 +27,7 @@ const EMPTY = [
 
 // A vine that hangs on nothing only stays where a plugin puts one. It is all there is to climb that can be empty. Up to 1.12.2 what goes as it hangs under a whole block, and
 // is drawn as another line there. Later games can't aim at it. Until a game has the vines of the Nether, those are one that hangs on all four sides, so there the one that has a ceiling too is lent. A real one of
-// those goes without the ceiling, except up close on 1.13 to 1.13.2 where it keeps its state and gets a coat of its own.
+// those goes without the ceiling, except up close from 1.13 on, where it keeps its state and gets a coat of its own.
 const SIDES = ['north', 'east', 'south', 'west']
 function lentVine (states, newest, protocol) {
   const vine = (sides, up) => states.find(s => s && s.block === 'vine' && [...SIDES, 'up'].every(side => s.props[side] === String(side === 'up' ? up : sides)))
@@ -41,7 +41,7 @@ function lentVine (states, newest, protocol) {
   }
   const [full, open] = states.some(s => s?.block === 'weeping_vines') ? [] : [vine(true, true), vine(true, false)]
   if (!full || !open || full.line !== undefined) return []
-  const restore = protocol >= FLAT && protocol < 477
+  const restore = protocol >= FLAT
   return lent(full, { to: open.id, turns: restore }, restore)
 }
 
@@ -167,7 +167,7 @@ function lentAnvils (states, newest) {
 /**
  * A plant of chorus with an arm to each side and none up or down, for a chain that lies, up to 1.16.1: the games from 1.16.2 on have such a chain. It is as long, and 3.5 pixels thicker on each side. None grows like
  * that, as one that has air below it goes on upward (`ChorusFlowerBlock.randomTick`, 1.16.1 jar). A real one that a command put there goes as one with a stalk below. It takes its arms in when the player puts something
- * down at its ends, as nothing there is chorus, and is sent again then. On 1.13 to 1.13.2 the plant keeps its own shape up close.
+ * down at its ends, as nothing there is chorus, and is sent again then. Up close the plant keeps its own shape.
  */
 const LAST_BEAM = 736
 function lentBeams (states, newest, protocol) {
@@ -175,7 +175,7 @@ function lentBeams (states, newest, protocol) {
   const plant = sides => states.find(s => s?.block === 'chorus_plant' && [...SIDES, 'up', 'down'].every(side => s.props[side] === String(sides.includes(side))))
   return [['x', ['east', 'west']], ['z', ['north', 'south']]].flatMap(([axis, sides]) => {
     const [beam, stalk] = [plant(sides), plant([...sides, 'down'])]
-    return beam && stalk ? [{ carrier: { ...beam, to: stalk.id, as: newest(beam.id), by: 'beam', turns: true }, bits: 'block/iron_chain', of: /chain$/, axis, restore: protocol < 477 }] : []
+    return beam && stalk ? [{ carrier: { ...beam, to: stalk.id, as: newest(beam.id), by: 'beam', turns: true }, bits: 'block/iron_chain', of: /chain$/, axis, restore: true }] : []
   })
 }
 
@@ -265,7 +265,8 @@ export function setAside (spare, states = [], newest = () => undefined, protocol
   }))
   // Eight layers of snow stop the feet two pixels below the top and take a click at the top, just like mud.
   // A real pile keeps its eighth layer under a coat of its own. A neighbor change can take unsupported snow away.
-  if (protocol >= PARTS && protocol < 477) {
+  // 1.19 has mud itself.
+  if (protocol >= PARTS && protocol < 759) {
     const full = states.find(s => s?.block === 'snow' && s.props.layers === '8')
     const pile = states.find(s => s?.block === 'snow_block')
     if (full && pile) {
@@ -366,7 +367,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
     if (!kinds.has(key)) kinds.set(key, { s, one: rest })
   }
   for (const { carrier, of, axis, ...how } of empty) if (!of) add(carrier, { as: carrier.as ?? reach.get(carrier.id), carrier, ...how, ...!(carrier.is.hides) && { floor: undefined } })
-  if (protocol >= FLAT) for (const c of chosen.free) if (!c.only && !c.is.solid) add(c, { as: reach.get(c.id), carrier: c, bits: 'block/oak_planks' })
+  if (protocol >= FLAT) for (const c of chosen.free) if (!c.only && !c.is.solid && !c.goes) add(c, { as: reach.get(c.id), carrier: c, bits: 'block/oak_planks' })
   for (const s of states) if (s && !s.is.solid && !s.is.moved && !strays(s.facts, protocol, true) && !lent.has(s.line ?? s.id) && reach.has(s.id)) add(s, { as: reach.get(s.id) })
   const all = [...kinds.values()]
   const drawn = new Map()
@@ -513,8 +514,8 @@ export function asides (coats, empty, protocol) {
 /** The empty states that lie under `coats` and those a click makes of them, as blocks.js has what it shows: each with a look that has no parts. */
 export function emptied (coats) {
   const used = new Map(coats.flatMap(c => [...c.unders.values()]).filter(u => u.carrier).map(u => [u.carrier, u]))
-  return [...used.values()].flatMap(({ carrier, shut, bits, floor, cracks }) => [carrier, shut].filter(Boolean).map(one => ({
-    block: { name: 'air', facts: one.facts },
-    looks: [{ look: { parts: [], states: [], shape: {}, props: {}, bits, floor, cracks }, carrier: one, how: 'whole' }]
-  })))
+  return [...used.values()].flatMap(({ carrier, shut, bits, floor, cracks }) => [carrier, shut].filter(Boolean).map(one => unseen(one, bits, { floor, cracks })))
 }
+
+/** `carrier` as blocks.js has what it shows, with nothing to see on it, and `bits` for the picture of its crumbs. */
+export const unseen = (carrier, bits, more) => ({ block: { name: 'air', facts: carrier.facts }, looks: [{ look: { parts: [], states: [], shape: {}, props: {}, bits, ...more }, carrier, how: 'whole' }] })

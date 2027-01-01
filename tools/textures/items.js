@@ -7,8 +7,9 @@
 import { places, use } from '../../tests/harness/lib/item-kinds.js'
 import { clickedAs } from './clicks.js'
 import { GUARD, LYING, OWN, blocks } from './data.js'
-import { HELD, SINCE, SPEARS, asOlder, bare, copy, edit, resolve, text, tint } from './files.js'
-import { placed, shape, SPEAR, TRIDENT } from './shapes.js'
+import { HELD, SINCE, SPEARS, asOlder, bare, copy, edit, marked, resolve, sheet, text, tint } from './files.js'
+import { MATTE, SAYS_GLINT, SHADERS, matte } from './shaders.js'
+import { BRUSH, placed, shape, SPEAR, TRIDENT } from './shapes.js'
 import { same } from './states.js'
 import { held, wornModel } from './worn.js'
 
@@ -21,8 +22,11 @@ const TRIMS = 762
 /** The materials of trims, as a game up to 1.21.3 numbers them for the picture in a slot (`trim_type`): the first is 0.1, and the last 1. */
 const MATERIALS = ['quartz', 'iron', 'netherite', 'redstone', 'copper', 'gold', 'emerald', 'diamond', 'lapis', 'amethyst']
 
-/** The first protocol (1.19.3) with iron trapdoors a pack can show as shelf mushrooms. Before it they are tripwires, whose item would put down string. */
+/** The first protocol (1.19.3) with iron trapdoors a pack can show as shelf mushrooms. Before it they go as hoppers at the click (clicks.js), as the item of what they are there would put down string. */
 const HUNG = 761
+
+// An item that goes as one that always glints, and doesn't itself. What draws that has to be told (`matte` in shaders.js), so it is only from 1.17 to 1.20.4.
+const PLAIN = 'wind_charge'
 
 /** An item's `custom_model_data` is this plus its ID. */
 export const NUMBERS = 14000000
@@ -55,9 +59,7 @@ function uncolored (base, definition, flat) {
 // A spyglass goes one to a slot too, so up to 1.16.5 it is armor for a horse. The game hears from the server that the player looks through it (engine/spyglass.calx).
 // A sulfur cube is let out of its bucket by a click on any block, which swings the arm (`MobBucketItem.emptyContents`, 26.4.1 jar). An empty bucket would take up water there, and every other one pours something out. A boat
 // swings the arm, and leaves the rest to the server (`BoatItem.use`, 1.14.4 to 1.20.4 jars). So it does for powder snow, which a click on any block puts there (`SolidBucketItem.useOn`, 26.4.1 jar).
-// From 1.17 an empty map swings the arm and leaves the sound, stack and map to the server (EmptyMapItem.use). It stacks to 64 like a wind charge. A bottle o' enchanting always glints.
-const usedAs = (name, protocol) => name === 'wind_charge' && protocol >= 755 && protocol <= 765 ? 'map' :
-  name.endsWith('_cushion') ? 'armor_stand' : name === 'shelf_mushroom' && protocol >= HUNG ? 'iron_trapdoor' : /^(sulfur_cube|powder_snow)_bucket$/.test(name) ? 'oak_boat' : name === 'goat_horn' ? 'golden_horse_armor' :
+const usedAs = (name, protocol) => name.endsWith('_cushion') ? 'armor_stand' : name === 'shelf_mushroom' && protocol >= HUNG ? 'iron_trapdoor' : /^(sulfur_cube|powder_snow)_bucket$/.test(name) ? 'oak_boat' : name === 'goat_horn' ? 'golden_horse_armor' :
   name === 'spyglass' ? 'iron_horse_armor' : wearsAsStick(name, protocol) ? 'warped_fungus_on_a_stick' : clickedAs(name, protocol)
 
 /** The last protocol whose stacks can't say that they wear out. */
@@ -69,9 +71,28 @@ const onAMount = (name, protocol, model) => wearsAsStick(name, protocol) ? [[GUA
 
 /** The first protocol (1.17) with a bundle, which every newer one goes as there. */
 const BUNDLES = 755
+/** The first protocol (1.19.4) with a brush. */
+const BRUSHES = 762
 const TOOTING = 'item/tooting_goat_horn'
-// What a goat horn and a bundle are in the player's own hands where the game has neither, as `further` has those of a spear: a shield, the one thing that such a game holds up as long as the button is down and that does nothing
-// else by itself (`ShieldItem.use`, 1.9 to 1.18.2 jars). Both games slow the player as much meanwhile. A horn that is blown has a model of its own, a bundle that is emptied keeps the one it has.
+// The model of a brush at work (`BRUSH`), of which `model` is the one at rest.
+function brushing (files, model) {
+  const { layer0, ...others } = resolve(files.newest, model).textures
+  if (bare(layer0) !== 'item/brush' || Object.keys(others).length) throw new Error('a brush is drawn another way now')
+  const { turns, shows, elements, display } = BRUSH
+  const textures = { slot: layer0, particle: layer0 }
+  for (let i = 0; i < turns; i++) {
+    const picture = `assets/refract/textures/item/brushing_${i}.png`
+    // Nothing, and the brush under it.
+    files.put(picture, sheet(16, [[`textures/${bare(layer0)}.png`, [[0, 0, 16, 16, 0, 16]]]], 32))
+    files.put(`${picture}.mcmeta`, text({ animation: { frames: shows.map(at => at === i ? 1 : 0) } }))
+    textures[i] = `refract:item/brushing_${i}`
+  }
+  files.put('assets/refract/models/item/brushing.json', text({ ...files.protocol >= SINCE.lit && { gui_light: 'front' }, textures, elements, display: placed(files, display) }))
+  return 'refract:item/brushing'
+}
+
+// What a goat horn, a bundle and a brush are in the player's own hands where the game has neither, as `further` has those of a spear: a shield, the one thing that such a game holds up as long as the button is down and that does nothing
+// else by itself (`ShieldItem.use`, 1.9 to 1.19.3 jars). Both games slow the player as much meanwhile. A horn that is blown has a model of its own, a bundle that is emptied keeps the one it has, and a brush at work moves (`BRUSH`, from 1.14 on).
 function heldUp (files, name, model) {
   // Up to 1.10.2 the game dyes the first layer of a shield like a banner (ItemColors). Keep the way the horn is held, too.
   const shield = look => files.protocol < 315 ? overDye(files, look.slice('item/'.length), look) : look
@@ -79,6 +100,7 @@ function heldUp (files, name, model) {
     files.model(TOOTING)
     return [[GUARD, [shield(model), shield(TOOTING)]]]
   }
+  if (name === 'brush' && files.protocol >= 477 && files.protocol < BRUSHES) return [[GUARD, [model, brushing(files, model)]]]
   return /(^|_)bundle$/.test(name) && files.protocol < BUNDLES ? [[GUARD, shield(model)]] : []
 }
 
@@ -235,6 +257,10 @@ export function dressItems (files, missing, named, more = new Map(), last = () =
     let model = leather ? overDye(files, name) : long ?? shape(files, name, definition.model)
     if (!model) model = kept(files, name, base, mainModel(definition.model).model, definition)
     files.model(model)
+    if (name === PLAIN && protocol >= SHADERS && protocol < SAYS_GLINT) {
+      files.files.set(`assets/minecraft/textures/item/${name}.png`, marked(`textures/item/${name}.png`, MATTE.alpha, MATTE.mark))
+      for (const [path, how] of Object.entries(matte(protocol))) files.files.set(path, text(how))
+    }
     const flat = !model.startsWith('refract:') && !resolve(newest, model).elements
     const other = leather ?? nearest ?? uncolored(base, definition, flat)
     const shownAs = other ? named(other) : base

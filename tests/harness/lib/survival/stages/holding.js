@@ -246,8 +246,8 @@ async function onAMount (ctx, start, usesIt, seen) {
   }
 }
 
-/** What a game from 1.9 on lacks and gets as a shield in the player's own hands with the pack, and the last protocol without it. */
-const HELD_UP = [['goat_horn[instrument="minecraft:ponder_goat_horn"]', 758], [contents, 754]]
+/** What a game from 1.9 on lacks and gets as a shield in the player's own hands with the pack, the last protocol without it, and the first that gets it so. */
+const HELD_UP = [['goat_horn[instrument="minecraft:ponder_goat_horn"]', 758, 107], [contents, 754, 107], ['brush', 761, 477]]
 
 /**
  * A goat horn and a bundle go as a shield in the player's own hands where the game lacks them (`engine/steps/s777_778/hand.calx`). A real one comes before that: it goes up while the horn rests, no cooldown is sent for a shield, and with
@@ -255,14 +255,14 @@ const HELD_UP = [['goat_horn[instrument="minecraft:ponder_goat_horn"]', 758], [c
  */
 async function besideAShield (ctx, start, usesIt, seen) {
   const { server, client, protocol } = ctx
-  if (protocol < 107 || protocol > HELD_UP[0][1] || !ctx.options.packs || !hasPack(protocol)) return
+  if (protocol < 107 || protocol > HELD_UP.at(-1)[1] || !ctx.options.packs || !hasPack(protocol)) return
   const up = () => clientStack(protocol, client.slots()[36])?.name === 'shield'
   const off = item => server.order(`item replace entity ${ctx.username} weapon.offhand with minecraft:${item}`)
   const rested = []
   const deaf = listen(client, (name, p) => { if (name === 'set_cooldown') rested.push(p) })
   const problem = (what, detail) => ctx.problem(`${what}: ${detail}`)
   try {
-    for (const [item, last] of HELD_UP.filter(([, last]) => protocol <= last)) {
+    for (const [item, last] of HELD_UP.filter(([, last, first]) => protocol >= first && protocol <= last)) {
       const what = item.replace(/\[.*/, '')
       await start(item)
       if (!up()) problem(what, `no shield at hand up to ${last}`)
@@ -271,6 +271,7 @@ async function besideAShield (ctx, start, usesIt, seen) {
       await off('air')
       if (!await ctx.until(up, 1500)) problem(what, 'no shield again when the real one is gone')
     }
+    if (protocol > HELD_UP[0][1]) return
     await start(HELD_UP[0][0])
     await ctx.give(37, 'shield')
     const [blown, stays] = await hold(ctx, 1200, { during: () => [usesIt(), up()] })
@@ -288,6 +289,31 @@ async function besideAShield (ctx, start, usesIt, seen) {
     await client.select(0)
     if (!await ctx.until(up, 8000)) problem('goat_horn', 'no shield again after it rested')
   } finally { deaf() }
+}
+
+/**
+ * A brush goes as a shield as well, but it works on a block alone. On one it is held up and in use for as long as the button is down. At nothing nobody sees it used, and while the button stays down there it is no shield, which it is again
+ * soon after.
+ */
+async function brushes (ctx, start, usesIt, seen) {
+  const { client, protocol } = ctx
+  if (protocol < 477 || protocol > HELD_UP.at(-1)[1] || !ctx.options.packs || !hasPack(protocol)) return
+  const up = () => clientStack(protocol, client.slots()[36])?.name === 'shield'
+  const ground = at(2, -1, 0)
+  const looks = async height => { await client.lookAtPoint({ x: ground.x + 0.5, y: ground.y + height, z: ground.z + 0.5 }); await ctx.idle(200) }
+  try {
+    await start('brush')
+    await looks(1)
+    const press = () => { client.press(0, ground); client.press(0) }
+    const [brushed, raised] = await hold(ctx, 1200, { press, during: () => [usesIt(), up()] })
+    if (!brushed || !raised) ctx.problem(`brush: ${brushed ? 'no shield' : 'nobody sees it used'} on a block`)
+    if (!await ctx.until(() => !usesIt(), 1000)) ctx.problem('brush: still used a second after the button was let go')
+    await looks(12)
+    const [used, stays] = await hold(ctx, 800, { during: () => [usesIt(), up()] })
+    if (used || stays) ctx.problem(`brush: ${used ? 'others see it used' : 'still a shield'} while the button is down and nothing is there`)
+    if (!await ctx.until(up, 2500)) ctx.problem('brush: no shield again after clicks at nothing')
+    seen.brush = brushed && raised
+  } finally { await looks(1) }
 }
 
 /** How long a crossbow takes to load: 25 ticks. */
@@ -404,6 +430,7 @@ export default {
       await spears(ctx, start, seen)
       await onAMount(ctx, start, usesIt, seen)
       await besideAShield(ctx, start, usesIt, seen)
+      await brushes(ctx, start, usesIt, seen)
 
       await start('trident')
       if (await hold(ctx, 900, { during: () => flying('trident') })) ctx.problem('trident: thrown before the button was let go')
@@ -451,7 +478,7 @@ export default {
       // The server brushes what the player looks at: the middle of the top, two blocks to the east.
       await server.order(`tp ${ctx.username} ${HOME.x + 0.5} ${HOME.y} ${HOME.z + 0.5} -90 17.2`)
       await ctx.idle(300)
-      // A game up to 1.19.3 is told of each of its strokes, and tells the server of each swing it shows. A newer one knows them itself.
+      // A game up to 1.19.3 is told of each of its strokes, and tells the server of each swing it shows. A newer one knows them itself. With the pack one from 1.14 on holds the brush up, and only hears them.
       const strokes = { heard: 0, seen: 0 }
       const list = load('sound').get(protocol)?.list ?? []
       const silent = listen(client, (name, p) => {
@@ -462,8 +489,9 @@ export default {
       silent()
       seen.strokes = `${strokes.seen} seen, ${strokes.heard} heard`
       // One every half second, or two of them as one where nothing else comes from the server.
-      const told = protocol < 762 ? n => n >= 5 && n <= 14 : n => n === 0
-      if (!told(strokes.seen) || !told(strokes.heard)) ctx.problem(`brush: of the strokes in 6.5 s the player is told of ${seen.strokes}`)
+      const [some, none] = [n => n >= 5 && n <= 14, n => n === 0]
+      const moves = protocol >= 477 && ctx.options.packs && hasPack(protocol)
+      if (!(protocol < 762 && !moves ? some : none)(strokes.seen) || !(protocol < 762 ? some : none)(strokes.heard)) ctx.problem(`brush: of the strokes in 6.5 s the player is told of ${seen.strokes}`)
       seen.brush = await server.hasBlock(sand, 'sand')
       if (!seen.brush) ctx.problem('brush: the sand still hides what is in it after 6.5 s')
       await server.order(`clear ${ctx.username}`)

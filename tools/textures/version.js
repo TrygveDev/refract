@@ -3,7 +3,7 @@ import { chooseBlocks, dressBlocks, pairs as pairsOf } from './blocks.js'
 import { meta } from './clients.js'
 import { putDown } from './clicks.js'
 import { DRAWN, bookOn, hasShape, reshaped, withShapes } from './code.js'
-import { COATS, DISPLAYS, NUMBERED, betterUnder, closeUp, coated, dressCoats } from './coats.js'
+import { COATS, DISPLAYS, NUMBERED, acts, betterUnder, closeUp, coated, covers, dressCoats, seen } from './coats.js'
 import { dataFile, itemId, items, stateOf } from './data.js'
 import { FACTS } from './facts/all.mjs'
 import { factsOf, leans } from './facts.js'
@@ -13,7 +13,7 @@ import { NUMBERS, dressItems, dressWorn, looksRight, restsFor } from './items.js
 import { fetchJar } from './jar.js'
 import { above, below } from './mappings.js'
 import { markOf, marked } from './marks.js'
-import { ASKS } from './match.js'
+import { ASKS, rodUnder } from './match.js'
 import { FLAT, dressStones, drawnHere, oldStates, partsBeside } from './old.js'
 import { LAMP, dressPlates } from './plates.js'
 import { SHADERS } from './shaders.js'
@@ -22,9 +22,13 @@ import { HANGS, dressSigns, fewer, real, thinned, under } from './signs.js'
 import { partsOf } from './states.js'
 import { dressTexts, picture } from './texts.js'
 import { SHOWS, asides, beneath, emptied, lain, overSkulls, owners, undrawn, under as lying } from './under.js'
+import { LAST } from './wanted.js'
 
 // The first protocol (1.17) whose client learns from the server which tools dig a block.
 const TAGGED = 755
+// What has a look without a picture over it too, and lies over a block of its own form for who can reach it, on an armor stand. The first two are only where players put them. Of moss there can be a whole
+// floor, so only the nearest have one (`AT_HAND` in engine/steps/s777_778/laid.calx).
+const few = protocol => protocol < SHADERS ? /^(golden_dandelion|heavy_core|(pale_)?moss_carpet)$/ : /^(golden_dandelion|heavy_core|(pale_)?moss_carpet|shelf_mushroom)$/
 
 /** The first protocol whose models can go by how worn an item is. */
 export const WORN = 107
@@ -136,6 +140,9 @@ export async function make (entry, world, minecraftData) {
   const hangs = chosen && protocol >= HANGS[0] && protocol <= HANGS[1] ? real(newest, world.facts, protocol) : null
   // Two slabs on each other go as the whole block of their material where the client is shown that, and no water is in them.
   const right = id => { const { type, waterlogged } = stateOf(id)[1]; return type === 'double' && (waterlogged === 'true' || chosen.doubles.some(({ look }) => look.states.includes(id))) }
+  // The stand-in itself, if it hides under what is shown over the block, and acts just as that does, or as `one` which was found for it. Its crumbs are nearest to the block's.
+  const alike = (look, coat, one) => look.states.every(id => (one ? at(one.as).is.key === at(id).is.key : acts(look, at(id).is)) && covers(coat.form, seen(client, drawn(id)).form, SHOWS)) && { as: up[below(protocol)[look.states[0]]] }
+  const over = (look, coat, one) => one?.as === undefined ? one : alike(look, coat, one) || one
   const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, right, stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol) }), lent: (block, look) => (hangs && under(protocol, block, look)) || lying(chosen.empty, block, look), most })
   // Displays cost a game little, so there a block needn't be on a carrier that acts otherwise.
   if (chosen && !stands) {
@@ -158,9 +165,12 @@ export async function make (entry, world, minecraftData) {
     const bushes = chosen.shown.filter(({ block }) => block.name === 'azalea' || block.name === 'flowering_azalea')
     coats.push(...lay(bushes).coats, ...bookOn(chosen.shown, newest))
   }
-  if (chosen && !stands) {
+  if (chosen && protocol >= FLAT) {
     const find = beneath({ newest, client, chosen, protocol, down: below(protocol) })
-    coats.push(...closeUp(newest, chosen.shown, (block, look, coat, now) => find(block, look, coat, false, now)))
+    // An armor stand costs a game more than a display. So there it is only for these.
+    const near = stands ? chosen.shown.filter(({ block }) => few(protocol).test(block.name)) : chosen.shown
+    const twin = stands ? (block, look, coat, now) => block.name === LAST ? rodUnder(near, block, look) : alike(look, coat) || over(look, coat, find(block, look, coat, false, now)) : (block, look, coat, now) => find(block, look, coat, false, now)
+    coats.push(...closeUp(newest, near, twin, stands ? along : undefined))
   }
   const aside = asides(coats, chosen?.empty ?? [], protocol)
   const empty = [...emptied([...coats, { unders: aside }]), ...putDown(chosen?.clicks ?? [], protocol), ...chosen?.besides ?? []]
