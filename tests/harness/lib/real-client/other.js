@@ -26,6 +26,13 @@ export function another (visit) {
       if (what === 'sneak' || what === 'stand up') return bot.send('player_input', { inputs: { shift: what === 'sneak' } })
       throw new Error(`the other player can't ${what}`)
     },
+    /** Says a command, such as the one of a plugin that gives them a claim or a shop. */
+    async says (t, command) {
+      if (!bot) throw new Error('the other player is not there yet')
+      if (!command.startsWith('/')) throw new Error('the other player only says commands, which begin with a slash')
+      bot.send('chat_command', { command: command.slice(1).replaceAll('{player}', t.name) })
+      await t.sleep(500)
+    },
     /**
      * Rows the boat they sit in from `rows` on for `ms`, by `speed` blocks a tick, while its way goes from the first to the last angle of `yaw`: both oars, and then
      * neither. The steps after it run meanwhile.
