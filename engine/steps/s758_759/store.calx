@@ -189,7 +189,7 @@ pub struct Store {
     pub sequence: i32
     /// The blocks the client is digging.
     pub digs: Digs
-    /// Where the player lands.
+    /// Where the player lands and jumps again.
     pub landing: Landing
     /// The last chat timestamp given to the server or seen from it, in milliseconds.
     pub clock: i64
