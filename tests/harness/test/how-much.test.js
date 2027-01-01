@@ -318,13 +318,12 @@ test('only items that no item of their game does the work of leave its count', (
   same([769], ['leaf_litter', 'wildflowers'], [], [])
   same([766, 767, 768], ['leaf_litter', 'resin_clump', 'wildflowers'], [], [])
   const flowers = ['leaf_litter', 'resin_clump', 'wildflowers']
-  // An empty map swings the arm at once but leaves taking one wind charge to the server.
-  same([762, 763, 764, 765], flowers, ['ominous_bottle', 'straw_bed'], ['wind_charge'])
+  same([762, 763, 764, 765], flowers, ['ominous_bottle', 'straw_bed'], [])
   // A shield is held up like a brush.
   const down = (ids, gone, part, missing) => same(ids, [...flowers, 'pink_petals', ...gone].sort(), ['ominous_bottle', 'straw_bed', ...part].sort(), ['brush', ...missing].sort())
-  down([761], [], [], ['wind_charge'])
-  down([759, 760], [], [], ['shelf_mushroom', 'wind_charge'])
-  down([755, 756, 757, 758], ['frogspawn', 'sculk_vein'], [], ['shelf_mushroom', 'wind_charge'])
+  down([761], [], [], [])
+  down([759, 760], [], [], ['shelf_mushroom'])
+  down([755, 756, 757, 758], ['frogspawn', 'sculk_vein'], [], ['shelf_mushroom'])
   const seventeen = what => Object.keys(FACTS).filter(name => name === what || name.endsWith(`_${what}`))
   const caves = ['shelf_mushroom', 'amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud', 'small_amethyst_bud', 'big_dripleaf', 'small_dripleaf', 'glow_berries', 'light',
     'ice_crystal', ...seventeen('candle')]

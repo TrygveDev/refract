@@ -381,25 +381,14 @@ const HORN: str = "minecraft:goat_horn"
 const RESTS_AS: str = "minecraft:golden_horse_armor"
 const RESTS_BY_WEAR: str = "minecraft:golden_sword"
 
-// A wind charge with the pack on 1.17 to 1.20.4 goes as an empty map (tools/textures/items.js). The game times the item, not the stack.
-const WIND_CHARGE: i32 = 1395
-const EMPTY_MAP: i32 = 1407
-
 /// `set_cooldown` (vanilla `cooldown`).
 pub struct SetCooldown {}
 
 impl Handler<Store> for SetCooldown {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        var group = try ctx.r.string(MAX_STRING)
+        let group = try ctx.r.string(MAX_STRING)
         var ticks = try ctx.r.varint()
         if group == SHIELDS { ticks = ctx.store.hand.tire(ticks, ctx.now()) }
-        if group == "minecraft:wind_charge" {
-            if let looks = ctx.store.down.looks {
-                if let (item, _, _) = looks.goes_as(WIND_CHARGE) {
-                    if item == EMPTY_MAP { group = String("minecraft:map") }
-                }
-            }
-        }
         let horn = group == HORN and ctx.store.hand.wanted and ctx.store.down.points(GOAT_HORN, GUARD)
         let resting = if ctx.words.client <= 404 { RESTS_BY_WEAR } else { RESTS_AS }
         ctx.w.string(if horn { String(resting) } else { group }, MAX_STRING)

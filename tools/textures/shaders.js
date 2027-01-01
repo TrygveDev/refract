@@ -51,6 +51,55 @@ export const MARKS = { leather: [82, 102, 114, 255], straps: [82, 102, 115, 255]
 /** Where the pictures of the copper, and of the left and the right half of the straps, are in that of the leather: [x, y, width, height, x, y], as `sheet` of files.js has it. */
 export const WITHIN = { copper: [[0, 0, 64, 32, 96, 0]], straps: [[0, 0, 32, 32, 224, 64], [32, 0, 32, 32, 224, 96]] }
 
+/**
+ * What is thrown, goes 64 to a slot and is one fewer at the click is only a bottle o' enchanting up to 1.20.4, and a game draws a glint over that whatever picture it has (`ExperienceBottleItem.isFoil`, 1.17.1 to 1.20.4
+ * jars). The glint is a second picture on top of the first, and is drawn only where it is exactly as far away. So an item whose picture is marked is drawn a hair nearer, and no glint fits it any more.
+ *
+ * A shader can see a mark only in the corners of what it draws, and nothing shows there. A game cuts the edge of an item where a dot has no strength at all, so those dots keep none and have a color that nobody sees.
+ * Whoever draws with shaders of their own (Iris, OptiFine) sees the glint, as without the pack.
+ */
+export const MATTE = { alpha: 253, mark: [82, 102, 116] }
+/** The first protocol (1.20.5) whose stacks say by themselves whether they glint. */
+export const SAYS_GLINT = 766
+const items = ['entity', 'item_entity'].map(what => `assets/minecraft/shaders/core/rendertype_${what}_translucent_cull.vsh`)
+
+// The games' own say the same but for the mark. The position is worked out word for word as there, as the glint of everything else has to fit still.
+const nearer = shapes => `#version 150
+#moj_import <light.glsl>
+in vec3 Position;
+in vec4 Color;
+in vec2 UV0;
+in vec2 UV1;
+in ivec2 UV2;
+in vec3 Normal;
+uniform sampler2D Sampler0;
+uniform sampler2D Sampler2;
+uniform mat4 ModelViewMat;
+uniform mat4 ProjMat;
+${shapes ? 'uniform mat3 IViewRotMat;\nuniform int FogShape;\n' : ''}uniform vec3 Light0_Direction;
+uniform vec3 Light1_Direction;
+out float vertexDistance;
+out vec4 vertexColor;
+out vec2 texCoord0;
+out vec2 texCoord1;
+out vec2 texCoord2;
+out vec4 normal;
+void main() {
+  gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
+  vec4 its = textureLod(Sampler0, UV0, 0.0) * 255.0;
+  if (abs(its.a - ${MATTE.alpha}.0) < 0.5 || distance(its, vec4(${MATTE.mark.map(n => `${n}.0`).join(', ')}, 0.0)) < 0.5) gl_Position.z -= 0.000004 * gl_Position.w;
+  vertexDistance = length((ModelViewMat * vec4(Position, 1.0)).xyz);
+${shapes ? '  vec3 there = IViewRotMat * Position;\n  if (FogShape != 0) vertexDistance = max(length((ModelViewMat * vec4(there.x, 0.0, there.z, 1.0)).xyz), length((ModelViewMat * vec4(0.0, there.y, 0.0, 1.0)).xyz));\n' : ''}  vertexColor = minecraft_mix_light(Light0_Direction, Light1_Direction, Normal, Color) * texelFetch(Sampler2, UV2 / 16, 0);
+  texCoord0 = UV0;
+  texCoord1 = UV1;
+  texCoord2 = vec2(UV2);
+  normal = ProjMat * ModelViewMat * vec4(Normal, 0.0);
+}
+`
+
+/** The files for that, for a game of `protocol`. */
+export const matte = protocol => Object.fromEntries(items.map(path => [path, nearer(protocol >= FOG_SHAPES)]))
+
 const dot = mark => `vec4(${mark.map(n => `${n}.0`).join(', ')}) / 255.0`
 const armor = 'assets/minecraft/shaders/core/rendertype_armor_cutout_no_cull'
 /** The first protocol (1.18) with a game that may have its fog in another shape than a ball (1.18.2). The others with the same pack say nothing of it, which is a ball. */

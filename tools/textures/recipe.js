@@ -205,6 +205,7 @@ function madeTable (p) {
       for (const { color, redder = 0 } of f.paints) body.raw([color >> 16, (color >> 8) & 255, color & 255, redder])
     }
     if (f.kind === 3) body.raw([f.alpha])
+    if (f.kind === 16) body.raw([f.alpha, ...f.mark])
     if (f.kind === 4) {
       // What the plugin reads at once is no longer than a text of the protocol may be, so a long one goes in as several.
       const edits = f.edits.flatMap(([start, length, by]) => (by.match(/[^]{1,8000}/g) ?? ['']).map((piece, i) => i ? [start + length, 0, piece] : [start, length, piece]))

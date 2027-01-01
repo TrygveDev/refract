@@ -51,6 +51,9 @@ export function faults (pack, client, protocol) {
       if (!client.files.has(path)) out.push(`${path} is nothing this game draws with`)
       else {
         const known = taken(client.readPath(path).toString())
+        // A picture the game has for one of the two steps is there for the other too.
+        const how = path.replace(/\.[fv]sh$/, '.json')
+        if (client.files.has(how)) for (const { name } of JSON.parse(client.readPath(how)).samplers ?? []) known.add(`uniform sampler2D ${name}`)
         for (const name of taken(bytes.toString())) if (!known.has(name)) out.push(`${path}: the game gives it no ${name}`)
       }
       continue
