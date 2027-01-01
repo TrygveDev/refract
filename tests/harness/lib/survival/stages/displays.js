@@ -12,6 +12,8 @@ const WORN = 1.6885
 const WORN_SMALL = 0.90075
 /** How far above the feet of a stand the middle of a flat item is that it wears, and how far before them. */
 const WORN_FLAT = [2.1963, 0.2734]
+/** How much higher one is from 1.16.2 on whose middle is at the bottom of a block and that doesn't shine, or it would be lit from the block below (`worn_at` in engine/steps/s761_762/display.calx). */
+const LIFTED = 0.23125
 /** How far below an item display that lies on a block the stand is that its dropped or thrown item rides: high enough for the item to be lit from the block it is in. */
 const BELOW = 0.1725
 /** How far above a cart's place, and a boat's, 26.4.1 has a rider. */
@@ -80,13 +82,17 @@ export default {
       await expect('both removed', [])
 
       const then = Date.now()
-      /** How the client shows the diamond now: `worn`, or as the `dropped` or `thrown` one that rides the stand. */
+      /** How the client shows the diamond now: `worn`, `lifted` if it is worn so far up that it is lit from its own block, or as the `dropped` or `thrown` one that rides the stand. */
       const how = () => {
         const seated = seats(all())
         const on = heads(all(), protocol)
         for (const e of stands()) {
           const below = y - (e.position.y - client.lift)
-          if (/diamond/.test(ctx.shownRaw(on.get(e.id) ?? null) ?? '')) return Math.abs(below - WORN_FLAT[0]) < NEAR && Math.abs(Math.hypot(e.position.x - x, e.position.z - z) - WORN_FLAT[1]) < NEAR ? 'worn' : `worn ${below} below`
+          if (/diamond/.test(ctx.shownRaw(on.get(e.id) ?? null) ?? '')) {
+            const before = Math.abs(Math.hypot(e.position.x - x, e.position.z - z) - WORN_FLAT[1]) < NEAR
+            if (before && Math.abs(below - WORN_FLAT[0]) < NEAR) return 'worn'
+            return before && Math.abs(below - WORN_FLAT[0] + LIFTED) < NEAR ? 'lifted' : `worn ${below} below`
+          }
           const rider = [...seated].find(([, mount]) => mount === e.id)?.[0]
           const name = client.bot.entities[rider]?.name ?? ''
           if (Math.abs(below - BELOW) < NEAR) { if (/^item(_stack)?$/i.test(name)) return 'dropped'; if (/^snowball$/i.test(name)) return 'thrown' }
@@ -99,7 +105,7 @@ export default {
         if (!await ctx.until(() => how() === wanted && (protocol < 751 || burns() === bright), 1500)) ctx.problem(`${what}: the client has the diamond ${how()} on a stand that burns: ${burns()}, and should have it ${wanted}`, lines())
       }
       await server.order(`summon item_display ${x} ${y} ${z} {Tags:["show"],item:{id:"minecraft:diamond",count:1}}`)
-      await shows('a diamond', protocol >= 751 ? 'worn' : protocol >= 477 ? 'thrown' : 'dropped', false)
+      await shows('a diamond', protocol >= 751 ? 'lifted' : protocol >= 477 ? 'thrown' : 'dropped', false)
       const diamond = () => heard.since(then, /^entity_metadata$/).some(p => /diamond/.test(p.data.metadata.map(m => m.value && typeof m.value === 'object' ? ctx.shownRaw(m.value) : '').join()))
       if (protocol < 751 && !await ctx.until(diamond, 1500)) ctx.problem('what rides the stand is no diamond', lines())
       await server.order(`data merge entity ${show} {brightness:{sky:15,block:15}}`)
