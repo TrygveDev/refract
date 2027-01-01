@@ -10,7 +10,7 @@ const INSTANT = new Set(['InstantHealth', 'InstantDamage', 'Saturation'])
 // What the client works out by itself from an effect it has. Speed and Slowness aren't here: the
 // server sends the speed itself, as an attribute.
 const FELT = new Set(['Haste', 'MiningFatigue', 'JumpBoost', 'Nausea', 'Blindness', 'NightVision', 'Invisibility', 'Levitation', 'SlowFalling', 'ConduitPower', 'DolphinsGrace', 'Darkness', 'Weaving'])
-// Darkness is a fog that closes in, and Blindness is the only thing like it before 1.19.
+// Darkness is a fog that closes in, and Blindness is the only thing like it before 1.19. It comes and goes, as nobody can begin to sprint with it.
 const MEANT = { Darkness: 'Blindness' }
 const SECONDS = 30
 const vanilla = name => name === 'BadLuck' ? 'unluck' : name.replace(/(?!^)([A-Z])/g, '_$1').toLowerCase()
@@ -43,6 +43,10 @@ export default {
           if (as.length !== 1 || as[0] !== name) ctx.problem(`${name}: the client shows ${row.as ?? 'nothing'}`)
           else if (row.amplifier !== 1 || Math.abs(row.duration - SECONDS * 20) > 20) ctx.problem(`${name}: the client shows strength ${row.amplifier} for ${row.duration} ticks, not 1 for ${SECONDS * 20}`)
         } else if (row.as !== MEANT[name] && as.some(a => FELT.has(a) || a.startsWith('effect'))) ctx.problem(`${name}, which the client lacks, becomes ${row.as}`)
+        if (MEANT[name] && !has.has(name)) {
+          if (!await ctx.until(() => !now.size, 4000)) ctx.problem(`${name}: it never gets light again`)
+          else if (!await ctx.until(() => now.size, 4000)) ctx.problem(`${name}: it gets dark only once`)
+        }
         await server.ask(`effect clear ${me}`)
         if (!await ctx.until(() => !now.size, 1000)) { ctx.problem(`${name}: the client still has ${[...now.keys()].map(id => names.get(id))} after it was cleared`); now.clear() }
       }

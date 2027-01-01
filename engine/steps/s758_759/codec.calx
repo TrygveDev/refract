@@ -96,6 +96,7 @@ impl Handler<Store> for Respawn {
     fn run(ctx: mut Ctx<Store>) ! Error {
         // The client starts a new player, and the server sends the effects it still has again.
         ctx.store.endless.clear()
+        ctx.store.dark.clear()
         let kind = try ctx.r.string(MAX_STRING)
         try dimension(mut ctx, kind)
         // World name, hashed seed, game mode, previous game mode, debug, flat, keep metadata.
