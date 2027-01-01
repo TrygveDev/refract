@@ -3,6 +3,7 @@
 module steps.s758_759.serverbound
 
 import step.{Ctx, Handler}
+import steps.s758_759.dark.{BLINDNESS, put_effect}
 import steps.s758_759.digs.{START, STOP, Unfinished}
 import steps.s758_759.store.{Store}
 import types.fires.{beside}
@@ -58,12 +59,51 @@ impl Handler<Store> for Swing {
     }
 }
 
-/// `position` and `position_look`, unchanged. The step sees by them how far the player is from what they dug (`digs`), and what `Move` does.
+/// Goes on with the dark the player is in. `last` is whether the host has come back for the last time.
+pub fn darkens(ctx: mut Ctx<Store>, last: bool) {
+    if not ctx.store.dark.is_here() { return }
+    let now = ctx.now()
+    let told = ctx.store.dark.beats(now)
+    is_blinded(mut ctx, told)
+    if ctx.store.dark.calls.asks(true, now, last) { ctx.come_back() }
+}
+
+/// Makes the client blind for so many ticks, or has it see again after 0.
+pub fn is_blinded(ctx: mut Ctx<Store>, told: i64?) {
+    let ticks = told else return
+    var w = Writer.new()
+    if ticks == 0 {
+        w.varint(ctx.store.player)
+        w.varint(BLINDNESS)
+        ctx.to_client("remove_entity_effect", w)
+        return
+    }
+    put_effect(mut w, ctx.store.player, BLINDNESS, 0, i32.wrap(ticks), ctx.store.dark.flags ?? 0)
+    ctx.to_client("entity_effect", w)
+}
+
+/// `entity_action` (vanilla `player_command`), unchanged. The step sees by it whether the player sneaks or sprints, for the dark.
+pub struct Acts {}
+
+impl Handler<Store> for Acts {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        _ = try ctx.r.varint()
+        ctx.store.dark.does(try ctx.r.varint())
+        ctx.pass()
+    }
+}
+
+/// `position` and `position_look`, unchanged. The step sees by them how far the player is from what they dug (`digs`), whether they walk in the dark, and what `Move` does.
 pub struct Walk {}
 
 impl Handler<Store> for Walk {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        if not ctx.store.digs.is_empty() { ctx.store.digs.stands(try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64()) }
+        if not ctx.store.digs.is_empty() or ctx.store.dark.is_here() {
+            let (x, y, z) = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+            ctx.store.digs.stands(x, y, z)
+            ctx.store.dark.stands(x, z, ctx.now())
+            darkens(mut ctx, false)
+        }
         try Move.run(mut ctx)
     }
 }

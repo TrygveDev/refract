@@ -55,6 +55,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.9 to 1.21.1, a command or a plugin can teleport the horse or boat you steer.** You were put back where you came from at once, on 0.5.0 too. Whoever sits behind you comes along.
 - **In a data pack's or a plugin's world where time stands still, it is as light as on 26.4, up to 1.21.10.** It was midnight on 1.16 to 1.21.10, and day and night came and went on 1.15.2 and older.
 - **On 1.8 you can stay on top of a shulker.** After at most ten seconds you used to sink into it and be put back again and again, until it moved.
+- **On 1.8 to 1.18.2 you can run from a warden.** Its darkness used to make you blind, and then you couldn't start to sprint. Now it comes and goes every few seconds as on 26.4, and stays away while you walk.
 - **On 1.9 to 26.1 a geyser throws up your boat, your horse and whatever else you steer**, as high as on 26.4. You can steer out of the jet, and the fall hurts as much as it does there.
 - **On 1.14 to 1.21.4, some newer blocks no longer change when an arrow hits them, with the pack.** From 1.16 on planks and logs such as cherry and mangrove could turn into another kind, and up to 1.16.5 a copper grate could vanish, each until you came back to the place.
 - **On 1.14 to 1.21.3, kelp, twisting vines and weeping vines are themselves as soon as you place them, with the pack.** Kelp in particular looked like a dripleaf or another newer plant for a moment.
