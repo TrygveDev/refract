@@ -118,8 +118,13 @@ export default {
     const treasures = seen => [...seen].filter(([, b]) => TREASURE.test(b?.name))
     // Each time the chunk comes: what is in it before anything else changes it, and which blocks have data of their own, by their height.
     const came = []
-    const loads = corner => { if (corner.x >> 4 === CHUNK[0] && corner.z >> 4 === CHUNK[1]) came.push({ at: Date.now(), seen: look(), data: tiles }) }
-    let tiles = []
+    const loads = corner => {
+      // On 1.14 to 1.16.5 the light comes first, and the bot makes an empty chunk for it.
+      if (!tiles || corner.x >> 4 !== CHUNK[0] || corner.z >> 4 !== CHUNK[1]) return
+      came.push({ at: Date.now(), seen: look(), data: tiles })
+      tiles = null
+    }
+    let tiles = null
     const packet = p => { if (p.x === CHUNK[0] && p.z === CHUNK[1]) tiles = (p.blockEntities ?? []).map(e => (e.value?.y?.value ?? e.y) - client.lift) }
     client.wire.prependListener('map_chunk', packet)
     world.on('chunkColumnLoad', loads)
