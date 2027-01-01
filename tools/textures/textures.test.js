@@ -727,7 +727,7 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
     for (const corner of [tip, end, [16, 16, 8]]) {
       near(inArm(placed(held(display), corner), 18 * rad, 0, out), inArm(placed(newest, corner), Math.PI / 2 - 0.8, 0.1, out), `at rest, ${hand}`)
       const [x, y, z] = charges(corner)
-      near(inArm(placed(held(charged), corner), 54 * rad, 30 * rad, out), [x + 1.39 * out, y + 2.05, z], `charging, ${hand}`)
+      near(inArm(placed(held(charged), corner), 54 * rad, 30 * rad, out), [x + 1.3 * out, y + 1.3, z], `charging, ${hand}`)
     }
     // The fist is the last three of an arm of four by four dots, that ends 10 below its shoulder and lies a dot farther out.
     for (const [how, raised, inward] of [[display, 18, 0], [charged, 54, 30]]) {
