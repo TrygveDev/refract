@@ -7,6 +7,7 @@ import { startFilm } from './film.js'
 import { clickAll } from './clicks.js'
 import { showGallery } from './gallery.js'
 import { hears, playSounds } from './heard.js'
+import { readPng, shining } from './picture.js'
 import { expect, fromMiddle, slotPoint } from './player.js'
 import { restart } from './restart.js'
 import { tour } from './tour.js'
@@ -248,7 +249,7 @@ async function showItems (t, items, names) {
  * each part optional and played in that order. See docs/dev/REAL_CLIENTS.md.
  */
 export function sceneFrom (scene) {
-  const known = ['world', 'protected', 'beside', 'files', 'data_packs', 'operator', 'menu', 'subtitles', 'max_fps', 'mipmaps', 'fast_graphics', 'view', 'own', 'players_own', 'players', 'errors', 'commands', 'gallery', 'pages', 'clicks', 'entities', 'blocks', 'on', 'items', 'names', 'sounds', 'steps', 'shots']
+  const known = ['world', 'protected', 'beside', 'files', 'data_packs', 'operator', 'menu', 'subtitles', 'max_fps', 'mipmaps', 'fast_graphics', 'view', 'own', 'players_own', 'slow', 'players', 'errors', 'commands', 'gallery', 'pages', 'clicks', 'entities', 'blocks', 'on', 'items', 'names', 'sounds', 'steps', 'shots']
   const odd = Object.keys(scene).filter(k => !known.includes(k))
   if (odd.length) throw new Error(`a scene has no ${odd.join(', ')}; it has ${known.join(', ')}`)
   const before = (scene.commands ?? []).map(command => ({ command }))
@@ -323,6 +324,9 @@ async function play (t, steps) {
   // Where in the client's log the last thing was done that can make a sound.
   let from = 0
   let film = null
+  // What must not shine through in the pictures from here on, and how much of each did.
+  let shines = null
+  let shone = []
   for (const [i, step] of steps.entries()) {
     const [kind] = Object.keys(step)
     if (!['wait', 'shot', 'hears'].includes(kind)) from = client.lines.length
@@ -331,7 +335,18 @@ async function play (t, steps) {
         case 'command': server.command(step.command.replaceAll('{player}', t.name)); await t.sleep(100); break
         case 'stand': await t.stand(step.stand, step.look); break
         case 'wait': await t.sleep(step.wait); break
-        case 'shot': t.shot(step.shot); break
+        case 'shot': {
+          const file = t.shot(step.shot)
+          if (shines) shone.push(Object.assign(notes, shining(readPng(fs.readFileSync(path.join(t.shotsDir, file))), shines.item, shines.picture)))
+          break
+        }
+        case 'shines': [shines, shone] = [step.shines, []]; break
+        case 'shone': {
+          Object.assign(notes, { dots: shone.reduce((sum, s) => sum + s.dots, 0), patches: shone.filter(s => s.patch >= 20).length, pictures: shone.length })
+          shines = null
+          expect(notes.dots <= step.shone.dots && notes.patches <= step.shone.patches, `the item shines through on ${notes.dots} dots, and as a patch in ${notes.patches} of ${notes.pictures} pictures`)
+          break
+        }
         case 'film':
           notes.ms = await t.film(step.film, step.part ?? [480, 270], async () => {
             for (const one of step.commands) await (typeof one === 'number' ? t.sleep(one) : server.command(one.replaceAll('{player}', t.name)))

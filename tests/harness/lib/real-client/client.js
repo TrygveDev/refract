@@ -1,8 +1,9 @@
 // Mojang's client, started on a hidden display and driven with its own keys and mouse.
 
+import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { startProcess } from '../proc.js'
+import { startProcess, waitForLine } from '../proc.js'
 import { logSounds } from './heard.js'
 import { offlineUuid, startLine } from './mojang.js'
 
@@ -24,6 +25,15 @@ export const REFUSED = /disconnected with reason|Incomplete server tags|Couldn't
 /** The last thing a client logs about loading what it draws with: `gui` where there is no `mob_effects`, as in
  *  1.21.10 and newer. Before 1.14 that is over before it connects. */
 export const LOADED = /Created: .*(?:textures-atlas|mob_effects|\/gui\.png)/
+
+/** And the first about loading a server's pack, up to 1.12.2. */
+const BEGINS = /Reloading ResourceManager: Default, /
+
+const CHAT = /\[CHAT\]/
+
+/** How many programs a slow game shares its processor with while it loads a pack, and for how long: a little more than a game may be silent without `long_load`. */
+const OTHERS = 4
+const SLOWED = 35000
 
 /**
  * Games that can stop at the click that joins, until the mouse or a key does something more. They draw a frame in the middle of the click and
@@ -71,8 +81,9 @@ export function serverList (name, address) {
  * Starts the client `installed` describes and lets it join `server` ("host", "port") by itself.
  * Returns a handle with its log lines and the player's hands. With `sounds` its log says what it plays (heard.js).
  * With `byMenu` it isn't told of the server, and joins once it has loaded and `joinByMenu` is called.
+ * A `slow` one has a single processor, and shares it with others for the first 35 seconds in which it loads a server's pack.
  */
-export function startClient (installed, { display, dir, logFile, name, server, account, keys, options = {}, memory = '2G', sounds = false, byMenu = false }) {
+export function startClient (installed, { display, dir, logFile, name, server, account, keys, options = {}, memory = '2G', sounds = false, byMenu = false, slow = false }) {
   // 1.17, told to join at start, draws the connect screen before it has the shaders for it and
   // crashes, on Mojang's server too. It joins through its menu, as a player does.
   byMenu ||= installed.values.version_name === '1.17'
@@ -115,7 +126,8 @@ export function startClient (installed, { display, dir, logFile, name, server, a
       game_directory: game
     }
   })
-  const proc = startProcess(installed.java.java, [...line, ...extra], {
+  const [program, ...rest] = [...slow ? ['taskset', '-c', '0'] : [], installed.java.java, ...line, ...extra]
+  const proc = startProcess(program, rest, {
     cwd: game,
     logFile,
     label: 'client',
@@ -131,6 +143,28 @@ export function startClient (installed, { display, dir, logFile, name, server, a
     }
   })
 
+  // How long it took to load the server's pack, in milliseconds, until the player reads the chat again. Up to 1.12.2 the game says that it made the
+  // large picture before it has put anything on it, and stands still for most of the time after that.
+  let loadedFor = null
+  if (slow) {
+    waitForLine(proc, BEGINS, 300000).then(async () => {
+      const [began, from] = [Date.now(), proc.lines.findIndex(l => BEGINS.test(l))]
+      const others = Array.from({ length: OTHERS }, () => spawn('taskset', ['-c', '0', 'sh', '-c', 'while :; do :; done'], { stdio: 'ignore' }))
+      const rest = () => { for (const other of others) other.kill('SIGKILL') }
+      const enough = setTimeout(rest, SLOWED)
+      const loaded = () => {
+        const made = proc.lines.findIndex((l, i) => i >= from && LOADED.test(l))
+        return made >= 0 && proc.lines.slice(made).some(l => CHAT.test(l))
+      }
+      try {
+        if (await within(300000, () => loaded() || !proc.alive()) && loaded()) loadedFor = Date.now() - began
+      } finally {
+        clearTimeout(enough)
+        rest()
+      }
+    }).catch(() => {})
+  }
+
   /** `last` is called with the button still down. */
   const press = async (button, ms, last) => {
     display.buttonDown(button)
@@ -145,6 +179,7 @@ export function startClient (installed, { display, dir, logFile, name, server, a
     name,
     version: installed.values.version_name,
     startLine: line,
+    loadedFor: () => loadedFor,
     /** Multiplayer, Direct Connection, Join Server, for a client that was not told to join at start. `seen` waits until the menu shows. */
     async joinByMenu (seen = async () => {}) {
       if (!byMenu) return

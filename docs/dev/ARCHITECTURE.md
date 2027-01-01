@@ -107,7 +107,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   spyglass.calx         The narrow view through a spyglass, for a client that has none.
   brushing.calx         The arm and the sound of the player's own brush at work, for a client that has none.
   riptide.calx          The push of a trident with Riptide, for a client that has no tridents.
-  geysers.calx          The jet of a geyser, the gas over a hot spring and how a jet throws its player up, for a client that has none of it.
+  geysers.calx          The jet of a geyser, the gas over a hot spring and how a jet throws up its player and what they steer, for a client that has none of it.
   world_events.calx     The sound, the smoke and the sparks of what happens in the world and an older game has no word for, and what a block sounds like that breaks (gen/breaks.calx).
   explosions.calx       The sound, the cloud and the smoke of an explosion, for a game that shows them all alike.
   unheard.calx          The thunder, the gear that breaks and, on 1.8, what is picked up, which today's server leaves to the game and an older game to the server.
@@ -127,6 +127,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   guess.calx            What such a client shows after a click, by the rules of its own game.
   checksums.calx        What a client from 1.21.5 on means by the checksum of a stand-in it clicks on.
   kept_packs.calx       Which resource packs a client has, so that it keeps them when the server restarts under it.
+  long_load.calx        Lets a game up to 1.11.2 take longer than half a minute to load a pack: sends it nothing meanwhile but a question that it answers when it is done.
   session.calx          Per-connection storage and per-side protocol states.
   settings.calx         The operator's settings: the catalog, and one connection's values.
   diag.calx             What one connection lost, consumed or substituted, for debug mode.
@@ -313,10 +314,7 @@ ways, as the two ends are once the logins are over.
   (`ctx.ask_block(at)`), for when the server refused something without saying what is there. The
   host answers by sending the client that block as the server would, through `clientbound` like
   any other packet. A host that can't may ignore them. The plugin sends the positions to
-  the player's region and reads the block there (`plugin/blocks.calx`). `around` is the same for the
-  six blocks beside a place (`ctx.ask_around(at)`), which a client with a texture pack may have changed by
-  itself. There the plugin tells only those the pack uses that way and that have air beside them, so nothing a server
-  hides from its players is given away. What a region sends goes out as the next tick starts, after what the server
+  the player's region and reads the block there (`plugin/blocks.calx`). What a region sends goes out as the next tick starts, after what the server
   itself changed in this one. So `plugin/asking.calx` leaves out an answer about a block the server has told of since
   the question went, or a plant whose root was dug would come back after it fell.
 
@@ -327,7 +325,8 @@ ways, as the two ends are once the logins are over.
   `springs` is the potent sulfur near a player whose game has no geysers, once a second. The region reads how much water is on each and
   how far the jet comes (`plugin/springs.calx`), sends the particles of the next 20 ticks one tick at a time, and tells the engine of the
   jets in a `custom_payload` that goes no further. While a jet is near, the engine looks at each of the player's moves and
-  pushes them for it.
+  pushes them for it. For a boat or a mount they steer it looks at each `vehicle_move` and says in an `entity_velocity` how
+  fast that goes on. Both come a round trip later, so it works out where the player will be by then.
 
   `skins` are the names and UUIDs of players whose skin a mannequin has, if the server knows no more of it. The newest game asks Mojang by itself. For an older one the
   plugin's global part does (`plugin/skins.calx`), with the same two requests, one at a time and no call waiting for them. The answer is a `custom_payload` that goes

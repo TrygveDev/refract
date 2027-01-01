@@ -15,7 +15,7 @@ import steps.all.{step_between}
 import steps.s777_778.numbers.{go_past_numbers}
 import types.patch.{MAX_STACK_SIZE, own_word}
 import types.substitute.{StandIn, numeric_stand_in, rarity_color, stand_in}
-import wire.{Reader, Writer, to_hex}
+import wire.{MAX_STRING, Reader, Writer, to_hex}
 
 const SERVER: i32 = 779
 
@@ -79,11 +79,16 @@ fn stand_ins(client: i32, count: i32) -> List<StandIn?> ! Error {
     return out
 }
 
+// The model the client draws for a bucket of sulfur cube. 1.21.11 added three components before it.
+fn item_model(client: i32) -> i32 { return if client < 774 { 7 } else { 10 } }
+
 // Goes past component `c` of a stand-in as a client from 1.21.5 on has it. It is the mark or the name, both NBT, how many go in
 // a slot, a number, what a newer weapon does, or what makes leather armor look like copper: its dye, and that the tooltip doesn't tell of it.
 fn go_past(c: i32, r: mut Reader, client: i32) ! Error {
     if c == MAX_STACK_SIZE {
         _ = try r.varint()
+    } else if c == item_model(client) {
+        _ = try r.string(MAX_STRING)
     } else if c == TOOLTIP_770 {
         // Not all of it, and one component.
         for _ in 0..3 { _ = try r.varint() }
@@ -136,7 +141,7 @@ fn hashed(stack: List<u8>, client: i32) -> List<u8> ! Error {
     for _ in 0..added {
         let c = try r.varint()
         w.varint(c)
-        if [MAX_STACK_SIZE, TOOLTIP_770, NUMBERS_770, DYE_770].contains(c) {
+        if [MAX_STACK_SIZE, TOOLTIP_770, NUMBERS_770, DYE_770, item_model(client)].contains(c) {
             try go_past(c, mut r, client)
             w.i32(0)
         } else {
