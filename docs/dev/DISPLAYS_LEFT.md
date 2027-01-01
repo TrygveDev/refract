@@ -55,7 +55,21 @@ What it cost, six rounds of the pack just before and of this one in Mojang's own
 
 The rounds of one pack lie up to 1.8 s apart. The most it may take was half a second.
 
-**Not done, by choice:** a second and a third model of each for sizes in between, and models for the 2,900 exact states a block can have that its item doesn't show, such as lit or open. Trial packs with them were 1.34 to 1.47 and 2.11 to 2.24 MB larger, and took up to 1.5 s longer on 1.19.3 (run 52487110805, three rounds). They stay counted as missing. 1.9 to 1.13.2 have the two sizes of a head: a model there takes a number that says how worn a tool is, and a block has none.
+The same for the step from four sizes of blocks to six of everything (run 53058851014, six rounds, and 53062385793, ten on 1.18.2 and six on 1.17.1):
+
+| | First time, before | After | Later, before | After | MB more to download |
+|---|---|---|---|---|---|
+| 1.14.4 | 7.97 | 8.18 | 8.60 | 8.90 | 0.51 |
+| 1.16.5 | 9.96 | 10.11 | 6.00 | 5.98 | 0.53 |
+| 1.17.1 | 18.68 | 18.97 | 18.05 | 18.91 | 0.54 |
+| 1.18.2 | 7.71 | 7.50 | 7.32 | 7.46 | 0.54 |
+| 1.19.3 | 2.37 | 2.67 | 2.45 | 2.47 | 0.56 |
+
+**What burns, hangs or is joined to its neighbours** looks so too: lanterns and chains, torches of all kinds and on a wall, campfires, redstone lamps and furnaces that are lit, glass panes, iron bars, fences, and candles by how many there are and whether they burn.
+Their item has one look, and these have 337 others. Each is a model of its own in the pack, numbered by the state it shows (`tools/textures/displayed.js`). One that is only turned another way isn't counted: its stand turns it. So 62 blocks have all of their states there.
+
+**Not done, by choice:** a second and a third model of each for sizes in between, and models for the other states a block can have that its item doesn't show. Most of those are walls (1,000 looks), doors that are open, and stairs at a corner. Trial packs with more sizes and with all 2,900 states were 1.34 to 1.47 and 2.11 to 2.24 MB larger,
+and took up to 1.5 s longer on 1.19.3 (run 52487110805, three rounds). They stay counted as missing. 1.9 to 1.13.2 have the two sizes of a head: a model there takes a number that says how worn a tool is, and a block has none.
 
 ## 3. Also left
 
