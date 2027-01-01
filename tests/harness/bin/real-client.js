@@ -778,7 +778,7 @@ run(async () => {
   // Without --pack nobody answers the game's question, and whether it comes would hang on how soon the packs are made.
   const packs = !values.pack ? 'newer_textures = false\n' : `${BY_CHAT.includes(values.pack) ? '' : 'newer_textures_1_8 = true\n'}newer_sounds = ${pack.sounds}\n`
   const settings = values.settings ? fs.readFileSync(values.settings, 'utf8') : `debug = true\ntrace = true\ntrace_lines_per_tick = 200\n${packs}`
-  if (pack && readsTrace(pack) && !/^trace = true\s*$/m.test(settings)) throw new Error(`--pack ${values.pack} reads the trace, so the settings need \`trace = true\``)
+  if (pack && readsTrace(pack) && !['debug', 'trace'].every(name => new RegExp(`^${name} = true\\s*$`, 'm').test(settings))) throw new Error(`--pack ${values.pack} reads the trace, so the settings need \`debug = true\` and \`trace = true\``)
   // The server's own pack without one of Refract's.
   if (pack?.answer === 'own') pack.alone = /^newer_textures = false\s*$/m.test(settings)
 

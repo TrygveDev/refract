@@ -7,7 +7,6 @@ import nbt.tag.{Form, copy}
 import std.bytes.{base64}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through, WAKE}
-import steps.s736_751.store.{THIN_AT_ONCE}
 import steps.s761_762.displays.{board, camera, displayed, enlarges, go_on, is_put, is_turned, leads, metadata, mounted, remove, sits, spawn, step_by, teleport, turned_over}
 import steps.s761_762.frames.{laden}
 import steps.s761_762.mounts.{Mount, PLAYER, newcomer}
@@ -37,6 +36,9 @@ const EVENT_RECORD: i32 = 1010
 const EVENT_RECORD_STOP: i32 = 1011
 const EVENT_BREAK: i32 = 2001
 const EVENT_BRUSHED: i32 = 3008
+
+/// 1.18.2, the last that doesn't have the dark of a warden (`steps.s758_759.dark`).
+const LACKS_THE_DARK: i32 = 758
 
 /// 1.13, the first that keeps the entities of a chunk it gets once more as a whole one.
 const KEEPS_ENTITIES: i32 = 393
@@ -399,7 +401,7 @@ impl Quick<Store> for Put {
     }
 }
 
-/// `custom_payload`: the host has come back (`Ctx.come_back`), which ends here unless step s736_751 may have something due too. So does which blocks the pack has at full size (`types.full`).
+/// `custom_payload`: the host has come back (`Ctx.come_back`), which ends here unless step s758_759 or s736_751 may have something due too. So does which blocks the pack has at full size (`types.full`).
 pub struct Payload {}
 
 impl Handler<Store> for Payload {
@@ -415,7 +417,7 @@ impl Handler<Store> for Payload {
             return
         }
         let last = try ctx.r.bool()
-        if ctx.words.client < THIN_AT_ONCE { ctx.pass() }
+        if ctx.words.client <= LACKS_THE_DARK { ctx.pass() }
         try go_on(mut ctx, last)
     }
 }
