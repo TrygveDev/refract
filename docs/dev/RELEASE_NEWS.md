@@ -18,6 +18,7 @@ Before the next release, move those details into its release files. Remove each 
 - On 1.9 to 1.13.2 with the pack you can see how worn your spear is while you charge, on foot and on a mount.
 - On 1.9 to 1.12.2 with the pack you can see how worn your trident is while you aim.
 - On 1.9 to 1.13.2 you can read and hit a wall hanging sign in the middle of its block, even from the side.
+- **On 1.9 to 1.10.2 with the pack, aim at a shulker box from two blocks away for a moment before you open it.** You keep the block in your hand even when you hold the button down. Sneak to put it down.
 - On 1.9 to 1.13.2 with the pack, a brush and a warped fungus on a stick show how many uses they have left to within one pixel on the bar.
 - On 1.21.9 to 26.2 with the pack, a grown shelf mushroom stops you, holds you and is hit about where you see it. You used to walk through most of it.
 - On 1.17 to 1.21.8 with the pack, the middle of a tall icicle is as thick to aim at and bump into as it looks, and fewer clicks go past the thin piece next to its tip.
