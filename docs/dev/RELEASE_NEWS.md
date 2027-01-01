@@ -53,6 +53,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.14 to 1.15.2, wolf armor shows how worn it is, with the pack.** The bar hides while you ride.
 - **On 1.8 you can turn the pack on with one click**, if you have used a server's pack in that game before. The chat message has a new button for it, and still tells everybody else to make the folder first.
 - **Up to 1.18.2, no hole stays behind when you are teleported while you dig.** The block was still there for the server, and now you see it again after a second or two. A block you put down at that moment no longer stays as a ghost either.
+- **On 1.9 to 1.21.1, a command or a plugin can teleport the horse or boat you steer.** You were put back where you came from at once, on 0.5.0 too. Whoever sits behind you comes along.
 - **In a data pack's or a plugin's world where time stands still, it is as light as on 26.4, up to 1.21.10.** It was midnight on 1.16 to 1.21.10, and day and night came and went on 1.15.2 and older.
 - **On 1.8 you can stay on top of a shulker.** After at most ten seconds you used to sink into it and be put back again and again, until it moved.
 - **On 1.9 to 26.1 a geyser throws up your boat, your horse and whatever else you steer**, as high as on 26.4. You can steer out of the jet, and the fall hurts as much as it does there.
@@ -104,7 +105,7 @@ Players and owners have these already. Use a line when it fits, such as in an an
 - **On 1.16 to 1.16.5, dripstone, sulfur spikes, icicles, spore blossoms and hanging roots are there as soon as you place them, with the pack.** They used to appear after the server responded, and a torch in your off hand swung first.
 - **On 1.19.3 to 1.20.2, an oxidized copper trapdoor opens as soon as you click it, with the pack.**
 - **On 1.19.4 to 1.21.5, a copper golem statue shows cracks as you mine it, with the pack.**
-- **You hear a sulfur cube leave its bucket on 1.8 to 26.1.2.** With the pack your arm moves as you click the ground, and the bucket no longer takes up water it is clicked on. On 1.14 to 1.20.4 only one goes in a slot, as it should.
+- **You hear a sulfur cube leave its bucket on 1.8 to 26.1.2.** With the pack from 1.9 the bucket no longer takes up water when you click it. On 1.21.2 to 26.1.2 this works without the pack too. On 1.14 to 1.20.4 with the pack only one goes in a slot, as it should.
 - **On 1.13 to 26.2, you lie the right way in a straw bed with the pack.** You used to lie across it with your head on the ground, and always looked south. While somebody sleeps in one, the half under their head is a yellow bed.
 - **On 1.20.3 to 26.2, a click on a straw bed no longer opens and shuts a trapdoor for a moment with the pack.** You also break the bed as fast as you should.
 - **You hear and see it when you break a dried ghast through 1.21.5, resin through 1.21.3, a decorated pot through 1.19.3 or an azalea through 1.16.5.** They used to vanish without a sound or a crumb. A pot you break by hand no longer sounds like one a tool smashes.
