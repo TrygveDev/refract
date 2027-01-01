@@ -33,6 +33,13 @@ pub struct Nautilus {
     pub saddled: bool = false
 }
 
+/// What lifts another player on a nautilus into the saddle.
+pub struct Seat {
+    pub vehicle: i32
+    pub rider: i32
+    pub id: i32
+}
+
 pub struct Store {
     /// Item stacks and particles from 1.21.11 to 1.21.10.
     pub down: Items
@@ -57,6 +64,9 @@ pub struct Store {
     pub mount: Mount
     /// Every nautilus, the one the player sits on by a horse of its own (`ridden`), and the chunk they are in.
     pub nautiluses: Map<i32, Nautilus>
+    /// By both IDs, so either one leaving takes away the seat. The two before this range are for the player's own mount.
+    pub seats: Map<i32, Seat>
+    pub next_seat: i32 = -671088638
     pub ridden: i32? = none
     pub chunk: (i32, i32) = (0, 0)
 }
@@ -74,7 +84,7 @@ pub fn new_store() -> Store {
     down_ids.maps.value.effects = maps.table(774, 773, Registry.Effect)
     var up_ids = Ids.between(773, 774)!
     up_ids.maps.value.effects = maps.table(773, 774, Registry.Effect)
-    return Store { down: Items.new(down_ids)!, up: Items.new(up_ids)!, entities: Map<i32, i32>(), game_time: none, anger: Map<i32, Anger>(), underwater_music: [], closer_water_fog: [], names: Map<i32, List<u8>>(), mount: Mount.new(), spears: Spears.new(), nautiluses: Map<i32, Nautilus>() }
+    return Store { down: Items.new(down_ids)!, up: Items.new(up_ids)!, entities: Map<i32, i32>(), game_time: none, anger: Map<i32, Anger>(), underwater_music: [], closer_water_fog: [], names: Map<i32, List<u8>>(), mount: Mount.new(), spears: Spears.new(), nautiluses: Map<i32, Nautilus>(), seats: Map<i32, Seat>() }
 }
 
 /// 1.8 holds a use of the sword it is shown for a spear by itself, and the others up to 1.21.1 have to be asked for how long they do.

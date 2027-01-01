@@ -9,6 +9,7 @@ Check each claim against the release notes or [compatibility report](../COMPATIB
 Record later changes here when the pull request title alone would miss something important.
 Before the next release, move those details into its release files. Remove each line once you have covered it.
 
+- On 1.8 to 1.18.1 you can build a tower under yourself on a server with an anti-cheat plugin. It used to take the jumps for flying and put you back.
 - On 1.9 to 1.21.10 you can charge with a spear while you have a shield in your other hand. Up to 1.21.4 shields are white in their slots until you hold something else.
 - Lodestone compasses keep their shine, even when the lodestone is gone. So do debug sticks through 1.12.2 and end crystals on 1.8.
 - **On 1.11 to 1.21.8 with the pack, you can use what you hold at the sides, the back and the top of a shelf.** You can put a block there, eat and throw, as on 26.4. A click there used to do nothing. On 1.9 to 1.10.2, and without the pack, it works too but takes a moment.
@@ -56,11 +57,14 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.8 you can turn the pack on with one click**, if you have used a server's pack in that game before. The chat message has a new button for it, and still tells everybody else to make the folder first.
 - **Up to 1.18.2, no hole stays behind when you are teleported while you dig.** The block was still there for the server, and now you see it again after a second or two. A block you put down at that moment no longer stays as a ghost either.
 - **On 1.9 to 1.21.1, a command or a plugin can teleport the horse or boat you steer.** You were put back where you came from at once, on 0.5.0 too. Whoever sits behind you comes along.
+- **On 1.21.1 and older, you go on looking where you looked when a command or a plugin teleports the cart, boat or mount you sit on.** Your view used to turn with it, all the time on a train that a plugin moves.
 - **In a data pack's or a plugin's world where time stands still, it is as light as on 26.4, up to 1.21.10.** It was midnight on 1.16 to 1.21.10, and day and night came and went on 1.15.2 and older.
+- **On 1.8 you can click the NPCs and mobs that other plugins show**, such as a shopkeeper in a lobby. Every click used to go to something else. Names that always show do so again over them, and up to 1.12.2 such a fish looks like a fish and no longer like a silverfish.
 - **On 1.16.2 to 1.19.3, items that a plugin shows right on the ground have their colors.** They were black. They are up to a quarter of a block higher now.
 - **On 1.8 you can stay on top of a shulker.** After at most ten seconds you used to sink into it and be put back again and again, until it moved.
 - **On 1.8 to 1.18.2 you can run from a warden.** Its darkness used to make you blind, and then you couldn't start to sprint. Now it comes and goes every few seconds as on 26.4, and stays away while you walk.
 - **On 1.9 to 26.1 a geyser throws up your boat, your horse and whatever else you steer**, as high as on 26.4. You can steer out of the jet, and the fall hurts as much as it does there.
+- On 1.9 to 26.2 with the pack, boats of newer wood rock when you hit them.
 - **On 1.14 to 1.21.4, some newer blocks no longer change when an arrow hits them, with the pack.** From 1.16 on planks and logs such as cherry and mangrove could turn into another kind, and up to 1.16.5 a copper grate could vanish, each until you came back to the place.
 - **On 1.14 to 1.21.3, kelp, twisting vines and weeping vines are themselves as soon as you place them, with the pack.** Kelp in particular looked like a dripleaf or another newer plant for a moment.
 - **On 1.13 to 1.19.3 with the pack, what you hold works again while you look at newer blocks.** You couldn't eat, draw a bow, throw a pearl, raise a shield, empty a bucket or place a torch from your other hand on many of them, such as cherry wood and, up to 1.16.5, deepslate. On 0.5.0 too.
@@ -71,6 +75,8 @@ Before the next release, move those details into its release files. Remove each 
 - **In online mode, players on 1.19.2 and older can chat while everyone else still signs**, with `unsigned-chat-for-older-versions=true` in `calcite.properties`. Until now secure chat had to be off for everybody.
   *For whoever makes the release:* only say this once Calcite is out with that setting ([Calcite #2710](https://github.com/ellipog/calcite/pull/2710)), and name the version.
   Then turn the two ways around in "Chat on a server in online mode" in `plugin/README.md` and in the log (`plugin/unsigned.calx`): `enforce-secure-profile=false` comes first there as long as no released Calcite has the setting.
+- **Many players on older versions cost the server less.** With 50 of them in one village a tick takes a third less, and with 20 in a usual evening a sixth.
+  *For whoever makes the release:* only say this once Calcite is out with plugin API 1.181 ([Calcite #2712](https://github.com/ellipog/calcite/pull/2712)), and name the version. On an older one nothing changes.
 - **On 1.8 to 1.16.5, taking wax off copper with an axe sounds and looks like that.** It used to be the same as scraping, except on copper that had turned all green.
 - **On 1.9 to 1.12.2 with the pack, you hear and see kelp, seagrass and sea pickles break when you pick them.** Nothing was heard before. When somebody else picks them you hear grass or slime up to 1.12.2, and no longer stone.
 - **On 1.17 to 1.19.3, you can click and bump into a sulfur spike where it is, with the pack.** The outline was thinner than the spike.

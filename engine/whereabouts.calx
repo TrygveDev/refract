@@ -9,7 +9,7 @@ const MAX_LIST: usize = 65536
 
 /// The server's IDs of the packets that move a mob. Each starts with the mob's number.
 pub struct Moves {
-    step: i32
+    pub step: i32
     step_and_look: i32
     pub look: i32
     pub path: i32

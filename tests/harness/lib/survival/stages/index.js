@@ -5,7 +5,7 @@ import refused from './refused.js'
 import pickup from './pickup.js'
 import drop from './drop.js'
 import names from './names.js'
-import place from './place.js'
+import place, { placingWhileMoving } from './place.js'
 import fire from './fire.js'
 import text from './text.js'
 import newerTexts from './newer-texts.js'
@@ -78,7 +78,7 @@ import brewing from './brewing.js'
 import anvil from './anvil.js'
 import enchanting from './enchanting.js'
 import beacon from './beacon.js'
-import trading from './trading.js'
+import trading, { tradeAtDeath } from './trading.js'
 import riding from './riding.js'
 import mounts from './mounts.js'
 import longRide from './long-ride.js'
@@ -91,7 +91,7 @@ import thereAndBack from './there-and-back.js'
 import lectern from './lectern.js'
 import workshop from './workshop.js'
 import smithing from './smithing.js'
-import closing from './closing.js'
+import closing, { pickupAtClose } from './closing.js'
 import pockets from './pockets.js'
 import wearing from './wearing.js'
 import bundle from './bundle.js'
@@ -130,7 +130,7 @@ export const STAGES = [
   pickup,
   drop,
   names,
-  place,
+  place, placingWhileMoving,
   fire,
   teleport, teleportKinds,
   text,
@@ -177,7 +177,7 @@ export const STAGES = [
   anvil,
   enchanting,
   beacon,
-  trading,
+  trading, tradeAtDeath,
   riding,
   mounts,
   longRide,
@@ -186,7 +186,7 @@ export const STAGES = [
   lectern,
   workshop,
   smithing,
-  closing,
+  closing, pickupAtClose,
   pockets,
   wearing,
   bundle,
