@@ -1,0 +1,42 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule advance_time false",
+    "gamerule spawn_mobs false",
+    "fill -12 -61 -12 12 -50 12 air",
+    "fill -12 -61 -12 12 -61 12 light_gray_concrete",
+    "summon block_display -6 -58.5 4 {block_state:{Name:\"minecraft:furnace\",Properties:{facing:\"south\",lit:\"true\"}},billboard:\"center\",transformation:{translation:[-0.5f,-0.5f,-0.5f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon block_display -4 -58.5 4 {block_state:{Name:\"minecraft:furnace\",Properties:{facing:\"south\",lit:\"false\"}},billboard:\"vertical\",transformation:{translation:[-0.5f,-0.5f,-0.5f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon block_display -2 -58.5 4 {block_state:{Name:\"minecraft:furnace\",Properties:{facing:\"south\",lit:\"false\"}},billboard:\"horizontal\",transformation:{translation:[-0.5f,-0.5f,-0.5f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon block_display 0 -58.5 4 {block_state:{Name:\"minecraft:oak_stairs\"},billboard:\"center\",transformation:{translation:[-1.0f,-1.0f,-1.0f],left_rotation:[0f,0f,0f,1f],scale:[2f,2f,2f],right_rotation:[0f,0f,0f,1f]},brightness:{sky:15,block:15}}",
+    "summon block_display 2.2 -58.5 4 {block_state:{Name:\"minecraft:chest\"},billboard:\"center\",transformation:{translation:[-0.25f,-0.25f,-0.25f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon block_display -6 -56 4 {block_state:{Name:\"minecraft:crafting_table\"},billboard:\"center\",transformation:{translation:[-0.5f,-0.5f,-0.5f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]},Rotation:[30f,20f]}",
+    "summon block_display -4 -56 4 {block_state:{Name:\"minecraft:crafting_table\"},billboard:\"vertical\",transformation:{translation:[-0.5f,-0.5f,-0.5f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]},Rotation:[30f,20f]}",
+    "summon item_display 4 -58.5 4 {item:{id:\"minecraft:diamond\",count:1},billboard:\"center\",transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]},brightness:{sky:15,block:15}}",
+    "summon item_display 5.5 -58.5 4 {item:{id:\"minecraft:diamond_sword\",count:1},billboard:\"center\",transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[2f,2f,2f],right_rotation:[0f,0f,0f,1f]},brightness:{sky:15,block:15}}",
+    "summon item_display 7 -58.5 4 {item:{id:\"minecraft:diamond\",count:1},billboard:\"center\",transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon item_display 4 -56 4 {item:{id:\"minecraft:emerald\",count:1},billboard:\"vertical\",transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]},brightness:{sky:15,block:15}}",
+    "summon item_display 5.5 -56 4 {item:{id:\"minecraft:furnace\",count:1},billboard:\"center\",transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]},brightness:{sky:15,block:15}}",
+    "summon item_display 7 -56 4 {item:{id:\"minecraft:furnace\",count:1},billboard:\"center\",transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon item_display 0 -55.8 4 {item:{id:\"minecraft:apple\",count:1},billboard:\"center\",transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]},brightness:{sky:15,block:15}}"
+  ],
+  "steps": [
+    {"key": "F1"},
+    {"stand": [0, 0, -4], "look": [0, 2.5, 4]},
+    {"wait": 2500},
+    {"shot": "from the front"},
+    {"stand": [-10, 0, -1], "look": [0, 2.5, 4]},
+    {"wait": 1000},
+    {"shot": "from the left"},
+    {"stand": [5, 0, 11], "look": [0, 2.5, 4]},
+    {"wait": 1000},
+    {"shot": "from behind"},
+    {"stand": [4.5, 0, 2], "look": [4.5, 2.5, 4]},
+    {"wait": 1000},
+    {"shot": "from below and near"},
+    {"command": "time set midnight"},
+    {"stand": [0, 0, -4], "look": [0, 2.5, 4]},
+    {"wait": 1500},
+    {"shot": "at night"}
+  ]
+}
