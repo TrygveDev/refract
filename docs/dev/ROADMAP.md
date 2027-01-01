@@ -344,8 +344,9 @@ packets. What is left:
   (*read in code*, `send_player` in `engine/steps/s754_755/shift.calx`), and after that they look ahead. Only a command or a plugin turns somebody who rides.
 - **1.8 has no off hand.** What is there can't be seen or used, but for a shield, which goes up when the player blocks with a sword (`steps/s047_107/off_hand.calx`). Its inventory has no slot for it, and the game holds one
   thing at a time.
-- **A geyser doesn't throw up a boat or a mount** the player steers, up to 26.1. The server leaves that to the game of who steers, and those have no geysers. The player alone is pushed by an explosion that is nothing else (`engine/geysers.calx`),
-  and an explosion moves no boat. A `vehicle_move` could, but it stops what the player is doing with it. *Read in code.*
+- **A boat in a geyser bobs further up and down on a slow line**, up to 26.1. The server leaves it to the game of who steers to throw it up, and those have no geysers. So `engine/geysers.calx` works out where it is and how fast by
+  the time a word comes, and says how fast it goes on. *Measured* on 1.16.5 beside 26.4.1 with 100 ms each way, over 12 blocks of jet: the first top is within a block for a boat with two in it, a horse, a pig and a happy ghast.
+  A boat that stays goes between 9 and 17 blocks up then, and between 11 and 15 on 26.4.1. The fall hurts as much.
 - **An arrow starts 0.27 blocks lower than a sneaking player's eyes** on 1.13.2 and older, whose player sneaks less deep. The server takes the newer height. *Read in code.*
 
 ### Containers and crafting
@@ -372,8 +373,7 @@ packets. What is left:
 - **The inventory key in a boat with a chest** opens the player's own inventory from 1.12 to 1.18.2. The game says nothing to the server then, unless the player sits on a horse. Who rides a nautilus does, on one that nobody sees
   (`engine/steps/s773_774/ridden.calx`). In a boat that isn't possible, since the player's own game steers it. *Seen in Mojang's own game* on 1.16.5 and 1.18.2.
 - **The bar in the saddle of a nautilus** doesn't turn dark for the two seconds until it can dash again, from 1.9 to 1.21.10: only a camel's does, and that one waits longer. *Seen in Mojang's own games.* On 1.8 a nautilus doesn't dash and shows no hearts, as nothing is done there yet.
-- **A dialog's long text is typed in the chat** up to 1.21.5, because the line of the anvil that shorter ones are written in has room for 30 to 50 letters. A dialog while the
-  player joins, before they are in the world, isn't shown: a game that old can show nothing there but a question about a pack. Start: `engine/steps/s770_771/dialogs.calx`.
+- **A dialog's long text is typed in the chat** up to 1.21.5, because the line of the anvil that shorter ones are written in has room for 30 to 50 letters. Start: `engine/steps/s770_771/dialogs.calx`.
 - **Some clicks with a bundle are answered with the whole window** from 1.17 to 1.20.4: one that finds no room though the bundle has fewer than 64 items, and one on a stand-in that fills a slot with another number of items.
   The game may think of another number than the server, and then something else fits. On a slow connection the player sees an older picture for a moment. *Read in the code* (`engine/steps/s765_766/bundles.calx`).
 
@@ -433,6 +433,9 @@ out. All *read in the client's files* unless it says otherwise.
   where a solid block lies on top of the free place beside it (*seen*, scene `beside-newer-blocks.json`, run 52189336837): that game takes a stand's light from the height of its eyes.
 - **A wind charge is a shulker's bullet** from 1.9 to 1.13.2, with the pack too. The bullet flies as straight and can be hit back, but only by who aims right at it, where 26.4 takes a hit from up to a block beside it (*seen in Mojang's own game*, run 52395908194). Its picture is the one of a real bullet, and a game draws it also when it is told that nobody sees it.
   From 1.14 on a snowball with an empty model carries what the pack shows. Before that a snowball has no item of its own, so it can't be hidden ([notes](../steps/notes/s404_477.md)).
+- **Without the pack, a bucket of sulfur cube or powder snow seems to take up water for a moment** up to 1.21.1 and 1.16.5 respectively. On 1.8 this happens with the pack too. In run 53051995430 the hole lasted 395 to 618 ms on 1.8.9 at 100 ms each way.
+  Milk starts a drink, water and lava spill, and a boat would look like a boat. From 1.21.2 to 26.1.2 even without the pack a boat can look like a bucket (`item_model`), so the water stays put. Before, it disappeared for 316 ms on 1.21.4 and 429 ms on 26.1.2 (run 53054359340).
+  *Seen in Mojang's own game* (run 53056654063). A boat burns, so when you shift-click the bucket at a furnace it shows up as fuel for 452 ms on 1.21.4 and 589 ms on 26.1.2 at 100 ms each way. The server puts it in your inventory. The cube and its name stay with it.
 - **A trident in the air is an arrow** up to 1.12.2, with the pack too. Which of its three pictures an arrow has goes by its kind, all of them are in use, and it is drawn also when nobody should see it. A thrown item would show a trident, but doesn't stay in what it hits. *Read in the 1.12.2 jar.*
 - **A wind charge can't be hit away** on 1.8, where it is a snowball. A click goes through a snowball there (`Entity.canBeCollidedWith`, *read in the 1.8.9 jar*), and what can be hit in the air burns.
 - **A wind charge is a little darker from below** on 1.19.4 to 1.20.4, with the pack, as those games shade an item by the side it is on (*seen in Mojang's own games* beside 26.4.1, run 52381040381). In water it leaves no bubbles on 1.14 to 1.19.3 (*seen*, run 52453039152). Up to 1.14.4 less shines through its wind, and on 1.15 to 1.19.3 there is a thin dark line between two sides of its core for who is nearer than three blocks (*seen*, run 52461556884).
@@ -467,24 +470,23 @@ out. All *read in the client's files* unless it says otherwise.
 - **A sound that Refract plays for a mob stays where it began**, on the versions whose game can't have it go along: a bee's hum up to 1.14.4, for the four seconds of its recording. The wind on a happy ghast and the water around a nautilus are told to stop when they do, but 1.8 to 1.9.2
   know no such word, and go on for up to 12 and 6 seconds. Up to 1.16.5 a minecart rolls under water as it does on land. *Read in code.* Start: `engine/voices.calx`.
 - **Newer blocks that make a sound by themselves are silent**, as the newest game does that by chance for the blocks around the player, and no server sends it: a beehive that drips up to 1.14.4, a respawn anchor up to 1.15.2, dripstone that drips up to 1.16.5,
-  a trial spawner up to 1.20.2, a vault up to 1.20.4, a creaking heart, hanging moss, an eyeblossom, fireflies, sand, dead bushes and dry grass up to 1.21.1 to 1.21.5, and poplar leaves and ice after that. The packs have these recordings. *Read in code.* Start: `engine/steps/s777_778/smoke.calx`, which does this for campfires, candles and soul fire, with the pack.
+  a trial spawner up to 1.20.2, a vault up to 1.20.4, a creaking heart, hanging moss, an eyeblossom, fireflies, sand, dead bushes and dry grass up to 1.21.1 to 1.21.5, and poplar leaves and ice after that. No fireflies come out over their bush at night either, up to 1.21.4. The packs have these recordings. *Read in code.* Start: `engine/steps/s777_778/smoke.calx`, which does this for campfires, candles and soul fire, with the pack.
 - **What shines in a slot.** Through 1.15.2 a lodestone compass needs the shine of an enchantment. Up to 1.20.4 it needs it too when it has lost its target. A debug stick needs it through 1.12.2 and an end crystal on 1.8.
   The empty enchantment has no line in the tooltip. It turned the compass name aqua (run 53053660411), so the stack gets its name in white, in the player's language from 1.16 on. Both come off again in creative (`unseen.calx`). A knowledge book on 1.8 stays an enchanted book. A plain book would stack to 64.
   An ominous bottle shines in the hand on 1.9 to 1.10.2. A bottle of water would lose the color too. *Seen* on 1.8.9 and 1.9.4 in run 53050712785.
 - **What a player reads and sees, played but not mended.** *Seen in Mojang's own games* on 24 December 2026, with the `read-*` and `see-*` scenes in `tests/harness/scenes`:
   - Honey looks like a bottle of water on 1.9 to 1.10.2, in the player's own hand, and everywhere without the pack. *Seen* on 1.9.4 and 1.10.2 (runs 52259143587 and 52259147057). A stack there only has a color by an effect, and with one it shines purple, which turns honey pink (run 52255794195).
   - A copper torch burns orange up to 1.21.8, and green in 26.4 and from 1.21.9 on. The game makes the flame by itself, for the torch it shows there. *Seen* on 1.21.3 to 1.21.8 (run 52182758217). The torch of the soul burns blue, so it is no nearer.
-  - Darkness makes the screen all black up to 1.16.5.
-  - Up to 1.20.4 a stack without a tooltip leaves a small empty box. *Those games always draw the name.*
+  - Darkness makes the screen all black up to 1.16.5. It is shown as blindness up to 1.18.2, and with that nobody can start to sprint, which darkness doesn't stop (`LocalPlayer.aiStep`, *read in the 1.16.4, 1.18.2 and 26.4.1 jars*). So who meets a warden can't run.
+  - Up to 1.20.4 a stack without a tooltip leaves a small empty box, and it can't get smaller. Those games always draw the name, and count how wide the box is from 0 up, so a font with letters of less than no width doesn't help either (*read in the 1.16.4 and 1.20.3 jars*).
 
 ### Joining and tags
 
 - **Older players stay behind when a Calcite network sends its players on**, and are out when the server crashes, where those on 26.4.1 are kept ([why](CALCITE_LIMITS.md#what-the-host-controls)). Networks come with Calcite 1.2. Both take work in Calcite: the process that holds the connections has to be told what to
   write to each version, or leave that to the server. From 1.20.2 on a game can go back to configuration in play. An older one would have to be shown a new world, as it is now when it changes dimension. *Read in code and docs.* Start: `Translated` in Calcite's `src/server/proxy.calx`.
 
-- **Real accounts.** Mojang's own client has joined and stayed on all 52 versions, but offline. In online mode only four releases
-  were tried by hand ([real-client checks](TESTING.md#real-client-checks)), the rest are bots. 1.21.2 was never started: it shares its
-  protocol with 1.21.3.
+- **Real accounts.** Mojang's own client has joined and stayed on all 52 versions offline, and from 1.16.5 to 1.21.11 in online mode too, but for 1.19.3 and 1.19.4, with [a made-up player and a login service of ours](REAL_CLIENTS.md#on-a-server-in-online-mode).
+  A real account was tried by hand on four releases ([real-client checks](TESTING.md#real-client-checks)). The other versions have only bots in online mode, as their game takes no login service but Mojang's. 1.21.2 was never started: it shares its protocol with 1.21.3.
 - **Join time.** Building the chain was the slowest part. On 1.8.9 it came to 8.5 million loop turns in one call, the first configuration
   frame (`custom_payload`). On one of GitHub's machines Calcite stopped that call at 21.7 ms, and the player was out. Now no call of a login takes
   more than 0.6 million (*counted*), or 1.7 ms there (*timed*, run 51252868890). What takes longest now comes right after it, the biomes: 1.4 to
@@ -518,7 +520,6 @@ out. All *read in the client's files* unless it says otherwise.
   With 20 in a usual evening it is within the noise. Once a Calcite with it is pinned in `plugin/get-sdk.sh`: call the SDK's `connection_frames` in place of `connection_frame` in `plugin/refract_plugin.calx`. An older Calcite answers that it doesn't know it, and gets one packet a call as before.
 - **Translating several players at the same time** was tried in Calcite's core on top of #2712: up to four, on threads of their own, with nothing shared between two calls. With 50 in a village a whole tick took 25.4 to 22.3 ms and 36.5 to 31.4, its slowest hundredth
   as long as before, and in a usual evening with 20 or 50 it took nothing less (*measured*, run 53014476740, on four cores that the players' bots use too). That is too little for threads in there, so it was left.
-- **A function looks each of the compiler's thread variables up by itself** with the Calx we build with since #1027: 27,929 lookups in the plugin, and 8,586 with the one 0.5.0 is built with. [Calx #371](https://github.com/ellipog/calx/pull/371) mends it, and a call takes 7 and 8 % less with 50 in a village and 3 % less with 20 (*measured*, run 52988802636). It needs no change here but a Calx that has it.
 - **A chunk that took more than 20 ms now and then** is probably gone, which more evenings have to show. It was *seen* 13 times in 86 evenings of bots on GitHub's
   machines, among 268 million calls: chunks of 27 to 37 KB to players on 1.16.5, 1.20.1, 1.21.1 and 1.21.8 that took 25 to 53 ms, though a
   chunk in flight is at most 74,000 loop turns, far below a millisecond ([how](TESTING.md#the-slowest-call)). Until 24 December 2026 Calcite also counted the time in which the machine let something else run on that processor.
