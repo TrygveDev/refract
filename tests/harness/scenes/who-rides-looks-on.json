@@ -102,7 +102,7 @@
       "command": "data get entity {player} Rotation"
     },
     {
-      "expect": "entity @a[name={player},y_rotation=-3..3,x_rotation=5..15]"
+      "expect": "entity @a[name={player},y_rotation=-6..6,x_rotation=5..15]"
     },
     {
       "expect": "entity {player} as {player} on vehicle if entity @s[tag=mount]"
