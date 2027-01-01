@@ -3,7 +3,7 @@
 module steps.looks_test
 
 import dig_speed.{CHANNEL}
-import gen.blocks.{FIRSTS}
+import gen.blocks.{FIRSTS, NAMES}
 import gen.packets.{packet_names}
 import gen.versions.{protocols}
 import geysers.{DRY}
@@ -26,6 +26,7 @@ import steps.s777_778.armor.{own_leather}
 import steps.s777_778.coats.{BARRIER}
 import steps.s777_778.hand.{in_own}
 import steps.s777_778.heads.{no_signal_sum}
+import steps.s777_778.looks.{changes_itself}
 import steps.s777_778.maps.{FALLING_BLOCK}
 import steps.s777_778.numbers.{go_past_numbers, numbers_of}
 import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, PAUSE, joined_message, ready_message, sheets_answer, wake_message}
@@ -34,7 +35,7 @@ import std.nbt.{Tag}
 import std.zlib.{crc32}
 import textures.alike.{sent_as}
 import textures.joined.{Joined, mark_of}
-import textures.looks.{COAT_IDS, Coats, FULLER, GUARD, How, Item, LYING, MOB_IDS, MODEL_BASE, OWN, OWN_FULL, looks_for, pack_for, packs, states_for}
+import textures.looks.{COAT_IDS, all_turns, Coats, FULLER, GUARD, How, Item, LYING, MOB_IDS, MODEL_BASE, OWN, OWN_FULL, in_pack, looks_for, pack_for, packs, states_for}
 import textures.met.{Larger}
 import textures.recipe.{recipe}
 import textures.theirs.{Hidden, left_message}
@@ -3103,31 +3104,267 @@ fn act(rig: mut Rig, name: str, number: i32, at: Position, after: List<u8>) {
     // From 1.19 on the client numbers its actions itself.
     if rig.client >= 759 { w.varint(1) }
     _ = rig.t.serverbound(id_of(rig.client, Bound.Serverbound, name), w.into_bytes(), mut rig.out)
-    assert(rig.out.around.is_empty(), "the server hasn't done it yet")
+    assert(told_again(rig).is_empty(), "the server hasn't done it yet")
 }
 
-// Up to 1.18.2 a client keeps what it changes by itself beside a dig, so what the server has there is asked for.
+// The places the client was told of in packets for several blocks.
+fn told_again(rig: Rig) -> List<Position> {
+    var out = List<Position>()
+    for p in rig.out.to_client {
+        if packet_names(rig.client, State.Play, Bound.Clientbound)[usize.wrap(p.id)] != "multi_block_change" { continue }
+        match records_of(Reader.new(rig.out.body(p)), rig.client) {
+            ok(places) => out.extend(places),
+            err(e) => panic(e.message()),
+        }
+    }
+    return out
+}
+
+fn records_of(body: own Reader, client: i32) -> List<Position> ! Error {
+    var r = body
+    var out = List<Position>()
+    if client < 751 {
+        let (x, z) = (try r.i32(), try r.i32())
+        for _ in 0..(try r.varint()) {
+            let (column, y) = (i32(try r.u8()), i32(try r.u8()))
+            _ = try r.varint()
+            out.push(Position { x: x * 16 + (column >> 4), y: y, z: z * 16 + (column & 15) })
+        }
+        return out
+    }
+    let section = try r.i64()
+    if client < 763 { _ = try r.bool() }
+    for _ in 0..(try r.varint()) {
+        let within = i32.wrap((try r.varlong()) & 0xFFF)
+        out.push(Position { x: i32.wrap(section >> 42) * 16 + (within >> 8), y: i32.wrap((section << 44) >> 44) * 16 + (within & 15), z: i32.wrap((section << 22) >> 42) * 16 + ((within >> 4) & 15) })
+    }
+    return out
+}
+
+// A newer block that goes as a note block, which its client changes when the one below it does.
+fn on_a_note_block(client: i32) -> i32 {
+    for (first, _) in all_turns(client) {
+        let shown = in_pack(client, first, true)
+        if shown >= 680 and shown < 2030 and first != shown { return first }
+    }
+    return BAMBOO_PLANKS
+}
+
+// The server tells that `state` is at `at`.
+fn puts(rig: mut Rig, at: Position, state: i32) {
+    var w = Writer.new()
+    w.position(at, SERVER)
+    w.varint(state)
+    _ = rig.server("block_change", w)
+    rig.out = Output.new()
+}
+
+// The server has done all up to action `number`. Gives what the client is told again then.
+fn done(rig: mut Rig, number: i32) -> List<Position> {
+    var w = Writer.new()
+    w.varint(number)
+    rig.out = Output.new()
+    _ = rig.server("acknowledge_player_digging", w)
+    let places = told_again(rig)
+    rig.out = Output.new()
+    return places
+}
+
+// Up to 1.18.2 a client keeps what it changes by itself beside a dig, so it is told what the server has there.
 @test
-fn the_blocks_around_an_action_are_asked_for_once_it_is_done() {
-    for (client, turns) in [(754, true), (767, false)] {
+fn the_blocks_around_an_action_are_told_again_once_it_is_done() {
+    for (client, turns) in [(498, true), (754, true), (767, false)] {
         var rig = Rig.new(client, ON)
         rig.login()
         _ = rig.server("chunk_batch_start", Writer.new())
         assert(rig.answer(LOADED).is_empty())
-        let (dug, on, built) = (Position { x: 3, y: 64, z: -5 }, Position { x: 8, y: 70, z: 0 }, Position { x: 8, y: 71, z: 0 })
+        let at = |x: i32, y: i32, z: i32| Position { x: x, y: y, z: z }
+        let (dug, on) = (at(3, 64, -5), at(8, 70, 0))
+        let lent = on_a_note_block(client)
+        // One over the place dug, two over the one built on, and one beside, which no note block cares for.
+        for p in [at(3, 65, -5), at(8, 72, 0), at(8, 73, 0), at(4, 64, -5)] { puts(mut rig, p, lent) }
         act(mut rig, "block_dig", 0, dug, [1])
         act(mut rig, "block_dig", 2, dug, [1])
         // On top of the block, which is side 1. Then where on it, and whether the player's head is in it.
         act(mut rig, "block_place", 0, on, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
         // The start of a dig may break the block, and so does its end.
-        let answers: List<(i32, List<Position>)> = [(1, [dug]), (2, [dug]), (3, [on, built]), (3, [])]
+        let answers: List<(i32, List<Position>)> = [(1, [at(3, 65, -5)]), (2, [at(3, 65, -5)]), (3, [at(8, 72, 0), at(8, 73, 0)]), (3, [])]
         for (number, places) in answers {
-            var w = Writer.new()
-            w.varint(number)
-            _ = rig.server("acknowledge_player_digging", w)
-            assert(rig.out.around.len() == (if turns { places.len() } else { 0 }), "{client}: {rig.out.around.len()} places after action {number}")
-            for (i, p) in rig.out.around.enumerate() { assert(p == places[i]) }
+            let told = done(mut rig, number)
+            assert(told == (if turns { places.copy() } else { [] }), "{client}: {told.len()} places after action {number}")
         }
+        if not turns { continue }
+        // The player digs the one above too before the server is through with the first. It would be back for a moment, so it comes when the server says what became of that.
+        act(mut rig, "block_dig", 2, dug, [1])
+        act(mut rig, "block_dig", 2, at(3, 65, -5), [1])
+        assert(done(mut rig, 4).is_empty() and done(mut rig, 5) == [at(3, 65, -5)] and done(mut rig, 5).is_empty())
+        act(mut rig, "block_dig", 2, dug, [1])
+        act(mut rig, "block_dig", 2, at(3, 65, -5), [1])
+        assert(done(mut rig, 6).is_empty())
+        puts(mut rig, at(3, 65, -5), 0)
+        assert(done(mut rig, 7).is_empty())
+    }
+}
+
+// It also changes the other half of a door by itself, what a piston moves, where a block begins to fall, what a bucket is poured on, and a bed that somebody gets up from. The server tells of
+// them, and then the client is told the blocks around too. Beside what only the server changes it is told nothing.
+@test
+fn the_blocks_beside_what_the_client_moves_by_itself_are_told_again() {
+    // Without the pack those blocks go as what they stay.
+    for (client, answer, turns) in [(498, LOADED, true), (758, LOADED, true), (758, DECLINED, false), (762, LOADED, false)] {
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        _ = rig.answer(answer)
+        // The chunk a block falls in, of which only the start is read here (`early`).
+        var chunk = Writer.new()
+        for _ in 0..2 { chunk.i32(0) }
+        _ = rig.server("map_chunk", chunk)
+        rig.t.clock(100)
+        let (door, piston, sand) = (Position { x: 8, y: 70, z: 0 }, Position { x: 40, y: 64, z: 40 }, Position { x: 2, y: 20, z: 1 })
+        rig.out = Output.new()
+        act(mut rig, "block_dig", 0, door, [1])
+        // How far from the place, the tick, what the player or the server does then, the state that comes, and whether the client is told what is over it.
+        for (from, by, tick, does, state, wants) in [
+            (door, (0, 1, 0), 101i64, "", 1, true), (door, (0, 2, 0), 101, "", 1, false), (door, (0, 1, 0), 103, "", 1, false),
+            (piston, (1, 0, 0), 200, "", 1, false), (piston, (2, 0, 0), 200, "moves", 1, true), (piston, (13, 1, 0), 203, "", 1, true), (piston, (14, 0, 0), 203, "", 1, false),
+            (piston, (2, 0, 0), 205, "", 1, false),
+            (sand, (0, 0, 0), 300, "", 0, false), (sand, (0, 0, 0), 300, "falls", 0, true), (sand, (0, 1, 0), 300, "", 0, false), (sand, (0, 0, 0), 303, "", 0, false),
+            // Water that somebody pours out a little further on, and a bed and redstone ore.
+            (door, (5, 0, 0), 400, "", 86, false), (door, (5, 0, 0), 400, "uses", 86, true), (door, (5, 0, 0), 403, "", 86, false),
+            (door, (5, 0, 0), 500, "", 2030, true), (door, (5, 0, 0), 500, "", 2301, true), (door, (5, 0, 0), 500, "", 2302, false), (door, (5, 0, 0), 500, "", 8551, true),
+        ] {
+            rig.t.clock(tick)
+            rig.out = Output.new()
+            if does == "moves" {
+                var w = Writer.new()
+                w.position(piston, SERVER)
+                w.u8(0)
+                w.u8(5)
+                w.varint(149)
+                _ = rig.server("block_action", w)
+            } else if does == "falls" {
+                _ = falls(mut rig, 7, 1)
+            } else if does == "uses" {
+                var w = Writer.new()
+                w.varint(0)
+                if client >= 759 { w.varint(4) }
+                _ = rig.does("use_item", w)
+            }
+            let at = Position { x: from.x + by.0, y: from.y + by.1, z: from.z + by.2 }
+            let planks = Position { x: at.x, y: at.y + 1, z: at.z }
+            puts(mut rig, planks, on_a_note_block(client))
+            for many in [false, true] {
+                let told = told_beside(mut rig, at, state, many)
+                assert(told == (if wants and turns { [planks].to_list() } else { [] }), "{client}, {by} at {tick}, {state}, after {does}: {told.len()}")
+            }
+            puts(mut rig, planks, 0)
+        }
+    }
+}
+
+// A piston moves on the client as soon as it hears of it, and the server tells where the blocks are once they are there. Told of earlier, one would jump back to its old place in the middle of that.
+@test
+fn a_block_that_a_piston_moves_is_not_told_of_on_its_way() {
+    for client in [404, 498, 754, 758] {
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        _ = rig.answer(LOADED)
+        let piston = Position { x: 40, y: 64, z: 40 }
+        let up = |n: i32| Position { x: 40, y: 64 + n, z: 40 }
+        var tick = 100i64
+        // What the piston does, which way it points, where the server tells of a block then, which that is, and whether the client is told again of the one over it: it points up and is out, it
+        // points north, it isn't out, and it pulls two blocks down with air above them.
+        for (does, way, sticky, n, state, wants) in [(0, 1, false, 0, 2377, false), (0, 1, true, 0, 2354, false), (0, 2, true, 0, 2350, true), (0, 1, true, 0, 2360, true), (1, 1, true, 2, 0, true)] {
+            tick += 20
+            rig.t.clock(tick)
+            puts(mut rig, up(n + 1), on_a_note_block(client))
+            var w = Writer.new()
+            w.position(piston, SERVER)
+            w.u8(u8.wrap(does))
+            w.u8(u8.wrap(way))
+            w.varint(if sticky { 138 } else { 149 })
+            _ = rig.server("block_action", w)
+            for many in [false, true] {
+                let told = told_beside(mut rig, up(n), state, many)
+                assert(told == (if wants { [up(n + 1)].to_list() } else { [] }), "{client}: {state}, {told.len()}")
+            }
+            puts(mut rig, up(n + 1), 0)
+        }
+    }
+}
+
+// What the client is told again beside `at` when the server tells that `state` is there from now on, alone or as in a packet with others of its chunk section.
+fn told_beside(rig: mut Rig, at: Position, state: i32, many: bool) -> List<Position> {
+    var w = Writer.new()
+    if many {
+        w.i64((i64(at.x >> 4) << 42) | ((i64(at.z >> 4) & 0x3FFFFF) << 20) | (i64(at.y >> 4) & 0xFFFFF))
+        w.varint(1)
+        w.varlong((i64(state) << 12) | (i64(at.x & 15) << 8) | (i64(at.z & 15) << 4) | i64(at.y & 15))
+    } else {
+        w.position(at, SERVER)
+        w.varint(state)
+    }
+    rig.out = Output.new()
+    _ = rig.server(if many { "multi_block_change" } else { "block_change" }, w)
+    var told = told_again(rig)
+    // The server's own comes first.
+    if many { assert(told.remove(0) == at) }
+    return told
+}
+
+// The blocks that are there from the start are known from the chunk, whether it goes through the steps in one piece or packet by packet.
+@test
+fn the_blocks_of_a_chunk_are_told_again() {
+    for client in [404, 498, 754, 758] {
+        for step_by_step in [false, true] {
+            var rig = rig_in_a_world(client, step_by_step)
+            _ = rig.server("chunk_batch_start", Writer.new())
+            _ = rig.answer(LOADED)
+            // Three sections of stone, of which the highest has one of those blocks at its south east end, two high.
+            var data = Writer.new()
+            for palette in [[1].to_list(), [1].to_list(), [1, on_a_note_block(client)].to_list()] {
+                data.i16(4096)
+                data.i16(0)
+                data.u8(if palette.len() == 1 { 0 } else { 4 })
+                if palette.len() > 1 { data.varint(2) }
+                for state in palette { data.varint(state) }
+                if palette.len() > 1 { for i in 0..256 { data.i64(if i == 255 or i == 239 { 0x1000000000000000 } else { 0 }) } }
+                data.u8(0)
+                data.varint(1)
+            }
+            var w = Writer.new()
+            for _ in 0..2 { w.i32(0) }
+            w.varint(0)
+            w.byte_array(data.into_bytes())
+            for _ in 0..7 { w.varint(0) }
+            _ = rig.server("map_chunk", w)
+            // The steps further down want more of a world than there is here.
+            assert(not rig.out.problems.any(|p| p.step == "s777_778"), "{client}: {rig.out.problems}")
+            rig.out = Output.new()
+            let (low, high) = (Position { x: 15, y: 46, z: 15 }, Position { x: 15, y: 47, z: 15 })
+            let under = Position { x: 15, y: 45, z: 15 }
+            for (number, at, told) in [(1, Position { x: 8, y: 45, z: 8 }, List<Position>()), (2, under, [low, high]), (3, low, [high])] {
+                act(mut rig, "block_dig", 2, at, [1])
+                assert(done(mut rig, number) == told, "{client}, {step_by_step}: action {number}")
+            }
+            // The chunk goes.
+            var gone = Writer.new()
+            for _ in 0..2 { gone.i32(0) }
+            _ = rig.server("unload_chunk", gone)
+            rig.out = Output.new()
+            act(mut rig, "block_dig", 2, under, [1])
+            assert(done(mut rig, 4).is_empty(), "{client}")
+        }
+    }
+}
+
+@test
+fn the_blocks_a_client_changes_at_any_time_are_beds_and_redstone_ore() {
+    for (at, name) in NAMES.to_list().enumerate() {
+        let (first, end) = (i32(FIRSTS[at]), i32(FIRSTS[at + 1usize]))
+        for state in [first, end - 1] { assert(changes_itself(state) == (name.ends_with("_bed") or name.ends_with("redstone_ore")), "{name}") }
     }
 }
 

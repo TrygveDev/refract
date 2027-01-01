@@ -79,7 +79,7 @@ impl Handler<Store> for PlayerAction {
         let sequence = try ctx.r.varint()
         ctx.w.varint(sequence)
         if action == START_DESTROY_BLOCK or action == STOP_DESTROY_BLOCK {
-            ctx.store.look.touched(at, sequence)
+            ctx.store.look.touched(at, sequence, ctx.now())
             if ctx.store.heads.on and ctx.store.obstacles.grown(at) { ctx.store.heads.digs(at, sequence) }
         }
     }
@@ -145,9 +145,9 @@ impl Handler<Store> for UseItemOn {
         ctx.w.varint(sequence)
         ctx.store.coats.clicked = true
         ctx.store.boards.clicks(sequence)
-        ctx.store.look.touched(at, sequence)
+        ctx.store.look.touched(at, sequence, ctx.now())
         if let built = beside(at, side) {
-            ctx.store.look.touched(built, sequence)
+            ctx.store.look.touched(built, sequence, ctx.now())
         }
     }
 }
@@ -160,6 +160,7 @@ impl Handler<Store> for UseItem {
         ctx.pass()
         let hand = try ctx.r.varint()
         if ctx.store.hand.wanted { ctx.store.hand.begin(hand == 1) }
+        ctx.store.look.used(ctx.now())
         if not ctx.store.coats.plates { return }
         // The number of the use.
         _ = try ctx.r.varint()
