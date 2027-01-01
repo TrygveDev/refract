@@ -25,7 +25,7 @@ module steps.s777_778.laid
 
 import gen.solid.{ICY, SOLID}
 import in_the_way.{Aim}
-import picks.{along}
+import picks.{along, is_block}
 import steps.s777_778.aside.{Aside, Turn, facing_of, iron_under, is_iron}
 import steps.s777_778.hanging.{FIRST, hangs as is_sign}
 import steps.s777_778.plates.{STANDS_IN, Waiting}
@@ -382,6 +382,11 @@ pub struct Laid {
     loose: (i32, i32) = (0, 0)
     /// Whether the iron trapdoors that a shelf needs are among them, and which shelf the player looks at the side of (`aside`).
     pub has_iron: bool = false
+    /// On 1.9 to 1.10.2 the place of the hopper in the list of blocks we can put under a coat.
+    pub hopper: i32 = 0
+    // Whether the main hand could put down a block in front of a box. Only look up the item again when it changes.
+    holding: i32 = 0
+    places: bool = false
     pub aside: Aside = Aside {}
     chunks: Map<i64, List<Coated>>
     shown: Map<i64, Shown>
@@ -781,6 +786,12 @@ impl Near {
 // Up to how far off `RINGS[ring]` goes, squared.
 fn squared(ring: usize) -> i32 { return i32.saturate(RINGS[ring].0 * RINGS[ring].0) }
 
+/// An enabled hopper facing down in 26.4. It lets light through and takes a click in 1.9 to 1.10.2.
+pub const HOPPER: i32 = 13493
+
+// Six directions for each of the 17 shulker boxes in 26.4.
+fn is_box(state: i32) -> bool { return state >= 17674 and state <= 17775 }
+
 impl Laid {
     pub fn new() -> Laid {
         return Laid {
@@ -859,8 +870,19 @@ impl Laid {
         if self.plates and not self.clicked { self.missed = some(Aim { slot: 0, feet: at, yaw, pitch, places: [] }) }
     }
 
+    /// Whether the player can change what lies under a block by looking at it.
+    pub fn aims(self) -> bool { return self.has_iron or self.hopper > 0 }
+
+    /// The player now holds this item in the main hand.
+    pub fn holds(mut self, item: i32) {
+        if self.holding == item { return }
+        self.holding = item
+        self.places = is_block(item)
+        self.aside.stale = true
+    }
+
     /// Whether anything hangs on where they look.
-    pub fn follows(self) -> bool { return self.plates or self.has_iron }
+    pub fn follows(self) -> bool { return self.plates or self.aims() }
 
     /// They look along `yaw` and `pitch` now.
     pub fn turned(mut self, yaw: f32, pitch: f32) {
@@ -949,7 +971,7 @@ impl Laid {
         return (under, some(Lift { id: old.first + id_of(old.ids, i), lid: models[i].lid, wait: wait, ticks: ticks, up: up }))
     }
 
-    // The shelf whose side the player looks at. What stands in front of it is told apart from it only if it is a shelf too.
+    // The first such shelf or box in reach. A block between it and the player can hide it.
     fn beside(self) -> i64? {
         let at = self.at else return none
         let eye = (at.0, at.1 + if self.sneaks { LOWER_EYES } else { EYES }, at.2)
@@ -957,6 +979,12 @@ impl Laid {
         for p in along(eye.0, eye.1, eye.2, yaw, pitch) {
             let key = key_of(p)
             let old = self.shown.find(key) else continue
+            if self.hopper > 0 {
+                if not is_box(old.state) or old.under == 0 { continue }
+                // Its rim is only two pixels wide. Keep the flower under the player and put it back before a jump can reach the box.
+                let (x, z) = (at.0 - f64(p.x) - 0.5, at.2 - f64(p.z) - 0.5)
+                return if x * x + z * z < 4.0 { none } else { some(key) }
+            }
             let facing = facing_of(old.state) else continue
             let front = self.aside.front(eye, p, facing) else continue
             return if front { none } else { some(key) }
@@ -964,12 +992,12 @@ impl Laid {
         return none
     }
 
-    /// Tick `now` of the client is over (`ended`), or it was silent until now. Gives what is to be under a shelf from now on, if the player has begun to look at its side, or looks elsewhere.
+    /// Tick `now` of the client is over (`ended`), or it was silent until now. Gives what goes under the shelf or box now.
     pub fn looks_aside(mut self, now: i64, ended: bool) -> Said? {
-        if not self.has_iron or not self.aside.any { return none }
-        let aimed = if self.aside.stale { self.beside() } else { self.aside.last() }
+        if not self.aims() or not self.aside.any { return none }
+        let aimed: i64? = if self.hopper > 0 and not self.places { none } else if self.aside.stale { self.beside() } else { self.aside.last() }
         self.aside.stale = false
-        return match self.aside.looks(aimed, now, ended) {
+        return match self.aside.looks(aimed, now, ended, keep_cracks: self.hopper == 0) {
             some(Turn.Iron(key)) => self.lays(key, true),
             some(Turn.Rest(key)) => self.lays(key, false),
             none => none,
@@ -978,18 +1006,24 @@ impl Laid {
 
     /// The player begins to dig the block at `at`. Gives what is to be under it, as `looks_aside`.
     pub fn digs(mut self, at: Position) -> Said? {
-        if not self.has_iron { return none }
+        if not self.aims() { return none }
         let key = key_of(at)
         return if self.aside.digs_at(key) { self.lays(key, false) } else { none }
     }
 
     /// Somebody else is so far with the block at `at` (`Aside.cracks`).
-    pub fn cracks(mut self, who: i32, at: Position, stage: i32, now: i64) { self.aside.cracks(who, key_of(at), if facing_of(self.state_at(at)) == none { -1 } else { stage }, now) }
+    pub fn cracks(mut self, who: i32, at: Position, stage: i32, now: i64) {
+        let state = self.state_at(at)
+        let watched = if self.hopper > 0 { is_box(state) } else { facing_of(state) != none }
+        self.aside.cracks(who, key_of(at), if watched { stage } else { -1 }, now)
+    }
 
-    // Puts the iron trapdoor under the shelf at `key`, or what is there at rest.
+    // Puts the iron trapdoor or hopper under the block at `key`, or what is there at rest.
     fn lays(mut self, key: i64, iron: bool) -> Said? {
         let old = mut self.shown.find(key) else return none
-        let place = if iron { place_among(self.coats.unders, iron_under(old.state) ?? -1) } else { self.coats.under(old.state).place }
+        let place = if not iron { self.coats.under(old.state).place }
+        else if self.hopper > 0 and is_box(old.state) { self.hopper }
+        else { place_among(self.coats.unders, iron_under(old.state) ?? -1) }
         if place == old.under or (iron and place == 0) { return none }
         old.under = place
         return some(if place > 0 { Said.Under(place_of(key), place) } else { Said.Over(place_of(key), old.state) })
@@ -1341,7 +1375,10 @@ impl Laid {
                 }
             }
             if under > 0 and under == self.loose.0 and self.loose.1 > 0 and self.below_a_ceiling(near, state) { under = self.loose.1 }
-            if self.aside.has(key) { if let iron = iron_under(state) { under = place_among(self.coats.unders, iron) } }
+            if self.aside.has(key) {
+                if self.hopper > 0 and is_box(state) and under > 0 { under = self.hopper }
+                else if let iron = iron_under(state) { under = place_among(self.coats.unders, iron) }
+            }
             let leans = self.around.kinds[near.kind].under.leans
             var way = if self.plates { (0, 0, 0, ring_of(near.away)) } else if self.around.kinds[near.kind].stays() { (0, 0, 0, 0) } else { moved(near.at, near.away, eye) }
             var (first, ids, was, moved_before, had) = (0, IN_ORDER, 0, way, 0)
@@ -1427,9 +1464,11 @@ impl Laid {
             // Those that are left count as shown or not by `shown` alone.
             self.around.ready = false
         }
-        if self.has_iron {
+        if self.aims() {
             self.aside.stale = true
-            if anew { self.aside.any = self.around.kinds.any(|k| facing_of(k.state) != none) }
+            if anew {
+                self.aside.any = if self.hopper > 0 { self.around.kinds.any(|k| is_box(k.state)) } else { self.around.kinds.any(|k| facing_of(k.state) != none) }
+            }
         }
         if self.smoke.is_wanted() and (differs or not left.is_empty()) {
             self.smoke.clear()
@@ -1500,6 +1539,7 @@ impl Laid {
         self.around = Around {}
         self.unders.clear()
         self.has_iron = false
+        self.hopper = 0
         return out
     }
 }
@@ -2262,6 +2302,43 @@ fn the_lid_of_a_chest_goes_up_and_down_over_what_isnt_drawn() {
     let said = laid.look()
     assert(told(said).0 == 1usize and told(said).2 == 1usize and said.contains(Said.Over(at, east)))
     assert(laid.lifts(at, true, 200).1!.lid == 4)
+}
+
+@test
+fn a_hopper_only_while_aiming_at_a_box_out_of_stepping_distance() {
+    for client in [107, 108, 109, 110, 210] {
+        let looks = looks_for(client)
+        var laid = Laid.new()
+        laid.serve(client)
+        laid.dress(looks.coats, looks.how, MOST, unders: looks.coats.unders.copy())
+        laid.unders.push(HOPPER)
+        laid.hopper = i32.wrap(laid.unders.len())
+        let at = Position { x: 0, y: 65, z: 3 }
+        let flower = laid.coats.under(17674).place
+        laid.went((0.5, 64.0, 0.5))
+        laid.turned(0.0, 0.0)
+        laid.set(at, 17674)
+        assert(flower > 0 and laid.look().contains(Said.Under(at, flower)))
+        assert(laid.looks_aside(-3, true) == none and laid.looks_aside(-1, false) == none)
+        laid.holds(1)
+        assert(laid.looks_aside(0, true) == none and laid.looks_aside(2, false) == some(Said.Under(at, laid.hopper)))
+        laid.holds(0)
+        assert(laid.looks_aside(2, true) == some(Said.Under(at, flower)))
+        laid.holds(1)
+        assert(laid.looks_aside(2, true) == none and laid.looks_aside(3, true) == some(Said.Under(at, laid.hopper)))
+        assert(laid.digs(at) == some(Said.Under(at, flower)))
+        assert(laid.looks_aside(4, false) == none)
+        laid.aside.dug()
+        assert(laid.looks_aside(5, true) == some(Said.Under(at, laid.hopper)))
+        // Even when somebody else digs the box, it must be safe to step on.
+        laid.cracks(15, at, 3, 5)
+        laid.went((0.5, 64.0, 2.0))
+        assert(laid.looks_aside(6, true) == some(Said.Under(at, flower)))
+        laid.cracks(15, at, -1, 6)
+        laid.went((0.5, 66.0, 3.5))
+        laid.turned(0.0, 90.0)
+        assert(laid.looks_aside(7, true) == none and laid.looks_aside(9, false) == none)
+    }
 }
 
 // What a client has with the iron trapdoors a shelf needs, whether its pack has them or not.

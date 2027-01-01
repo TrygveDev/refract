@@ -10,11 +10,11 @@ module steps.s767_768.entry
 
 import state.{Bound, Dir, State}
 import step.{Step, Table}
-import steps.s767_768.clientbound.{Advancements, BlockAction, BlockChange, BlockEntityData, Chunk, ContainerClose, ContainerContent, ContainerSetData, ContainerSetSlot, EntityLook, EntityMetadata, EntityMoveLook, EntityStatus, EntityTeleport, Explode, HeldByServer, HorseScreenOpen, LevelEvent, LevelParticles, Login, MerchantOffers, MoveMinecart, MultiBlockChange, OpenScreen, PlayerRotation, Position, RelEntityMove, RemoveEntities, Respawn, SetCooldown, SetCursorItem, SetEquipment, SetPlayerInventory, Sound, SoundEntity, SpawnEntity, SpawnExperienceOrb, Statistics, SyncEntityPosition, Told, UpdateAttributes, UpdateRecipes, UpdateTime}
+import steps.s767_768.clientbound.{Advancements, BlockAction, BlockChange, BlockEntityData, Chunk, ContainerClose, ContainerContent, ContainerSetData, ContainerSetSlot, EntityLook, EntityMetadata, EntityMoveLook, EntityStatus, EntityTeleport, Explode, HeldByServer, HorseScreenOpen, LevelEvent, LevelParticles, Login, MerchantOffers, MoveMinecart, MultiBlockChange, OpenScreen, Passengers, PlayerRotation, Position, RelEntityMove, RemoveEntities, Respawn, SetCooldown, SetCursorItem, SetEquipment, SetPlayerInventory, Sound, SoundEntity, SpawnEntity, SpawnExperienceOrb, Statistics, SyncEntityPosition, Told, UpdateAttributes, UpdateRecipes, UpdateTime}
 import steps.s767_768.lines.{PlayerInfo, PlayerRemove}
 import steps.s767_768.recipes.{ChangeSettings, PlaceGhostRecipe, PlaceRecipe, RecipeBookAdd, RecipeBookRemove, RecipeBookSettings, SeenRecipe}
 import steps.s767_768.registries.{FeatureFlags, RegistryData, UpdateTags}
-import steps.s767_768.serverbound.{ClientInformation, Command, ContainerButtonClick, ContainerClick, ContainerClose as ContainerCloseUp, HeldByClient, Moved, PlayerAction, PlayerCommand, SetCreativeModeSlot, SteerVehicle, Swing, TeleportConfirm, UseEntity, UseItem, UseItemOn}
+import steps.s767_768.serverbound.{ClientInformation, Command, ContainerButtonClick, ContainerClick, ContainerClose as ContainerCloseUp, HeldByClient, Moved, PlayerAction, PlayerCommand, SetCreativeModeSlot, SteerVehicle, Steers, Swing, TeleportConfirm, UseEntity, UseItem, UseItemOn}
 import steps.s767_768.store.{Store, new_store, serve}
 
 pub fn step() -> Step { return table().build_serving(new_store, serve) }
@@ -54,6 +54,7 @@ pub fn table() -> Table<Store> {
     t.custom<SpawnEntity>(down, play, cb, "spawn_entity")
     t.custom<SpawnExperienceOrb>(down, play, cb, "spawn_entity_experience_orb")
     t.custom<RemoveEntities>(down, play, cb, "entity_destroy")
+    t.custom<Passengers>(down, play, cb, "set_passengers")
     t.custom<RelEntityMove>(down, play, cb, "rel_entity_move")
     t.quick<RelEntityMove>(down, play, cb, "rel_entity_move")
     t.custom<EntityMoveLook>(down, play, cb, "entity_move_look")
@@ -121,6 +122,7 @@ pub fn table() -> Table<Store> {
     t.custom<TeleportConfirm>(down, play, sb, "teleport_confirm")
     t.custom<PlayerCommand>(down, play, sb, "entity_action")
     t.custom<SteerVehicle>(down, play, sb, "steer_vehicle")
+    t.custom<Steers>(down, play, sb, "vehicle_move")
     t.custom<PlaceRecipe>(down, play, sb, "craft_recipe_request")
     t.custom<SeenRecipe>(down, play, sb, "displayed_recipe")
     t.custom<ChangeSettings>(down, play, sb, "recipe_book")

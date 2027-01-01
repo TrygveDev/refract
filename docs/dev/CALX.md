@@ -1,6 +1,6 @@
 # Calx field guide for Refract
 
-Use this reference if you know Rust, C or Java and the Minecraft protocol. The plugin and CI use `calx 0.1.0-nightly.202612310930`.
+Use this reference if you know Rust, C or Java and the Minecraft protocol. The plugin and CI use `calx 0.1.0-nightly.202612312203`.
 **Do not run `calx update`.** We first tested the examples with `calx 0.1.0-nightly.202612171854`.
 Where the compiler disagrees with `$REF/calx-docs/calx-full.md`, we flag the difference and follow the compiler.
 

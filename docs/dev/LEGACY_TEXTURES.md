@@ -540,6 +540,18 @@ Up to 1.13.2 a snowball is always a snowball, and nothing else that is turned to
 
 Not on 1.8 yet.
 
+### Opening a shulker box
+
+In 1.9 to 1.10.2 a chorus flower fills the box under its picture. The game used to put stone in front of the box when you held the button to open it with stone in hand. The next click hit that stone. On a slow line you lost one stone even though the box opened (*seen* in 1.9.4 and 1.10.2, run 53047364284).
+
+With the pack, `Laid.beside` gives the box a hopper while the player aims at it with a block in the main hand. In all eight jars a hopper takes a click before the item and leaves the window to the server. A crafting table does too, but darkens the box from RGB 96, 22, 21 to 6, 3, 2 (run 53047507152). A beacon would light the room. A hopper lets the light through and needs no extra stand.
+
+The hopper is hollow. While you aim, a dropped item can sink six pixels into the lid in your game. When you switch to an empty hand it can appear beside the box. The server keeps it on top. Both games picked up all eight emeralds. The flower comes back when the player is less than two blocks away horizontally, looks away or begins to dig. With a pickaxe or an empty hand it never leaves. Three sprint jumps from four blocks away and standing on the lid produced no corrections from the server with 150 ms of delay each way, just as before (runs 53053933645 and 53054498667).
+
+Digging with stone in hand took about 3.5 seconds at 40 ms each way. The medians of three digs went from 3.50 to 3.55 s on 1.9.4 and stayed at 3.55 s on 1.10.2 (runs 53052756309 and 53053878227). At 150 ms each way the same dig went from 3.10 to 3.65 and 3.70 s (runs 53050895377 and 53051313020). A click right after turning can still reach the flower before the hopper gets there. All 17 boxes still count as missing in Use.
+
+*Seen* in 1.9.4 and 1.10.2 with no added delay and with 150 ms each way (runs 53052477965 and 53054498667). A tap and a hold opened the box with all five stones still in hand, sneaking placed one, and the six faces were as bright as before. Scene `open-a-box-with-stone.json` on the other six releases and 1.11.2 (run 53055230976).
+
 ### 1.8 to 1.12.2
 
 The client's code says which *line* of a blockstates file draws a state here, and leaves out what it finds doesn't show. So on 1.8 there are no spare states, only spare lines: a pack can't give one state a look
