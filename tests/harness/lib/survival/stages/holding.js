@@ -145,8 +145,8 @@ const STAB = 3
 const LETTERS = ['oak_planks', 'cobblestone', 'dirt', 'bread', 'stick', 'coal']
 const contents = `bundle[bundle_contents=[${LETTERS.map(id => `{id:"minecraft:${id}",count:1}`).join(',')}]]`
 
-/** A stab and a charge have to hurt, not only to look right. */
-async function spears (ctx, start, seen) {
+/** A stab and a charge have to hurt, not only to look right. Up to 1.21.10 with the pack somebody else sees a stab as a spear held ahead for a while (`engine/jabs.calx`). */
+async function spears (ctx, start, usesIt, seen) {
   const { server, client, protocol } = ctx
   const heard = hear(client)
   try {
@@ -157,8 +157,11 @@ async function spears (ctx, start, seen) {
     await ctx.idle(1200)
     const whole = await near.health()
     stab(client, near.id)
+    const ahead = Boolean(protocol >= 107 && protocol < 774 && ctx.options.packs && hasPack(protocol))
+    if (Boolean(await ctx.until(usesIt, 500)) !== ahead) ctx.problem(`iron_spear: others ${ahead ? "don't " : ''}see it held ahead for a stab`)
     await ctx.until(async () => await near.health() < whole, 1000)
     await ctx.idle(100)
+    if (ahead && !await ctx.until(() => !usesIt(), 1700)) ctx.problem('iron_spear: others still see it held ahead long after a stab')
     seen.stab = Math.round((whole - await near.health()) * 100) / 100
     if (seen.stab !== STAB) ctx.problem(`iron_spear: a stab did ${seen.stab} damage, not ${STAB}`)
     await server.ask('kill @e[type=!minecraft:player]')
@@ -401,7 +404,7 @@ export default {
         if (zooms !== expected) ctx.problem(`${what}: walking speeds ${walks.join(', ') || 'none'} came for the view`)
       }
 
-      await spears(ctx, start, seen)
+      await spears(ctx, start, usesIt, seen)
       await onAMount(ctx, start, usesIt, seen)
       await besideAShield(ctx, start, usesIt, seen)
 
