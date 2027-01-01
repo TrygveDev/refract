@@ -822,7 +822,7 @@ fn want_discs(ctx: mut Ctx<Store>) {
 // The host's word that the client is to fetch them now.
 fn fetch_discs(ctx: mut Ctx<Store>) ! Error {
     let (id, url, sha1) = (try ctx.r.uuid(), try ctx.r.string(MAX_STRING), try ctx.r.string(40))
-    if ctx.store.look.songs != Songs.Wanted { return }
+    if ctx.store.look.songs != Songs.Wanted and ctx.store.look.songs != Songs.Fetched { return }
     push(mut ctx, id, url, sha1)
     var w = Writer.new()
     w.i32(BEGUN)
