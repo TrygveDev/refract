@@ -199,6 +199,11 @@ run(async () => {
     mark('empty')
     await sleep(Number(values.rest) * 1000)
     mark('coming')
+    // A join is over in seconds, so who wants to see that has to look from before it.
+    const look = after => sleep(after).then(() => sampleProcess(backend.proc.child.pid, Number(values.perf), dir)).catch(e => [`perf: ${e.message}`])
+    if (values['at-once']) await server.ask('profile start --local')
+    const early = values.perf && values['at-once'] ? look(0) : null
+    if (early) await sleep(1500)
     const each = Number(values['per-process'])
     const reports = []
     const joined = new Set()
@@ -224,9 +229,9 @@ run(async () => {
     if (joined.size < players) report.stray.push(`only ${joined.size} of ${players} were in after two minutes`)
     report.profiles.push({ at: Date.now(), text: await server.ask('profile plugins'), mspt: await server.ask('mspt') })
     mark('playing')
-    await server.ask('profile start --local')
+    if (!values['at-once']) await server.ask('profile start --local')
     const end = Date.now() + Number(values.minutes) * 60000
-    const looked = values.perf ? sleep(60000).then(() => sampleProcess(backend.proc.child.pid, Number(values.perf), dir)).catch(e => [`perf: ${e.message}`]) : null
+    const looked = early ?? (values.perf ? look(60000) : null)
     while (Date.now() < end) {
       await sleep(Math.min(30000, Math.max(0, end - Date.now())))
       if (!backend.proc.alive()) throw new Error('the server ended')
@@ -247,7 +252,7 @@ run(async () => {
     await sleep(Number(values.rest) * 1000)
     report.profiles.push({ at: Date.now(), text: await server.ask('profile plugins'), mspt: await server.ask('mspt'), health: await server.ask('health') })
     mark('end')
-    report.ticks = await profiled(backend.dir)
+    report.ticks = await profiled(backend.dir, dir)
   } finally {
     stopWatching()
     for (const w of workers) w.kill()

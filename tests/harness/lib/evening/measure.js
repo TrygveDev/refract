@@ -148,13 +148,14 @@ export function machineLoad () {
 }
 
 /** The ticks of `/profile start` to `stop`, from the report Calcite leaves in the server's folder. */
-export async function profiled (dir) {
+export async function profiled (dir, keep) {
   const folder = path.join(dir, 'debug', 'profiling')
   for (const by = Date.now() + 20000; Date.now() < by; await sleep(250)) {
     const file = fs.existsSync(folder) && fs.readdirSync(folder).find(f => f.endsWith('.calcite-profile.json'))
     if (!file) continue
     try {
       const { summary, ticks, tick_count: count } = JSON.parse(fs.readFileSync(path.join(folder, file), 'utf8'))
+      if (keep) for (const f of fs.readdirSync(folder).filter(f => /\.calcite-profile\.(json|txt)$/.test(f))) fs.copyFileSync(path.join(folder, f), path.join(keep, `calcite-profile${path.extname(f)}`))
       return { summary, count, ticks: ticks.map(t => [t.ns, t.plugin_ns]) }
     } catch {}
   }
