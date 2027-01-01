@@ -866,7 +866,8 @@ impl Boats {
         if (not rocks and c.carrier == 0) or c.swayed == now { return }
         c.swayed = now
         let (many, upright) = (c.puppet.stands.len(), around(1, -c.head * PI / 180.0))
-        let half = if rocks { leans(b, f64.nearest(now) - 0.5) } else { around(0, 0.0) }
+        // In the first tick the stands come from where the boat lay still.
+        let half = if not rocks { around(0, 0.0) } else if c.carrier == 0 { halfway(leans(b, f64.nearest(now))) } else { leans(b, f64.nearest(now) - 0.5) }
         var turns = List<[f64; 4]>()
         for _ in 0usize..many { turns.push(after(upright, half)) }
         self.strings.turn(mut c.puppet, turns, mut out)
@@ -1103,6 +1104,13 @@ fn leans(b: Boat, now: f64) -> [f64; 4] {
     let (along, straight) = (-sin(half), cos(half))
     let long = (2.0 * along * along + straight * straight).sqrt()
     return after(after_a_hit, [along / long, 0.0, along / long, straight / long])
+}
+
+// Half of the turn `by`, which is less than a whole one.
+fn halfway(by: [f64; 4]) -> [f64; 4] {
+    let w = by[3] + 1.0
+    let long = (by[0] * by[0] + by[1] * by[1] + by[2] * by[2] + w * w).sqrt()
+    return [by[0] / long, by[1] / long, by[2] / long, w / long]
 }
 
 // Where a display is that shows a boat which faces `yaw` and leans by `as_now`, from who carries it `lift` above the boat and `ahead` of its middle, and how it is turned.
