@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Which blocks the server has more of to bump into than some older client, for `engine/steps/s777_778/obstacles.calx`:
 // a lantern, say, which 1.13.2 is shown as a torch and walks through. And which it breaks at the first hit while the client needs longer.
+// And for `lower.calx` which are lower than what the client has there: mud, say, which goes as dirt.
 //
 //   node tools/blocks/obstacles.mjs
 //
@@ -52,6 +53,14 @@ function less (ours, theirs) {
   return known.get(theirs)
 }
 
+/** How high the top of `shape` is over the middle of its place, where a thing that lies on it is, or 0 if there is none. */
+const top = shape => Math.max(0, ...shape.hit.filter(b => b[0] < 8 && b[3] > 8 && b[2] < 8 && b[5] > 8).map(b => b[4]))
+/** What falls in there burns, so nothing lies on it. */
+const BURNS = 'lava_cauldron'
+/** By state that is lower than what some client has there: for each of `LOWER_ON` how high that is without the pack and with it, or 0 where it is no higher. */
+const lower = new Map()
+const LOWER_ON = PROTOCOLS.filter(p => p < ALIKE)
+
 /** By state, the newest client that has less of it, and by block the newest that needs more than a hit for any of its states. */
 const until = new Map()
 const soft = new Map()
@@ -69,33 +78,62 @@ for (const protocol of PROTOCOLS.filter(p => p < ALIKE)) {
       if (protocol < 393 && DERIVED({ block, props })) continue
       const lacks = as => less(server[id], theirs[down[as]])
       if (lacks(alike.get(id) ?? id) || (dressed.has(id) && lacks(dressed.get(id)))) until.set(id, protocol)
+      const real = name === BURNS ? 0 : top(server[id])
+      // What fills its place has no room for a thing that lies inside it.
+      if (real > 0 && real < 16) {
+        const over = as => { const high = top(theirs[down[as]]); return high > real ? high : 0 }
+        const tops = [over(alike.get(id) ?? id), over(dressed.get(id) ?? alike.get(id) ?? id)]
+        if (tops.some(Boolean)) (lower.get(id) ?? lower.set(id, new Map()).get(id)).set(protocol, tops)
+      }
       const slower = as => dug[down[as]].hardness > 0
       if (dugOn(SERVER)[id].hardness === 0 && name !== TOO_MANY && (slower(alike.get(id) ?? id) || (dressed.has(id) && slower(dressed.get(id))))) soft.set(name, protocol)
     }
   }
 }
 
+/** What is lower than on some older client, by what those have there on all versions: the kinds, and the kind of each state. */
+const [kinds, kindOf] = [new Map(), new Map()]
+for (const [id, heights] of lower) {
+  const ranges = []
+  for (const [i, protocol] of LOWER_ON.entries()) {
+    const [plain, dressed] = (heights.get(protocol) ?? [0, 0]).map(n => n * 4)
+    if (!plain && !dressed) continue
+    const last = ranges.at(-1)
+    if (last && last.to === LOWER_ON[i - 1] && last.plain === plain && last.dressed === dressed) last.to = protocol
+    else ranges.push({ from: protocol, to: protocol, plain, dressed })
+  }
+  const real = top(server[id]) * 4
+  const key = JSON.stringify([real, ranges])
+  if (!kinds.has(key)) kinds.set(key, { kind: kinds.size, real, ranges })
+  kindOf.set(id, kinds.get(key))
+}
+const tops = [...kinds.values()].flatMap(({ kind, real, ranges }) => ranges.map(range => ({ kind, real, ...range })))
+
 const shapes = []
 const numbers = new Map()
-/** The number of a shape, in 64ths of a block, as it stands in the middle. */
-function shape (hit, lean) {
+/** The number of a shape, in 64ths of a block, as it stands in the middle, of a block that is lower in the way `kind` says, or -1. */
+function shape (hit, lean, kind) {
   const boxes = hit.map(b => b.map((v, i) => Math.round((v + (i % 3 === 1 ? 0 : lean)) * 4)))
-  const key = JSON.stringify([lean, boxes])
-  if (!numbers.has(key)) numbers.set(key, shapes.push({ lean: lean * 4, boxes }) - 1)
+  const key = JSON.stringify([lean, boxes, kind])
+  if (!numbers.has(key)) numbers.set(key, shapes.push({ lean: lean * 4, boxes, kind }) - 1)
   return numbers.get(key)
 }
 
 const runs = []
-for (const [id, protocol] of [...until].sort((a, b) => a[0] - b[0])) {
+for (const id of [...new Set([...until.keys(), ...kindOf.keys()])].sort((a, b) => a - b)) {
   const [name] = stateOf(id)
-  const kind = shape(server[id].hit, LEANS[name] ?? 0)
+  const low = kindOf.get(id)
+  const [protocol, lowest] = [until.get(id) ?? 0, low?.ranges.at(-1).to ?? 0]
+  const kind = protocol ? shape(server[id].hit, LEANS[name] ?? 0, low?.kind ?? -1) : -1
+  // One that the client has no less of has a shape without a box.
+  const bare = lowest > protocol ? shape([], 0, low.kind) : -1
   const last = runs.at(-1)
-  if (last && last.first + last.count === id && last.shape === kind && last.protocol === protocol) last.count++
-  else runs.push({ first: id, count: 1, shape: kind, protocol, name })
+  if (last && last.first + last.count === id && last.shape === kind && last.protocol === protocol && last.bare === bare && (bare < 0 || last.lowest === lowest)) last.count++
+  else runs.push({ first: id, count: 1, shape: kind, protocol, bare, lowest: bare < 0 ? 0 : lowest, name })
 }
 /** A bit for each state, so that all others, nearly every one there is, are told apart without a search. */
 const marks = Array.from({ length: Math.ceil(server.length / 64) }, () => 0n)
-for (const id of until.keys()) marks[id >> 6] |= 1n << BigInt(id & 63)
+for (const { first, count } of runs) for (let id = first; id < first + count; id++) marks[id >> 6] |= 1n << BigInt(id & 63)
 if (shapes.length > 255) throw new Error(`${shapes.length} shapes don't fit a byte`)
 
 // The young and the grown shelf mushrooms apart, as only the grown ones go as a head (`steps.s777_778.heads`).
@@ -120,9 +158,10 @@ pub const MARKED: [u64; ${marks.length}] = [
 ${Array.from({ length: Math.ceil(marks.length / 8) }, (_, i) => `    ${marks.slice(i * 8, i * 8 + 8).map(m => m ? `0x${m.toString(16)}` : '0').join(', ')},`).join('\n')}
 ]
 
-/// Runs of states in order: the first, how many, the number of their shape, and the newest protocol that has less of them.
-pub const OBSTACLES: [(i32, i32, i32, i32); ${runs.length}] = [
-${runs.map((r, i) => `    (${r.first}, ${r.count}, ${r.shape}, ${r.protocol}),${r.name === runs[i - 1]?.name ? '' : ` // ${r.name}`}`).join('\n')}
+/// Runs of states in order: the first, how many, the number of their shape, and the newest protocol that has less of them. Then the same for a shape without a
+/// box, for the clients that have all of them but something higher there, or -1 and 0.
+pub const OBSTACLES: [(i32, i32, i32, i32, i32, i32); ${runs.length}] = [
+${runs.map((r, i) => `    (${r.first}, ${r.count}, ${r.shape}, ${r.protocol}, ${r.bare}, ${r.lowest}),${r.name === runs[i - 1]?.name ? '' : ` // ${r.name}`}`).join('\n')}
 ]
 
 /// The blocks the server breaks at the first hit and some older client doesn't: the first state, how many, and the newest such protocol.
@@ -130,9 +169,14 @@ pub const SOFT: [(i32, i32, i32); ${softs.length}] = [
 ${softs.map(s => `    (${s.first}, ${s.count}, ${s.protocol}), // ${s.name}`).join('\n')}
 ]
 
-/// Each shape: its first box in \`BOXES\`, how many it has, and how far it can stand from the middle of its place, in 64ths of a block.
-pub const SHAPES: [(i32, i32, i32); ${shapes.length}] = [
-${shapes.map((s, i) => `    (${firsts[i]}, ${s.boxes.length}, ${s.lean}),`).join('\n')}
+/// What older clients have in the place of a block that is lower, by kind: how high the block is over its middle, the oldest and the newest of those protocols, and how high it is there without the pack and with it, in 64ths of a block, or 0 where it is no higher.
+pub const TOPS: [(i32, i32, i32, i32, i32, i32); ${tops.length}] = [
+${tops.map(t => `    (${t.kind}, ${t.real}, ${t.from}, ${t.to}, ${t.plain}, ${t.dressed}),`).join('\n')}
+]
+
+/// Each shape: its first box in \`BOXES\`, how many it has, how far it can stand from the middle of its place, in 64ths of a block, and which kind of \`TOPS\` it is, or -1.
+pub const SHAPES: [(i32, i32, i32, i32); ${shapes.length}] = [
+${shapes.map((s, i) => `    (${firsts[i]}, ${s.boxes.length}, ${s.lean}, ${s.kind}),`).join('\n')}
 ]
 
 /// Boxes in 64ths of a block: the least x, y and z, and the most.
@@ -142,5 +186,5 @@ ${boxes.map(b => `    [${b.join(', ')}],`).join('\n')}
 `
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   fs.writeFileSync(FILE, SOURCE)
-  console.log(`${until.size} states in ${runs.length} runs, ${shapes.length} shapes, ${boxes.length} boxes`)
+  console.log(`${until.size} obstacles in ${runs.length} runs, ${shapes.length} shapes, ${boxes.length} boxes, ${lower.size} lower ones of ${kinds.size} kinds`)
 }

@@ -6971,6 +6971,59 @@ fn a_wind_charge_and_its_cooldown_go_as_an_empty_map_only_where_the_client_leave
     }
 }
 
+// How high the last entity is that the client was sent by `name`, whose y comes behind so many bytes.
+fn height_in(rig: Rig, name: str, before: usize) -> f64 ! Error {
+    let id = id_of(rig.client, Bound.Clientbound, name)
+    for p in rig.out.to_client {
+        if p.id != id { continue }
+        var r = Reader.new(rig.out.body(p))
+        try r.skip(before)
+        return try r.f64()
+    }
+    fail "{rig.client}: no {name}, but {rig.names()} and {rig.out.problems}"
+}
+
+// An item on mud, which these games have as dirt without the pack, lies on top of that, when the client meets it and when it comes to lie. A cow there and an item beside it stay where they are.
+@test
+fn an_item_on_mud_lies_on_top_of_what_the_client_has_there() ! Error {
+    let (mud, item, cow) = (35889, 74, 30)
+    for (client, pack, lifts) in [(498, false, 1.0), (754, false, 1.0), (754, true, 0.9375), (758, false, 1.0), (761, false, 0.875)] {
+        var rig = Rig.new(client, if pack { ON } else { OFF })
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        if pack { _ = rig.answer(LOADED) }
+        // The chunk they are in, of which only the start is read here (`early`).
+        var chunk = Writer.new()
+        for _ in 0..2 { chunk.i32(0) }
+        _ = rig.server("map_chunk", chunk)
+        var w = Writer.new()
+        w.i64(Position { x: 3, y: 64, z: 4 }.pack_xzy())
+        w.varint(mud)
+        _ = rig.server("block_change", w)
+        for (id, kind, x, there) in [(70, item, 3.25, lifts), (71, cow, 3.5, 0.875), (72, item, 4.25, 0.875)] {
+            var come = Writer.new()
+            come.varint(id)
+            come.uuid(Uuid { most: 1, least: i64(id) })
+            come.varint(kind)
+            for v in [x, 64.875, 4.5] { come.f64(v) }
+            // The speed, three angles and the data.
+            for _ in 0..5 { come.u8(0) }
+            rig.out = Output.new()
+            _ = rig.server("spawn_entity", come)
+            if kind == item { assert((try height_in(rig, "spawn_entity", 26)) == 64.0 + there, "{client}, {pack}: {id} comes") }
+            var lies = Writer.new()
+            lies.varint(id)
+            lies.varint(0)
+            for v in [x, 64.875, 4.5] { lies.f64(v) }
+            for _ in 0..3 { lies.f32(0.0) }
+            lies.bool(true)
+            rig.out = Output.new()
+            _ = rig.server("sync_entity_position", lies)
+            assert((try height_in(rig, "entity_teleport", 9)) == 64.0 + there, "{client}, {pack}: {id} lies")
+        }
+    }
+}
+
 // What a game holds up as long as the button is down is a shield. So a horn and a bundle are one in the player's own hands, where the game lacks them. A real shield in the other hand comes first, a horn that rests is
 // what its cooldown is sent for, and nobody else seems to hold a shield up.
 @test
