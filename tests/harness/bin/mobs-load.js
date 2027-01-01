@@ -33,6 +33,9 @@ Players stand around a pen in which mobs walk about. Prints how long Refract wor
   --later           they come once the players have the pack, for what is shown as itself only then, such as wind_charge
   --water           the pen is full of water, for what dies on land, such as glow_squid
   --rows            the mob is a boat, such as poplar_boat: each player sits in one there and rows round and round, instead of --mobs
+  --machine <n>     no mobs, but a machine of so many sticky pistons with newer blocks between them. Each lifts two or three newer blocks and takes them down again, all on one clock of ten ticks.
+                    Over them a piston moves two slime blocks and the nine blocks that stick to those to and fro, which is about what a flying machine moves
+  --plain           the machine is of blocks that every game has
   --chests          with full copper chests on one side of the pen and empty chests on the other, for golems that carry
   --shown <a,b>     what newer_mobs is set to, in turn. Default 0,32,32,0
   --config <line>   one more line of this build's settings, such as "smooth_displays = 128"
@@ -90,6 +93,42 @@ function display (how, n, every) {
   return `{start_interpolation:0,interpolation_duration:${every},transformation:{translation:${list([0, how === 'slide' ? n % 2 * 3 : 0, 0])},left_rotation:${list(turn)},scale:${list([1, 1, 1])},right_rotation:${list([0, 0, 0, 1])}}}`
 }
 
+/** Builds a machine of `count` pistons (`--machine`), and gives back how it is switched on or off. */
+async function machine (server, count, plain) {
+  const rows = Math.ceil(count / 10)
+  const row = i => 2 * i - rows + 1
+  // Half of them go on note blocks up to 1.18.2, which those games change by themselves beside what moves.
+  const blocks = plain ? ['stone', 'bricks', 'oak_planks', 'dirt'] : ['poplar_planks', 'polished_deepslate', 'stripped_poplar_log', 'tuff_bricks']
+  for (let i = 0; i < rows; i++) {
+    const z = 2 * row(i)
+    await server.order(`fill ${-WIDE} -60 ${z} ${WIDE} -58 ${z} minecraft:${blocks[i % blocks.length]}`)
+    for (let n = 0; n < Math.min(10, count - 10 * i); n++) {
+      const x = 2 * n - WIDE + 1
+      await server.order(`setblock ${x} -60 ${z} minecraft:sticky_piston[facing=up]`)
+      if (n % 2) await server.order(`setblock ${x} -57 ${z} minecraft:${blocks[(i + n) % blocks.length]}`)
+    }
+  }
+  const [y, x] = [-50, -4]
+  await server.order(`setblock ${x} ${y} 0 minecraft:sticky_piston[facing=east]`)
+  for (const by of [1, 2]) {
+    await server.order(`setblock ${x + by} ${y} 0 minecraft:slime_block`)
+    for (const [dy, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) await server.order(`setblock ${x + by} ${y + dy} ${dz} minecraft:${blocks[3]}`)
+  }
+  await server.order(`setblock ${x + 3} ${y} 0 minecraft:${blocks[3]}`)
+  return async on => {
+    const what = on ? 'redstone_block' : 'stone'
+    for (let i = 0; i < rows; i++) server.backend.command(`fill ${-WIDE} -61 ${2 * row(i)} ${WIDE} -61 ${2 * row(i)} minecraft:${what}`)
+    server.backend.command(`setblock ${x - 1} ${y} 0 minecraft:${what}`)
+  }
+}
+
+/** Has a machine go, from tick to tick by the clock, until what it gives back is called. */
+function keepSwitching (switches) {
+  let on = false
+  const timer = setInterval(() => switches(on = !on), 500)
+  return () => clearInterval(timer)
+}
+
 /** What a mob is told to do all the time. */
 const WALKS = 'at @s run tp @s ^ ^ ^0.215 ~4 0'
 
@@ -109,11 +148,12 @@ function keepMoving (server, who, how, every) {
 run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, clients: { type: 'string', default: '1.19.4,1.20.1,1.21.1,1.21.4,1.21.8' }, players: { type: 'string', default: '10' },
-    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, data: { type: 'string' }, moves: { type: 'string' }, config: { type: 'string', default: '' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, walk: { type: 'boolean' }, later: { type: 'boolean' }, water: { type: 'boolean' }, chests: { type: 'boolean', default: false }, before: { type: 'string' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' }, going: { type: 'string' }, every: { type: 'string', default: '20' }, perf: { type: 'string' },
+    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, data: { type: 'string' }, moves: { type: 'string' }, config: { type: 'string', default: '' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, machine: { type: 'string' }, plain: { type: 'boolean' }, walk: { type: 'boolean' }, later: { type: 'boolean' }, water: { type: 'boolean' }, chests: { type: 'boolean', default: false }, before: { type: 'string' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' }, going: { type: 'string' }, every: { type: 'string', default: '20' }, perf: { type: 'string' },
     plugin: { type: 'string' }, calcite: { type: 'string' }, out: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const going = Number(values.going ?? Infinity)
-  const [players, mobs, seconds] = [values.players, values.rows ? values.players : values.mobs, values.seconds].map(Number)
+  const [players, mobs, seconds] = [values.players, values.rows ? values.players : values.machine ? 0 : values.mobs, values.seconds].map(Number)
+  const what = values.machine ? `a ${values.plain ? 'plain ' : ''}machine of ${values.machine} pistons` : `${mobs} of ${values.mob}`
   const port = portsFor(taskFrom(values)).backend
   const folder = values['log-dir'] ? path.resolve(values['log-dir']) : path.join(cacheRoot(), 'mobs-load', String(Date.now()))
   fs.mkdirSync(folder, { recursive: true })
@@ -147,6 +187,7 @@ run(async () => {
         for (let i = 0; i < mobs; i++) await server.order(`summon minecraft:${values.mob} ${(i * 5) % (2 * WIDE - 1) - WIDE + 1} -60 ${(i * 7) % (2 * WIDE - 1) - WIDE + 1} {PersistenceRequired:1b${i < going ? ',Tags:["goes"]' : ''}${worn}}`)
       }
       if (!values.rows && !values.later) await summon()
+      const switches = values.machine && await machine(server, Number(values.machine), values.plain)
       for (const version of values.clients.split(',')) {
         const all = []
         const rowing = []
@@ -172,6 +213,7 @@ run(async () => {
             (async () => { for (let way = 1; walking; way = -way) await client.walkTo(way * (WIDE - 2), WIDE + 2.5, () => !walking) })().catch(() => {})
           }
           if (values.moves) still = keepMoving(server, `type=${values.mob}${going < mobs ? ',tag=goes' : ''}`, values.moves, Number(values.every))
+          if (switches) still = keepSwitching(switches)
           // What a join takes isn't what is asked here.
           await sleep(5000)
           for (const { seen } of all) seen.packets = 0
@@ -213,8 +255,8 @@ run(async () => {
     const [without, having] = values.before ? [of(r => r.build === 'before'), of(r => r.build === 'after')] : [of(r => r.shown === 0), of(r => r.shown > 0)]
     if (!without.length || !having.length) continue
     totals[version] = Math.round((mean(having) - mean(without)) * 10) / 10
-    console.log(`${version}: ${values.before ? `with ${mobs} of ${values.mob} the change takes ${totals[version]} µs more` : `the looks of ${mobs} of ${values.mob} take ${totals[version]} µs`} of a tick for each player`)
+    console.log(`${version}: ${values.before ? `with ${what} the change takes ${totals[version]} µs more` : `the looks of ${what} take ${totals[version]} µs`} of a tick for each player`)
   }
-  if (values.out) writeJson(values.out, { players, mob: values.mob, mobs, seconds, rows, totals })
+  if (values.out) writeJson(values.out, { players, mob: values.mob, mobs, machine: values.machine && Number(values.machine), seconds, rows, totals })
   return 0
 })

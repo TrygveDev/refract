@@ -71,6 +71,14 @@ const FLAT_BEFORE: f64 = 0.4375 * 0.625
 const JOINT: f64 = 1.4385
 const SMALL: f64 = 0.7
 const SMALL_JOINT: f64 = 0.72575
+/// How high a stand is, and a small one. From `LIGHTS_ALL` on what it wears is as bright as the brightest block it would reach into with that (`EntityType.ARMOR_STAND`, 1.16.3 jar). A flat item is up to 0.27 above it.
+const HIGH: f64 = 1.975
+const SMALL_HIGH: f64 = 0.9875
+/// How far into the block that gives its light it goes at least, and how far up it may go for that.
+const INTO: f64 = 0.01
+const LIFTED: f64 = 0.35
+/// What goes no farther than this into the next block above or below floats, and what goes farther is put somewhere else.
+const FLOATS: f64 = 0.5
 
 /// A block display smaller than this isn't shown. Many small ones together make one thing, and as blocks of
 /// the size a stand can wear they would hide it.
@@ -264,6 +272,8 @@ pub struct Shown {
     pub glide: Glide? = none
     /// Whether it does nothing but turn about the vertical, or turns some other way.
     pub spins: bool = false
+    /// Whether it has gone a little up or down into another block since it came or was put somewhere else, as one does that floats there.
+    pub stirs: bool = false
     pub tilts: bool = false
     /// When the client was last told of it, and of its place.
     pub told: i64 = 0
@@ -712,6 +722,29 @@ impl Shown {
         return (add(self.moved(middle), (-x, -y - joint, -z)), pose(turned))
     }
 
+    /// The same place, but so far up that the client lights it right. A flat item that stands on the ground, as where a player made it, would be lit from inside the ground, and black.
+    /// One that floats from one block to another or is on its way there stays as it is, since it would jump at the border.
+    pub fn worn_at(self, small: bool) -> Vec3 {
+        let (x, y, z) = self.wearer(small).0
+        if self.kind != Kind.Item or self.client < LIGHTS_ALL or self.bright or self.stirs or self.climbs() { return (x, y, z) }
+        let (_, middle, _) = self.moved(self.middle())
+        for from in [self.at.1, middle] {
+            let up = from.floor() + INTO - y - if small { SMALL_HIGH } else { HIGH }
+            if up > 0.0 and up < LIFTED { return (x, y + up, z) }
+        }
+        return (x, y, z)
+    }
+
+    // Whether it is on its way into a block above or below.
+    fn climbs(self) -> bool {
+        let ((_, at, _), (_, up, _)) = (self.at, self.translation)
+        if let g = self.glide { if (g.from.at.1 + up).floor() != (g.to.at.1 + up).floor() { return true } }
+        return if let s = self.slide { (at + s.from.translation.1).floor() != (at + s.to.translation.1).floor() } else { false }
+    }
+
+    /// It goes, or is put, from a height of `from` to one of `to`.
+    pub fn rises(mut self, from: f64, to: f64) { if from.floor() != to.floor() { self.stirs = (to - from).abs() <= FLOATS } }
+
     // How the head of a stand that looks north is turned for what it wears to be as the display is with these two turns and this yaw and pitch.
     fn turned_by(self, left: Quat, right: Quat, yaw: u8, pitch: u8) -> Quat {
         var turned = product(product(self.facing(yaw, pitch), left), right)
@@ -1060,6 +1093,36 @@ fn a_flat_item_stands_above_a_head_turned_as_the_display_is() {
     assert(near(item.wearer(false).1, (0.0, 0.0, 0.0)))
     item.context = 7
     assert(item.form() == Form.Worn(true, false) and near(item.wearer(true).0, (10.0, 65.125 - 0.53046875 - 0.72575, 20.0 + 0.19140625)), "{item.wearer(true).0}")
+}
+
+@test
+fn a_flat_item_on_the_ground_is_lit_from_above_it() {
+    var item = example(Kind.Item)
+    item.stack = [1]
+    item.worn = 'u'
+    for client in [751, 761] {
+        item.client = client
+        // How high in a block the middle of a large one and of a small one is, and how far up each goes for it. As high as a quarter of a block the large one has the right light.
+        for (high, large, little) in [(0.0, 0.23125, 0.2787), (0.1, 0.13125, 0.1787), (0.24, 0.0, 0.0387), (0.5, 0.0, 0.0), (0.98, 0.0, 0.0)] {
+            item.translation = (0.0, high, 0.0)
+            for (scale, small, up) in [(1.0, false, large), (0.5, true, little)] {
+                item.scale = (scale, scale, scale)
+                let (feet, goes) = (item.wearer(small).0, item.worn_at(small))
+                assert(item.form() == Form.Worn(small, false) and (goes.1 - feet.1 - up).abs() < 0.001 and goes.0 == feet.0 and goes.2 == feet.2, "{client}, {high}, {small}: {goes.1 - feet.1}")
+                assert((goes.1 + if small { SMALL_HIGH } else { HIGH }).floor() >= 64.0)
+            }
+        }
+    }
+    // It is for one that hangs still and has no light of its own.
+    item.translation = (0.0, 0.0, 0.0)
+    item.stirs = true
+    assert(item.worn_at(true) == item.wearer(true).0)
+    item.stirs = false
+    item.lit_by(15 << 4)
+    assert(item.worn_at(true) == item.wearer(true).0)
+    item.lit_by(-1)
+    item.client = 736
+    assert(item.worn_at(true) == item.wearer(true).0)
 }
 
 @test

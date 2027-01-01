@@ -5,6 +5,7 @@ import gen.packets.{packet_names}
 import gen.versions.{protocols}
 import pipeline.{Atlas, Mode, Output, Translator}
 import settings.{Settings}
+import signs_test.{is_done}
 import state.{Bound, State}
 import steps.all.{step_between}
 import steps.s777_778.packs.{PACK}
@@ -102,7 +103,10 @@ impl Player {
             if client < 210 { loaded.string("", 32767) }
             if client >= 765 { loaded.uuid(PACK) }
             loaded.varint(0)
-            _ = p.send("resource_pack_receive", loaded)
+            var out = Output.new()
+            _ = p.t.serverbound(id_of(client, Bound.Serverbound, "resource_pack_receive"), loaded.into_bytes(), mut out)
+            is_done(mut p.t, client, mut out)
+            for one in out.problems { panic("{client}, {one.step}: {one.message}") }
         }
         return p
     }
