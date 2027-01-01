@@ -14,6 +14,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.14 to 1.21.8 with the pack, you can use what you hold at the sides, the back and the top of a shelf.** You can put a block there, eat and throw, as on 26.4. A click there used to do nothing. On 1.9 to 1.13.2, and without the pack, it works too but takes a moment.
 - On 1.19.4 to 1.20.2 with the pack, an oxidized copper door opens right at your click, and the block in your hand isn't put down for a moment. It sounds of wood when you hit it, like the other copper doors, and no longer of iron.
 - On 1.17 to 1.20.4 with the pack, wind charges no longer glow purple.
+- On 1.9 to 1.13.2, other players keep aiming after they load a crossbow in their main hand. On 1.13.1 and 1.13.2 they do in either hand.
 - On 1.9 to 1.13.2 with the pack you can hold the button to blow a goat horn or empty a bundle. You can use a shield while the horn cools down.
 - On 1.9 to 1.12.2 with the pack you can see a vine that a plugin puts down without setting any sides. On 1.13 to 1.16.5 you can cut it.
 - On 1.9 to 1.13.2 with the pack you can see how worn your spear is while you charge, on foot and on a mount.

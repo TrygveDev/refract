@@ -294,7 +294,7 @@ async function besideAShield (ctx, start, usesIt, seen) {
 const LOADING = 1250
 
 /** A crossbow is loaded once after its time, however long the button is held, shoots at the next click, and is empty then. */
-async function crossbow (ctx, start, inTheHand, flying) {
+async function crossbow (ctx, start, inTheHand, flying, usesIt) {
   const { server, client, protocol } = ctx
   const state = async () => {
     const { components } = await inTheHand() ?? { components: {} }
@@ -312,6 +312,10 @@ async function crossbow (ctx, start, inTheHand, flying) {
     const now = seen[label] = await state()
     if (now.loaded !== loaded || now.shots !== shots || now.arrows !== arrows) {
       ctx.problem(`crossbow, ${label}: ${now.loaded ? 'loaded' : 'empty'} with ${now.arrows} arrows left after ${now.shots} shots, not ${loaded ? 'loaded' : 'empty'} with ${arrows} after ${shots}`)
+    }
+    // To a game with a bow in its place, a loaded crossbow stays drawn after the button is let go.
+    if (protocol >= 107 && protocol < 477 && usesIt() !== loaded) {
+      ctx.problem(`crossbow, ${label}: the other player sees it ${loaded ? 'down while loaded' : 'up while empty'}`)
     }
     const shown = clientStack(protocol, client.slots()[37])?.count
     if (shown !== now.arrows) ctx.problem(`crossbow, ${label}: the client shows ${shown} arrows, and the server has ${now.arrows}`)
@@ -411,7 +415,7 @@ export default {
       if (!seen.trident) ctx.problem('trident: not thrown when the button was let go')
       if (await inTheHand()) ctx.problem('trident: still in the hand')
 
-      seen.crossbow = await crossbow(ctx, start, inTheHand, flying)
+      seen.crossbow = await crossbow(ctx, start, inTheHand, flying, usesIt)
 
       // One click empties it by one, and holding by all.
       await start(contents)

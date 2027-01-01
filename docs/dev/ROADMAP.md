@@ -299,6 +299,8 @@ packets. What is left:
   every block clicked with an empty hand and 29 items, does on 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.17.1, 1.19.4, 1.20.4 and 1.21.1 what it does on 26.4.1
   ([how](TESTING.md#placing-and-using-every-block)). *Verified end to end* with bots; on 1.12.2 and 1.16.5 also with 100 ms of
   latency, but for the clicks with something in the hand.
+- **Another player aims a crossbow while loading it** from 1.9 to 1.13.2. The bow the game knows has one pose for drawing and aiming. Keeping it drawn after the player lets go keeps the arm up until they fire.
+  Until 1.13.1 the game checks only the main hand for a bow, so the off hand stays down. Players who crawl appear to stand up through 1.13.2, which has no crawling pose. *Seen in Mojang's own games.* Start in `engine/steps/s404_477/hands.calx`.
 - **A dragon head on a shelf turns** up to 1.19.3, because it is shown as something dropped, and so do a trident, a spyglass and, with the pack, a spear up to 1.13.2. From 1.14 on those three are thrown ones, which hold still and are twice as large. From 1.9 on the hand of an armor stand nobody sees holds the rest still ([how](../steps/notes/s777_778.md#what-lies-on-a-shelf)).
   Those three have another model in a hand than on a shelf, and a dragon head is held in two ways. Up to 1.15.2 a stand is as dark as the block its feet are in, which for most things is the one below the shelf.
   So nothing is held above a solid block, nor on a shelf that was just put down, as nothing is remembered of the blocks around it until its chunk comes again. A hand has its own size for each kind of item: a sword is 1.7 times as
