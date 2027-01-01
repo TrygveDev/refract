@@ -369,3 +369,40 @@ fn every_step_takes_it() ! Error {
         }
     }
 }
+
+@test
+fn one_without_weight_goes_straight_on() {
+    for what in 0usize..3 {
+        for (speed, light) in [(Vec { x: 0.0, y: 0.0, z: 0.0 }, true), (Vec { x: 0.3, y: 0.0, z: 0.1 }, true), (Vec { x: 0.0, y: 0.0, z: 0.0 }, false)] {
+            var c = joined(210)
+            c.stands(0.0, 64.0, 0.0)
+            c.gets("spawn_entity", comes(what, speed))
+            c.gets("entity_metadata", data([5, 8, if light { 1 } else { 0 }]))
+            for _ in 0..30 { c.passes() }
+            let y = c.drawn(what).0.y
+            assert(if light { (y - 80.0).abs() < 0.03 } else { y < 75.0 }, "{what} {light}: {y}")
+        }
+    }
+}
+
+@test
+fn more_than_enough_of_them_are_their_stand_ins() {
+    for protocol in [107, 340] {
+        for what in 0usize..3 {
+            if not lacks(protocol, what) { continue }
+            var c = joined(protocol)
+            for n in 0..70 {
+                let body = comes(what, Vec { x: 0.0, y: 0.0, z: 1.0 }).into_bytes()
+                var w = Writer.new()
+                w.varint(1000 + n)
+                w.raw(body[1..].copy())
+                c.m.starts(c.now)
+                let (instead, behind) = c.l.follow(mut c.m, id_of("spawn_entity"), w.into_bytes())
+                var r = Reader.new(instead)
+                _ = r.varint()!
+                _ = r.uuid()!
+                assert(r.varint()! == (if n < 64 { kind_of("armor_stand") } else { kind_of(NAMES[what]) }) and behind.is_empty() == (n >= 64), "{protocol} {what} {n}")
+            }
+        }
+    }
+}

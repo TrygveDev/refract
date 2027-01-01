@@ -59,6 +59,7 @@ const MAX_LIST: usize = 65536
 
 /// The entity data that is used here, by its place, and its serializers (`Entity`, `AbstractArrow`, `ThrownTrident` and `ArmorStand` in the 26.4.1 jar).
 const FLAGS: u8 = 0
+const WEIGHTLESS: u8 = 5
 const HOW: u8 = 8
 const STUCK: u8 = 10
 const LOYAL: u8 = 11
@@ -115,6 +116,8 @@ struct Thing {
     back: bool = false
     loyal: f64 = 0.0
     shines: bool = false
+    /// Whether it has no weight, as a command or a plugin can have it (`Entity.isNoGravity`).
+    light: bool = false
     /// Where the stand is once the game is done with this tick, and what it was told last: a place, one of the models, and the turn of its head.
     here: Vec
     told: Vec
@@ -410,7 +413,7 @@ fn turns(w: mut Writer, head: [f64; 3]) {
 // A tick of the newest game. One that flies back does so to `eye`, or to where it came from if that isn't known, as another player rarely goes far meanwhile.
 fn passes(t: mut Thing, eye: Vec?) {
     if t.stuck and not t.back { return }
-    let falls = THINGS[t.what].2
+    let falls = if t.light { 0.0 } else { THINGS[t.what].2 }
     if t.what == BALL {
         t.speed = times(Vec { x: t.speed.x, y: t.speed.y - falls, z: t.speed.z }, KEEPS)
         t.at = plus(t.at, t.speed)
@@ -435,7 +438,7 @@ fn passes(t: mut Thing, eye: Vec?) {
     if not t.back { t.speed = Vec { x: t.speed.x, y: t.speed.y - falls, z: t.speed.z } }
 }
 
-// What the server says of one. Only a trident has more to say than any other thing.
+// What the server says of one. All but its weight only a trident has to say.
 fn learns(items: Items, t: mut Thing, r: mut Reader) ! Error {
     while let entry = try next(mut r) {
         if t.what == TRIDENT and entry.index == HOW and entry.serializer == BYTE {
@@ -447,6 +450,8 @@ fn learns(items: Items, t: mut Thing, r: mut Reader) ! Error {
             t.loyal = f64((try r.u8()))
         } else if t.what == TRIDENT and entry.index == SHINES and entry.serializer == YES {
             t.shines = try r.bool()
+        } else if entry.index == WEIGHTLESS and entry.serializer == YES {
+            t.light = try r.bool()
         } else {
             var gone = Writer.new()
             try value(items, entry.serializer, mut r, mut gone)
