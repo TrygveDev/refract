@@ -70,17 +70,22 @@ const onAMount = (name, protocol, model) => wearsAsStick(name, protocol) ? [[GUA
 /** The first protocol (1.17) with a bundle, which every newer one goes as there. */
 const BUNDLES = 755
 const TOOTING = 'item/tooting_goat_horn'
-// A bow brings both hands up. Its front hand reaches farther than the hand that holds a horn in 26.4.1.
-// Keep the horn on the fist, with its narrow end at the mouth. Only the two third-person translations change.
-function blowing (files) {
-  const file = `models/${TOOTING}.json`
+// A bow brings both hands up. Its front hand reaches farther than when blowing a horn, and in 1.13.1 and 1.13.2 its
+// other hand lacks the quarter turn that keeps a crossbow level. Change only those third-person transforms in the pack.
+function raised (files, name) {
+  const horn = name === 'goat_horn'
+  const file = `models/${horn ? TOOTING : 'item/crossbow'}.json`
   const s = files.newest.read(file).toString('utf8')
   const edits = files.copied(file).edits ?? []
-  const hands = [...s.matchAll(/"thirdperson_(?:left|right)hand"[^}]*?"translation"\s*:\s*\[\s*[-.\d]+,\s*[-.\d]+,\s*([-.\d]+)/g)]
-  if (hands.length !== 2) throw new Error('A goat horn is held differently now')
-  for (const { index, 0: full, 1: z } of hands) edits.push([index + full.length - z.length, z.length, String(Number(z) + 1.25)])
-  files.put('assets/refract/models/item/blowing.json', edit(file, edits.sort((a, b) => a[0] - b[0])))
-  return 'refract:item/blowing'
+  const which = horn
+    ? /"thirdperson_(?:left|right)hand"[^}]*?"translation"\s*:\s*\[\s*[-.\d]+,\s*[-.\d]+,\s*([-.\d]+)/g
+    : /"thirdperson_lefthand"[^}]*?"rotation"\s*:\s*\[\s*[-.\d]+,\s*[-.\d]+,\s*([-.\d]+)/g
+  const hands = [...s.matchAll(which)]
+  if (hands.length !== (horn ? 2 : 1)) throw new Error(`${name} is held differently now`)
+  for (const { index, 0: full, 1: z } of hands) edits.push([index + full.length - z.length, z.length, String(Number(z) + (horn ? 1.25 : -90))])
+  const model = horn ? 'blowing' : 'aiming'
+  files.put(`assets/refract/models/item/${model}.json`, edit(file, edits.sort((a, b) => a[0] - b[0])))
+  return `refract:item/${model}`
 }
 
 // What a goat horn and a bundle are in the player's own hands where the game has neither, as `further` has those of a spear: a shield, the one thing that such a game holds up as long as the button is down and that does nothing
@@ -90,11 +95,13 @@ function heldUp (files, name, model) {
   const shield = look => files.protocol < 315 ? overDye(files, look.slice('item/'.length), look) : look
   if (name === 'goat_horn') {
     files.model(TOOTING)
-    return [[GUARD, [shield(model), shield(TOOTING)]], [RAISED, [model, blowing(files)]]]
+    return [[GUARD, [shield(model), shield(TOOTING)]], [RAISED, [model, raised(files, name)]]]
   }
+  if (name === 'crossbow' && files.protocol >= 401) return [[RAISED, [model, raised(files, name)]]]
   if (name === 'spyglass') {
     const parent = files.named('item/spyglass_in_hand')
-    const thirdperson_righthand = { rotation: [92, 0, 0], translation: [-1, files.protocol < 477 ? 3.5 : 2.75, -1.5] }
+    // A bow turns about the shoulder. Let the eyepiece reach the face when the player looks down too.
+    const thirdperson_righthand = { rotation: [92, 0, 0], translation: [-1, files.protocol < 477 ? 3.5 : 2.75, 0.5], scale: [1, 1.25, 1] }
     files.put('assets/refract/models/item/looking.json', text({ parent, display: { thirdperson_righthand, thirdperson_lefthand: thirdperson_righthand } }))
     return [[RAISED, [model, 'refract:item/looking']]]
   }

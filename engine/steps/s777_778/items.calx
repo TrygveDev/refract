@@ -159,6 +159,7 @@ const IDLES_TO: i32 = 773
 const IDLED: str = "Refract|idle"
 const FIRST_BUNDLE: i32 = 1177
 const LAST_BUNDLE: i32 = 1193
+const CROSSBOW: i32 = 1517
 pub const GOAT_HORN: i32 = 1530
 pub const SPYGLASS: i32 = 1212
 
@@ -349,7 +350,8 @@ impl Items {
                 item = leather
             }
         }
-        let look = if aims and (item == GOAT_HORN or (item == SPYGLASS and self.client < 755)) { RAISED } else if held and not own_only(item) { GUARD } else { LYING }
+        let raised = aims and (item == GOAT_HORN or (item == SPYGLASS and self.client < 755) or (item == CROSSBOW and self.client >= 401 and self.client < 477))
+        let look = if raised { RAISED } else if held and not own_only(item) { GUARD } else { LYING }
         w.varint(try self.stand_in(item, mut patch, 0, true, stays_usual(item, self.client), look))
         patch.write(mut w)
     }

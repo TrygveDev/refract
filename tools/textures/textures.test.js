@@ -525,6 +525,26 @@ test('a goat horn and a bundle are held up as a shield at hand, by a game that h
   assert.deepEqual(dressed(759, [{ ...red, base: 'bundle' }])[0], [[red.id, undefined]])
 })
 
+test('on 1.13.1 and 1.13.2 the crossbow that somebody raises in the left hand stays level', () => {
+  const name = 'crossbow'
+  const { id } = items.get(name)
+  const own = { 'item/generated': {}, 'item/bow': { parent: 'item/generated', textures: { layer0: 'item/bow' } } }
+  const display = { thirdperson_lefthand: { rotation: [-90, 0, 40] }, thirdperson_righthand: { rotation: [-90, 0, -50] } }
+  const newer = { ...own, 'items/crossbow': { model: { type: 'minecraft:model', model: 'item/crossbow' } }, 'item/crossbow': { ...own['item/bow'], display } }
+  for (const protocol of [393, 401, 404]) {
+    const files = new Files({ ...jar(newer), has: () => true }, { ...jar(own), version: 'test' }, protocol)
+    files.texture = () => {}
+    const { bases, looks } = dressWorn(files, [{ id, name, base: 'bow' }], n => n, n => items.get(n).maxDurability, items)
+    const bow = bases.find(b => b.name === 'bow')
+    assert.equal(bow.models[0], 'item/crossbow')
+    const raised = looks.find(i => i.id === id + RAISED)
+    assert.equal(Boolean(raised), protocol >= 401)
+    if (!raised) continue
+    assert.deepEqual(bow.models[raised.look - 1], ['item/crossbow', 'refract:item/aiming'])
+    assert.deepEqual(files.files.get('assets/refract/models/item/aiming.json').edits.map(e => e[2]), ['-50'])
+  }
+})
+
 test('up to 1.21.3 a spear has another look where it lies and while the player charges, and one on a shield for somebody else, whose game holds that up', () => {
   const [own, lying, guard, using] = [SPEAR_ID, SPEAR_ID + LYING, SPEAR_ID + GUARD, SPEAR_ID + OWN]
   const missing = [{ name: 'iron_spear', id: SPEAR_ID, base: 'iron_sword' }]
