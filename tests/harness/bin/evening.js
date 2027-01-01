@@ -71,7 +71,7 @@ const USAGE = `usage: node bin/evening.js --task <name> [options]
   --out <file>        the report, default report.json in that folder`
 
 const HALF = 47
-const OLDER = ['1.8.9', '1.12.2', '1.16.5', '1.20.1', '1.21.1', '1.21.8']
+const OLDER = ['1.8.9', '1.12.2', '1.16.5', '1.19.3', '1.21.4', '1.21.8']
 /** As many houses as the village has room for, but for the last street, where the portal is. */
 const MOST = 110
 
@@ -280,6 +280,7 @@ run(async () => {
       const commit = commitOf(values.against)
       log(`against the engine of ${commit}:`)
       const before = await buildOf(commit, path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'refract-against-')), 'xlate'))
+      report.weightsBefore = await weighAll({ ...what, xlate: before, log: () => {}, clients: OLDER.map(toProtocol), crowd: Number(values.crowd) })
       report.against = { commit, ...await against({ before, after: path.resolve(what.xlate), record: what.record, clients: OLDER.map(toProtocol), counts: report.counts, log }) }
     }
   }
