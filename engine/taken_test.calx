@@ -323,6 +323,27 @@ fn it_goes_on_only_where_the_game_took_it_and_nothing_came_of_it() ! Error {
 }
 
 @test
+fn a_swing_the_client_still_has_to_answer_for_takes_none_from_a_click() ! Error {
+    var tried = 0
+    for client in protocols() {
+        if client < FROM or client > SHELVES_TO { continue }
+        tried += 1
+        // Without the pack, so that the shelf takes each click at its top.
+        var p = try Player.new(client, pack: false)
+        p.ends = false
+        p.holds(PEARL, -1)
+        // The server moves the player's own arm, and on a slow line they click before their game has heard of it.
+        var arm = Writer.new()
+        for n in [ME, 0, 1, 6] { arm.varint(n) }
+        _ = p.server("swing_animation", arm)
+        assert(p.on() == "on 0" and p.swings() == "", "{client}: the first swing is kept as the answer")
+        assert(p.block(FIRST_SHELF) == "" and p.block(AIR, 1) == "" and p.through() == "air 0", "{client}: the pearl")
+        assert(p.swings() == "" and p.through() == "", "{client}: the answer, and no second pearl")
+    }
+    assert(tried > 40, "{tried}")
+}
+
+@test
 fn some_blocks_answer_only_in_part() ! Error {
     for client in [477, 498, 573, 578] {
         var p = try Player.new(client)

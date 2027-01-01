@@ -353,8 +353,9 @@ packets. What is left:
   (*read in code*, `send_player` in `engine/steps/s754_755/shift.calx`), and after that they look ahead. Only a command or a plugin turns somebody who rides.
 - **1.8 has no off hand.** What is there can't be seen or used, but for a shield, which goes up when the player blocks with a sword (`steps/s047_107/off_hand.calx`). Its inventory has no slot for it, and the game holds one
   thing at a time.
-- **A geyser doesn't throw up a boat or a mount** the player steers, up to 26.1. The server leaves that to the game of who steers, and those have no geysers. The player alone is pushed by an explosion that is nothing else (`engine/geysers.calx`),
-  and an explosion moves no boat. A `vehicle_move` could, but it stops what the player is doing with it. *Read in code.*
+- **A boat in a geyser bobs further up and down on a slow line**, up to 26.1. The server leaves it to the game of who steers to throw it up, and those have no geysers. So `engine/geysers.calx` works out where it is and how fast by
+  the time a word comes, and says how fast it goes on. *Measured* on 1.16.5 beside 26.4.1 with 100 ms each way, over 12 blocks of jet: the first top is within a block for a boat with two in it, a horse, a pig and a happy ghast.
+  A boat that stays goes between 9 and 17 blocks up then, and between 11 and 15 on 26.4.1. The fall hurts as much.
 - **An arrow starts 0.27 blocks lower than a sneaking player's eyes** on 1.13.2 and older, whose player sneaks less deep. The server takes the newer height. *Read in code.*
 
 ### Containers and crafting
@@ -381,8 +382,7 @@ packets. What is left:
 - **The inventory key in a boat with a chest** opens the player's own inventory from 1.12 to 1.18.2. The game says nothing to the server then, unless the player sits on a horse. Who rides a nautilus does, on one that nobody sees
   (`engine/steps/s773_774/ridden.calx`). In a boat that isn't possible, since the player's own game steers it. *Seen in Mojang's own game* on 1.16.5 and 1.18.2.
 - **The bar in the saddle of a nautilus** doesn't turn dark for the two seconds until it can dash again, from 1.9 to 1.21.10: only a camel's does, and that one waits longer. *Seen in Mojang's own games.* On 1.8 a nautilus doesn't dash and shows no hearts, as nothing is done there yet.
-- **A dialog's long text is typed in the chat** up to 1.21.5, because the line of the anvil that shorter ones are written in has room for 30 to 50 letters. A dialog while the
-  player joins, before they are in the world, isn't shown: a game that old can show nothing there but a question about a pack. Start: `engine/steps/s770_771/dialogs.calx`.
+- **A dialog's long text is typed in the chat** up to 1.21.5, because the line of the anvil that shorter ones are written in has room for 30 to 50 letters. Start: `engine/steps/s770_771/dialogs.calx`.
 - **Some clicks with a bundle are answered with the whole window** from 1.17 to 1.20.4: one that finds no room though the bundle has fewer than 64 items, and one on a stand-in that fills a slot with another number of items.
   The game may think of another number than the server, and then something else fits. On a slow connection the player sees an older picture for a moment. *Read in the code* (`engine/steps/s765_766/bundles.calx`).
 
@@ -476,24 +476,23 @@ out. All *read in the client's files* unless it says otherwise.
 - **A sound that Refract plays for a mob stays where it began**, on the versions whose game can't have it go along: a bee's hum up to 1.14.4, for the four seconds of its recording. The wind on a happy ghast and the water around a nautilus are told to stop when they do, but 1.8 to 1.9.2
   know no such word, and go on for up to 12 and 6 seconds. Up to 1.16.5 a minecart rolls under water as it does on land. *Read in code.* Start: `engine/voices.calx`.
 - **Newer blocks that make a sound by themselves are silent**, as the newest game does that by chance for the blocks around the player, and no server sends it: a beehive that drips up to 1.14.4, a respawn anchor up to 1.15.2, dripstone that drips up to 1.16.5,
-  a trial spawner up to 1.20.2, a vault up to 1.20.4, a creaking heart, hanging moss, an eyeblossom, fireflies, sand, dead bushes and dry grass up to 1.21.1 to 1.21.5, and poplar leaves and ice after that. The packs have these recordings. *Read in code.* Start: `engine/steps/s777_778/smoke.calx`, which does this for campfires, candles and soul fire, with the pack.
+  a trial spawner up to 1.20.2, a vault up to 1.20.4, a creaking heart, hanging moss, an eyeblossom, fireflies, sand, dead bushes and dry grass up to 1.21.1 to 1.21.5, and poplar leaves and ice after that. No fireflies come out over their bush at night either, up to 1.21.4. The packs have these recordings. *Read in code.* Start: `engine/steps/s777_778/smoke.calx`, which does this for campfires, candles and soul fire, with the pack.
 - **What shines in a slot.** Through 1.15.2 a lodestone compass needs the shine of an enchantment. Up to 1.20.4 it needs it too when it has lost its target. A debug stick needs it through 1.12.2 and an end crystal on 1.8.
   The empty enchantment has no line in the tooltip. It turned the compass name aqua (run 53053660411), so the stack gets its name in white, in the player's language from 1.16 on. Both come off again in creative (`unseen.calx`). A knowledge book on 1.8 stays an enchanted book. A plain book would stack to 64.
   An ominous bottle shines in the hand on 1.9 to 1.10.2. A bottle of water would lose the color too. *Seen* on 1.8.9 and 1.9.4 in run 53050712785.
 - **What a player reads and sees, played but not mended.** *Seen in Mojang's own games* on 24 December 2026, with the `read-*` and `see-*` scenes in `tests/harness/scenes`:
   - Honey looks like a bottle of water on 1.9 to 1.10.2, in the player's own hand, and everywhere without the pack. *Seen* on 1.9.4 and 1.10.2 (runs 52259143587 and 52259147057). A stack there only has a color by an effect, and with one it shines purple, which turns honey pink (run 52255794195).
   - A copper torch burns orange up to 1.21.8, and green in 26.4 and from 1.21.9 on. The game makes the flame by itself, for the torch it shows there. *Seen* on 1.21.3 to 1.21.8 (run 52182758217). The torch of the soul burns blue, so it is no nearer.
-  - Darkness makes the screen all black up to 1.16.5.
-  - Up to 1.20.4 a stack without a tooltip leaves a small empty box. *Those games always draw the name.*
+  - Darkness makes the screen all black up to 1.16.5. It is shown as blindness up to 1.18.2, and with that nobody can start to sprint, which darkness doesn't stop (`LocalPlayer.aiStep`, *read in the 1.16.4, 1.18.2 and 26.4.1 jars*). So who meets a warden can't run.
+  - Up to 1.20.4 a stack without a tooltip leaves a small empty box, and it can't get smaller. Those games always draw the name, and count how wide the box is from 0 up, so a font with letters of less than no width doesn't help either (*read in the 1.16.4 and 1.20.3 jars*).
 
 ### Joining and tags
 
 - **Older players stay behind when a Calcite network sends its players on**, and are out when the server crashes, where those on 26.4.1 are kept ([why](CALCITE_LIMITS.md#what-the-host-controls)). Networks come with Calcite 1.2. Both take work in Calcite: the process that holds the connections has to be told what to
   write to each version, or leave that to the server. From 1.20.2 on a game can go back to configuration in play. An older one would have to be shown a new world, as it is now when it changes dimension. *Read in code and docs.* Start: `Translated` in Calcite's `src/server/proxy.calx`.
 
-- **Real accounts.** Mojang's own client has joined and stayed on all 52 versions, but offline. In online mode only four releases
-  were tried by hand ([real-client checks](TESTING.md#real-client-checks)), the rest are bots. 1.21.2 was never started: it shares its
-  protocol with 1.21.3.
+- **Real accounts.** Mojang's own client has joined and stayed on all 52 versions offline, and from 1.16.5 to 1.21.11 in online mode too, but for 1.19.3 and 1.19.4, with [a made-up player and a login service of ours](REAL_CLIENTS.md#on-a-server-in-online-mode).
+  A real account was tried by hand on four releases ([real-client checks](TESTING.md#real-client-checks)). The other versions have only bots in online mode, as their game takes no login service but Mojang's. 1.21.2 was never started: it shares its protocol with 1.21.3.
 - **Join time.** Building the chain was the slowest part. On 1.8.9 it came to 8.5 million loop turns in one call, the first configuration
   frame (`custom_payload`). On one of GitHub's machines Calcite stopped that call at 21.7 ms, and the player was out. Now no call of a login takes
   more than 0.6 million (*counted*), or 1.7 ms there (*timed*, run 51252868890). What takes longest now comes right after it, the biomes: 1.4 to
