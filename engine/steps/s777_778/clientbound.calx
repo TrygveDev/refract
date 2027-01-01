@@ -530,7 +530,11 @@ impl Handler<Store> for BlockChange {
         ctx.w.position(at, ctx.to)
         let shown = try shown_as(ctx, at, state)
         ctx.w.varint(shown)
-        if stirred { try mend(mut ctx, [at]) }
+        if stirred {
+            let ahead = ctx.store.look.ahead(at, state, ctx.now())
+            let blocks = ctx.store.look.beside([(at, ahead)])
+            try tell_again(mut ctx, blocks)
+        }
         try lay_out(mut ctx)
         if ctx.store.springs.becomes(at, state) { if let near = ctx.store.springs.near(false) { ctx.ask_springs(near) } }
     }
@@ -539,18 +543,15 @@ impl Handler<Store> for BlockChange {
 // What the client has block state `state` at `at` as.
 fn shown_as(ctx: Ctx<Store>, at: Position, state: i32) -> i32 ! Error { return ctx.store.coats.under(at, state) ?? (try ctx.store.down.maps.state(state)) }
 
-// Tells the client the blocks beside `places` that it has changed by itself, behind the packet that says what is at those places.
-fn mend(ctx: mut Ctx<Store>, places: List<Position>) ! Error {
-    let blocks = ctx.store.look.beside(places)
-    try tell_again(mut ctx, blocks)
-}
+// The same as `multi_block_change` has it.
+fn record_of(ctx: Ctx<Store>, at: Position, state: i32) -> i64 ! Error { return (i64(try shown_as(ctx, at, state)) << 12) | (i64(at.x & 15) << 8) | (i64(at.z & 15) << 4) | i64(at.y & 15) }
 
 // Tells the client `blocks` as they are, those of a chunk section in one packet.
 fn tell_again(ctx: mut Ctx<Store>, blocks: List<(Position, i32)>) ! Error {
     var parts = LinkedMap<i64, List<i64>>()
     for (at, state) in blocks {
         let section = (i64(at.x >> 4) << 42) | ((i64(at.z >> 4) & 0x3FFFFF) << 20) | (i64(at.y >> 4) & 0xFFFFF)
-        let record = (i64(try shown_as(ctx, at, state)) << 12) | (i64(at.x & 15) << 8) | (i64(at.z & 15) << 4) | i64(at.y & 15)
+        let record = try record_of(ctx, at, state)
         if let there = mut parts.find(section) { there.push(record) } else { parts.insert(section, [record]) }
     }
     for (section, records) in parts {
@@ -669,7 +670,6 @@ impl Handler<Store> for MultiBlockChange {
         ctx.w.i64(section)
         let (x, y, z) = (i32.wrap(section >> 42), i32.wrap((section << 44) >> 44), i32.wrap((section << 22) >> 42))
         let n = try ctx.r.count(MAX_LIST)
-        ctx.w.varint(i32.wrap(n))
         var obstacles = ctx.store.obstacles.take(x, z)
         var changes = List<(Position, i64)>()
         var trials = List<(Position, i32)>()
@@ -679,7 +679,6 @@ impl Handler<Store> for MultiBlockChange {
         let many = ctx.store.lights.many(x, z, i32.wrap(n), ctx.now())
         var lamps = Glow {}
         var sulfur = false
-        var stirred = List<Position>()
         for _ in 0usize..n {
             let record = try ctx.r.varlong()
             let state = i32.wrap(record >> 12)
@@ -696,7 +695,6 @@ impl Handler<Store> for MultiBlockChange {
             if is_trial(state) { trials.push((at, state)) }
             if ctx.store.springs.becomes(at, state) { sulfur = true }
             book_gone(mut ctx, at, state)
-            if ctx.store.look.stirs_at(at, state, ctx.now()) { stirred.push(at) }
             if ctx.store.changed(at, is_fire(state)) {
                 fire_out(mut ctx, at)
             }
@@ -707,12 +705,23 @@ impl Handler<Store> for MultiBlockChange {
         if not trials.is_empty() { ctx.store.trials = trials }
         try lay(mut ctx)
         shine(mut ctx, glow)
+        // What the client has changed by itself beside those: in this section it goes along, and elsewhere behind.
+        let now = ctx.now()
+        let stirred = ctx.store.look.stirs_in(x, z, changes, now)
+        var here = List<(Position, i32)>()
+        var others = List<(Position, i32)>()
+        for (at, state) in ctx.store.look.beside(stirred) { if at.x >> 4 == x and at.y >> 4 == y and at.z >> 4 == z { here.push((at, state)) } else { others.push((at, state)) } }
+        ctx.w.varint(i32.wrap(n + here.len()))
         for (at, record) in changes {
             let state = i32.wrap(record >> 12)
             let shown = try shown_as(ctx, at, state)
             ctx.w.varlong((i64(shown) << 12) | (record & 0xFFF))
         }
-        try mend(mut ctx, stirred)
+        for (at, state) in here {
+            let record = try record_of(ctx, at, state)
+            ctx.w.varlong(record)
+        }
+        try tell_again(mut ctx, others)
         try lay_out(mut ctx)
         if sulfur { if let near = ctx.store.springs.near(false) { ctx.ask_springs(near) } }
     }
@@ -1167,7 +1176,7 @@ impl Handler<Store> for BlockAction {
         ctx.w.u8(if covered { 0u8 } else { way })
         ctx.w.varint(try ctx.store.down.maps.block(block))
         if block == PISTON or block == STICKY_PISTON {
-            ctx.store.look.moved(at, ctx.now())
+            ctx.store.look.moved(at, if does != GOES_OUT and block == STICKY_PISTON { some(i32(way)) } else { none }, ctx.now())
             if does == GOES_OUT { push(mut ctx, at, usize(way)) } else if block == STICKY_PISTON { pull(mut ctx, at, usize(way)) }
         }
     }

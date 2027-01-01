@@ -2976,6 +2976,38 @@ fn the_blocks_beside_what_the_client_moves_by_itself_are_told_again() {
     }
 }
 
+// A piston moves on the client as soon as it hears of it, and the server tells where the blocks are once they are there. Told of earlier, one would jump back to its old place in the middle of that.
+@test
+fn a_block_that_a_piston_moves_is_not_told_of_on_its_way() {
+    for client in [404, 498, 754, 758] {
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        _ = rig.answer(LOADED)
+        let piston = Position { x: 40, y: 64, z: 40 }
+        let up = |n: i32| Position { x: 40, y: 64 + n, z: 40 }
+        var tick = 100i64
+        // What the piston does, which way it points, where the server tells of a block then, which that is, and whether the client is told again of the one over it: it points up and is out, it
+        // points north, it isn't out, and it pulls two blocks down with air above them.
+        for (does, way, sticky, n, state, wants) in [(0, 1, false, 0, 2377, false), (0, 1, true, 0, 2354, false), (0, 2, true, 0, 2350, true), (0, 1, true, 0, 2360, true), (1, 1, true, 2, 0, true)] {
+            tick += 20
+            rig.t.clock(tick)
+            puts(mut rig, up(n + 1), on_a_note_block(client))
+            var w = Writer.new()
+            w.position(piston, SERVER)
+            w.u8(u8.wrap(does))
+            w.u8(u8.wrap(way))
+            w.varint(if sticky { 138 } else { 149 })
+            _ = rig.server("block_action", w)
+            for many in [false, true] {
+                let told = told_beside(mut rig, up(n), state, many)
+                assert(told == (if wants { [up(n + 1)].to_list() } else { [] }), "{client}: {state}, {told.len()}")
+            }
+            puts(mut rig, up(n + 1), 0)
+        }
+    }
+}
+
 // What the client is told again beside `at` when the server tells that `state` is there from now on, alone or as in a packet with others of its chunk section.
 fn told_beside(rig: mut Rig, at: Position, state: i32, many: bool) -> List<Position> {
     var w = Writer.new()

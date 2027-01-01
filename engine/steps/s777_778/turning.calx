@@ -87,14 +87,60 @@ fn kind_of(shown: i32) -> Kind {
     return Kind.Wire(ties)
 }
 
+/// Those blocks of a chunk, each list in its order. A note block only minds what is below it, so most need not be looked at.
+struct Lent {
+    notes: List<u32> = []
+    others: List<u32> = []
+}
+
+impl Lent {
+    fn is_empty(self) -> bool { return self.notes.is_empty() and self.others.is_empty() }
+
+    // The block at `place` is the one with the number `number` from now on, or none of them.
+    fn set(mut self, place: u32, number: u32?, is_note: bool) {
+        set_in(mut self.notes, place, if is_note { number } else { none })
+        set_in(mut self.others, place, if is_note { none } else { number })
+    }
+
+    // The number of the state at `place`, if it is one of them.
+    fn at(self, place: u32) -> u32? { return number_in(self.others, place) ?? number_in(self.notes, place) }
+
+    // The same, if the block there minds what becomes of the one from which it is on the side `face`.
+    fn beside(self, place: u32, face: i32) -> u32? { return number_in(self.others, place) ?? (if face == ABOVE { number_in(self.notes, place) } else { none }) }
+}
+
+// Places that are told of already, nearly all of them in the section of the first.
+struct Known {
+    first: Position
+    section: [u64; 64] = [0; 64]
+    elsewhere: Set<i64> = Set<i64>()
+}
+
+impl Known {
+    // Whether `at` is a new one, which it isn't from now on.
+    fn add(mut self, at: Position) -> bool {
+        if at.x >> 4 != self.first.x >> 4 or at.y >> 4 != self.first.y >> 4 or at.z >> 4 != self.first.z >> 4 {
+            if self.elsewhere.contains(at.pack_xzy()) { return false }
+            self.elsewhere.insert(at.pack_xzy())
+            return true
+        }
+        let (i, bit) = (usize.wrap(((at.y & 15) << 2) | ((at.z & 15) >> 2)), 1u64 << u64.wrap(((at.z & 3) << 4) | (at.x & 15)))
+        if self.section[i] & bit != 0 { return false }
+        self.section[i] = self.section[i] | bit
+        return true
+    }
+}
+
 pub struct Turning {
     // The block states of 26.4 that count, in their order, and what the client makes of each.
     states: List<i32> = []
     kinds: List<Kind> = []
     // A bit for each state up to the last of them, as every palette of every chunk is looked through.
     marks: List<u64> = []
-    // The blocks of each chunk, in their order. A chunk without has no list.
-    chunks: Map<i64, List<u32>> = Map<i64, List<u32>>()
+    // How many states are before those of each 64, so that a state's number is found without a search.
+    before: List<u32> = []
+    // The blocks of each chunk that has any.
+    chunks: Map<i64, Lent> = Map<i64, Lent>()
 }
 
 impl Turning {
@@ -121,7 +167,10 @@ impl Turning {
         self.forget()
         for (state, kind) in all {
             let at = usize.wrap(state >> 6)
-            while self.marks.len() <= at { self.marks.push(0) }
+            while self.marks.len() <= at {
+                self.marks.push(0)
+                self.before.push(u32.wrap(self.states.len()))
+            }
             self.marks[at] = self.marks[at] | (1u64 << u64.wrap(state & 63))
             self.states.push(state)
             self.kinds.push(kind)
@@ -133,6 +182,7 @@ impl Turning {
         self.states.clear()
         self.kinds.clear()
         self.marks.clear()
+        self.before.clear()
         self.chunks.clear()
     }
 
@@ -148,12 +198,12 @@ impl Turning {
         let low = bottom else return
         if self.states.is_empty() { return }
         let after = column.r.mark()
-        var there = List<u32>()
+        var there = Lent {}
         for (i, section) in column.sections.enumerate() {
             let of = self.wanted(column.states[section.from..section.to])
             if of.is_empty() { continue }
             column.r.seek(section.longs)
-            try gather(mut column.r, section.bits, of, low + i32.wrap(i) * 16, mut there)
+            try self.gather(mut column.r, section.bits, of, low + i32.wrap(i) * 16, mut there)
         }
         column.r.seek(after)
         self.keep(column.x, column.z, there)
@@ -164,7 +214,7 @@ impl Turning {
         self.unload(x, z)
         let low = bottom else return
         if self.states.is_empty() { return }
-        var there = List<u32>()
+        var there = Lent {}
         var y = low
         while r.left() > 0usize {
             // How many blocks and fluids there are.
@@ -183,7 +233,7 @@ impl Turning {
                         try self.gather_plain(mut r, bits, y, mut there)
                     } else {
                         let of = self.wanted(palette)
-                        if not of.is_empty() { try gather(mut r, bits, of, y, mut there) }
+                        if not of.is_empty() { try self.gather(mut r, bits, of, y, mut there) }
                     }
                 }
                 r.seek(end)
@@ -193,7 +243,7 @@ impl Turning {
         self.keep(x, z, there)
     }
 
-    fn keep(mut self, x: i32, z: i32, there: own List<u32>) { if not there.is_empty() { self.chunks.insert(chunk_key(x, z), there) } }
+    fn keep(mut self, x: i32, z: i32, there: own Lent) { if not there.is_empty() { self.chunks.insert(chunk_key(x, z), there) } }
 
     // For each state of a palette its number among `states`, or `NONE`. Nothing if it has none of them, as nearly every one.
     fn wanted(self, palette: List<i32>) -> List<u32> {
@@ -204,13 +254,13 @@ impl Turning {
     }
 
     // For a section without a palette, whose entries are the states themselves.
-    fn gather_plain(self, r: mut Reader, bits: u8, bottom: i32, there: mut List<u32>) ! Error {
+    fn gather_plain(self, r: mut Reader, bits: u8, bottom: i32, there: mut Lent) ! Error {
         let per = 64usize / usize(bits)
         var word = 0i64
         for at in 0usize..BLOCKS {
             if at % per == 0usize { word = try r.i64() }
             let state = i32.wrap((word >> i64.wrap(at % per * usize(bits))) & ((1i64 << i64(bits)) - 1))
-            if let number = self.number(state) { put(mut there, bottom, at, number) }
+            if let number = self.number(state) { self.put(mut there, bottom, at, number) }
         }
     }
 
@@ -219,62 +269,130 @@ impl Turning {
         let number = self.number(state)
         if (number == none and self.chunks.is_empty()) or at.y < LOWEST or at.y >= LOWEST + HEIGHT { return }
         let (key, place) = (chunk_key(at.x >> 4, at.z >> 4), place_of(at))
+        let is_note = self.is_note(number)
         if let there = mut self.chunks.find(key) {
-            let i = first_from(there, place)
-            let had = i < there.len() and there[i] >> STATE == place
-            if let n = number {
-                if had {
-                    there[i] = place << STATE | n
-                } else if there.len() < KEPT {
-                    there.insert(i, place << STATE | n)
-                }
-            } else if had {
-                _ = there.remove(i)
-            }
+            there.set(place, number, is_note)
             return
         }
-        if let n = number { self.chunks.insert(key, [place << STATE | n]) }
+        if number == none { return }
+        var there = Lent {}
+        there.set(place, number, is_note)
+        self.chunks.insert(key, there)
     }
 
-    // The number of the state at `at`, if it is one of them.
-    fn at(self, at: Position) -> u32? {
-        if at.y < LOWEST or at.y >= LOWEST + HEIGHT { return none }
-        let there = self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return none
-        let place = place_of(at)
-        let i = first_from(there, place)
-        return if i < there.len() and there[i] >> STATE == place { some(there[i] & ((1 << STATE) - 1)) } else { none }
+    /// The same for `records` in the chunk at `x` and `z`: each place with its state above the lowest twelve bits, as the server sends those of a section.
+    pub fn set_all(mut self, x: i32, z: i32, records: List<(Position, i64)>) {
+        let key = chunk_key(x, z)
+        // Most have none of these blocks, and get none.
+        if not self.chunks.contains(key) and not records.any(|c| self.marked(i32.wrap(c.1 >> 12))) { return }
+        var there = self.chunks.remove(key) ?? Lent {}
+        for (at, record) in records {
+            if at.y < LOWEST or at.y >= LOWEST + HEIGHT { continue }
+            let number = self.number(i32.wrap(record >> 12))
+            there.set(place_of(at), number, self.is_note(number))
+        }
+        self.keep(x, z, there)
     }
 
-    /// The blocks the client may have changed by itself as something changed at each of `places`, and the states the server has there. The server has told of the places themselves.
+    fn is_note(self, number: u32?) -> bool {
+        let n = number else return false
+        return match self.kinds[usize(n)] {
+            Kind.Note(_) => true,
+            _ => false,
+        }
+    }
+
+    /// The blocks the client may have changed by itself as something changed at each of `places`, and the states the server has there. The server has told of the places themselves. Each says
+    /// on which side of it a block is on its way, if there is one (`Look.ahead`).
     ///
     /// One that changes may change the next: a wall of them on what was dug away, or a meadow (`changes`).
-    pub fn changed_beside(self, places: List<Position>) -> List<(Position, i32)> {
+    pub fn changed_beside(mut self, places: List<(Position, i32?)>) -> List<(Position, i32)> {
         var out = List<(Position, i32)>()
-        if self.chunks.is_empty() { return out }
-        // Where a block changed and what the client has there, if it is one of those that it changed itself.
-        var next = List<(Position, Kind)>()
-        for at in places { next.push((at, Kind.Stays)) }
-        var known = Set<i64>()
+        if self.chunks.is_empty() or places.is_empty() { return out }
+        // Nearly all of it is in one chunk, whose blocks are at hand meanwhile.
+        let first = places[0].0
+        let (x, z) = (first.x >> 4, first.z >> 4)
+        let there = self.chunks.remove(chunk_key(x, z)) ?? Lent {}
+        var known = Known { first: first }
+        for (at, _) in places { _ = known.add(at) }
+        for (at, ahead) in places { self.follow(at, Kind.Stays, ahead, x, z, there, mut known, mut out) }
+        // And what those do to the ones beside them, behind each other in `out`.
         var done = 0usize
-        while done < next.len() {
-            let (at, by) = next[done]
+        while done < out.len() and out.len() < TOLD {
+            let (at, state) = out[done]
             done += 1
-            for face in 0..6 {
-                let p = beside(at, face) else continue
-                let number = self.at(p) else continue
-                let kind = self.kinds[usize(number)]
-                if not changes(kind, by, face) or known.contains(p.pack_xzy()) or places.contains(p) { continue }
-                known.insert(p.pack_xzy())
-                out.push((p, self.states[usize(number)]))
-                if out.len() == TOLD { return out }
-                next.push((p, kind))
-            }
+            if let number = self.number(state) { self.follow(at, self.kinds[usize(number)], none, x, z, there, mut known, mut out) }
         }
+        self.keep(x, z, there)
         return out
     }
 
+    // Adds to `out` what the client changes beside `at`, which it has as `by`, but not on the side `ahead`. The chunk at `x` and `z` has the blocks `there`.
+    fn follow(self, at: Position, by: Kind, ahead: i32?, x: i32, z: i32, there: Lent, known: mut Known, out: mut List<(Position, i32)>) {
+        for face in 0..6 {
+            if ahead == some(face) or out.len() >= TOLD { continue }
+            let p = beside(at, face) else continue
+            if p.y < LOWEST or p.y >= LOWEST + HEIGHT { continue }
+            let number = (if p.x >> 4 == x and p.z >> 4 == z {
+                there.beside(place_of(p), face)
+            } else if let others = self.chunks.find(chunk_key(p.x >> 4, p.z >> 4)) {
+                others.beside(place_of(p), face)
+            } else {
+                none
+            }) else continue
+            if changes(self.kinds[usize(number)], by, face) and known.add(p) { out.push((p, self.states[usize(number)])) }
+        }
+    }
+
+    /// Whether any such block is in the chunk at `x` and `z` or in one beside it.
+    pub fn has_near(self, x: i32, z: i32) -> bool {
+        return not self.chunks.is_empty() and [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)].any(|d| self.chunks.contains(chunk_key(x + d.0, z + d.1)))
+    }
+
     /// The state the server has at `at`, if it is one of those.
-    pub fn state_at(self, at: Position) -> i32? { return if let number = self.at(at) { some(self.states[usize(number)]) } else { none } }
+    pub fn state_at(self, at: Position) -> i32? {
+        if at.y < LOWEST or at.y >= LOWEST + HEIGHT { return none }
+        let there = self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return none
+        return if let number = there.at(place_of(at)) { some(self.states[usize(number)]) } else { none }
+    }
+
+    // Block `at` of the section that begins at `bottom` has state `number`.
+    fn put(self, there: mut Lent, bottom: i32, at: usize, number: u32) {
+        let y = bottom + i32.wrap(at >> 8)
+        if y < LOWEST or y >= LOWEST + HEIGHT { return }
+        let block = (u32.wrap((y - LOWEST) << 8) | u32.wrap(at & 255)) << STATE | number
+        if self.is_note(some(number)) { if there.notes.len() < KEPT { there.notes.push(block) } } else if there.others.len() < KEPT { there.others.push(block) }
+    }
+
+    // Puts the blocks of a section that begins at `bottom` in `there`. `r` is at its longs, whose entries have `bits` bits, and `of` says of each entry which state it is, or `NONE`.
+    fn gather(self, r: mut Reader, bits: u8, of: List<u32>, bottom: i32, there: mut Lent) ! Error {
+        if bits == 0 {
+            for at in 0usize..BLOCKS { self.put(mut there, bottom, at, of[0]) }
+            return
+        }
+        let (long, per) = (u64(bits), 64usize / usize(bits))
+        // The lowest bit of every entry of a long, and the highest.
+        var ones: u64 = 0
+        for i in 0u64..u64(per) { ones = ones | (1u64 << (i * long)) }
+        let highs = ones << (long - 1)
+        let mask = (1u64 << long) - 1
+        var sought = List<u64>()
+        for (entry, number) in of.enumerate() { if number != NONE { sought.push(ones * u64(entry)) } }
+        for from in (0usize..BLOCKS).step_by(per) {
+            let word = u64.wrap(try r.i64())
+            // Whether an entry is one of those, without looking at each: an entry that is all zeros borrows from its highest bit.
+            var has = false
+            for those in sought {
+                let off = word ^ those
+                has = has or (off.wrapping_sub(ones) & ~off & highs) != 0
+            }
+            if not has { continue }
+            for i in 0usize..per.min(BLOCKS - from) {
+                let entry = usize.wrap((word >> (u64(i) * long)) & mask)
+                if entry < of.len() and of[entry] != NONE { self.put(mut there, bottom, from + i, of[entry]) }
+            }
+        }
+    }
 
     fn marked(self, state: i32) -> bool {
         let at = usize.wrap(state >> 6)
@@ -283,12 +401,8 @@ impl Turning {
 
     fn number(self, state: i32) -> u32? {
         if not self.marked(state) { return none }
-        var (low, high) = (0usize, self.states.len())
-        while low < high {
-            let middle = (low + high) / 2
-            if self.states[middle] < state { low = middle + 1 } else { high = middle }
-        }
-        return some(u32.wrap(low))
+        let at = usize.wrap(state >> 6)
+        return some(self.before[at] + u32.wrap((self.marks[at] & ((1u64 << u64.wrap(state & 63)) - 1)).count_ones()))
     }
 }
 
@@ -298,6 +412,27 @@ fn given(runs: List<Run>, at: usize, state: i32) -> i32 { return if at < runs.le
 // Where a block is in its chunk.
 fn place_of(at: Position) -> u32 { return u32.wrap(((at.y - LOWEST) << 8) | ((at.z & 15) << 4) | (at.x & 15)) }
 
+// The block at `place` has the number `number` in `there` from now on, or is in it no longer.
+fn set_in(there: mut List<u32>, place: u32, number: u32?) {
+    let i = first_from(there, place)
+    let had = i < there.len() and there[i] >> STATE == place
+    if let n = number {
+        if had {
+            there[i] = place << STATE | n
+        } else if there.len() < KEPT {
+            there.insert(i, place << STATE | n)
+        }
+    } else if had {
+        _ = there.remove(i)
+    }
+}
+
+// The number of the state at `place`, if it is one of them.
+fn number_in(there: List<u32>, place: u32) -> u32? {
+    let i = first_from(there, place)
+    return if i < there.len() and there[i] >> STATE == place { some(there[i] & ((1 << STATE) - 1)) } else { none }
+}
+
 // Which of `there` is the first at `place` or behind it.
 fn first_from(there: List<u32>, place: u32) -> usize {
     var (low, high) = (0usize, there.len())
@@ -306,43 +441,6 @@ fn first_from(there: List<u32>, place: u32) -> usize {
         if there[middle] >> STATE < place { low = middle + 1 } else { high = middle }
     }
     return low
-}
-
-// Block `at` of the section that begins at `bottom` has state `number`.
-fn put(there: mut List<u32>, bottom: i32, at: usize, number: u32) {
-    let y = bottom + i32.wrap(at >> 8)
-    if y < LOWEST or y >= LOWEST + HEIGHT or there.len() >= KEPT { return }
-    there.push((u32.wrap((y - LOWEST) << 8) | u32.wrap(at & 255)) << STATE | number)
-}
-
-// Puts the blocks of a section that begins at `bottom` in `there`. `r` is at its longs, whose entries have `bits` bits, and `of` says of each entry which state it is, or `NONE`.
-fn gather(r: mut Reader, bits: u8, of: List<u32>, bottom: i32, there: mut List<u32>) ! Error {
-    if bits == 0 {
-        for at in 0usize..BLOCKS { put(mut there, bottom, at, of[0]) }
-        return
-    }
-    let (long, per) = (u64(bits), 64usize / usize(bits))
-    // The lowest bit of every entry of a long, and the highest.
-    var ones: u64 = 0
-    for i in 0u64..u64(per) { ones = ones | (1u64 << (i * long)) }
-    let highs = ones << (long - 1)
-    let mask = (1u64 << long) - 1
-    var sought = List<u64>()
-    for (entry, number) in of.enumerate() { if number != NONE { sought.push(ones * u64(entry)) } }
-    for from in (0usize..BLOCKS).step_by(per) {
-        let word = u64.wrap(try r.i64())
-        // Whether an entry is one of those, without looking at each: an entry that is all zeros borrows from its highest bit.
-        var has = false
-        for those in sought {
-            let off = word ^ those
-            has = has or (off.wrapping_sub(ones) & ~off & highs) != 0
-        }
-        if not has { continue }
-        for i in 0usize..per.min(BLOCKS - from) {
-            let entry = usize.wrap((word >> (u64(i) * long)) & mask)
-            if entry < of.len() and of[entry] != NONE { put(mut there, bottom, from + i, of[entry]) }
-        }
-    }
 }
 
 fn chunk_key(x: i32, z: i32) -> i64 { return (i64(x) << 32) | (i64(z) & 0xFFFFFFFF) }
@@ -391,9 +489,9 @@ fn a_chunks_blocks_are_found_whatever_its_sections_are_packed_in() ! Error {
         all.extend(filled([2, 3], 4, none_of_them, []))
         var r = Reader.new(all)
         try t.reads(-1, 2, mut r, some(-64))
-        // As many as are kept: four, and all but the last four of those above.
-        let there = if let all_of = t.chunks.find(chunk_key(-1, 2)) { all_of.copy() } else { [] }
-        assert(there.len() == KEPT, "{bits}: {there.len()}")
+        // As many as are kept: two, and all but the last two of those above. And two wires.
+        let (there, wires) = if let all_of = t.chunks.find(chunk_key(-1, 2)) { (all_of.notes.copy(), all_of.others.copy()) } else { (List<u32>(), List<u32>()) }
+        assert(there.len() == KEPT and wires.len() == 2, "{bits}: {there.len()} and {wires.len()}")
         for (p, state) in [(at(-16, -48, 32), some(700)), (at(-15, -48, 32), none), (at(-1, -33, 47), some(9000)), (at(-13, -41, 41), some(9000)), (at(-12, -41, 41), none), (at(-11, -41, 41), some(700)), (at(-16, -32, 32), some(699)), (at(-16, -64, 32), none), (at(0, -48, 32), none)] {
             assert(t.state_at(p) == state, "{bits}: {p.x} {p.y} {p.z}")
         }
@@ -419,7 +517,7 @@ fn a_block_put_in_a_chunk_without_is_known_too() {
     // Nothing is kept of what is higher or lower than that.
     for y in [896, -129] { t.set(Position { x: 100, y: y, z: -100 }, 700) }
     assert(t.state_at(p) == some(700) and t.chunks.len() == 1)
-    for one in t.chunks.values() { assert(one.len() == 1) }
+    for one in t.chunks.values() { assert(one.notes.len() + one.others.len() == 1) }
     t.leave()
     assert(t.state_at(p) == none)
 }
@@ -433,23 +531,23 @@ fn a_change_goes_up_a_wall_and_over_a_meadow() {
     let at = |x: i32, y: i32, z: i32| Position { x: x, y: y, z: z }
     // A wall over the place dug, whose fourth block has the bass already.
     for (y, state) in [(65, planks), (66, planks), (67, planks), (68, bass), (69, planks)] { t.set(at(15, y, 0), state) }
-    assert(t.changed_beside([at(15, 64, 0)]) == [(at(15, 65, 0), planks), (at(15, 66, 0), planks), (at(15, 67, 0), planks)])
+    assert(t.changed_beside([(at(15, 64, 0), none)]) == [(at(15, 65, 0), planks), (at(15, 66, 0), planks), (at(15, 67, 0), planks)])
     // Dug in the middle of it, where that one loses the bass, and beside it, which it doesn't care for.
-    assert(t.changed_beside([at(15, 67, 0)]) == [(at(15, 68, 0), bass), (at(15, 69, 0), planks)])
-    assert(t.changed_beside([at(16, 66, 0)]).is_empty() and t.changed_beside([at(15, 70, 0)]).is_empty())
+    assert(t.changed_beside([(at(15, 67, 0), none)]) == [(at(15, 68, 0), bass), (at(15, 69, 0), planks)])
+    assert(t.changed_beside([(at(16, 66, 0), none)]).is_empty() and t.changed_beside([(at(15, 70, 0), none)]).is_empty())
     // What the server has told of itself isn't told again, but what changes by it is.
-    assert(t.changed_beside([at(15, 64, 0), at(15, 65, 0)]) == [(at(15, 66, 0), planks), (at(15, 67, 0), planks)])
+    assert(t.changed_beside([(at(15, 64, 0), none), (at(15, 65, 0), none)]) == [(at(15, 66, 0), planks), (at(15, 67, 0), planks)])
     // A row of flowers over the side of a chunk, and one that is tied to those beside it.
     for x in 28..36 { t.set(at(x, 64, 5), if x == 34 { tied } else { loose }) }
-    let row = t.changed_beside([at(27, 64, 5)])
+    let row = t.changed_beside([(at(27, 64, 5), none)])
     assert(row.len() == 6 and row[0] == (at(28, 64, 5), loose) and row[5] == (at(33, 64, 5), loose))
     // A sapling changes with any beside it, and nothing changes far from all of them.
     t.set(at(0, 64, 0), sapling)
-    for (x, y, z) in [(0, 63, 0), (0, 65, 0), (1, 64, 0), (0, 64, -1)] { assert(t.changed_beside([at(x, y, z)]) == [(at(0, 64, 0), sapling)]) }
-    assert(t.changed_beside([at(0, 62, 0)]).is_empty())
+    for (x, y, z) in [(0, 63, 0), (0, 65, 0), (1, 64, 0), (0, 64, -1)] { assert(t.changed_beside([(at(x, y, z), none)]) == [(at(0, 64, 0), sapling)]) }
+    assert(t.changed_beside([(at(0, 62, 0), none)]).is_empty())
     // A field is told as far as one packet goes.
     for x in 0..64 { for z in 100..164 { t.set(at(x, 64, z), loose) } }
-    assert(t.changed_beside([at(32, 64, 99)]).len() == TOLD)
+    assert(t.changed_beside([(at(32, 64, 99), none)]).len() == TOLD)
 }
 
 @test

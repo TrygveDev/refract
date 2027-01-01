@@ -146,6 +146,8 @@ pub struct Look {
     // Where the client puts blocks by itself, and so changes those beside them: how far from there, and until which tick the server tells of it. Then until when that can be anywhere near.
     stirred: List<(Position, i32, i64)> = []
     anywhere: i64 = 0
+    // The pistons that took a block along in the last tick one did, each with the way it points to.
+    pulled: List<(Position, i32, i64)> = []
     // The block states as they were before `dress`, to go back to.
     plain: List<(i32, i32)> = []
     // And as they were before `keep`.
@@ -168,6 +170,10 @@ const ANSWERED: i64 = 2
 /// How far a piston reaches with the twelve blocks it can move, and how many ticks they take, with one to spare.
 const PUSHED: i32 = 13
 const PUSHES: i64 = 4
+/// The first state (26.4) of a sticky piston and of the other, whose first six are out, and where each of those points to: north, east, south, west, up and down.
+const PISTONS: [i32; 2] = [2350, 2373]
+const AHEAD: [i32; 6] = [2, 5, 3, 4, 1, 0]
+const AIR: i32 = 0
 /// How many of those places are remembered at most.
 const STIRRED: usize = 32
 /// The block states (26.4) a client gives a block by itself at any time: a bed that somebody gets up from (`LivingEntity.stopSleeping`), and redstone ore under the player's feet (`RedStoneOreBlock.stepOn`).
@@ -187,8 +193,15 @@ impl Look {
         self.waiting.push(Touched { place: place, sequence: sequence })
     }
 
-    /// The piston at `place` moves at tick `now`. The client moves what it pushes by itself, and changes the blocks beside that.
-    pub fn moved(mut self, place: Position, now: i64) { if self.turns { self.stirs(place, PUSHED, now + PUSHES) } }
+    /// The piston at `place` moves at tick `now`. The client moves what it pushes by itself, and changes the blocks beside that. `pulls` is where one points to that goes in and takes a block along.
+    pub fn moved(mut self, place: Position, pulls: i32?, now: i64) {
+        if not self.turns { return }
+        self.stirs(place, PUSHED, now + PUSHES)
+        if let way = pulls {
+            self.pulled.retain(|p| p.2 == now)
+            if self.pulled.len() < STIRRED { self.pulled.push((place, way, now)) }
+        }
+    }
 
     /// The block at `place` begins to fall at tick `now`. Up to 1.16.5 the client takes it away by itself if it still has it there.
     pub fn falls(mut self, place: Position, now: i64) { if self.turns { self.stirs(place, 0, now + ANSWERED) } }
@@ -210,19 +223,55 @@ impl Look {
     pub fn stirs_at(mut self, place: Position, state: i32, now: i64) -> bool {
         if not self.turns { return false }
         self.turning.set(place, state)
-        if self.anywhere >= now or changes_itself(state) { return true }
-        if self.stirred.is_empty() { return false }
-        self.stirred.retain(|s| s.2 >= now)
-        return self.stirred.any(|s| (s.0.x - place.x).abs() <= s.1 and (s.0.y - place.y).abs() <= s.1 and (s.0.z - place.z).abs() <= s.1)
+        return self.anywhere >= now or changes_itself(state) or self.is_stirred(place, now)
+    }
+
+    /// The same for `changes` in the chunk at `x` and `z`, which are as `Turning.set_all` has them: those of them, as `Turning.changed_beside` has them.
+    pub fn stirs_in(mut self, x: i32, z: i32, changes: List<(Position, i64)>, now: i64) -> List<(Position, i32?)> {
+        var out = List<(Position, i32?)>()
+        if not self.turns { return out }
+        self.turning.set_all(x, z, changes)
+        if not self.turning.has_near(x, z) { return out }
+        for (at, record) in changes {
+            let state = i32.wrap(record >> 12)
+            if self.anywhere >= now or changes_itself(state) or self.is_stirred(at, now) { out.push((at, self.ahead(at, state, now))) }
+        }
+        return out
+    }
+
+    /// On which side of `place`, which has `state` from tick `now` on, a piston has a block on its way. Told before the server tells where it is, that block would be back in its old place for a moment.
+    ///
+    /// A piston that is out pushes what is in front of it. What one pulls leaves air behind, and goes to the place before (`PistonBaseBlock.triggerEvent` and `moveBlocks`, 1.16.5 jar).
+    pub fn ahead(self, place: Position, state: i32, now: i64) -> i32? {
+        for first in PISTONS { if state >= first and state < first + 6 { return some(AHEAD[usize.wrap(state - first)]) } }
+        if state != AIR { return none }
+        for (piston, way, when) in self.pulled {
+            if when != now { continue }
+            let (x, y, z) = (place.x - piston.x, place.y - piston.y, place.z - piston.z)
+            let far = match way {
+                0 => -y,
+                1 => y,
+                2 => -z,
+                3 => z,
+                4 => -x,
+                _ => x,
+            }
+            if far > 0 and far <= PUSHED and x.abs() + y.abs() + z.abs() == far { return some(way ^ 1) }
+        }
+        return none
+    }
+
+    fn is_stirred(self, place: Position, now: i64) -> bool {
+        return self.stirred.any(|s| s.2 >= now and (s.0.x - place.x).abs() <= s.1 and (s.0.y - place.y).abs() <= s.1 and (s.0.z - place.z).abs() <= s.1)
     }
 
     /// The server has done all up to number `sequence`. Gives the blocks to tell the client of again, with their states.
     pub fn done(mut self, sequence: i32) -> List<(Position, i32)> {
-        var places = List<Position>()
+        var places = List<(Position, i32?)>()
         var late = List<Position>()
         for t in self.waiting {
             if t.sequence > sequence { continue }
-            if not places.contains(t.place) { places.push(t.place) }
+            if not places.any(|p| p.0 == t.place) { places.push((t.place, none)) }
             if t.left_out and not late.contains(t.place) { late.push(t.place) }
         }
         self.waiting.retain(|t| t.sequence > sequence)
@@ -233,9 +282,9 @@ impl Look {
         return out
     }
 
-    /// The blocks the client has changed by itself beside `places`, with the states the server has there. One the player has done something to since comes when the server is through with
+    /// The blocks the client has changed by itself beside `places` (`Turning.changed_beside`), with the states the server has there. One the player has done something to since comes when the server is through with
     /// that: they may have dug it by now, and it would be back for a moment.
-    pub fn beside(mut self, places: List<Position>) -> List<(Position, i32)> {
+    pub fn beside(mut self, places: List<(Position, i32?)>) -> List<(Position, i32)> {
         if places.is_empty() { return [] }
         var out = self.turning.changed_beside(places)
         if self.waiting.is_empty() { return out }
@@ -515,4 +564,22 @@ fn count(n: i32) -> Writer {
     var w = Writer.new()
     w.varint(n)
     return w
+}
+
+@test
+fn what_a_piston_pulls_goes_to_the_place_before() {
+    let at = |x: i32, y: i32, z: i32| Position { x: x, y: y, z: z }
+    // Each way a piston can point, with the place in front of it.
+    for (way, x, y, z) in [(0, 0, -1, 0), (1, 0, 1, 0), (2, 0, 0, -1), (3, 0, 0, 1), (4, -1, 0, 0), (5, 1, 0, 0)] {
+        var look = Look { turns: true }
+        look.moved(at(0, 0, 0), some(way), 10)
+        // Air is left where the last of them was, and only on the line in front of the piston.
+        for n in 1..14 { assert(look.ahead(at(n * x, n * y, n * z), AIR, 10) == some(way ^ 1), "{way}, {n}") }
+        for (p, state, now) in [(at(-x, -y, -z), AIR, 10i64), (at(14 * x, 14 * y, 14 * z), AIR, 10), (at(2 * x + y, 2 * y + z, 2 * z + x), AIR, 10), (at(2 * x, 2 * y, 2 * z), 1, 10), (at(2 * x, 2 * y, 2 * z), AIR, 11)] {
+            assert(look.ahead(p, state, now) == none, "{way}: {p.x} {p.y} {p.z}, {state} at {now}")
+        }
+        // One that goes out takes nothing along.
+        look.moved(at(0, 0, 0), none, 12)
+        assert(look.ahead(at(2 * x, 2 * y, 2 * z), AIR, 12) == none)
+    }
 }
