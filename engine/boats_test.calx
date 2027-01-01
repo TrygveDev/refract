@@ -986,6 +986,11 @@ fn a_boat_that_was_hit_rocks_and_lies_still_again() {
             var (up, down, last) = (0.0f64, 0.0f64, 0)
             for ticks in 0i64..10 {
                 c.hit(ticks, 10.0)
+                // A display that has just come isn't drawn yet, so the stands show the boat until the next tick, and it lies as they have it.
+                if ticks == 0 {
+                    assert(c.worn() == before and c.shows.len() == 3, "{client} {rider}")
+                    for (id, _) in c.hangs { assert((c.has(id, lift, 0.0, BOW).y - 0.375).abs() < 0.0001, "{client} {rider}") }
+                }
                 // The stands lend what they wear to as many displays, which are carried by who carries the boat, or by a stand of it.
                 if ticks == 2 {
                     var shown = List<i32>()
@@ -1051,7 +1056,7 @@ fn the_players_own_boat_does_not_rock_while_it_turns() {
     c.sit(BOAT, [ME])
     c.waits(4)
     c.hit(0, 10.0)
-    c.waits(1)
+    c.waits(2)
     assert(c.shows.len() == 3 and c.wears.is_empty())
     for ticks in 1..4 {
         c.now += 1

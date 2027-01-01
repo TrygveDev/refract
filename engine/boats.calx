@@ -99,6 +99,8 @@ const HINGE: f64 = 0.375
 const SHAKES_BY: f64 = 10.0
 const SHAKES_MORE: f64 = 0.05
 const SHAKES_LESS: f64 = 0.1
+/// By how many ticks it rocks late on displays, as a game draws one from the tick after the one it came in on. It leans farthest in its first tick, which would be lost.
+const LATE: i64 = 1
 /// The most degrees a boat turns in a tick for which its own player sees it rock. Their game has it turned farther than the server knows, and a display doesn't turn with who carries it.
 const STRAIGHT: f64 = 1.0
 
@@ -225,6 +227,8 @@ struct Crew {
     poses: [usize; 2] = [0, 0]
     /// While the boat rocks, the display that shows what each of them wore, and the tick they were last told how it stands.
     lent: List<i32> = []
+    /// Whether the stands still wear it too, until the displays are drawn.
+    both: bool = false
     swayed: i64 = 0
     /// Whether the stands themselves lean over, where there are no displays.
     leans: bool = false
@@ -805,7 +809,7 @@ impl Boats {
     // later. What carries them is where the boat is, so they go where it goes.
     fn sways(self, f: mut Fleet, b: mut Boat, now: i64, out: mut List<Drawn>) {
         let left = b.hurt - (now - b.hit)
-        let goes_on = left > 1 or b.bubbles or b.shaken > 0.0
+        let goes_on = left > (if self.client < DISPLAYS { 1 } else { 1 - LATE }) or b.bubbles or b.shaken > 0.0
         let look = b.look else return
         var c = b.crew.take() else return
         if self.client < DISPLAYS {
@@ -828,15 +832,19 @@ impl Boats {
             return
         }
         let ahead = if c.worn { SEATS[c.seat ?? 0] } else { 0.0 }
-        let as_now = leans(b, f64.nearest(now))
+        // Until only the displays show the boat it lies as the stands have it.
+        let as_now = if c.lent.is_empty() { around(0, 0.0) } else { leans(b, f64.nearest(now - LATE)) }
         let (at, turn) = hung(b.slide.after(now)[3], self.lift(c.seat), ahead, as_now)
         if c.lent.is_empty() {
             for _ in c.puppet.stands { c.lent.push(f.next_one(false)) }
             let feet = stood(b.slide.seen, self.lift(c.seat) - JOINT, ahead, 1)[0]
             for id in c.lent { out.push(self.lands(id, feet)) }
             self.dress(f, look, c, true, mut out)
-            for s in c.puppet.stands { out.push(self.strings.gives(s.id, [(HEAD, [])])) }
             out.push(self.seated(f, c))
+            c.both = true
+        } else if c.both {
+            for s in c.puppet.stands { out.push(self.strings.gives(s.id, [(HEAD, [])])) }
+            c.both = false
         }
         for id in c.lent { out.push(self.hangs(id, at, turn)) }
         b.crew = some(c)
