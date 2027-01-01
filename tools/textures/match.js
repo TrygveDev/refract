@@ -245,6 +245,28 @@ export function rodUnder (shown, block, look) {
   return rod ? { as: rod.carrier.as } : undefined
 }
 
+/**
+ * Gives a shelf mushroom in `found`, which `match` gave, those of `heads` that come closer to one of its looks than what it has, where they gain the most first. None where more clicks would go past.
+ * What it had before stays its own, as `shown` has it (`besides`): a game draws the face of a head that isn't in the world whatever its pack says, as in a block display.
+ */
+export function closer (found, heads, now, protocol) {
+  const last = found.shown.find(s => s.block.name === LAST)
+  if (!last) return found
+  const past = ({ look, carrier }) => missed(atRest(look.is), atRest(carrier.is))
+  const ways = last.looks.flatMap(l => heads.map(carrier => ({ was: l, look: l.look, carrier, cost: cost(last.block, l.look, carrier, now(l.look), protocol) })))
+    .filter(o => o.cost < o.was.cost && past(o) <= past(o.was)).sort((a, b) => (b.was.cost - b.cost) - (a.was.cost - a.cost))
+  const [goes, taken] = [new Map(), new Set()]
+  for (const { was, look, carrier, cost } of ways) {
+    if (goes.has(was) || taken.has(carrier)) continue
+    goes.set(was, { look, carrier, cost, how: way(look, carrier, protocol) })
+    taken.add(carrier)
+  }
+  if (!goes.size) return found
+  const looks = last.looks.map(l => goes.get(l) ?? l)
+  Object.assign(last, { looks, cost: looks.reduce((n, l) => n + l.cost, 0) / looks.length })
+  return { ...found, besides: [...goes.keys()].map(l => ({ block: last.block, looks: [{ ...l, look: { ...l.look, states: [] } }] })) }
+}
+
 /** How often a click on a look may go past its carrier. */
 export const PAST = 0.5
 // A button is there to be clicked, and the wall beside it opens no door.

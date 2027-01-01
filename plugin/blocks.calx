@@ -1,4 +1,4 @@
-/// The blocks a step asks the host for (`Ctx.ask_block`, `Ctx.ask_around`): what the server's world has
+/// The blocks a step asks the host for (`Ctx.ask_block`): what the server's world has
 /// at a place where the client may show something else.
 ///
 /// A connection's calls can't touch the world, so the positions go to the region that holds the
@@ -33,7 +33,6 @@ import refract.picks
 import refract.pours.{Look}
 import refract.state.{Bound, State}
 import refract.steps.s777_778.packs.{HEARD}
-import refract.textures.looks.{turns}
 import refract.types.fires.{beside}
 import refract.water_plants
 import refract.wire.{MAX_STRING, Position, Reader, Writer}
@@ -41,11 +40,10 @@ import std.nbt.{Tag, decode_any}
 import springs.{SPRINGS, tell_springs}
 import translate.{NEW}
 
-// The channels of these messages: blocks, places to look around, blocks the player has started to dig, questions what
+// The channels of these messages: blocks, blocks the player has started to dig, questions what
 // they look at, where they looked with a bucket, upper halves, what they placed or began to dig, clicks that may be meant for a plant under water, and those a stand was in the way of. All name
 // the player first, and those but `BLOCKS`, `DIGS`, `HALVES` and `TRIED` the client's protocol after that.
 pub const BLOCKS: u64 = 1
-pub const AROUND: u64 = 2
 pub const DIGS: u64 = 3
 pub const SIGHT: u64 = 9
 pub const LOOKS: u64 = 10
@@ -79,11 +77,10 @@ const FLYING: u32 = 2
 // A longer stack than any tool's isn't read.
 const MAX_STACK: usize = 65536
 
-/// Sends the positions to the player's region: blocks to tell the client of, places to tell it of
-/// what is `around`, blocks the player `digs`, questions what they look at (`sights`) and where upper `halves` can be. A host that refuses leaves the client as it was,
+/// Sends the positions to the player's region: blocks to tell the client of, blocks the player `digs`, questions what they look at (`sights`) and where upper `halves` can be. A host that refuses leaves the client as it was,
 /// and `asking` hears how many messages there are, each of which the region answers with `heard`.
-pub fn ask(net: NetCtx, current: Connection, protocol: i32, blocks: own List<Position>, around: own List<Position>, digs: own List<Position>, sights: own List<i32>, looks: own List<Look>, halves: own List<Position>) -> usize {
-    if blocks.is_empty() and around.is_empty() and digs.is_empty() and sights.is_empty() and looks.is_empty() and halves.is_empty() {
+pub fn ask(net: NetCtx, current: Connection, protocol: i32, blocks: own List<Position>, digs: own List<Position>, sights: own List<i32>, looks: own List<Look>, halves: own List<Position>) -> usize {
+    if blocks.is_empty() and digs.is_empty() and sights.is_empty() and looks.is_empty() and halves.is_empty() {
         return 0
     }
     let ok(player) = net.connection_player(current) else return 0
@@ -108,15 +105,12 @@ pub fn ask(net: NetCtx, current: Connection, protocol: i32, blocks: own List<Pos
         if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(LOOKS), w.into_bytes(), 0) { return sent }
         sent += 1
     }
-    for (channel, positions) in [(BLOCKS, blocks), (AROUND, around), (DIGS, digs), (HALVES, halves)] {
+    for (channel, positions) in [(BLOCKS, blocks), (DIGS, digs), (HALVES, halves)] {
         if positions.is_empty() {
             continue
         }
         var w = Writer.new()
         w.u64(player.raw)
-        if channel == AROUND {
-            w.varint(protocol)
-        }
         for p in positions {
             w.i64(p.pack_xzy())
         }
@@ -166,20 +160,20 @@ pub fn ask_aims(net: NetCtx, current: Connection, protocol: i32, aims: List<Aim>
 /// A message on `channel` that arrived in a region. The player may have left or moved since, so
 /// what can't be answered is left out: an error here would count as a fault of the plugin. The connection is told when it is through (`asking`).
 pub fn answer(region: RegionCtx, channel: u64) {
-    if channel != BLOCKS and channel != AROUND and channel != DIGS and channel != SIGHT and channel != LOOKS and channel != HALVES and channel != TRIED and channel != AIMS and channel != SPRINGS {
+    if channel != BLOCKS and channel != DIGS and channel != SIGHT and channel != LOOKS and channel != HALVES and channel != TRIED and channel != AIMS and channel != SPRINGS {
         return
     }
     let ok(input) = region.invocation_input() else return
     var r = Reader.new(input)
     let ok(raw) = r.u64() else return
     var protocol = 0
-    if channel == AROUND or channel == SIGHT or channel == LOOKS or channel == AIMS {
+    if channel == SIGHT or channel == LOOKS or channel == AIMS {
         let ok(named) = r.varint() else return
         protocol = named
     }
     let player = Player { raw: raw }
     let ok(connection) = region.player_connection(player) else return
-    if channel == BLOCKS or channel == AROUND or channel == LOOKS or channel == HALVES or channel == TRIED {
+    if channel == BLOCKS or channel == LOOKS or channel == HALVES or channel == TRIED {
         if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, custom_payload(), answers()) { return }
     }
     if let ok(place) = region.player_location(player) { tell_what_was_asked(region, channel, player, connection, protocol, place, mut r) }
@@ -224,29 +218,21 @@ fn tell_what_was_asked(region: RegionCtx, channel: u64, player: Player, connecti
         if not within_reach(place.x, place.y + EYES, place.z, at) {
             continue
         }
-        // The blocks around a place within reach may themselves be one further away. Of those the
-        // client is told of none but what it may have changed by itself, and of none it can't see.
-        let places = if channel == AROUND { sides(at) } else { [at] }
-        for p in places {
-            let ok(state) = region.block_get(World { raw: place.world }, BlockPos { x: p.x, y: p.y, z: p.z }) else continue
-            if channel == AROUND and not (turns(protocol, i32.wrap(state)) and open(region, World { raw: place.world }, p)) {
-                continue
-            }
-            if channel == HALVES and not open(region, World { raw: place.world }, p) { continue }
-            var w = Writer.new()
-            if digs {
-                w.string(String(CHANNEL), 32767)
-            }
-            w.i64(p.pack_xzy())
-            w.varint(i32.wrap(state))
-            if digs {
-                w.string(tool, 32767)
-            }
-            if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, id, w.into_bytes()) {
-                return
-            }
-            if channel == BLOCKS and state != AIR and not tell_around(region, World { raw: place.world }, connection, id, p) { return }
+        let ok(state) = region.block_get(World { raw: place.world }, BlockPos { x: at.x, y: at.y, z: at.z }) else continue
+        if channel == HALVES and not open(region, World { raw: place.world }, at) { continue }
+        var w = Writer.new()
+        if digs {
+            w.string(String(CHANNEL), 32767)
         }
+        w.i64(at.pack_xzy())
+        w.varint(i32.wrap(state))
+        if digs {
+            w.string(tool, 32767)
+        }
+        if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, id, w.into_bytes()) {
+            return
+        }
+        if channel == BLOCKS and state != AIR and not tell_around(region, World { raw: place.world }, connection, id, at) { return }
     }
 }
 

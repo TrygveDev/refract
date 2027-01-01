@@ -1,0 +1,38 @@
+{
+  "view": 6,
+  "max_fps": 24,
+  "commands": [
+    "difficulty peaceful",
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "time set noon",
+    "weather clear",
+    "gamemode survival {player}",
+    "kill @e[type=!player]",
+    "clear {player}",
+    "item replace entity {player} hotbar.0 with stone 5",
+    "item replace entity {player} hotbar.1 with iron_pickaxe",
+    "setblock 0 -60 0 red_shulker_box[facing=up]{Items:[{Slot:0b,id:\"minecraft:emerald\",count:8}]}"
+  ],
+  "steps": [
+    { "stand": [0.5, 0, 3.5], "look": [0.5, 0.5, 0.5] }, { "wait": 2700 }, { "shot": "holding stone" },
+    { "record": "tap" }, { "wait": 850 }, { "right": 65 }, { "wait": 900 }, { "cut": 1 }, { "shot": "open after a tap" },
+    { "key": "Escape" }, { "wait": 700 },
+    { "expect": "items entity {player} hotbar.0 stone[count=5]" }, { "expect": "block 0 -60 1 air" },
+
+    { "record": "held" }, { "wait": 850 }, { "right": 280 }, { "wait": 900 }, { "cut": 1 }, { "shot": "open after holding the button down" },
+    { "click": "chest", "slot": { "chest": 0 } }, { "wait": 420 }, { "click": "chest", "slot": { "hotbar": 8 } }, { "wait": 850 },
+    { "key": "Escape" }, { "wait": 740 }, { "shot": "the emeralds from the box" },
+    { "expect": "items entity {player} hotbar.8 emerald[count=8]" }, { "expect": "items entity {player} hotbar.0 stone[count=5]" },
+    { "expect": "block 0 -60 1 air" },
+
+    { "right": 90, "held": "shift" }, { "wait": 950 }, { "shot": "placed while sneaking" },
+    { "expect": "block 0 -60 1 stone" }, { "expect": "items entity {player} hotbar.0 stone[count=4]" },
+    { "command": "setblock 0 -60 1 air" }, { "wait": 700 },
+    { "key": "2" }, { "wait": 880 }, { "record": "pick", "marks": "C>S play block_dig" }, { "wait": 850 },
+    { "left": 1150 }, { "wait": 850 }, { "cut": 1 }, { "expect": "block 0 -60 0 air" }, { "shot": "dug with a pickaxe" },
+    { "command": "kill @e[type=item]" }, { "command": "setblock 0 -60 0 red_shulker_box[facing=up]" },
+    { "key": "3" }, { "wait": 880 }, { "record": "hand", "marks": "C>S play block_dig" }, { "wait": 850 },
+    { "left": 4050 }, { "wait": 850 }, { "cut": 1 }, { "expect": "block 0 -60 0 air" }, { "shot": "dug by hand" }
+  ]
+}

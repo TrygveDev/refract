@@ -28,6 +28,7 @@ module steps.s777_778.obstacles
 import gen.obstacles.{BOXES, MARKED, OBSTACLES, SHAPES, SOFT}
 import mappings.lookup.{Registry, load}
 import mappings.mobs.{MOBS, NEWEST}
+import steps.s777_778.heads.{GROWN}
 import steps.s777_778.lights.{glares_from, glows_from}
 import types.copper.{COPPER_FROM, has_wax}
 import wire.{Position}
@@ -95,6 +96,7 @@ const NO_SHAPE: i32 = 255
 const GLARES: i32 = 1 << 12
 /// Over those, in 4 bits, which of `SOFT` it is, from 1 on.
 const SOFT_AT: i32 = 13
+const SOFTEST: i32 = 15
 /// Over that, whether it is copper with wax on it and the client knows none.
 const WAXED: i32 = 1 << 17
 /// Where the place of a block begins, over all of that.
@@ -108,7 +110,7 @@ const BRIGHT: i32 = 14
 pub struct Found {
     /// The section's number: its lowest block's y over 16.
     pub section: i32
-    /// Each block's place in the order chunk data has them, `(y * 16 + z) * 16 + x`, over 17 bits of what `kept_of` says of it.
+    /// Each block's place in the order chunk data has them, `(y * 16 + z) * 16 + x`, over 18 bits of what `kept_of` says of it.
     /// They are in that order here too.
     blocks: List<i32>
 }
@@ -164,6 +166,22 @@ fn kept_in(found: List<Found>, section: i32, index: i32) -> i32 {
     let s = found.position(|s| s.section == section) else return 0
     let i = found[s].from(index)
     return if i < found[s].blocks.len() and found[s].blocks[i] >> PLACE == index { found[s].blocks[i] & ((1 << PLACE) - 1) } else { 0 }
+}
+
+/// Which of `SOFT` a grown shelf mushroom is (`heads.GROWN`), from 1 on.
+const GROWN_ONE: i32 = 4
+
+/// The grown shelf mushrooms in `found`, as a chunk says where the data of a block belongs: x and z packed, and y. The sections are numbered from the one with the number `bottom`.
+pub fn grown_in(found: List<Found>, bottom: i32) -> List<(u8, i16)> {
+    var out = List<(u8, i16)>()
+    for s in found {
+        for block in s.blocks {
+            if (block >> SOFT_AT) & SOFTEST != GROWN_ONE { continue }
+            let index = block >> PLACE
+            out.push((u8.wrap(((index & 15) << 4) | ((index >> 4) & 15)), i16.wrap((s.section + bottom) * 16 + (index >> 8))))
+        }
+    }
+    return out
 }
 
 /// How far the light comes of one of `Found.blocks`.
@@ -489,11 +507,19 @@ impl Obstacles {
 
     /// If the server breaks the block at `at` at the first hit and the client needs longer, the last state (26.4) of that block. The first of a decorated pot is a cracked one, which breaks with another sound.
     pub fn soft(self, at: Position) -> i32? {
-        let found = self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return none
-        let which = (kept_in(found, at.y >> 4, ((at.y & 15) << 8) | ((at.z & 15) << 4) | (at.x & 15)) >> SOFT_AT) & 15
+        let which = self.softness(at)
         if which == 0 { return none }
         let (first, count, _) = SOFT[usize.wrap(which - 1)]
         return some(first + count - 1)
+    }
+
+    /// Whether a grown shelf mushroom is at `at`.
+    pub fn grown(self, at: Position) -> bool { return self.softness(at) == GROWN_ONE }
+
+    // Which of `SOFT` is at `at`, from 1 on, or 0.
+    fn softness(self, at: Position) -> i32 {
+        let found = self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return 0
+        return (kept_in(found, at.y >> 4, ((at.y & 15) << 8) | ((at.z & 15) << 4) | (at.x & 15)) >> SOFT_AT) & SOFTEST
     }
 
     /// Whether the block at `at` is copper with wax on it and the client knows none.
@@ -790,8 +816,8 @@ fn who_is_put_back_from_the_top_of_a_block_goes_around_it() {
     }
 }
 
-// The first and the last state of a shelf mushroom and of a decorated pot.
-const SOFTS: [(i32, i32); 2] = [(11640, 11647), (37560, 37575)]
+// The first and the last state of a young shelf mushroom, a grown one and a decorated pot.
+const SOFTS: [(i32, i32); 3] = [(11640, 11643), (11644, 11647), (37560, 37575)]
 
 @test
 fn what_breaks_sooner_than_the_client_thinks_is_known_where_it_is() {
@@ -813,7 +839,8 @@ fn what_breaks_sooner_than_the_client_thinks_is_known_where_it_is() {
         var o = Obstacles.new()
         o.serve(762)
         _ = o.set(at, first)
-        assert(o.soft(at) == (if i == 0 { some(last) } else { none }))
+        assert(o.soft(at) == (if i < 2 { some(last) } else { none }))
+        assert(o.grown(at) == (first == GROWN))
     }
 }
 

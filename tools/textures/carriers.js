@@ -80,6 +80,8 @@ export const FREE = {
   // No hand opens or shuts one of iron (`TrapDoorBlock.useWithoutItem`, read from 1.14.4 to 1.21.1).
   TrapDoorBlock: { free: ['powered'], only: true, hangs: (block, p) => block === 'iron_trapdoor' && p.open === 'true' && p.waterlogged === 'false' },
   WeatheringCopperTrapDoorBlock: { free: ['powered'], only: true },
+  // Of all skulls only a dragon's and a piglin's move with a signal. What a player's shows its block says (`HEADS` in blocks.js), so nothing but a shelf mushroom goes on one.
+  PlayerWallHeadBlock: { free: ['powered'], hangs: () => true },
   // Whether it stands in a wall the client works out by itself, and right.
   FenceGateBlock: { free: ['powered'], only: true },
   TntBlock: { free: ['unstable'] },

@@ -12,6 +12,10 @@
 /// there some moves later. Whoever goes by the last move alone pushes for too long, and the player flies too high. So the pushes that are still on their way are kept
 /// (`Jets.sent`), and the next one depends on where the player will be and how fast when it comes. That one has come is seen by a move that is faster than it would be without.
 ///
+/// A boat or a mount is moved by the game of who steers it, so the server leaves it to that game to throw it up. No older game adds to the motion of one, but each takes over what
+/// the server says it is (`Entity.lerpMotion`, 1.16.5 to 26.1.2 jars). So that is said in the ticks a jet would push in, and with it how fast it goes ahead by then
+/// (`Geysers.steered`). What the player does with the keys is in that, but for the last few ticks. A client up to 1.8 moves nothing it steers: the server does, and throws it up as well.
+///
 /// All this is in the server's format.
 module geysers
 
@@ -19,7 +23,7 @@ import dig_speed.{Sent}
 import mappings.mobs.{NEWEST}
 import std.math.{PI, cos, sin}
 import types.lpvec
-import wire.{MAX_STRING, Position, Reader, Writer}
+import wire.{MAX_STRING, Position, Reader, Writer, from_hex}
 import world_events.{Chance, cloud_body, place, sound_body, sound_named}
 
 /// The last protocol (26.1) without geysers.
@@ -195,12 +199,79 @@ pub fn jets_message(x: f64, y: f64, z: f64, free: bool, jets: List<Spring>) -> L
     return w.into_bytes()
 }
 
+/// How something goes up and down that a player steers: a boat, a mount on legs, or one that flies.
+enum Way {
+    Floats
+    Walks
+    Flies
+}
+
+/// The boats and rafts in 26.4's `entity_type`, and how wide and high each is.
+const BOATS: [i32; 22] = [0, 1, 8, 9, 12, 13, 23, 24, 34, 35, 77, 78, 84, 85, 92, 93, 97, 98, 108, 109, 130, 131]
+const BOAT: (f64, f64) = (1.375, 0.5625)
+
+/// And the mounts a player steers. The happy ghast flies.
+const MOUNTS: [(i32, f64, f64); 12] = [
+    (19, 1.7, 2.375), (20, 1.7, 2.375), (37, 1.3965, 1.5), (60, 4.0, 4.0), (68, 1.3965, 1.6), (90, 1.3965, 1.6), (91, 0.875, 0.95), (103, 0.9, 0.9), (121, 1.3965, 1.6),
+    (134, 0.9, 1.7), (157, 1.3965, 1.6), (158, 0.875, 0.95),
+]
+const FLIER: i32 = 60
+
+/// How wide and high something is that a player steers, and how it goes up and down.
+struct Body {
+    wide: f64
+    high: f64
+    way: Way
+}
+
+fn steerable(entity: i32) -> Body? {
+    if BOATS[..].contains(entity) { return some(Body { wide: BOAT.0, high: BOAT.1, way: Way.Floats }) }
+    let at = MOUNTS[..].position(|m| m.0 == entity) else return none
+    return some(Body { wide: MOUNTS[at].1, high: MOUNTS[at].2, way: if entity == FLIER { Way.Flies } else { Way.Walks } })
+}
+
+impl Body {
+    // How fast it is once it has gone `went` in a tick, which is when a jet looks at it. A boat is slowed as the next tick begins, all else as this one ends.
+    fn rests(self, went: Vec, wet: bool, sinks: f64) -> Vec {
+        let (x, y, z) = went
+        return match self.way {
+            Way.Floats => went,
+            Way.Walks => if wet { (x * 0.8, y * 0.8 - sinks, z * 0.8) } else { (x * 0.91, (y - 0.08) * 0.98, z * 0.91) },
+            Way.Flies => {
+                let left = if wet { 0.8 } else { 0.91 }
+                (x * left, y * left, z * left)
+            },
+        }
+    }
+
+    // How it goes in the next tick with that speed, without what the player does, if its bottom is so far `under` the water.
+    fn goes_on(self, speed: Vec, under: f64) -> Vec {
+        if self.way != Way.Floats { return speed }
+        let (x, y, z) = speed
+        if under <= 0.0 { return (x * 0.9, y - 0.04, z * 0.9) }
+        // `AbstractBoat.floatBoat`, 26.1.2 jar.
+        let (lifts, left) = if under > self.high { (0.01, 0.45) } else { (under / self.high, 0.9) }
+        return (x * left, (y - 0.04 + lifts * 0.04 / 0.65) * 0.75, z * left)
+    }
+}
+
 /// What a (client, server) pair needs: the server's packets, and the client's moves as the server gets them.
 pub struct Geysers {
     payload: i32
     push: i32
     position: i32
     position_look: i32
+    /// What tells who steers what, how one is told how fast that goes, and what says where it is.
+    login: i32
+    respawn: i32
+    spawn: i32
+    removed: i32
+    riders: i32
+    speed: i32
+    steers: i32
+    /// What asks whether the client is there, and its answer.
+    asks: i32
+    answers: i32
     /// How far below the top of its uppermost block the water no longer holds the player, and how fast they sink in it.
     out_at: f64
     sinks: f64
@@ -213,6 +284,9 @@ pub fn geysers(client: i32, server: i32, clientbound: List<str>, serverbound: Li
     return some(Geysers {
         payload: place(clientbound, "custom_payload"), push: place(clientbound, "add_entity_motion"),
         position: place(serverbound, "position"), position_look: place(serverbound, "position_look"),
+        login: place(clientbound, "login"), respawn: place(clientbound, "respawn"), spawn: place(clientbound, "spawn_entity"), removed: place(clientbound, "entity_destroy"),
+        riders: place(clientbound, "set_passengers"), speed: place(clientbound, "entity_velocity"), steers: place(serverbound, "vehicle_move"),
+        asks: place(clientbound, "keep_alive"), answers: place(serverbound, "keep_alive"),
         out_at: if swims { 0.111 } else { 0.511 }, sinks: if swims { 0.005 } else { 0.02 },
     })
 }
@@ -227,6 +301,16 @@ const AHEAD: usize = 10
 const SILENT: f64 = 0.03
 /// Nobody goes further in a tick, so the server has put the player there.
 const JUMP: f64 = 8.0
+/// The most a player's keys do to the speed of what they steer in a tick. More than that is something they bumped into.
+const STEERS: f64 = 0.1
+/// How far from a geyser there is taken to be water as well, from one side to the other, and how far below the top of its block that ends.
+const POOL: f64 = 16.0
+const BELOW: f64 = 0.111
+
+/// The most of what a player can steer that is kept, and the most riders and gone ones in one packet.
+const MOST_AROUND: usize = 4096
+const MOST_RIDERS: usize = 65536
+const MOST_GONE: usize = 65536
 
 /// The jets near one connection's player.
 pub struct Jets {
@@ -238,11 +322,55 @@ pub struct Jets {
     /// For each move since the last push that has come, the oldest first: whether the player got a push for it. And how many moves that one took.
     sent: List<bool> = []
     late: usize = 0
+    /// The tick in which the server asked whether the client is there, and how many ticks the last answer took.
+    asked: i64? = none
+    took: usize = AHEAD
+    seat: Seat = Seat {}
+}
+
+/// Three numbers along x, y and z.
+type Vec = (f64, f64, f64)
+
+/// What one connection's player sits on.
+struct Seat {
+    /// The player's number, and what the client has around that a player can steer: its kind, by its number.
+    me: i32 = -1
+    around: Map<i32, i32> = Map<i32, i32>()
+    /// What they are on, and whether they are the one who steers it.
+    on: i32 = -1
+    leads: bool = false
+    /// Where it was last, how far it had gone in that tick, and what the player's keys do to that.
+    last: Vec? = none
+    went: Vec = (0.0, 0.0, 0.0)
+    keys: (f64, f64) = (0.0, 0.0)
+    /// For each move since the last speed that has come, the oldest first: the speed that was sent for it.
+    sent: List<Vec?> = []
+}
+
+impl Seat {
+    // They sit still, for all that is known.
+    fn stops(mut self) {
+        self.last = none
+        self.went = (0.0, 0.0, 0.0)
+        self.keys = (0.0, 0.0)
+        self.sent.clear()
+    }
+
+    // They are on nothing, and there is nothing around.
+    fn empties(mut self) {
+        self.around.clear()
+        self.on = -1
+        self.leads = false
+        self.stops()
+    }
 }
 
 impl Jets {
     /// Whether the player's moves matter now.
     pub fn any(self) -> bool { return not self.all.is_empty() }
+
+    /// Whether anything the client sends matters now.
+    pub fn listens(self) -> bool { return self.asked != none or self.any() }
 
     pub fn clear(mut self) {
         self.all.clear()
@@ -250,7 +378,15 @@ impl Jets {
         self.speed = 0.0
         self.moves = 0
         self.sent.clear()
-        self.late = 0
+        // How late a push comes is the same in the next jet.
+        self.seat.stops()
+    }
+
+    /// The client has left the world.
+    pub fn leave(mut self) {
+        self.clear()
+        self.asked = none
+        self.seat.empties()
     }
 }
 
@@ -264,25 +400,155 @@ impl Geysers {
         if channel != CHANNEL { return false }
         // It is the host's own word, so it can always be read.
         if let ok((x, y, z)) = jets_of(mut t, mut r) {
-            // Who stands still says nothing.
-            if t.moves == 0 or t.last == none { pushed = self.goes(mut t, x, y, z) }
+            // Who stands still says nothing. Who sits on something is taken along by that.
+            if t.seat.on == -1 and (t.moves == 0 or t.last == none) { pushed = self.goes(mut t, x, y, z) }
             t.moves = 0
         }
         return true
     }
 
-    /// Whether packet `id` on its way to the server says where the player is.
-    pub fn moves(self, id: i32) -> bool { return id == self.position or id == self.position_look }
+    /// The server's packets that are looked at.
+    pub fn watched(self) -> List<i32> { return [self.payload, self.login, self.respawn, self.spawn, self.removed, self.riders, self.asks] }
+
+    /// Whether packet `id` is one of them.
+    pub fn watches(self, id: i32) -> bool {
+        return id == self.spawn or id == self.removed or id == self.riders or id == self.asks or id == self.login or id == self.respawn
+    }
+
+    /// Follows what the player sits on, and how late the client hears, through the server's packet `id`, which `r` is at the start of. It comes in tick `now`.
+    pub fn sits(self, t: mut Jets, id: i32, r: mut Reader, now: i64) ! Error {
+        if id == self.asks { t.asked = some(now) } else if id == self.spawn {
+            let one = try r.varint()
+            try r.skip(16usize)
+            let is = try r.varint()
+            if steerable(is) == none { _ = t.seat.around.remove(one) } else {
+                if t.seat.around.len() >= MOST_AROUND { t.seat.around.clear() }
+                t.seat.around.insert(one, is)
+            }
+        } else if id == self.riders {
+            let one = try r.varint()
+            let riders = try r.count(MOST_RIDERS)
+            var at: usize? = none
+            for i in 0usize..riders { if (try r.varint()) == t.seat.me { at = some(i) } }
+            if let i = at {
+                if t.seat.on != one { t.seat.stops() }
+                t.seat.on = one
+                t.seat.leads = i == 0usize
+            } else if t.seat.on == one {
+                t.seat.stops()
+                t.seat.on = -1
+                t.seat.leads = false
+                // They come off it with a speed of their own.
+                t.last = none
+                t.sent.clear()
+            }
+        } else if id == self.removed {
+            for _ in 0usize..(try r.count(MOST_GONE)) {
+                let one = try r.varint()
+                _ = t.seat.around.remove(one)
+                if t.seat.on == one {
+                    t.seat.stops()
+                    t.seat.on = -1
+                    t.seat.leads = false
+                }
+            }
+        } else if id == self.login or id == self.respawn {
+            t.seat.empties()
+            if id == self.login { t.seat.me = try r.i32() }
+        }
+    }
+
+    /// The client's packet `id` went to the server in tick `now`. If it is the answer whether it is there, that says how late a push comes, until one has come. A quick answer is
+    /// believed at once. A slow one may have come while the game was busy, and is believed if the next is slow too.
+    pub fn hears_back(self, t: mut Jets, id: i32, now: i64) {
+        if id != self.answers { return }
+        let then = t.asked.take() else return
+        let ticks = usize.wrap((now - then).max(0)).min(AHEAD)
+        if t.sent.is_empty() and t.seat.sent.is_empty() { t.late = ticks.min(t.took) + 1 }
+        t.took = ticks
+    }
+
+    /// Whether packet `id` on its way to the server says where the player is, or what they steer.
+    pub fn moves(self, id: i32) -> bool { return id == self.position or id == self.position_look or id == self.steers }
 
     /// Looks at one, which `r` is at the start of, and gives the push that the client gets for it.
-    pub fn moved(self, t: mut Jets, r: mut Reader) -> Sent? ! Error {
+    pub fn moved(self, t: mut Jets, id: i32, r: mut Reader) -> Sent? ! Error {
         let (x, y, z) = (try r.f64(), try r.f64(), try r.f64())
         t.moves += 1
         if t.moves > FORGOTTEN {
             t.clear()
             return none
         }
-        return self.goes(mut t, x, y, z)
+        return if id == self.steers { self.steered(mut t, (x, y, z)) } else { self.goes(mut t, x, y, z) }
+    }
+
+    // What the player steers is at `at` a tick later.
+    fn steered(self, t: mut Jets, at: Vec) -> Sent? {
+        if not t.seat.leads { return none }
+        let its = steerable(t.seat.around.get(t.seat.on) ?? -1) else return none
+        let before = t.seat.last ?? at
+        t.seat.last = some(at)
+        let went = (at.0 - before.0, at.1 - before.1, at.2 - before.2)
+        if went.0.abs().max(went.1.abs()).max(went.2.abs()) > JUMP {
+            t.seat.stops()
+            t.seat.last = some(at)
+            return none
+        }
+        // How it would have gone by itself. If it went as it does with a speed that was sent, that one has come.
+        var alone = (self.passes(its, t.all, before, t.seat.went, (0.0, 0.0)), 0usize)
+        for (i, speed) in t.seat.sent.enumerate() {
+            let one = speed else continue
+            let so = its.goes_on(one, deep(t.all, before))
+            if (went.1 - so.1).abs() < (went.1 - alone.0.1).abs() { alone = (so, i + 1) }
+        }
+        if alone.1 > 0 {
+            t.late = t.seat.sent.len() + 1 - alone.1
+            for _ in 0usize..alone.1 { _ = t.seat.sent.remove(0) }
+        }
+        t.seat.keys = ((went.0 - alone.0.0).max(-STEERS).min(STEERS), (went.2 - alone.0.2).max(-STEERS).min(STEERS))
+        t.seat.went = went
+        // Where it is and how fast when a speed that is sent now comes.
+        let waits = t.late.min(AHEAD).max(1) - 1
+        var ahead = List<Vec?>()
+        for _ in t.seat.sent.len()..waits { ahead.push(none) }
+        ahead.extend(t.seat.sent.copy())
+        // What went neither up nor down stands on something.
+        let floor = if went.1 == 0.0 { at.1 } else { -10000.0 }
+        var (there, goes) = (at, went)
+        for speed in ahead {
+            goes = if let one = speed { with(its.goes_on(one, deep(t.all, there)), t.seat.keys) } else { self.passes(its, t.all, there, goes, t.seat.keys) }
+            there = (there.0 + goes.0, there.1 + goes.1, there.2 + goes.2)
+            var (low, high) = (floor, 10000.0)
+            if let jet = over(t.all, there, its.wide) {
+                low = low.max(f64(jet.at.y + 1))
+                // What stops the jet stops it too.
+                if jet.height < jet.water * FOR_EACH { high = f64(jet.at.y + 1 + jet.height) - its.high }
+            }
+            if there.1 < low or there.1 > high {
+                there = (there.0, there.1.min(high).max(low), there.2)
+                goes = (goes.0, 0.0, goes.2)
+            }
+        }
+        var speed: Vec? = none
+        if let jet = over(t.all, there, its.wide) {
+            let (bottom, top) = (f64(jet.at.y + 1), f64(jet.at.y + 1 + jet.height))
+            let (x, y, z) = its.rests(goes, deep(t.all, there) > 0.0, self.sinks)
+            if there.1 < top and there.1 + its.high > bottom and y < SPEED + MORE * f64(jet.water) { speed = some((x, y + PUSH, z)) }
+        }
+        t.seat.sent.push(speed)
+        if t.seat.sent.len() > LATEST { _ = t.seat.sent.remove(0) }
+        if t.seat.sent.all(|s| s == none) { t.seat.sent.clear() }
+        let (x, y, z) = speed else return none
+        var w = Writer.new()
+        w.varint(t.seat.on)
+        lpvec.write(mut w, x, y, z)
+        return some(Sent { id: self.speed, body: w.into_bytes() })
+    }
+
+    // How something goes on that is at `at` and went `went` in the last tick, with those keys.
+    fn passes(self, its: Body, jets: List<Spring>, at: Vec, went: Vec, keys: (f64, f64)) -> Vec {
+        let under = deep(jets, at)
+        return with(its.goes_on(its.rests(went, under > 0.0, self.sinks), under), keys)
     }
 
     // How fast a player goes up in the next tick who goes `speed` now, in water and out of it.
@@ -349,6 +615,21 @@ impl Geysers {
         return if pushes { some(Sent { id: self.push, body: push() }) } else { none }
     }
 }
+
+// The jet that something so wide is in at `at`, whatever its height.
+fn over(jets: List<Spring>, at: Vec, wide: f64) -> Spring? {
+    let far = 0.5 + wide / 2.0
+    let i = jets.position(|s| (at.0 - f64(s.at.x) - 0.5).abs() < far and (at.2 - f64(s.at.z) - 0.5).abs() < far) else return none
+    return some(jets[i])
+}
+
+// How far `at` is under the water of a geyser, or 0 where there is none.
+fn deep(jets: List<Spring>, at: Vec) -> f64 {
+    let jet = over(jets, at, POOL) else return 0.0
+    return (f64(jet.at.y + 1 + jet.water) - BELOW - at.1).max(0.0)
+}
+
+fn with(goes: Vec, keys: (f64, f64)) -> Vec { return (goes.0 + keys.0, goes.1, goes.2 + keys.1) }
 
 // Reads where the player is, and the jets into `t`.
 fn jets_of(t: mut Jets, r: mut Reader) -> (f64, f64, f64) ! Error {
@@ -453,7 +734,7 @@ fn thrown_up(client: i32, water: i32, height: i32, late: usize, from: f64, ticks
         var w = Writer.new()
         for along in [0.5, y, 0.5] { w.f64(along) }
         var r = Reader.new(w.into_bytes())
-        if g.moved(mut t, mut r)! != none {
+        if g.moved(mut t, g.position, mut r)! != none {
             var when = i + 1 + late + (if stutters { (6usize * (i / 7usize)) % 13usize % 7usize } else { 0usize })
             // One never comes before another that was sent earlier.
             for c in coming { when = when.max(c) }
@@ -505,7 +786,125 @@ fn nobody_is_pushed_beside_a_jet_or_in_flight() ! Error {
         var there = Writer.new()
         for along in [9.0, 60.0, 9.0] { there.f64(along) }
         var r = Reader.new(there.into_bytes())
-        assert((try g.moved(mut t, mut r)) == none)
+        assert((try g.moved(mut t, g.position, mut r)) == none)
     }
     assert(not t.any())
+}
+
+// What the server says of the entity `one`, which the player with number 7 gets on.
+fn boarded(g: Geysers, t: mut Jets, one: i32, entity: i32) ! Error {
+    var joined = Writer.new()
+    joined.i32(7)
+    var comes = Writer.new()
+    comes.varint(one)
+    comes.raw([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+    comes.varint(entity)
+    var riders = Writer.new()
+    for v in [one, 1, 7] { riders.varint(v) }
+    for (id, w) in [(g.login, joined), (g.spawn, comes), (g.riders, riders)] {
+        var r = Reader.new(w.copy().into_bytes())
+        try g.sits(mut t, id, mut r, 0)
+    }
+}
+
+// How a ride went.
+struct Trip {
+    highest: f64 = 0.0
+    // The lowest after it was up once.
+    lowest: f64 = 1000.0
+    // Where it is after 45 ticks.
+    early: Vec = (0.0, 0.0, 0.0)
+    last: Vec = (0.0, 0.0, 0.0)
+    packets: i32 = 0
+}
+
+// Has a player ride at a jet in a lake of 2 deep, on `entity`: a boat on the water, a mount over a bridge the jet goes through, and a ghast above it. They come from beside it and hold on forwards until
+// they are over it, or are in it from the start and sit still. A push comes `late` ticks after it is sent, more or less if the line `stutters`. Without `late` the game has geysers itself.
+fn ridden(entity: i32, late: usize?, stutters: bool, rides: bool, ticks: usize) -> Trip ! Error {
+    let g = geysers(LAST_WITHOUT, NEWEST, ["custom_payload", "add_entity_motion", "login", "spawn_entity", "set_passengers", "entity_velocity", "keep_alive"], ["position", "position_look", "vehicle_move", "keep_alive"])!
+    let its = steerable(entity)!
+    let jet = Spring { at: Position { x: 0, y: 60, z: 0 }, water: 2, height: 12 }
+    var t = Jets {}
+    try boarded(g, mut t, 30, entity)
+    var asks = Reader.new([])
+    try g.sits(mut t, g.asks, mut asks, 100)
+    g.hears_back(mut t, g.answers, 100 + i64(i32.wrap(late ?? 0)))
+    var got: Sent? = none
+    let floor = if its.way == Way.Floats { 61.0 } else { 63.0 }
+    var at = (0.5, if its.way == Way.Floats { 62.523 } else { 63.0 }, if rides { -6.0 } else { 0.5 })
+    var speed = (0.0, 0.0, 0.0)
+    var coming = List<(usize, Vec)>()
+    var trip = Trip {}
+    for i in 0usize..ticks {
+        if i % 20usize == 0usize { assert(g.hears(mut t, g.payload, jets_message(0.5, at.1, at.2, true, [jet]), mut got) and got == none) }
+        for (when, one) in coming { if when == i { speed = one } }
+        let under = (62.889 - at.1).max(0.0)
+        let goes = with(its.goes_on(speed, under), (0.0, if at.2 < 0.3 { 0.035 } else { 0.0 }))
+        let before = at
+        at = (at.0, (at.1 + goes.1).max(floor), at.2 + goes.2)
+        speed = its.rests((at.0 - before.0, at.1 - before.1, at.2 - before.2), under > 0.0, g.sinks)
+        trip.highest = trip.highest.max(at.1)
+        if trip.highest > 72.5 { trip.lowest = trip.lowest.min(at.1) }
+        if i == 45usize { trip.early = at }
+        if let after = late {
+            var w = Writer.new()
+            for along in [at.0, at.1, at.2] { w.f64(along) }
+            var r = Reader.new(w.into_bytes())
+            let one = (try g.moved(mut t, g.steers, mut r)) else continue
+            trip.packets += 1
+            assert(one.id == g.speed)
+            var told = Reader.new(one.body)
+            assert((try told.varint()) == 30)
+            var when = i + 1 + after + (if stutters { (6usize * (i / 7usize)) % 13usize % 7usize } else { 0usize })
+            // One never comes before another that was sent earlier.
+            for (c, _) in coming { when = when.max(c) }
+            coming.push((when, try lpvec.read(mut told)))
+        } else if over([jet], at, its.wide) != none and at.1 < 73.0 and speed.1 < 0.5 { speed = (speed.0, speed.1 + PUSH, speed.2) }
+    }
+    trip.last = at
+    return trip
+}
+
+@test
+fn a_boat_and_a_mount_are_thrown_up_as_a_game_with_geysers_does_it() ! Error {
+    // An oak boat, a horse, a pig and a happy ghast.
+    for entity in [92, 68, 103, 60] {
+        for rides in [true, false] {
+            let ticks = if rides { 75usize } else { 400 }
+            let game = try ridden(entity, none, false, rides, ticks)
+            for (late, stutters) in [(0usize, false), (1, false), (4, false), (4, true), (8, false)] {
+                let it = try ridden(entity, some(late), stutters, rides, ticks)
+                let off = if stutters { 5.5 } else { 2.3 }
+                assert((it.highest - game.highest).abs() < off and (it.lowest - game.lowest).abs() < off, "{entity} {rides} {late} {stutters}: {it.lowest} to {it.highest}, and {game.lowest} to {game.highest}")
+                // The keys still count, and it takes fewer than a packet in two ticks.
+                assert((it.early.2 - game.early.2).abs() < if stutters { 1.8 } else { 1.0 }, "{entity} {rides} {late} {stutters}: {it.early.2} and {game.early.2}")
+                assert(it.packets > 0 and usize.wrap(it.packets) * 2 < ticks, "{entity} {rides} {late} {stutters}: {it.packets}")
+            }
+        }
+    }
+    // A boat gets as high as in a game with geysers, however late the pushes come.
+    let up = try ridden(92, none, false, true, 75)
+    for late in [0usize, 1, 2, 4, 8] { assert(((try ridden(92, some(late), false, true, 75)).highest - up.highest).abs() < 0.01, "{late}") }
+}
+
+// Whether a boat with number 30 that the player steers is still thrown up once the server's packet `id` with this body has come.
+fn thrown_after(g: Geysers, id: i32, said: str) -> bool ! Error {
+    var t = Jets {}
+    try boarded(g, mut t, 30, 92)
+    t.all = [Spring { at: Position { x: 0, y: 60, z: 0 }, water: 2, height: 12 }]
+    var r = Reader.new(from_hex(said))
+    try g.sits(mut t, id, mut r, 0)
+    var there = Writer.new()
+    for along in [0.5, 62.5, 0.5] { there.f64(along) }
+    var moves = Reader.new(there.into_bytes())
+    return (try g.moved(mut t, g.steers, mut moves)) != none
+}
+
+@test
+fn only_what_the_player_steers_is_thrown_up() ! Error {
+    let g = geysers(LAST_WITHOUT, NEWEST, ["custom_payload", "add_entity_motion", "login", "spawn_entity", "set_passengers", "entity_velocity", "entity_destroy", "respawn"], ["position", "position_look", "vehicle_move"])!
+    // Something else is gone, somebody gets on another, or behind them.
+    for (id, said) in [(g.removed, "021f20"), (g.riders, "1f0109"), (g.riders, "1e020709")] { assert(try thrown_after(g, id, said), "{id} {said}") }
+    // They get off, sit behind another or on what nobody steers, it is gone, or they are in another world.
+    for (id, said) in [(g.riders, "1e00"), (g.riders, "1e020907"), (g.riders, "1f0107"), (g.removed, "011e"), (g.respawn, "")] { assert(not (try thrown_after(g, id, said)), "{id} {said}") }
 }

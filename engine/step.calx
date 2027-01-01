@@ -135,6 +135,10 @@ impl<S> Ctx<S> {
         self.effects.push(Effect.ToClient { name: "window_items", start: 0, end: self.bytes.len() })
     }
 
+    /// Has the client take what this handler sends it as one, with the packet itself if that is a rewrite: nothing is drawn in between. For clients that know bundles (1.19.4). It ends
+    /// a bundle the server has begun, so not within one.
+    pub fn as_one(mut self) { self.effects.push(Effect.AsOne) }
+
     /// Sends a packet toward the client that is large and can wait: the steps between take turns with
     /// the packets that come after it (`later.calx`). Everything sent this way arrives in the order it
     /// was sent in. With `replaces`, it takes the place of the last such packet of the same name if
@@ -338,13 +342,6 @@ impl<S> Ctx<S> {
     /// it remembered before.
     pub fn remember(mut self, what: String) {
         self.effects.push(Effect.Remember(what.copy()))
-    }
-
-    /// Asks the host to send the client, as `ask_block` does, those of the six blocks beside `at` that
-    /// the client changes by itself when a block next to them changes, by what the client's resource
-    /// pack has on them (`textures.looks.turns`).
-    pub fn ask_around(mut self, at: Position) {
-        self.effects.push(Effect.AskAround(at))
     }
 
     /// Asks the host what the player aimed at with a click their own game made nothing of, as a stand of ours was in the way (`in_the_way`). The server gets that click then.

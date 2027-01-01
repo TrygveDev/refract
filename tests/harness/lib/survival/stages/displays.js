@@ -14,6 +14,8 @@ const WORN_SMALL = 0.90075
 const WORN_FLAT = [2.1963, 0.2734]
 /** How far below an item display that lies on a block the stand is that its dropped or thrown item rides: high enough for the item to be lit from the block it is in. */
 const BELOW = 0.1725
+/** How far above a cart's place, and a boat's, 26.4.1 has a rider. */
+const ON_WHEELS = 0.1875
 const NEAR = 0.05
 /** How far a thing over somebody may be off. */
 const OFF = 0.11
@@ -108,20 +110,21 @@ export default {
       if (!await ctx.until(() => !stands().length, 1500)) ctx.problem('the item display is gone, and the client still has its stand')
 
       // What is beside a cow goes along with it on a stand that rides nothing (engine/steps/s761_762/mounts.calx).
-      const cow = () => Object.values(client.bot.entities).find(e => /^cow$/i.test(e.name) && Math.hypot(e.position.x - x, e.position.z - z) < 8)
-      /** Where the middle of each gold block is that a stand beside the cow wears, from the cow's place. */
-      const besides = () => {
-        const [it, on, seated] = [cow(), heads(all(), protocol), seats(all())]
+      const mount = name => Object.values(client.bot.entities).find(e => name.test(e.name) && Math.hypot(e.position.x - x, e.position.z - z) < 8)
+      const cow = () => mount(/^cow$/i)
+      /** Where the middle of each gold block is that a stand beside `it`, the cow, wears, from its place. */
+      const besides = (it = cow()) => {
+        const [on, seated] = [heads(all(), protocol), seats(all())]
         if (!it) return []
         return Object.values(client.bot.entities).filter(e => /^armor_?stand$/i.test(e.name) && !seated.has(e.id) && /gold_block/.test(ctx.shownRaw(on.get(e.id) ?? null) ?? ''))
           .map(e => [e.position.x - it.position.x, e.position.y - it.position.y + (e.metadata?.[protocol === 47 ? 10 : flags(protocol)] & 1 ? WORN_SMALL : WORN), e.position.z - it.position.z])
       }
-      const along = async (what, wanted) => {
-        const right = () => { const now = besides(); return now.length === wanted.length && wanted.every(one => now.some(at => at.every((n, i) => Math.abs(n - one[i]) < NEAR))) }
-        if (!await ctx.until(right, 1500)) ctx.problem(`${what}: the client has the blocks at ${JSON.stringify(besides())} from the cow, and should have them at ${JSON.stringify(wanted)}`, lines())
+      const along = async (what, wanted, of = cow) => {
+        const right = () => { const now = besides(of()); return now.length === wanted.length && wanted.every(one => now.some(at => at.every((n, i) => Math.abs(n - one[i]) < NEAR))) }
+        if (!await ctx.until(right, 1500)) ctx.problem(`${what}: the client has the blocks at ${JSON.stringify(besides(of()))} from their mount, and should have them at ${JSON.stringify(wanted)}`, lines())
       }
       const part = (dx, dy, dz) => `{id:"block_display",Tags:["show"],block_state:"minecraft:gold_block",transformation:{translation:[${dx}f,${dy}f,${dz}f],scale:[0.6f,0.6f,0.6f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}`
-      const middle = (dx, dy, dz) => [dx + 0.3, COW + dy + 0.3, dz + 0.3]
+      const middle = (dx, dy, dz, up = COW) => [dx + 0.3, up + dy + 0.3, dz + 0.3]
       await server.order(`summon cow ${x + 1} -60 ${z} {NoAI:1b,Silent:1b,Tags:["seat"],Passengers:[${part(0.6, -0.9, -0.3)}]}`)
       await along('a block beside a cow', [middle(0.6, -0.9, -0.3)])
       await server.order(`tp @e[tag=seat,limit=1] ${x + 1.75} -60 ${z + 0.5}`)
@@ -129,6 +132,22 @@ export default {
       await along('beside a cow that went', [middle(0.6, -0.9, -0.3)])
       await server.order('kill @e[type=!minecraft:player]')
       if (!await ctx.until(() => !cow() && !stands().length, 1500)) ctx.problem(`the cow and its block are gone, and the client still has ${stands().length} stands`, lines())
+      // A cart and a boat take longer to a new place than a stand, which is told how far they are in each tick. A boat that looks to the west has the first of two riders a fifth of a block ahead of its middle, and the other behind it.
+      if (protocol >= 107 && protocol < 762) {
+        const [cart, boat] = [() => mount(/minecart/i), () => mount(/boat/i)]
+        for (const [kind, of, blocks, wanted] of [
+          ['minecart', cart, [part(0.6, 1, -0.3)], [middle(0.6, 1, -0.3, ON_WHEELS)]],
+          ['oak_boat', boat, [part(0.6, 1, -0.3), part(0.6, 1, 0.9)], [middle(0.4, 1, -0.3, ON_WHEELS), middle(1.2, 1, 0.9, ON_WHEELS)]]
+        ]) {
+          await server.order(`summon ${kind} ${x} -60 ${z} {Tags:["seat"],Rotation:[90f,0f],Passengers:[${blocks.join()}]}`)
+          await along(`beside a ${kind}`, wanted, of)
+          for (let i = 0; i < 4; i++) await server.order('execute as @e[tag=seat,limit=1] at @s run tp @s ~0.4 ~ ~0.2')
+          if (!await ctx.until(() => Math.abs((of()?.position.x ?? 0) - x - 1.6) < NEAR, 1500)) ctx.problem(`the ${kind} didn't go`, lines())
+          await along(`beside a ${kind} that went`, wanted, of)
+          await server.order('kill @e[type=!minecraft:player]')
+          if (!await ctx.until(() => !of() && !stands().length, 1500)) ctx.problem(`the ${kind} and its blocks are gone, and the client still has ${stands().length} stands`, lines())
+        }
+      }
       const many = Array.from({ length: 10 }, (_, i) => [Math.round(Math.cos(i * 0.6) * 10) / 10 - 0.3, Math.round(i - 5) / 10, Math.round(Math.sin(i * 0.6) * 10) / 10 - 0.3])
       await server.order(`summon cow ${x} -60 ${z} {NoAI:1b,Silent:1b,Tags:["seat"],Passengers:[${many.map(at => part(...at)).join()}]}`)
       await along('ten blocks around a cow', many.map(at => middle(...at)))

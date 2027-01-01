@@ -15,13 +15,14 @@ import steps.s777_778.chunk.{biome_sections, open, sections}
 import steps.s777_778.coats.{BARRIER, falls, lay, lift, plays, pull, push, writes_again}
 import steps.s777_778.hand.{in_own, item_of}
 import steps.s777_778.hanging.{HANGING, hangs}
+import steps.s777_778.heads
 import steps.s777_778.items.{GOAT_HORN, SetOf, turns}
 import steps.s777_778.looks.{send_alike}
 import steps.s777_778.maps.{FALLING_BLOCK, MENU_JUKEBOX, Maps, PLAYER_778, SILENT_777, is_fire, poi}
 import steps.s777_778.laid.{Coated}
 import steps.s777_778.learned.{Learned}
 import steps.s777_778.lights.{ALONE, CHECKED, Glow, WITH_CHUNKS}
-import steps.s777_778.obstacles.{Found, set_in, waxed_in}
+import steps.s777_778.obstacles.{Found, grown_in, set_in, waxed_in}
 import steps.s777_778.packs.{SEVERAL_PACKS, joined, keeps_recipes}
 import steps.s777_778.particles.{particle_for, piece_for, piece_of}
 import steps.s777_778.shelved.{SHELF, states_at}
@@ -199,6 +200,7 @@ impl Handler<Store> for SpawnEntity {
             ctx.w.varint(data)
             return
         }
+        ctx.store.look.falls(Position { x: i32.saturate(at.0.floor()), y: i32.saturate(at.1.floor()), z: i32.saturate(at.2.floor()) }, ctx.now())
         let shown = if try falls(mut ctx, id, at, data) { BARRIER } else { data }
         ctx.w.varint(try ctx.store.down.maps.state(shown))
     }
@@ -215,8 +217,7 @@ impl Handler<Store> for RemoveEntities {
             let id = try ctx.r.varint()
             _ = ctx.store.entities.remove(id)
             riders.extend(ctx.store.coats.lands(id))
-            let slots = ctx.store.ride(id, false)
-            try point(mut ctx, slots, GUARD)
+            try mount(mut ctx, id, false)
         }
         ctx.pass()
         if riders.is_empty() { return }
@@ -237,10 +238,18 @@ impl Handler<Store> for SetPassengers {
         for _ in 0usize..(try ctx.r.count(MAX_LIST)) {
             if (try ctx.r.varint()) == ctx.store.me { mine = true }
         }
-        let slots = ctx.store.ride(vehicle, mine)
-        try point(mut ctx, slots, GUARD)
+        try mount(mut ctx, vehicle, mine)
         ctx.pass()
     }
+}
+
+// The player is on `vehicle` now, or isn't (`mine`). Sends again what looks another way for that.
+fn mount(ctx: mut Ctx<Store>, vehicle: i32, mine: bool) ! Error {
+    let before = ctx.store.mount
+    let slots = ctx.store.ride(vehicle, mine)
+    if ctx.store.mount == before { return }
+    try point(mut ctx, slots, GUARD)
+    try settle(mut ctx)
 }
 
 /// `position` (vanilla `player_position`), only watched: the server puts the player somewhere, and waits for the client to confirm it (`obstacles`).
@@ -272,6 +281,7 @@ pub const LIVING_FLAGS: u8 = 8
 pub const BYTE: i32 = 0
 const ITEM_STACK: i32 = 7
 const BLOCK_STATE: i32 = 14
+const MAYBE_STATE: i32 = 15
 /// In 26.4's registry.
 const BLOCK_DISPLAY: i32 = 15
 
@@ -321,6 +331,9 @@ impl Handler<Store> for EntityMetadata {
             ctx.w.varint(entry.serializer)
             if entry.serializer == BLOCK_STATE and ctx.words.client <= WITHOUT_DISPLAYS and ctx.store.entities.get(entity) == some(BLOCK_DISPLAY) {
                 try shows(mut ctx, entity, entry.index)
+            } else if (entry.serializer == BLOCK_STATE or entry.serializer == MAYBE_STATE) and ctx.store.heads.on {
+                let state = try ctx.r.varint()
+                ctx.w.varint(if heads.is_grown(state) { ctx.store.look.plain_of(ctx.store.down.maps.ids.maps.value.states, heads.held(state)) } else { try ctx.store.down.maps.state(state) })
             } else if entry.serializer == ITEM_STACK and framed(ctx.store.entities.get(entity) ?? -1) and (try drawn(mut ctx.r)) {
                 try ctx.store.down.slot(mut ctx.r, mut ctx.w, false, usual: true)
             } else {
@@ -351,24 +364,43 @@ fn point(ctx: mut Ctx<Store>, slots: List<(i32, List<u8>)>, further: i32) ! Erro
     }
 }
 
-/// Sends again what is a shield at hand now, or no longer (`Hand.settle`).
+/// Sends again what is a shield at hand now, or no longer (`Hand.settle`), and has the client's shields rest beside a spear.
 pub fn settle(ctx: mut Ctx<Store>) ! Error {
     let slots = ctx.store.hand.settle()
     try point(mut ctx, slots, GUARD)
+    let ticks = ctx.store.hand.rest(ctx.now()) else return
+    var w = Writer.new()
+    w.string(SHIELDS, MAX_STRING)
+    w.varint(ticks)
+    ctx.to_client("set_cooldown", w)
 }
 
+/// The group of a shield's cooldown.
+const SHIELDS: str = "minecraft:shield"
 /// The group of a goat horn's cooldown, which is the item's name unless the stack says another, and the one of what it goes as with the pack for a client that lacks it (tools/textures/items.js).
 const HORN: str = "minecraft:goat_horn"
 const RESTS_AS: str = "minecraft:golden_horse_armor"
 const RESTS_BY_WEAR: str = "minecraft:golden_sword"
+
+// A wind charge with the pack on 1.17 to 1.20.4 goes as an empty map (tools/textures/items.js). The game times the item, not the stack.
+const WIND_CHARGE: i32 = 1395
+const EMPTY_MAP: i32 = 1407
 
 /// `set_cooldown` (vanilla `cooldown`).
 pub struct SetCooldown {}
 
 impl Handler<Store> for SetCooldown {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let group = try ctx.r.string(MAX_STRING)
-        let ticks = try ctx.r.varint()
+        var group = try ctx.r.string(MAX_STRING)
+        var ticks = try ctx.r.varint()
+        if group == SHIELDS { ticks = ctx.store.hand.tire(ticks, ctx.now()) }
+        if group == "minecraft:wind_charge" {
+            if let looks = ctx.store.down.looks {
+                if let (item, _, _) = looks.goes_as(WIND_CHARGE) {
+                    if item == EMPTY_MAP { group = String("minecraft:map") }
+                }
+            }
+        }
         let horn = group == HORN and ctx.store.hand.wanted and ctx.store.down.points(GOAT_HORN, GUARD)
         let resting = if ctx.words.client <= 404 { RESTS_BY_WEAR } else { RESTS_AS }
         ctx.w.string(if horn { String(resting) } else { group }, MAX_STRING)
@@ -522,13 +554,65 @@ impl Handler<Store> for BlockChange {
         if ctx.store.changed(at, is_fire(state)) {
             fire_out(mut ctx, at)
         }
+        let stirred = ctx.store.look.stirs_at(at, state, ctx.now())
         // What the client gets may lie under a coat, which shows by now.
         try lay(mut ctx)
         shine(mut ctx, glow)
         ctx.w.position(at, ctx.to)
-        ctx.w.varint(ctx.store.coats.under(at, state) ?? (try ctx.store.down.maps.state(state)))
+        let shown = try shown_as(ctx, at, state)
+        ctx.w.varint(shown)
+        if stirred {
+            let ahead = ctx.store.look.ahead(at, state, ctx.now())
+            let blocks = ctx.store.look.beside([(at, ahead)])
+            try tell_again(mut ctx, blocks)
+        }
+        if ctx.store.heads.wears(state) { put_on(mut ctx, [at]) }
         try lay_out(mut ctx)
         if ctx.store.springs.becomes(at, state) { if let near = ctx.store.springs.near(false) { ctx.ask_springs(near) } }
+    }
+}
+
+// What the client has block state `state` at `at` as.
+fn shown_as(ctx: Ctx<Store>, at: Position, state: i32) -> i32 ! Error { return ctx.store.coats.under(at, state) ?? (try ctx.store.down.maps.state(state)) }
+
+// The same as `multi_block_change` has it.
+fn record_of(ctx: Ctx<Store>, at: Position, state: i32) -> i64 ! Error { return (i64(try shown_as(ctx, at, state)) << 12) | (i64(at.x & 15) << 8) | (i64(at.z & 15) << 4) | i64(at.y & 15) }
+
+// Tells the client `blocks` as they are, those of a chunk section in one packet.
+fn tell_again(ctx: mut Ctx<Store>, blocks: List<(Position, i32)>) ! Error {
+    var parts = LinkedMap<i64, List<i64>>()
+    for (at, state) in blocks {
+        let section = (i64(at.x >> 4) << 42) | ((i64(at.z >> 4) & 0x3FFFFF) << 20) | (i64(at.y >> 4) & 0xFFFFF)
+        let record = try record_of(ctx, at, state)
+        if let there = mut parts.find(section) { there.push(record) } else { parts.insert(section, [record]) }
+    }
+    for (section, records) in parts {
+        var w = Writer.new()
+        w.i64(section)
+        w.varint(i32.wrap(records.len()))
+        for record in records { w.varlong(record) }
+        ctx.to_client("multi_block_change", w)
+    }
+}
+
+// Gives the heads at `places`, which the client has with this packet, their clear picture, and has it take that along with them (`heads`).
+fn put_on(ctx: mut Ctx<Store>, places: List<Position>) {
+    for at in places {
+        var w = Writer.new()
+        w.position(at, ctx.to)
+        heads.write_face(mut w)
+        ctx.to_client("tile_entity_data", w)
+    }
+    if not places.is_empty() and not ctx.store.heads.bundled { ctx.as_one() }
+}
+
+/// `bundle_delimiter`, only watched: it begins a bundle or ends one.
+pub struct Delimiter {}
+
+impl Quick<Store> for Delimiter {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
+        store.heads.bundled = not store.heads.bundled
+        return Seen.Same
     }
 }
 
@@ -538,7 +622,7 @@ pub struct Cracks {}
 impl Handler<Store> for Cracks {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.pass()
-        if not ctx.store.coats.has_iron { return }
+        if not ctx.store.coats.aims() { return }
         let who = try ctx.r.varint()
         let at = try ctx.r.position(ctx.from)
         let stage = i32(try ctx.r.u8())
@@ -608,23 +692,24 @@ impl Handler<Store> for AddTransientBlock {
 }
 
 /// `acknowledge_player_digging` (vanilla `block_changed_ack`), unchanged: the server has done what the client
-/// did to blocks up to this number, so what is around them now is what the client must have
-/// (`Look.turns`).
+/// did to blocks up to this number, so what is around them now is what the client must have, whatever it
+/// has made of it by itself (`Look.done`).
 pub struct ActionsDone {}
 
 impl Handler<Store> for ActionsDone {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let sequence = try ctx.r.varint()
         ctx.w.varint(sequence)
-        for place in ctx.store.look.done(sequence) {
-            ctx.ask_around(place)
-        }
+        let blocks = ctx.store.look.done(sequence)
+        try tell_again(mut ctx, blocks)
         if let (at, front) = ctx.store.boards.through(sequence) {
             var w = Writer.new()
             w.position(at, ctx.to)
             w.bool(front)
             ctx.to_client("open_sign_entity", w)
         }
+        let back = ctx.store.heads.done(sequence).filter(|at| ctx.store.obstacles.grown(at))
+        put_on(mut ctx, back)
     }
 }
 
@@ -640,7 +725,6 @@ impl Handler<Store> for MultiBlockChange {
         ctx.w.i64(section)
         let (x, y, z) = (i32.wrap(section >> 42), i32.wrap((section << 44) >> 44), i32.wrap((section << 22) >> 42))
         let n = try ctx.r.count(MAX_LIST)
-        ctx.w.varint(i32.wrap(n))
         var obstacles = ctx.store.obstacles.take(x, z)
         var changes = List<(Position, i64)>()
         var trials = List<(Position, i32)>()
@@ -676,10 +760,26 @@ impl Handler<Store> for MultiBlockChange {
         if not trials.is_empty() { ctx.store.trials = trials }
         try lay(mut ctx)
         shine(mut ctx, glow)
+        // What the client has changed by itself beside those: in this section it goes along, and elsewhere behind.
+        let now = ctx.now()
+        let stirred = ctx.store.look.stirs_in(x, z, changes, now)
+        var here = List<(Position, i32)>()
+        var others = List<(Position, i32)>()
+        for (at, state) in ctx.store.look.beside(stirred) { if at.x >> 4 == x and at.y >> 4 == y and at.z >> 4 == z { here.push((at, state)) } else { others.push((at, state)) } }
+        ctx.w.varint(i32.wrap(n + here.len()))
+        var grown = List<Position>()
         for (at, record) in changes {
             let state = i32.wrap(record >> 12)
-            ctx.w.varlong((i64(ctx.store.coats.under(at, state) ?? (try ctx.store.down.maps.state(state))) << 12) | (record & 0xFFF))
+            if ctx.store.heads.wears(state) { grown.push(at) }
+            let shown = try shown_as(ctx, at, state)
+            ctx.w.varlong((i64(shown) << 12) | (record & 0xFFF))
         }
+        for (at, state) in here {
+            let record = try record_of(ctx, at, state)
+            ctx.w.varlong(record)
+        }
+        try tell_again(mut ctx, others)
+        put_on(mut ctx, grown)
         try lay_out(mut ctx)
         if sulfur { if let near = ctx.store.springs.near(false) { ctx.ask_springs(near) } }
     }
@@ -720,14 +820,39 @@ impl Handler<Store> for Chunk {
         let (fires, obstacles, coated) = try sections(ctx.store.down.maps.ids, ctx.words.client, ctx.store.coats.coats, mut ctx.r, mut ctx.w, again)
         ctx.w.measured(part)
         ctx.r.widen(after)
+        let grown = grown_here(ctx.store, obstacles)
         remember(mut ctx.store, x, z, fires, obstacles)
         if again.is_empty() { _ = load_again(mut ctx.store, x, z, coated) }
         let entities = try ctx.r.count(MAX_LIST)
-        ctx.w.varint(i32.wrap(entities))
+        ctx.w.varint(i32.wrap(entities + grown.len()))
         let (shelves, springs) = try copy_entities(mut ctx.store, entities, x, z, packet, mut ctx.r, mut ctx.w, mut ctx.words)
+        write_faces(grown, mut ctx.w)
         try stock(mut ctx.store, x, z, shelves, packet, mut ctx.r)
         ctx.store.springs.comes(x, z, springs)
+        if ctx.store.look.turns {
+            let here = ctx.r.mark()
+            let end = try to_sections(packet, mut ctx.r)
+            let bottom = ctx.store.min_y()
+            try ctx.store.look.turning.reads(x, z, mut ctx.r, bottom)
+            ctx.r.widen(end)
+            ctx.r.seek(here)
+        }
         ctx.r.copy_rest_to(mut ctx.w)
+    }
+}
+
+// Where a chunk with `obstacles`, whose sections are numbered as in `remember`, has heads that need their clear picture (`heads`), and those pictures as what is in its blocks.
+fn grown_here(store: Store, obstacles: List<Found>) -> List<(u8, i16)> {
+    if not store.heads.on { return [] }
+    let bottom = store.min_y() else return []
+    return grown_in(obstacles, bottom >> 4)
+}
+
+fn write_faces(grown: List<(u8, i16)>, w: mut Writer) {
+    for (within, y) in grown {
+        w.u8(within)
+        w.i16(y)
+        heads.write_face(mut w)
     }
 }
 
@@ -857,6 +982,7 @@ impl Through<Store> for Chunk {
     fn pass(store: mut Store, column: mut Column, words: mut Words) -> bool ! Error {
         let packet = column.r.mark()
         let (fires, obstacles, coated) = (try open(words.client, store.coats.coats, mut column)) else return false
+        if store.look.turns { try store.look.turning.comes(mut column, store.min_y()) }
         // The palettes still have 26.4's states.
         var under = List<(usize, i32)>()
         for (section, state, other) in load_again(mut store, column.x, column.z, coated) {
@@ -868,12 +994,14 @@ impl Through<Store> for Chunk {
         let entities = try column.r.count(MAX_LIST)
         var shelves = List<(Position, Tag)>()
         var springs = List<Position>()
-        if entities > 0 {
+        let grown = grown_here(store, obstacles)
+        if entities + grown.len() > 0 {
             var w = Writer.new()
             let (stocked, sulfur) = try copy_entities(mut store, entities, column.x, column.z, packet, mut column.r, mut w, mut words)
             shelves = stocked
             springs = sulfur
-            column.count = i32.wrap(entities)
+            write_faces(grown, mut w)
+            column.count = i32.wrap(entities + grown.len())
             column.entities = Reader.new(w.into_bytes())
         } else {
             store.boards.unload(column.x, column.z)
@@ -1020,6 +1148,7 @@ impl Handler<Store> for UnloadChunk {
         ctx.store.relights.goes(x, z)
         ctx.store.shelves.unload(x, z)
         ctx.store.springs.gone(x, z)
+        ctx.store.look.turning.unload(x, z)
         ctx.pass()
     }
 }
@@ -1124,6 +1253,7 @@ impl Handler<Store> for BlockAction {
         ctx.w.u8(if covered { 0u8 } else { way })
         ctx.w.varint(try ctx.store.down.maps.block(block))
         if block == PISTON or block == STICKY_PISTON {
+            ctx.store.look.moved(at, if does != GOES_OUT and block == STICKY_PISTON { some(i32(way)) } else { none }, ctx.now())
             if does == GOES_OUT { push(mut ctx, at, usize(way)) } else if block == STICKY_PISTON { pull(mut ctx, at, usize(way)) }
         }
     }

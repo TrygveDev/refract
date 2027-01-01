@@ -307,6 +307,12 @@ export function localResult (protocol, grid, width) {
   return null
 }
 
+/** Clicks an offer in a villager's list as this version's client does. */
+export function chooseTrade (client, n) {
+  if (client.protocol >= 393) client.write('select_trade', { slot: n })
+  else client.write('custom_payload', { channel: 'MC|TrSel', data: payload.ints(n) })
+}
+
 /** The bodies of the plugin messages clients before 1.13 use for what has a packet of its own now. */
 export const payload = {
   string (text) {

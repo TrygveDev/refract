@@ -711,10 +711,11 @@ pub const OBSTACLES: [(i32, i32, i32, i32); 625] = [
 ]
 
 /// The blocks the server breaks at the first hit and some older client doesn't: the first state, how many, and the newest such protocol.
-pub const SOFT: [(i32, i32, i32); 7] = [
+pub const SOFT: [(i32, i32, i32); 8] = [
     (10665, 128, 768), // resin_clump
     (11068, 1, 768), // resin_block
-    (11640, 8, 776), // shelf_mushroom
+    (11640, 4, 776), // shelf_mushroom
+    (11644, 4, 776), // shelf_mushroom
     (19291, 32, 770), // dried_ghast
     (35778, 1, 754), // azalea
     (35779, 1, 754), // flowering_azalea

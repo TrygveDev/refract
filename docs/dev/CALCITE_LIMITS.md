@@ -1,7 +1,7 @@
 # Compatibility boundaries
 
 Refract runs inside Calcite 26.4.1 (protocol 779). Unless noted, these limits also apply to stable Calcite 1.0.
-We pin the release SDK and test server to [37222ffe](https://github.com/ellipog/calcite/commit/37222ffe140c1466df9a27ceafc8b2c84c66ba4a), Calcite's `main` on 31 December 2026.
+We pin the release SDK and test server to [4e8a6d60](https://github.com/ellipog/calcite/commit/4e8a6d608f5d6e6f612b4b5de372374537c28cbb), Calcite's `main` on 31 December 2026.
 See [Building Refract](BUILDING.md) for the builds.
 
 [Calcite #1296](https://github.com/ellipog/calcite/pull/1296) fixed the original login wait.
@@ -12,8 +12,8 @@ See [Building Refract](BUILDING.md) for the builds.
 - With [Calcite #1368](https://github.com/ellipog/calcite/pull/1368), the default policy
   grants the bundle in `plugins/` its requested `raw_packets` access unless denied.
   See [the guide](../../plugin/README.md#servers-with-strict-trust) for strict mode.
-- Calcite allows **256 connection heaps** at once (`MAX_CONNECTION_HEAPS`). At that limit it refuses further connections from versions other than 26.4.1 and logs the reason.
-  With [Calcite #2714](https://github.com/ellipog/calcite/pull/2714), which isn't merged yet, it is `max-players` and 256 more, up to 768 ([measured](TESTING.md#a-crowd)). Refract needs no change for it.
+- Calcite 1.0.2 and older allow **256 connection heaps** at once (`MAX_CONNECTION_HEAPS`). At that limit it refuses further connections from versions other than 26.4.1 and logs the reason.
+  With [Calcite #2714](https://github.com/ellipog/calcite/pull/2714), which no released Calcite has yet, it is `max-players` and 256 more, up to 768 ([measured](TESTING.md#a-crowd)). Refract needs no change for it.
   Calcite creates a native instance on demand for each claimed connection. The plugin heap limit bounds memory per connection.
   Calcite releases the heap on close, failure or disable. Only native plugins have this feature.
   See [how much memory an older player uses](TESTING.md#what-older-players-cost).
@@ -35,7 +35,7 @@ See [Building Refract](BUILDING.md) for the builds.
   From a boat it holds for 1.17 to 1.20.1 since [Calcite #1487](https://github.com/ellipog/calcite/pull/1487).
   - The rest of the click has to come in the same tick or the next. If the line loses that packet and sends it again, it comes later and is a click of its own: now and then from 90 ms
     late on, and nearly always from 120 ms (*measured* with bots on 1.8.9, 1.12.2 and 1.16.5, run 52982362068). [Calcite #2698](https://github.com/ellipog/calcite/pull/2698) makes it half a
-    second, if nothing came between, and isn't merged yet. Refract can't do that itself, as only the server knows whether the block took the click.
+    second, if nothing came between. No released Calcite has it yet. Refract can't do that itself, as only the server knows whether the block took the click.
     It says when the game itself took one: such a game swings its arm at once, and the newest server gets no swing, so a `tick_end` goes there in its place (`steps/s767_768`). Stage `late-click` checks both.
 - **Calcite sends a client its chunks and items once more** when Refract calls `connection_resend` ([Calcite #1517](https://github.com/ellipog/calcite/pull/1517), plugin API 1.16), for one that got
   the newer textures while it was in the world ([LEGACY_TEXTURES](LEGACY_TEXTURES.md#how-it-works)). Two small things are left there: with a view distance over 32 the near chunks wait for all the

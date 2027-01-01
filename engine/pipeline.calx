@@ -849,7 +849,10 @@ impl Atlas {
             }
         }
         let thrown = geysers(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
-        if thrown != none { if let at = nodes[top].value.names[play].position(|n| n == "custom_payload") { fast[play][at] = -1 } }
+        if let g = thrown {
+            for id in g.watched() { if id >= 0 { fast[play][usize.wrap(id)] = -1 } }
+            if let at = nodes[0].value.names[back].position(|n| n == "keep_alive") { fast[back][at] = -1 }
+        }
         let aimed = in_the_way(client, nodes[top].value.names[play], nodes[top].value.names[back])
         let skipped = second_hand(client, server, nodes[top].value.names[back], nodes[0].value.names[back])
         if skipped != none {
@@ -978,6 +981,7 @@ impl Atlas {
             if let c = clothed { if c.watched().contains(id) { who |= FOR_SKINS } }
             if let p = picked { if p.watches(id) { who |= FOR_WATCHED } }
             if let p = poured { if p.watches(id) { who |= FOR_WATCHED } }
+            if let g = thrown { if g.watched().contains(id) { who |= FOR_WATCHED } }
             if let a = aimed { if a.watches(id) { who |= FOR_WATCHED } }
             if let d = denied { if d.watched().contains(id) { who |= FOR_WATCHED } }
             if let h = halved { if h.watches(id) { who |= FOR_WATCHED } }
@@ -1146,9 +1150,6 @@ pub struct Output {
     /// remember from now on (`Ctx.remember`).
     pub recall: bool
     pub remember: String?
-    /// Places a handler asked for the blocks around (`Ctx.ask_around`): of the six beside each, send
-    /// the client those `textures.looks.turns` names, in the same way.
-    pub around: List<Position>
     /// The blocks the player has started to dig and the engine wants to know of (`dig_speed`): send the
     /// client a `custom_payload` on `dig_speed.CHANNEL`, as a packet of the server's, with the place as
     /// it was packed, the block state there (varint) and the name of the item in the player's hand. A
@@ -1224,7 +1225,7 @@ pub struct Output {
 impl Output {
     pub fn new() -> Output {
         return Output {
-            bytes: [], to_client: [], to_server: [], close: none, asks: [], recall: false, remember: none, around: [],
+            bytes: [], to_client: [], to_server: [], close: none, asks: [], recall: false, remember: none,
             digs: [], picks: [], looks: [], halves: [], springs: none, aims: [], tried: [], packs: [], awaits: false, discs: none, larger: none, sheets: false, skins: [], wakes: false, wakes_each: false, resend: false, chunks: [], lights: [], chat_refused: false, steers: none,
             problems: [],
         }
@@ -1239,7 +1240,6 @@ impl Output {
         self.asks.clear()
         self.recall = false
         self.remember = none
-        self.around.clear()
         self.digs.clear()
         self.picks.clear()
         self.looks.clear()
@@ -1500,6 +1500,9 @@ impl Translator {
             self.diagnosing = true
         }
     }
+
+    /// Has every packet go through the steps, also of those that are alike (`alike.calx`).
+    pub fn goes_step_by_step(mut self) { self.alike.off = true }
 
     /// Gives the connection its settings, which handlers read with `ctx.flag` and the like.
     /// A translator nobody configures has the catalog's defaults.
@@ -1797,14 +1800,15 @@ impl Translator {
     // Looks at a packet from the client for `steady`.
     fn hear(mut self, id: i32, body: List<u8>) -> Heard {
         let routes = self.routes.copy()
+        // First, as `own_hands` can keep the swing of a click for the answer to one that the client was told of before, which only comes behind it on a slow line.
+        if let watch = routes.value.taken {
+            if self.client_state(Bound.Serverbound) == State.Play { watch.hears(mut self.taking, id, body) }
+        }
         if let hands = routes.value.own_hands {
             if self.client_state(Bound.Serverbound) == State.Play and hands.stops(mut self.doings, id, body, self.digger.now) { return Heard.Ours }
         }
         if let watch = routes.value.refusals {
             if self.client_state(Bound.Serverbound) == State.Play { watch.hears(mut self.clicked, id, body, self.digger.now) }
-        }
-        if let watch = routes.value.taken {
-            if self.client_state(Bound.Serverbound) == State.Play { watch.hears(mut self.taking, id, body) }
         }
         let follower = routes.value.steady else return Heard.Other
         if self.client_state(Bound.Serverbound) != State.Play { return Heard.Other }
@@ -1991,16 +1995,17 @@ impl Translator {
 
     // Looks for the player's moves among the packets that go to the server while a jet is near (`geysers`).
     fn follow_jets(mut self, out: mut Output) {
-        if not self.jets.any() { return }
+        if not self.jets.listens() { return }
         let routes = self.routes.copy()
         let watch = routes.value.geysers else return
         if self.server_state(Bound.Serverbound) != State.Play or self.server_state(Bound.Clientbound) != State.Play { return }
         var pushes = List<Sent>()
         for packet in out.to_server {
-            if not watch.moves(packet.id) { continue }
+            watch.hears_back(mut self.jets, packet.id, self.digger.now)
+            if not self.jets.any() or not watch.moves(packet.id) { continue }
             var r = Reader.new(out.body(packet))
             // One that can't be read is the server's to refuse.
-            let ok(told) = watch.moved(mut self.jets, mut r) else continue
+            let ok(told) = watch.moved(mut self.jets, packet.id, mut r) else continue
             if let one = told { pushes.push(one) }
         }
         self.send_all(pushes, mut out)
@@ -2166,7 +2171,7 @@ impl Translator {
 
     // Sends the client one of the many packets that are alike (`alike.calx`).
     fn send_alike(mut self, late: own Late, out: mut Output) {
-        if self.session.aligned(Bound.Clientbound) {
+        if self.session.aligned(Bound.Clientbound) and not self.alike.off {
             let kind = kind_of(late)
             if not self.alike.knows(kind) { self.learn(kind, late) }
             var start = out.bytes.len()
@@ -2329,7 +2334,7 @@ impl Translator {
                 self.sight.clear()
                 self.mannequins.clear()
                 self.likeness.clear()
-                self.jets.clear()
+                self.jets.leave()
                 self.ear = Ear {}
                 self.doings.clear()
                 self.brush = Brush {}
@@ -2469,7 +2474,8 @@ impl Translator {
         let routes = self.routes.copy()
         let watch = routes.value.taken else return
         if self.server_state(Bound.Serverbound) != State.Play or self.client_state(Bound.Serverbound) != State.Play { return }
-        let rest = watch.goes_on(mut self.taking, self.hands, self.digger.now) else return
+        let rest = watch.goes_on(mut self.taking, self.hands, (self.sight.yaw, self.sight.pitch), self.digger.now) else return
+        self.doings.goes_on_from(rest.on)
         let first = out.to_server.len()
         for (id, body) in rest.packets {
             self.hops_left = MAX_HOPS
@@ -2815,6 +2821,11 @@ impl Translator {
             if watch.hears(mut self.jets, id, body, mut push) {
                 if let one = push { self.send_all([one], mut out) }
                 return
+            }
+            if watch.watches(id) {
+                var r = Reader.new(body.copy())
+                // One that can't be read is reported by the step that reads it.
+                if let err(_) = watch.sits(mut self.jets, id, mut r, self.digger.now) {}
             }
         }
         if let watch = routes.value.in_the_way {
@@ -3657,6 +3668,8 @@ impl Translator {
                 _ => {},
             }
         }
+        let as_one = effects.any(|e| if let Effect.AsOne = e { true } else { false })
+        if as_one { self.send(k, Bound.Clientbound, "bundle_delimiter", bytes, 0usize, 0usize, depth, mut out) }
         if hop.action == Action.Rewrite {
             self.forward_body(k, node, next, way, state, id, hop, written, depth, mut out)
         } else {
@@ -3747,7 +3760,6 @@ impl Translator {
                 },
                 Effect.HoldOn(ticks) => if let h = mut self.held { h.wait(ticks) },
                 Effect.Remember(what) => out.remember = some(what.copy()),
-                Effect.AskAround(place) => out.around.push(place),
                 Effect.AskAim(aim) => {
                     // Any other item tells what it was used on, also there.
                     let slot = self.hands.hand()
@@ -3793,8 +3805,10 @@ impl Translator {
                 Effect.ChatRefused => out.chat_refused = true,
                 Effect.Substituted(_) => {},
                 Effect.Untranslated(_) => {},
+                Effect.AsOne => {},
             }
         }
+        if as_one { self.send(k, Bound.Clientbound, "bundle_delimiter", bytes, 0usize, 0usize, depth, mut out) }
         if let l = left { self.hops_left = l }
         self.recycle(original)
         self.recycle(bytes)
