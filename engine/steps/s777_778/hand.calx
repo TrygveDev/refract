@@ -245,6 +245,9 @@ impl Hand {
     /// The server says that a goat horn has to rest, or no longer.
     pub fn cool(mut self, on: bool) { self.cools = on }
 
+    /// The item in the selected slot, or air for an empty hand.
+    pub fn held(self) -> i32 { return item_of(self.stacks[self.selected]) ?? 0 }
+
     /// The player uses what is in a hand.
     pub fn begin(mut self, other: bool) {
         let at = if other { OTHER } else { self.selected }

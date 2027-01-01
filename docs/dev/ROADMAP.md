@@ -67,9 +67,25 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
 - **Who looks up at a wall of newer blocks sees a strip of stand-ins at the lower edge of the picture** on 1.16 to 1.19.3, and up to 1.19.3 who looks up at a ceiling of them, at the edges. The game draws an armor stand like ours only while the lower half of its place is in
   the picture, and there it can't be higher, or it would have the light of another place ([why](LEGACY_TEXTURES.md#displays-over-a-stand-in)). *Seen* in Mojang's own games (run 51573282376). Start: `feet` in `engine/steps/s777_778/coats.calx`.
 - **A shelf and a copper golem statue have another form than on 26.4.1**, up to 1.21.8, so the frame around them and where a player stops are a little off. No block of those games has the form of either. Nearest to a shelf is
-  the open trapdoor it goes as, which lacks the two ledges, 2/16 of a block deep. Nearest to a statue is a chorus plant 1/16 lower, which draws itself, so a statue lies over a cactus with the pack, up to 1.17.1 over a chorus flower, and is a block of copper without it. *Measured.*
+  the open trapdoor it goes as, which lacks the two ledges, 2/16 of a block deep. Nearest to a statue is a chorus plant 1/16 lower, which draws itself. Without the pack a statue goes as copper from 1.17 and as clay, stone or prismarine before. *Measured.*
   An item on top of a statue sinks into it up to 1.19.3, and from 1.15 on into a dried ghast too: the server has it lie lower than the block the game knows there reaches, and the game lets it fall through that. *Seen* in 1.13.2 to 1.19.3 (runs 52488262301 and 52494343984). Nobody has looked at 1.19.4 and newer.
   And up to 1.16.5 an arrow or a snowball breaks the chorus flower under a statue, a decorated pot and a dried ghast for the player alone: the picture stays, the arrow falls through, and one can walk through until the chunk comes again. *Seen* on 1.14.4 and 1.16.5 (run 52969849386, scene `lent-blocks-shot-at.json`).
+- **Click a copper golem statue with a block in hand** through 1.21.8 and the block can appear beside it until the server changes the pose. All eight statues stay missing in Use by choice.
+  We tried a hopper under the statue on paper. It would take the click, but up to 1.12.2 the pack can't hide a powered hopper without hiding a real one too. From 1.13 the hopper lets clicks at the feet through.
+  Putting it there only while you aim would change what you can stand on as you turn, leave the hole for a round trip and cost the statue its cracks while it is there. A lectern with a book draws the book over the statue.
+  *Measured* from the shapes in `tools/blocks` and `missed` in `tools/textures/facts.js`. For a dry statue with the pack, misses are out of 100 clicks on the real shape. Digging times are about this many ticks.
+
+  | Game or stand-in | Misses | Solid part of a block | Hand / diamond pickaxe | Light kept out |
+  |---|---:|---:|---:|---:|
+  | 26.4.1 statue | 0 | 34% | 90 / 12 | 0 |
+  | 1.8 clay, stone or prismarine | 0 | 100% | 125–150 / 5–6 | 15 |
+  | 1.9 to 1.12.2 farmland | 0 | 94–100% | 18 / 18 | 15, then 0 |
+  | 1.13 to 1.17.1 chorus flower | 0 | 100% | 12 / 12 | 1 |
+  | 1.18 to 1.21.8 cactus | 0 | 72% | 12 / 12 | 0 |
+  | Hopper pointing down through 1.12.2 | 0 | 79% | 300 / 12 | 0 |
+  | Hopper pointing down from 1.13 | 9.45 | 31% | 300 / 12 | 0 |
+  | Lectern from 1.14 | 3.03 | 31% | 75 / 75 | 0 |
+
 - **Newer plants and crystals that are light in color are up to a quarter darker than on 26.4.1 on an armor stand**, from 1.9 to 1.16.5 with the pack. From 1.17 on [the pack says that they have no shade](LEGACY_TEXTURES.md#light-without-shade), and older games can't be told. What is worn has 0.74 of the light, so such a plant gets a picture that is brighter by as much. But no dot can be brighter than
   its strongest color lets it, so what is white or nearly so stays at three quarters, as most of an ice crystal and the tips of amethyst. By day amethyst has 83 to 84 % of its light up to 1.16.5. A plant in a pot has such a picture from 1.15 on only, 76 to 78 % of its light and 72 to 76 % before: up to 1.14.4 it is for what has
   one side of each leaf alone (`once`), and a pot has another plant's under it. A crystal on a wall keeps its picture, as its leaves look up and down, and one of the two is much darker: amethyst there has half its light on 1.14.4 and 1.16.5. *Measured* (runs 52371942594 and 52371947553). Start: `picked`, `once` and `leafy` in `tools/textures/coats.js`.
@@ -293,6 +309,8 @@ packets. What is left:
 
 - **A copper golem statue and a vault take a click, and what the player's own game has there doesn't**, a statue up to 1.21.8 and a vault up to 1.20.4. So a block in the hand is put down beside it for a moment, until the server has answered. For a statue a lectern can be lent, or a
   hopper that points down. Both are thinner than it near the ground, a hopper by 6/16 of a block, so there the aim would go past them and the click would land on what is behind. Neither can be in water, and there are too few for the cracks. Nobody has tried one that is only there while the player aims at its upper part. A vault can be seen through, and the only such block that takes a click is a beacon, which has a single state, the one players meet. *Read in the jars.* Start: `tools/textures/under.js`.
+- **You can still put a block in front of a shulker box when you mean to open it**, from 1.9 to 1.10.2 with the pack. From two blocks away, aim at the box for a moment before you click. Refract hides a hopper under the picture to take the click. Sneak to place the block.
+  The hopper is hollow, so it goes away as you come close. It goes away too when you dig. With a block in hand the first few hits on the hopper hardly count. *Seen* in 1.9.4 and 1.10.2 ([how long it takes](LEGACY_TEXTURES.md#opening-a-shulker-box)).
 - **What is used at the side of a shelf comes a round trip late**: from 1.9 to 1.13.2 always, and from 1.14 to 1.21.8 without the pack, or with it right after the player has turned there. The game takes the click for the trapdoor of wood it is shown, and the engine sends the server the rest once that has answered (`engine/taken.calx`). With the pack a block that is put there in that moment makes no sound for the player, as nobody can tell whether their game has played it. On 1.8 such a click does nothing. Who turns from a side to the front and clicks that fast sees the block in their hand there for a moment. Up to 1.13.2 nothing changes under a shelf with the look (`engine/steps/s777_778/aside.calx`), and nobody has looked for the states it would take.
 - **Who clicks a shelf from right in front of it can crawl until the server has answered**, from 1.14 to 1.21.8. The game shuts the trapdoor it is shown, and that lies across the player. With the pack from 1.19 on it is an upper half for many shelves, which is in the way if the shelf stands on the ground, and else a lower one, which is if the shelf hangs as high as the head. *Seen* in Mojang's own games (`a-shelf-right-after-a-turn.json`).
 - **A dried ghast in water is as large as a whole block to the game** up to 1.21.5 with the pack, as it lies over leaves. Half a slab is nearer to its form, but the game draws no ground under what can be a slab at the bottom of its block, so there would be a hole around the ghast. *Measured.*
@@ -326,8 +344,9 @@ packets. What is left:
   (*read in code*, `send_player` in `engine/steps/s754_755/shift.calx`), and after that they look ahead. Only a command or a plugin turns somebody who rides.
 - **1.8 has no off hand.** What is there can't be seen or used, but for a shield, which goes up when the player blocks with a sword (`steps/s047_107/off_hand.calx`). Its inventory has no slot for it, and the game holds one
   thing at a time.
-- **A geyser doesn't throw up a boat or a mount** the player steers, up to 26.1. The server leaves that to the game of who steers, and those have no geysers. The player alone is pushed by an explosion that is nothing else (`engine/geysers.calx`),
-  and an explosion moves no boat. A `vehicle_move` could, but it stops what the player is doing with it. *Read in code.*
+- **A boat in a geyser bobs further up and down on a slow line**, up to 26.1. The server leaves it to the game of who steers to throw it up, and those have no geysers. So `engine/geysers.calx` works out where it is and how fast by
+  the time a word comes, and says how fast it goes on. *Measured* on 1.16.5 beside 26.4.1 with 100 ms each way, over 12 blocks of jet: the first top is within a block for a boat with two in it, a horse, a pig and a happy ghast.
+  A boat that stays goes between 9 and 17 blocks up then, and between 11 and 15 on 26.4.1. The fall hurts as much.
 - **An arrow starts 0.27 blocks lower than a sneaking player's eyes** on 1.13.2 and older, whose player sneaks less deep. The server takes the newer height. *Read in code.*
 
 ### Containers and crafting
@@ -354,8 +373,7 @@ packets. What is left:
 - **The inventory key in a boat with a chest** opens the player's own inventory from 1.12 to 1.18.2. The game says nothing to the server then, unless the player sits on a horse. Who rides a nautilus does, on one that nobody sees
   (`engine/steps/s773_774/ridden.calx`). In a boat that isn't possible, since the player's own game steers it. *Seen in Mojang's own game* on 1.16.5 and 1.18.2.
 - **The bar in the saddle of a nautilus** doesn't turn dark for the two seconds until it can dash again, from 1.9 to 1.21.10: only a camel's does, and that one waits longer. *Seen in Mojang's own games.* On 1.8 a nautilus doesn't dash and shows no hearts, as nothing is done there yet.
-- **A dialog's long text is typed in the chat** up to 1.21.5, because the line of the anvil that shorter ones are written in has room for 30 to 50 letters. A dialog while the
-  player joins, before they are in the world, isn't shown: a game that old can show nothing there but a question about a pack. Start: `engine/steps/s770_771/dialogs.calx`.
+- **A dialog's long text is typed in the chat** up to 1.21.5, because the line of the anvil that shorter ones are written in has room for 30 to 50 letters. Start: `engine/steps/s770_771/dialogs.calx`.
 - **Some clicks with a bundle are answered with the whole window** from 1.17 to 1.20.4: one that finds no room though the bundle has fewer than 64 items, and one on a stand-in that fills a slot with another number of items.
   The game may think of another number than the server, and then something else fits. On a slow connection the player sees an older picture for a moment. *Read in the code* (`engine/steps/s765_766/bundles.calx`).
 
@@ -420,8 +438,10 @@ out. All *read in the client's files* unless it says otherwise.
 - **A wind charge is a little darker from below** on 1.19.4 to 1.20.4, with the pack, as those games shade an item by the side it is on (*seen in Mojang's own games* beside 26.4.1, run 52381040381). In water it leaves no bubbles on 1.14 to 1.19.3 (*seen*, run 52453039152). Up to 1.14.4 less shines through its wind, and on 1.15 to 1.19.3 there is a thin dark line between two sides of its core for who is nearer than three blocks (*seen*, run 52461556884).
   A model for each side alone wouldn't lean. A stand can hold one in each hand and one on its head, so that needs one more stand for each charge. Start: `ALONG` in `engine/textures/bones.calx`.
   On 1.19.4 to 1.20.4 a right click does nothing for a fifth of a second while one is right before the player, as the game thinks they clicked on the box that lets them hit it. And beyond 32 at a time for a player they are the stand-ins they were before (*both read in code*). Start: `engine/charges.calx`.
-- **A wind charge in the hand or in a slot shines purple** up to 1.20.4, with the pack and without, as if it were enchanted. It is a bottle o' enchanting there, which those games always draw with a shine (`ExperienceBottleItem.isFoil`, *read in the 1.20.4 jar*, and *seen* on 1.19.4, 1.20.2 and 1.20.4, run 52386027129).
-  No other item of theirs is thrown, takes 64 to a slot and is one fewer at the click. An empty map doesn't shine, but its number would only drop once the server has answered, and that is worse in a fight.
+- **A wind charge shines purple in your hand** through 1.16.5, and without the pack through 1.20.4. A bottle o' enchanting always shines (`ExperienceBottleItem.isFoil`, *seen* on 1.19.4, 1.20.2 and 1.20.4, run 52386027129).
+  With the pack on 1.17 to 1.20.4 it goes as an empty map. Your arm swings at once and the stack gets smaller when the server answers. Empty maps show the same timer for half a second. You can still use them.
+  We chose the map because the count is late for a moment and the bottle shines all the time. *Seen* on 1.17.1, 1.18.2, 1.19.4 and 1.20.4 at 100 ms each way (runs 53050044494 and 53050236507, scene `throwing-wind-charges.json`).
+  Through 1.16.5 the game would make a map at each throw (`EmptyMapItem.use`, *read in the jars*).
 - **Every salmon is of the same size** from 1.13 to 1.20.4, though 45 in 95 should be half as large or half as large again (`Salmon.finalizeSpawn`, *read in the 26.4.1 jar*). Those games know one size, and a server can't send another before 1.20.5. The pack could show those 45 with displays, as it does the mobs these games lack.
   But then nearly half the fish of a river would be an invisible mob with a display on it, where the game now moves one fish by itself. So they stay as they are.
 
@@ -447,21 +467,23 @@ out. All *read in the client's files* unless it says otherwise.
 - **A sound that Refract plays for a mob stays where it began**, on the versions whose game can't have it go along: a bee's hum up to 1.14.4, for the four seconds of its recording. The wind on a happy ghast and the water around a nautilus are told to stop when they do, but 1.8 to 1.9.2
   know no such word, and go on for up to 12 and 6 seconds. Up to 1.16.5 a minecart rolls under water as it does on land. *Read in code.* Start: `engine/voices.calx`.
 - **Newer blocks that make a sound by themselves are silent**, as the newest game does that by chance for the blocks around the player, and no server sends it: a beehive that drips up to 1.14.4, a respawn anchor up to 1.15.2, dripstone that drips up to 1.16.5,
-  a trial spawner up to 1.20.2, a vault up to 1.20.4, a creaking heart, hanging moss, an eyeblossom, fireflies, sand, dead bushes and dry grass up to 1.21.1 to 1.21.5, and poplar leaves and ice after that. The packs have these recordings. *Read in code.* Start: `engine/steps/s777_778/smoke.calx`, which does this for campfires, candles and soul fire, with the pack.
+  a trial spawner up to 1.20.2, a vault up to 1.20.4, a creaking heart, hanging moss, an eyeblossom, fireflies, sand, dead bushes and dry grass up to 1.21.1 to 1.21.5, and poplar leaves and ice after that. No fireflies come out over their bush at night either, up to 1.21.4. The packs have these recordings. *Read in code.* Start: `engine/steps/s777_778/smoke.calx`, which does this for campfires, candles and soul fire, with the pack.
+- **What shines in a slot.** Through 1.15.2 a lodestone compass needs the shine of an enchantment. Up to 1.20.4 it needs it too when it has lost its target. A debug stick needs it through 1.12.2 and an end crystal on 1.8.
+  The empty enchantment has no line in the tooltip. It turned the compass name aqua (run 53053660411), so the stack gets its name in white, in the player's language from 1.16 on. Both come off again in creative (`unseen.calx`). A knowledge book on 1.8 stays an enchanted book. A plain book would stack to 64.
+  An ominous bottle shines in the hand on 1.9 to 1.10.2. A bottle of water would lose the color too. *Seen* on 1.8.9 and 1.9.4 in run 53050712785.
 - **What a player reads and sees, played but not mended.** *Seen in Mojang's own games* on 24 December 2026, with the `read-*` and `see-*` scenes in `tests/harness/scenes`:
   - Honey looks like a bottle of water on 1.9 to 1.10.2, in the player's own hand, and everywhere without the pack. *Seen* on 1.9.4 and 1.10.2 (runs 52259143587 and 52259147057). A stack there only has a color by an effect, and with one it shines purple, which turns honey pink (run 52255794195).
   - A copper torch burns orange up to 1.21.8, and green in 26.4 and from 1.21.9 on. The game makes the flame by itself, for the torch it shows there. *Seen* on 1.21.3 to 1.21.8 (run 52182758217). The torch of the soul burns blue, so it is no nearer.
-  - Darkness makes the screen all black up to 1.16.5.
-  - Up to 1.20.4 a stack without a tooltip leaves a small empty box. *Those games always draw the name.*
+  - Darkness makes the screen all black up to 1.16.5. It is shown as blindness up to 1.18.2, and with that nobody can start to sprint, which darkness doesn't stop (`LocalPlayer.aiStep`, *read in the 1.16.4, 1.18.2 and 26.4.1 jars*). So who meets a warden can't run.
+  - Up to 1.20.4 a stack without a tooltip leaves a small empty box, and it can't get smaller. Those games always draw the name, and count how wide the box is from 0 up, so a font with letters of less than no width doesn't help either (*read in the 1.16.4 and 1.20.3 jars*).
 
 ### Joining and tags
 
 - **Older players stay behind when a Calcite network sends its players on**, and are out when the server crashes, where those on 26.4.1 are kept ([why](CALCITE_LIMITS.md#what-the-host-controls)). Networks come with Calcite 1.2. Both take work in Calcite: the process that holds the connections has to be told what to
   write to each version, or leave that to the server. From 1.20.2 on a game can go back to configuration in play. An older one would have to be shown a new world, as it is now when it changes dimension. *Read in code and docs.* Start: `Translated` in Calcite's `src/server/proxy.calx`.
 
-- **Real accounts.** Mojang's own client has joined and stayed on all 52 versions, but offline. In online mode only four releases
-  were tried by hand ([real-client checks](TESTING.md#real-client-checks)), the rest are bots. 1.21.2 was never started: it shares its
-  protocol with 1.21.3.
+- **Real accounts.** Mojang's own client has joined and stayed on all 52 versions offline, and from 1.16.5 to 1.21.11 in online mode too, but for 1.19.3 and 1.19.4, with [a made-up player and a login service of ours](REAL_CLIENTS.md#on-a-server-in-online-mode).
+  A real account was tried by hand on four releases ([real-client checks](TESTING.md#real-client-checks)). The other versions have only bots in online mode, as their game takes no login service but Mojang's. 1.21.2 was never started: it shares its protocol with 1.21.3.
 - **Join time.** Building the chain was the slowest part. On 1.8.9 it came to 8.5 million loop turns in one call, the first configuration
   frame (`custom_payload`). On one of GitHub's machines Calcite stopped that call at 21.7 ms, and the player was out. Now no call of a login takes
   more than 0.6 million (*counted*), or 1.7 ms there (*timed*, run 51252868890). What takes longest now comes right after it, the biomes: 1.4 to
@@ -471,6 +493,8 @@ out. All *read in the client's files* unless it says otherwise.
   Each step takes little of that. A game up to 1.12.2 gets neither tags nor commands, so both end early for it and its `login` takes 0.8 to 1.0 ms. By the clock, with Mojang's game drawing on the same machine, the tags took 1.8 to 5.7 ms (run 53019032997).
 - **A full box of enchanted gear put down in creative mode** takes 1.54 ms on 1.12.2, down from 2.68 (232,000 loop turns, down from 410,000), and 0.28 ms on 1.8.9, down from 0.30. On 1.11.2 it takes 1.59 ms. The aim is 1 ms and `slowest.js` allows 2.
   On 1.12.2, putting nine pieces of gear in the hotbar went from 1.44 to 1.18 ms in all. Opening a chest of 27 with 36 more in the player's inventory went from 5.15 to 4.53 ms (*timed* on the same machine, run 53052751161).
+- **Opening the same chest again on 1.12.2** takes 3.29 ms, down from 3.86 (542,000 loop turns, down from 642,000, run 53058109545). Refract keeps up to 24 lines of lore just for that window packet.
+  In two visits of 103 and 159 seconds, the items in windows, single slots and equipment cost 11 to 13 ms per player on 1.8.9 and 1.12.2. Keeping stacks between windows could have saved at most 1 to 3 % of that (*timed* in replays, run 53055337628).
 - **A step's storage is moved for every packet one of its handlers gets**, and back after it. *Measured*: where it stays, a call takes 2 to 4 % less (run 51664751135, 20 and 50 players, branch `try/stores-stay`). It takes `unsafe` in our
   code, or a way in Calx to swap a field with a value, which [Calx #366](https://github.com/ellipog/calx/pull/366) adds. Once a Calx we build with has it: `Live.run` in `engine/step.calx`.
 - **A fault in a translation costs that player the connection**, and it stays that way: they can join again within seconds, and we know of no such fault in ordinary play. Dropping only the packet (`std.panic.isolate` in Calx) would cost each call 0.5 to 2 % (*an estimate*) and is only right

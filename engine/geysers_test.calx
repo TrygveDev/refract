@@ -36,6 +36,15 @@ fn joined(protocol: i32) -> Client {
 }
 
 impl Client {
+    // The same for one of the server's of which only the start is there.
+    fn gets(mut self, name: str, body: own Writer) -> List<String> {
+        let at = packet_names(SERVER, State.Play, Bound.Clientbound).position(|n| n == name) else panic("no {name}")
+        if self.t.begin_packet(Bound.Clientbound, i32.wrap(at), mut self.out) != none { return [] }
+        self.t.translate_body(Bound.Clientbound, i32.wrap(at), body.into_bytes(), mut self.out)
+        let names = packet_names(self.protocol, State.Play, Bound.Clientbound)
+        return self.out.to_client.map(|p| String(names[usize.wrap(p.id)]))
+    }
+
     // Sends a packet the way it goes, and gives the names of what the client gets.
     fn sees(mut self, way: Bound, name: str, body: own Writer) -> List<String> {
         let from = if way == Bound.Clientbound { SERVER } else { self.protocol }
@@ -112,6 +121,47 @@ fn the_host_is_asked_what_is_near_and_a_jet_pushes() {
         c.turns(at, ERUPTING)
         c.second()
         assert(c.out.springs == none, "{protocol}")
+    }
+}
+
+@test
+fn a_jet_throws_up_what_the_player_steers() {
+    let at = Position { x: 37, y: 60, z: -20 }
+    // An oak boat, a horse and a pig, which each of these games has.
+    for (protocol, kind) in [(47, 92), (107, 92), (110, 68), (340, 92), (404, 103), (578, 68), (754, 92), (758, 103), (763, 92), (767, 68), (772, 92), (773, 68), (774, 103), (775, 92)] {
+        var c = joined(protocol)
+        var login = Writer.new()
+        login.i32(7)
+        _ = c.gets("login", login)
+        c.center(2, -1)
+        // An entity waits for its chunk, of which the start is enough here.
+        var chunk = Writer.new()
+        chunk.i32(2)
+        chunk.i32(-2)
+        _ = c.gets("map_chunk", chunk)
+        var comes = Writer.new()
+        comes.varint(30)
+        comes.raw([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        comes.varint(kind)
+        for v in [37.5, 62.5, -19.5] { comes.f64(v) }
+        comes.raw([0, 0, 0, 0, 0])
+        _ = c.gets("spawn_entity", comes)
+        var riders = Writer.new()
+        for v in [30, 1, 7] { riders.varint(v) }
+        _ = c.gets("set_passengers", riders)
+        c.turns(at, ERUPTING)
+        var said = Writer.new()
+        said.raw(jets_message(37.5, 62.5, -19.5, true, [Spring { at: at, water: 2, height: 12 }]))
+        let sits = c.gets("custom_payload", said)
+        assert(sits == [], "{protocol}: the player sits, and got {sits}")
+        // A game up to 1.8 moves nothing it steers.
+        if protocol < 107 { continue }
+        var there = Writer.new()
+        for v in [37.5, 62.5, -19.5] { there.f64(v) }
+        for v in [0.0f32, 0.0f32] { there.f32(v) }
+        if protocol >= 769 { there.bool(false) }
+        let got = c.sees(Bound.Serverbound, "vehicle_move", there)
+        assert(got == [String("entity_velocity")] and c.out.to_server.len() > 0, "{protocol}: {got}")
     }
 }
 
