@@ -351,7 +351,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       if (early && at(READY) >= 0 && at(READY) < at(joined)) wrong.push('the packs were ready before the client joined')
       if (client.lines.some(l => DROPPED.test(l))) wrong.push('the client dropped all packs, as it could not read one')
       // As long as a game may be silent without `long_load`.
-      if (pack.slow && !(client.loadedFor() > 30000)) wrong.push(`the client loaded the pack in ${client.loadedFor()} ms, which shows nothing: give it more pictures`)
+      if (pack.slow && !(await within(5000, () => client.loadedFor()) && client.loadedFor() > 30000)) wrong.push(`the client loaded the pack in ${client.loadedFor()} ms, which shows nothing: give it more pictures`)
       if (own && own.asked() !== want.own) wrong.push(`the client asked ${own.asked()} times for the server's own pack, not ${want.own}`)
       report.checks.push({ name: `pack: ${pack.answer}`, ok: !wrong.length, error: wrong.join('; ') || null, notes: { questions, loadedMs, ...(pack.slow && { loadedFor: client.loadedFor() }) } })
     }

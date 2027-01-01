@@ -29,6 +29,8 @@ export const LOADED = /Created: .*(?:textures-atlas|mob_effects|\/gui\.png)/
 /** And the first about loading a server's pack, up to 1.12.2. */
 const BEGINS = /Reloading ResourceManager: Default, /
 
+const CHAT = /\[CHAT\]/
+
 /**
  * Games that can stop at the click that joins, until the mouse or a key does something more. They draw a frame in the middle of the click and
  * read there what else was waiting, and the window library they come with then waits, on Linux, for what is taken already. The first bytes to
@@ -137,13 +139,17 @@ export function startClient (installed, { display, dir, logFile, name, server, a
     }
   })
 
-  // How long it took to load the server's pack, in milliseconds.
+  // How long it took to load the server's pack, in milliseconds, until the player reads the chat again. Up to 1.12.2 the game says that it made the
+  // large picture before it has put anything on it, and stands still for most of the time after that.
   let loadedFor = null
   if (slow) {
     waitForLine(proc, BEGINS, 300000).then(async () => {
       const [began, from] = [Date.now(), proc.lines.findIndex(l => BEGINS.test(l))]
       const other = spawn('taskset', ['-c', '0', 'sh', '-c', 'while :; do :; done'], { stdio: 'ignore' })
-      const loaded = () => proc.lines.slice(from).some(l => LOADED.test(l))
+      const loaded = () => {
+        const made = proc.lines.findIndex((l, i) => i >= from && LOADED.test(l))
+        return made >= 0 && proc.lines.slice(made).some(l => CHAT.test(l))
+      }
       try {
         if (await within(300000, () => loaded() || !proc.alive()) && loaded()) loadedFor = Date.now() - began
       } finally { other.kill('SIGKILL') }
