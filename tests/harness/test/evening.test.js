@@ -10,7 +10,7 @@ import { callerMoves } from '../lib/survival/driver-mineflayer.js'
 import { noteChunks, sameChunks, toldChunks } from '../lib/evening/chunks.js'
 import { callersIn, pluginsOwn } from '../lib/evening/measure.js'
 import { averages, joinsOf, orderOf } from '../lib/evening/pair.js'
-import { ghosts } from '../lib/evening/more.js'
+import { ghosts, MORE } from '../lib/evening/more.js'
 import { WINDOWS } from '../lib/evening/visits.js'
 import { menuNames } from '../lib/survival/menu.js'
 import { growing, notClean, readMspt, readProfile, readThreads, readTicks, summarize, told, warnings, wrong } from '../lib/evening/summary.js'
@@ -21,6 +21,25 @@ function clock () {
   let ms = 0
   return { now: () => ms, sleep: async more => { ms += more } }
 }
+
+test('a trade interrupted by death still fails, with the sale count and the emeralds on the ground', async () => {
+  const player = new EveningPlayer({ n: 1, protocol: 773, strict: true })
+  let held = 6
+  player.ask = async command => {
+    if (command.startsWith('clear ')) return [`Found ${command.includes('emerald') ? held : 0} matching`]
+    if (command.includes('Offers.Recipes')) return ['Villager has the following entity data: {maxUses:99}']
+    if (command.includes('Item.count')) return ['Item has the following entity data: 6']
+    return []
+  }
+  player.client = {
+    alive () {}, slots: () => ({ 42: true }), select () {}, entityAt: () => 1, useEntity () {},
+    screen: { trades: [{}], read: () => true }, write () {}, closeWindow () {},
+    clickAs () { held = 0; player.report.deaths++ }
+  }
+  await assert.rejects(MORE.trade(player), /0 sales.*6 emeralds on the ground/)
+  assert.equal(player.report.items.length, 1)
+  assert.equal(player.report.items[0].after, 'trade')
+})
 
 /** A client on land where `solid(x, y, z)` says what is there. */
 function clientOn (solid, at) {
