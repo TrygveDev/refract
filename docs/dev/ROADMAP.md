@@ -344,8 +344,9 @@ packets. What is left:
   (*read in code*, `send_player` in `engine/steps/s754_755/shift.calx`), and after that they look ahead. Only a command or a plugin turns somebody who rides.
 - **1.8 has no off hand.** What is there can't be seen or used, but for a shield, which goes up when the player blocks with a sword (`steps/s047_107/off_hand.calx`). Its inventory has no slot for it, and the game holds one
   thing at a time.
-- **A geyser doesn't throw up a boat or a mount** the player steers, up to 26.1. The server leaves that to the game of who steers, and those have no geysers. The player alone is pushed by an explosion that is nothing else (`engine/geysers.calx`),
-  and an explosion moves no boat. A `vehicle_move` could, but it stops what the player is doing with it. *Read in code.*
+- **A boat in a geyser bobs further up and down on a slow line**, up to 26.1. The server leaves it to the game of who steers to throw it up, and those have no geysers. So `engine/geysers.calx` works out where it is and how fast by
+  the time a word comes, and says how fast it goes on. *Measured* on 1.16.5 beside 26.4.1 with 100 ms each way, over 12 blocks of jet: the first top is within a block for a boat with two in it, a horse, a pig and a happy ghast.
+  A boat that stays goes between 9 and 17 blocks up then, and between 11 and 15 on 26.4.1. The fall hurts as much.
 - **An arrow starts 0.27 blocks lower than a sneaking player's eyes** on 1.13.2 and older, whose player sneaks less deep. The server takes the newer height. *Read in code.*
 
 ### Containers and crafting
