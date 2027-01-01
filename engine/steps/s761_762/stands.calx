@@ -4,7 +4,7 @@ module steps.s761_762.stands
 
 import alike.{NONE, any_stand, floats}
 import step.{Ctx}
-import steps.s761_762.display.{NORTH, Stance, pose}
+import steps.s761_762.display.{Mark, NORTH, Stance, pose}
 import steps.s761_762.slides.{Quat, Vec3}
 import steps.s761_762.store.{Store}
 import types.v120
@@ -32,6 +32,13 @@ const AIR: i32 = 0
 /// far as any name is.
 const SEEN: f32 = 0.625f32
 const HEAD_POSE: u8 = 16
+/// `ItemFrame`'s stack and its turn, and the map in 1.19.4's registry of items.
+const FRAMED: u8 = 8
+const FRAME_TURNED: u8 = 9
+const FILLED_MAP: i32 = 937
+/// The mark on a map that has no picture in the pack (`UNSEEN_MARK` in tools/textures/texts.js), and the one that takes its place on the server's own maps, a red cross.
+pub const UNSEEN_MARK: i32 = 5
+pub const RED_CROSS: i32 = 26
 /// The first client whose heads are told to turn that way (1.9), and the number of that kind of packet (`Ctx.to_client_alike`).
 const PASSES: i32 = 107
 /// The client right below this step (1.19.3), which has none to go past.
@@ -167,6 +174,55 @@ pub fn contents(ctx: mut Ctx<Store>, id: i32, stack: List<u8>, glows: bool) {
     w.u8(STACK)
     w.varint(v120.S_ITEM)
     w.raw(stack)
+    w.u8(v120.END)
+    ctx.to_client("entity_metadata", w)
+}
+
+/// Map `map` has nothing on it but these marks, which say some of `pieces`.
+pub fn mapped(ctx: mut Ctx<Store>, map: i32, marks: List<Mark>, pieces: List<(u64, String)>) {
+    var w = Writer.new()
+    var long = 16usize
+    for one in marks { long += pieces[one.nth].1.len() + 8usize }
+    w.reserve(long)
+    w.varint(map)
+    // Its scale, that nobody goes on with it, and that its marks come along.
+    w.u8(0)
+    w.bool(true)
+    w.present(true)
+    w.count(marks.len())
+    for one in marks {
+        w.varint(UNSEEN_MARK)
+        w.i8(one.x)
+        w.i8(one.y)
+        w.i8(0)
+        w.present(true)
+        w.string(pieces[one.nth].1, MAX_STRING)
+    }
+    // No column of its picture.
+    w.u8(0)
+    ctx.to_client("map", w)
+}
+
+/// The item frame `entity` isn't seen, but for map `map` in it, turned by so many quarters.
+pub fn framed(ctx: mut Ctx<Store>, entity: i32, map: i32, quarters: i32) ! Error {
+    var w = Writer.new()
+    w.varint(entity)
+    w.u8(FLAGS)
+    w.varint(v120.S_BYTE)
+    w.u8(INVISIBLE)
+    w.u8(FRAMED)
+    w.varint(v120.S_ITEM)
+    w.present(true)
+    w.varint(try ctx.store.down.item(FILLED_MAP))
+    w.u8(1)
+    // {map: <number>}
+    w.raw([0x0A, 0, 0, 3, 0, 3])
+    w.raw("map".to_bytes())
+    w.i32(map)
+    w.u8(0)
+    w.u8(FRAME_TURNED)
+    w.varint(v120.S_INT)
+    w.varint(quarters)
     w.u8(v120.END)
     ctx.to_client("entity_metadata", w)
 }

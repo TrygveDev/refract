@@ -509,6 +509,27 @@ pack has 22 fonts for 1.16 to 1.19.3 (`tools/textures/texts.js`), and the engine
 
 Before 1.16 a text can't name a font. Its letters could be in the game's one, as those of signs that hang are. There isn't room for fifteen sizes of each.
 
+#### Text that hangs still
+
+A name always turns to the player. On 26.4.1 a text display does so only if it is told to, and most of those that a map puts on a wall aren't. The only letters of an older game that hang still in the world are those of a sign and those under a mark on a map. A map in an item frame shows them too, and a frame can be one nobody sees.
+So from 1.16 on such a text is on empty maps, a mark for each line, with the pack's fonts (`engine/steps/s761_762/frames.calx`).
+
+- **A map can be on any wall, floor or ceiling, turned any way about the vertical**, as a game takes any yaw and pitch for a frame. It can't lean to one side. It turns about the middle of a block and lies on that block's side, so a text along the axes is where the side of a block is. One up to an eighth of a block before that is on it then, and one farther off is on
+  the next map before it, half a block at most. Read in the 1.16.5 and 1.19.3 jars.
+- **Nine sizes**, from half the usual one to 6.6 times it, for the same letters as over a stand. A map has 192 dots of its words to a block, and a display has 40, so these are larger pictures. A display gets the nearest size. Seven of them have shadows.
+- **Every letter and what is behind it have the same four corners.** Over a stand the box is a hair behind the letters. On a map all is in one plane, and a game draws now one of them in front and now the other, unless their corners are the same: then it is the one written last. So a letter's shadow is in its own picture, and its part of the box is a rectangle just as large.
+- **The mark itself is one of two that no game before 1.19.4 uses**, and its picture is empty in the pack.
+- **The game's own bar behind the words of a mark** is as long as the words. Ours lead back to where they began, so two dots of it are left, behind the upright stroke of a letter.
+- **A long line is in pieces of two and a half blocks**, as a game doesn't draw a frame that is out of sight.
+- **A text that moves, or was somewhere else four times in a row, is a name** until it has been still for five seconds. So is one of more than 24 maps, and there are no more than 256 maps for each player.
+- **Light** is that of the block the map is in. A text that shines is in a frame that glows from 1.17 on. On 1.16 it isn't brighter than what is around it.
+- **Clicks go through it.** A click can hit a frame, and a display it can't. A game's click finds nothing that has the same mount in the end as the player. So the frames of a text ride an armor stand that is far out of the world, and that stand rides the player while they are within 8.5 blocks. A game moves nobody
+  who rides something in a chunk it doesn't have, so the frames stay where they hang. Buttons of a plugin before, around and behind a text get every click, and so do the blocks behind and under it. Read in the 1.16.1 to 1.19.3 jars. A game thinks that the player carries somebody then: nobody pushes them,
+  and a Nether portal they stand in has no swirl.
+- **Bold letters have pictures of their own**, but for signs and small capitals. There is no shadow under an underline, and the box behind letters in italics leans with them.
+- **They make the pack 0.31 MB larger**, of 3.7 to 4.8 MB. A game takes up to 0.4 seconds longer to load it (GitHub, 31 December 2026, six rounds each on 1.16.5, 1.18.2 and 1.19.3, run 53022233331). Each font has its pictures in memory, 20 MB for all of them. After four loads the whole game took 75 to 130 MB more there than with the pack before, and where the rest of that is wasn't looked for.
+- **A text that doesn't change costs nothing.** With 50 that all change every second, 20 players took 70 to 76 µs of a tick each on 1.16.5 to 1.19.3, where names took 65 to 79. The slowest of a hundred ticks took 24 to 25 ms, and 22 to 26 with names. With 20 texts of which four change every second it was half a microsecond more, of some 13, and 100 that never change took no longer (run 53057869157, each twice, and 53052824821 for the names' build). All lines of a map are in one packet, so one that changes brings the others with it.
+
 #### The mark of a light block
 
 A light block is drawn as nothing. Who holds one in creative sees a picture in the place of each around them, with how bright it is. No game before 1.17 has that, and the block is air there. From 1.14 on a game draws a snowball

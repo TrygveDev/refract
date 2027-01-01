@@ -5,6 +5,7 @@
 module steps.s761_762.serverbound
 
 import step.{Ctx, Handler}
+import steps.s761_762.display.{FIRST_ID, HAT_IDS}
 import steps.s761_762.displays.{sees_from}
 import steps.s761_762.store.{Store}
 import types.v120
@@ -90,7 +91,8 @@ impl Handler<Store> for UseEntity {
         let entity = try ctx.r.varint()
         ctx.store.click = 0
         if not ctx.store.displays.tiles.contains(entity) {
-            ctx.pass()
+            // Behind a frame with a text (`frames`) there is nobody the server knows of.
+            if entity < FIRST_ID or entity >= HAT_IDS.0 { ctx.pass() }
             return
         }
         let (whose, (x, y, z)) = ctx.store.displays.tiles.get(entity) ?? (entity, (0.0, 0.0, 0.0))

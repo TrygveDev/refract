@@ -1,0 +1,246 @@
+/// A text that hangs still, as most do that a map or a plugin puts on a wall, for a game from 1.16 to 1.19.3 that has the pack.
+///
+/// The name of a stand turns with the player. What a mark on a map says under it doesn't, and shows on a map in an item frame. So each piece of a line is what such a mark says, in the pack's fonts (`celled`), on an empty map in a frame
+/// nobody sees (`hung`). The mark's own picture is one of the pack too, with nothing in it.
+///
+/// - A game makes the words of a mark smaller until they are 25 dots wide, and never larger than two thirds of a dot of the map each. A line that leads back to where it began is no dot wide, so it always has that size.
+/// - It has a bar behind them, half black, from a dot before them to one behind, 10 high. That is two dots wide then, a hundredth of a block, and is drawn last, a hair behind them. So the words begin where a letter has an upright stroke
+///   that goes down to its foot, and nobody sees the bar.
+/// - A frame has the light of its block, as a display has. From 1.17 on one that glows shows its map as bright as can be, for a text that shines.
+/// - A frame can be hit, and a display can't. So the frames of a text ride a stand that is far out of the world, and while the player is near the text that stand rides the player (`racks`). A click finds nothing that has the same
+///   mount in the end as who clicks (`ProjectileUtil.getEntityHitResult`), and who rides something that is in no loaded chunk is moved by nobody (`ClientLevel.tickPassenger`, both the same in the 1.16.1 to 1.19.3 jars).
+///   A player who carries something isn't pushed by others and sees no swirl in a portal, so it is only so near by.
+///
+/// What can't be shown so is a name as before: a text that no frame can be turned to, one inside a block, one with letters the pack doesn't have, one on its way, one that something carries, and one that is somewhere else all the time.
+module steps.s761_762.frames
+
+import step.{Ctx}
+import steps.s761_762.celled.{dot_of, has_shadow, nearest_on_map, on_map, stroke}
+import steps.s761_762.display.{Displays, FIXED, Hung, Mark, Place, Sheet, Shown}
+import steps.s761_762.hung.{Block, DOTS, mark, plane}
+import steps.s761_762.lines.{Layout, rows}
+import steps.s761_762.printed.{NAMED, Print, piece_mark, scaled}
+import steps.s761_762.slides.{Vec3}
+import steps.s761_762.stands.{destroy, framed, mapped, put, ride, teleported}
+import steps.s761_762.store.{Store}
+import types.json_text.{parsing_work}
+import types.letters.{on_maps}
+import types.map_colors.{OWN_MAPS}
+import wire.{Uuid}
+
+/// 1.19.4's entity types (registry reports), and the first client that has the second.
+const ITEM_FRAME: i32 = 56
+const GLOW_ITEM_FRAME: i32 = 43
+const HAS_GLOWING: i32 = 755
+const ARMOR_STAND: i32 = 2
+/// Where the stands are that the frames ride: nobody gets there, and no chunk of it is loaded.
+const NOWHERE: Vec3 = (29999000.5, 0.0, 29999000.5)
+/// How near the middle of a frame's block a player may have to be to click on it: six blocks in creative, and some more for the way they go until it is asked again.
+const WITHIN: f64 = 8.5
+
+/// How many blocks wide a piece of a line is at most. A frame out of sight isn't drawn, and nor is what it shows.
+const WIDEST: f64 = 2.5
+/// How many maps one text may have, and all of them together. Each is a picture of 64 KB on the player's computer.
+const MOST: usize = 24
+const MOST_OF_ALL: i32 = 256
+/// A text that is somewhere else within so many ticks, and so often in a row, is a name until it has been still for so long.
+const CALM: i64 = 20
+const STILL: i64 = 100
+const RESTLESS: i32 = 4
+
+/// Hangs `shown` up, or leaves it as it hangs if its text is no other (`changed`). Whether it hangs then. If not, none of it is left.
+pub fn hangs(ctx: mut Ctx<Store>, shown: mut Shown, wants: bool, changed: bool, layout: Layout) -> bool ! Error {
+    let hung = if wants and may(ctx, mut shown) { try hang(mut ctx, mut shown, changed, layout) } else { false }
+    if not hung and not shown.sheets.is_empty() {
+        let gone = taken(mut ctx.store.displays, mut shown, 0usize)
+        destroy(mut ctx, gone)
+    }
+    if not hung {
+        shown.hung = none
+        shown.pieces = []
+        shown.places = []
+    }
+    return hung
+}
+
+/// Takes the maps of `shown` from number `from` on away. These are their frames.
+pub fn taken(displays: mut Displays, shown: mut Shown, from: usize) -> List<i32> {
+    var gone = List<i32>()
+    if from == 0usize {
+        if let rack = shown.rack {
+            gone.push(rack)
+            displays.racks.retain(|one| one != rack)
+        }
+        shown.rack = none
+    }
+    while shown.sheets.len() > from {
+        let last = shown.sheets.remove(shown.sheets.len() - 1usize)
+        gone.push(last.id)
+        displays.spare.push(last.map)
+    }
+    return gone
+}
+
+// Whether it may hang at all, whatever it says. It is asked each time something about the text is another.
+fn may(ctx: Ctx<Store>, shown: mut Shown) -> bool {
+    if shown.client < NAMED or shown.billboard != FIXED or not ctx.has_pack() { return false }
+    let (x, y, _) = shown.scale
+    if x <= 0.0 or y <= 0.0 or shown.vehicle != none or shown.is_moving() { return false }
+    let lies = (shown.spot(), shown.look())
+    if shown.lay != some(lies) {
+        let since = ctx.now() - shown.since
+        // It may be told where it belongs in some packets right after it came.
+        if shown.lay != none and since < CALM and ctx.now() != shown.since { shown.restless += 1 } else if since >= STILL { shown.restless = 0 }
+        shown.lay = some(lies)
+        shown.since = ctx.now()
+    }
+    return shown.restless < RESTLESS
+}
+
+// The number of a map that shows nothing now, or none if there are too many.
+fn blank(displays: mut Displays) -> i32? {
+    if not displays.spare.is_empty() { return some(displays.spare.remove(displays.spare.len() - 1usize)) }
+    if displays.maps >= MOST_OF_ALL { return none }
+    displays.maps += 1
+    return some(OWN_MAPS - displays.maps)
+}
+
+fn hang(ctx: mut Ctx<Store>, shown: mut Shown, changed: bool, layout: Layout) -> bool ! Error {
+    let (spot, look) = (shown.spot(), shown.look())
+    // To reckon where it hangs takes longer than what it says, and a text that says something else is mostly where it was.
+    var here = if let old = shown.hung { old.spot == spot and old.look == look } else { false }
+    let found = if here { shown.hung.map(|old| old.wall) } else {
+        let (up, out) = shown.lies()
+        plane(up, out)
+    }
+    let wall = found else return false
+    let next = Hung { how: layout, spot: spot, look: look, bright: shown.bright, wall: wall }
+    if not changed and shown.hung == some(next) { return true }
+    let (x, y, _) = shown.scale
+    let size = nearest_on_map((x * y).sqrt())
+    let dot = dot_of(size)
+    try ctx.r.work(parsing_work(shown.text))
+    let all = rows(shown.text, shown.width, layout.side, i32.saturate(WIDEST * DOTS / dot)) else return false
+    // Where a line ends there may be a letter of none, as a newline is.
+    if all.rows.any(|row| all.letters[row.span.0..row.span.1].any(|one| on_maps(one.0) == none)) { return false }
+    let how = Print { size: size, shaded: layout.print.shaded and has_shadow(size), box: layout.print.box }
+    var maps = List<(Block, List<Mark>)>()
+    // Most of a text that changes is as it was.
+    var had = List<(u64, String)>()
+    had.extend(shown.pieces)
+    shown.pieces.clear()
+    for (i, row) in all.rows.enumerate() {
+        // The letters of the last line stand two dots above the display's place, and each line is as high as its box.
+        let high = f64(i32.wrap(all.lines - 1usize - row.nth) * scaled(10, size)) + 2.0 * dot
+        let middle = (row.box.0 + row.box.1) / 2.0
+        let across = middle * dot
+        here = here and i < shown.places.len() and shown.places[i].across == across and shown.places[i].high == high
+        if not here {
+            // What comes behind it may be on another map now, too.
+            while shown.places.len() > i { _ = shown.places.remove(shown.places.len() - 1usize) }
+            let at = shown.on_it(across / DOTS, high / DOTS)
+            let block = (if let has = maps[..].position(|map| wall.has(map.0, at)) { some(maps[has].0) } else { wall.block(at) }) else return false
+            let (right, top, _) = wall.seen(block, at)
+            shown.places.push(Place { across: across, high: high, block: block, right: right, top: top })
+        }
+        let (block, right, top) = (shown.places[i].block, shown.places[i].right, shown.places[i].top)
+        let nth = if let has = maps[..].position(|map| map.0 == block) { has } else {
+            if maps.len() == MOST { return false }
+            maps.push((block, []))
+            maps.len() - 1usize
+        }
+        let begins = (row.from + stroke(all.letters, row.span) - middle) * dot
+        let ((to_right, down), is_at) = mark(right * DOTS + begins, top * DOTS)
+        // Where the middle of this piece is from where the words begin, in dots of the usual size.
+        let off = (right * DOTS - is_at) / dot - middle
+        let (from, box) = (row.from + off, (row.box.0 + off, row.box.1 + off))
+        let its = piece_mark(row.look, how, from, box)
+        let piece = if let old = had[..].position(|one| one.0 == its) { had.remove(old) } else { (its, on_map(all.letters, row.span, row.look, how, from, box)) }
+        if piece.1 != "" { maps[nth].1.push(Mark { x: to_right, y: down, nth: shown.pieces.len() }) }
+        shown.pieces.push(piece)
+    }
+    while shown.places.len() > all.rows.len() { _ = shown.places.remove(shown.places.len() - 1usize) }
+    maps.retain(|map| not map.1.is_empty())
+    let kind = if shown.bright and shown.client >= HAS_GLOWING { GLOW_ITEM_FRAME } else { ITEM_FRAME }
+    let stays = if let old = shown.hung { old.wall == wall and (old.bright == next.bright or shown.client < HAS_GLOWING) } else { false }
+    // Those that hang where one is to are kept, up to the first that doesn't.
+    var kept = 0usize
+    if stays { while kept < maps.len() and kept < shown.sheets.len() and shown.sheets[kept].block == maps[kept].0 { kept += 1usize } }
+    if kept < shown.sheets.len() {
+        let gone = taken(mut ctx.store.displays, mut shown, kept)
+        destroy(mut ctx, gone)
+    }
+    var more = false
+    for (i, (block, marks)) in maps.enumerate() {
+        let its = marked(marks, shown.pieces)
+        if i < kept {
+            if shown.sheets[i].mark != its { mapped(mut ctx, shown.sheets[i].map, marks, shown.pieces) }
+            shown.sheets[i].mark = its
+            continue
+        }
+        let map = blank(mut ctx.store.displays) else return false
+        mapped(mut ctx, map, marks, shown.pieces)
+        let id = ctx.store.displays.id()
+        let middle: Vec3 = (f64(block.0) + 0.5, f64(block.1) + 0.5, f64(block.2) + 0.5)
+        try put(mut ctx, id, Uuid { most: shown.uuid.most ^ i64.wrap(i + 1usize), least: ~shown.uuid.least }, kind, middle, wall.side())
+        // It looks the way it says until it is told another.
+        teleported(mut ctx, id, middle, wall.yaw, wall.pitch)
+        try framed(mut ctx, id, map, wall.quarters)
+        shown.sheets.push(Sheet { id: id, map: map, block: block, mark: its })
+        more = true
+    }
+    shown.hung = some(next)
+    if more { try racked(mut ctx, mut shown) }
+    return true
+}
+
+// The frames of `shown` ride what is far away, and that rides the player if they are near.
+fn racked(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
+    let rack = if let has = shown.rack { has } else {
+        let id = ctx.store.displays.id()
+        try put(mut ctx, id, Uuid { most: ~shown.uuid.most, least: shown.uuid.least }, ARMOR_STAND, NOWHERE)
+        shown.rack = some(id)
+        id
+    }
+    ride(mut ctx, rack, shown.sheets.map(|one| one.id))
+    if ctx.store.displays.racks.contains(rack) or not is_near(ctx.store.displays, shown) { return }
+    ctx.store.displays.racks.push(rack)
+    ctx.store.displays.racks.sort()
+    laden(mut ctx)
+}
+
+// Whether the player may click where `shown` hangs. While nobody says where they are they may.
+fn is_near(displays: Displays, shown: Shown) -> bool {
+    if not displays.sees { return true }
+    let (x, y, z) = displays.eye
+    return shown.sheets.any(|one| {
+        let (a, b, c) = (f64(one.block.0) + 0.5 - x, f64(one.block.1) + 0.5 - y, f64(one.block.2) + 0.5 - z)
+        a * a + b * b + c * c < WITHIN * WITHIN
+    })
+}
+
+/// The player is somewhere else: other texts may be near them now.
+pub fn nears(ctx: mut Ctx<Store>) {
+    if ctx.store.displays.maps == 0 { return }
+    var racks = List<i32>()
+    for (_, shown) in ctx.store.displays.known { if let rack = shown.rack { if is_near(ctx.store.displays, shown) { racks.push(rack) } } }
+    racks.sort()
+    if racks == ctx.store.displays.racks { return }
+    ctx.store.displays.racks = racks
+    laden(mut ctx)
+}
+
+/// The client is told what the player carries: what the server says, and those.
+pub fn laden(ctx: mut Ctx<Store>) {
+    var on = ctx.store.displays.carries.copy()
+    on.extend(ctx.store.displays.racks.copy())
+    let player = ctx.store.displays.player
+    ride(mut ctx, player, on)
+}
+
+// A number that goes with just these marks and what they say (FNV-1a).
+fn marked(marks: List<Mark>, pieces: List<(u64, String)>) -> u64 {
+    var out = 0xCBF29CE484222325u64
+    for one in marks { for part in [u64(u8.wrap(one.x)) << 8 | u64(u8.wrap(one.y)), pieces[one.nth].0] { out = (out ^ part) * 0x100000001B3u64 } }
+    return out
+}

@@ -212,7 +212,7 @@ pub const ${LETTERS[i][0]}: [(i32, i32, i32); ${runs.length}] = [
 ${runs.map(run => `    (${run.join(', ')}),`).join('\n')}
 ]
 `).join('\n')}
-/// How wide each of \`LETTERS\` is, with the dot behind it.
+/// How wide each of \`LETTERS\` is, with the dot behind it, and what a map can show of it: 16 more for one that is higher than the usual ones, 32 more without a bold one, and 64 more for one that isn't there.
 pub const WIDTHS: [u8; ${widths.length}] = [
 ${Array.from({ length: Math.ceil(widths.length / 50) }, (_, i) => `    ${widths.slice(50 * i, 50 * i + 50).join(', ')},`).join('\n')}
 ]

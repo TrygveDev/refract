@@ -2272,7 +2272,7 @@ fn the_packs_with_the_servers_own_leave_room_for_those_without_the_sounds() {
         for pack in packs() { want_with(mut h, pack.protocols[0], String(joining.URL), theirs) }
         let now = recalled(h)
         assert(before == discs.len() and now.jobs.filter(|j| j.onto != none).len() == (if size == 10000000 { fit[1] } else { fit[2] }), "{size}: {now.jobs.len()}")
-        assert((discs_job(now, 765) != none) == (size == 10000000), "{size}")
+        assert(now.jobs.any(|j| j.discs and j.protocol == 765 and j.most > 0) == (size == 10000000), "{size}")
     }
     let all = packs().filter(|p| holds_one(p.protocols[0]) and newer_for(p.protocols[0]) != none).len()
     assert(fit[0] == all and fit[1] == all and fit[2] == 7usize and fit[3] == 0usize, "{fit} of {all}")
