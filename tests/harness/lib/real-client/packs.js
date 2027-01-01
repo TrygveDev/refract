@@ -396,6 +396,7 @@ export function ownFiles (version, changes = {}) {
     ...Array.from({ length: changes.files ?? 0 }, (_, i) => i % 2
       ? [`assets/minecraft/models/item/custom/weapon_${i}.json`, json({ parent: flat, textures: { layer0: `own:item/weapon_${i}` } })]
       : [`assets/own/textures/item/weapon_${i}.png`, pink]),
+    ...Object.entries(changes.other ?? {}).map(([path, value]) => [path, json(value)]),
     // Files nothing uses, 64 KB each, to make the pack as large as an owner's, a little under so many megabytes.
     ...Array.from({ length: Math.floor((changes.megabytes ?? 0) * 1e6 / 66000) }, (_, i) => [`assets/own/textures/${i}.png`, crypto.randomBytes(65536)])
   ]
