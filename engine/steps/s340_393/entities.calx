@@ -3,7 +3,7 @@
 module steps.s340_393.entities
 
 import nbt.tag.{Form, copy}
-import fish.{KINDS, UNSEEN}
+import fish.{KINDS, PHANTOM, UNSEEN}
 import step.{Ctx, Handler}
 import steps.s340_393.afloat.{BULLET, HAS_BULLETS}
 import steps.s340_393.chunk.{effect_state, state}
@@ -178,6 +178,7 @@ impl Handler<Store> for Mob {
         if ctx.words.client >= SHOWS {
             comes(mut ctx.store, id, kind, at, yaw)
         } else {
+            if kind == 90 { integer(mut body, WHICH_FISH, i32(PHANTOM)) }
             for (fish, damage) in KINDS {
                 if fish == kind { integer(mut body, WHICH_FISH, i32(damage) + 1) }
             }

@@ -1057,12 +1057,12 @@ function inHand (pack, newest) {
     const [w, h] = [png.readUInt32BE(16), png.readUInt32BE(20)]
     const side = Math.max(w, h)
     const path = `assets/refract/textures/item/${name}`
-    const parts = [[file, [0, 0, w, h, 0, 0]]]
-    if (name === 'phantom') parts.push(['textures/entity/phantom/phantom_eyes.png', [0, 0, w, h, 0, 0]])
+    const parts = [[file, [[0, 0, w, h, 0, 0]]]]
+    if (name === 'phantom') parts.push(['textures/entity/phantom/phantom_eyes.png', [[0, 0, w, h, 0, 0]]])
     pack.files.set(`${path}.png`, sheet(side, parts))
     for (let n = 0; n < 3; n++) {
       const wing = `${path}_${n + 1}.png`
-      pack.files.set(wing, sheet(side, [[file, [0, 0, w, h, 0, n * side]]], side * 3))
+      pack.files.set(wing, sheet(side, [[file, [[0, 0, w, h, 0, n * side]]]], side * 3))
       pack.files.set(`${wing}.mcmeta`, text({ animation: { frametime, frames: [0, 1, 2, 1] } }))
     }
     const model = `assets/minecraft/models/item/${item}.json`

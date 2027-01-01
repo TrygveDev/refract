@@ -105,7 +105,7 @@ pub fn joined(atlas: mut Atlas, client: i32, pack: bool = false) -> Translator {
         err(e) => panic(e.message),
     }
     if pack {
-        var settings = Settings.read(String("newer_textures = true"))
+        var settings = Settings.read(String("newer_textures = true\nnewer_textures_1_8 = true"))
         settings.pack_url = String("http://packs.example/refract.zip")
         t.configure(settings)
     }

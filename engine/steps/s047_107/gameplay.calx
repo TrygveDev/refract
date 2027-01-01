@@ -7,7 +7,7 @@ import state.{Bound, Dir, State}
 import std.json.{Json}
 import step.{Ctx, Handler, Table}
 import steps.s047_107.clouds
-import steps.s047_107.fish.{clicked}
+import steps.s047_107.fish.{choose, clicked}
 import steps.s047_107.inventory
 import steps.s047_107.inventory.{plain, uses}
 import steps.s047_107.loading.{loads}
@@ -32,6 +32,7 @@ fn world(store: mut Store, dimension: i32) {
     store.names.clear()
     store.faint.clear()
     store.titled = 0
+    store.pictures.clear()
     store.swimming = 0
     store.brewing = -1
     store.enchanting = -1
@@ -121,6 +122,7 @@ impl Handler<Store> for Moved {
         let_go(mut ctx)
         inventory.wear_anew(mut ctx)
         clouds.puff(mut ctx)
+        choose(mut ctx)
     }
 }
 
@@ -140,6 +142,7 @@ fn placed(ctx: mut Ctx<Store>, name: str) ! Error {
     inventory.wear_anew(mut ctx)
     clouds.puff(mut ctx)
     walked(mut ctx, (x, y, z))
+    choose(mut ctx)
 }
 
 struct MovedTo {}

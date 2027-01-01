@@ -8,6 +8,7 @@
 /// A fish always shows its name: nobody sees the mob one would aim at for it (`fish`).
 module steps.s047_107.names
 
+import fish.{BEE, STANDS as PICTURES}
 import step.{Ctx}
 import steps.s047_107.seats.{vehicle_of}
 import steps.s047_107.store.{Entity, Store}
@@ -162,7 +163,25 @@ pub fn update_all(ctx: mut Ctx<Store>) {
 /// Puts a stand over entity `id` or takes it away, as its data, what it rides and who rides it say now. `named` and `flagged` are whether its name and its flags are new.
 pub fn update(ctx: mut Ctx<Store>, id: i32, named: bool = false, flagged: bool = false) {
     let mob = ctx.store.entities.get(id) else return
-    let wanted = mob.shows or mob.fish != 0
+    // A flier has one stand. A name tag goes on that same stand. The names Refract supplies for bats
+    // are in English before 1.13 (stand_ins.called) and are only needed while there is a bat.
+    let flies = mob.fish >= BEE and mob.swims
+    if flies {
+        let name = ctx.store.names.find(id)?.copy() ?? String("")
+        let tag = not name.is_empty() and name != (if mob.fish == BEE { "Bee" } else { "Phantom" }) and not is_hidden(ctx.store, mob)
+        if tag != mob.tagged or (tag and named) {
+            var tag_on = Writer.new()
+            tag_on.varint(PICTURES + id)
+            tag_on.u8(0x82)
+            tag_on.string(if tag { name.copy() } else { String("") }, 32767)
+            tag_on.u8(3)
+            tag_on.bool(tag)
+            tag_on.u8(127)
+            ctx.to_client("entity_metadata", tag_on)
+            if let there = mut ctx.store.entities.find(id) { there.tagged = tag }
+        }
+    }
+    let wanted = not flies and (mob.shows or (mob.fish > 0 and mob.fish < BEE))
     if (not wanted and not mob.titled) or not is_mob(mob.kind) or id < 0 or id >= LAST { return }
     let name = ctx.store.names.find(id)?.copy() ?? String("")
     let full = is_full(ctx.store)

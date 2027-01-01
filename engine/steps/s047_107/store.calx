@@ -32,9 +32,11 @@ pub struct Entity {
     /// It isn't grown up, or how large it is if it is a slime.
     pub child: bool = false
     pub size: u8 = 1
-    /// Which fish it is, one more than the damage of its item, or 0 if it is none, and whether there is a stand that shows it (`fish`).
+    /// Which item shows it on a stand (fish, bee or phantom), if any, and whether it has one (fish).
     pub fish: u8 = 0
     pub swims: bool = false
+    pub quiet: bool = false
+    pub tagged: bool = false
     /// Somebody who rides it has a seat of their own (`seats`).
     pub carries: bool = false
     /// It is an armor stand without a size (`metadata.flags`).
@@ -96,7 +98,10 @@ pub struct Store {
     pub at: (f64, f64, f64) = (0.0, 0.0, 0.0)
     /// How many of them have a stand.
     pub titled: i32 = 0
-    /// How many fish have a stand, and whether this is 1.8.0, where a player can click on one.
+    /// Mobs that can be shown by one stand, when to look at their distances, and how many have a stand.
+    pub pictures: Set<i32>
+    pub packed_mobs: bool = false
+    pub next_choice: i32 = 0
     pub swimming: i32 = 0
     pub solid: bool = false
     /// Who sees the names of those in a team, for each team, and which team a mob or this player is in. Teams have mobs by their UUIDs, and players by name.
@@ -145,6 +150,7 @@ pub fn create() -> Store {
         clouds: Map<i32, Cloud>(),
         names: Map<i32, String>(),
         faint: Set<i32>(),
+        pictures: Set<i32>(),
         teams: Map<String, String>(),
         members: Map<String, String>(),
         username: String(""),

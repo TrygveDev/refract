@@ -1,6 +1,7 @@
 /// Spawn, movement, metadata and mounting across the fixed-point boundary.
 module steps.s047_107.entities
 
+import fish.{BEE}
 import state.{Bound, Dir, State}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Table}
@@ -193,6 +194,7 @@ impl Handler<Store> for Metadata {
         var body = Writer.new()
         body.varint(id)
         let flags = entity.flags
+        let young = entity.child
         if entity.kind == clouds.CLOUD {
             let from = ctx.r.mark()
             try clouds.heed(mut ctx.store, id, mut ctx.r)
@@ -208,6 +210,7 @@ impl Handler<Store> for Metadata {
             let named = name != none
             if let text = name { called(mut ctx.store, id, text) }
             update(mut ctx, id, named: named, flagged: entity.flags != flags)
+            if entity.swims and entity.fish == BEE and young != entity.child { fish.size(mut ctx, id, entity.child) }
             fish.update(mut ctx, id)
         }
         if used and not uses(ctx.store) { let_go(mut ctx) }
@@ -251,7 +254,10 @@ impl Handler<Store> for Status {
         }
         ctx.pass()
         if id == ctx.store.player and event == FINISHED { let_go(mut ctx) }
-        if event == DEAD { shells.gone(mut ctx, id) }
+        if event == DEAD {
+            shells.gone(mut ctx, id)
+            fish.dead(mut ctx, id)
+        }
     }
 }
 
@@ -285,6 +291,7 @@ impl Handler<Store> for Destroy {
             ctx.store.hats.goes(id)
             _ = ctx.store.names.remove(id)
             ctx.store.faint.remove(id)
+            ctx.store.pictures.remove(id)
         }
         var left = Set<i32>()
         for id in removed { if let vehicle = seats.vehicle_of(ctx.store, id) { left.insert(vehicle) } }
