@@ -18,7 +18,7 @@ You install one file. Players use your usual server address and install nothing.
 ## What players see
 
 Everyone plays in the same world. If a block is newer than your game, you see a similar block with the real name.
-For example, on 1.8 leaf litter looks like a dead bush.
+For example, on 1.8 leaf litter looks like a dead bush without the pack.
 
 Your server builds an optional resource pack. The game normally asks once. You can decline and keep playing.
 With the pack, players on **1.9 and newer** see most [newer blocks](docs/BLOCK_LOOKS.md) with their own textures up close.

@@ -26,7 +26,7 @@ Your server downloads textures from Mojang on its first start and offers players
 - On 1.9 to 1.13.2, nearly every newer item has its own texture. Blocks and food can still look like older items in your hand.
 
 **Players on 1.8 turn the pack on themselves.** Minecraft 1.8.7 to 1.8.9 crashes if you accept any server pack without a `server-resource-packs` folder in your game folder.
-Mojang fixed this in 1.9. On 1.8 a chat message explains how to create the folder and lets players choose. You can turn the message off.
+Mojang fixed this in 1.9. On 1.8 a chat message lets players turn the pack on if they have the folder or shows them how to make it. You can turn the message off.
 
 [How the resource pack works](https://github.com/TrygveDev/refract/blob/main/plugin/README.md#newer-textures)
 

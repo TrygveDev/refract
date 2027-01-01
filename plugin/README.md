@@ -10,7 +10,7 @@ They use your usual address and install nothing. Your login and whitelist still 
 1. Check that you have **Calcite 1.0.0 or newer** for Minecraft 26.4.1. The same plugin file works on Linux x64, Linux ARM64 and Windows x64.
    You can use the Legacy build of Calcite on processors without AVX2.
 2. Stop the server. Download [**refract.calcite**](https://github.com/TrygveDev/refract/releases/latest/download/refract.calcite) and put it in `plugins/`. Keep only one copy.
-3. Start the server. Look for `Loaded plugin refract 0.5.0` in the log. If it is missing, [check your Calcite version](#is-calcite-too-old).
+3. Start the server. Look for `Loaded plugin refract 0.6.0` in the log. If it is missing, [check your Calcite version](#is-calcite-too-old).
 
 You need no proxy, extra port or new folder. If you already use [Velocity](#a-velocity-proxy), [a resource pack](#a-resource-pack-of-your-own)
 or [strict trust](#servers-with-strict-trust), check the instructions for your setup.
@@ -38,7 +38,7 @@ For example, a player on 1.8 sees leaf litter as a dead bush without the [resour
 
 With the pack, players on 1.9 and newer see most newer blocks with their own textures up close.
 On 1.13 to 1.19.3, many of those textures appear only [within 64 blocks](#newer-textures), and on 1.9 to 1.12.2 within 32.
-On 1.8, the pack covers about 160 of 950 newer blocks.
+On 1.8, the pack covers [204 newer blocks](#newer-textures-on-18).
 
 On 1.14 and newer, every newer item has its own texture. On 1.9 to 1.13.2, [nearly every newer item](../docs/ITEMS.md#with-the-pack-on-19-to-1132) does,
 but blocks and food look like older items while you hold them.
@@ -123,7 +123,7 @@ If it fails, the log says why. The server tries again on its next start.
   If a tunnel or proxy gives all your players the same address, raise `plugin-resource-pack-downloads-per-address` in `calcite.properties`,
   or set it to `0` for no limit.
 - On 1.13.2 and older, the game pauses for a few seconds while it loads the pack. A slow computer can take 20 seconds or more.
-  **On 1.12.2 and older, players can lose the connection if loading takes more than 30 seconds.**
+  On 1.8 to 1.11.2, Refract now waits for the game to finish loading. On a slow connection the server can still time out after 30 seconds.
 
 ### Which blocks change
 
@@ -225,7 +225,7 @@ Your server downloads that much once per version and serves the packs itself. It
 `plugins/refract/files/textures/sounds`, about 400 MB for all versions, and one of 22 to 42 MB more for each version through 1.20.2 where somebody has heard one of the largest discs. Calcite keeps an extra copy of each while running.
 After an update that changes the sounds, the server rebuilds these files at startup without waiting for players.
 
-- **Your own footsteps and blocks.** Your game still plays the older sounds when you walk, dig, break or place blocks.
+- **Your own footsteps and blocks.** You can still hear older sounds when you walk, dig, break or place blocks.
   You hear the new sounds when other players walk, build or break blocks.
 - **Music discs on 1.20.3 to 1.21.5.** Two to six newer discs play older tracks until your next visit.
   Half a minute after you join, your game downloads them while you play, 4 to 11 MB, once. You see a small message in the corner.
@@ -371,10 +371,8 @@ Calcite starts without Refract and older Java games cannot join.
 
 Calcite turns a plugin off after five faults in a minute. For Refract that means nobody on an older version can play until you restart the server.
 A Calcite newer than 1.0.2 will no longer count a fault in the packet of one player, unless it ran out of time. **No released Calcite has that yet.**
-On 0.5.0 this can happen when a plugin takes away more than 64 moving blocks, items or texts at once near players on 1.9 to 1.19.3. The next release mends that.
-With the lines below Refract stays on until then, and you can keep them afterwards if you want to be sure.
 
-Put this in `plugins/capabilities.toml` and restart the server. Make the file if you don't have it.
+To keep Refract running after five faults, put this in `plugins/capabilities.toml` and restart the server. Make the file if you dont have it.
 If it already has a `[plugins.refract]` section, add only the last line to it.
 
 ```toml
