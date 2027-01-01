@@ -311,7 +311,7 @@ As for mobs, the shapes and textures come from Minecraft's own client.
     somebody steers doesn't rock for them while it turns (`STRAIGHT`).
   - Up to 1.19.3 the stands lean over themselves. Their joint is 1.7 or 2.5 blocks above what a boat rocks around, so they go there and back too. A game takes three ticks to move a stand,
     which slid by up to a fifth of a block that way. An effect cloud it moves at once, and who rides one comes along within the tick. So one without a size, which shows nothing, carries the
-    stands while the boat rocks. A head turns at once, so within a tick what one sees is up to a twentieth of a block off.
+    stands while the boat rocks. A head turns at once, so within a tick what one sees is a little off, by less than a tenth of a block.
     Stands on the player's own head can't go anywhere, so the boat they sit in stays still.
 - `tests/harness/scenes/a-boat-is-hit.json` hits boats with nobody, another player and the player in them, and has one over bubbles. `a-rocking-boat-changes.json` has two players hit one at once, and has somebody get in, get out and break it meanwhile.
 - `tests/harness/scenes/riding-a-newer-boat.json` has a player get in and out, row alone, with another one and with a cow, open the chest, break boats, stand at a pier of twelve and turn on blue ice.
