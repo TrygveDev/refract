@@ -22,7 +22,7 @@ import { aim, fromMiddle, makePlayer, slotPoint } from '../lib/real-client/playe
 import { byLabel, shotsOf } from '../lib/real-client/side-by-side.js'
 import { sceneFrom } from '../lib/real-client/scenarios.js'
 import { stopwatch, timesInWords } from '../lib/real-client/times.js'
-import { pixels, readPng } from '../lib/real-client/picture.js'
+import { pixels, readPng, shining } from '../lib/real-client/picture.js'
 import { statesOf } from '../../../tools/textures/data.js'
 
 test('two versions put the same Java in one folder at once', (t) => {
@@ -799,4 +799,20 @@ test('every scene in the folder is one a client can play', () => {
     const scene = JSON.parse(fs.readFileSync(new URL(file, dir), 'utf8'))
     assert.doesNotThrow(() => sceneFrom(scene), file)
   }
+})
+
+test('what shines through a picture is told from it by its color, in any light', () => {
+  const [item, picture] = ['#dcd4a5', '#e2b6b0']
+  // 48 by 48 dots of cherry planks in two lights, with a quarter of the lowest square on the right of end stone.
+  const at = Buffer.alloc(48 * 48 * 3)
+  for (let i = 0; i < 48 * 48; i++) {
+    const [x, y] = [i % 48, Math.floor(i / 48)]
+    const light = y < 24 ? 1 : 0.5
+    at.set((x >= 36 && y >= 36 ? [221, 211, 169] : x % 3 ? [226, 182, 176] : [226, 198, 193]).map(v => Math.round(v * light)), i * 3)
+  }
+  assert.deepEqual(shining({ width: 48, height: 48, at }, item, picture), { dots: 144, patch: 25 })
+  // Grass, the sky and what is too dark to tell are neither.
+  at.fill(Buffer.from([88, 122, 55]), 0, 24 * 48 * 3)
+  at.fill(Buffer.from([20, 19, 15]), 24 * 48 * 3)
+  assert.deepEqual(shining({ width: 48, height: 48, at }, item, picture), { dots: 0, patch: 0 })
 })

@@ -673,9 +673,9 @@ fn block_entity(s: Store, tag: own LinkedMap<String, Tag>, p: mut Patch, depth: 
         add(mut p, POT_DECORATIONS, w)
     }
     if let Tag.List(items) = be.remove(String("Items")) ?? Tag.End {
-        // Slots by their `Slot` byte; the list runs to the last one used.
-        var slots = List<LinkedMap<String, Tag>?>()
-        for e in items {
+        // Keep the index of the last stack at each slot, without copying its whole tag.
+        var slots = List<usize?>()
+        for (i, e) in items.enumerate() {
             let Tag.Compound(c) = e else continue
             let at = int_or(field(c, "Slot"), -1)
             if at < 0 or at >= 256 {
@@ -684,16 +684,18 @@ fn block_entity(s: Store, tag: own LinkedMap<String, Tag>, p: mut Patch, depth: 
             while slots.len() <= usize.wrap(at) {
                 slots.push(none)
             }
-            slots[usize.wrap(at)] = some(c.copy())
+            slots[usize.wrap(at)] = some(i)
         }
         var w = Writer.new()
         w.varint(i32.wrap(slots.len()))
         for slot in slots {
-            if let c = slot {
-                try nested(s, mut w, c, depth)
-            } else {
-                w.varint(0)
+            if let i = slot {
+                if let Tag.Compound(c) = items[i] {
+                    try nested(s, mut w, c, depth)
+                    continue
+                }
             }
+            w.varint(0)
         }
         add(mut p, CONTAINER, w)
     }
@@ -707,7 +709,7 @@ fn block_entity(s: Store, tag: own LinkedMap<String, Tag>, p: mut Patch, depth: 
 // A stack stored in NBT (`id`, `Count`, `tag`) as a 1.20.6 `Slot`.
 fn nested(s: Store, w: mut Writer, c: LinkedMap<String, Tag>, depth: i32) ! Error {
     let name = text_in(c, "id") ?? String("minecraft:air")
-    var item = s.item_id(name) ?? 0
+    var held_item: i32? = none
     let count = int_or(field(c, "Count"), 1).min(MAX_HELD)
     var tag = LinkedMap<String, Tag>()
     if let Tag.Compound(t) = field(c, "tag") ?? Tag.End {
@@ -717,13 +719,15 @@ fn nested(s: Store, w: mut Writer, c: LinkedMap<String, Tag>, depth: i32) ! Erro
     if let real = unmark(mut tag, s.inside.from) {
         if let (id, held) = s.held(real) {
             if id == name {
-                item = real
+                held_item = some(real)
                 if let mob = egg_tag(held) {
                     if field(tag, "EntityTag") == some(mob) { _ = tag.remove(String("EntityTag")) }
                 }
             }
         }
     }
+    // A game before 1.13 sends a number as the name. The mark already gave us the item.
+    let item = held_item ?? (s.item_id(name) ?? 0)
     if item == 0 {
         w.varint(0)
         return

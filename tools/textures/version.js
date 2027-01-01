@@ -7,7 +7,7 @@ import { COATS, DISPLAYS, NUMBERED, betterUnder, closeUp, coated, dressCoats } f
 import { dataFile, itemId, items, stateOf } from './data.js'
 import { FACTS } from './facts/all.mjs'
 import { factsOf, leans } from './facts.js'
-import { Files, SINCE, text } from './files.js'
+import { Files, SINCE, bytes, text } from './files.js'
 import { dressFull } from './full.js'
 import { NUMBERS, dressItems, dressWorn, looksRight, restsFor } from './items.js'
 import { fetchJar } from './jar.js'
@@ -20,7 +20,7 @@ import { SHADERS } from './shaders.js'
 import { dressArmor } from './armor.js'
 import { HANGS, dressSigns, fewer, real, thinned, under } from './signs.js'
 import { partsOf } from './states.js'
-import { dressTexts } from './texts.js'
+import { dressTexts, picture } from './texts.js'
 import { SHOWS, asides, beneath, emptied, lain, overSkulls, owners, undrawn, under as lying } from './under.js'
 
 // The first protocol (1.17) whose client learns from the server which tools dig a block.
@@ -163,7 +163,7 @@ export async function make (entry, world, minecraftData) {
     coats.push(...closeUp(newest, chosen.shown, (block, look, coat, now) => find(block, look, coat, false, now)))
   }
   const aside = asides(coats, chosen?.empty ?? [], protocol)
-  const empty = [...emptied([...coats, { unders: aside }]), ...putDown(chosen?.clicks ?? [], protocol)]
+  const empty = [...emptied([...coats, { unders: aside }]), ...putDown(chosen?.clicks ?? [], protocol), ...chosen?.besides ?? []]
   if (empty.length) {
     chosen.pairs = pairsOf(chosen, below(protocol), up, empty)
     chosen.free = chosen.free.filter(c => !empty.some(({ looks: [{ carrier }] }) => carrier === c))
@@ -209,6 +209,8 @@ export async function make (entry, world, minecraftData) {
     }
   }
   if (chosen) dressBlocks(files, [...chosen.shown, ...empty])
+  // What a shelf mushroom's head has for a face (`steps.s777_778.heads`).
+  if (chosen?.besides) files.put('assets/refract/textures/clear.png', bytes(picture(1, [[0, 0]], 1)))
   // Among those told apart by their wear these have no number: they go as another item, and that is all.
   const stones = chosen && flat ? dressStones(files, chosen.shown, new Set(looks.map(i => i.name)), (file, model) => redressed(files, file, model)) : []
   looks.push(...stones.map(({ name, as }) => ({ id: itemId(name), name, as, look: 0, uses: 0 })))

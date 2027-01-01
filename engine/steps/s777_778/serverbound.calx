@@ -80,6 +80,7 @@ impl Handler<Store> for PlayerAction {
         ctx.w.varint(sequence)
         if action == START_DESTROY_BLOCK or action == STOP_DESTROY_BLOCK {
             ctx.store.look.touched(at, sequence)
+            if ctx.store.heads.on and ctx.store.obstacles.grown(at) { ctx.store.heads.digs(at, sequence) }
         }
     }
 }
@@ -365,7 +366,7 @@ impl Handler<Store> for SetCreativeModeSlot {
         let slot = try ctx.r.i16()
         ctx.w.i16(slot)
         // A hotbar that was saved in a visit with the pack has the pack's looks in this one too, also if the client has no pack now.
-        if ctx.store.up.looks == none { ctx.store.up.looks = some(ItemLooks.of(looks_for(ctx.words.client))) }
+        if ctx.store.up.looks == none { ctx.store.up.looks = some(ItemLooks.of(looks_for(ctx.words.client, items_only: true))) }
         if not ctx.store.hand.wanted {
             try ctx.store.up.untrusted_slot(mut ctx.r, mut ctx.w)
             return
