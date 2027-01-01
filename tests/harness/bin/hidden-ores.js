@@ -40,7 +40,7 @@ run(async () => {
       const { status = 'fail', problems = [], advice = [], detail = null } = report.stages[0] ?? {}
       const row = { client: gameVersionOf(client), stage: stage.name, way, ok: status === 'pass' && !report.error, error: report.error, problems, advice, detail }
       rows.push(row)
-      console.log(`${row.ok ? 'ok  ' : 'FAIL'} ${row.client}${stage === besidePistons ? ' beside pistons' : ''}, ${way}: ${detail ? detail.told.map(t => `${t.what} ${t.ores}`).join(', ') : report.error ?? ''}`)
+      console.log(`${row.ok ? 'ok  ' : 'FAIL'} ${row.client}${stage === besidePistons ? ' beside pistons' : ''}, ${way}: ${detail ? detail.told.map(t => `${t.what} ${t.ores}${t.before === undefined ? '' : ` (before ${t.before})`}`).join(', ') : report.error ?? ''}`)
       for (const p of problems) console.log(`       ${p.problem}`)
       for (const a of advice) console.log(`       (${a})`)
     }

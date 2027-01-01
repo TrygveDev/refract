@@ -523,14 +523,42 @@ impl Handler<Store> for BlockChange {
         if ctx.store.changed(at, is_fire(state)) {
             fire_out(mut ctx, at)
         }
-        if ctx.store.look.stirs_at(at, state, ctx.now()) { ctx.ask_beside(at) }
+        let stirred = ctx.store.look.stirs_at(at, state, ctx.now())
         // What the client gets may lie under a coat, which shows by now.
         try lay(mut ctx)
         shine(mut ctx, glow)
         ctx.w.position(at, ctx.to)
-        ctx.w.varint(ctx.store.coats.under(at, state) ?? (try ctx.store.down.maps.state(state)))
+        let shown = try shown_as(ctx, at, state)
+        ctx.w.varint(shown)
+        if stirred { try mend(mut ctx, [at]) }
         try lay_out(mut ctx)
         if ctx.store.springs.becomes(at, state) { if let near = ctx.store.springs.near(false) { ctx.ask_springs(near) } }
+    }
+}
+
+// What the client has block state `state` at `at` as.
+fn shown_as(ctx: Ctx<Store>, at: Position, state: i32) -> i32 ! Error { return ctx.store.coats.under(at, state) ?? (try ctx.store.down.maps.state(state)) }
+
+// Tells the client the blocks beside `places` that it has changed by itself, behind the packet that says what is at those places.
+fn mend(ctx: mut Ctx<Store>, places: List<Position>) ! Error {
+    let blocks = ctx.store.look.beside(places)
+    try tell_again(mut ctx, blocks)
+}
+
+// Tells the client `blocks` as they are, those of a chunk section in one packet.
+fn tell_again(ctx: mut Ctx<Store>, blocks: List<(Position, i32)>) ! Error {
+    var parts = LinkedMap<i64, List<i64>>()
+    for (at, state) in blocks {
+        let section = (i64(at.x >> 4) << 42) | ((i64(at.z >> 4) & 0x3FFFFF) << 20) | (i64(at.y >> 4) & 0xFFFFF)
+        let record = (i64(try shown_as(ctx, at, state)) << 12) | (i64(at.x & 15) << 8) | (i64(at.z & 15) << 4) | i64(at.y & 15)
+        if let there = mut parts.find(section) { there.push(record) } else { parts.insert(section, [record]) }
+    }
+    for (section, records) in parts {
+        var w = Writer.new()
+        w.i64(section)
+        w.varint(i32.wrap(records.len()))
+        for record in records { w.varlong(record) }
+        ctx.to_client("multi_block_change", w)
     }
 }
 
@@ -610,17 +638,16 @@ impl Handler<Store> for AddTransientBlock {
 }
 
 /// `acknowledge_player_digging` (vanilla `block_changed_ack`), unchanged: the server has done what the client
-/// did to blocks up to this number, so what is around them now is what the client must have
-/// (`Look.turns`).
+/// did to blocks up to this number, so what is around them now is what the client must have, whatever it
+/// has made of it by itself (`Look.done`).
 pub struct ActionsDone {}
 
 impl Handler<Store> for ActionsDone {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let sequence = try ctx.r.varint()
         ctx.w.varint(sequence)
-        for place in ctx.store.look.done(sequence) {
-            ctx.ask_around(place)
-        }
+        let blocks = ctx.store.look.done(sequence)
+        try tell_again(mut ctx, blocks)
         if let (at, front) = ctx.store.boards.through(sequence) {
             var w = Writer.new()
             w.position(at, ctx.to)
@@ -652,6 +679,7 @@ impl Handler<Store> for MultiBlockChange {
         let many = ctx.store.lights.many(x, z, i32.wrap(n), ctx.now())
         var lamps = Glow {}
         var sulfur = false
+        var stirred = List<Position>()
         for _ in 0usize..n {
             let record = try ctx.r.varlong()
             let state = i32.wrap(record >> 12)
@@ -668,7 +696,7 @@ impl Handler<Store> for MultiBlockChange {
             if is_trial(state) { trials.push((at, state)) }
             if ctx.store.springs.becomes(at, state) { sulfur = true }
             book_gone(mut ctx, at, state)
-            if ctx.store.look.stirs_at(at, state, ctx.now()) { ctx.ask_beside(at) }
+            if ctx.store.look.stirs_at(at, state, ctx.now()) { stirred.push(at) }
             if ctx.store.changed(at, is_fire(state)) {
                 fire_out(mut ctx, at)
             }
@@ -681,8 +709,10 @@ impl Handler<Store> for MultiBlockChange {
         shine(mut ctx, glow)
         for (at, record) in changes {
             let state = i32.wrap(record >> 12)
-            ctx.w.varlong((i64(ctx.store.coats.under(at, state) ?? (try ctx.store.down.maps.state(state))) << 12) | (record & 0xFFF))
+            let shown = try shown_as(ctx, at, state)
+            ctx.w.varlong((i64(shown) << 12) | (record & 0xFFF))
         }
+        try mend(mut ctx, stirred)
         try lay_out(mut ctx)
         if sulfur { if let near = ctx.store.springs.near(false) { ctx.ask_springs(near) } }
     }
@@ -730,8 +760,14 @@ impl Handler<Store> for Chunk {
         let (shelves, springs) = try copy_entities(mut ctx.store, entities, x, z, packet, mut ctx.r, mut ctx.w, mut ctx.words)
         try stock(mut ctx.store, x, z, shelves, packet, mut ctx.r)
         ctx.store.springs.comes(x, z, springs)
-        // Seldom, and not worth a look at its palettes.
-        ctx.store.look.turning.unload(x, z)
+        if ctx.store.look.turns {
+            let here = ctx.r.mark()
+            let end = try to_sections(packet, mut ctx.r)
+            let bottom = ctx.store.min_y()
+            try ctx.store.look.turning.reads(x, z, mut ctx.r, bottom)
+            ctx.r.widen(end)
+            ctx.r.seek(here)
+        }
         ctx.r.copy_rest_to(mut ctx.w)
     }
 }
@@ -862,7 +898,7 @@ impl Through<Store> for Chunk {
     fn pass(store: mut Store, column: mut Column, words: mut Words) -> bool ! Error {
         let packet = column.r.mark()
         let (fires, obstacles, coated) = (try open(words.client, store.coats.coats, mut column)) else return false
-        if store.look.turns { store.look.turning.comes(column, store.min_y()) }
+        if store.look.turns { try store.look.turning.comes(mut column, store.min_y()) }
         // The palettes still have 26.4's states.
         var under = List<(usize, i32)>()
         for (section, state, other) in load_again(mut store, column.x, column.z, coated) {

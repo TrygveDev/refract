@@ -91,10 +91,6 @@ pub enum Effect {
     Recall
     /// Have the host remember this about the player (`Ctx.remember`).
     Remember(String)
-    /// Have the host send the client the blocks beside a position that the client changes by itself.
-    AskAround(Position)
-    /// The same where the server has told of another block, after which the client has changed those beside it by itself (`Ctx.ask_beside`).
-    AskBeside(Position)
     /// Have the host say what a click was meant for that a stand of ours was in the way of (`Ctx.ask_aim`).
     AskAim(Aim)
     /// Have the host look at the potent sulfur near the player (`Ctx.ask_springs`).

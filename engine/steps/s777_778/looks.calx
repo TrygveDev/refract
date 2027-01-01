@@ -84,6 +84,13 @@ pub struct Other {
     pub loaded: bool = false
 }
 
+// A block the player did something to, with the number of that, and whether the client wasn't told of it meanwhile (`Look.beside`).
+struct Touched {
+    place: Position
+    sequence: i32
+    left_out: bool = false
+}
+
 /// The pack of one connection.
 pub struct Look {
     pub phase: Phase = Phase.Off
@@ -132,10 +139,10 @@ pub struct Look {
     /// Whether the client changes some of the blocks it has from the pack by itself, when the player
     /// digs or builds beside them.
     pub turns: bool = false
-    /// Where it has such blocks.
+    /// Where it has such blocks, and which.
     pub turning: Turning = Turning {}
-    // Where it dug or built, with the numbers of those actions, until the server has done them.
-    waiting: List<(Position, i32)> = []
+    // Where it dug or built, until the server has done that.
+    waiting: List<Touched> = []
     // Where the client puts blocks by itself, and so changes those beside them: how far from there, and until which tick the server tells of it. Then until when that can be anywhere near.
     stirred: List<(Position, i32, i64)> = []
     anywhere: i64 = 0
@@ -177,7 +184,7 @@ impl Look {
         }
         self.stirs(place, HALF, now + ANSWERED)
         if self.waiting.len() == WAITING { _ = self.waiting.remove(0) }
-        self.waiting.push((place, sequence))
+        self.waiting.push(Touched { place: place, sequence: sequence })
     }
 
     /// The piston at `place` moves at tick `now`. The client moves what it pushes by itself, and changes the blocks beside that.
@@ -203,21 +210,41 @@ impl Look {
     pub fn stirs_at(mut self, place: Position, state: i32, now: i64) -> bool {
         if not self.turns { return false }
         self.turning.set(place, state)
-        if self.anywhere >= now or changes_itself(state) { return self.turning.near(place) }
+        if self.anywhere >= now or changes_itself(state) { return true }
         if self.stirred.is_empty() { return false }
         self.stirred.retain(|s| s.2 >= now)
-        return self.stirred.any(|s| (s.0.x - place.x).abs() <= s.1 and (s.0.y - place.y).abs() <= s.1 and (s.0.z - place.z).abs() <= s.1) and self.turning.near(place)
+        return self.stirred.any(|s| (s.0.x - place.x).abs() <= s.1 and (s.0.y - place.y).abs() <= s.1 and (s.0.z - place.z).abs() <= s.1)
     }
 
-    /// The server has done all up to number `sequence`: the places to look around now, each once. Those with no block near that the client changes are left out.
-    pub fn done(mut self, sequence: i32) -> List<Position> {
-        var out = List<Position>()
-        for (place, number) in self.waiting {
-            if number <= sequence and not out.contains(place) and self.turning.near(place) { out.push(place) }
+    /// The server has done all up to number `sequence`. Gives the blocks to tell the client of again, with their states.
+    pub fn done(mut self, sequence: i32) -> List<(Position, i32)> {
+        var places = List<Position>()
+        var late = List<Position>()
+        for t in self.waiting {
+            if t.sequence > sequence { continue }
+            if not places.contains(t.place) { places.push(t.place) }
+            if t.left_out and not late.contains(t.place) { late.push(t.place) }
         }
-        self.waiting.retain(|w| w.1 > sequence)
+        self.waiting.retain(|t| t.sequence > sequence)
+        var out = self.beside(places)
+        for place in late {
+            if let state = self.turning.state_at(place) { if not self.is_touched(place) { out.push((place, state)) } }
+        }
         return out
     }
+
+    /// The blocks the client has changed by itself beside `places`, with the states the server has there. One the player has done something to since comes when the server is through with
+    /// that: they may have dug it by now, and it would be back for a moment.
+    pub fn beside(mut self, places: List<Position>) -> List<(Position, i32)> {
+        if places.is_empty() { return [] }
+        var out = self.turning.changed_beside(places)
+        if self.waiting.is_empty() { return out }
+        for t in mut self.waiting { if out.any(|o| o.0 == t.place) { t.left_out = true } }
+        out.retain(|o| not self.is_touched(o.0))
+        return out
+    }
+
+    fn is_touched(self, place: Position) -> bool { return self.waiting.any(|t| t.place == place) }
 
     /// Has `map` send the client's own blocks as they go beside the pack, whose states are `runs`, although the client doesn't have it yet. A game draws what it was
     /// sent with the pack's models as soon as it has loaded them, and only later gets everything again (`Ctx.resend`). Until then leaves beside a trunk were those of a newer tree.

@@ -104,7 +104,7 @@ import steps.s777_778.looks.{ItemLooks, Other, Phase, Songs}
 import steps.s777_778.store.{Store}
 import textures.joined.{Joined, mark_of}
 import textures.met.{Larger}
-import textures.looks.{How, MODEL_BASE, all_turns, looks_for, pack_at, pack_for, states_for}
+import textures.looks.{How, MODEL_BASE, looks_for, pack_at, pack_for, states_for}
 import textures.sounds.{Discs, has_discs}
 import textures.theirs.{CHANNEL, Hidden, hear}
 import types.full
@@ -1231,6 +1231,7 @@ fn finish(ctx: mut Ctx<Store>, loaded: bool) {
     } else {
         ctx.store.look.phase = Phase.Off
         ctx.store.look.turns = false
+        ctx.store.look.turning.forget()
         ctx.store.look.undress(mut ctx.store.down.maps.ids.maps.value.states)
         foresee(mut ctx)
         ctx.store.down.looks = none
@@ -1291,7 +1292,7 @@ fn wear(ctx: mut Ctx<Store>) {
     ctx.store.look.hidden = hidden
     ctx.store.look.dress(mut ctx.store.down.maps.ids.maps.value.states, looks.states)
     ctx.store.look.turns = looks.turns
-    if looks.turns { ctx.store.look.turning.learn(all_turns(ctx.words.client)) }
+    if looks.turns { ctx.store.look.turning.learn(ctx.words.client, looks) }
     let ghosts = coats.ghosts(ctx)
     ctx.store.coats.dress(looks.coats, looks.how, usize.wrap(ctx.number("newer_textures_displays")), ghosts, ctx.store.look.plainly(ctx.store.down.maps.ids.maps.value.states, looks.coats.unders))
     ctx.store.boards.dress(ctx.words.client, ctx.store.coats.coats.under(LENDS).place)

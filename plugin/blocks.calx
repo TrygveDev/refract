@@ -1,4 +1,4 @@
-/// The blocks a step asks the host for (`Ctx.ask_block`, `Ctx.ask_around`): what the server's world has
+/// The blocks a step asks the host for (`Ctx.ask_block`): what the server's world has
 /// at a place where the client may show something else.
 ///
 /// A connection's calls can't touch the world, so the positions go to the region that holds the
@@ -23,19 +23,16 @@
 ///
 /// What a player placed, or dug in creative (`Output.tried`), is looked at once the server is through with it. Where it refused, the client
 /// is told the blocks around, which it has turned by itself. So it is with a block that comes back after a dig (`Ctx.ask_block`).
-import calcite.{BlockBox, BlockPos, Connection, GAME_MODE_ADVENTURE, GAME_MODE_CREATIVE, GAME_MODE_SURVIVAL, Location, MESSAGE_TARGET_PLAYER, NetCtx, PROTOCOL_STATE_PLAY, Player, RegionCtx, World}
+import calcite.{BlockPos, Connection, GAME_MODE_ADVENTURE, GAME_MODE_CREATIVE, GAME_MODE_SURVIVAL, Location, MESSAGE_TARGET_PLAYER, NetCtx, PROTOCOL_STATE_PLAY, Player, RegionCtx, World}
 import memory.{custom_payload}
 import refract.dig_speed.{CHANNEL}
-import refract.gen.blocks.{FIRSTS, NAMES}
 import refract.gen.packets.{packet_names}
-import refract.gen.solid.{SOLID}
 import refract.halves.{BEGAN, PLACED, Tried}
 import refract.in_the_way.{APART, Aim, Met, goes, meets, message}
 import refract.picks
 import refract.pours.{Look}
 import refract.state.{Bound, State}
 import refract.steps.s777_778.packs.{HEARD}
-import refract.textures.looks.{all_turns, in_pack}
 import refract.types.fires.{beside}
 import refract.water_plants
 import refract.wire.{MAX_STRING, Position, Reader, Writer}
@@ -43,18 +40,16 @@ import std.nbt.{Tag, decode_any}
 import springs.{SPRINGS, tell_springs}
 import translate.{NEW}
 
-// The channels of these messages: blocks, places to look around, blocks the player has started to dig, questions what
+// The channels of these messages: blocks, blocks the player has started to dig, questions what
 // they look at, where they looked with a bucket, upper halves, what they placed or began to dig, clicks that may be meant for a plant under water, and those a stand was in the way of. All name
 // the player first, and those but `BLOCKS`, `DIGS`, `HALVES` and `TRIED` the client's protocol after that.
 pub const BLOCKS: u64 = 1
-pub const AROUND: u64 = 2
 pub const DIGS: u64 = 3
 pub const SIGHT: u64 = 9
 pub const LOOKS: u64 = 10
 pub const HALVES: u64 = 11
 pub const TRIED: u64 = 12
 pub const AIMS: u64 = 17
-pub const BESIDE: u64 = 22
 
 /// How far from the player's eyes a block may be, in blocks. The server lets a player dig as far as
 /// the `block_interaction_range`, 4.5 in survival, and 1 more. A plugin reads blocks as they are, also those
@@ -62,11 +57,6 @@ pub const BESIDE: u64 = 22
 /// Calcite itself answers a dig of a hidden block, with its disguise, and the step then has
 /// nothing to ask.
 const REACH: f64 = 5.5
-
-/// How far from the player's eyes a place may be that the server told of itself (`BESIDE`), in blocks, and how many blocks of the world are looked at for all of those in a message.
-const SIGHT_REACH: f64 = 32.0
-const CUBES: usize = 64
-const TOLD: usize = 256
 
 // The block state of air, in every version.
 const AIR: u32 = 0
@@ -87,11 +77,10 @@ const FLYING: u32 = 2
 // A longer stack than any tool's isn't read.
 const MAX_STACK: usize = 65536
 
-/// Sends the positions to the player's region: blocks to tell the client of, places to tell it of
-/// what is `around`, blocks the player `digs`, questions what they look at (`sights`) and where upper `halves` can be. A host that refuses leaves the client as it was,
+/// Sends the positions to the player's region: blocks to tell the client of, blocks the player `digs`, questions what they look at (`sights`) and where upper `halves` can be. A host that refuses leaves the client as it was,
 /// and `asking` hears how many messages there are, each of which the region answers with `heard`.
-pub fn ask(net: NetCtx, current: Connection, protocol: i32, blocks: own List<Position>, around: own List<Position>, digs: own List<Position>, sights: own List<i32>, looks: own List<Look>, halves: own List<Position>) -> usize {
-    if blocks.is_empty() and around.is_empty() and digs.is_empty() and sights.is_empty() and looks.is_empty() and halves.is_empty() {
+pub fn ask(net: NetCtx, current: Connection, protocol: i32, blocks: own List<Position>, digs: own List<Position>, sights: own List<i32>, looks: own List<Look>, halves: own List<Position>) -> usize {
+    if blocks.is_empty() and digs.is_empty() and sights.is_empty() and looks.is_empty() and halves.is_empty() {
         return 0
     }
     let ok(player) = net.connection_player(current) else return 0
@@ -116,15 +105,12 @@ pub fn ask(net: NetCtx, current: Connection, protocol: i32, blocks: own List<Pos
         if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(LOOKS), w.into_bytes(), 0) { return sent }
         sent += 1
     }
-    for (channel, positions) in [(BLOCKS, blocks), (AROUND, around), (DIGS, digs), (HALVES, halves)] {
+    for (channel, positions) in [(BLOCKS, blocks), (DIGS, digs), (HALVES, halves)] {
         if positions.is_empty() {
             continue
         }
         var w = Writer.new()
         w.u64(player.raw)
-        if channel == AROUND {
-            w.varint(protocol)
-        }
         for p in positions {
             w.i64(p.pack_xzy())
         }
@@ -132,18 +118,6 @@ pub fn ask(net: NetCtx, current: Connection, protocol: i32, blocks: own List<Pos
         sent += 1
     }
     return sent
-}
-
-/// Sends the places the server has told of beside which the client may have changed blocks by itself (`Output.beside`) to the player's region. Gives how many messages that took.
-pub fn ask_beside(net: NetCtx, current: Connection, protocol: i32, places: List<Position>) -> usize {
-    if places.is_empty() { return 0 }
-    let ok(player) = net.connection_player(current) else return 0
-    var w = Writer.new()
-    w.u64(player.raw)
-    w.varint(protocol)
-    for p in places { w.i64(p.pack_xzy()) }
-    if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(BESIDE), w.into_bytes(), 0) { return 0 }
-    return 1
 }
 
 /// Sends what the player placed and began to dig to their region, to tell the client the blocks around where the server refused it. Gives how many messages that took.
@@ -186,20 +160,20 @@ pub fn ask_aims(net: NetCtx, current: Connection, protocol: i32, aims: List<Aim>
 /// A message on `channel` that arrived in a region. The player may have left or moved since, so
 /// what can't be answered is left out: an error here would count as a fault of the plugin. The connection is told when it is through (`asking`).
 pub fn answer(region: RegionCtx, channel: u64) {
-    if channel != BLOCKS and channel != AROUND and channel != DIGS and channel != SIGHT and channel != LOOKS and channel != HALVES and channel != TRIED and channel != AIMS and channel != SPRINGS and channel != BESIDE {
+    if channel != BLOCKS and channel != DIGS and channel != SIGHT and channel != LOOKS and channel != HALVES and channel != TRIED and channel != AIMS and channel != SPRINGS {
         return
     }
     let ok(input) = region.invocation_input() else return
     var r = Reader.new(input)
     let ok(raw) = r.u64() else return
     var protocol = 0
-    if channel == AROUND or channel == SIGHT or channel == LOOKS or channel == AIMS or channel == BESIDE {
+    if channel == SIGHT or channel == LOOKS or channel == AIMS {
         let ok(named) = r.varint() else return
         protocol = named
     }
     let player = Player { raw: raw }
     let ok(connection) = region.player_connection(player) else return
-    if channel == BLOCKS or channel == AROUND or channel == LOOKS or channel == HALVES or channel == TRIED or channel == BESIDE {
+    if channel == BLOCKS or channel == LOOKS or channel == HALVES or channel == TRIED {
         if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, custom_payload(), answers()) { return }
     }
     if let ok(place) = region.player_location(player) { tell_what_was_asked(region, channel, player, connection, protocol, place, mut r) }
@@ -223,10 +197,6 @@ fn tell_what_was_asked(region: RegionCtx, channel: u64, player: Player, connecti
         tell_aims(region, player, connection, protocol, place, mut r)
         return
     }
-    if channel == AROUND or channel == BESIDE {
-        tell_beside(region, player, connection, protocol, place, channel == AROUND, mut r)
-        return
-    }
     if channel == TRIED {
         tell_refused(region, player, connection, place, mut r)
         return
@@ -248,23 +218,21 @@ fn tell_what_was_asked(region: RegionCtx, channel: u64, player: Player, connecti
         if not within_reach(place.x, place.y + EYES, place.z, at) {
             continue
         }
-        for p in [at] {
-            let ok(state) = region.block_get(World { raw: place.world }, BlockPos { x: p.x, y: p.y, z: p.z }) else continue
-            if channel == HALVES and not open(region, World { raw: place.world }, p) { continue }
-            var w = Writer.new()
-            if digs {
-                w.string(String(CHANNEL), 32767)
-            }
-            w.i64(p.pack_xzy())
-            w.varint(i32.wrap(state))
-            if digs {
-                w.string(tool, 32767)
-            }
-            if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, id, w.into_bytes()) {
-                return
-            }
-            if channel == BLOCKS and state != AIR and not tell_around(region, World { raw: place.world }, connection, id, p) { return }
+        let ok(state) = region.block_get(World { raw: place.world }, BlockPos { x: at.x, y: at.y, z: at.z }) else continue
+        if channel == HALVES and not open(region, World { raw: place.world }, at) { continue }
+        var w = Writer.new()
+        if digs {
+            w.string(String(CHANNEL), 32767)
         }
+        w.i64(at.pack_xzy())
+        w.varint(i32.wrap(state))
+        if digs {
+            w.string(tool, 32767)
+        }
+        if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, id, w.into_bytes()) {
+            return
+        }
+        if channel == BLOCKS and state != AIR and not tell_around(region, World { raw: place.world }, connection, id, at) { return }
     }
 }
 
@@ -390,233 +358,6 @@ fn tell_refused(region: RegionCtx, player: Player, connection: Connection, place
     }
 }
 
-// Tells the client the blocks beside the places in `r` that it may have changed by itself, each once and those next to the player first. The server has told of the places themselves. With
-// `reached` they are what the player did, and nobody does anything further away.
-//
-// One that changes may change the next: a wall of them on what was dug away, or a meadow (`changes`). A plugin reads blocks as they are, so of those out of reach the client is told only
-// what the player can see: one with a side that no solid block covers and that a line from their eyes gets to. The rest look right once the chunk comes again.
-fn tell_beside(region: RegionCtx, player: Player, connection: Connection, protocol: i32, place: Location, reached: bool, r: mut Reader) {
-    let id = packet_id("block_change") else return
-    let eye = [place.x, place.y + eyes(region, player, protocol), place.z]
-    var known = Set<i64>()
-    var places = List<(f64, Position)>()
-    while r.left() > 0 {
-        let ok(packed) = r.i64() else return
-        let at = Position.unpack_xzy(packed)
-        let far = away(eye, at)
-        if far >= SIGHT_REACH * SIGHT_REACH or known.contains(packed) or (reached and not within_reach(place.x, place.y + EYES, place.z, at)) { continue }
-        known.insert(packed)
-        places.push((far, at))
-    }
-    places.sort_by(|a, b| if a.0 < b.0 { Ordering.Less } else if a.0 > b.0 { Ordering.Greater } else { Ordering.Equal })
-    var lent = Lent { protocol: protocol, turning: all_turns(protocol) }
-    var look = Looking { region: region, world: World { raw: place.world }, left: CUBES }
-    // Where a block changed and what the client has there, if it is one of those that it changed itself.
-    var next = List<(Position, Kind)>()
-    var told = 0usize
-    for (_, first) in places {
-        next.clear()
-        next.push((first, Kind.Stays))
-        var done = 0usize
-        while done < next.len() {
-            let (at, by) = next[done]
-            done += 1
-            for face in 0..6 {
-                let p = beside(at, face) else continue
-                if known.contains(p.pack_xzy()) { continue }
-                let state = look.at(p) else {
-                    if look.left == 0 { return }
-                    continue
-                }
-                let kind = lent.kind(state)
-                if not changes(kind, by, face) { continue }
-                known.insert(p.pack_xzy())
-                next.push((p, kind))
-                if not look.sees(eye, p, away(eye, p) < REACH * REACH) { continue }
-                if told == TOLD or not tell(region, connection, id, p, state) { return }
-                told += 1
-            }
-        }
-    }
-}
-
-/// What a client has a block as, by what it makes of it when one beside it changes.
-enum Kind {
-    /// It leaves it alone, or it was no change of its own.
-    Stays,
-    /// A note block, with the number of its instrument.
-    Note(i32),
-    /// A tripwire, with a bit for each side it is tied to, by the number of that side.
-    Wire(i32),
-    /// Another that can grow, or be gone.
-    Other,
-}
-
-impl Equal for Kind {
-    fn eq(self, other: Kind) -> bool {
-        return match (self, other) {
-            (Kind.Stays, Kind.Stays) => true,
-            (Kind.Note(a), Kind.Note(b)) => a == b,
-            (Kind.Wire(a), Kind.Wire(b)) => a == b,
-            (Kind.Other, Kind.Other) => true,
-            _ => false,
-        }
-    }
-}
-
-// Whether the client changes a block it has as `kind` when one beside it changed, and `face` is the way from that one to this. `by` is what it has that one as if it changed it by itself,
-// and else `Kind.Stays`. A note block takes the instrument of the block below, which over another note block is the bass, and a tripwire ties itself to each one beside it
-// (`NoteBlock.updateShape`, `NoteBlockInstrument.byState` and `TripWireBlock.updateShape`, 1.14.4, 1.16.5 and 1.18.2 jars).
-fn changes(kind: Kind, by: Kind, face: i32) -> bool {
-    return match (kind, by) {
-        (Kind.Stays, _) => false,
-        (Kind.Note(_), Kind.Stays) => face == ABOVE,
-        (Kind.Note(sound), Kind.Note(_)) => face == ABOVE and sound != BASS,
-        (Kind.Wire(_), Kind.Stays) => face > ABOVE,
-        // The sides are in pairs, each next to its opposite.
-        (Kind.Wire(ties), Kind.Wire(_)) => face > ABOVE and (ties >> (face ^ 1)) & 1 == 0,
-        (Kind.Other, _) => true,
-        _ => false,
-    }
-}
-
-// The side of a block that is up, as `beside` numbers them. Those after it are north, south, west and east.
-const ABOVE: i32 = 1
-
-/// The block states of a note block and of a tripwire in 26.4, the first and the one after the last, how many of a note block have each instrument, and the bass among those.
-const NOTES: (i32, i32) = (680, 2030)
-const WIRES: (i32, i32) = (11754, 11882)
-const PITCHES: i32 = 50
-const BASS: i32 = 4
-
-// What the client has the blocks of the server as.
-struct Lent {
-    protocol: i32
-    // The states of newer blocks that go as one that a client changes itself (`all_turns`).
-    turning: List<(i32, i32)>
-    // Those that were asked for.
-    said: List<(u32, Kind)> = []
-}
-
-impl Lent {
-    fn kind(mut self, state: u32) -> Kind {
-        if state == AIR { return Kind.Stays }
-        // The real ones may go as another of their own, whose look no newer block has.
-        let real = i32.wrap(state)
-        if not (among(self.turning, real) or (real >= NOTES.0 and real < NOTES.1) or (real >= WIRES.0 and real < WIRES.1)) { return Kind.Stays }
-        if let (_, kind) = self.said[..].find(|s| s.0 == state) { return kind }
-        let kind = kind_of(in_pack(self.protocol, real, true))
-        self.said.push((state, kind))
-        return kind
-    }
-}
-
-// The same for a state of 26.4 that the client has as itself, and that it changes.
-fn kind_of(shown: i32) -> Kind {
-    if shown >= NOTES.0 and shown < NOTES.1 { return Kind.Note((shown - NOTES.0) / PITCHES) }
-    if shown < WIRES.0 or shown >= WIRES.1 { return Kind.Other }
-    // Its properties by name, each true before false: attached, disarmed, east, north, powered, south and west.
-    let off = shown - WIRES.0
-    var ties = 0
-    for (bit, side) in [(4, 5), (3, 2), (1, 3), (0, 4)] { if (off >> bit) & 1 == 0 { ties |= 1 << side } }
-    return Kind.Wire(ties)
-}
-
-// Whether `state` is in one of `runs`, which are in order.
-fn among(runs: List<(i32, i32)>, state: i32) -> bool {
-    var (low, high) = (0usize, runs.len())
-    while low < high {
-        let middle = (low + high) / 2
-        if runs[middle].1 <= state { low = middle + 1 } else { high = middle }
-    }
-    return low < runs.len() and state >= runs[low].0
-}
-
-// Looks at blocks of a world. It is read a cube at a time, as a call for one block takes as long as one for a hundred, and no more cubes than there is time for.
-struct Looking {
-    region: RegionCtx
-    world: World
-    left: usize
-    // Those that were read: the place of each among all cubes, and its states. None in one that isn't there, or that is another region's.
-    cubes: List<(Position, List<u8>)> = []
-    last: usize = 0
-}
-
-impl Looking {
-    fn at(mut self, p: Position) -> u32? {
-        let cube = Position { x: p.x >> CUBE, y: p.y >> CUBE, z: p.z >> CUBE }
-        if self.cubes.is_empty() or self.cubes[self.last].0 != cube {
-            if let before = self.cubes.position(|c| c.0 == cube) {
-                self.last = before
-            } else {
-                if self.left == 0 { return none }
-                self.left -= 1
-                self.last = self.cubes.len()
-                let low = BlockPos { x: cube.x << CUBE, y: cube.y << CUBE, z: cube.z << CUBE }
-                let far = (1 << CUBE) - 1
-                let box = BlockBox { min_x: low.x, min_y: low.y, min_z: low.z, max_x: low.x + far, max_y: low.y + far, max_z: low.z + far }
-                self.cubes.push((cube, if let ok(states) = self.region.blocks_read(self.world, box) { states } else { [] }))
-            }
-        }
-        return state_in(self.cubes[self.last].1, p)
-    }
-
-    // Whether nothing solid is at `p`. False if that can't be told.
-    fn clear(mut self, p: Position) -> bool {
-        let state = self.at(p) else return false
-        return not covers(state)
-    }
-
-    // Whether the block at `at` has a side that isn't covered, and unless it is `near`, one that a line from `eye` gets to.
-    fn sees(mut self, eye: [f64; 3], at: Position, near: bool) -> bool {
-        for face in 0..6 {
-            let next = beside(at, face) else continue
-            if near {
-                if self.clear(next) { return true }
-                continue
-            }
-            let to = facing(eye, at, face) else continue
-            if self.clear(next) and self.goes(eye, to) { return true }
-        }
-        return false
-    }
-
-    // Whether nothing solid is between the two points.
-    fn goes(mut self, from: [f64; 3], to: [f64; 3]) -> bool {
-        for p in picks.between(from, to, LINE) { if not self.clear(p) { return false } }
-        return true
-    }
-}
-
-// The cubes have a side of 8 blocks, so each is in one chunk.
-const CUBE: i32 = 3
-
-// The state at `p` in its cube, as `blocks_read` writes them: 4 bytes each, in Y, then Z, then X order.
-fn state_in(states: List<u8>, p: Position) -> u32? {
-    let within = (1 << CUBE) - 1
-    let i = usize.wrap(((p.y & within) << (2 * CUBE)) | ((p.z & within) << CUBE) | (p.x & within)) * 4
-    if i + 4 > states.len() { return none }
-    return some(u32(states[i]) | u32(states[i + 1]) << 8 | u32(states[i + 2]) << 16 | u32(states[i + 3]) << 24)
-}
-
-// No line of `SIGHT_REACH` goes through more.
-const LINE: usize = 64
-
-// The middle of side `face` of the block at `at`, a hair in front of it. None if the side is turned away from `eye`.
-fn facing(eye: [f64; 3], at: Position, face: i32) -> [f64; 3]? {
-    let axis = [1usize, 2, 0][usize.wrap(face / 2)]
-    var to = [f64(at.x) + 0.5, f64(at.y) + 0.5, f64(at.z) + 0.5]
-    let way = if face % 2 == 0 { -0.501 } else { 0.501 }
-    to[axis] += way
-    return if (eye[axis] - to[axis]) * way > 0.0 { some(to) } else { none }
-}
-
-// Whether nobody can see past block `state`. It is what Calcite's anti-xray hides something behind.
-fn covers(state: u32) -> bool {
-    let part = usize(state >> 6)
-    return part < SOLID.len() and (SOLID[part] >> u64(state & 63)) & 1 == 1
-}
-
 // Tells the client the blocks beside `at`. None that it can't see, and no air: a block it has placed there since may be on its way to the
 // server. False if the connection takes no more.
 fn tell_around(region: RegionCtx, world: World, connection: Connection, id: u32, at: Position) -> bool {
@@ -698,13 +439,10 @@ pub fn packet_id(wanted: str) -> u32? {
 // Whether the block at `at` is within reach of eyes at `x`, `y`, `z`, measured to the nearest point
 // of the block as the server does (`Player.isWithinBlockInteractionRange`).
 fn within_reach(x: f64, y: f64, z: f64, at: Position) -> bool {
-    return away([x, y, z], at) < REACH * REACH
-}
-
-// How far the block at `at` is from `eye`, squared.
-fn away(eye: [f64; 3], at: Position) -> f64 {
-    let (dx, dy, dz) = (gap(eye[0], at.x), gap(eye[1], at.y), gap(eye[2], at.z))
-    return dx * dx + dy * dy + dz * dz
+    let dx = gap(x, at.x)
+    let dy = gap(y, at.y)
+    let dz = gap(z, at.z)
+    return dx * dx + dy * dy + dz * dz < REACH * REACH
 }
 
 // How far `v` is outside the block from `low` to `low + 1` on one axis.
@@ -719,79 +457,6 @@ fn reach_is_measured_to_the_near_side() {
     // From the far side the block is one nearer than its corner.
     assert(within_reach(11.0, 64.5, 0.5, block) and not within_reach(11.5, 64.5, 0.5, block))
     assert(within_reach(5.5, 64.5, 0.5, block))
-}
-
-@test
-fn a_block_out_of_reach_is_looked_at_from_the_sides_that_face_the_player() {
-    let eye = [0.5, 65.62, 0.5]
-    let block = Position { x: 10, y: 60, z: 0 }
-    // From above and from the west, and neither from the north nor from the south, as the player is level with it.
-    for (face, shows) in [(0, false), (1, true), (2, false), (3, false), (4, true), (5, false)] { assert((facing(eye, block, face) != none) == shows, "{face}") }
-    let west = facing(eye, block, 4)!
-    assert(west[0] < 10.0 and west[0] > 9.99 and west[1] == 60.5 and west[2] == 0.5)
-}
-
-@test
-fn runs_of_states_and_what_covers_a_block() {
-    let runs: List<(i32, i32)> = [(5, 7), (9, 10), (20, 30)]
-    for state in 0..40 { assert(among(runs, state) == (state == 5 or state == 6 or state == 9 or (state >= 20 and state < 30)), "{state}") }
-    // Air, stone, and a state no block has.
-    assert(not covers(0) and covers(1) and not covers(4_000_000) and not among([], 3))
-}
-
-@test
-fn a_cube_of_blocks_is_read_in_the_order_the_server_writes_it() {
-    var states = List<u8>()
-    for i in 0u32..512 { states.extend([u8.wrap(i), u8.wrap(i >> 8), 0, 0]) }
-    // The rows of a box go from west to east, those of a layer from north to south, and the layers up.
-    var next = 0u32
-    for y in -8..0 {
-        for z in 16..24 {
-            for x in -24..-16 {
-                assert(state_in(states, Position { x: x, y: y, z: z }) == some(next))
-                next += 1
-            }
-        }
-    }
-    assert(state_in([], Position { x: 0, y: 0, z: 0 }) == none)
-}
-
-@test
-fn a_block_is_told_by_how_the_client_changes_it() {
-    let first = |name: str| {
-        let i = NAMES[..].position(|n| n == name)!
-        (i32(FIRSTS[i]), i32(FIRSTS[i + 1usize]))
-    }
-    assert(first("note_block") == NOTES and first("tripwire") == WIRES)
-    for (protocol, stays) in [(404, first("stone").0), (754, first("oak_log").0), (758, first("deepslate").0)] {
-        var lent = Lent { protocol: protocol, turning: all_turns(protocol) }
-        assert(lent.kind(AIR) == Kind.Stays and lent.kind(u32.wrap(stays)) == Kind.Stays and lent.said.is_empty())
-        // The first tripwire is tied to all four sides, and the last to none.
-        for (state, kind) in [(NOTES.0 + 4 * PITCHES, Kind.Note(BASS)), (WIRES.0, Kind.Wire(0b111100)), (WIRES.1 - 1, Kind.Wire(0))] { assert(kind_of(state) == kind, "{state}") }
-        // Up to 1.18.2 newer blocks are on note blocks, on tripwires and on others.
-        var counts = [0, 0, 0]
-        for (from, _) in all_turns(protocol) {
-            match lent.kind(u32.wrap(from)) {
-                Kind.Note(_) => counts[0] += 1,
-                Kind.Wire(_) => counts[1] += 1,
-                Kind.Other => counts[2] += 1,
-                Kind.Stays => panic("{protocol} {from}"),
-            }
-        }
-        assert(counts[0] > 10 and counts[1] > 3, "{protocol}: {counts[0]}, {counts[1]} and {counts[2]}")
-    }
-}
-
-@test
-fn one_that_changes_changes_the_next() {
-    let (north, east, below) = (2, 5, 0)
-    // On what was dug away, and then on each other. The bass is what it gets there.
-    assert(changes(Kind.Note(0), Kind.Stays, ABOVE) and not changes(Kind.Note(0), Kind.Stays, north) and not changes(Kind.Note(0), Kind.Stays, below))
-    assert(changes(Kind.Note(0), Kind.Note(3), ABOVE) and not changes(Kind.Note(BASS), Kind.Note(3), ABOVE) and not changes(Kind.Note(0), Kind.Wire(0), ABOVE))
-    // One to the east of another is tied to it on its west side, which has the number 4.
-    assert(changes(Kind.Wire(0), Kind.Stays, east) and changes(Kind.Wire(1 << 5), Kind.Wire(0), east) and not changes(Kind.Wire(1 << 4), Kind.Wire(0), east))
-    assert(not changes(Kind.Wire(0), Kind.Stays, ABOVE) and not changes(Kind.Wire(0), Kind.Note(0), east))
-    assert(changes(Kind.Other, Kind.Wire(0), below) and not changes(Kind.Stays, Kind.Stays, ABOVE))
 }
 
 @test
