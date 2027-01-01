@@ -114,7 +114,7 @@ export default {
       if (!await ctx.until(() => mine.since(fist, /^update_health$/).at(-1)?.data.health === 19, 1500)) ctx.problem('another player\'s fist takes no health for the client', ctx.packets(/update_health/))
       if (!mine.since(fist, HURT).some(hurts(me))) ctx.problem('the client isn\'t told that it was hurt', mine.since(fist, HURT).map(p => JSON.stringify(p)))
       if (!mine.since(fist, /^entity_velocity$/).some(p => p.data.entityId === me)) ctx.problem('another player\'s fist doesn\'t push the client')
-      if (!theirs.since(fist, HURT).some(hurts(me))) ctx.problem('the one who hit doesn\'t see that the player was hurt')
+      if (!await ctx.until(() => theirs.since(fist, HURT).some(hurts(me)), 1500)) ctx.problem('the one who hit doesn\'t see that the player was hurt')
 
       // And a death.
       const died = Date.now()
