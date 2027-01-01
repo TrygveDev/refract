@@ -81,12 +81,12 @@ const SHOWN: [(i32, str, i32, i32, i32, f32); 55] = [
     (119, "trial_spawner_detection_ominous", 766, 51, OWN, 0.0),
     (120, "vault_connection", 766, 26, OWN, 0.0),
     (121, "dust_pillar", 766, BLOCK, OWN, 0.0),
-    (126, "firefly", 770, DUST, 0xC8E645, 0.5),
+    (126, "firefly", 770, 27, OWN, 0.0),
     (127, "sulfur_cube_goo", 776, 63, OWN, 0.0),
 ]
 
 /// What those are called that stand in for one above and aren't above themselves.
-const CALLED: [(i32, str); 14] = [
+const CALLED: [(i32, str); 15] = [
     (BLOCK, "block"),
     (3, "bubble"),
     (11, "cloud"),
@@ -95,6 +95,7 @@ const CALLED: [(i32, str); 14] = [
     (19, "dripping_water"),
     (DUST, "dust"),
     (26, "enchant"),
+    (27, "end_rod"),
     (30, "explosion"),
     (38, "firework"),
     (40, "flame"),

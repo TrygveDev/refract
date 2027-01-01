@@ -449,7 +449,9 @@ fn a_biome_has_the_nearest_of_a_particle_the_client_lacks() {
     assert(both.contains("firefly") and both.contains("minecraft:ash"), both)
     let one = snbt("worldgen/biome", biome, 769)
     assert(not one.contains("firefly") and one.contains("minecraft:ash") and one.contains("append"), one)
-    assert(one.contains("\{particle:\{color:13166149,scale:0.5f,type:\"minecraft:dust\"\}\}"), one)
+    assert(one.contains("\{particle:\{type:\"minecraft:end_rod\"\}\}"), one)
+    let leaf = snbt("worldgen/biome", with_particles([compound([("type", text("minecraft:red_poplar_leaves"))])]), 769)
+    assert(leaf.contains("\{particle:\{color:11547176,scale:0.7f,type:\"minecraft:dust\"\}\}"), leaf)
     for (name, client, to) in [("freezing", 777, "snowflake"), ("freezing", 754, "item_snowball"), ("noxious_gas", 775, "dust"), ("small_flame", 754, "flame"), ("red_poplar_leaves", 770, "tinted_leaves"), ("red_poplar_leaves", 769, "dust")] {
         let there = snbt("worldgen/biome", with_particles([compound([("type", Tag.String("minecraft:{name}"))])]), client)
         assert(there.contains("minecraft:{to}\"") and not there.contains(name), "{client}: {there}")

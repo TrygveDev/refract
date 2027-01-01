@@ -330,6 +330,10 @@ ways, as the two ends are once the logins are over.
   pushes them for it. For a boat or a mount they steer it looks at each `vehicle_move` and says in an `entity_velocity` how
   fast that goes on. Both come a round trip later, so it works out where the player will be by then.
 
+  `idles` is what a few newer blocks are heard with by themselves, and the fireflies over their bush, in a second in which the engine has
+  rolled that there is something (`idle.calx`). The region looks at the hour, the weather and the blocks around
+  (`plugin/idles.calx`), plays the sound to that player alone and sends the fireflies. Nothing comes back.
+
   `skins` are the names and UUIDs of players whose skin a mannequin has, if the server knows no more of it. The newest game asks Mojang by itself. For an older one the
   plugin's global part does (`plugin/skins.calx`), with the same two requests, one at a time and no call waiting for them. The answer is a `custom_payload` that goes
   no further than the engine, which then takes the mannequin away and puts it up again with the skin.

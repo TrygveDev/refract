@@ -7,7 +7,8 @@
 /// looks at (`Output.idles`), as only the server's world has the hour, the weather and what the block stands on or hangs from (`around`). It plays the sound to that player alone and sends the
 /// fireflies. So there is a packet for each sound they hear, and one a second for each bush with fireflies, and no more.
 ///
-/// A firefly glows wherever it is, and lives for ten to fifteen seconds. What stands for it goes out sooner, so there are more of them (`FOR_ONE`).
+/// A firefly is a glowing dot that floats for ten to fifteen seconds. What stands for it is the glow of an end rod, which is larger and is gone after three. Two come for each (`FOR_ONE`), so about half as
+/// many are there at once. Dust is as small, but doesn't glow: nobody sees it at night (1.8.9, 1.16.5 and 1.21.4 beside 26.4.1, run 53064962719).
 ///
 /// Sand with other sand around it is heard too, in a desert every other second. There is too much of it to know where it all is, so it isn't done here.
 module idle
@@ -64,7 +65,7 @@ const SAND: i32 = 121
 pub const FIREFLY: i32 = 126
 /// How many of them there are each time a game comes by, and how many are sent for each.
 const FLIES: f32 = 0.7
-const FOR_ONE: f32 = 1.0
+const FOR_ONE: f32 = 2.0
 /// The middle of where they begin, over the foot of the bush, and how far they lie from it to the sides and up and down. A game puts them anywhere in 10 by 5 by 10 blocks.
 pub const OVER: f64 = 2.5
 pub const ASIDE: f32 = 2.9
@@ -205,7 +206,7 @@ fn they_are_heard_about_as_often_as_in_the_newest_game() {
     }
     // It comes by 2.5 times a second, and by the heart 2.4 times.
     assert(heard > 250 and heard < 350 and hearts > 460 and hearts < 620, "{heard} {hearts}")
-    assert(flies > 5900 and flies < 6900, "{flies}")
+    assert(flies > 12300 and flies < 13700, "{flies}")
 }
 
 @test
