@@ -1,6 +1,7 @@
 /// Spawn, movement, metadata and mounting across the fixed-point boundary.
 module steps.s047_107.entities
 
+import fish.{stand_of as fish_stand}
 import state.{Bound, Dir, State}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Table}
@@ -8,7 +9,7 @@ import steps.s047_107.clouds
 import steps.s047_107.fish
 import steps.s047_107.inventory.{let_go, uses}
 import steps.s047_107.metadata.{convert}
-import steps.s047_107.names.{STANDS, is_full, is_mob, nearer, over, update, update_all}
+import steps.s047_107.names.{is_full, is_mob, nearer, over, stand_of, update, update_all}
 import steps.s047_107.seats
 import steps.s047_107.seats.{BOAT, mount}
 import steps.s047_107.shells
@@ -268,7 +269,7 @@ impl Handler<Store> for Destroy {
         for id in removed {
             if let gone = ctx.store.entities.get(id) {
                 if gone.titled {
-                    stands.push(STANDS + id)
+                    stands.push(stand_of(id))
                     ctx.store.titled -= 1
                 }
                 if gone.swims {
@@ -343,12 +344,12 @@ fn lead(ctx: mut Ctx<Store>, id: i32, before: Entity, after: Entity) {
     }
     if after.swims {
         let (from, to) = (fish.stand(before), fish.stand(after))
-        if near(from, to) { relative(mut ctx, fish.stand_of(id), from, to, false) } else { absolute(mut ctx, fish.stand_of(id), to, false) }
+        if near(from, to) { relative(mut ctx, fish_stand(id), from, to, false) } else { absolute(mut ctx, fish_stand(id), to, false) }
     }
     if not after.titled { return }
     let (from, to) = (over(before), over(after))
     if moved(from, to) == [0, 0, 0] { return }
-    if near(from, to) { relative(mut ctx, STANDS + id, from, to, false) } else { absolute(mut ctx, STANDS + id, to, false) }
+    if near(from, to) { relative(mut ctx, stand_of(id), from, to, false) } else { absolute(mut ctx, stand_of(id), to, false) }
     nearer(mut ctx, id)
 }
 
