@@ -1,0 +1,547 @@
+{
+ "max_fps": 60,
+ "steps": [
+  {
+   "command": "difficulty easy"
+  },
+  {
+   "command": "gamerule spawn_mobs false"
+  },
+  {
+   "command": "gamerule advance_time false"
+  },
+  {
+   "command": "time set noon"
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "command": "clear {player}"
+  },
+  {
+   "other": {
+    "stand": [
+     12.5,
+     0,
+     -6.5
+    ],
+    "look": [
+     0.5,
+     0,
+     -5
+    ]
+   }
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    -4.5
+   ],
+   "look": [
+    0.5,
+    0,
+    0.5
+   ]
+  },
+  {
+   "key": "F3"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "start"
+  },
+  {
+   "command": "summon poplar_boat 0.5 -60 0.5 {Rotation:[90f,0f],Tags:[\"hit\"]}"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "other": {
+    "stand": [
+     12.5,
+     0,
+     -6.5
+    ],
+    "look": [
+     0.5,
+     0,
+     -5
+    ]
+   }
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    -4.5
+   ],
+   "look": [
+    0.5,
+    0,
+    0.5
+   ]
+  },
+  {
+   "wait": 1300
+  },
+  {
+   "shot": "only there"
+  },
+  {
+   "command": "summon poplar_boat 0.5 -60 0.5 {Rotation:[90f,0f],Tags:[\"hit\"]}"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "command": "execute as @e[tag=hit] run damage @s 1"
+  },
+  {
+   "wait": 150
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "other": {
+    "stand": [
+     12.5,
+     0,
+     -6.5
+    ],
+    "look": [
+     0.5,
+     0,
+     -5
+    ]
+   }
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    -4.5
+   ],
+   "look": [
+    0.5,
+    0,
+    0.5
+   ]
+  },
+  {
+   "wait": 1300
+  },
+  {
+   "shot": "hit and killed while it rocks"
+  },
+  {
+   "command": "summon poplar_boat 0.5 -60 0.5 {Rotation:[90f,0f],Tags:[\"hit\"]}"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "command": "execute as @e[tag=hit] run damage @s 1"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "other": {
+    "stand": [
+     12.5,
+     0,
+     -6.5
+    ],
+    "look": [
+     0.5,
+     0,
+     -5
+    ]
+   }
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    -4.5
+   ],
+   "look": [
+    0.5,
+    0,
+    0.5
+   ]
+  },
+  {
+   "wait": 1300
+  },
+  {
+   "shot": "hit and lies still again"
+  },
+  {
+   "command": "summon poplar_boat 0.5 -60 0.5 {Rotation:[90f,0f],Tags:[\"hit\"]}"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "command": "execute as @e[tag=hit] run damage @s 1"
+  },
+  {
+   "wait": 150
+  },
+  {
+   "command": "ride Other mount @e[tag=hit,limit=1]"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "command": "execute as @e[tag=hit] run damage @s 1"
+  },
+  {
+   "wait": 150
+  },
+  {
+   "command": "ride Other dismount"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "other": {
+    "stand": [
+     12.5,
+     0,
+     -6.5
+    ],
+    "look": [
+     0.5,
+     0,
+     -5
+    ]
+   }
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    -4.5
+   ],
+   "look": [
+    0.5,
+    0,
+    0.5
+   ]
+  },
+  {
+   "wait": 1300
+  },
+  {
+   "shot": "the other in and out"
+  },
+  {
+   "command": "summon poplar_boat 0.5 -60 0.5 {Rotation:[90f,0f],Tags:[\"hit\"]}"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "command": "ride Other mount @e[tag=hit,limit=1]"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "command": "execute as @e[tag=hit] run damage @s 1"
+  },
+  {
+   "wait": 150
+  },
+  {
+   "command": "execute as @e[tag=hit] run damage @s 10"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "other": {
+    "stand": [
+     12.5,
+     0,
+     -6.5
+    ],
+    "look": [
+     0.5,
+     0,
+     -5
+    ]
+   }
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    -4.5
+   ],
+   "look": [
+    0.5,
+    0,
+    0.5
+   ]
+  },
+  {
+   "wait": 1300
+  },
+  {
+   "shot": "broken with the other in it"
+  },
+  {
+   "command": "summon poplar_boat 0.5 -60 0.5 {Rotation:[90f,0f],Tags:[\"hit\"]}"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "command": "execute as @e[tag=hit] run damage @s 1"
+  },
+  {
+   "wait": 150
+  },
+  {
+   "command": "ride {player} mount @e[tag=hit,limit=1]"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "command": "ride {player} dismount"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "other": {
+    "stand": [
+     12.5,
+     0,
+     -6.5
+    ],
+    "look": [
+     0.5,
+     0,
+     -5
+    ]
+   }
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    -4.5
+   ],
+   "look": [
+    0.5,
+    0,
+    0.5
+   ]
+  },
+  {
+   "wait": 1300
+  },
+  {
+   "shot": "me in while it rocks"
+  },
+  {
+   "command": "summon poplar_boat 0.5 -60 0.5 {Rotation:[90f,0f],Tags:[\"hit\"]}"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "command": "ride {player} mount @e[tag=hit,limit=1]"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "command": "ride {player} dismount"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "other": {
+    "stand": [
+     12.5,
+     0,
+     -6.5
+    ],
+    "look": [
+     0.5,
+     0,
+     -5
+    ]
+   }
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    -4.5
+   ],
+   "look": [
+    0.5,
+    0,
+    0.5
+   ]
+  },
+  {
+   "wait": 1300
+  },
+  {
+   "shot": "me in and out while it lies still"
+  },
+  {
+   "command": "summon poplar_boat 0.5 -60 0.5 {Rotation:[90f,0f],Tags:[\"hit\"]}"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "command": "ride {player} mount @e[tag=hit,limit=1]"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "command": "execute as @e[tag=hit] run damage @s 1"
+  },
+  {
+   "wait": 150
+  },
+  {
+   "command": "ride {player} dismount"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "other": {
+    "stand": [
+     12.5,
+     0,
+     -6.5
+    ],
+    "look": [
+     0.5,
+     0,
+     -5
+    ]
+   }
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    -4.5
+   ],
+   "look": [
+    0.5,
+    0,
+    0.5
+   ]
+  },
+  {
+   "wait": 1300
+  },
+  {
+   "shot": "me out while it rocks"
+  },
+  {
+   "command": "summon poplar_boat 0.5 -60 0.5 {Rotation:[90f,0f],Tags:[\"hit\"]}"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "command": "ride {player} mount @e[tag=hit,limit=1]"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "command": "execute as @e[tag=hit] run damage @s 1"
+  },
+  {
+   "wait": 150
+  },
+  {
+   "command": "execute as @e[tag=hit] run damage @s 10"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "other": {
+    "stand": [
+     12.5,
+     0,
+     -6.5
+    ],
+    "look": [
+     0.5,
+     0,
+     -5
+    ]
+   }
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    -4.5
+   ],
+   "look": [
+    0.5,
+    0,
+    0.5
+   ]
+  },
+  {
+   "wait": 1300
+  },
+  {
+   "shot": "broken with me in it"
+  }
+ ]
+}
