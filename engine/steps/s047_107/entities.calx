@@ -271,6 +271,7 @@ impl Handler<Store> for Destroy {
         // The stands and seats of those that go, and who sat on them.
         var (stands, swimmers, off) = (List<i32>(), List<i32>(), List<i32>())
         let full = is_full(ctx.store)
+        let flying = ctx.store.flying
         for id in removed {
             if let gone = ctx.store.entities.get(id) {
                 if gone.titled {
@@ -280,6 +281,7 @@ impl Handler<Store> for Destroy {
                 if gone.swims {
                     swimmers.push(id)
                     ctx.store.swimming -= 1
+                    if gone.fish >= BEE { ctx.store.flying -= 1 }
                 }
                 for (seat, _) in seats.places(ctx.store, id, gone) { stands.push(seat) }
             }
@@ -299,6 +301,7 @@ impl Handler<Store> for Destroy {
         seats.gone(mut ctx, stands)
         for id in removed { shells.gone(mut ctx, id) }
         if not swimmers.is_empty() { fish.gone(mut ctx, swimmers) }
+        if ctx.store.flying != flying { fish.lend(mut ctx) }
         for vehicle in left {
             var stay = List<i32>()
             for rider in seats.aboard(ctx.store, vehicle) { if not removed.contains(rider) { stay.push(rider) } }

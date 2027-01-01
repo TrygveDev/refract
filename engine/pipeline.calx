@@ -3739,6 +3739,10 @@ impl Translator {
                     }
                 },
                 Effect.Dressed(on, coats) => self.digger.dressed = Dressed { on: on, coats: coats },
+                Effect.Lent(n) => {
+                    let entry = self.entry(Bound.Clientbound)
+                    self.send_owned(entry, Bound.Clientbound, "custom_payload", stands_message(n), depth, mut out)
+                },
                 Effect.Pictured(on) => self.picture(on),
                 Effect.Sounding(on, discs) => self.sounding(on, discs: discs),
                 Effect.WantDiscs(lost) => out.discs = some(lost),

@@ -34,6 +34,7 @@ fn world(store: mut Store, dimension: i32) {
     store.titled = 0
     store.pictures.clear()
     store.swimming = 0
+    store.flying = 0
     store.brewing = -1
     store.enchanting = -1
     store.thin.clear()

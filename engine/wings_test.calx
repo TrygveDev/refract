@@ -13,9 +13,9 @@ import wire.{Reader, Writer, to_hex}
 const SERVER: i32 = 779
 const CLIENT: i32 = 47
 
-fn join(pack: bool) -> Translator {
+fn join(pack: bool, options: str = "") -> Translator {
     var atlas = Atlas.new(protocols(), packet_names, step_between)
-    var t = joined(mut atlas, CLIENT, pack)
+    var t = joined(mut atlas, CLIENT, pack, options)
     // Only the location is needed by early, as in early_test.
     let chunk = packet_names(SERVER, State.Play, Bound.Clientbound).position(|p| p == "map_chunk")!
     for x in [0, 3] {
@@ -136,11 +136,26 @@ fn a_stand_stays_at_the_edge_and_gives_way_to_a_nearer_mob() {
     assert(not passing(mut t, 17.0).contains("entity_destroy"))
     assert(passing(mut t, 15.0).contains("entity_destroy"))
     for n in 0..128 {
-        let sent = mob(mut t, n + 20, if n % 2 == 0 { "cod" } else { "bee" }, 3.0)
+        let sent = mob(mut t, n + 20, if n % 4 == 0 { "bee" } else { "cod" }, 3.0)
         assert(sent.any(|p| p.name == "entity_equipment"), "{n}")
     }
     let last = mob(mut t, 201, "bee", 14.0)
     assert(not last.any(|p| p.name == "entity_equipment"))
     let now = passing(mut t, 14.0)
     assert(now.contains("entity_destroy") and now.contains("entity_equipment"), "{now}")
+}
+
+@test
+fn one_stand_for_each_flier_and_none_when_switched_off() {
+    for (options, count) in [("newer_mobs = 0", 0), ("newer_mobs = 2", 2), ("newer_textures_displays = 4", 1)] {
+        var t = join(true, options)
+        var shown = 0
+        for id in 8..12 {
+            let sent = mob(mut t, id, "bee")
+            if sent.any(|p| p.name == "entity_equipment") { shown += 1 }
+            assert(not sent.any(|p| p.name == "custom_payload"))
+        }
+        assert(shown == count, "{options}: {shown}")
+        assert(mob(mut t, 14, "cod").any(|p| p.name == "entity_equipment"))
+    }
 }

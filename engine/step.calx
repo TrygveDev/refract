@@ -271,6 +271,9 @@ impl<S> Ctx<S> {
         self.effects.push(Effect.Dressed(on, coats))
     }
 
+    /// Tell the step that puts stands over blocks how many are showing mobs on 1.8.
+    pub fn lend(mut self, n: usize) { self.effects.push(Effect.Lent(n)) }
+
     /// Whether some step has said so of this client by `dressed` before this packet.
     pub fn has_pack(self) -> bool { return self.call.dressed }
 

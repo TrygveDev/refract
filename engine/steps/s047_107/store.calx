@@ -103,6 +103,7 @@ pub struct Store {
     pub packed_mobs: bool = false
     pub next_choice: i32 = 0
     pub swimming: i32 = 0
+    pub flying: i32 = 0
     pub solid: bool = false
     /// Who sees the names of those in a team, for each team, and which team a mob or this player is in. Teams have mobs by their UUIDs, and players by name.
     pub teams: Map<String, String>

@@ -99,13 +99,13 @@ pub fn walks(t: mut Translator, client: i32, z: f64, x: f64 = 3.5) -> List<Got> 
 }
 
 /// A client in the world, with the pack if it is to have it.
-pub fn joined(atlas: mut Atlas, client: i32, pack: bool = false) -> Translator {
+pub fn joined(atlas: mut Atlas, client: i32, pack: bool = false, options: str = "") -> Translator {
     var t = match Translator.new(mut atlas, client, SERVER, Mode.Strict) {
         ok(made) => made,
         err(e) => panic(e.message),
     }
     if pack {
-        var settings = Settings.read(String("newer_textures = true\nnewer_textures_1_8 = true"))
+        var settings = Settings.read("newer_textures = true\nnewer_textures_1_8 = true\n{options}")
         settings.pack_url = String("http://packs.example/refract.zip")
         t.configure(settings)
     }

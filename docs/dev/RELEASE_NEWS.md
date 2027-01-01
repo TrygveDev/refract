@@ -42,6 +42,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.9 to 1.19.3, floating text over a mob goes with it again when you walk away and come back.** It could stay behind in the air.
 - **On 1.9 to 1.19.3, many blocks, items or texts that set out at the same time move smoothly.** They could jump to where they were going, on 0.5.0 too.
 - **On 1.9 to 1.19.3, floating text over a player or a mob no longer comes back with its old words** when it changed while it was too far away to see. A text that changed while it was on its way somewhere could keep its old words too.
+- **On 1.8 with the pack, nearby bees and phantoms look like themselves and beat their wings.** Both used to look like bats.
 - **On 1.8 to 1.12.2, cod, salmon and tropical fish are silent while they swim, as they are today.** You used to hear a silverfish. On 1.8 a snow golem no longer sounds like steps in the snow while it stands still.
 - **Lava Chicken plays its own song on 1.8 to 1.20.2** with the pack. It used to play disc 13 there. Those players download 1.4 MB more, and each their whole pack once more, as the sounds are in it. On 1.8 to 1.9.2 the song goes on for up to a second after the disc is taken out.
 - **The largest music discs play their own songs on 1.8 to 1.20.2 too**, with the pack. The first one you hear is still an old disc. The next time you join you download a larger pack once, 22 to 42 MB, and hear all of them. Who never hears one notices nothing.
