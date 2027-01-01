@@ -45,7 +45,7 @@ From 1.9 that also includes leaves and flowers.
 | 1.21.11 | 42 of 145 |
 | 26.3 | 17 of 25 |
 
-**Up close**, 1.8 can show 185 more blocks, including planks, concrete, bricks, logs, and 44 slabs and stairs, using [pictures on armor stands](#whole-blocks-on-18).
+**Up close**, 1.8 can show 183 more blocks, including planks, concrete, bricks, logs, and 42 slabs and stairs, using [pictures on armor stands](#whole-blocks-on-18).
 
 From 1.9, Refract can [draw more blocks over their stand-ins](#displays-over-a-stand-in). These include stairs, slabs, walls, fences and, through 1.19.3, whole blocks.
 That brings the totals up close to 874 of 933 on 1.9.4, 805 of 863 on 1.12.2 and 673 of 713 on 1.13.2.
