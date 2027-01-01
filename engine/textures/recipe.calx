@@ -221,6 +221,8 @@ const EDIT: usize = 800
 const EDIT_BYTES: usize = 5
 const MADE: usize = 1500
 const MADE_BYTE: usize = 2
+/// The same for letters in cells, which are read and written as bits.
+const LETTERS_BYTE: usize = 3
 const TURNED_BYTE: usize = 7
 /// A part of a mob: its classes are read, and what they say is gone through. How much that is shows in what comes out, with each byte of it, and that is right for them all
 /// together. The dearest one takes twice as much as it has here, so none is begun unless there is some room left.
@@ -827,7 +829,8 @@ fn change_by(how: own List<u8>, originals: List<u8>, layouts: usize) -> (List<u8
         7 => MOB + size * MOB_BYTE,
         8 => WHOLE + size * WHOLE_BYTE,
         // How wide and high a PNG is stands at its start.
-        13 | 16 => MADE + size * MADE_BYTE + (usize(plain[18]) << 8 | usize(plain[19])) * (usize(plain[22]) << 8 | usize(plain[23])) * LAID_DOTS / 2,
+        13 => MADE + size * MADE_BYTE + (usize(plain[18]) << 8 | usize(plain[19])) * (usize(plain[22]) << 8 | usize(plain[23])) * LAID_DOTS / 2,
+        16 => MADE + size * LETTERS_BYTE,
         _ => MADE + size * MADE_BYTE,
     }
     return (made, turns)
