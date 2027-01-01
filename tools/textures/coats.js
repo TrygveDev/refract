@@ -714,7 +714,7 @@ function dressBloom (files, part) {
   Object.values(pictures).forEach(picture => files.texture(picture))
   return bloom(files.protocol, faces, shows, GROW / 1000, WORN).map(({ elements, display }, i) => {
     const name = `coat/bloom${i ? `_${i + 1}` : ''}/${bare(part.model).replace(/^block\//, '')}`
-    files.put(`assets/refract/models/${name}.json`, text({ textures: { particle: `#${faces[0].name}`, ...pictures }, elements, display: { head: { ...head, ...display, scale: display.scale.map(round) } } }))
+    files.put(`assets/refract/models/${name}.json`, text({ textures: { particle: pictures[faces[0].name], ...pictures }, elements, display: { head: { ...head, ...display, scale: display.scale.map(round) } } }))
     return [`refract:${name}`, 0]
   })
 }

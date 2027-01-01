@@ -501,6 +501,8 @@ test('a flower near by is as bright on a stand as in the ground from 1.14 to 1.1
     const { laid, models, pictures, faults } = flower(protocol)
     assert.equal(laid.patterns[0][0].length - 1, stands, `${protocol}`)
     assert.deepEqual(pictures, ['assets/minecraft/textures/block/flower.png'])
+    // The game takes the crumbs from it before it looks up any other name.
+    assert.ok(models.every(m => m.textures.particle === 'block/flower'))
     assert.deepEqual(faults(), [])
     for (const { elements, display: { head } } of models) {
       // What the game takes: no point of a model farther out than that, no larger scale and no other angle.
