@@ -11,6 +11,7 @@ import { PACK, PACK_URL, both } from '../lib/item-sweep.js'
 import { encodeVarInt as varint, splitFrames } from '../lib/framing.js'
 import { everyRecipe, largeServer, tuffToCut } from '../lib/large-server.js'
 import { ownTemp } from '../lib/own-temp.js'
+import { takesPack } from '../lib/takes-pack.js'
 import { packetTable, serializePacket } from '../lib/protocol.js'
 import { hall, pond, street, town } from '../lib/town.js'
 import { gameVersionOf, loadVersion, PROTOCOLS, toProtocol } from '../lib/versions.js'
@@ -118,7 +119,7 @@ async function dressed (protocol) {
   if (protocol >= 764) packets.splice(at + 1, 0, [1, varint(packetTable(own, 'configuration', 'toServer').byName.get('finish_configuration'))])
   packets.push(down('chunk_batch_start', {}))
   const answer = packets.length
-  for (const result of [3, 0]) packets.push([1, serializePacket(own, 'play', 'toServer', 'resource_pack_receive', { hash: '0'.repeat(40), uuid: PACK, result })])
+  for (const said of takesPack(protocol, PACK)) packets.push([1, serializePacket(own, 'play', 'toServer', ...said)])
   const calls = () => { for (let i = 0; i < 200; i++) packets.push(down('keep_alive', { keepAliveId: [0, i] })) }
   calls()
   const book = packets.length
