@@ -93,29 +93,51 @@ impl Handler<Store> for Acts {
     }
 }
 
-/// `position` and `position_look`, unchanged. The step sees by them how far the player is from what they dug (`digs`), whether they walk in the dark, and what `Move` does.
+/// `position` and `position_look`, unchanged. The step sees by them how far the player is from what they dug (`digs`), whether they walk in the dark, where they fall (`landing`), and that
+/// a client no longer digs.
 pub struct Walk {}
 
 impl Handler<Store> for Walk {
     fn run(ctx: mut Ctx<Store>) ! Error {
+        let (x, y, z) = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+        let stands = try on_ground(mut ctx)
+        ctx.store.landing.goes((x, y, z), stands)
         if not ctx.store.digs.is_empty() or ctx.store.dark.is_here() {
-            let (x, y, z) = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
             ctx.store.digs.stands(x, y, z)
             ctx.store.dark.stands(x, z, ctx.now())
             darkens(mut ctx, false)
         }
-        try Move.run(mut ctx)
+        let left = ctx.store.digs.moved()
+        finish(mut ctx, left)
+        ctx.pass()
     }
 }
 
-/// `look` and `flying`, unchanged. The step sees by them that a client no longer digs.
+// The last byte of each of the four: whether the player stands on the ground.
+fn on_ground(ctx: mut Ctx<Store>) -> bool ! Error {
+    let rest = ctx.r.left().saturating_sub(1)
+    try ctx.r.skip(rest)
+    return (try ctx.r.u8()) != 0
+}
+
+/// `look` and `flying`. The step sees by them that a client no longer digs. One that says that its player has landed gets the place with it (`landing`).
 pub struct Move {}
 
 impl Handler<Store> for Move {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let left = ctx.store.digs.moved()
         finish(mut ctx, left)
-        ctx.pass()
+        let (looks, start) = (ctx.r.left() > 1usize, ctx.r.mark())
+        let stands = try on_ground(mut ctx)
+        let (x, y, z) = ctx.store.landing.stays(stands) else {
+            ctx.pass()
+            return
+        }
+        var w = Writer.new()
+        for at in [x, y, z] { w.f64(at) }
+        ctx.r.seek(start)
+        ctx.r.copy_rest_to(mut w)
+        ctx.to_server(if looks { "position_look" } else { "position" }, w)
     }
 }
 
