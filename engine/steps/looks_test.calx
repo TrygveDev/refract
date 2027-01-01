@@ -1685,7 +1685,7 @@ fn a_block_that_burns_or_hangs_looks_so_with_the_pack() {
         _ = rig.server("entity_destroy", Writer.on([1, 6]))
         block_comes(mut rig, LANTERN_HANGS)
         _ = rig.server("add_resource_pack", theirs(Uuid { most: 1, least: 2 }))
-        assert(worn_told(rig) == before, "{client}: {worn_told(rig)}")
+        assert(worn_told(rig).all(|number| number == 0), "{client}: {worn_told(rig)}")
     }
 }
 
