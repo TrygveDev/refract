@@ -434,8 +434,8 @@ fn a_block_put_on_a_shelf_is_heard_where_its_game_took_the_click() ! Error {
             p.ends = false
             p.holds(TORCH, -1)
             assert(p.on() == "on 0" and p.swings() == "" and p.block(FIRST_SHELF) == "" and p.block(TORCH_STATE, 1) == "" and p.block(TORCH_STATE, 1) == "", "{client}")
-            // With the pack nobody can tell from 1.14 on whether the game has put it there and played that.
-            assert(heard(p.told) == (client < 477 or not pack), "{client}, {pack}: a torch")
+            // From 1.11 on the pack can put iron under the shelf. The game may already have placed the torch and played its sound.
+            assert(heard(p.told) == (client < 315 or not pack), "{client}, {pack}: a torch")
             assert(p.through() == "", "{client}")
             p.holds(PICKAXE, TORCH)
             assert(p.click(FIRST_SHELF) == "air 0, on 1", "{client}")

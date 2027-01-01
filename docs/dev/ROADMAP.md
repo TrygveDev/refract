@@ -232,6 +232,8 @@ packets. What is left:
     - A lantern standing on the ground misses 15 on 1.13.2 and 23 on 1.12.2. A flower pot would miss 15, show through and give no light. Hanging, the figures are 14 and 23 against 20. A head misses 1 to 3, but shows its face.
     - A chain lying in water on 1.13.2 misses 68. Iron bars across the block would miss none and stop the player a whole block high. Up to 1.12.2 an end rod would bring 68 down to 0 too, and light the cave.
     - Candles miss none, but one can hit the space beside the wax. Up to 1.12.2 a tripwire under leaf litter would miss 8 to 9 instead of 22 to 24. It would take an armor stand for each patch in the forest.
+    - On 1.13 to 1.13.2 sugar cane in place of tripwire brings misses on a ripe sweet berry bush down from 28 to 12. On the bare part of grown bamboo they go from 25 to 6, or 21 to none in the middle where the pack shows it. All six looks stay. The stem still lets you walk through it.
+      A cornflower and a closed eyeblossom give up their cane. On tripwire each misses 1.3 in 100 where it used to miss none. The next plant, short dry grass, would lose 2.5.
     - Powder snow on sugar cane misses 12. Ripe wheat and tall flowers would miss none, but would need a stand each to keep their looks. A cobweb slows the player too much and takes 400 ticks to dig by hand instead of 8.
   - A pale oak sapling up to 1.15.2 would need a state of another sapling. Six are to spare, for seven newer plants (*counted*).
   - A brush could be a shield with another look, as goat horns and bundles are. But a shield goes up wherever you click, and slows the player down, where a brush does nothing in the air. *Not tried.*
