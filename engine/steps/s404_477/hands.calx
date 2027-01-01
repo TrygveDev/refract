@@ -41,6 +41,8 @@ pub struct Hands {
     pub told: u8 = 0
     /// The same of everybody else who uses something now.
     others: Map<i32, u8> = Map<i32, u8>()
+    // The hands of other players that hold a loaded crossbow. One bit for each.
+    loaded: Map<i32, u8> = Map<i32, u8>()
     listens: bool = false
 }
 
@@ -61,12 +63,39 @@ impl Hands {
 
     /// The word on somebody else's hands.
     pub fn tell_of(mut self, entity: i32, flags: u8) {
-        if self.listens and flags & IN_USE != 0 { self.others.insert(entity, flags) } else { self.forget(entity) }
+        if self.listens and flags & IN_USE != 0 { self.others.insert(entity, flags) } else if not self.others.is_empty() { _ = self.others.remove(entity) }
     }
 
-    pub fn forget(mut self, entity: i32) { if not self.others.is_empty() { _ = self.others.remove(entity) } }
+    pub fn forget(mut self, entity: i32) {
+        if not self.others.is_empty() { _ = self.others.remove(entity) }
+        if not self.loaded.is_empty() { _ = self.loaded.remove(entity) }
+    }
 
-    pub fn forget_all(mut self) { self.others.clear() }
+    pub fn forget_all(mut self) {
+        self.others.clear()
+        self.loaded.clear()
+    }
+
+    /// 1.9 to 1.13.2 aim a bow only while it is drawn. A loaded crossbow stays up after the button is let go, until the player fires or uses something else.
+    pub fn aim(self, entity: i32, flags: u8) -> u8 {
+        if flags & IN_USE != 0 or self.loaded.is_empty() { return flags }
+        let hands = self.loaded.get(entity) else return flags
+        return flags | IN_USE | (if hands & 1 == 0 { IN_OFF_HAND } else { 0u8 })
+    }
+
+    /// The pose before and after a change of stack in another player's hand. A use the server told us about still takes precedence.
+    pub fn crossbow(mut self, entity: i32, slot: i32, charged: bool) -> (u8, u8)? {
+        if not self.listens or (not charged and self.loaded.is_empty()) { return none }
+        let before = self.aim(entity, 0)
+        let bit = if slot == MAIN { 1u8 } else { 2u8 }
+        let hands = self.loaded.get(entity) ?? 0u8
+        let now = if charged { hands | bit } else { hands & ~bit }
+        if now == 0 { _ = self.loaded.remove(entity) } else { self.loaded.insert(entity, now) }
+        if self.others.contains(entity) { return none }
+        let after = self.aim(entity, 0)
+        if before == after and (not charged or (slot == OFF and now & 1 != 0)) { return none }
+        return some((before, after))
+    }
 
     /// The word on `entity`, somebody else, if what they use is in slot `slot` of `entity_equipment`.
     pub fn used_by(self, entity: i32, slot: i32) -> u8? {

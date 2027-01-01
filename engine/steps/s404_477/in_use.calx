@@ -26,15 +26,18 @@ pub fn goes_on(ctx: mut Ctx<Store>, entity: i32, slot: i32) {
 }
 
 fn say_again(ctx: mut Ctx<Store>, entity: i32, told: u8) {
-    for flags in [told & ~IN_USE, told] {
-        var w = Writer.new()
-        w.varint(entity)
-        w.u8(OLD_FLAGS)
-        w.varint(S_BYTE)
-        w.u8(flags)
-        w.u8(255)
-        ctx.to_client("entity_metadata", w)
-    }
+    say(mut ctx, entity, told & ~IN_USE)
+    say(mut ctx, entity, told)
+}
+
+pub fn say(ctx: mut Ctx<Store>, entity: i32, flags: u8) {
+    var w = Writer.new()
+    w.varint(entity)
+    w.u8(OLD_FLAGS)
+    w.varint(S_BYTE)
+    w.u8(flags)
+    w.u8(255)
+    ctx.to_client("entity_metadata", w)
 }
 
 /// `entity_status` of the player, which `event` it is.

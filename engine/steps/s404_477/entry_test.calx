@@ -411,6 +411,32 @@ fn a_use_goes_on_with_the_new_stack() {
 }
 
 @test
+fn somebody_elses_crossbow_stays_up_until_it_is_fired_or_put_away() {
+    let data = id_of(404, Bound.Clientbound, "entity_metadata")
+    let (up, other, down) = ("{data}:06060001ff", "{data}:06060003ff", "{data}:06060000ff")
+    // A crossbow, or one the pack already has as a bow. A byte named Charged, then the end of the compound.
+    for item in ["d806", "8d04"] {
+        let tag = "01 {item} 01 0a0000 01000743686172676564"
+        let loaded = "{tag} 01 00"
+        var t = translator()
+        _ = translated(mut t, Bound.Clientbound, "login", from_hex("00000005 00 00000000 14 04666c6174 0a 00"))
+        _ = translated(mut t, Bound.Clientbound, "named_entity_spawn", from_hex("06{zeros(42usize)}ff"))
+        assert(shown(mut t, "entity_equipment", "05 00 {loaded}").len() == 1usize)
+        let on = shown(mut t, "entity_equipment", "06 00 {loaded}")
+        assert(on[1..] == [up.copy()], "{on}")
+        // Let go after loading, eat with the other hand, then aim again.
+        check(mut t, "entity_metadata", "06 070000 ff", "06 060001 ff")
+        check(mut t, "entity_metadata", "06 070003 ff", "06 060003 ff")
+        check(mut t, "entity_metadata", "06 070000 ff", "06 060001 ff")
+        assert(shown(mut t, "entity_equipment", "06 00 {tag} 00 00")[1..] == [down.copy()])
+        assert(shown(mut t, "entity_equipment", "06 01 {loaded}")[1..] == [other.copy()])
+        assert(shown(mut t, "entity_equipment", "06 00 {loaded}")[1..] == [down.copy(), up.copy()])
+        assert(shown(mut t, "entity_equipment", "06 00 00")[1..] == [down.copy(), other.copy()])
+        assert(shown(mut t, "entity_equipment", "06 01 00")[1..] == [down.copy()])
+    }
+}
+
+@test
 fn somebody_elses_shield_stays_up_when_a_blow_wears_it() {
     let (worn, data) = (id_of(404, Bound.Clientbound, "entity_equipment"), id_of(404, Bound.Clientbound, "entity_metadata"))
     // Entity 6 is a player, 7 a skeleton. Stone in the main hand, and in the other one.
