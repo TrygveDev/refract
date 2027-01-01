@@ -37,7 +37,7 @@ impl Landing {
         let from = at.1 - LEAP - ((at.1 - y - LEAP) / BOOST).ceil().max(0.0) * BOOST
         if y - from <= SAID or y - from > SILENT { return none }
         // The sum is off by the last digit or so, and below a block's top nobody stands.
-        let whole = (from * 16.0).round() / 16.0
+        let whole = (from * 16.0 + 0.5).floor() / 16.0
         return some((x, if (whole - from).abs() < 0.000001 { whole } else { from }, z))
     }
 

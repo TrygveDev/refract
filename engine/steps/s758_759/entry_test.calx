@@ -911,10 +911,7 @@ fn a_place_before_a_seat_or_a_teleport_stays_unsaid() {
     var t = logged_in()
     // Whoever gets into a boat out of the air only looks around from then on.
     lands_untold(mut t)
-    for stands in [true, false, true] {
-        let looks = || { a_move([], [91.0f32, 80.0f32], stands) }
-        assert(up(mut t, "look", looks()) == [sb("look", looks())])
-    }
+    for lands in [true, false, true] { assert(up(mut t, "look", a_move([], [91.0f32, 80.0f32], lands)) == [sb("look", a_move([], [91.0f32, 80.0f32], lands))]) }
     // The server puts them where a jump would have taken them.
     lands_untold(mut t)
     assert(up(mut t, "teleport_confirm", number(7)) == [sb("teleport_confirm", number(7))])
