@@ -221,8 +221,8 @@ pub interface Instance {
     /// Runs the handler `io.call.handler`, which leaves what it did in `io`.
     fn run(mut self, io: mut Io, codec: mut Codec)
 
-    /// Gives the step the connection's settings. They stay here rather than travel in `Io`,
-    /// which every handler run moves twice.
+    /// Gives the step the connection's settings. They stay here rather than travel in `Io`
+    /// with every packet.
     fn configure(mut self, settings: Shared<Settings>)
 
     /// Tells the step which protocol the client at the end of the chain speaks. A step only
