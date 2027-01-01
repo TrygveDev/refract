@@ -207,11 +207,17 @@ export class EveningPlayer {
   /** Into the town, twice along its street at a run, and out again, so that all of it comes anew the next time. */
   async town () {
     const { client } = this
+    // A player who dies here comes back at the village. Running to the old street would take them off its edge.
+    const { deaths } = this.report
+    const died = () => this.report.deaths !== deaths
     const { x, y, z } = streetOf(this.n)
     await this.put(x, y, z, -90)
     if (!await this.until(() => client.position().x > x - 2 && client.block({ x: Math.floor(x), y: FLOOR, z: Math.floor(z) })?.air === false, 10000)) throw new Error('the town never came')
     await sleep(1500)
-    for (const to of [x + WALK, x]) await client.walkTo(to, z, undefined, 20000, { run: true })
+    for (const to of [x + WALK, x]) {
+      if (died()) break
+      await client.walkTo(to, z, died, 20000, { run: true })
+    }
     await this.goHome()
   }
 

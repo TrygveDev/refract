@@ -6,6 +6,7 @@ import mappings.mobs.{MOBS, NEWEST}
 import pipeline.{Mode, Output, Translator}
 import refract.{atlas}
 import settings.{Settings}
+import signs_test.{is_done}
 import state.{Bound, State}
 import steps.s777_778.packs.{PACK}
 import wire.{Writer}
@@ -62,6 +63,7 @@ fn joined(protocol: i32, pack: bool = true) -> Client {
         loaded.varint(0)
         var out = Output.new()
         _ = c.t.serverbound(place(packet_names(protocol, State.Play, Bound.Serverbound), "resource_pack_receive"), loaded.into_bytes(), mut out)
+        is_done(mut c.t, protocol, mut out)
     }
     // The game has to have some land before it gets anything else (`early`). The step says that there is more to a chunk.
     for x in 0..3 {
