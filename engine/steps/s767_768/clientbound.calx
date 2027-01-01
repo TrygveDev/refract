@@ -213,14 +213,7 @@ impl Handler<Store> for PlayerRotation {
 // Sets the position and rotation of entity `id` (relative where `flags` says) and returns it.
 fn moved(s: mut Store, id: i32, x: f64, y: f64, z: f64, yaw: f32, pitch: f32, flags: u32) -> Mob {
     let was = s.entities.get(id) ?? Mob { kind: -1, x: 0.0, y: 0.0, z: 0.0, yaw: 0.0, pitch: 0.0 }
-    let m = from(was, x, y, z, yaw, pitch, flags)
-    s.entities.insert(id, m)
-    return m
-}
-
-// That place and rotation for an entity, relative to `was` where `flags` says.
-fn from(was: Mob, x: f64, y: f64, z: f64, yaw: f32, pitch: f32, flags: u32) -> Mob {
-    return Mob {
+    let m = Mob {
         kind: was.kind,
         x: if (flags & REL_X) != 0 { was.x + x } else { x },
         y: if (flags & REL_Y) != 0 { was.y + y } else { y },
@@ -228,6 +221,8 @@ fn from(was: Mob, x: f64, y: f64, z: f64, yaw: f32, pitch: f32, flags: u32) -> M
         yaw: if (flags & REL_YAW) != 0 { was.yaw + yaw } else { yaw },
         pitch: if (flags & REL_PITCH) != 0 { was.pitch + pitch } else { pitch },
     }
+    s.entities.insert(id, m)
+    return m
 }
 
 /// `entity_teleport` (vanilla `teleport_entity`): 1.21.2 added the velocity, made the rotation
@@ -264,9 +259,15 @@ impl Handler<Store> for EntityTeleport {
         }
         ctx.to_client("entity_teleport", teleport(id, m, ground))
         if ctx.store.seats.mine() != some(id) { return }
-        // The player is on it (`mounts`).
+        // The player is on it (`mounts`). What is relative counts from where their client has it.
         var there = m
-        if let (wx, wy, wz, turned, tipped) = ctx.store.seats.wheel(id) { there = from(Mob { kind: -1, x: wx, y: wy, z: wz, yaw: turned, pitch: tipped }, x, y, z, yaw, pitch, flags) }
+        if let (wx, wy, wz, turned, tipped) = ctx.store.seats.wheel(id) {
+            if flags & REL_X != 0 { there.x = wx + x }
+            if flags & REL_Y != 0 { there.y = wy + y }
+            if flags & REL_Z != 0 { there.z = wz + z }
+            if flags & REL_YAW != 0 { there.yaw = turned + yaw }
+            if flags & REL_PITCH != 0 { there.pitch = tipped + pitch }
+        }
         var w = Writer.new()
         for along in [there.x, there.y, there.z] { w.f64(along) }
         w.f32(there.yaw)
