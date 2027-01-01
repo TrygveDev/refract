@@ -1184,7 +1184,7 @@ An owner never runs Refract alone. A test can put any plugin of [Calcite's publi
 its version and the SHA-256 the directory's `index.json` has for that version:
 
 ```sh
-gh workflow run real-client.yml -f versions="1.8.9 26.4.1" -f sheets=true -f scene='{"beside": ["<id>@<version>:<SHA-256>"], "steps": [...]}'
+gh workflow run real-client.yml -f versions=1.8.9,26.4.1 -f sheets=true -f scene='{"beside": ["<id>@<version>:<SHA-256>"], "steps": [...]}'
 ```
 
 `survival.js --beside` and the other programs with `--beside` take the same name. Each machine downloads the file when its server starts, and the
