@@ -53,6 +53,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.14 to 1.15.2, wolf armor shows how worn it is, with the pack.** The bar hides while you ride.
 - **On 1.8 you can turn the pack on with one click**, if you have used a server's pack in that game before. The chat message has a new button for it, and still tells everybody else to make the folder first.
 - **Up to 1.18.2, no hole stays behind when you are teleported while you dig.** The block was still there for the server, and now you see it again after a second or two. A block you put down at that moment no longer stays as a ghost either.
+- **On 1.9 to 1.21.1, a command or a plugin can teleport the horse or boat you steer.** You were put back where you came from at once, on 0.5.0 too. Whoever sits behind you comes along.
 - **In a data pack's or a plugin's world where time stands still, it is as light as on 26.4, up to 1.21.10.** It was midnight on 1.16 to 1.21.10, and day and night came and went on 1.15.2 and older.
 - **On 1.8 you can stay on top of a shulker.** After at most ten seconds you used to sink into it and be put back again and again, until it moved.
 - **On 1.9 to 26.1 a geyser throws up your boat, your horse and whatever else you steer**, as high as on 26.4. You can steer out of the jet, and the fall hurts as much as it does there.

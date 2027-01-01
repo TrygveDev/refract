@@ -134,6 +134,41 @@ fn entity_teleports_become_absolute() {
 }
 
 @test
+fn a_mount_goes_along_with_a_teleport() {
+    let zeros = "00000000000000000000000000000000"
+    let one = "3ff0000000000000"
+    let two = "4000000000000000"
+    let nil = "0000000000000000"
+    let still = "{nil}{nil}{nil}"
+    let (goes, wheel) = (cb("entity_teleport"), cb("vehicle_move"))
+    var t = translator(State.Play)
+    // The player is 7. A horse (66) at (1, 0, 0), which nobody is on.
+    _ = down(mut t, State.Play, "login", String("000000070000000000000000000000000000000000000000000000000000"))
+    _ = down(mut t, State.Play, "spawn_entity", "08{zeros}42{one}{nil}{nil}00000000000000000000")
+    let put = "08{two}{one}{nil}{still}42b40000000000000000000000"
+    assert(down(mut t, State.Play, "entity_teleport", put.copy()) == ["{goes}:08{two}{one}{nil}400000"])
+    // Somebody else on it, and the player on another.
+    assert(down(mut t, State.Play, "set_passengers", String("080109")).len() == 1usize)
+    assert(down(mut t, State.Play, "set_passengers", String("0a0107")).len() == 1usize)
+    assert(down(mut t, State.Play, "entity_teleport", put.copy()).len() == 1usize)
+    // The player on it.
+    _ = down(mut t, State.Play, "set_passengers", String("0a00"))
+    _ = down(mut t, State.Play, "set_passengers", String("080107"))
+    let told = down(mut t, State.Play, "entity_teleport", put.copy())
+    assert(told == ["{goes}:08{two}{one}{nil}400000", "{wheel}:{two}{one}{nil}42b4000000000000"], "{told}")
+    // What the server says of its place all the time is no teleport.
+    let synced = down(mut t, State.Play, "sync_entity_position", "08{one}{one}{one}{still}000000000000000000")
+    assert(synced == ["{goes}:08{one}{one}{one}000000"], "{synced}")
+    // One block up from where it is, and turned as it is. The client had steered it on to (2, 2, 2) by then.
+    assert(up(mut t, State.Play, "vehicle_move", "{two}{two}{two}42b4000000000000") == ["{sb("vehicle_move")}:{two}{two}{two}42b4000000000000"])
+    let higher = down(mut t, State.Play, "entity_teleport", "08{nil}{one}{nil}{still}00000000000000000000001f00")
+    assert(higher == ["{goes}:08{one}{two}{one}000000", "{wheel}:{two}4008000000000000{two}42b4000000000000"], "{higher}")
+    // They got off.
+    _ = down(mut t, State.Play, "set_passengers", String("0800"))
+    assert(down(mut t, State.Play, "entity_teleport", put.copy()).len() == 1usize)
+}
+
+@test
 fn a_move_behind_a_teleport_counts_from_before_it() {
     let zeros = "00000000000000000000000000000000"
     let one = "3ff0000000000000"
