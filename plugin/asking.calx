@@ -130,10 +130,13 @@ impl Asking {
         var room = PORTION
         // How fast a block breaks is asked first: the player is at it.
         let digs = first(mut self.waiting.digs, mut room)
+        // They are of this second, and make one message.
+        let idles = self.waiting.idles.copy()
+        self.waiting.idles.clear()
         let p = Questions {
             digs: digs, aims: first(mut self.waiting.aims, mut room), picks: first(mut self.waiting.picks, mut room), looks: first(mut self.waiting.looks, mut room),
             asks: first(mut self.waiting.asks, mut room), around: first(mut self.waiting.around, mut room), halves: first(mut self.waiting.halves, mut room),
-            tried: first(mut self.waiting.tried, mut room), springs: self.waiting.springs.take(), idles: self.waiting.idles.drain()
+            tried: first(mut self.waiting.tried, mut room), springs: self.waiting.springs.take(), idles: idles
         }
         // Each kind is a message.
         self.flying = p.sizes()[..].filter(|n| n > 0).len()
