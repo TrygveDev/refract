@@ -1705,6 +1705,22 @@ fn in_the_frame(rig: Rig) -> List<i32> {
     return out
 }
 
+// How the head or the arm of each stand is turned that the client hears of, in degrees about x, y and z. It is the last thing said of one.
+fn turns_told(rig: Rig) -> List<[i32; 3]> {
+    var out = List<[i32; 3]>()
+    for (i, name) in rig.names().enumerate() {
+        let said = rig.out.body(rig.out.to_client[i])
+        if name != "entity_metadata" or said.len() < 16usize or said[said.len() - 14usize] != 8 { continue }
+        var r = Reader.new(said[said.len() - 13usize..])
+        var all: [i32; 3] = [0; 3]
+        for n in 0usize..3usize {
+            all[n] = i32.wrap(i64.saturate((f64(r.f32()!) + 0.5).floor()))
+        }
+        out.push(all)
+    }
+    return out
+}
+
 fn frame_comes(rig: mut Rig, id: i32, at: f64 = 8.5) {
     var w = Writer.new()
     w.varint(id)
@@ -1739,6 +1755,8 @@ fn a_glow_item_frame_shines_with_the_pack() {
         told.sort()
         assert(told == [full, MODEL_BASE + BACK], "{client}: {told}")
         assert(in_the_frame(rig) == [full], "{client}: {in_the_frame(rig)}")
+        // Both look out of the wall, as the stand does.
+        assert(turns_told(rig).all(|how| how == [0, 0, 0]), "{client}: {turns_told(rig)}")
         // A middle click in creative mode takes it as it is in the frame, and it is plain stone.
         for (number, usual) in [(full, 0), (MODEL_BASE + FULLER + 20, MODEL_BASE + 20), (MODEL_BASE + 20, MODEL_BASE + 20)] {
             assert(picked(mut rig, number) == usual, "{client}, {number}: {picked(mut rig, number)}")
@@ -1746,6 +1764,7 @@ fn a_glow_item_frame_shines_with_the_pack() {
         // It is turned, which is another pose and nothing in the frame.
         _ = rig.server("entity_metadata", frame_told(6, [], [10, 1, 3]))
         assert(worn_told(rig) == [full], "{client}: {worn_told(rig)}")
+        assert(turns_told(rig).contains([0, 0, 135]), "{client}: {turns_told(rig)}")
         // Nobody sees the frame, so its back is gone, and then there is nothing in it.
         _ = rig.server("entity_metadata", frame_told(6, [], [0, 0, 0x20]))
         assert(worn_told(rig) == [full] and rig.names().contains("entity_destroy"), "{client}: {worn_told(rig)} {rig.names()}")
