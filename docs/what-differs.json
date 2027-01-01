@@ -239,6 +239,6 @@
   {"up_to": "1.8.9", "what": "light blocks stay invisible while you hold one", "how": "read in code"},
   {"up_to": "1.8.9", "what": "press jump twice in the air to open your elytra. Turns lag a little and hitting a wall hurts more on a slow connection", "how": "measured"},
   {"up_to": "1.8.1", "what": "with the pack, stairs, slabs, carpets, pressure plates, snow layers, daylight detectors and dragon eggs stand on their edge when dropped or in a frame. 1.8.2 to 1.8.9 show them right", "how": "measured"},
-  {"up_to": "1.8.1", "what": "with the pack, fences and buttons are a sixth larger when dropped or in a frame", "how": "measured"},
+  {"up_to": "1.8.1", "what": "with the pack, fences are a sixth larger when dropped or in a frame", "how": "measured"},
   {"up_to": "1.8", "what": "with the pack, newer blocks shown with their own textures turn into older look-alikes for you after your first click on one, until you join again", "how": "measured"}
 ]

@@ -668,8 +668,8 @@ need (`plates.js`, `WORTH`): first what whole walls and floors are built of, the
 players build. Glazed terracotta, concrete powder and workbenches with four different sides wait.
 
 **Which items.** Every item 1.8 draws as a block on a head and whose one side a picture can cover: whole blocks, stairs, slabs, carpets, pressure plates, a layer of snow and the daylight detector. The rest of a player's
-blocks are left out for what others wear in their place (`HATS`): what teams, snow golems, shops and minigames put on heads most keeps its own look. Fences, walls, buttons and the dragon egg are too small for a whole side.
-They carry a quarter of one, and so do the infested stones and the old wooden slab.
+blocks are left out for what others wear in their place (`HATS`): what teams, snow golems, shops and minigames put on heads most keeps its own look. Fences, walls and the dragon egg are too small for a whole side.
+They carry a quarter of one, and so do the infested stones, the bookshelf and the melon.
 
 | | What Refract does about it |
 |---|---|
@@ -708,9 +708,9 @@ A slab or a stair goes as one that 1.8 has, and armor stands put the pictures of
 | **A quarter on the half of a floor that is nearer to its stand's feet** would have them a sixteenth of a block in the place behind, and be as dark as that where a wall is | It is turned by half (`lit` in `plates.js`), and its feet are in its own place |
 | **An upper quarter has its stand inside the place beside it**, half a block up, and 1.8 puts no solid block there: beside an upper slab and at the ends of stairs | Refract makes that click itself, as [under a whole block](#whole-blocks-on-18). It has a look meet stairs where that game has it: at the lower half or the step, and at a corner as if it were straight (`BlockStairs.collisionRayTrace`, *read in the 1.8.9 jar*; `STEPS` in `tools/blocks/aims.mjs`) |
 | **A quarter is half as wide**, so with the same lean its far edge would come out half as far | It leans twice as far |
-| **The item shines through.** Fences and buttons are thin | Drawn on a graphics card the way 1.8 does, the item itself was at most 0.35 % of a floor or a wall of quarters 1 to 11 blocks away, for the buttons, and 0.8 % with the eyes 0.6 blocks over it. In a ceiling 1 to 2 blocks over the eyes the picture for the back, which is as bright as a floor there, was 0.02 to 0.06 %, as in one of whole blocks. Without a graphics card it was 0.45 % |
+| **The item shines through.** Fences are thin | Drawn on a graphics card the way 1.8 does, the item itself was at most 0.35 % of a floor or a wall of quarters 1 to 11 blocks away, for the buttons, and 0.8 % with the eyes 0.6 blocks over it. In a ceiling 1 to 2 blocks over the eyes the picture for the back, which is as bright as a floor there, was 0.02 to 0.06 %, as in one of whole blocks. Without a graphics card it was 0.45 % |
 | **The petrified oak slab** has an item of its own in 1.8 too, but no picture: the game names a model for it and never loads it (*read in the 1.8 and 1.8.9 jars*) | It goes as an oak slab, and carries nothing |
-| **A fence and a button are too small for a quarter**, as 1.8 draws an item in a pack at most four times as large | Their models are a sixth larger in the pack, and everything that shows them makes them that much smaller again (`larger` and `smaller` in `plates.js`). 1.8 and 1.8.1 have no word for the ground and a frame, so they are a sixth larger there |
+| **A fence is too small for a quarter**, as 1.8 draws an item in a pack at most four times as large | Its model is a sixth larger in the pack, and everything that shows it makes it that much smaller again (`larger` and `smaller` in `plates.js`). 1.8 and 1.8.1 have no word for the ground and a frame, so it is a sixth larger there |
 
 ### In the hand
 

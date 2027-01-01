@@ -26,10 +26,10 @@ const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
  * black with any pack. It is the only item of that game like this.
  */
 const HATS = {
-  oak_planks: 'spruce_planks birch_planks jungle_planks acacia_planks dark_oak_planks oak_stairs spruce_stairs birch_stairs jungle_stairs acacia_stairs dark_oak_stairs oak_slab spruce_slab birch_slab jungle_slab acacia_slab dark_oak_slab oak_pressure_plate daylight_detector oak_fence spruce_fence birch_fence jungle_fence acacia_fence dark_oak_fence oak_button',
+  oak_planks: 'spruce_planks birch_planks jungle_planks acacia_planks dark_oak_planks oak_stairs spruce_stairs birch_stairs jungle_stairs acacia_stairs dark_oak_stairs oak_slab spruce_slab birch_slab jungle_slab acacia_slab dark_oak_slab oak_pressure_plate daylight_detector oak_fence spruce_fence birch_fence jungle_fence acacia_fence dark_oak_fence bookshelf',
   crafting_table: 'note_block jukebox',
   oak_log: 'spruce_log birch_log jungle_log acacia_log dark_oak_log',
-  stone: 'andesite polished_andesite cobblestone mossy_cobblestone gravel bedrock stone_bricks mossy_stone_bricks cracked_stone_bricks chiseled_stone_bricks coal_ore iron_ore gold_ore lapis_ore redstone_ore diamond_ore emerald_ore cobblestone_stairs stone_brick_stairs cobblestone_slab stone_brick_slab smooth_stone_slab stone_pressure_plate infested_stone infested_stone_bricks cobblestone_wall mossy_cobblestone_wall stone_button',
+  stone: 'andesite polished_andesite cobblestone mossy_cobblestone gravel bedrock stone_bricks mossy_stone_bricks cracked_stone_bricks chiseled_stone_bricks coal_ore iron_ore gold_ore lapis_ore redstone_ore diamond_ore emerald_ore cobblestone_stairs stone_brick_stairs cobblestone_slab stone_brick_slab smooth_stone_slab stone_pressure_plate infested_stone infested_stone_bricks cobblestone_wall mossy_cobblestone_wall',
   furnace: 'dispenser dropper piston sticky_piston',
   sandstone: 'sand chiseled_sandstone cut_sandstone end_stone end_portal_frame sandstone_stairs sandstone_slab',
   bricks: 'granite polished_granite terracotta brick_stairs brick_slab',
@@ -43,7 +43,7 @@ const HATS = {
   orange_wool: 'red_sand red_sandstone chiseled_red_sandstone cut_red_sandstone command_block orange_terracotta red_sandstone_stairs red_sandstone_slab orange_carpet infested_chiseled_stone_bricks',
   yellow_wool: 'sponge wet_sponge yellow_terracotta yellow_carpet',
   lime_wool: 'lime_terracotta lime_carpet',
-  green_wool: 'green_terracotta green_carpet infested_mossy_stone_bricks',
+  green_wool: 'green_terracotta green_carpet infested_mossy_stone_bricks melon',
   cyan_wool: 'prismarine prismarine_bricks dark_prismarine cyan_terracotta cyan_carpet',
   light_blue_wool: 'packed_ice light_blue_terracotta light_blue_carpet',
   blue_wool: 'lapis_block blue_terracotta blue_carpet',
@@ -60,7 +60,7 @@ const FILES = {
   cut_sandstone: 'smooth_sandstone', cut_red_sandstone: 'smooth_red_sandstone', snow_block: 'snow', nether_bricks: 'nether_brick', nether_quartz_ore: 'quartz_ore', quartz_pillar: 'quartz_column',
   stone_bricks: 'stonebrick', mossy_stone_bricks: 'mossy_stonebrick', cracked_stone_bricks: 'cracked_stonebrick', chiseled_stone_bricks: 'chiseled_stonebrick',
   terracotta: 'hardened_clay', light_gray_terracotta: 'silver_stained_hardened_clay', cobblestone_stairs: 'stone_stairs', smooth_stone_slab: 'stone_slab',
-  light_gray_carpet: 'silver_carpet', snow: 'snow_layer', oak_pressure_plate: 'wooden_pressure_plate', oak_button: 'wooden_button',
+  light_gray_carpet: 'silver_carpet', snow: 'snow_layer', oak_pressure_plate: 'wooden_pressure_plate', melon: 'melon_block',
   infested_stone: 'stone_monster_egg', infested_stone_bricks: 'stone_brick_monster_egg', infested_mossy_stone_bricks: 'mossy_brick_monster_egg',
   infested_cracked_stone_bricks: 'cracked_brick_monster_egg', infested_chiseled_stone_bricks: 'chiseled_brick_monster_egg'
 }
@@ -69,8 +69,9 @@ export const fileOf = name => FILES[name] ?? (/_terracotta$/.test(name) ? name.r
 /** The items that carry pictures, as { name, hat }. */
 export const CARRIERS = Object.entries(HATS).flatMap(([hat, names]) => names.split(' ').map(name => ({ name, hat })))
 
-// Those that are only large enough for a quarter of a picture, stones that go as newer blocks already (`dressStones` in old.js, `redressed`), and what hardly anybody ever has.
-const QUARTERS = /^infested_|_(fence|wall|button)$|^dragon_egg$/
+// Those that are only large enough for a quarter of a picture, stones that go as newer blocks already (`dressStones` in old.js, `redressed`), and two whole blocks in place of the buttons. A button is so thin that it showed
+// through its picture in 9 of 100 views right before it in Mojang's own 1.8.9, where a fence did in 5 and an infested stone in none.
+const QUARTERS = /^infested_|_(fence|wall)$|^(dragon_egg|bookshelf|melon)$/
 export const SMALLER = CARRIERS.filter(c => QUARTERS.test(c.name))
 export const LARGER = CARRIERS.filter(c => !QUARTERS.test(c.name))
 
@@ -104,10 +105,9 @@ const SHAPES = {
   fence: {
     small: { thick: 6e-6, shines: 11 }, own: true, large: true, over: [6, 0, 10, 16].map(large), near: large(0), fronts: [[12, 6, 10, 0, 16], [-2, 7, 9, 13, 15], [-2, 7, 9, 5, 7]].map(a => a.map(large)),
     behind: [[4, 6, 10, 0, 16], [16, 6, 10, 0, 16], [18, 7, 9, 13, 15], [18, 7, 9, 5, 7]].map(a => a.map(large))
-  },
-  button: { small: { shines: 13 }, own: true, large: true, over: [5, 6, 11, 10].map(large), near: large(6), behind: [[10, 5, 11, 6, 10].map(large)] }
+  }
 }
-export const shapeOf = name => SHAPES[name] ? name : /_(stairs|slab|pressure_plate|carpet|wall|fence|button)$/.exec(name)?.[1] ?? 'cube'
+export const shapeOf = name => SHAPES[name] ? name : /_(stairs|slab|pressure_plate|carpet|wall|fence)$/.exec(name)?.[1] ?? 'cube'
 
 // Where a point of a model that lies is once it stands with its lower side to the north, and which side each of its sides is then.
 const stood = ([x, y, z]) => [x, 16 - z, y]
@@ -198,7 +198,7 @@ const INSET = 0.004
 const DEEPER = 4
 const THICK = 6e-6
 // A quarter of a side takes a fourth of the time to paint, and with fewer pictures it had twice the specks. So it has as many as what is thin. Most of these items are thin themselves, and the picture lies closer to
-// them for it: drawn like the 600 views above, 1 of 100 had a patch of a cube, 8 of a wall, 10 of the dragon egg, 11 of a fence and 13 of a button, where it was 6, 37, 48, 53 and 46 with 0.015 and 0.000006.
+// them for it: drawn like the 600 views above, 1 of 100 had a patch of a cube, 8 of a wall, 10 of the dragon egg and 11 of a fence, where it was 6, 37, 48 and 53 with 0.015 and 0.000006.
 const paintOf = (shape, part) => {
   const { inset = INSET, copies = COPIES, thick = THICK, small } = SHAPES[shape]
   return part < 1 ? { inset: 0.002, copies: COPIES, thick: 8e-6, ...small } : { inset, copies, thick }
@@ -574,7 +574,7 @@ export function inTurn (costs, turns) {
 
 // Which item carries which of `pictures`, as [{ name, hat, picture }]: each is on the one that looks most like it, so that what is seen of the item for once (`COPIES`) is hardly seen as such.
 // `choose` has first what a player meets most. Those go on whole blocks, which are cheap to paint and show the item least, then on stairs and slabs, and the last on what still takes `COPIES` (`turn` in `SHAPES`).
-// Quarters of a side all cost the same to paint. What they are on shines through more often the thinner it is, so a fence gets a picture of nearly its own color, and what has none goes on an infested stone: pale oak, purpur and warped planks.
+// Quarters of a side all cost the same to paint. What they are on shines through more often the thinner it is, so a fence gets a picture of nearly its own color, and what has none goes on a whole block: pale oak, purpur and warped planks.
 function alike ({ newest, client }, pictures, carriers, part = 1) {
   const ofItem = ({ name }) => {
     const { elements, textures } = resolve(client, `item/${fileOf(name)}`)

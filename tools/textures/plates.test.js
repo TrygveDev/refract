@@ -28,7 +28,7 @@ test('a picture lies on its side of the block, a hair outside it', () => {
 })
 
 test('a quarter of a picture lies on its quarter of a side, in the middle of a block as well', () => {
-  assert.deepEqual(SMALL.toSorted(), ['button', 'cube', 'dragon_egg', 'fence', 'wall'])
+  assert.deepEqual(SMALL.toSorted(), ['cube', 'dragon_egg', 'fence', 'wall'])
   for (const shape of SMALL) {
     const [front] = quadsOf(shape, 0.5).reverse()
     for (const side of [0, 1, 2, 3, 4, 5]) {
@@ -71,7 +71,6 @@ test('all of an item is covered on a head, its back as well', () => {
   const parts = {
     wall: [box([4, 0, 4], [12, 16, 12], all), box([5, 0, 0], [11, 13, 16], all)],
     fence: larger([box([6, 0, 0], [10, 16, 4], all), box([6, 0, 12], [10, 16, 16], all), box([7, 13, -2], [9, 15, 18], all), box([7, 5, -2], [9, 7, 18], all)]),
-    button: larger([box([5, 6, 6], [11, 10, 10], all)]),
     dragon_egg: standing(outside([box([6, 15, 6], [10, 16, 10], all), box([5, 14, 5], [11, 15, 11], all), box([3, 11, 3], [13, 13, 13], all), box([2, 8, 2], [14, 11, 14], all), box([1, 3, 1], [15, 8, 15], all), box([2, 1, 2], [14, 3, 14], all), box([3, 0, 3], [13, 1, 13], all), box([5, 13, 5], [11, 14, 11], all)]))
   }
   for (const shape of SMALL) for (const part of [0.5, 1]) assert.deepEqual(uncovered([...{ ...items, ...parts }[shape], ...quadsOf(shape, part)]), [], shape)
