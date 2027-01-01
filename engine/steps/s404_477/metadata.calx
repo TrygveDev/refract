@@ -3,6 +3,7 @@ module steps.s404_477.metadata
 
 import step.{Ctx}
 import steps.s404_477.hands.{FLAGS}
+import steps.s404_477.in_use.{say}
 import steps.s404_477.stacks.{slot}
 import steps.s404_477.store.{Store}
 import steps.s498_573.forms.{value}
@@ -174,9 +175,14 @@ pub fn entries(ctx: mut Ctx<Store>, id: i32, kind: i32, name: str, w: mut Writer
         w.u8(index)
         if e.index == FLAGS and e.serializer == S_BYTE and living(kind) {
             let flags = try ctx.r.u8()
-            if ctx.store.player == some(id) { ctx.store.hands.tell(flags) } else { ctx.store.hands.tell_of(id, flags) }
+            if ctx.store.player == some(id) {
+                ctx.store.hands.tell(flags)
+            } else {
+                if ctx.store.hands.changes_hand(id, flags) { say(mut ctx, id, 0) }
+                ctx.store.hands.tell_of(id, flags)
+            }
             w.varint(S_BYTE)
-            w.u8(flags)
+            w.u8(ctx.store.hands.aim(id, flags))
             continue
         }
         if living(kind) and e.index == 13 and e.serializer == S_BYTE {

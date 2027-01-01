@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { deflateSync } from 'node:zlib'
 import { embedded, stale } from './build.js'
 import { CLIENTS, meta } from './clients.js'
-import { GUARD, LYING, OWN, blocks, items, stateOf, states, statesOf } from './data.js'
+import { GUARD, LYING, OWN, RAISED, blocks, items, stateOf, states, statesOf } from './data.js'
 import { Files, PATTERNS, SINCE, bare, resolve } from './files.js'
 import { NUMBERS, dressItems, dressWorn, looksRight, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
@@ -447,7 +447,7 @@ test('a spear is drawn charged for somebody the server says so of, and for the p
 test('wolf armor goes as what wears out and does nothing, but for a rider, a bucket with a sulfur cube or powder snow as what only swings the arm, and a spyglass as what does nothing', () => {
   const [wolf, cube, snow, glass] = ['wolf_armor', 'sulfur_cube_bucket', 'powder_snow_bucket', 'spyglass'].map(name => items.get(name).id)
   const missing = [{ name: 'wolf_armor', id: wolf, base: 'iron_horse_armor' }, { name: 'sulfur_cube_bucket', id: cube, base: 'bucket' }, { name: 'powder_snow_bucket', id: snow, base: 'bucket' }, { name: 'spyglass', id: glass, base: 'compass' }]
-  const flat = Object.fromEntries(['iron_horse_armor', 'bucket', 'compass', 'oak_boat', 'warped_fungus_on_a_stick'].map(name => [`item/${name}`, { parent: 'item/generated', textures: { layer0: `item/${name}` } }]))
+  const flat = Object.fromEntries(['iron_horse_armor', 'bucket', 'compass', 'oak_boat', 'warped_fungus_on_a_stick', 'bow', 'spyglass_in_hand'].map(name => [`item/${name}`, { parent: 'item/generated', textures: { layer0: `item/${name}` } }]))
   const newer = Object.fromEntries(missing.flatMap(({ name }) => [[`item/${name}`, { parent: 'item/generated', textures: { layer0: `item/${name}` } }], [`items/${name}`, { model: { type: 'minecraft:model', model: `minecraft:item/${name}` } }]]))
   const dressed = protocol => {
     const files = new Files({ ...jar({ 'item/generated': {}, ...flat, ...newer }), has: () => true }, { ...jar({ 'item/generated': {}, ...flat }), version: 'test' }, protocol)
@@ -457,7 +457,7 @@ test('wolf armor goes as what wears out and does nothing, but for a rider, a buc
   for (const protocol of [477, 735, 765]) {
     const stick = 'warped_fungus_on_a_stick'
     const [list, looks] = dressed(protocol)
-    assert.deepEqual(list.map(i => [i.id, i.as]), [[wolf, stick], [wolf + GUARD, undefined], [cube, 'oak_boat'], [snow, 'oak_boat'], [glass, 'iron_horse_armor']], `protocol ${protocol}`)
+    assert.deepEqual(list.map(i => [i.id, i.as]), [[wolf, stick], [wolf + GUARD, undefined], [cube, 'oak_boat'], [snow, 'oak_boat'], [glass, 'iron_horse_armor'], [glass + RAISED, 'bow']], `protocol ${protocol}`)
     // It looks the same on a mount.
     for (const [base, id] of [['oak_boat', cube], ['oak_boat', snow], [stick, wolf], ['iron_horse_armor', wolf + GUARD], ['iron_horse_armor', glass]]) {
       assert.ok(looks(base).includes(`${NUMBERS + id}`), `${base} on ${protocol}`)
@@ -471,17 +471,22 @@ test('a goat horn and a bundle are held up as a shield at hand, by a game that h
   const at = name => ({ name, id: items.get(name).id, base: name === 'goat_horn' ? 'bone' : 'saddle' })
   const [horn, plain, red] = ['goat_horn', 'bundle', 'red_bundle'].map(at)
   const flat = name => [`item/${name}`, { parent: 'item/generated', textures: { layer0: `item/${name}` } }]
-  const own = { 'item/generated': {}, ...Object.fromEntries(['bone', 'golden_horse_armor', 'saddle', 'shield', 'bundle'].map(flat)) }
+  const own = { 'item/generated': {}, ...Object.fromEntries(['bone', 'golden_horse_armor', 'saddle', 'shield', 'bow', 'bundle'].map(flat)) }
   const newer = { ...own, ...Object.fromEntries(['goat_horn', 'tooting_goat_horn', 'red_bundle'].map(flat)), ...Object.fromEntries([horn, plain, red].map(({ name }) => [`items/${name}`, { model: { type: 'minecraft:model', model: `minecraft:item/${name}` } }])) }
+  newer['item/tooting_goat_horn'].display = { thirdperson_righthand: { translation: [1, 2, 4] }, thirdperson_lefthand: { translation: [1, 2, 3] } }
   const dressed = (protocol, missing) => {
     const files = new Files({ ...jar(newer), has: () => true }, { ...jar(own), version: 'test' }, protocol)
     files.texture = () => {}
-    return [dressItems(files, missing, name => name).map(i => [i.id, i.as]), files.files.get('assets/minecraft/models/item/shield.json')?.edits.at(-1)[2] ?? '']
+    const list = dressItems(files, missing, name => name).map(i => [i.id, i.as])
+    assert.deepEqual(files.files.get('assets/refract/models/item/blowing.json')?.edits.map(e => e[2]), missing.includes(horn) ? ['5.25', '4.25'] : undefined)
+    return [list, ...['shield', 'bow'].map(n => files.files.get(`assets/minecraft/models/item/${n}.json`)?.edits.at(-1)[2] ?? '')]
   }
   const all = [horn, plain, red]
   for (const protocol of [477, 754]) {
-    const [list, shield] = dressed(protocol, all)
-    assert.deepEqual(list, all.flatMap(({ name, id }) => [[id, name === 'goat_horn' ? 'golden_horse_armor' : undefined], [id + GUARD, 'shield']]), `protocol ${protocol}`)
+    const [list, shield, bow] = dressed(protocol, all)
+    assert.deepEqual(list, all.flatMap(({ name, id }) => [[id, name === 'goat_horn' ? 'golden_horse_armor' : undefined], [id + GUARD, 'shield'], ...name === 'goat_horn' ? [[id + RAISED, 'bow']] : []]), `protocol ${protocol}`)
+    const arms = JSON.parse(`{${bow.slice(1)}}`).overrides.filter(o => o.predicate.custom_model_data === NUMBERS + horn.id + RAISED)
+    assert.deepEqual(arms.map(o => [o.model, o.predicate.pulling]), [['minecraft:item/goat_horn', undefined], ['refract:item/blowing', 1]])
     // Only the horn looks another way while it is used.
     const { overrides } = JSON.parse(`{${shield.slice(1)}}`)
     const up = overrides.filter(o => o.predicate.blocking && o.predicate.custom_model_data)
@@ -494,6 +499,9 @@ test('a goat horn and a bundle are held up as a shield at hand, by a game that h
     const { looks, bases } = dressWorn(files, all, name => name, name => items.get(name).maxDurability, items)
     const arms = bases.find(b => b.name === 'shield')
     const on = id => looks.find(i => i.id === id)
+    const raised = on(horn.id + RAISED)
+    assert.equal(raised.as, 'bow')
+    assert.deepEqual(bases.find(b => b.name === 'bow').models[raised.look - 1], ['item/goat_horn', 'refract:item/blowing'])
     for (const { name, id } of all) {
       assert.equal(on(id).as, name === 'goat_horn' ? 'golden_sword' : 'stone_sword')
       assert.equal(on(id + GUARD).as, 'shield')
@@ -508,7 +516,7 @@ test('a goat horn and a bundle are held up as a shield at hand, by a game that h
     }
   }
   // 1.17 has a bundle, which the others go as there.
-  assert.deepEqual(dressed(758, [horn, { ...red, base: 'bundle' }])[0], [[horn.id, 'golden_horse_armor'], [horn.id + GUARD, 'shield'], [red.id, undefined]])
+  assert.deepEqual(dressed(758, [horn, { ...red, base: 'bundle' }])[0], [[horn.id, 'golden_horse_armor'], [horn.id + GUARD, 'shield'], [horn.id + RAISED, 'bow'], [red.id, undefined]])
   assert.deepEqual(dressed(759, [{ ...red, base: 'bundle' }])[0], [[red.id, undefined]])
 })
 

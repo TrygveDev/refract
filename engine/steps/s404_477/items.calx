@@ -4,7 +4,9 @@ module steps.s404_477.items
 
 import step.{Ctx, Handler}
 import steps.s498_573.forms.{recipe}
-import steps.s404_477.in_use.{go_on, goes_on}
+import steps.s404_477.hands.{can_aim}
+import steps.s404_477.in_use.{go_on, goes_on, say}
+import steps.s404_477.metadata.{PLAYER}
 import steps.s404_477.shelf.{BLAST_FURNACE, FURNACE, KNOWN, NOWHERE, SMOKER}
 import steps.s404_477.stacks.{in_window, slot}
 import steps.s404_477.store.{Store}
@@ -118,7 +120,8 @@ impl Handler<Store> for Equipment {
         let where = try ctx.r.varint()
         var w = Writer.new()
         w.varint(id)
-        if ctx.store.kinds.get(id) == some(31) and where == 4 {
+        let kind = ctx.store.kinds.get(id)
+        if kind == some(31) and where == 4 {
             // Horse chest equipment used to be an integer metadata field: iron, gold or diamond. Leather is new, and iron as an item.
             let item = if try ctx.r.present() { try ctx.r.varint() } else { 0 }
             w.u8(16)
@@ -130,10 +133,36 @@ impl Handler<Store> for Equipment {
         }
         w.varint(where)
         note(mut ctx)
+        let at = ctx.r.mark()
         try slot(ctx.store.down, mut ctx.r, mut w)
         ctx.to_client("entity_equipment", w)
+        if can_aim(ctx.words.client, where) and ctx.store.player != some(id) and kind == some(PLAYER) {
+            let end = ctx.r.mark()
+            ctx.r.seek(at)
+            let charged = try loaded(mut ctx.r)
+            ctx.r.seek(end)
+            if let (before, after) = ctx.store.hands.crossbow(id, where, charged) {
+                if before != 0 { say(mut ctx, id, 0) }
+                if after != 0 { say(mut ctx, id, after) }
+            }
+        }
         goes_on(mut ctx, id, where)
     }
+}
+
+// In 1.14 a crossbow is 856. With a pack it can already be a bow (525), with the same Charged byte.
+fn loaded(r: mut Reader) -> bool ! Error {
+    if not (try r.present()) { return false }
+    let item = try r.varint()
+    if item != 856 and item != 525 { return false }
+    _ = try r.i8()
+    if (try r.u8()) != 10 { return false }
+    let name = try r.u16()
+    try r.skip(usize(name))
+    let (kind, start) = r.field_at("Charged") else return false
+    if kind != 1 { return false }
+    r.seek(start)
+    return (try r.u8()) != 0
 }
 
 /// `advancements` (vanilla `update_advancements`): each display's title, description and icon.

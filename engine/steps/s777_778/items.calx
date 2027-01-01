@@ -50,7 +50,7 @@ import steps.s777_778.own_lines
 import steps.s777_778.quiet.{quiet}
 import steps.s777_778.told.{Listed, tell}
 import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, Unseen, leave_out, put, unshow}
-import textures.looks.{GUARD, LYING, OWN}
+import textures.looks.{GUARD, LYING, OWN, RAISED}
 import textures.trims.{LACKS_PATTERNS, PICTURED, off_copper, on_copper}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
@@ -160,6 +160,7 @@ const IDLED: str = "Refract|idle"
 const FIRST_BUNDLE: i32 = 1177
 const LAST_BUNDLE: i32 = 1193
 pub const GOAT_HORN: i32 = 1530
+const SPYGLASS: i32 = 1212
 /// The games in which a stack can say itself how it is used, and that don't know a spear: 1.21.2 to 1.21.10. What a spear in a hand is there says that it is held up like a shield (`ItemUseAnimation.BLOCK`), for an
 /// hour, as nobody may be seen to finish. Of the ways these games have that is closest to the arm of 1.21.11 (`SpearAnimations.thirdPersonHandUse`): raised 54 degrees and not 44, along the look.
 const HOLDS_FROM: i32 = 768
@@ -329,7 +330,7 @@ impl Items {
 
     /// A stack that somebody has on or, if `held`, in their hand (`set_equipment`): as `slot`, but for armor that the client would see as
     /// another (`armor`).
-    pub fn on_somebody(self, r: mut Reader, w: mut Writer, held: bool) ! Error {
+    pub fn on_somebody(self, r: mut Reader, w: mut Writer, held: bool, player: bool) ! Error {
         let count = try r.varint()
         if count <= 0 {
             w.varint(0)
@@ -347,7 +348,8 @@ impl Items {
                 item = leather
             }
         }
-        w.varint(try self.stand_in(item, mut patch, 0, true, stays_usual(item, self.client), if held and not own_only(item) { GUARD } else { LYING }))
+        let look = if held and player and (item == GOAT_HORN or item == SPYGLASS) { RAISED } else if held and not own_only(item) { GUARD } else { LYING }
+        w.varint(try self.stand_in(item, mut patch, 0, true, stays_usual(item, self.client), look))
         patch.write(mut w)
     }
 

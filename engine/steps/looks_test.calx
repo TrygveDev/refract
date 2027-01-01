@@ -6973,6 +6973,7 @@ fn on_1_8_nobody_holds_a_lantern() ! Error {
 }
 
 const GOAT_HORN: i32 = 1530
+const BOW: i32 = 1031
 const BUNDLE: i32 = 1177
 const RED_BUNDLE: i32 = 1192
 const LAST_BUNDLE: i32 = 1193
@@ -7043,6 +7044,15 @@ fn a_horn_and_a_bundle_are_a_shield_in_the_players_own_hands() ! Error {
             rig.login()
             _ = rig.server("chunk_batch_start", Writer.new())
             assert(rig.answer(answer).is_empty())
+            var other = Writer.new()
+            other.varint(78)
+            other.uuid(Uuid { most: 1, least: 78 })
+            other.varint(i32.wrap(MOBS[..].position(|mob| mob.0 == "player")!))
+            other.raw([0; 29])
+            _ = rig.server("spawn_entity", other)
+            var chunk = Writer.new()
+            chunk.raw([0; 8])
+            _ = rig.server("map_chunk", chunk)
             for (item, up, usual) in [(GOAT_HORN, blows, resting), (RED_BUNDLE, empties, red)] {
                 for (slot, in_hand) in [(20, false), (OTHER_HAND, true), (HELD, true)] {
                     let (stack, back) = try there_and_back(mut rig, item, "0000", slot)
@@ -7050,14 +7060,18 @@ fn a_horn_and_a_bundle_are_a_shield_in_the_players_own_hands() ! Error {
                     assert(back == untouched(item, "0000", slot), "{client}, {answer}, {slot}: {item} came back as {back}")
                     assert(client < 477 or not (up and in_hand) or to_hex(stack).contains("{hex_text("CustomModelData")}{to_hex(number_of(item + GUARD))}"), "{client}: {to_hex(stack)}")
                 }
-                // Somebody else's.
-                var w = Writer.new()
-                w.varint(78)
-                w.u8(0)
-                for v in [1, item, 0, 0] { w.varint(v) }
-                rig.out = Output.new()
-                _ = rig.server("entity_equipment", w)
-                assert((try item_in(rig.out.body(rig.out.to_client[0])[2..].copy(), client)) == usual, "{client}, {answer}: somebody has {item}")
+                // The bow is for another player's hands alone.
+                for (id, slot) in [(78, 0), (78, 1), (78, 5), (1, 0), (79, 0)] {
+                    var w = Writer.new()
+                    w.varint(id)
+                    w.u8(u8.wrap(slot))
+                    for v in [1, item, 0, 0] { w.varint(v) }
+                    rig.out = Output.new()
+                    let got = rig.server("entity_equipment", w)
+                    assert(got == ["entity_equipment"], "{client}, {answer}: {id} has {item} in {slot}, {got} {rig.out.problems}")
+                    let seen = if item == GOAT_HORN and blows and id == 78 and (slot == 0 or (slot == 1 and client >= 401)) { plain[usize.wrap(BOW)] } else { usual }
+                    assert((try item_in(rig.out.body(rig.out.to_client[0])[2..].copy(), client)) == seen, "{client}, {answer}: {id} has {item} in {slot}")
+                }
             }
             // A shield in the other hand, and none there again.
             _ = try there_and_back(mut rig, GOAT_HORN)
