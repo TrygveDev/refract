@@ -1,0 +1,174 @@
+/// An entity that a plugin shows through Calcite, such as an NPC, through the real steps (`by_plugins`).
+module by_plugins_test
+
+import by_plugins.{FIRST}
+import gen.packets.{packet_names}
+import gen.versions.{protocols}
+import mappings.mobs.{MOBS}
+import pipeline.{Atlas, Mode, Output, Routed, Translator}
+import state.{Bound, State}
+import steps.all.{step_between}
+import wire.{Reader, Writer, from_hex, to_hex}
+
+const SERVER: i32 = 779
+
+fn id_of(protocol: i32, bound: Bound, packet: str) -> i32 {
+    for (i, name) in packet_names(protocol, State.Play, bound).enumerate() { if name == packet { return i32.wrap(i) } }
+    panic("protocol {protocol} has no {packet}")
+}
+
+fn session(client: i32) -> Translator ! Error {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
+    t.set_state(State.Play)
+    return t
+}
+
+fn kind_of(name: str) -> i32 {
+    for (id, entry) in MOBS.enumerate() { if entry.0 == name { return i32.wrap(id) } }
+    panic("no {name}")
+}
+
+// What the client gets of a packet from the server: each packet's name and its body.
+fn down(t: mut Translator, client: i32, packet: str, body: own Writer) -> List<String> {
+    var out = Output.new()
+    let bytes = body.into_bytes()
+    let names = packet_names(client, State.Play, Bound.Clientbound)
+    if let Routed.Forward(far) = t.clientbound(id_of(SERVER, Bound.Clientbound, packet), bytes, mut out) { return ["{names[usize.wrap(far)]} {to_hex(bytes)}"] }
+    for p in out.problems { panic("{client}: {p.step}: {p.message}") }
+    return out.to_client.map(|p| "{names[usize.wrap(p.id)]} {to_hex(out.body(p))}")
+}
+
+// The plugin shows a mob at a place, and with `named` it is "Bo" and that always shows.
+fn show(t: mut Translator, client: i32, id: i32, mob: str, named: bool = true) -> List<String> {
+    var w = Writer.new()
+    w.varint(id)
+    w.raw([7u8; 16])
+    w.varint(kind_of(mob))
+    for v in [8.5, 64.0, 8.5] { w.f64(v) }
+    for _ in 0..5 { w.u8(0) }
+    var got = down(mut t, client, "spawn_entity", w)
+    if not named { return got }
+    var data = Writer.new()
+    data.varint(id)
+    data.raw(from_hex("020601080002426f030801ff"))
+    got.extend(down(mut t, client, "entity_metadata", data))
+    return got
+}
+
+// An entity's ID as the packets have it.
+fn number(id: i32) -> String {
+    var w = Writer.new()
+    w.varint(id)
+    return to_hex(w.into_bytes())
+}
+
+// The player clicks on entity `id`, with the left button or the right one, and what the server gets of it: each packet's name and its body.
+fn click(t: mut Translator, client: i32, id: i32, left: bool) -> List<String> {
+    var w = Writer.new()
+    w.varint(id)
+    if client < 775 { w.varint(if left { 1 } else { 0 }) }
+    if not left and client >= 107 { w.varint(0) }
+    if not left and client >= 775 { w.raw([0]) }
+    if client >= 735 and (not left or client < 775) { w.bool(false) }
+    return up(mut t, client, if left and client >= 775 { "attack" } else { "use_entity" }, w)
+}
+
+fn up(t: mut Translator, client: i32, packet: str, body: own Writer) -> List<String> {
+    var out = Output.new()
+    let bytes = body.into_bytes()
+    let routed = t.serverbound(id_of(client, Bound.Serverbound, packet), bytes, mut out)
+    for p in out.problems { panic("{client}: {p.step}: {p.message}") }
+    let names = packet_names(SERVER, State.Play, Bound.Serverbound)
+    if let Routed.Forward(far) = routed { return ["{names[usize.wrap(far)]} {to_hex(bytes)}"] }
+    return out.to_server.map(|p| "{names[usize.wrap(p.id)]} {to_hex(out.body(p))}")
+}
+
+@test
+fn a_click_on_what_a_plugin_shows_is_one_on_that() ! Error {
+    for client in protocols() {
+        if client == SERVER { continue }
+        var t = try session(client)
+        for (n, mob) in ["villager", "copper_golem", "zombie", "cod", "warden", "happy_ghast"].enumerate() {
+            let id = FIRST + i32.wrap(n) * 1000
+            _ = show(mut t, client, id, mob)
+            for left in [false, true] {
+                let got = click(mut t, client, id, left)
+                let wanted = "{if left { "attack" } else { "use_entity" }} {number(id)}"
+                assert(got.any(|one| one.starts_with(wanted)), "{client}, {mob}: {got.join(", ")} and not {wanted}")
+            }
+        }
+    }
+}
+
+@test
+fn who_spectates_can_look_through_its_eyes() ! Error {
+    for client in protocols() {
+        if client > 775 { continue }
+        var t = try session(client)
+        _ = show(mut t, client, FIRST + 4, "villager")
+        var mode = Writer.new()
+        mode.u8(3)
+        mode.f32(3.0f32)
+        _ = down(mut t, client, "game_state_change", mode)
+        var w = Writer.new()
+        w.varint(FIRST + 4)
+        let got = if client == 775 { up(mut t, client, "spectate_entity", w) } else { click(mut t, client, FIRST + 4, true) }
+        assert(got.contains("spectator_action {number(FIRST + 5)}"), "{client}: {got.join(", ")}")
+    }
+}
+
+@test
+fn two_of_them_in_a_boat_have_a_seat_each() ! Error {
+    for boat in [9, FIRST + 9] {
+        var t = try session(47)
+        _ = show(mut t, 47, boat, "oak_boat", named: false)
+        for rider in [FIRST, FIRST + 1] { _ = show(mut t, 47, rider, "villager") }
+        var w = Writer.new()
+        for n in [boat, 2, FIRST, FIRST + 1] { w.varint(n) }
+        // An entity rides another one: both IDs in 4 bytes, and that it isn't on a lead.
+        let on = down(mut t, 47, "set_passengers", w).filter(|p| p.starts_with("attach_entity")).map(|p| p["attach_entity ".len()..].copy())
+        var seats = Set<String>()
+        for rider in [boat, FIRST, FIRST + 1] {
+            var its = Writer.new()
+            its.i32(rider)
+            let whose = to_hex(its.into_bytes())
+            let sits = on.filter(|p| p.starts_with(whose))
+            assert(sits.len() == 1usize and not seats.contains(sits[0][8..16]), "{boat}, {rider}: {on.join(", ")}")
+            seats.insert(sits[0][8..16].copy())
+            // A click that hits the seat is one on who sits there.
+            var r = Reader.new(from_hex(sits[0][8..16]))
+            let got = click(mut t, 47, try r.i32(), true)
+            assert(got.any(|p| p == "attack {number(rider)}"), "{boat}, {rider}: {got.join(", ")}")
+        }
+    }
+}
+
+@test
+fn what_a_plugin_shows_has_its_name_and_its_fish_too() ! Error {
+    // A server's own mob, and one of a plugin's.
+    for id in [5, FIRST + 7] {
+        var t = try session(47)
+        let villager = show(mut t, 47, id, "villager")
+        let stands = villager.filter(|p| p.starts_with("spawn_entity_living") and p.contains("426f"))
+        assert(stands.len() == 1usize and not stands[0].contains(number(id)), "{id}: {villager.join(", ")}")
+        // It goes where the mob goes, and away with it.
+        var goes = Writer.new()
+        for n in [id, 1] { goes.varint(n) }
+        for v in [0i16, 0, 4096] { goes.i16(v) }
+        let went = down(mut t, 47, "rel_entity_move", goes)
+        assert(went.len() == 2usize, "{id}: {went.join(", ")}")
+        var w = Writer.new()
+        w.varint(1)
+        w.varint(id)
+        let gone = down(mut t, 47, "entity_destroy", w)
+        let stand = stands[0]["spawn_entity_living ".len()..][..10].copy()
+        assert(gone.any(|p| p.contains(stand)), "{id}: {stand} stays: {gone.join(", ")}")
+        // Raw fish, 349, in the hand of a stand.
+        for client in [47, 107, 340] {
+            var other = try session(client)
+            let salmon = show(mut other, client, id, "salmon", named: false)
+            assert(salmon.any(|p| p.contains("015d01000100")), "{client}, {id}: {salmon.join(", ")}")
+        }
+    }
+}

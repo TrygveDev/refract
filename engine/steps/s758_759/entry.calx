@@ -18,7 +18,7 @@ import steps.s758_759.chat.{Chat, PlayerChat, PlayerInfo, SystemChat}
 import steps.s758_759.clientbound.{Advancements, BlockAction, BlockChange, BlockChangedAck, BlockEntityData, Chunk, Clock, ContainerContent, ContainerSetData, ContainerSetSlot, Cooldown, EntityEffect, EntityMetadata, EntitySound, KeepAlive, LevelEvent, LevelParticles, LoginSuccess, Look, MerchantOffers, Moved, MultiBlockChange, NamedSound, OpenWindow, Passengers, Payload, RemoveEntities, RemoveEntityEffect, SetEquipment, Sound, SpawnEntity, Statistics, StepAndTurn, StepBy, Teleport, UpdateRecipes, UpdateTags}
 import steps.s758_759.codec.{Login, Respawn}
 import steps.s758_759.commands.{Commands}
-import steps.s758_759.serverbound.{Acts, ContainerButtonClick, ContainerClick, Dig, LoginStart, Move, Place, Sequenced, SetBeaconEffect, SetCreativeModeSlot, Swing, Walk}
+import steps.s758_759.serverbound.{Acts, ContainerButtonClick, ContainerClick, Dig, LoginStart, Move, Place, Put, Sequenced, SetBeaconEffect, SetCreativeModeSlot, Swing, Walk}
 import steps.s758_759.store.{Store, new_store}
 
 pub fn step() -> Step {
@@ -99,6 +99,7 @@ pub fn step() -> Step {
     t.custom<Swing>(down, play, sb, "arm_animation")
     for name in ["position", "position_look"] { t.custom<Walk>(down, play, sb, name) }
     for name in ["look", "flying"] { t.custom<Move>(down, play, sb, name) }
+    t.custom<Put>(down, play, sb, "teleport_confirm")
     t.custom<Acts>(down, play, sb, "entity_action")
     t.rewrite<Place>(down, play, sb, "block_place")
     t.rewrite<Sequenced>(down, play, sb, "use_item")

@@ -78,7 +78,7 @@ import brewing from './brewing.js'
 import anvil from './anvil.js'
 import enchanting from './enchanting.js'
 import beacon from './beacon.js'
-import trading from './trading.js'
+import trading, { tradeAtDeath } from './trading.js'
 import riding from './riding.js'
 import mounts from './mounts.js'
 import longRide from './long-ride.js'
@@ -177,7 +177,7 @@ export const STAGES = [
   anvil,
   enchanting,
   beacon,
-  trading,
+  trading, tradeAtDeath,
   riding,
   mounts,
   longRide,

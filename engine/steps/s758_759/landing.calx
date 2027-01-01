@@ -1,0 +1,74 @@
+/// Where the player lands, for the games up to 1.18.1. They tell the server of a move only if it is longer than 0.03 blocks (`LocalPlayer.sendPosition`, 9.0E-4 squared, in the
+/// 1.8.9, 1.12.2, 1.16.5 and 1.18.1 jars; from 1.18.2 on 2.0E-4).
+///
+/// Who builds a tower under themselves comes down on each new block by 0.0245 blocks at the end. Such a game says that the player stands, and not where, so the server has them that much above
+/// the block until their next jump is under way. That looks as if they had jumped off the air, and a plugin that looks for cheats took it for one.
+///
+/// So the step says where it was. All that one can stand on is a whole number of sixteenths high, but for a lily pad, and there are 0.0325 blocks at least between that and the next one below.
+/// So whoever stands a bit above a sixteenth after a fall stands on it. A boat on the water and a shulker that peeks can be at any height, so who stood at another one last is left alone.
+module steps.s758_759.landing
+
+/// The longest move a game keeps to itself.
+const SILENT: f64 = 0.03
+
+pub struct Landing {
+    // Where the player was in the air, if the last packet of them said so.
+    falls: (f64, f64, f64)? = none
+    // Whether the player stood last on what isn't a whole number of sixteenths high.
+    odd: bool = false
+}
+
+impl Landing {
+    /// The client has its player at `at`, on the ground or in the air.
+    pub fn goes(mut self, at: (f64, f64, f64), stands: bool) {
+        self.falls = if stands { none } else { some(at) }
+        if stands { self.odd = ((at.1 * 16.0 + 0.5).floor() - at.1 * 16.0).abs() > 0.001 }
+    }
+
+    /// The player has got into something, or the server has put them somewhere else.
+    pub fn forget(mut self) { self = Landing {} }
+
+    /// The client says that its player stands, or doesn't, and nothing of where. Gives where they have landed, if the server doesn't have them there.
+    pub fn stays(mut self, stands: bool) -> (f64, f64, f64)? {
+        let (x, y, z) = self.falls else return none
+        self.falls = none
+        let floor = (y * 16.0).floor() / 16.0
+        return if stands and not self.odd and y > floor and y - floor <= SILENT { some((x, floor, z)) } else { none }
+    }
+}
+
+@test
+fn who_lands_by_less_than_a_game_tells_of_is_on_the_ground() {
+    var l = Landing {}
+    l.goes((0.5, -58.97550002, 0.5), false)
+    assert(l.stays(true) == some((0.5, -59.0, 0.5)))
+    // Once is enough.
+    assert(l.stays(true) == none)
+    // On a slab, a carpet and a field.
+    for (told, floor) in [(70.5204, 70.5), (-3.9201, -3.9375), (64.96, 64.9375)] {
+        l.goes((0.5, told, 0.5), false)
+        assert(l.stays(true) == some((0.5, floor, 0.5)), "{told}")
+    }
+}
+
+@test
+fn nobody_else_is_moved() {
+    var l = Landing {}
+    // A client that has said nothing of its place yet.
+    assert(l.stays(true) == none)
+    // At the top of a jump a game is silent for a tick too.
+    l.goes((0.5, 65.0104, 0.5), false)
+    assert(l.stays(false) == none and l.stays(true) == none)
+    // On a lily pad, which is no whole number of sixteenths high, and right on a block.
+    for y in [64.1, 64.0] {
+        l.goes((0.5, y, 0.5), false)
+        assert(l.stays(true) == none, "{y}")
+    }
+    // Who jumps on a boat on the water.
+    l.goes((0.5, 62.9013, 0.5), true)
+    l.goes((0.5, 63.0104, 0.5), false)
+    assert(l.stays(true) == none)
+    // Who stands already.
+    l.goes((0.5, 64.02, 0.5), true)
+    assert(l.stays(true) == none)
+}

@@ -306,20 +306,14 @@ As for mobs, the shapes and textures come from Minecraft's own client.
 
 - How far below the head the boat is lies in the model, and so does how far ahead: one who is alone sits in the middle, two sit before and behind it, and who has a chest behind them a little before it (`SEATS`). A head is lower up to 1.20.1 (`liftOf`). So a hull is there five times in a pack, and an oar 33 times, but as
   one shape and as many lines that only say where that is.
-- **The water** is drawn over by a plane as high as the rim, in a picture that can hardly be seen. A game draws water last, and not where something is before it.
-  **What a game draws after that plane is cut off at the rim**: the chest, and the legs of who sits in the boat. From 1.15 on all that one sees through is drawn last, so nothing is to be done there. Up to 1.14.4 the hull itself has to be the last,
-  so the last stand wears it (`Boats.dress`). 1.14 to 1.14.4 draw by a hash of an entity's number, and get one for the hull that comes last (`last_one`). Up to 1.13.2 a game draws what is in a part of the world, 16 blocks each way, in the order it came there.
-  So the stands come anew once everybody in the boat has got in, or has come into the next part after the hull (`Boats.lines_up`). That is two or three ticks later, and until then the legs are cut off.
-- **Nobody else has them on their head**, because that would take away their name: a game draws none over who carries something (`LivingEntityRenderer.shouldShowName`). Their own name nobody sees. So a name, its team's color and words, one that sneaks and
-  one that a team hides are the game's own (scene `names-over-boats.json`).
-- When the player gets in, the new stands wear nothing for two ticks, until they stand the boat's way, and the old ones stay until then.
-- From 1.20.3 on a game shows the name of anything the player aims at, and before that only of mobs (`EntityRenderer.shouldShowName`). A stand-in has the real boat's name, for those without the pack. Where the boat is seen as it is,
-  that name is taken from it (`Boats.rocks`), as no boat has one in 26.4.1. One the server gives it stays.
-- **When the player steers it no more**, a game up to 1.14.4 still remembers where the boat was to go when they got in, if that was within ten ticks of the server's last word of it. It goes there and lies the way it lay then, with whoever sits in it.
-  So it is told where the boat is (`Boats.lets_go`). The games do the same on a server of their own, so a boat of an older wood is left as it is.
-- What the server itself has on the player's head, such as a name a plugin shows there, stays with it (`Fleet.carries`).
-- **Up to 1.18.2 no boat has a chest.** With the pack such a boat comes to the client as one without, so that the small chest isn't put into it that is there [without the pack](../steps/notes/s758_759.md), and a stand shows the real one. Of a wood the game knows, the boat itself is the game's own.
-- The nearest are shown, as many as mobs (`newer_mobs`) and counted for themselves. A boat is three armor stands, and four with a chest.
+- **Rocking** (`Boats.sways`). After a hit the server says for how many ticks a boat rocks, which way and how far, and each game works the rest out by itself (`AbstractBoatRenderer.submit`). The engine does the same, and for bubbles too.
+  - From 1.19.4 on the stands lend what they wear to as many displays, which ride on the first of them or on the player. Each tick these are told how the boat lies one tick later, and the game draws the way there. A game draws a display only from the tick after the one it came in on, so the stands show the boat until then, and it rocks a tick late. When it lies still again the stands wear it again. A display doesn't turn with who carries it, so the boat
+    somebody steers doesn't rock for them while it turns (`STRAIGHT`).
+  - Up to 1.19.3 the stands lean over themselves. Their joint is 1.7 or 2.5 blocks above what a boat rocks around, so they go there and back too. A game takes three ticks to move a stand,
+    which slid by up to a fifth of a block that way. An effect cloud it moves at once, and who rides one comes along within the tick. So one without a size, which shows nothing, carries the
+    stands while the boat rocks. A head turns at once, so within a tick what one sees is a little off, by less than a tenth of a block.
+    Stands on the player's own head can't go anywhere, so the boat they sit in stays still.
+- `tests/harness/scenes/a-boat-is-hit.json` hits boats with nobody, another player and the player in them, and has one over bubbles. `a-rocking-boat-changes.json` has two players hit one at once, and has somebody get in, get out and break it meanwhile.
 - `tests/harness/scenes/riding-a-newer-boat.json` has a player get in and out, row alone, with another one and with a cow, open the chest, break boats, stand at a pier of twelve and turn on blue ice.
 
 ## Wind charges
@@ -389,7 +383,7 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
   A pale one is the game's own wolf, so its armor isn't seen.
 - **What a nautilus or a happy ghast wears has no glint** if it is enchanted, and the ropes of a ghast that holds others on leashes aren't on its harness.
 - **A glow squid has no sparks around it** up to 1.16.5. Its own game makes them (`GlowSquid.aiStep`), and these games have no such particle. All squids swim at the usual pace, and one that was dark is bright again at once.
-- **A boat of a newer wood doesn't rock** when it is hit or over bubbles, because that is what hides the stand-in.
+- **A boat of a newer wood the player sits in doesn't rock** up to 1.19.3, and later not while it turns.
 - **Who sits on a bamboo raft sits a third of a block too low** up to 1.19.2, with their legs in it: these games have only boats, which are as deep as that.
 - **Who sits in a boat of a newer wood** loses what is below its rim for two or three ticks when it comes over the border of such a part of the world, up to 1.13.2, and for as long as it stands where one ends right above its floor.
 - **A boat before a chest** up to 1.18.2 has who sits in it in its middle, 0.15 blocks behind where they would be.

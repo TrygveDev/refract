@@ -959,11 +959,11 @@ fn two_in_a_boat_have_a_seat_each() ! Error {
     assert(all(out) == "27 0000007b0000000100, 27 ffffffff0000000100", all(out))
     // The zombie gets on. The boat is put on a seat that is where it is, and the player and the zombie on one each, 0.2 blocks ahead of its middle and 0.6 behind
     // it, 0.3 lower. The player's has no hearts to show.
-    let (boat, player, zombie) = ("8280808008", "fb8080c008", "858080c008")
+    let (boat, player, zombie) = ("8180808808", "fb8080c008", "858080c008")
     _ = t.clientbound(sits, from_hex("01027b05"), mut out)
     let still = "{"00".repeat(9usize)}002010007f"
     let expected = [
-        "15 {boat}37000000000000000000000000{still}", "27 000000018000000200",
+        "15 {boat}37000000000000000000000000{still}", "27 000000018100000100",
         "15 {player}3700000000fffffff600000006{still}", "32 {player}000000011167656e657269632e6d61784865616c74683ff000000000000000", "27 0000007b8800007b00",
         "15 {zombie}3700000000fffffff6ffffffec{still}", "27 000000058800000500",
     ].join(", ")
