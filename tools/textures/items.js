@@ -70,18 +70,31 @@ const onAMount = (name, protocol, model) => wearsAsStick(name, protocol) ? [[GUA
 /** The first protocol (1.17) with a bundle, which every newer one goes as there. */
 const BUNDLES = 755
 const TOOTING = 'item/tooting_goat_horn'
+// A bow brings both hands up. Its front hand reaches farther than the hand that holds a horn in 26.4.1.
+// Keep the horn on the fist, with its narrow end at the mouth. Only the two third-person translations change.
+function blowing (files) {
+  const file = `models/${TOOTING}.json`
+  const s = files.newest.read(file).toString('utf8')
+  const edits = files.copied(file).edits ?? []
+  const hands = [...s.matchAll(/"thirdperson_(?:left|right)hand"[^}]*?"translation"\s*:\s*\[\s*[-.\d]+,\s*[-.\d]+,\s*([-.\d]+)/g)]
+  if (hands.length !== 2) throw new Error('A goat horn is held differently now')
+  for (const { index, 0: full, 1: z } of hands) edits.push([index + full.length - z.length, z.length, String(Number(z) + 1.25)])
+  files.put('assets/refract/models/item/blowing.json', edit(file, edits.sort((a, b) => a[0] - b[0])))
+  return 'refract:item/blowing'
+}
+
 // What a goat horn and a bundle are in the player's own hands where the game has neither, as `further` has those of a spear: a shield, the one thing that such a game holds up as long as the button is down and that does nothing
-// else by itself (`ShieldItem.use`, 1.9 to 1.18.2 jars). Both games slow the player as much meanwhile. A horn that is blown has a model of its own, a bundle that is emptied keeps the one it has.
+// else by itself (`ShieldItem.use`, 1.9 to 1.18.2 jars). Somebody else raises a horn or a spyglass like a bow. Its pulling predicate chooses the second model only while they use it.
 function heldUp (files, name, model) {
   // Up to 1.10.2 the game dyes the first layer of a shield like a banner (ItemColors). Keep the way the horn is held, too.
   const shield = look => files.protocol < 315 ? overDye(files, look.slice('item/'.length), look) : look
   if (name === 'goat_horn') {
     files.model(TOOTING)
-    return [[GUARD, [shield(model), shield(TOOTING)]], [RAISED, [model, TOOTING]]]
+    return [[GUARD, [shield(model), shield(TOOTING)]], [RAISED, [model, blowing(files)]]]
   }
   if (name === 'spyglass') {
     const parent = files.named('item/spyglass_in_hand')
-    const thirdperson_righthand = { rotation: [90, 0, 0], translation: [-1, 4, -2] }
+    const thirdperson_righthand = { rotation: [92, 0, 0], translation: [-1, files.protocol < 477 ? 3.5 : 2.75, -1.5] }
     files.put('assets/refract/models/item/looking.json', text({ parent, display: { thirdperson_righthand, thirdperson_lefthand: thirdperson_righthand } }))
     return [[RAISED, [model, 'refract:item/looking']]]
   }
@@ -371,7 +384,11 @@ export function dressWorn (files, missing, named, uses, items) {
     const look = picture.startsWith('refract:') ? picture : bare(files.named(picture))
     const own = { id, name, as, look, uses: maxDurability, carried: as !== base, rests: resting.includes(item) }
     const other = long ? further(files, name, long) : pronged ? aimed(files, name, pronged) : heldUp(files, name, look)
-    const more = other.map(([add, look]) => ({ ...own, id: id + add, uses: add === OWN || (long && add === GUARD) ? maxDurability : 0, look, ...(add === GUARD || add === RAISED) && { as: add === RAISED ? 'bow' : 'shield', carried: true } }))
+    const more = other.map(([add, look]) => {
+      const hand = add === RAISED ? 'bow' : add === GUARD ? 'shield' : null
+      const uses = add === OWN || (long && add === GUARD) ? maxDurability : 0
+      return { ...own, id: id + add, uses, look, ...hand && { as: hand, carried: true } }
+    })
     for (const one of [own, ...more]) {
       if (!groups.has(one.as)) groups.set(one.as, [])
       groups.get(one.as).push(one)

@@ -473,17 +473,20 @@ test('a goat horn and a bundle are held up as a shield at hand, by a game that h
   const flat = name => [`item/${name}`, { parent: 'item/generated', textures: { layer0: `item/${name}` } }]
   const own = { 'item/generated': {}, ...Object.fromEntries(['bone', 'golden_horse_armor', 'saddle', 'shield', 'bow', 'bundle'].map(flat)) }
   const newer = { ...own, ...Object.fromEntries(['goat_horn', 'tooting_goat_horn', 'red_bundle'].map(flat)), ...Object.fromEntries([horn, plain, red].map(({ name }) => [`items/${name}`, { model: { type: 'minecraft:model', model: `minecraft:item/${name}` } }])) }
+  newer['item/tooting_goat_horn'].display = { thirdperson_righthand: { translation: [1, 2, 4] }, thirdperson_lefthand: { translation: [1, 2, 3] } }
   const dressed = (protocol, missing) => {
     const files = new Files({ ...jar(newer), has: () => true }, { ...jar(own), version: 'test' }, protocol)
     files.texture = () => {}
-    return [dressItems(files, missing, name => name).map(i => [i.id, i.as]), ...['shield', 'bow'].map(n => files.files.get(`assets/minecraft/models/item/${n}.json`)?.edits.at(-1)[2] ?? '')]
+    const list = dressItems(files, missing, name => name).map(i => [i.id, i.as])
+    assert.deepEqual(files.files.get('assets/refract/models/item/blowing.json')?.edits.map(e => e[2]), missing.includes(horn) ? ['5.25', '4.25'] : undefined)
+    return [list, ...['shield', 'bow'].map(n => files.files.get(`assets/minecraft/models/item/${n}.json`)?.edits.at(-1)[2] ?? '')]
   }
   const all = [horn, plain, red]
   for (const protocol of [477, 754]) {
     const [list, shield, bow] = dressed(protocol, all)
     assert.deepEqual(list, all.flatMap(({ name, id }) => [[id, name === 'goat_horn' ? 'golden_horse_armor' : undefined], [id + GUARD, 'shield'], ...name === 'goat_horn' ? [[id + RAISED, 'bow']] : []]), `protocol ${protocol}`)
     const arms = JSON.parse(`{${bow.slice(1)}}`).overrides.filter(o => o.predicate.custom_model_data === NUMBERS + horn.id + RAISED)
-    assert.deepEqual(arms.map(o => [o.model, o.predicate.pulling]), [['minecraft:item/goat_horn', undefined], ['item/tooting_goat_horn', 1]])
+    assert.deepEqual(arms.map(o => [o.model, o.predicate.pulling]), [['minecraft:item/goat_horn', undefined], ['refract:item/blowing', 1]])
     // Only the horn looks another way while it is used.
     const { overrides } = JSON.parse(`{${shield.slice(1)}}`)
     const up = overrides.filter(o => o.predicate.blocking && o.predicate.custom_model_data)
@@ -495,8 +498,10 @@ test('a goat horn and a bundle are held up as a shield at hand, by a game that h
     files.texture = () => {}
     const { looks, bases } = dressWorn(files, all, name => name, name => items.get(name).maxDurability, items)
     const arms = bases.find(b => b.name === 'shield')
-    assert.equal(looks.find(i => i.id === horn.id + RAISED).as, 'bow')
     const on = id => looks.find(i => i.id === id)
+    const raised = on(horn.id + RAISED)
+    assert.equal(raised.as, 'bow')
+    assert.deepEqual(bases.find(b => b.name === 'bow').models[raised.look - 1], ['item/goat_horn', 'refract:item/blowing'])
     for (const { name, id } of all) {
       assert.equal(on(id).as, name === 'goat_horn' ? 'golden_sword' : 'stone_sword')
       assert.equal(on(id + GUARD).as, 'shield')

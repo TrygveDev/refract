@@ -26,7 +26,7 @@ export function stretches (uses, looks, wide = WIDE) {
 }
 
 /** `look` as [model, what else it takes], or two where the second is for a raised shield or a drawn bow. */
-export const held = (look, base) => [look].flat().map((model, i) => [model, i ? base === 'bow' ? { pulling: 1 } : { blocking: 1 } : {}])
+export const held = (look, base) => [look].flat().map((model, i) => [model, i ? { [base === 'bow' ? 'pulling' : 'blocking']: 1 } : {}])
 
 /**
  * The model of `base`, which lasts `uses`, with `looks`, a model for each number from 1 on, of which the
