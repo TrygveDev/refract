@@ -34,7 +34,6 @@ const TOLD: usize = 4096
 /// Questions by their kind, as `Output` has them.
 struct Questions {
     asks: List<Position> = []
-    around: List<Position> = []
     digs: List<Position> = []
     picks: List<i32> = []
     looks: List<Look> = []
@@ -47,8 +46,8 @@ struct Questions {
 
 impl Questions {
     // How many there are of each kind.
-    fn sizes(self) -> [usize; 9] {
-        return [self.asks.len(), self.around.len(), self.digs.len(), self.picks.len(), self.looks.len(), self.halves.len(), self.tried.len(), self.aims.len(), if self.springs != none { 1 } else { 0 }]
+    fn sizes(self) -> [usize; 8] {
+        return [self.asks.len(), self.digs.len(), self.picks.len(), self.looks.len(), self.halves.len(), self.tried.len(), self.aims.len(), if self.springs != none { 1 } else { 0 }]
     }
 
     fn is_empty(self) -> bool { return not self.sizes()[..].any(|n| n > 0) }
@@ -74,7 +73,6 @@ impl Asking {
     /// Takes the questions in `out`. The same one again changes nothing.
     pub fn hear(mut self, out: Output) {
         add(mut self.waiting.asks, out.asks)
-        add(mut self.waiting.around, out.around)
         add(mut self.waiting.digs, out.digs)
         add(mut self.waiting.picks, out.picks)
         add(mut self.waiting.looks, out.looks)
@@ -117,7 +115,7 @@ impl Asking {
         self.one_in = packet_id("block_change") ?? self.said_in
         self.more_in = packet_id("multi_block_change") ?? self.said_in
         // The server may not know the player yet, and then there is nobody to wait for.
-        self.flying = ask(net, current, protocol, p.asks, p.around, p.digs, p.picks, p.looks, p.halves) + ask_tried(net, current, p.tried) + ask_aims(net, current, protocol, p.aims) + ask_springs(net, current, p.springs)
+        self.flying = ask(net, current, protocol, p.asks, p.digs, p.picks, p.looks, p.halves) + ask_tried(net, current, p.tried) + ask_aims(net, current, protocol, p.aims) + ask_springs(net, current, p.springs)
     }
 
     fn next(mut self, now: i64) -> Questions? {
@@ -127,7 +125,7 @@ impl Asking {
         let digs = first(mut self.waiting.digs, mut room)
         let p = Questions {
             digs: digs, aims: first(mut self.waiting.aims, mut room), picks: first(mut self.waiting.picks, mut room), looks: first(mut self.waiting.looks, mut room),
-            asks: first(mut self.waiting.asks, mut room), around: first(mut self.waiting.around, mut room), halves: first(mut self.waiting.halves, mut room),
+            asks: first(mut self.waiting.asks, mut room), halves: first(mut self.waiting.halves, mut room),
             tried: first(mut self.waiting.tried, mut room), springs: self.waiting.springs.take()
         }
         // Each kind is a message.
@@ -187,28 +185,28 @@ fn a_players_questions_go_in_portions() {
     for i in 0..1200 {
         let at = Position { x: i / 2 % 40, y: 64, z: 0 }
         out.clear()
-        out.around.push(at)
+        out.asks.push(at)
         out.tried.push(Tried { did: BEGAN, item: 0, at: at, next: at })
         a.hear(out)
         if let p = a.next(i64(i) / 20) {
-            assert(i == 0 and p.around.len() == 1 and p.tried.len() == 1, "{i}")
+            assert(i == 0 and p.asks.len() == 1 and p.tried.len() == 1, "{i}")
         }
     }
     // The server has time again. The region answers a portion and hears of the next by that.
     var portions = 0
-    var around = List<Position>()
+    var asked = List<Position>()
     var tried = 0usize
     while a.flying > 0 {
         for _ in 0..a.flying { assert(a.takes(0, heard())) }
         let p = a.next(100) else break
         let n = p.sizes()[..].sum()
         assert(n <= PORTION, "{n}")
-        around.extend(p.around)
+        asked.extend(p.asks)
         tried += p.tried.len()
         portions += 1
     }
     // Forty places twice, and none of them a second time.
-    assert(around.len() == 40 and tried == 40 and portions == 10, "{around.len()} {tried} {portions}")
+    assert(asked.len() == 40 and tried == 40 and portions == 10, "{asked.len()} {tried} {portions}")
     assert(not a.waits())
 }
 
@@ -245,7 +243,7 @@ fn an_answer_older_than_what_the_server_said_is_left_out() {
     // Nothing is asked, so nothing is looked at.
     assert(not a.listens(1) and not a.listens(2) and not a.listens(3))
     var out = Output.new()
-    out.around.push(Position { x: 12, y: -57, z: -6 })
+    out.asks.push(Position { x: 12, y: -57, z: -6 })
     a.hear(out)
     assert(a.next(5) != none and a.listens(1) and a.listens(2) and a.listens(3))
     // What hung on the block that was dug falls, and so do two further along, which come in one packet.

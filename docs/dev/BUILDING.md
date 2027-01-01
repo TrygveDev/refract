@@ -21,7 +21,7 @@ That server did not recognize the flag for older versions, so it refused everyon
 
 ## Build
 
-Use Calx `0.1.0-nightly.202612310930`, Bash, Git and a Calcite executable: a public build, or one built from that
+Use Calx `0.1.0-nightly.202612312203`, Bash, Git and a Calcite executable: a public build, or one built from that
 commit or a newer one. The Calx that Calcite itself is built with is named in `.github/scripts/get-calcite.sh`. From the Refract repository root:
 
 ```sh

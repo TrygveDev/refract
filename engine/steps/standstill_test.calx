@@ -3,7 +3,9 @@ module steps.standstill_test
 
 import gen.packets.{packet_names}
 import gen.versions.{protocols}
+import long_load.{LAST, NUMBER, WAITS}
 import pipeline.{Atlas, Mode, Output, Routed, Translator}
+import signs_test.{login, set_up}
 import state.{Bound, State}
 import steps.all.{step_between}
 import steps.s340_393.standstill.{ANSWERED}
@@ -29,6 +31,8 @@ struct Player {
     t: Translator
     client: i32
     out: Output
+    // What the client got as the server sent it.
+    as_it_is: (i32, List<u8>)? = none
 }
 
 impl Player {
@@ -47,6 +51,7 @@ impl Player {
         // Its UUID, which 26.4.1 and the games before it name, is put in on the way.
         w.varint(what)
         if self.t.times() { self.t.clock(now) }
+        self.as_it_is = none
         _ = self.t.serverbound(id_of(self.client, Bound.Serverbound, "resource_pack_receive"), w.into_bytes(), mut self.out)
         assert(self.out.problems.is_empty(), "{self.client}: {self.out.problems.map(|p| p.message.copy()).join(" ")}")
     }
@@ -133,5 +138,157 @@ fn a_client_without_a_pack_to_load_answers_for_itself() ! Error {
         p.says(120, LOADED)
         let (got, answered) = p.asked(130, 7)
         assert(not answered and p.answers(got, 7), "{client}")
+    }
+}
+
+// The packets the client got just now, by name.
+fn names_of(p: Player) -> List<str> {
+    let names = packet_names(p.client, State.Play, Bound.Clientbound)
+    if let (id, _) = p.as_it_is { return [names[usize.wrap(id)]] }
+    return p.out.to_client.map(|packet| names[usize.wrap(packet.id)])
+}
+
+fn number_of(p: Player) -> i32 { return i32.wrap(p.out.to_client.map(|packet| packet.id).filter(|id| id == id_of(p.client, Bound.Clientbound, "transaction")).len()) }
+
+impl Player {
+    fn server_says(mut self, now: i64, name: str, body: own List<u8>) {
+        if self.t.times() { self.t.clock(now) }
+        let id = id_of(SERVER, Bound.Clientbound, name)
+        self.as_it_is = if let Routed.Forward(to) = self.t.clientbound(id, body.copy(), mut self.out) { some((to, body)) } else { none }
+        assert(self.out.problems.is_empty(), "{self.client}: {self.out.problems.map(|p| p.message.copy()).join(" ")}")
+    }
+
+    // The client answers what it was asked behind its word.
+    fn is_done(mut self, now: i64) {
+        var w = Writer.new()
+        w.i8(0)
+        w.i16(NUMBER)
+        w.bool(true)
+        if self.t.times() { self.t.clock(now) }
+        self.as_it_is = none
+        _ = self.t.serverbound(id_of(self.client, Bound.Serverbound, "transaction"), w.into_bytes(), mut self.out)
+        assert(self.out.to_server.is_empty(), "{self.client}: nobody else asked that")
+    }
+}
+
+// The hunger and the health of the player, which every client gets as it is.
+fn health(hearts: f32) -> List<u8> {
+    var w = Writer.new()
+    w.f32(hearts)
+    w.varint(20)
+    w.f32(5.0)
+    return w.into_bytes()
+}
+
+impl Player {
+    // One the server is about to let in, or has.
+    fn enters(client: i32, in_world: bool) -> Player {
+        var atlas = Atlas.new(protocols(), packet_names, step_between)
+        var p = Player { t: set_up(mut atlas, client), client: client, out: Output.new() }
+        if in_world { p.server_says(50, "login", login().into_bytes()) }
+        return p
+    }
+}
+
+// Up to 1.11.2 the thread that reads closes the connection once it is free again after more than 30 seconds, unless the first it got was a large piece.
+@test
+fn a_large_piece_comes_first_behind_the_clients_word() {
+    for client in STANDS_STILL {
+        // It loads the pack before it is in the world, and in it.
+        for in_world in [false, true] {
+            var p = Player.enters(client, in_world)
+            p.says(100, LOADED)
+            if not in_world {
+                assert(p.out.to_client.is_empty(), "{client}: a game without a player can't answer")
+                p.server_says(101, "login", login().into_bytes())
+                assert(names_of(p)[0] == "login", "{client}: {names_of(p).join(" ")}")
+            }
+            let has_the_clock = client <= LAST
+            assert((number_of(p) == 1) == has_the_clock, "{client}: {names_of(p).join(" ")}")
+            if has_the_clock {
+                let asked = names_of(p).position(|name| name == "transaction")!
+                var behind = 0usize
+                for packet in p.out.to_client[asked + 1..] { behind += p.out.body(packet).len() }
+                assert(behind >= 4096usize, "{client}: {behind} bytes")
+            }
+            // What the server sends meanwhile stays, but for its question.
+            p.server_says(102, "update_health", health(20.0))
+            assert(names_of(p).is_empty() == has_the_clock, "{client}: {names_of(p).join(" ")}")
+            p.server_says(900, "update_health", health(19.0))
+            assert(names_of(p).is_empty() == has_the_clock, "{client}: {names_of(p).join(" ")}")
+            let (_, answered) = p.asked(900, 5)
+            assert(not answered)
+            if not has_the_clock { continue }
+            p.is_done(950)
+            assert(names_of(p) == ["update_health", "update_health"], "{client}: {names_of(p).join(" ")}")
+            assert(p.out.body(p.out.to_client[0]) == health(20.0), "{client}: in the order it came")
+            p.server_says(951, "update_health", health(18.0))
+            assert(names_of(p) == ["update_health"], "{client}: {names_of(p).join(" ")}")
+        }
+    }
+}
+
+// What came while it loaded leaves at once, however much that is, and doesn't wait for more from the server. A player who died meanwhile saw it two seconds late.
+@test
+fn eight_seconds_of_a_fight_leave_in_a_few_calls() {
+    for client in STANDS_STILL {
+        if client > LAST { continue }
+        var p = Player.enters(client, true)
+        p.says(100, LOADED)
+        for i in 0i64..500 {
+            p.server_says(101 + i / 4, "update_health", health(f32.nearest(i % 20 + 1)))
+            assert(names_of(p).is_empty(), "{client}")
+        }
+        p.is_done(240)
+        let first = p.out.to_client.len()
+        p.server_says(241, "update_health", health(0.0))
+        let second = names_of(p).len()
+        assert(first >= 256usize and first + second == 501usize and not p.t.holding(), "{client}: {first}, then {second}")
+        assert(p.out.body(p.out.to_client[second - 1usize]) == health(0.0), "{client}")
+    }
+}
+
+// Who had the pack answers at once, and one that never answers gets the world too.
+@test
+fn nobody_waits_for_longer_than_they_have_to() {
+    for client in STANDS_STILL {
+        if client > LAST { continue }
+        var had = Player.enters(client, true)
+        had.says(100, LOADED)
+        had.server_says(101, "update_health", health(20.0))
+        had.is_done(102)
+        assert(names_of(had) == ["update_health"], "{client}")
+        // Some don't answer, but play.
+        var plays = Player.enters(client, true)
+        plays.says(100, LOADED)
+        plays.server_says(101, "update_health", health(20.0))
+        for (now, goes_on) in [(119i64, false), (120, true)] {
+            var w = Writer.new()
+            w.bool(true)
+            plays.t.clock(now)
+            plays.as_it_is = none
+            _ = plays.t.serverbound(id_of(client, Bound.Serverbound, "flying"), w.into_bytes(), mut plays.out)
+            assert((names_of(plays) == ["update_health"]) == goes_on, "{client} in tick {now}: {names_of(plays).join(" ")}")
+        }
+        var silent = Player.enters(client, true)
+        silent.says(100, LOADED)
+        silent.server_says(99 + WAITS, "update_health", health(20.0))
+        assert(names_of(silent).is_empty(), "{client}")
+        silent.server_says(100 + WAITS, "update_health", health(19.0))
+        assert(names_of(silent) == ["update_health", "update_health"], "{client}: {names_of(silent).join(" ")}")
+        // Two packs are loaded one after the other, and the first answer is about the first.
+        var two = Player.enters(client, true)
+        two.says(100, LOADED)
+        two.says(101, LOADED)
+        two.server_says(102, "update_health", health(20.0))
+        two.is_done(700)
+        assert(names_of(two).is_empty(), "{client}")
+        two.is_done(1300)
+        assert(names_of(two) == ["update_health"], "{client}")
+        // A no is no reason to wait.
+        var no = Player.enters(client, true)
+        no.says(100, DECLINED)
+        no.server_says(101, "update_health", health(20.0))
+        assert(names_of(no) == ["update_health"], "{client}")
     }
 }
