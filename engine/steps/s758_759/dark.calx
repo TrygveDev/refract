@@ -1,0 +1,214 @@
+/// The dark that a warden and a shrieker bring, for the games up to 1.18.2. They don't have it, and are told of blindness.
+///
+/// The newest game shows its player nothing that is more than 15 blocks away, and takes the light down and up again every four seconds: for two of them it is darker, and for two it isn't
+/// (`DarknessFogEnvironment` and `LightmapRenderStateExtractor.calculateDarknessScale`, 26.4.1 jar). Blindness has a wall of black 5 blocks away. It is there at once and all the time, and it fades in the last
+/// second (`FogRenderer`, 1.16.4 jar). So here it comes and goes in the same four seconds: a game is told of more and more of it, then nothing for as long as it stays, and it fades by itself.
+///
+/// **Who wants to run can.** Nobody can begin to sprint while they are blind, which the dark doesn't stop (`LocalPlayer.aiStep`, 1.16.4 and 1.18.2 jars), and no game says that its player tries to. But one who
+/// sprints goes on when they are blind, and one who sneaks or stands still doesn't begin to. So it is dark for those three. Whoever walks sees again at once, and a game whose player holds the key
+/// down begins to sprint right then.
+///
+/// A blindness of the server's own stays as it is, and there is no dark beside it.
+module steps.s758_759.dark
+
+import calls.{Calls}
+import wire.{Writer}
+
+/// The effects in 1.19 (registry report), which 1.18.2 has the first of too.
+pub const BLINDNESS: i32 = 15
+pub const DARKNESS: i32 = 33
+
+/// How many ticks it is from one time to the next, and in how many of them it gets dark, stays so and gets light again. Blindness takes the last by itself.
+const BEAT: i64 = 80
+const COMES: i64 = 8
+const STAYS: i64 = 12
+const GOES: i64 = 20
+
+/// How long after their last step a player stands still.
+const STANDS: i64 = 10
+
+/// What a player says they do (`ServerboundPlayerCommandPacket.Action`, 1.18.2 jar).
+const SNEAKS: i32 = 0
+const SNEAKS_NO_MORE: i32 = 1
+const SPRINTS: i32 = 3
+const SPRINTS_NO_MORE: i32 = 4
+
+pub struct Dark {
+    /// How the server has it shown, as long as the player has it.
+    pub flags: u8? = none
+    // When it began to get dark last, whether that is over, and whether the client has been told to stay blind since.
+    began: i64 = 0
+    over: bool = false
+    stays: bool = false
+    // Whether the client is blind for it now, and whether the server has made it so itself.
+    blinds: bool = false
+    blind: bool = false
+    sneaks: bool = false
+    sprints: bool = false
+    // Where the player was last while it was dark, and when they took a step.
+    at: (f64, f64)? = none
+    walked: i64 = -1000
+    pub calls: Calls = Calls {}
+}
+
+impl Dark {
+    pub fn is_here(self) -> bool { return self.flags != none }
+
+    /// The player has the dark from tick `now` on, or has it for longer.
+    pub fn comes(mut self, flags: u8, now: i64) {
+        if self.flags == none {
+            self.begins(now)
+            self.at = none
+        }
+        self.flags = some(flags)
+    }
+
+    /// The dark is over. Gives what the client is told as `beats` does.
+    pub fn goes(mut self) -> i64? {
+        self.flags = none
+        return self.ends()
+    }
+
+    /// The server makes the player blind itself, or no longer.
+    pub fn is_blind(mut self, blind: bool) {
+        self.blind = blind
+        self.blinds = false
+    }
+
+    /// The client has a new player, who has no effects and does nothing yet.
+    pub fn clear(mut self) { self = Dark {} }
+
+    /// The player does `what`.
+    pub fn does(mut self, what: i32) {
+        match what {
+            SNEAKS => self.sneaks = true,
+            SNEAKS_NO_MORE => self.sneaks = false,
+            SPRINTS => self.sprints = true,
+            SPRINTS_NO_MORE => self.sprints = false,
+            _ => {},
+        }
+    }
+
+    /// The player is at `x` and `z` in tick `now`. A game says so once a second for one who stands still too.
+    pub fn stands(mut self, x: f64, z: f64, now: i64) {
+        if let was = self.at { if was != (x, z) { self.walked = now } }
+        self.at = some((x, z))
+    }
+
+    /// What the client is told in tick `now`, if anything: for how many ticks it is blind from here on, or 0 for no longer.
+    pub fn beats(mut self, now: i64) -> i64? {
+        if self.flags == none or self.blind { return none }
+        if now - self.began >= BEAT { self.begins(now) }
+        if self.over { return none }
+        let into = now - self.began
+        if not self.may(now) or into >= COMES + STAYS + GOES {
+            self.over = true
+            return self.ends()
+        }
+        if self.stays { return none }
+        self.blinds = true
+        self.stays = into >= COMES
+        return some(if self.stays { COMES + STAYS + GOES - into } else { (into + 1) * GOES / (COMES + 1) })
+    }
+
+    fn begins(mut self, now: i64) {
+        self.began = now
+        self.over = false
+        self.stays = false
+    }
+
+    fn ends(mut self) -> i64? {
+        if not self.blinds { return none }
+        self.blinds = false
+        return some(0i64)
+    }
+
+    // Whether the player may be blind: they won't begin to sprint.
+    fn may(self, now: i64) -> bool { return self.sneaks or self.sprints or now - self.walked > STANDS }
+}
+
+/// Writes an `entity_effect` of 1.18.2.
+pub fn put_effect(w: mut Writer, entity: i32, effect: i32, amplifier: u8, duration: i32, flags: u8) {
+    w.varint(entity)
+    w.varint(effect)
+    w.u8(amplifier)
+    w.varint(duration)
+    w.u8(flags)
+}
+
+// What a client is told from tick `from` to `to`, each with its tick.
+fn told(dark: mut Dark, from: i64, to: i64) -> List<(i64, i64)> {
+    var out = List<(i64, i64)>()
+    for now in from..to { if let ticks = dark.beats(now) { out.push((now, ticks)) } }
+    return out
+}
+
+@test
+fn it_gets_dark_stays_so_and_fades_every_four_seconds() {
+    var dark = Dark {}
+    assert(told(mut dark, 0, 100).is_empty() and not dark.is_here())
+    dark.comes(0, 100)
+    let first = told(mut dark, 100, 180)
+    assert(first == [(100i64, 2i64), (101, 4), (102, 6), (103, 8), (104, 11), (105, 13), (106, 15), (107, 17), (108, 32), (140, 0)], "{first}")
+    // A warden makes it last again and again, which changes nothing about when it is dark.
+    dark.comes(0, 220)
+    let second = told(mut dark, 180, 260)
+    assert(second == first.map(|one| (one.0 + 80, one.1)), "{second}")
+    // It ends while it is dark, or while it isn't.
+    _ = told(mut dark, 260, 265)
+    assert(dark.goes() == some(0i64) and dark.goes() == none and told(mut dark, 265, 400).is_empty())
+    dark.comes(0, 400)
+    _ = told(mut dark, 400, 450)
+    assert(dark.goes() == none)
+}
+
+@test
+fn a_host_that_comes_late_makes_it_no_longer() {
+    var dark = Dark {}
+    dark.comes(0, 100)
+    assert(dark.beats(100) == some(2i64) and dark.beats(115) == some(25i64) and dark.beats(130) == none and dark.beats(145) == some(0i64))
+}
+
+@test
+fn who_walks_can_begin_to_sprint() {
+    var dark = Dark {}
+    dark.comes(0, 100)
+    _ = told(mut dark, 100, 110)
+    dark.stands(0.5, 0.5, 110)
+    assert(dark.beats(110) == none, "where they stand is no step")
+    dark.stands(0.5, 0.6, 111)
+    assert(dark.beats(111) == some(0i64) and told(mut dark, 112, 180).is_empty())
+    // It stays light for as long as they walk.
+    for now in 180i64..260 {
+        dark.stands(0.5, f64.nearest(now), now)
+        assert(dark.beats(now) == none)
+    }
+    // One who sprints or sneaks is in the dark again the next time, and light again when they stop and walk on.
+    for (does, stops) in [(SPRINTS, SPRINTS_NO_MORE), (SNEAKS, SNEAKS_NO_MORE)] {
+        var one = Dark {}
+        one.does(does)
+        one.comes(0, 100)
+        for now in 100i64..120 {
+            one.stands(0.5, f64.nearest(now), now)
+            _ = one.beats(now)
+        }
+        one.does(stops)
+        assert(one.beats(120) == some(0i64))
+    }
+    // And one who has stood still for half a second.
+    dark.stands(0.5, 400.0, 260)
+    assert(told(mut dark, 260, 340).is_empty() and told(mut dark, 340, 420).len() == 10usize)
+}
+
+@test
+fn a_blindness_of_the_servers_own_stays_as_it_is() {
+    var dark = Dark {}
+    dark.comes(0, 100)
+    _ = told(mut dark, 100, 110)
+    dark.is_blind(true)
+    assert(told(mut dark, 110, 300).is_empty() and dark.goes() == none)
+    dark.comes(0, 300)
+    assert(told(mut dark, 300, 350).is_empty())
+    dark.is_blind(false)
+    assert(told(mut dark, 350, 430).len() == 10usize)
+}
