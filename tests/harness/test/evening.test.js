@@ -433,6 +433,23 @@ test('the windows and the trade cover every menu the server opens, and a player 
   assert.notEqual(player(11).random(), player(12).random())
 })
 
+test('a player killed in town stops running when back at the village', async () => {
+  const player = new EveningPlayer({ n: 21, protocol: 779, only: ['town'] })
+  player.put = async () => {}
+  player.goHome = async () => {}
+  player.until = async () => true
+  let walked = 0
+  player.client = {
+    async walkTo (x, z, done = () => false) {
+      if (!done()) walked++
+      player.report.deaths++
+      if (!done()) walked++
+    }
+  }
+  await player.town()
+  assert.equal(walked, 1)
+})
+
 test('a lost connection during the last action is not an inventory mismatch or a success', async () => {
   const player = new EveningPlayer({ n: 0, protocol: 340, only: ['build'], strict: true })
   player.client = { quit: async () => {} }
