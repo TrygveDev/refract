@@ -372,6 +372,12 @@ const inOrder = [...blocks.values()].sort((a, b) => a.minStateId - b.minStateId)
 /** The name of the block that has the state `id` of 26.4.1. */
 const nameOf = id => inOrder.find(b => id <= b.maxStateId).name
 
+/** How many states of the block `who` of `protocol`'s own game the pack draws a newer block on. */
+export const lentOut = kept((protocol, who) => {
+  const [down, up, { looks, under }] = [below(protocol), above(protocol), shownOn(protocol)]
+  return new Set([...looks, ...under].map(([, as]) => down[as]).filter(id => nameOf(up[id]) === who)).size
+})
+
 /** Every other block of 26.4.1 that a client of `protocol` has as `who` in some state or other, far off or near. */
 export function goingAs (protocol, who, pack = protocol > 47) {
   const [down, up, as] = [below(protocol), above(protocol), shownInstead(protocol, pack)]

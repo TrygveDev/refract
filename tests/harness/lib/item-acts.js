@@ -3,13 +3,14 @@
 //
 // A block that an item puts down at the click has to look like the newer one, and a pack can only draw something else on a state that is to spare (`tools/blocks/again.json`, asked of the games themselves). Of what goes
 // in the same place several times, as petals do, the first and the second have to be right by the same stack: the next click can come before the server has answered the last. The game puts a second one only into its own block, so
-// that has to be what stands there for good as well. What turns to the side that is clicked needs a look for each side of a block that turns like that, and what hangs from a ceiling a block that goes there.
+// that has to be what stands there for good as well. What turns to the side that is clicked needs a look for each side of a block that turns like that, and what hangs from a ceiling a block that goes there. What is two blocks
+// high needs one that is put down two blocks high too, which only a door and a tall flower are, with a state to spare that no newer block has for good.
 import fs from 'node:fs'
 import { blocks, items, states } from '../../../tools/textures/data.js'
 import { restsFor, staysFor } from '../../../tools/textures/items.js'
 import { lackedWorn } from '../../../tools/textures/version.js'
 import { load } from '../../../tools/registries/lists.mjs'
-import { goesAs, nearerOnes } from './block-acts.js'
+import { goesAs, lentOut, nearerOnes } from './block-acts.js'
 import { FACTS, HELD, itemName, kind, places, use } from './item-kinds.js'
 import { differences } from './item-sweep.js'
 
@@ -42,6 +43,12 @@ export const turnsToSide = (name, protocol) => within(TURNS, name, protocol)
 /** Whether it only goes below another block. */
 export const onlyHangs = name => within(HANGS, name)
 
+/** Whether the block `name` is put down two blocks high, as a door and a tall flower are. A pitcher crop grows that high, and is one block when it is put down. */
+export const twoHigh = name => {
+  const all = [...states(blocks.get(name))].map(([, props]) => props)
+  return all.some(({ half }) => half === 'upper') && !('age' in all[0])
+}
+
 const AMOUNTS = ['flower_amount', 'segment_amount', 'candles', 'pickles', 'eggs', 'layers']
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
 /** How many looks a click with `item` has to put down: one at the least, and of what goes several times in one place each that the first and the second can have. */
@@ -65,6 +72,7 @@ function putsDown (protocol, item, shown) {
   if (toSpare(as, protocol) < looksAtTheClick(item)) return false
   if (turnsToSide(name) && !turnsToSide(as, protocol)) return false
   if (onlyHangs(name) && within(FALLS, as, protocol)) return false
+  if (twoHigh(name) && !(twoHigh(as) && toSpare(as, protocol) > lentOut(protocol, as))) return false
   return !goesAgain(name) || (goesAgain(as, protocol) && standsAs(protocol, name, as))
 }
 

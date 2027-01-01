@@ -71,7 +71,7 @@ itself, without the help.
 
 ## What goes several times in one place
 
-`again.mjs` asks the games themselves (`PlacedAgain.java`) which of their blocks take another of the same where they stand, as a candle or pink petals do, and which block each item puts down. Beside that `again.json` has how
+`again.mjs` asks the games themselves (`PlacedAgain.java`) which of their blocks take another of the same where they stand, as a candle or pink petals do, which block each item puts down, which blocks turn to the side that is clicked, which only hang and which fall off a ceiling. Beside that `again.json` has how
 many states of each block a pack could draw something else on. `tests/harness/lib/item-acts.js` works out from it which newer items no older game can put down as they are, such as wildflowers, and those leave the count of
 [COMPATIBILITY](../../docs/COMPATIBILITY.md#what-isnt-counted). Run it again for a new version of the game and after a change of `tools/textures/carriers.js`. It takes about 20 seconds.
 

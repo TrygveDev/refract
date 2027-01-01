@@ -17,8 +17,9 @@
 // 1.14 to 1.15.2 have no such vines, and their saplings and canes have plants on them for good (blocks.js). Leaves go anywhere and sound like a plant when they are put down, so all plants are birch leaves there, in one of the states no birch
 // ever has. A spike or dry grass with nothing below it shows for a moment until the server has answered, as above. A spike stands on a plate of iron, which needs a block below it, as it does itself: under a ceiling, where it hangs, the click waits.
 //
-// A big dripleaf turns to the player as a lectern does, and a small one the other way around from a campfire (`getStateForPlacement` of all four, 1.14.4 to 26.4.1 jars). Hay under a campfire that is out shows nothing. What makes light and
-// is seen by nobody is the upper half of a slab from before 1.3, which has nothing on it.
+// A big dripleaf turns to the player the other way around from a campfire (`getStateForPlacement` of both, 1.14.4 to 26.4.1 jars). Hay under a campfire that is out shows nothing. A lectern turns as the leaf does, but the game leaves out
+// the side of the block below it, and one would look into the ground there. A small dripleaf is two blocks high. Only doors and tall flowers put down both, and every state of a door that is to spare shows a newer door (`twoHigh` in
+// tests/harness/lib/item-acts.js). What makes light and is seen by nobody is a string with nothing on it, as that stops nobody either and goes in the air.
 //
 // Glow berries are eaten too, which a vine isn't, and what is both here grows in the ground. What turns to the side it is clicked on, as amethyst and ice crystals do, would show turned another way first. No block that these games have to spare turns like that.
 // Wildflowers, leaf litter and resin have nothing like it. A second flower or leaf goes in the same place as the first, and a game that doesn't know so would show it in the place beside that for a moment,
@@ -36,14 +37,14 @@ const WALLS = [['north', 'south'], ['east', 'west'], ['south', 'north'], ['west'
 const weeping = (name, age, more) => ({ name, as: 'weeping_vines', props: { age: String(age) }, from: VINES, to: LEAFY - 1, ...more })
 const FACING = ['north', 'east', 'south', 'west']
 const BEHIND = { north: 'south', east: 'west', south: 'north', west: 'east' }
-// Birch leaves in the n-th of the states no game makes: those a player has put there, one to seven blocks from a trunk, and then those that grew up to six from one.
-const leaves = (name, n, look) => ({ name, as: 'birch_leaves', props: { distance: String(n % 7 + 1), persistent: String(n < 7) }, look, from: SAID, to: VINES - 1 })
+// Birch leaves in the n-th of the states that are to spare: those a player has put there, one to seven blocks from a trunk, and then those that grew two to seven from one.
+const leaves = (name, n, look) => ({ name, as: 'birch_leaves', props: { distance: String(n < 7 ? n + 1 : n - 5), persistent: String(n < 7) }, look, from: SAID, to: VINES - 1 })
 const plate = (name, power, look) => ({ name, as: 'heavy_weighted_pressure_plate', props: { power: String(power) }, look, from: SAID, to: VINES - 1 })
 const STANDS = { vertical_direction: 'up', thickness: 'tip', attached: 'true', waterlogged: 'false' }
 
 /**
  * The item, the item it goes as, and the state of that one's block, for the clients `from` to `to`. `look` says which of its looks is there first, if that isn't the usual one. Where the game sets the rest of the state by the
- * side that is clicked, `sides` has each of those with its look, or null for none, which has crumbs of `bits` at most. The engine has the same (`AT_THE_CLICK` in engine/steps/s777_778/items.calx).
+ * side that is clicked, `sides` has each of those with its look, or null for none, which has crumbs of `bits` at most. `held` is the item where that isn't called as its block is. The engine has the same (`AT_THE_CLICK` in engine/steps/s777_778/items.calx).
  */
 export const CLICKS = [
   { name: 'cactus_flower', as: 'cactus', props: { age: '15' }, from: SAPLINGS },
@@ -71,28 +72,20 @@ export const CLICKS = [
   plate('icicle', 13, STANDS),
   {
     name: 'big_dripleaf',
-    as: 'lectern',
-    props: { has_book: 'false', powered: 'true' },
-    sides: FACING.map(facing => [{ facing }, { facing, tilt: 'none', waterlogged: 'false' }]),
-    from: SAID,
-    to: LEAFY - 1
-  },
-  {
-    name: 'small_dripleaf',
     as: 'campfire',
     props: { lit: 'false', signal_fire: 'true' },
-    sides: FACING.flatMap(facing => ['false', 'true'].map(waterlogged => [{ facing, waterlogged }, { facing: BEHIND[facing], half: 'lower', waterlogged }])),
+    sides: FACING.flatMap(facing => ['false', 'true'].map(waterlogged => [{ facing, waterlogged }, { facing: BEHIND[facing], tilt: 'none', waterlogged }])),
     from: SAID,
     to: LEAFY - 1
   },
-  { name: 'light', as: 'petrified_oak_slab', props: { type: 'top', waterlogged: 'false' }, sides: [[{}, null]], from: SAID, to: LEAFY - 1 }
+  { name: 'light', as: 'tripwire', held: 'string', props: { attached: 'true', disarmed: 'true', east: 'true', north: 'true', powered: 'true', south: 'true', west: 'true' }, sides: [[{}, null]], from: SAID, to: LEAFY - 1 }
 ]
 
 /** Those of CLICKS for a client of `protocol`. */
 export const clicksOf = protocol => CLICKS.filter(({ from, to = Infinity }) => protocol >= from && protocol <= to)
 
 /** What the item `name` goes as on a client that lacks it, or undefined. */
-export const clickedAs = (name, protocol) => clicksOf(protocol).find(c => c.name === name)?.as
+export const clickedAs = (name, protocol) => clicksOf(protocol).filter(c => c.name === name).map(({ as, held = as }) => held)[0]
 
 /** The carriers of `spare` that are kept for this where these blocks are `missing`: [{ block, look, carrier }], without a look where nothing is to be seen. */
 export function keptForClicks (spare, missing, protocol) {
