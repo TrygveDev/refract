@@ -12,6 +12,7 @@ import { packetTable, parsePacket, serializePacket } from './protocol.js'
 import { encodeVarInt, frame, readVarInt, splitFrames } from './framing.js'
 import { PACK, WITH_PACK } from './item-sweep.js'
 import { repoRoot } from './paths.js'
+import { takesPack } from './takes-pack.js'
 
 export const TO_CLIENT = 0
 export const TO_SERVER = 1
@@ -177,7 +178,7 @@ export async function runWhole (xlate, client, packets, dressed = false) {
 function putOn (client) {
   const [own, newest] = [loadVersion(client), loadVersion(779)]
   const send = (name, fields) => ({ way: TO_CLIENT, payload: serializePacket(newest, 'play', 'toClient', name, fields) })
-  const says = [3, 0].map(result => ({ way: TO_SERVER, payload: pack(own, 'play', 'resource_pack_receive', { hash: '0'.repeat(40), uuid: PACK, result }) }))
+  const says = takesPack(client, PACK).map(([name, fields]) => ({ way: TO_SERVER, payload: pack(own, 'play', name, fields) }))
   const after = Array.from({ length: 200 }, (_, i) => send('keep_alive', { keepAliveId: [0, i] }))
   return [...says, send('custom_payload', { channel: 'refract:sheets', data: sheets(MANY) }), ...after]
 }
