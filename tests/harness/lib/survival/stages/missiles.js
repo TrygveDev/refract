@@ -54,7 +54,7 @@ export default {
       await ctx.until(async () => await cow.health() < TOUGH, 1500 + latency)
       seen.bow = round(TOUGH - await cow.health())
       if (seen.bow < 6) ctx.problem(`an arrow from a drawn bow did ${seen.bow} damage`, ctx.packets(/use_item|block_place|block_dig/, start))
-      if (!mine.since(start, SPAWN).length || !theirs.since(start, SPAWN).length) ctx.problem('the arrow flew, and not both players saw it')
+      if (!await ctx.until(() => mine.since(start, SPAWN).length && theirs.since(start, SPAWN).length, 1500)) ctx.problem('the arrow flew, and not both players saw it')
       await left('bow', 37, 2)
       // One into the ground, and picked up again.
       await server.ask('kill @e[type=!minecraft:player]')

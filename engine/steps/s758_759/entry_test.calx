@@ -7,7 +7,7 @@ import nbt.tag.{Form, write}
 import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import state.{Bound, State}
 import std.nbt.{Tag}
-import step.{Step, expect_complete}
+import step.{Step, WAKE, expect_complete}
 import steps.s758_759.clientbound.{pack}
 import steps.s758_759.entry.{step}
 import wire.{MAX_STRING, Position, Writer, from_hex, to_hex}
@@ -643,6 +643,86 @@ fn effects_without_an_end_get_their_time_back() {
     assert(ten_minutes(mut t) == [passed.copy(), endless])
     _ = down(mut t, "remove_entity_effect", a_removal(me, 16))
     assert(ten_minutes(mut t) == [passed])
+}
+
+// What the client gets in tick `now` as the host comes back, with the packets by the names of 1.18.2.
+fn a_turn(t: mut Translator, now: i64) -> List<String> {
+    t.clock(now)
+    var w = Writer.new()
+    w.string(s(WAKE), MAX_STRING)
+    w.bool(true)
+    return down(mut t, "custom_payload", w)
+}
+
+// The player of `login_head` is blind for so many ticks.
+fn blind(ticks: i32) -> String {
+    var w = Writer.new()
+    for n in [7, 15, 0, ticks, 6] { w.varint(n) }
+    return cb("entity_effect", w)
+}
+
+// They stand at `x`, or do what 1.18.2 has the number `what` for.
+fn place(x: f64) -> Writer {
+    var w = Writer.new()
+    for at in [x, 64.0, 0.5] { w.f64(at) }
+    w.bool(true)
+    return w
+}
+
+fn does(what: i32) -> Writer {
+    var w = Writer.new()
+    for n in [7, what, 0] { w.varint(n) }
+    return w
+}
+
+@test
+fn the_dark_of_a_warden_comes_and_goes_as_blindness() {
+    let me = 7
+    let sees = cb("remove_entity_effect", a_removal(me, 15))
+    var t = logged_in()
+    t.clock(100)
+    assert(down(mut t, "entity_effect", an_effect(me, 33, 260, "00")) == [blind(2)])
+    var told = List<(i64, String)>()
+    for now in 101i64..180 { for one in a_turn(mut t, now) { told.push((now, one.copy())) } }
+    assert(told.len() == 9usize and told[0] == (101i64, blind(4)) and told[7] == (108i64, blind(32)) and told[8] == (140i64, sees.copy()), "{told}")
+    // A warden has it last longer, and the player's own game says where they are and what they do.
+    assert(up(mut t, "position", place(0.5)) == [sb("position", place(0.5))])
+    assert(a_turn(mut t, 180) == [blind(2)] and a_turn(mut t, 181) == [blind(4)])
+    // They walk, so they see at once. The server hears of each step as before.
+    let walked = place(0.7)
+    var out = Output.new()
+    _ = t.serverbound(id_of(758, State.Play, Bound.Serverbound, "position"), walked.copy().into_bytes(), mut out)
+    assert(out.problems.is_empty() and out.to_server.len() == 1usize and out.to_client.len() == 1usize)
+    assert("{out.to_client[0].id}:{to_hex(out.body(out.to_client[0]))}" == sees)
+    assert(a_turn(mut t, 182).is_empty())
+    // They sprint, which goes on in the dark.
+    assert(up(mut t, "entity_action", does(3)) == [sb("entity_action", does(3))])
+    assert(a_turn(mut t, 260) == [blind(2)])
+    assert(up(mut t, "position", place(0.9)) == [sb("position", place(0.9))] and a_turn(mut t, 261) == [blind(4)])
+    // Blindness of the server's own is what it is, and so is the dark of somebody else.
+    let real = an_effect(me, 15, 600, "")
+    assert(down(mut t, "entity_effect", an_effect(me, 15, 600, "00")) == [cb("entity_effect", real)])
+    for now in 262i64..500 { assert(a_turn(mut t, now).is_empty()) }
+    assert(down(mut t, "entity_effect", an_effect(me + 1, 33, 260, "00")) == [cb("entity_effect", an_effect(me + 1, 15, 260, ""))])
+    assert(down(mut t, "remove_entity_effect", a_removal(me, 15)) == [sees.copy()])
+    assert(a_turn(mut t, 502) == [blind(2)])
+    // Milk, and then nothing more.
+    assert(down(mut t, "remove_entity_effect", a_removal(me, 33)) == [sees])
+    for now in 503i64..700 { assert(a_turn(mut t, now).is_empty()) }
+}
+
+@test
+fn a_new_player_of_the_client_is_not_in_the_dark() {
+    var t = logged_in()
+    t.clock(100)
+    assert(down(mut t, "entity_effect", an_effect(7, 33, 260, "00")).len() == 1usize)
+    var w = Writer.new()
+    w.string(s("minecraft:overworld"), MAX_STRING)
+    w.string(s("minecraft:overworld"), MAX_STRING)
+    w.raw(from_hex("010203040506070801ff000001"))
+    w.present(false)
+    _ = down(mut t, "respawn", w)
+    for now in 101i64..200 { assert(a_turn(mut t, now).is_empty()) }
 }
 
 @test
