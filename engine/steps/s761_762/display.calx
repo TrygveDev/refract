@@ -228,7 +228,8 @@ pub struct Shown {
     pub armor: bool = false
     /// The client's protocol.
     pub client: i32 = 761
-    /// How the state of a block turns its model about the middle.
+    /// The block's state by its number in 1.19.4, and how that turns its model about the middle.
+    pub block: i32 = 0
     pub state: Quat = (0.0, 0.0, 0.0, 1.0)
     pub context: u8 = 0
     /// How wide and how high a click area is (`Interaction.DEFAULT_WIDTH`, `DEFAULT_HEIGHT`, 1.19.4 jar).
@@ -974,9 +975,12 @@ fn rotated(q: Quat, v: Vec3) -> Vec3 {
 // parts turn about x first, then y, then z (`ModelPart.translateAndRotate`).
 pub fn pose(q: Quat) -> Vec3 {
     let (x, y, z, w) = q
-    let about_x = math.atan2(2.0 * (w * x + y * z), 1.0 - 2.0 * (x * x + y * y))
-    let about_y = math.asin((2.0 * (w * y - z * x)).max(-1.0).min(1.0))
-    let about_z = math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+    let side = (2.0 * (w * y - z * x)).max(-1.0).min(1.0)
+    // On its side a turn about x and one about z are the same, and both would come out of nothing but rounding.
+    let on_its_side = side.abs() > 0.99999
+    let about_x = if on_its_side { 2.0 * math.atan2(x, w) } else { math.atan2(2.0 * (w * x + y * z), 1.0 - 2.0 * (x * x + y * y)) }
+    let about_y = math.asin(side)
+    let about_z = if on_its_side { 0.0 } else { math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z)) }
     let degrees = 180.0 / math.PI
     // Subtracted, as a minus sign would make a zero one below zero.
     return (0.0 - about_x * degrees, 0.0 - about_y * degrees, about_z * degrees)
@@ -991,6 +995,26 @@ fn near(at: Vec3, wanted: Vec3) -> bool {
 fn example(kind: Kind) -> Shown {
     return Shown { kind: kind, uuid: Uuid { most: 0, least: 0 }, at: (10.0, 64.0, 20.0), yaw: 0, pitch: 0 }
 }
+
+@test
+fn a_head_turns_as_it_was_told_also_on_its_side() {
+    for x in 0..8 {
+        for y in 0..8 {
+            for z in 0..8 {
+                let q = from_degrees((f64(x) * 45.0, f64(y) * 45.0, f64(z) * 45.0))
+                let (about_x, about_y, about_z) = pose(q)
+                let (half_x, half_y, half_z) = (radians_of(-about_x), radians_of(-about_y), radians_of(about_z))
+                let up = product((0.0, math.sin(half_y), 0.0, math.cos(half_y)), (math.sin(half_x), 0.0, 0.0, math.cos(half_x)))
+                let it = product((0.0, 0.0, math.sin(half_z), math.cos(half_z)), up)
+                let same = (it.0 * q.0 + it.1 * q.1 + it.2 * q.2 + it.3 * q.3).abs()
+                assert(same > 0.99999, "{x} {y} {z}: {same}")
+            }
+        }
+    }
+}
+
+// Half of so many degrees.
+fn radians_of(degrees: f64) -> f64 { return degrees * math.PI / 360.0 }
 
 @test
 fn a_line_is_as_high_as_26_4_1_draws_it() {

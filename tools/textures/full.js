@@ -1,10 +1,12 @@
 // Items as large as displays have them, on the head of an armor stand and in its hands, for the games from 1.14 to 1.19.3. Those have no displays, and show the blocks and items that a plugin or a map puts up on stands
 // (engine/steps/s761_762/displays.calx). A head has a block at five eighths of its size, and a flat item somewhere above it. So every item gets one number more, whose model is as large as the item and has its middle in the
 // same place, in three sizes by where the stand has it. A small stand makes three more of them.
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import { items } from './data.js'
-import { bare, copy, resolve, text } from './files.js'
+import { bare, copy, lastOf, resolve, shaped, text, turnedBy } from './files.js'
 import { above, below } from './mappings.js'
+import { locks, partsOf } from './states.js'
 
 /** The first (1.14) and the last protocol (1.19.3) this is for. */
 export const FULL = [477, 761]
@@ -20,6 +22,8 @@ export const FULLER = 500000
 export const OWN_FULL = 600000
 /** How many IDs there may be of either. What comes behind the newer items are other looks of theirs. */
 const IDS = 10000
+/** Where the numbers of the looks begin that no item has (`SHAPES` in engine/types/full.calx). */
+export const SHAPES = OWN_FULL + IDS
 
 /** How large a thing is on a head, in the right hand, in the left one and thrown. A head makes 0.625 of any model (`CustomHeadLayer`, 1.14.4 to 1.19.3 jars), and no model is made more than four times as large (`ItemTransform`). */
 const SIZES = { head: 1, right: 0.5, left: 4, thrown: 1 }
@@ -79,17 +83,37 @@ export function shownAsBlocks (source = fs.readFileSync(new URL('../../engine/st
   return out
 }
 
+// The model that draws `parts` together, with its pictures. One alone is the game's own, and several become one, once for all blocks that have the same.
+function joined (files, parts) {
+  if (parts.length === 1) return { parent: parts[0].model }
+  const textures = {}
+  const all = parts.map(({ model, x = 0, y = 0, uvlock }) => {
+    const { elements, textures: its } = resolve(files.newest, model)
+    for (const key of new Set(elements.flatMap(e => Object.values(e.faces).map(f => f.texture.slice(1))))) {
+      const picture = its[lastOf(its, key)]
+      if ((textures[key] ??= picture) !== picture) throw new Error(`${model} has another ${key} than what it is joined to`)
+    }
+    const turn = uvlock && (x || y) ? locks({ x, y }) : {}
+    return { file: shaped(files.newest, model), how: ['down', 'up', 'north', 'south', 'west', 'east'].reduce((sum, side, i) => sum + ((turn[side] ?? 0) << i * 2), 0), x, y }
+  })
+  const [one, ...more] = all
+  const shape = `full/joined_${createHash('sha1').update(JSON.stringify(all)).digest('hex').slice(0, 7)}`
+  files.put(`assets/refract/models/${shape}.json`, turnedBy(one.file, one.how, one.x, one.y, 0, 0, more))
+  return { parent: `refract:${shape}`, textures }
+}
+
 /**
  * Puts the models in the pack of `files` and adds their numbers to `numbers`, by the name of the item in the client: [number, model]. `named` gives that name for an item of 26.4, and `base` is what those numbers begin at.
- * Returns the numbers there are, without `base`.
+ * `looks` are those of blocks that no item has (`looksOf` in displayed.js), of which it has those of its own blocks. Returns the numbers there are, without `base`.
  */
-export function dressFull (files, numbers, named, base) {
+export function dressFull (files, numbers, named, base, looks = []) {
   const { client, protocol } = files
   if (protocol < FULL[0] || protocol > FULL[1]) return []
   const all = [...items.values()]
   const [from, down, up] = [above(DISPLAYS, 'item'), below(protocol, 'item'), above(protocol, 'item')]
   const blocks = shownAsBlocks()
   const out = []
+  const names = new Map()
   if (from.length > IDS) throw new Error('there are more items than numbers')
   for (const [id, item] of from.entries()) {
     if (item === undefined || up[down[item]] !== item) continue
@@ -111,6 +135,17 @@ export function dressFull (files, numbers, named, base) {
     }
     put(OWN_FULL + id, name, `item/${name}`)
     numbers.set(name, list)
+    names.set(id, name)
+  }
+  for (const [n, { block, item, props }] of looks.entries()) {
+    const [name, file] = [names.get(item), `blockstates/${block}.json`]
+    if (!name || !client.has(file)) continue
+    // The stand turns it as 1.19.4 does. So a chain lies along its axis on 1.16 and 1.16.1 too, whose own ones all hang.
+    const parts = partsOf(client.json(file), props).map(p => [p].flat()[0])
+    const as = `full/${block}_${n}`
+    files.put(`assets/refract/models/${as}.json`, text({ ...joined(files, parts), display: placed(block, 0, protocol) }))
+    numbers.get(name).push([base + SHAPES + n, `refract:${as}`])
+    out.push(SHAPES + n)
   }
   if (protocol <= PLAIN_FRAMES) {
     const [name, picture] = [named('item_frame'), 'refract:item/glow_frame']

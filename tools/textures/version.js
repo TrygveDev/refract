@@ -20,6 +20,7 @@ import { SHADERS } from './shaders.js'
 import { dressArmor } from './armor.js'
 import { HANGS, dressSigns, fewer, real, thinned, under } from './signs.js'
 import { partsOf } from './states.js'
+import { shaped } from '../displays/worn.mjs'
 import { dressTexts } from './texts.js'
 import { SHOWS, asides, beneath, emptied, lain, overSkulls, owners, undrawn, under as lying } from './under.js'
 
@@ -196,7 +197,8 @@ export async function make (entry, world, minecraftData) {
       for (const { id } of missing.slice(lacks)) early.add(id)
     }
     named = name => names.get(down[itemId(name)])
-    if (!wearing) looks = dressItems(files, missing, named, laid?.numbers, numbers => { full = dressFull(files, numbers, named, NUMBERS) })
+    const looksApart = wearing ? [] : await apart(minecraftData)
+    if (!wearing) looks = dressItems(files, missing, named, laid?.numbers, numbers => { full = dressFull(files, numbers, named, NUMBERS, looksApart) })
     else {
       const lasts = new Map(list.map(i => [i.name, i.maxDurability ?? 0]))
       const uses = name => lasts.get(named(name))
@@ -260,6 +262,14 @@ export async function make (entry, world, minecraftData) {
 
 // What the first game without numbers and damages knows of its blocks, for the games before it.
 let after
+// The looks of 1.19.4's blocks that no item of it has. It is the first game with displays, and the step below it counts by its states.
+let shapes
+async function apart (minecraftData) {
+  const [blocks, items] = ['blocks', 'items'].map(what => dataFile(minecraftData, '1.19.4', what))
+  shapes ??= shaped(blocks, items, await fetchJar('1.19.4')).looks
+  return shapes
+}
+
 async function flattened (minecraftData) {
   after ??= { facts: factsOf(FACTS, '1.13.2', await fetchJar('1.13.2')), list: dataFile(minecraftData, '1.13.2', 'blocks'), down: below(404) }
   return after

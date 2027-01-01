@@ -9,17 +9,14 @@
 /// A map stays as it is, as only a frame shows one, and so does what the pack has no model for, such as a compass. Each of these displays is a stand to draw, so only the nearest frames have them.
 module steps.s761_762.glowing
 
-import nbt.tag.{Form, write}
 import std.math.{PI, cos, sin}
-import std.nbt.{Tag}
 import step.{Ctx}
 import steps.s761_762.display.{FILLED_MAP, Glow, Kind, Shown}
 import steps.s761_762.displays.{comes, item, remove}
-import steps.s761_762.heads.{larger}
+import steps.s761_762.heads.{larger, numbered}
 import steps.s761_762.slides.{Quat, Vec3}
 import steps.s761_762.stands.{FRAMED, FRAME_TURNED, INVISIBLE, destroy}
 import steps.s761_762.store.{Store}
-import textures.looks.{MODEL_BASE}
 import types.full.{BACK, BACK_OF_A_MAP, has_model}
 import types.metadata.{END}
 import types.v120
@@ -32,6 +29,8 @@ const ITEM_FRAME_ITEM: i32 = 1044
 /// The games this is for: the first whose items have models by a number (1.14), and the last without such a frame (1.16.5).
 const FIRST: i32 = 477
 const LAST: i32 = 754
+/// The first that leaves out a frame that can't be seen (`ItemFrameRenderer`, 1.15.2 and 1.16.1 jar).
+const UNSEEN_FROM: i32 = 735
 
 const FLAGS: u8 = 0
 /// How far the middle of the item is from that of the block the frame is in, and how far if nobody sees the frame. It is half as large as elsewhere (`ItemFrameRenderer`, 26.4.1 jar).
@@ -69,7 +68,8 @@ pub fn hears(ctx: mut Ctx<Store>, entity: i32, entry: Entry, w: mut Writer) -> b
     var done = false
     let start = ctx.r.mark()
     if entry.index == FLAGS and entry.serializer == v120.S_BYTE {
-        it.unseen = (try ctx.r.u8()) & INVISIBLE != 0
+        // Before 1.16 the game draws a frame that can't be seen all the same.
+        it.unseen = (try ctx.r.u8()) & INVISIBLE != 0 and ctx.words.client >= UNSEEN_FROM
         ctx.r.seek(start)
     } else if entry.index == FRAME_TURNED and entry.serializer == v120.S_INT {
         it.turn = (try ctx.r.varint()) & 7
@@ -187,14 +187,7 @@ fn shines(ctx: mut Ctx<Store>, it: mut Glow) ! Error {
     shown.view_range = FAR
     shown.worn = 'b'
     shown.item = ITEM_FRAME_ITEM
-    var w = Writer.new()
-    w.present(true)
-    w.varint(try ctx.store.down.item(ITEM_FRAME_ITEM))
-    w.u8(1)
-    var fields = LinkedMap<String, Tag>()
-    fields.insert("CustomModelData", Tag.Int(MODEL_BASE + behind))
-    write(mut w, Form.Named, some(Tag.Compound(fields)))
-    shown.stack = w.into_bytes()
+    shown.stack = numbered(try ctx.store.down.item(ITEM_FRAME_ITEM), behind)
     shown.larger = shown.stack.copy()
     try lays(mut ctx, mut it.back, some(shown))
 }

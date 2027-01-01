@@ -11,8 +11,7 @@
 ///   rotation, background, opacity and shadow are lost. Its lines are filled up with spaces, so they stand as they are to (`lines`).
 ///   With the pack, 1.16 to 1.19.3 have its size, box and shadow too, as the pack has fonts for them (`printed`), and one that hangs still is on maps that do (`frames`).
 /// - **A block** is worn on the stand's head, with the place and the turn it has in the display (`display`).
-///   It has the size of a worn block or of one on a small stand, and it looks like its item. Its state only turns it, so
-///   a lit furnace is dark.
+///   It has the size of a worn block or of one on a small stand, and it looks like its item. Its state only turns it, unless the pack has a model for that (`worn.SHAPED`), as for a lit furnace.
 /// - **An item** that is a block or a mob's head is worn too, and a flat one if it doesn't face the player. It stands
 ///   above the head there, as large as five eighths of a block or less, and turned as the display is. One that faces the
 ///   player is a snowball with its picture, which has no speed and rides the stand. Before 1.14 no snowball has one, and there it is a dropped item that
@@ -41,13 +40,14 @@ import steps.s761_762.display.{Kind, MOST_DEEP, MOST_PILES, NORTH, Said, Shown, 
 import steps.s761_762.forms.{By, Form}
 import steps.s761_762.hats.{ITEM, SNOWBALL, hat, unhat}
 import steps.s761_762.frames.{hangs, nears, taken}
-import steps.s761_762.heads.{by_number, is_armor, larger, on_head}
+import steps.s761_762.heads.{by_number, is_armor, larger, numbered, on_head}
 import steps.s761_762.lines.{Layout, Side, laid}
 import steps.s761_762.slides.{EVERY, GLIDES, Glide, Slide, Spot, Vec3}
 import steps.s761_762.outlines.{colored, nearest, uncolored}
 import steps.s761_762.printed.{NAMED, Print, USUAL_BOX as BOX, nearest as nearest_size}
 import steps.s761_762.stands.{FLAGS, GLOWING, TEXT_DISPLAY, contents, destroy, goes, goes_on, line, looks, poses, posture, put, ride, shines, stand, teleported, wear}
 import steps.s761_762.store.{Store}
+import types.full.{SHAPES, has_model}
 import types.json_text.{MAX_JSON, parsing_work}
 import types.v120
 import wire.{NO_LIMIT, Reader, Uuid, Writer}
@@ -292,7 +292,7 @@ pub fn enlarges(ctx: mut Ctx<Store>, all: List<i32>) ! Error {
     for (id, shown) in ctx.store.displays.known { if not shown.stack.is_empty() { others.push(id) } }
     for id in others {
         var shown = ctx.store.displays.known.remove(id) else continue
-        shown.larger = larger(shown.stack, shown.worn, shown.item, ctx.store.displays.full)
+        try outfits(mut ctx, mut shown)
         try show(mut ctx, id, mut shown, false)
         ctx.store.displays.known.insert(id, shown)
     }
@@ -440,7 +440,8 @@ pub fn item(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
 fn block(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
     shown.stack = []
     shown.larger = []
-    if let look = ctx.store.displays.heads.of_state(try ctx.r.varint()) {
+    shown.block = try ctx.r.varint()
+    if let look = ctx.store.displays.heads.of_state(shown.block) {
         // One of it, with no tag.
         var w = Writer.new()
         w.present(true)
@@ -449,10 +450,26 @@ fn block(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
         w.u8(0)
         shown.stack = w.into_bytes()
         shown.item = look.item
+        try outfits(mut ctx, mut shown)
+    }
+}
+
+// Gives `shown`, which shows something, the model of the pack for it, if there is one. A block may have one for what it looks like in its state, and else it looks like its item.
+fn outfits(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
+    if shown.kind == Kind.Block {
+        let look = ctx.store.displays.heads.of_state(shown.block) else return
+        if let (number, turn) = ctx.store.displays.heads.shape_of(shown.block) {
+            if has_model(ctx.store.displays.full, SHAPES + number) {
+                shown.worn = 'b'
+                shown.state = quarters(turn)
+                shown.larger = numbered(try ctx.store.down.item(shown.item), SHAPES + number)
+                return
+            }
+        }
         shown.worn = on_head(look.kind, ctx.words.client)
-        shown.larger = larger(shown.stack, shown.worn, shown.item, ctx.store.displays.full)
         shown.state = quarters(look.turn)
     }
+    shown.larger = larger(shown.stack, shown.worn, shown.item, ctx.store.displays.full)
 }
 
 /// `rel_entity_move`, `entity_move_look` and `entity_look` of display `entity`, read up to the move or the angles.

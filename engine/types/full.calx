@@ -15,6 +15,8 @@ pub const LAST: i32 = 761
 const MOST: i32 = 65536
 /// Behind the IDs of the newer items come other looks of theirs.
 const IDS: i32 = 10000
+/// Where the numbers of the looks of blocks begin that no item has (`SHAPES` in tools/textures/full.js, `worn.SHAPED`).
+pub const SHAPES: i32 = OWN_FULL + IDS
 /// The back of a glow item frame, and of one with a map in it, which no item has (`BACKS` in tools/textures/full.js).
 pub const BACK: i32 = OWN_FULL + 9998
 pub const BACK_OF_A_MAP: i32 = OWN_FULL + 9999

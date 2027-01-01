@@ -36,7 +36,7 @@ import textures.met.{Larger}
 import textures.recipe.{recipe}
 import textures.theirs.{Hidden, left_message}
 import types.patch.{MAX_STACK_SIZE, own_word}
-import types.full.{BACK, BACK_OF_A_MAP}
+import types.full.{BACK, BACK_OF_A_MAP, SHAPES}
 import types.substitute.{rarity_color}
 import textures.sounds.{Served, newer_for}
 import textures.walks.{Walk}
@@ -61,6 +61,11 @@ const CHERRY_PLANKS: i32 = 20
 const BAMBOO_PLANKS: i32 = 28
 const POLISHED_DEEPSLATE: i32 = 36304
 const RESIN_BRICKS: i32 = 11069
+/// A lantern that hangs, and a lamp of redstone that burns. The one behind it is dark.
+const LANTERN_HANGS: i32 = 25023
+const LAMP_BURNS: i32 = 11626
+/// The item of such a lamp in 1.19.4.
+const LAMP: i32 = 654
 const DEAD_BUSH_ITEM: i32 = 256
 const LITTER_ITEM: i32 = 343
 /// The first and the last icicle.
@@ -1658,6 +1663,31 @@ fn a_block_of_a_plugin_is_as_large_as_it_is_with_the_pack() {
     }
 }
 
+@test
+fn a_block_that_burns_or_hangs_looks_so_with_the_pack() {
+    for client in [477, 578, 735, 754, 758, 761] {
+        var rig = rig_late(client)
+        ground_comes(mut rig)
+        block_comes(mut rig, LANTERN_HANGS)
+        let before = worn_told(rig)
+        assert(not before.contains(MODEL_BASE + SHAPES), "{client}: {before}")
+        _ = rig.ready(URL)
+        _ = rig.answer(LOADED)
+        assert(worn_told(rig) == [MODEL_BASE + SHAPES], "{client}: {worn_told(rig)}")
+        // A lamp that burns has one of its own, and a dark one is the item. Then it is stone.
+        for (state, wanted) in [(LAMP_BURNS, SHAPES + 18), (LAMP_BURNS + 1, OWN_FULL + LAMP), (1, OWN_FULL + 1)] {
+            _ = rig.server("entity_destroy", Writer.on([1, 6]))
+            block_comes(mut rig, state)
+            assert(worn_told(rig) == [MODEL_BASE + wanted], "{client}, {state}: {worn_told(rig)}")
+        }
+        // Another pack takes its place, and it looks like its item again.
+        _ = rig.server("entity_destroy", Writer.on([1, 6]))
+        block_comes(mut rig, LANTERN_HANGS)
+        _ = rig.server("add_resource_pack", theirs(Uuid { most: 1, least: 2 }))
+        assert(worn_told(rig) == before, "{client}: {worn_told(rig)}")
+    }
+}
+
 // A glow item frame with an item in it, in the block at 8, 64, 8 and looking north. `more` goes before its end.
 fn frame_told(id: i32, stack: List<u8>, more: List<u8> = []) -> Writer {
     var w = Writer.new()
@@ -1765,11 +1795,12 @@ fn a_glow_item_frame_shines_with_the_pack() {
         _ = rig.server("entity_metadata", frame_told(6, [], [10, 1, 3]))
         assert(worn_told(rig) == [full], "{client}: {worn_told(rig)}")
         assert(turns_told(rig).contains([0, 0, 135]), "{client}: {turns_told(rig)}")
-        // Nobody sees the frame, so its back is gone, and then there is nothing in it.
+        // Nobody sees the frame, so its back is gone, and then there is nothing in it. Before 1.16 the game draws it all the same.
+        let goes_too = client >= 735
         _ = rig.server("entity_metadata", frame_told(6, [], [0, 0, 0x20]))
-        assert(worn_told(rig) == [full] and rig.names().contains("entity_destroy"), "{client}: {worn_told(rig)} {rig.names()}")
+        assert(worn_told(rig) == (if goes_too { [full] } else { List<i32>() }) and rig.names().contains("entity_destroy") == goes_too, "{client}: {worn_told(rig)} {rig.names()}")
         _ = rig.server("entity_metadata", frame_told(6, [0], [0, 0, 0]))
-        assert(worn_told(rig) == [MODEL_BASE + BACK] and in_the_frame(rig) == [0], "{client}: {worn_told(rig)}")
+        assert(worn_told(rig) == (if goes_too { [MODEL_BASE + BACK] } else { List<i32>() }) and in_the_frame(rig) == [0], "{client}: {worn_told(rig)}")
         // With it goes all that came for it.
         _ = rig.server("entity_metadata", frame_told(6, [1, 1, 0, 0]))
         _ = rig.server("entity_destroy", Writer.on([1, 6]))

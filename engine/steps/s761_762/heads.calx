@@ -3,10 +3,14 @@ module steps.s761_762.heads
 
 import nbt.tag.{Form, read, write}
 import std.nbt.{Tag}
-import steps.s761_762.worn.{OTHERS, TURNS, WORN}
+import steps.s761_762.worn.{FORMS, OTHERS, SHAPED, TURNS, WORN}
 import textures.looks.{MODEL_BASE}
 import types.full.{number_of, without}
 import wire.{Reader, WireError, Writer}
+
+const DASH: u8 = 45
+
+fn digit(letter: u8) -> i32 { return i32(letter) - (if letter > 57u8 { 87 } else { 48 }) }
 
 struct Block {
     /// Its first state.
@@ -25,6 +29,14 @@ pub struct Look {
     pub kind: rune
     /// How many quarter turns the state turns it about x, and then about y.
     pub turn: (i32, i32)
+}
+
+/// A block with looks that no item has (`worn.SHAPED`): its first state and how many it has, which word of `FORMS` says what they look like, and the number of its first look.
+struct Joined {
+    from: i32
+    count: i32
+    form: usize
+    first: i32
 }
 
 /// The first game that turns stairs on a head, 1.9: by a quarter, because their model says so (`display.head`). No
@@ -91,6 +103,18 @@ fn enlarged(stack: List<u8>, item: i32, full: List<i32>) -> List<u8>? ! WireErro
     return some(w.into_bytes())
 }
 
+/// One of `item`, by the number it has for the client, with the model `wanted` of those at full size.
+pub fn numbered(item: i32, wanted: i32) -> List<u8> {
+    var fields = LinkedMap<String, Tag>()
+    fields.insert(String(NUMBER), Tag.Int(MODEL_BASE + wanted))
+    var w = Writer.new()
+    w.present(true)
+    w.varint(item)
+    w.u8(1)
+    write(mut w, Form.Named, some(Tag.Compound(fields)))
+    return w.into_bytes()
+}
+
 /// The stack `r` comes to, as the client writes it, as it is anywhere but in a frame that shines (`glowing`). Empty if there is nothing to take off it.
 pub fn smaller(r: mut Reader) -> List<u8> { return if let ok(its) = lessened(mut r) { its ?? [] } else { [] } }
 
@@ -115,16 +139,25 @@ fn lessened(r: mut Reader) -> List<u8>? ! WireError {
 pub struct Heads {
     blocks: List<Block>
     turns: List<String>
+    joined: List<Joined>
+    forms: List<List<u8>>
 }
 
 impl Heads {
     pub fn new() -> Heads {
-        return Heads { blocks: [], turns: [] }
+        return Heads { blocks: [], turns: [], joined: [], forms: [] }
     }
 
     fn read(mut self) {
         if not self.blocks.is_empty() { return }
         for word in TURNS.split(" ") { self.turns.push(word.copy()) }
+        for word in FORMS.split(" ") { self.forms.push(word.to_bytes()) }
+        for word in SHAPED.split(" ") {
+            var all: [i32; 4] = [0; 4]
+            var at = 0usize
+            for ch in word.to_bytes() { if ch < 48u8 { at += 1usize } else { all[at] = all[at] * 10 + i32(ch) - 48 } }
+            self.joined.push(Joined { from: all[0], count: all[1], form: usize.wrap(all[2]), first: all[3] })
+        }
         var from = 0
         var last = -1
         for word in WORN.split(" ") {
@@ -170,6 +203,22 @@ impl Heads {
         return some(Look { item: block.item, kind: block.kind, turn: (turn / 4, turn % 4) })
     }
 
+    /// The look of block state `state` if no item has it: its number, and how many quarter turns the state turns it about x, and then about y.
+    pub fn shape_of(mut self, state: i32) -> (i32, (i32, i32))? {
+        self.read()
+        var (low, high) = (0usize, self.joined.len())
+        while low < high {
+            let middle = (low + high) / 2usize
+            if self.joined[middle].from <= state { low = middle + 1usize } else { high = middle }
+        }
+        if low == 0usize { return none }
+        let block = self.joined[low - 1usize]
+        if state >= block.from + block.count { return none }
+        let at = usize.wrap(state - block.from) * 2usize % self.forms[block.form].len()
+        let (which, how) = (self.forms[block.form][at], self.forms[block.form][at + 1usize])
+        return if which == DASH { none } else { some((block.first + digit(which), (digit(how) / 4, digit(how) % 4))) }
+    }
+
     /// How `item` is drawn on a head: as its block, or flat and upright above it (`u`), or in some other way (`f`).
     pub fn of_item(mut self, item: i32) -> rune {
         self.read()
@@ -194,6 +243,21 @@ fn a_block_is_found_by_its_state() {
     // Air and water have none. A diamond is no block, a bone lies elsewhere and a helmet is worn.
     assert(heads.of_state(0) == none and heads.of_state(80) == none)
     for (item, kind) in [(760, 'u'), (917, 'f'), (820, 'f'), (1111, 'f')] { assert(heads.of_item(item) == kind, "{item}") }
+}
+
+@test
+fn a_state_that_no_item_looks_like_has_a_number_of_its_own() {
+    var heads = Heads.new()
+    // A lantern that hangs and one that stands, a torch on the ground and one that looks to the south, a lamp and a furnace that burn, the furnace to the south, a chain that lies, and a fence, a pane
+    // and bars with a side to the north and with none, all by 1.19.4's states.
+    for (state, number, turn) in [
+        (18344, 0, (0, 0)), (18346, 1, (0, 0)), (2351, 5, (0, 0)), (2353, 6, (0, 1)), (7413, 18, (0, 0)), (4290, 17, (0, 0)), (4292, 17, (0, 2)), (6770, 4, (1, 1)), (5844, 134, (0, 0)), (6807, 26, (0, 0)), (20566, 201, (0, 0)), (20837, 336, (0, 0))
+    ] {
+        let (got, how) = heads.shape_of(state) ?? (-1, (0, 0))
+        assert(got == number and how == turn, "{state}: {got} {how.0} {how.1}")
+    }
+    // A lamp and a furnace that don't burn look like their items, and so do all that are in no word, before the first, between two and after the last.
+    for state in [7414, 4291, 0, 1, 2350, 2356, 4298, 20838, 23724] { assert(heads.shape_of(state) == none, "{state}") }
 }
 
 // A stack's tag with nothing but the number `n` as `key`.

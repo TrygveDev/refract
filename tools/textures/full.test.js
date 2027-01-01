@@ -2,19 +2,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { itemId } from './data.js'
-import { BACKS, FULLER, OWN_FULL, dressFull, placed, shownAsBlocks } from './full.js'
+import { looksOf } from './displayed.js'
+import { BACKS, FULLER, OWN_FULL, SHAPES, dressFull, placed, shownAsBlocks } from './full.js'
 import { addNumbers, edit, text } from './files.js'
 import { above } from './mappings.js'
 
 const BASE = 14000000
 const flat = new Set(['item/ladder'])
 // A game that has all items under their own names, and a pack that has something for some newer ones: the numbers it ends up with, and the models by their names.
-function packed (protocol, had = [], name = n => n) {
+function packed (protocol, had = [], name = n => n, looks = []) {
   const [models, pictures] = [new Map(), []]
-  const client = { has: () => true, json: file => file === 'models/block/any.json' ? { elements: [] } : { parent: flat.has(file.slice(7, -5)) ? 'item/generated' : 'block/any' } }
-  client.has = file => file !== 'models/item/generated.json'
+  const client = { json: file => (looks.length && FILES[file]) || (file === 'models/block/any.json' ? { elements: [] } : { parent: flat.has(file.slice(7, -5)) ? 'item/generated' : 'block/any' }) }
+  client.has = file => file !== 'models/item/generated.json' && !file.includes('not_yet')
   const numbers = new Map(had)
-  const made = dressFull({ client, protocol, put: (path, { json }) => path.endsWith('.png') ? pictures.push(path) : models.set(path.slice(path.lastIndexOf('/') + 1, -5), json) }, numbers, name, BASE)
+  const made = dressFull({ client, newest: client, protocol, put: (path, { json }) => path.endsWith('.png') ? pictures.push(path) : models.set(path.slice(path.lastIndexOf('/') + 1, -5), json) }, numbers, name, BASE, looks)
   return { models, pictures, numbers, made }
 }
 // The ID that an item of 26.4 has in 1.19.4, the last game before which there are no displays.
@@ -107,6 +108,48 @@ test('up to 1.16.5 a frame draws such a thing as next to nothing, and there is a
     }
     assert.deepEqual(made, [...made].sort((a, b) => a - b))
   }
+})
+
+// Two blocks of a game: a lamp that has another model when it burns, and a fence that is put together from a post and its sides.
+const SIDES = ['east', 'north', 'south', 'west']
+const bool = name => ({ name, type: 'bool', num_values: 2 })
+const BLOCKS = [{ name: 'redstone_lamp', minStateId: 10, maxStateId: 11, states: [bool('lit')] }, { name: 'oak_fence', minStateId: 20, maxStateId: 51, states: [...SIDES.slice(0, 3), 'waterlogged', 'west'].map(bool) }]
+const box = (from, to) => ({ from, to, faces: { up: { texture: '#texture' } } })
+const FILES = {
+  'blockstates/redstone_lamp.json': { variants: { 'lit=true': { model: 'block/lamp_on' }, 'lit=false': { model: 'block/lamp' } } },
+  'blockstates/oak_fence.json': { multipart: [{ apply: { model: 'block/post' } }, ...['north', 'east', 'south', 'west'].map((side, i) => ({ when: { [side]: 'true' }, apply: { model: 'block/side', uvlock: true, ...(i && { y: 90 * i }) } }))] },
+  'models/item/redstone_lamp.json': { parent: 'block/lamp' },
+  'models/item/oak_fence.json': { parent: 'block/inventory' },
+  'models/block/post.json': { textures: { texture: 'block/planks' }, elements: [box([6, 0, 6], [10, 16, 10])] },
+  'models/block/side.json': { textures: { texture: 'block/planks' }, elements: [box([7, 12, 0], [9, 15, 9])] }
+}
+const jar = { has: file => file in FILES, json: file => FILES[file] }
+
+test('a block has a look for each way it is drawn that its item isn\'t, and one that is only turned is the same', () => {
+  const { looks, words, forms } = looksOf(BLOCKS, name => ({ id: name === 'oak_fence' ? 282 : 654, name }), jar)
+  // All four sides, three, two beside each other, two across, one and none.
+  assert.deepEqual(looks.map(l => `${l.block} ${l.item} ${Object.entries(l.props).filter(([key, value]) => value === 'true' && key !== 'waterlogged').map(([key]) => key).sort()}`), [
+    'redstone_lamp 654 lit', 'oak_fence 282 east,north,south,west', 'oak_fence 282 east,south,west', 'oak_fence 282 south,west', 'oak_fence 282 east,west', 'oak_fence 282 west', 'oak_fence 282 '
+  ])
+  assert.deepEqual(words, ['10+2/0/0', '20+32/1/1'])
+  assert.equal(forms[0], '00--')
+  // Wet or not is the same picture, and it is two letters for each of the 32.
+  const states = forms[1].match(/../g)
+  assert.equal(states.length, 32)
+  for (let n = 0; n < 32; n++) assert.equal(states[n], states[n ^ 2], `${n}`)
+  assert.deepEqual([states[0], states[31]], ['00', '50'])
+})
+
+test('such a look gets a model, one of its own if it has several parts, with a number behind all others', () => {
+  const looks = [{ block: 'redstone_lamp', item: before('redstone_lamp'), props: { lit: 'true' } }, { block: 'oak_fence', item: before('oak_fence'), props: { north: 'false', east: 'true', south: 'true', west: 'false', waterlogged: 'false' } }, { block: 'not_yet', item: before('oak_fence'), props: {} }]
+  const { models, numbers, made } = packed(754, [], undefined, looks)
+  assert.deepEqual([models.get('redstone_lamp_0').parent, models.get('redstone_lamp_0').display], ['block/lamp_on', placed('redstone_lamp', 0, 754)])
+  const fence = models.get('oak_fence_1')
+  assert.deepEqual(fence.textures, { texture: 'block/planks' })
+  assert.match(fence.parent, /^refract:full\/joined_/)
+  assert.ok(models.has(fence.parent.slice(fence.parent.lastIndexOf('/') + 1)))
+  assert.deepEqual(made.slice(-3), [OWN_FULL + 9999, SHAPES, SHAPES + 1])
+  assert.deepEqual(numbers.get('oak_fence').at(-1), [BASE + SHAPES + 1, 'refract:full/oak_fence_1'])
 })
 
 test('a block that is flat for this game stops the build', () => {
