@@ -3,6 +3,62 @@ import { containerDiff, holdings, openScreen } from '../containers.js'
 
 const WINDOWS = 105
 
+// A pickup can arrive for the chest after the player has closed it. Play at 100 ms each way.
+// See which window got the new count, how long it was missing and what brought it back.
+export const pickupAtClose = {
+  name: 'pickup-at-close',
+  onRequest: true,
+  timeoutMs: 90000,
+  async run (ctx) {
+    const { client, server, username } = ctx
+    const pos = at(0, 0, 2)
+    await ctx.put(pos, 'chest')
+    const open = () => openScreen(ctx, 'chest', () => client.use(pos), { kind: 'generic_9x3' })
+    const pickup = n => server.order(`execute at ${username} run summon minecraft:item ~ ~ ~ {Item:{id:"minecraft:cobblestone",count:${n}},PickupDelay:0s}`)
+    const shown = () => ctx.shown(36)?.count
+    const actual = async () => (await server.inventory())[36]?.count
+    const wait = 500 + (ctx.options.latency ?? 0)
+    const rows = []
+    for (const after of ['click', 'open', 'pickup']) {
+      await ctx.give(36, 'cobblestone', 61)
+      await client.select(1)
+      const chest = await open()
+      if (!chest) return
+      const start = client.packets.length
+      await pickup(2)
+      const closed = Date.now()
+      client.closeWindow()
+      await ctx.idle(wait)
+      const row = { after, shown: shown(), server: await actual() }
+      if (row.server !== 63) ctx.problem(`the server has ${row.server} after picking up two, expected 63`)
+      if (row.shown !== row.server) await ctx.until(() => shown() === row.server, 5000)
+      row.ms = Date.now() - closed
+      row.before = shown()
+      row.chest = client.packets.slice(start)
+        .filter(p => p.name === 'set_slot' && p.data.windowId === chest.id && p.data.slot === chest.at(36))
+        .map(p => ({ ms: p.at - closed, item: ctx.shownRaw(p.data.item) }))
+      row.own = ctx.counts(36, closed)
+      if (row.before !== row.server) ctx.problem(`before ${after}, the hotbar still shows ${row.before} of ${row.server} after ${row.ms} ms`, row)
+      if (after === 'click') {
+        await client.clickAs(36, 0, 0)
+        await ctx.idle(wait)
+        row.cursor = ctx.shownRaw(client.cursor())
+        await client.clickAs(36, 0, 0)
+        client.closeInventory()
+      } else if (after === 'open') {
+        if (!await open()) return
+        row.open = shown()
+        client.closeWindow()
+      } else await pickup(1)
+      await ctx.idle(wait)
+      row.end = { shown: shown(), server: await actual() }
+      if (row.end.server !== (after === 'pickup' ? 64 : 63) || row.end.shown !== row.end.server) ctx.problem(`after ${after}, the hotbar shows ${row.end.shown}, the server has ${row.end.server}`, row)
+      rows.push(row)
+    }
+    return { rows }
+  }
+}
+
 // Every way a window ends, with a stack still on the cursor.
 export default {
   name: 'closing',

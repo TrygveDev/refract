@@ -76,7 +76,7 @@ export function lasts (version, count) {
 /** The scenario. What it finds goes in `t.waits`. `larger`: this build makes a larger pack for who has met one of the largest discs on a game that holds one pack (docs/dev/LEGACY_TEXTURES.md). */
 export const waits = ({ version, crowd, larger = false }) => async (t) => {
   const holdsOne = toProtocol(version) < SEVERAL_PACKS
-  const out = t.waits = { others: await crowd.waited(), first: t.loadedMs[0], back: [], memory: {} }
+  const out = t.waits = { others: await crowd.waited(), first: t.loadedMs[0], there: t.heardMs[0], back: [], memory: {} }
   // The longest call of each part, with the handler it was in.
   const slowest = async (when) => { (out.slowest ??= {})[when] = (await t.server.handlers()).slice(0, 3) }
   const memory = (when) => { out.memory[when] = { game: memoryOf(t.client.proc.child.pid, true), server: memoryOf(t.server.pid) } }
@@ -104,7 +104,7 @@ export const waits = ({ version, crowd, larger = false }) => async (t) => {
       await crowd.come()
       const at = {}
       await t.enter({ ready: () => { at.clicked = Date.now() }, joined: () => { at.joined = Date.now() }, seen: () => { at.seen = Date.now() } })
-      out.back.push(Object.assign(notes, { in: at.joined - at.clicked, packs: t.loadedMs.at(-1), plays: at.seen - at.clicked }))
+      out.back.push(Object.assign(notes, { in: at.joined - at.clicked, packs: t.loadedMs.at(-1), there: t.heardMs.at(-1), plays: at.seen - at.clicked }))
       await sleep(3000)
       await slowest(`back ${n + 1}`)
     })
@@ -122,6 +122,7 @@ export function besideEachOther (rows) {
   const of = (name, what) => range(rows.filter(r => r.name === name && r.waits).map(r => r.waits).flatMap(what).filter(Number.isFinite))
   const lines = [
     ['first visit, from yes until all is loaded, ms', w => w.first],
+    ['first visit, from yes until the player hears the server in the world, ms', w => w.there],
     ['the same for the last of the others', w => w.others.at(-1)],
     ['a line of chat while they play, usually, ms late', w => w.late?.usual],
     ['one in a hundred is later than', w => w.late?.['99 of 100']],
@@ -129,6 +130,7 @@ export function besideEachOther (rows) {
     ['coming back, from the click until in the world, ms', w => w.back.map(b => b.in)],
     ['coming back the first time, from yes until all is loaded, ms', w => w.back[0]?.packs],
     ['the same after that', w => w.back.slice(1).map(b => b.packs)],
+    ['coming back, from yes until the player hears the server in the world, ms', w => w.back.map(b => b.there)],
     ['coming back, from the click until the game is on the screen, ms', w => w.back.map(b => b.plays)],
     ['packs fetched in all', w => w.fetched],
     ...['in', 'later', 'back'].flatMap(when => [[`the game uses, MB (${when})`, w => w.memory[when]?.game?.used], [`the game holds, MB (${when})`, w => w.memory[when]?.game?.held], [`the server holds, MB (${when})`, w => w.memory[when]?.server?.held]])
