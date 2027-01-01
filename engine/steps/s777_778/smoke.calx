@@ -8,7 +8,7 @@
 /// nearly black. Two of the first to one of the second make the gray of the newer games.
 ///
 /// **What is heard.** A game does that when it comes by the block, too, with one chance in ten for a campfire (`CampfireBlock.animateTick`) and 17 in 100 for each wick of a candle (`AbstractCandleBlock.addParticlesAndSound`). How often
-/// it comes by hangs on how far the player is (`comes_by`).
+/// it comes by hangs on how far the player is (`idle.comes_by`).
 ///
 /// **Candles.** A game makes these flames by itself too, the more often the nearer the player is: two or three a second for each wick close by, one every five seconds 16 blocks off, and with three
 /// in ten of them some smoke (`ClientLevel.animateTick`, `AbstractCandleBlock.addParticlesAndSound`). A flame lasts for 12 to 44 ticks in every game. So each wick near the player gets a few once
@@ -20,6 +20,7 @@
 /// It is told when the client's tick ends, so with each step the player takes, and once a second while they stand still. It makes up for the ticks between.
 module steps.s777_778.smoke
 
+import idle.{comes_by}
 import wire.{Position}
 import world_events.{Chance}
 
@@ -150,15 +151,7 @@ pub struct Crackle {
     pub pitch: f32
 }
 
-/// How many times in a second a game comes by a block to have it do what it does by itself, for a player so far from it (`ClientLevel.animateTick`, 26.4.1 jar). In each tick it takes 667 places, each up to 16
-/// blocks off along every axis and the more often the nearer. Those it takes from up to 32 blocks off are left out: near the player they are one in nine.
-fn comes_by(x: f64, y: f64, z: f64) -> f32 {
-    var often = 667.0 * f64.nearest(AGAIN)
-    for away in [x, y, z] { often = often * (FAR - away.abs()).max(0.0) / (FAR * FAR) }
-    return f32.nearest(often)
-}
-
-// The same for the block at `at` and a player whose eyes are at `eye`.
+// How many times in a second a game comes by the block at `at`, for a player whose eyes are at `eye`.
 fn visits(at: Position, eye: (f64, f64, f64)) -> f32 { return comes_by(f64(at.x) + 0.5 - eye.0, f64(at.y) + 0.5 - eye.1, f64(at.z) + 0.5 - eye.2) }
 
 /// The campfires, the candles and the soul fire that the client is shown.

@@ -1,6 +1,7 @@
 /// What step s777_778 remembers for one connection.
 module steps.s777_778.store
 
+import idle.{Idles}
 import steps.s777_778.hand.{Hand}
 import steps.s777_778.hanging.{Boards}
 import steps.s777_778.heads.{Heads}
@@ -84,6 +85,8 @@ pub struct Store {
     pub shelves: Shelves
     /// Where there may be geysers, for a game that has none.
     pub springs: Springs = Springs {}
+    /// What the blocks do that are heard by themselves, for a game that hasn't got it (`idle`). `obstacles` knows where they are.
+    pub idles: Idles = Idles {}
     /// The blocks that give the client another light than the server has.
     pub lights: Lights = Lights {}
     /// When a game up to 1.13.2 lights up what is no lamp.

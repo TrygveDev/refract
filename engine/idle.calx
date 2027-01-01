@@ -1,0 +1,229 @@
+/// Blocks that are heard now and then though nobody touches them, and the fireflies over their bush at night, for the games that have none of it: 1.8 to 1.21.4.
+///
+/// The server says nothing of either. Each game comes by some of the blocks around its player in every tick, the more often the nearer they are (`comes_by`), and rolls for each whether it is heard
+/// now (`animateTick` of the blocks in `IDLES`, 26.4.1 jar). An older game comes by them too, but the block it is shown there makes no sound.
+///
+/// The step from the server's version knows where they are near the player (`steps.s777_778.obstacles`) and rolls once a second for all the times a game comes by in one (`Idles.due`). What comes of that the host
+/// looks at (`Output.idles`), as only the server's world has the hour, the weather and what the block stands on or hangs from (`around`). It plays the sound to that player alone and sends the
+/// fireflies. So there is a packet for each sound they hear, and one a second for each bush with fireflies, and no more.
+///
+/// A firefly is a glowing dot that floats for ten to fifteen seconds. What stands for it is the glow of an end rod, which is larger and is gone after three. Two come for each (`FOR_ONE`), so about half as
+/// many are there at once. Dust is as small, but doesn't glow: nobody sees it at night (1.8.9, 1.16.5 and 1.21.4 beside 26.4.1, run 53064962719).
+///
+/// Sand with other sand around it is heard too, in a desert every other second. There is too much of it to know where it all is, so it isn't done here.
+module idle
+
+import wire.{Position}
+import world_events.{Chance}
+
+/// `SoundSource`.
+const BLOCKS: u32 = 4
+const AMBIENT: u32 = 8
+
+/// The last game without some of it.
+pub const LAST_WITHOUT: i32 = 769
+
+/// What is heard by itself: its first state in 26.4 and how many it has, the last game that doesn't play it, how seldom it is heard when a game comes by (one time in so many), the sound and whose slider it is.
+struct Kind {
+    first: i32
+    count: i32
+    until: i32
+    seldom: i32
+    sound: str
+    source: u32
+}
+const IDLES: [Kind; 6] = [
+    Kind { first: 2365, count: 1, until: 769, seldom: 130, sound: "minecraft:block.deadbush.idle", source: AMBIENT },
+    Kind { first: 2368, count: 2, until: 769, seldom: 200, sound: "minecraft:block.dry_grass.ambient", source: AMBIENT },
+    Kind { first: 5445, count: 18, until: 767, seldom: 16, sound: "minecraft:block.creaking_heart.idle", source: BLOCKS },
+    Kind { first: 37833, count: 2, until: 767, seldom: 500, sound: "minecraft:block.pale_hanging_moss.idle", source: AMBIENT },
+    Kind { first: 37835, count: 1, until: 768, seldom: 700, sound: "minecraft:block.eyeblossom.idle", source: AMBIENT },
+    Kind { first: 37839, count: 1, until: 769, seldom: 30, sound: "minecraft:block.firefly_bush.idle", source: AMBIENT },
+]
+pub const DEAD_BUSH: usize = 0
+pub const DRY_GRASS: usize = 1
+const HEART: usize = 2
+const MOSS: usize = 3
+const EYEBLOSSOM: usize = 4
+pub const FIREFLY_BUSH: usize = 5
+/// How many kinds there are.
+pub const KINDS: usize = 6
+
+/// A creaking heart has so many states for each way it lies, and from this one on it is awake.
+const HEART_STATES: i32 = 6
+const AWAKE: i32 = 4
+
+/// What has to be around for them to be heard, by the first state and how many there are: sand, red sand, and terracotta of every color and of none.
+const DRY: [(i32, i32); 4] = [(121, 1), (126, 1), (13624, 16), (15172, 1)]
+/// Pale oak: wood and logs, with the bark and without, and its leaves.
+const LOGS: [(i32, i32); 4] = [(22, 3), (160, 3), (195, 3), (258, 3)]
+const LEAVES: (i32, i32) = (463, 28)
+const PALE_MOSS: i32 = 37670
+const SAND: i32 = 121
+
+/// The firefly among the particles of 26.4.
+pub const FIREFLY: i32 = 126
+/// How many of them there are each time a game comes by, and how many are sent for each.
+const FLIES: f32 = 0.7
+const FOR_ONE: f32 = 2.0
+/// The middle of where they begin, over the foot of the bush, and how far they lie from it to the sides and up and down. A game puts them anywhere in 10 by 5 by 10 blocks.
+pub const OVER: f64 = 2.5
+pub const ASIDE: f32 = 2.9
+pub const SPREAD: f32 = 1.3
+
+/// When the bush is heard, in the ticks of a day, and when the sky is dark enough for fireflies (`data/minecraft/timeline/day.json`, 26.4.1 jar: its light is under 14 by then).
+const HEARD_FROM: i64 = 12600
+const HEARD_UNTIL: i64 = 23401
+const DARK_FROM: i64 = 12195
+const DARK_UNTIL: i64 = 23805
+
+/// How far along each axis a game comes by blocks as often as `comes_by` says, and in how many places a tick.
+pub const NEARBY: i32 = 16
+const PLACES: f64 = 667.0
+/// How high the player's eyes are over their feet.
+const EYES: f64 = 1.62
+/// How many ticks are made up for at once.
+const SECOND: f64 = 20.0
+/// The most that are told of at once.
+const MOST: usize = 24
+
+/// How many times in a second a game comes by a block to have it do what it does by itself, for a player so far from it (`ClientLevel.animateTick`, 26.4.1 jar). In each tick it takes 667 places, each up to 16
+/// blocks off along every axis and the more often the nearer. Those it takes from up to 32 blocks off are left out: near the player they are one in nine.
+pub fn comes_by(x: f64, y: f64, z: f64) -> f32 {
+    let far = f64(NEARBY)
+    var often = PLACES * SECOND
+    for away in [x, y, z] { often = often * (far - away.abs()).max(0.0) / (far * far) }
+    return f32.nearest(often)
+}
+
+/// Which of `IDLES` the state is for a client of protocol `client`, or none if its game plays it or there is nothing to play.
+pub fn idle_of(client: i32, state: i32) -> usize? {
+    if client > LAST_WITHOUT { return none }
+    for i in 0usize..KINDS {
+        let (first, count) = (IDLES[i].first, IDLES[i].count)
+        if state < first { return none }
+        if state < first + count { return if client <= IDLES[i].until and (i != HEART or (state - first) % HEART_STATES >= AWAKE) { some(i) } else { none } }
+    }
+    return none
+}
+
+/// Whether the state, in 26.4, is one of that kind, which can be heard.
+pub fn is_kind(kind: usize, state: i32) -> bool { return idle_of(0, state) == some(kind) }
+
+/// What one of them does in this second: whether it is heard, if all around it is as it has to be, and how many fireflies come.
+pub struct Idle {
+    pub at: Position
+    pub kind: usize
+    pub heard: bool
+    pub flies: i32
+}
+
+impl Idle {
+    /// The sound and whose slider it is.
+    pub fn sound(self) -> (str, u32) { return (IDLES[self.kind].sound, IDLES[self.kind].source) }
+
+    /// Where the blocks are that it takes to be heard, from its own.
+    pub fn around(self) -> List<Position> {
+        let (x, y, z) = (self.at.x, self.at.y, self.at.z)
+        if self.kind == DEAD_BUSH or self.kind == DRY_GRASS { return [Position { x, y: y - 1, z }, Position { x, y: y - 2, z }] }
+        if self.kind == EYEBLOSSOM { return [Position { x, y: y - 1, z }] }
+        if self.kind == MOSS { return [Position { x, y: y + 1, z }] }
+        if self.kind == HEART {
+            return [Position { x, y: y - 1, z }, Position { x, y: y + 1, z }, Position { x: x - 1, y, z }, Position { x: x + 1, y, z }, Position { x, y, z: z - 1 }, Position { x, y, z: z + 1 }]
+        }
+        return []
+    }
+
+    /// Whether it is heard with `blocks` there, which are in the order of `around`. `luck` is from 0 to 1: a dead bush on red sand or terracotta is heard one time in three.
+    pub fn sounds(self, blocks: List<i32>, luck: f32) -> bool {
+        if not self.heard or blocks.len() != self.around().len() { return false }
+        if self.kind == DEAD_BUSH and blocks[0] != SAND and luck >= 1.0 / 3.0 { return false }
+        let it = self.kind
+        return blocks.all(|b| fits(it, b))
+    }
+}
+
+// Whether one of that kind is heard with the state `b` around it.
+fn fits(kind: usize, b: i32) -> bool {
+    if kind == EYEBLOSSOM { return b == PALE_MOSS }
+    if kind == DEAD_BUSH or kind == DRY_GRASS { return DRY[..].any(|run| lies_in(b, run)) }
+    return LOGS[..].any(|run| lies_in(b, run)) or (kind == MOSS and lies_in(b, LEAVES))
+}
+
+fn lies_in(state: i32, run: (i32, i32)) -> bool { return state >= run.0 and state < run.0 + run.1 }
+
+/// Whether fireflies come out, and whether their bush is heard, `time` ticks into a day. `rains` also counts for thunder, and a world without a day of its own is as `dark` as it ever is.
+pub fn at_night(time: i64, rains: bool, dark: bool) -> (bool, bool) {
+    if dark { return (true, false) }
+    return (rains or (time >= DARK_FROM and time < DARK_UNTIL), time >= HEARD_FROM and time < HEARD_UNTIL)
+}
+
+/// Rolls for them.
+pub struct Idles {
+    chance: Chance = Chance {}
+}
+
+impl Idles {
+    /// What those `near` the player do in this second, each with which of `IDLES` it is. The player stands at `feet`.
+    pub fn due(mut self, near: List<(Position, usize)>, feet: (f64, f64, f64)) -> List<Idle> {
+        var out = List<Idle>()
+        for (at, kind) in near {
+            let often = comes_by(f64(at.x) + 0.5 - feet.0, f64(at.y) + 0.5 - feet.1 - EYES, f64(at.z) + 0.5 - feet.2)
+            let heard = self.chance.roll() * f32.nearest(IDLES[kind].seldom) < often
+            let flies = if kind == FIREFLY_BUSH { i32.saturate((often * FLIES * FOR_ONE + self.chance.roll()).floor()) } else { 0 }
+            if (heard or flies > 0) and out.len() < MOST { out.push(Idle { at, kind, heard, flies }) }
+        }
+        return out
+    }
+}
+
+@test
+fn what_is_heard_hangs_on_the_game() {
+    // A dead bush and both dry grasses, a firefly bush, and the next block over.
+    for state in [2365, 2368, 2369, 37839] { assert(idle_of(47, state) != none and idle_of(769, state) != none and idle_of(770, state) == none, "{state}") }
+    assert(idle_of(47, 2366) == none and idle_of(47, 2370) == none and idle_of(47, 37840) == none and idle_of(47, 0) == none)
+    assert(idle_of(768, 37835) == some(EYEBLOSSOM) and idle_of(769, 37835) == none and idle_of(47, 37836) == none)
+    assert(idle_of(767, 37834) == some(MOSS) and idle_of(768, 37834) == none)
+    // A heart only while it is awake, whichever way it lies.
+    for way in 0..3 { for state in 0..6 { assert((idle_of(767, 5445 + 6 * way + state) == some(HEART)) == (state >= 4), "{way} {state}") } }
+    assert(idle_of(768, 5450) == none)
+}
+
+@test
+fn they_are_heard_about_as_often_as_in_the_newest_game() {
+    var idles = Idles {}
+    let feet = (0.5, 0.0, 0.5)
+    let near: List<(Position, usize)> = [(Position { x: 2, y: 0, z: 0 }, FIREFLY_BUSH), (Position { x: 0, y: 0, z: 3 }, HEART), (Position { x: 0, y: 1, z: 16 }, HEART)]
+    var (heard, flies, hearts) = (0, 0, 0)
+    for _ in 0..3600 {
+        for one in idles.due(near, feet) {
+            assert(one.at.z != 16)
+            if one.kind == HEART { hearts += 1 } else {
+                if one.heard { heard += 1 }
+                flies += one.flies
+            }
+        }
+    }
+    // It comes by 2.5 times a second, and by the heart 2.4 times.
+    assert(heard > 250 and heard < 350 and hearts > 460 and hearts < 620, "{heard} {hearts}")
+    assert(flies > 12300 and flies < 13700, "{flies}")
+}
+
+@test
+fn what_is_around_has_to_fit() {
+    let one = |kind: usize| Idle { at: Position { x: 1, y: 2, z: 3 }, kind: kind, heard: true, flies: 0 }
+    assert(one(DRY_GRASS).around() == [Position { x: 1, y: 1, z: 3 }, Position { x: 1, y: 0, z: 3 }])
+    assert(one(DRY_GRASS).sounds([121, 15172], 0.9) and not one(DRY_GRASS).sounds([121, 9], 0.0) and not one(DRY_GRASS).sounds([121], 0.0))
+    // On red sand it is rarer.
+    assert(one(DEAD_BUSH).sounds([121, 121], 0.9) and not one(DEAD_BUSH).sounds([126, 126], 0.9) and one(DEAD_BUSH).sounds([126, 13639], 0.2))
+    assert(one(MOSS).sounds([463], 0.9) and one(MOSS).sounds([162], 0.9) and not one(MOSS).sounds([37834], 0.0))
+    assert(one(EYEBLOSSOM).sounds([PALE_MOSS], 0.9) and not one(EYEBLOSSOM).sounds([9], 0.0))
+    assert(one(HEART).around().len() == 6 and one(HEART).sounds([160, 161, 162, 22, 195, 260], 0.9) and not one(HEART).sounds([160, 161, 162, 22, 195, 463], 0.0))
+    assert(one(FIREFLY_BUSH).sounds([], 0.9) and not Idle { at: Position { x: 0, y: 0, z: 0 }, kind: FIREFLY_BUSH, heard: false, flies: 1 }.sounds([], 0.0))
+}
+
+@test
+fn fireflies_come_out_at_night_and_in_the_rain() {
+    assert(at_night(18000, false, false) == (true, true) and at_night(6000, false, false) == (false, false) and at_night(6000, true, false) == (true, false))
+    assert(at_night(12300, false, false) == (true, false) and at_night(23500, false, false) == (true, false) and at_night(0, false, true) == (true, false))
+}

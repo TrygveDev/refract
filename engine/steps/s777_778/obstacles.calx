@@ -28,6 +28,7 @@ module steps.s777_778.obstacles
 import gen.obstacles.{BOXES, MARKED, OBSTACLES, SHAPES, SOFT}
 import mappings.lookup.{Registry, load}
 import mappings.mobs.{MOBS, NEWEST}
+import idle.{FIREFLY_BUSH, KINDS, LAST_WITHOUT, NEARBY, idle_of}
 import steps.s777_778.heads.{GROWN}
 import steps.s777_778.lights.{glares_from, glows_from}
 import types.copper.{COPPER_FROM, has_wax}
@@ -91,6 +92,8 @@ const HEIGHT_COST: f64 = 0.3
 
 /// The number in the place of a shape, for a block that is only here for its light.
 const NO_SHAPE: i32 = 255
+/// That of the first of `idle.IDLES`, which are blocks without a shape of their own too. The others are below it.
+const IDLE: i32 = NO_SHAPE - 1
 
 /// Over the shape and how far the light comes, 8 bits and 4: whether the client takes the block for a lamp, and it hardly shines (`lights.glares_from`).
 const GLARES: i32 = 1 << 12
@@ -246,12 +249,13 @@ pub fn shape_of(client: i32, state: i32) -> i32 {
 }
 
 /// What is remembered of block state `state` (26.4) for a client of protocol `client`: how far its light comes if that is needed (`lights.glows_from`), over 8 bits of the number of
-/// its shape, with `GLARES`, with which of `SOFT` it is and with `WAXED`. -1 if there is nothing to remember.
+/// its shape, or which of `idle.IDLES` it is, with `GLARES`, with which of `SOFT` it is and with `WAXED`. -1 if there is nothing to remember.
 pub fn kept_of(client: i32, state: i32) -> i32 {
     let (shape, glare) = (shape_of(client, state), glares_from(client, state))
     let (reach, soft) = (glows_from(client, state), soft_of(client, state))
     let wax = if client < COPPER_FROM and has_wax(state) { WAXED } else { 0 }
-    return if reach == 0 and glare == 0 and soft == 0 and wax == 0 { shape } else { wax | (soft << SOFT_AT) | (if glare > 0 { GLARES } else { 0 }) | (reach << 8) | (if shape < 0 { NO_SHAPE } else { shape }) }
+    let only = if let kind = idle_of(client, state) { IDLE - i32.wrap(kind) } else { NO_SHAPE }
+    return if reach == 0 and glare == 0 and soft == 0 and wax == 0 and only == NO_SHAPE { shape } else { wax | (soft << SOFT_AT) | (if glare > 0 { GLARES } else { 0 }) | (reach << 8) | (if shape < 0 { only } else { shape }) }
 }
 
 // Which of `SOFT` block state `state` (26.4) is, from 1 on, or 0 if a client of protocol `client` breaks it as soon as the server.
@@ -654,6 +658,24 @@ impl Obstacles {
         return out
     }
 
+    /// The blocks near a player at `at` that are heard by themselves, and which of `idle.IDLES` each is.
+    pub fn idles(self, at: Place) -> List<(Position, usize)> {
+        var out = List<(Position, usize)>()
+        if self.chunks.is_empty() or self.client > LAST_WITHOUT { return out }
+        let block = |v: f64| i32.saturate(v.floor())
+        let (x, y, z) = (block(at.0), block(at.1), block(at.2))
+        for cx in ((x - NEARBY) >> 4)..=((x + NEARBY) >> 4) {
+            for cz in ((z - NEARBY) >> 4)..=((z + NEARBY) >> 4) {
+                let sections = self.chunks.find(chunk_key(cx, cz)) else continue
+                for s in sections {
+                    if s.section < (y - NEARBY) >> 4 or s.section > (y + NEARBY) >> 4 { continue }
+                    for b in s.blocks { if b & 255 <= IDLE and b & 255 > IDLE - i32.wrap(KINDS) { out.push((place_of(cx, s.section, cz, b), usize.wrap(IDLE - (b & 255)))) } }
+                }
+            }
+        }
+        return out
+    }
+
     /// The rooms in and around a move.
     fn near(self, o: Body, a: Place, b: Place) -> List<Room> {
         var out = List<Room>()
@@ -675,7 +697,7 @@ impl Obstacles {
                             var i = s.from(row | first)
                             while i < s.blocks.len() and s.blocks[i] >> PLACE <= row | last {
                                 let at = Position { x: base.x + ((s.blocks[i] >> PLACE) & 15), y: base.y + y, z: base.z + z }
-                                if s.blocks[i] & 255 != NO_SHAPE { rooms_of(o, at, s.blocks[i] & 255, low, high, mut out) }
+                                if usize.wrap(s.blocks[i] & 255) < SHAPES.len() { rooms_of(o, at, s.blocks[i] & 255, low, high, mut out) }
                                 i += 1usize
                             }
                         }
@@ -1024,6 +1046,21 @@ fn copper_with_wax_is_known_where_it_is_and_is_in_nobodys_way() {
 }
 
 @test
+fn what_is_heard_by_itself_is_known_where_it_is() {
+    let at = Position { x: -3, y: 70, z: 17 }
+    for client in [47, 769, 770] {
+        var o = Obstacles.new()
+        o.serve(client)
+        _ = o.set(at, 37839)
+        assert(o.idles((2.5, 65.0, 12.0)).contains((at, FIREFLY_BUSH)) == (client < 770) and o.idles((60.5, 65.0, 12.0)).is_empty() and o.idles((2.5, 130.0, 12.0)).is_empty(), "{client}")
+        // Nobody bumps into it.
+        for x in [-1.5, -2.0, -2.5, -3.0, -3.5] { assert(o.lead((x, 70.0, 17.5)) == (x, 70.0, 17.5)) }
+        _ = o.set(at, 0)
+        assert(o.idles((2.5, 65.0, 12.0)).is_empty())
+    }
+}
+
+@test
 fn a_block_that_is_only_here_for_its_light_is_in_nobodys_way() {
     // Cave vines with berries, which games without have as something as thin, and a campfire, which has a shape besides.
     let (berries, fire) = (35723, 25066)
@@ -1037,7 +1074,7 @@ fn a_block_that_is_only_here_for_its_light_is_in_nobodys_way() {
     for client in [477, 754] { assert(kept_of(client, berries) == (13 << 8) | NO_SHAPE and kept_of(client, fire) == shape_of(client, fire), "{client}") }
     for state in [berries, fire] { assert(kept_of(777, state) == shape_of(777, state), "{state}") }
     // No shape has that number.
-    assert(SHAPES.len() < 255usize)
+    assert(SHAPES.len() + KINDS < 255usize)
     var o = Obstacles.new()
     o.serve(47)
     _ = o.set(Position { x: -3, y: 70, z: 17 }, berries)

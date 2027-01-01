@@ -1,0 +1,106 @@
+/// Plays what blocks are heard with by themselves, and sends the fireflies over their bush, for a player whose own game does neither (`idle`).
+///
+/// The engine has rolled what there would be in this second, and the region with the player looks whether it is so: by the blocks that are there, the hour and the weather.
+///
+/// **How dark it is** isn't asked. That takes the right to change the world in any way (`live`), for which Refract has no other use. So fireflies come out by the sky, at night and in the rain. What they also do is left out:
+/// to come out by day where it is dark under a roof, and to stay away by night right beside a lantern.
+module idles
+
+import calcite.{BlockPos, Connection, HEIGHTMAP_MOTION_BLOCKING_NO_LEAVES, Location, MESSAGE_TARGET_PLAYER, NetCtx, PROTOCOL_STATE_PLAY, Player, RegionCtx, Vec3, WORLD_FLAG_FIXED_TIME, WORLD_FLAG_HAS_CLOCK, WORLD_FLAG_RAINING, World}
+import refract.gen.packets.{packet_names}
+import refract.idle.{ASIDE, DRY_GRASS, FIREFLY, FIREFLY_BUSH, Idle, KINDS, OVER, SPREAD, at_night, is_kind}
+import refract.state.{Bound, State}
+import refract.wire.{Position, Reader, Writer}
+import refract.world_events.{Chance, cloud_body}
+import translate.{NEW}
+
+/// The channel of the questions.
+pub const IDLES: u64 = 22
+
+/// How high the player's eyes are.
+const EYES: f64 = 1.62
+
+/// Sends them to the player's region. Gives how many messages that took.
+pub fn ask_idles(net: NetCtx, current: Connection, idles: List<Idle>) -> usize {
+    if idles.is_empty() { return 0 }
+    let ok(player) = net.connection_player(current) else return 0
+    var w = Writer.new()
+    w.u64(player.raw)
+    write(mut w, idles)
+    // A host that refuses leaves the client without them.
+    if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(IDLES), w.into_bytes(), 0) { return 0 }
+    return 1
+}
+
+fn write(w: mut Writer, idles: List<Idle>) {
+    for one in idles {
+        w.i64(one.at.pack_xzy())
+        w.varint(i32.wrap(one.kind))
+        w.bool(one.heard)
+        w.varint(one.flies)
+    }
+}
+
+fn next(r: mut Reader) -> Idle ! Error {
+    let at = Position.unpack_xzy(try r.i64())
+    let kind = usize.wrap(try r.varint())
+    if kind >= KINDS { fail "there is no kind {kind}" }
+    return Idle { at, kind, heard: try r.bool(), flies: try r.varint() }
+}
+
+/// Does what there is to do. The player is at `place`.
+pub fn tell_idles(region: RegionCtx, player: Player, connection: Connection, place: Location, r: mut Reader) {
+    let world = World { raw: place.world }
+    let ok(now) = region.world_state(world) else return
+    let hour = if now.day_length > 0 { now.time % i64(now.day_length) } else { 0i64 }
+    let (out_now, heard_now) = at_night(hour, now.flags & WORLD_FLAG_RAINING != 0, now.flags & WORLD_FLAG_FIXED_TIME != 0 or now.flags & WORLD_FLAG_HAS_CLOCK == 0)
+    let ok(seed) = region.random_u64() else return
+    var chance = Chance.of(u32.wrap(seed))
+    let id = packet_names(NEW, State.Play, Bound.Clientbound).position(|n| n == "world_particles") else return
+    while r.left() > 0 {
+        let ok(one) = next(mut r) else return
+        let at = one.at
+        let bush = one.kind == FIREFLY_BUSH
+        if bush and not out_now and not heard_now { continue }
+        // What is out of the region is out of reach as well.
+        let state = state_at(region, world, at) else continue
+        if not is_kind(one.kind, state) { continue }
+        let (x, y, z) = (f64(at.x) + 0.5, f64(at.y), f64(at.z) + 0.5)
+        if one.flies > 0 and out_now {
+            var kind = Writer.new()
+            kind.varint(FIREFLY)
+            if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, u32.wrap(id), cloud_body(kind.into_bytes(), false, (x, y + OVER, z), (ASIDE, SPREAD, ASIDE), 0.0, one.flies)) { return }
+        }
+        if not one.heard { continue }
+        if bush {
+            // Not under a roof, but leaves are none.
+            let ok(top) = region.world_top_y(world, at.x, at.z, HEIGHTMAP_MOTION_BLOCKING_NO_LEAVES) else continue
+            if not heard_now or top > at.y { continue }
+        }
+        var around = List<i32>()
+        for there in one.around() { if let near = state_at(region, world, there) { around.push(near) } }
+        if not one.sounds(around, chance.roll()) { continue }
+        let (sound, source) = one.sound()
+        // The wind in dry grass is heard where the player is.
+        let from = if one.kind == DRY_GRASS { Vec3 { x: place.x, y: place.y + EYES, z: place.z } } else { Vec3 { x: x, y: y + 0.5, z: z } }
+        if let err(_) = region.player_sound(player, String(sound), source, from, 1.0, 1.0) { return }
+    }
+}
+
+fn state_at(region: RegionCtx, world: World, at: Position) -> i32? {
+    let ok(state) = region.block_get(world, BlockPos { x: at.x, y: at.y, z: at.z }) else return none
+    return some(i32.wrap(state))
+}
+
+@test
+fn the_region_reads_what_it_was_sent() {
+    let all: List<Idle> = [Idle { at: Position { x: -5, y: -30, z: 1000 }, kind: FIREFLY_BUSH, heard: false, flies: 3 }, Idle { at: Position { x: 1, y: 2, z: 3 }, kind: DRY_GRASS, heard: true, flies: 0 }]
+    var w = Writer.new()
+    write(mut w, all)
+    var r = Reader.new(w.into_bytes())
+    for one in all {
+        let ok(got) = next(mut r) else { panic("unreadable") }
+        assert(got.at == one.at and got.kind == one.kind and got.heard == one.heard and got.flies == one.flies)
+    }
+    assert(r.left() == 0)
+}
