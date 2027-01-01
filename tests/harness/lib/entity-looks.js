@@ -41,6 +41,7 @@ export const KNOWN = [
   { type: /^(fishing_bobber|lightning_bolt)$/, clients: [47, 490], why: 'The jars before 1.14.4 have no register that ties these two to a class, so the tables have no data to compare with.' },
   { about: /^Allay\.(dancing|can_duplicate)$/, clients: [759, 759], why: 'The 1.19 allay lacks both, and a client up to 1.20.4 skips an index its entity does not have (`SynchedEntityData.assignValues`).' },
   { about: /^(ThrowableItemProjectile\.item_stack|ItemEntity\.item|Display\$BlockDisplay\.block_state)$/, clients: [107, 110], why: 'A thrown potion and a dropped item share a class for their item there, so each has it at 5 or at 6, whichever the game saw first. Both get it at both, and the client skips the index it lacks.' },
+  { type: /^(breeze_)?wind_charge$/, clients: [107, 110], why: 'With the pack a dropped item carries one, which has its item at both places, as above.' }
 ]
 
 /** What a player does see, though not by the entity's data of that name, which is all the table looks at, or what never is. `clients` are the first and last it is so on, if not all. */
