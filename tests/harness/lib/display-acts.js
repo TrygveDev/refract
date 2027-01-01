@@ -80,7 +80,7 @@ export const PARTS = [
   },
   {
     part: 'how it is turned', values: ['left_rotation', 'right_rotation', 'billboard_render_constraints'],
-    left: (kind, p) => ({ text: 'text that hangs still, by a stand for each letter', block: 'blocks that face the player', item: p < LIT_AT_THE_HEAD ? 'flat items that don\'t face the player' : null })[kind]
+    left: (kind, p) => ({ text: p < FONTS ? 'text that hangs still, by a stand for each letter' : 'text that hangs still and leans to one side, by a stand for each letter', block: 'blocks that face the player', item: p < LIT_AT_THE_HEAD ? 'flat items that don\'t face the player' : null })[kind]
   },
   { part: 'its light', values: ['brightness_override'], why: 'Those games light a thing by its place or as bright as can be.', left: kind => kind === 'item' ? 'flat items that face the player and shine' : null },
   {
