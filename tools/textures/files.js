@@ -147,22 +147,25 @@ const BLOCKS_LIST = 'assets/minecraft/atlases/blocks.json'
 /** Whether the game has the picture `name` for a model without a list. */
 export const inFolder = name => /^(\w+:)?(block|item)\//.test(name)
 
-/**
- * The first protocol (1.21.11) whose players lift the arm with a spear in it, by how many degrees more than with any other item, and the model that says how
- * a spear is held (`SpearAnimations.thirdPersonHandUse` and `HumanoidModel.poseRightArm` in its jar: 90 less 0.8 for 18).
- */
+/** The first protocol (1.21.11) whose players lift the arm with a spear in it, and the model that says how a spear is held. */
 export const SPEARS = 774
-const LIFTED = 26
 const SPEAR = 'item/spear_in_hand'
 
 /** The model of a spear in shapes.js, and what turns and shrinks it to the picture for the hand as the newest client has it. Its tip and its end are as far out as a model may reach. */
 export const HELD = { model: 'refract:item/spear', turn: 45, scale: [0.48, 0.48, 1 / 4.4] }
 
 /**
- * How somebody else holds a spear they charge with, in the arm of a game that holds up a shield (`charges` in engine/steps/s773_774/clientbound.calx), so that it is where
- * the newest game has it after a second: along the look and lying flat. Worked out from `SpearAnimations` (1.21.11) and `HumanoidModel.poseBlockingArm` (1.21.4 and 1.21.10).
+ * How a spear is held at rest in the arm of a game that lifts it by 18 degrees, as with any other item, so that it is where the newest game has it. That one lifts the arm by
+ * 90 degrees less 0.8 and turns it inward by 0.1 (`SpearAnimations.thirdPersonHandUse`, 1.21.11 and 26.4.1 jars). Its shaft goes through this fist too.
  */
-const CHARGED = { right: { rotation: [-50, -2, -69], translation: [4.3, 3, 2.2] }, left: { rotation: [130, 2, -111], translation: [4.3, 3, 2.2] } }
+const AT_REST = { right: { rotation: [72, -84.27, 0.84], translation: [-0.85, 5.17, 4.57] }, left: { rotation: [-108, 84.27, 179.16], translation: [-0.85, 5.17, 4.57] } }
+
+/**
+ * How somebody else holds a spear they charge with, in the arm of a game that holds up a shield (`charges` in engine/steps/s773_774/clientbound.calx), so that it is as
+ * the newest game has it after a second: along the look and lying flat, with its tip as far out. Worked out from `SpearAnimations` (1.21.11) and `HumanoidModel.poseBlockingArm` (1.21.4 and 1.21.10).
+ * This arm is not lifted as high, so right where the newest game has it the shaft would come out above the elbow. It is 1.3 dots lower and as much farther in, and comes out of the fist.
+ */
+const CHARGED = { right: { rotation: [-50.2, -1.71, -69.21], translation: [5.55, 4.11, -4.39] }, left: { rotation: [129.8, 1.71, -110.79], translation: [5.55, 4.11, -4.39] } }
 
 /**
  * And how the player's own is held while they charge on foot. Their arm stays at rest, as their game isn't told that they use anything (`engine/steps/s773_774/spears.calx`).
@@ -183,7 +186,7 @@ const HELD_UP = { right: { rotation: [175.96, 39.07, -160.04], translation: [4.1
 const round = n => Math.round(n * 1e4) / 1e4
 // The ways a spear is held in the pack: the name of the model, and what each hand's place in the newest client's becomes for the game of a protocol.
 const HOLDS = {
-  held: { name: `minecraft:${SPEAR}`, as: (held, person) => person === 'third' ? { ...held, rotation: held.rotation.map((n, i) => i ? n : n + LIFTED) } : held },
+  held: { name: `minecraft:${SPEAR}`, as: (held, person, hand) => person === 'third' ? { ...held, ...AT_REST[hand] } : held },
   charged: { name: 'refract:item/spear_charged', as: (held, person, hand, protocol) => ({ ...held, ...(person === 'third' ? CHARGED : protocol < TURNS_FROM ? OWN_CHARGED.first : HELD_UP)[hand] }) },
   own: { name: 'refract:item/spear_own_charged', as: (held, person, hand) => ({ ...held, ...OWN_CHARGED[person][hand] }) }
 }

@@ -1,5 +1,6 @@
 // A second player in a scene: a bot, for what one player sees of another.
 
+import { digStatus } from '../survival/driver-modern.js'
 import { aim } from './player.js'
 
 const NAME = 'Other'
@@ -17,12 +18,18 @@ export function another (visit) {
       if (item) t.server.command(`item replace entity ${NAME} weapon.mainhand with minecraft:${item}`)
       await t.sleep(500)
     },
-    /** Holds the use button, or lets go of it, or sneaks and stands up again. Nothing says so but this, so a use that the game goes on with by itself stays one. */
+    /** Walks to `to`, which is x and z, as straight as it can. The steps after it run meanwhile, and the body faces the way it went. */
+    walk ({ walks: to }) {
+      if (!bot) throw new Error('the other player is not there yet')
+      bot.walkTo(...to).catch(() => {})
+    },
+    /** Holds the use button, or lets go of it, jabs with the spear it has, or sneaks and stands up again. Nothing says so but this, so a use that the game goes on with by itself stays one. */
     does (what) {
       if (!bot) throw new Error('the other player is not there yet')
       if (what === 'press') return bot.press(0)
       if (what === 'press other hand') return bot.press(1)
       if (what === 'release') return bot.letGo()
+      if (what === 'jab') return bot.action(digStatus(bot.protocol).stab, { x: 0, y: 0, z: 0 }, 0)
       if (what === 'sneak' || what === 'stand up') return bot.send('player_input', { inputs: { shift: what === 'sneak' } })
       throw new Error(`the other player can't ${what}`)
     },

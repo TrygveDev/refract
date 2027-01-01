@@ -658,14 +658,14 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
     for (const [at, length, by] of [...edits].reverse()) s = s.slice(0, at) + by + s.slice(at + length)
     return JSON.parse(s)
   }
-  // From 1.21.4 on a game has a model for the hand, which gets the arm's 26 degrees.
+  // From 1.21.4 on a game has a model for the hand.
   const { gui_light: light, parent, display } = turned(769, 'held')
-  assert.deepEqual([light, parent, ...Object.values(display).map(d => d.rotation.join(' '))], ['front', 'item/generated', '-20 90 -35', '-20 -90 35', '31 270 -40', '31 -270 40'])
+  assert.deepEqual([light, parent, ...Object.values(display).map(d => d.rotation.join(' '))], ['front', 'item/generated', '-20 90 -35', '-20 -90 35', '72 -84.27 0.84', '-108 84.27 179.16'])
   const older = turned(340, 'held')
   assert.deepEqual([older.gui_light, older.parent], [undefined, 'refract:item/spear'])
 
   // The corners of the picture for the hand are where the newest game has them. A game turns the left hand the other way around.
-  const copies = SPEAR.elements.slice(0, -1)
+  const copies = SPEAR.elements.filter(e => e.faces.south)
   const [{ from }, { to }] = [copies[0], copies.at(-1)]
   const upright = ([x, y, z]) => [8 + ((x - 8) + (y - 8)) * Math.SQRT1_2, 8 + ((y - 8) - (x - 8)) * Math.SQRT1_2, z]
   const inLeft = ({ rotation: [x, y, z], translation: [a, ...rest], ...more }) => ({ ...more, rotation: [x, -y, -z], translation: [-a, ...rest] })
@@ -705,6 +705,42 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
       near([a - out * 0.14142136 * 16, b + 0.08 * 16, c + 0.14142136 * 16], [x + 4 * out, y + 1.6, z], `held up by the game, ${hand}`)
     }
   }
+  // Where the others see it. An item is 10 dots down an arm, 2 in front of it and 1 farther in, in a hand turned around and by a quarter. Both arms hang from the same place.
+  const around = (point, [a, b, c], by) => by(point.map((n, i) => n - [a, b, c][i])).map((n, i) => n + [a, b, c][i])
+  const inArm = ([x, y, z], raised, inward, out) => {
+    ;[x, y, z] = [-(x + out), y + 2, -(z - 10)]
+    ;[y, z] = turn([y, z], -Math.PI / 2 - raised)
+    ;[z, x] = turn([z, x], -out * inward)
+    return [x, y, z]
+  }
+  const [rad, tip, end] = [Math.PI / 180, [0, 16, 8], [16, 0, 8]]
+  for (const [hand, as, out] of [['right', d => d, 1], ['left', inLeft, -1]]) {
+    const held = how => as(how[`thirdperson_${hand}hand`])
+    const newest = as(model.display[`thirdperson_${hand}hand`])
+    // It charges with the arm up by another 30, the spear 0.38 blocks forward, and turned by 70 degrees and by a quarter.
+    const charges = corner => {
+      let p = placed(newest, corner)
+      p = around(p, [0, 0, 2], ([x, y, z]) => { [z, x] = turn([z, x], out * Math.PI / 2); return [x, y, z] })
+      p = around(p, [0, -0.5, 2], ([x, y, z]) => [x, ...turn([y, z], -70 * rad)])
+      return inArm([p[0], p[1], p[2] - 0.38 * 16], 120 * rad - 0.8, 0.1, out)
+    }
+    for (const corner of [tip, end, [16, 16, 8]]) {
+      near(inArm(placed(held(display), corner), 18 * rad, 0, out), inArm(placed(newest, corner), Math.PI / 2 - 0.8, 0.1, out), `at rest, ${hand}`)
+      const [x, y, z] = charges(corner)
+      near(inArm(placed(held(charged), corner), 54 * rad, 30 * rad, out), [x + 1.3 * out, y + 1.3, z], `charging, ${hand}`)
+    }
+    // The fist is the last three of an arm of four by four dots, that ends 10 below its shoulder and lies a dot farther out.
+    for (const [how, raised, inward] of [[display, 18, 0], [charged, 54, 30]]) {
+      const [a, b] = [end, tip].map(corner => inArm(placed(held(how), corner), raised * rad, inward * rad, out))
+      const through = Array.from({ length: 1000 }, (_, i) => {
+        let [x, y, z] = a.map((n, j) => n + (b[j] - n) * i / 1000)
+        ;[z, x] = turn([z, x], out * inward * rad)
+        ;[y, z] = turn([y, z], raised * rad)
+        return [x + out, y - 8.5, z]
+      })
+      assert.ok(through.some(([x, y, z]) => Math.abs(x) <= 2 && Math.abs(y) <= 1.5 && Math.abs(z) <= 2), `in the fist, ${hand}, ${raised}`)
+    }
+  }
   // No game takes a model that reaches farther.
   assert.ok(SPEAR.elements.every(e => [...e.from, ...e.to].every(n => n >= -16 && n <= 32)))
   // In a slot that for the slot fills it.
@@ -723,7 +759,24 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
       for (const [, y, z] of corners) near([y, z], corners[0].slice(1), place)
     }
   }
-  // Between two of them is less than a thirtieth of that, so that nobody looks through from the side.
+  // Who looks along them sees its sides, from the tip to the end: those of the head, each farther out and inside of the next up to where the head is widest, and those of the shaft.
+  // From the tip they are a line as well, and so they are from the front.
+  const sides = SPEAR.elements.filter(e => e.faces.east)
+  assert.equal(copies.length + sides.length + 1, SPEAR.elements.length)
+  const [top, bottom] = [[from[0], to[1]], [to[0], from[1]]].map(([x, y]) => upright([x, y, 8])[1])
+  const step = (to[0] - from[0]) / 32 * Math.SQRT1_2
+  for (const e of sides) {
+    assert.deepEqual([Object.keys(e.faces), e.from[2], e.to[2]], [['east', 'west'], from[2], to[2]])
+    near([e.from[0] + e.to[0]], [16], 'as far on both sides')
+    for (const place of ['gui', 'ground', 'fixed', 'head']) near(placed(SPEAR.display[place], e.from).slice(1), placed(SPEAR.display[place], [e.from[0], e.to[1], e.from[2]]).slice(1), place)
+  }
+  const wide = sides.map(e => Math.round((e.to[0] - 8) / step))
+  assert.deepEqual(wide, [0, 1, 2, 3, 4, 5, 1, 1, 1, 1, 0])
+  const [head, shaft] = [sides.slice(0, 6), sides.slice(6)]
+  near([head[0].to[1], shaft.at(-1).from[1]], [top, bottom], 'from the tip to the end')
+  head.forEach((e, n) => { near([e.from[1]], [shaft[0].to[1]], 'down to the shaft'); assert.ok(!n || e.to[1] < head[n - 1].to[1]) })
+  for (const n of [1, 2, 3]) near([shaft[n].to[1]], [shaft[n - 1].from[1]], 'without a gap')
+  // Between two copies is less than a thirtieth of that, so that nobody looks through from the side.
   const at = copies.flatMap(e => [e.from[2], e.to[2]])
   assert.ok(at.every((z, n) => !n || z > at[n - 1] && z - at[n - 1] < (to[2] - from[2]) / 30))
 })

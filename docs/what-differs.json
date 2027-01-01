@@ -11,6 +11,7 @@
   {"up_to": "26.1", "what": "you hear a sulfur cube leave its bucket only after the server responds. If you click a wall, your arm moves then too", "how": "its own game"},
   {"up_to": "26.1", "what": "geysers spray clouds and droplets instead of steam of their own", "how": "read in code"},
   {"up_to": "1.21.10", "from": "1.9", "what": "with the pack, a spear points in the direction the player's body faces even when they look elsewhere", "how": "measured"},
+  {"up_to": "1.21.10", "from": "1.9", "what": "with the pack, the arm of someone who holds a spear is lower, and swings as they walk. The spear swings with it", "how": "its own game"},
   {"up_to": "1.21.10", "from": "1.21.2", "what": "without the pack, you cannot see yourself charging a spear on foot", "how": "read in code"},
   {"up_to": "1.21.10", "from": "1.9", "what": "with the pack, your arm hangs too low in third person while you charge a spear on foot", "how": "measured"},
   {"up_to": "1.21.10", "from": "1.9", "what": "with the pack, a rider's raised spear points a little too high in third person", "how": "its own game"},
