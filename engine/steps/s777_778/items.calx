@@ -54,7 +54,7 @@ import textures.looks.{GUARD, LYING, OWN}
 import textures.trims.{LACKS_PATTERNS, PICTURED, off_copper, on_copper}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
-import types.patch.{BLOCKS_ATTACKS_778, BLOCK_STATE_778, CONSUMABLE_778, CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, LODESTONE_TRACKER_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778}
+import types.patch.{BLOCKS_ATTACKS_778, BLOCK_STATE_778, CONSUMABLE_778, CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_MODEL, ITEM_NAME, JUKEBOX_PLAYABLE_778, LODESTONE_TRACKER_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778}
 import types.rules.{FLAT_FROM, Redrawn, has, instead_of}
 import types.substitute.{checked}
 import types.tags.{tagged}
@@ -133,6 +133,21 @@ const FIRST_SPEAR: i32 = 1472
 const LAST_SPEAR: i32 = 1478
 const WOLF_ARMOR: i32 = 1027
 pub const SHIELD: i32 = 1471
+
+const CUBE_BUCKET: i32 = 1164
+const OAK_BOAT: i32 = 998
+const BUCKET_LOOK: str = "Refract|bucket"
+
+// From 1.21.2 the game can draw any item as a bucket. From 26.2 it has a bucket of sulfur cube of its own.
+fn draws_bucket(item: i32, client: i32) -> bool {
+    return item == CUBE_BUCKET and client >= 768 and client <= 775
+}
+
+fn bucket_model() -> Writer {
+    var w = Writer.new()
+    w.string("minecraft:bucket", MAX_STRING)
+    return w
+}
 
 /// What `further` says for a shield that is to do nothing: the one in the other hand of who holds a spear. A 26.4.1 game never uses what is there then, as the spear takes every click (`Item.use`, 26.4.1 jar). One that lacks spears
 /// finds nothing to do with what it is shown for it, raises the shield, and walks slowly. From 1.21.5 on a stack says itself whether it blocks, so this one says that it doesn't.
@@ -393,7 +408,7 @@ impl Items {
     /// them (`steps.s767_768.recipes`).
     pub fn looks_in_the_book(self, item: i32) -> bool {
         if self.client < DECLARED_FROM { return false }
-        if own_leather(item, self.client, true) != none { return true }
+        if draws_bucket(item, self.client) or own_leather(item, self.client, true) != none { return true }
         let looks = self.looks else return false
         return looks.has(item)
     }
@@ -497,6 +512,8 @@ impl Items {
                     }
                 }
                 if depth == 0 { try looks.wear(there, mut patch) }
+            } else if draws_bucket(item, self.client) and patch.give(ITEM_MODEL, ITEM_MODEL, bucket_model()) {
+                try patch.note(BUCKET_LOOK, 1, CUSTOM_DATA)
             }
             // Behind the wear, whose item writes no line, but hides one of its own.
             if named and depth == 0 { try own_lines.show(mut patch, item, song, self.songs, self.maps, self.client) }
@@ -534,6 +551,9 @@ impl Items {
             patch.take_back(DYED_COLOR_778, dye)
             // 26.4 has `split_lines` before that.
             patch.take_back(TOOLTIP_DISPLAY, Writer.on([1, 0, 1, u8.wrap(DYED_COLOR_778)]))
+        }
+        if draws_bucket(back, self.client) and (try patch.noted(BUCKET_LOOK, CUSTOM_DATA)) != none {
+            patch.take_back(ITEM_MODEL, bucket_model())
         }
         if is_spear(back) { patch.take_back(CONSUMABLE_778, held_up()) }
         for state in put_down(back, none) { patch.take_back(BLOCK_STATE_778, state) }
@@ -653,8 +673,10 @@ impl Items {
     // for it, or because only leather armor can have its color. `bare` as for `own_leather`.
     fn goes_as(self, item: i32, bare: bool) -> (i32, String, i32)? {
         if let (leather, _, name) = own_leather(item, self.client, bare) { return some((leather, String(name), 0)) }
-        let looks = self.looks else return none
-        return looks.goes_as(item)
+        if let looks = self.looks { return looks.goes_as(item) }
+        // A boat swings the arm without taking up water. The pack uses one too.
+        if draws_bucket(item, self.client) { return some((OAK_BOAT, String("Bucket of Sulfur Cube"), 0)) }
+        return none
     }
 
     // Whether `shown` is what `item` goes as, in the hand of a rider too, where a spear is a shield.
