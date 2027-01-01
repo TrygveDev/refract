@@ -28,14 +28,24 @@ const readable = (client, pos) => {
   return block ? `${block.name} (state ${block.state})` : 'nothing'
 }
 
-// The first of `pairs` whose block stays when one is put beside it.
-async function firstKept (server, pairs) {
-  const beside = { ...HERE, z: HERE.z + 1 }
+/**
+ * What a game from 1.13 to 1.18.2 changes by itself when a block beside it does: a note block when the one below does, and a tripwire on its four sides. `on` is the way there, and to the next one, which changes then too:
+ * a note block gets the bass on another, and a tripwire is tied to the one south of it. `is` has the states that both change. A note block that plays the harp may keep it.
+ */
+const CHANGED = [
+  { kind: 'note_block', on: { x: 0, y: 1, z: 0 }, is: /instrument=(?!harp|bass)/ },
+  { kind: 'tripwire', on: { x: 0, y: 0, z: -1 }, is: /south=false/ }
+]
+const next = (pos, on, n) => ({ x: pos.x + n * on.x, y: pos.y + n * on.y, z: pos.z + n * on.z })
+
+// The first of `pairs` whose block stays when one is put where it changes by it.
+async function firstKept (server, pairs, on) {
+  const lent = next(HERE, on, 1)
   for (const pair of pairs) {
-    await server.order(`setblock ${spot(HERE)} minecraft:${stateText(pair[0])} strict`)
-    await server.order(`setblock ${spot(beside)} minecraft:cobblestone`)
-    const stays = await server.hasBlock(HERE, stateText(pair[0]))
-    for (const pos of [beside, HERE]) await server.setBlock(pos, 'air')
+    await server.order(`setblock ${spot(lent)} minecraft:${stateText(pair[0])} strict`)
+    await server.order(`setblock ${spot(HERE)} minecraft:cobblestone`)
+    const stays = await server.hasBlock(lent, stateText(pair[0]))
+    for (const pos of [HERE, lent]) await server.setBlock(pos, 'air')
     if (stays) return pair
   }
 }
@@ -169,25 +179,37 @@ export default {
     // the bot spoils its copy the way the game does, and the server's block has to come back.
     const told = []
     if (protocol >= 393 && protocol < 759) {
-      // A note block that plays the harp keeps its state whatever is below, so the look of one is never spoiled.
-      for (const [kind, spoils] of [['note_block', /instrument=(?!harp)/], ['tripwire', /./]]) {
+      for (const { kind, on, is } of CHANGED) {
         const pairs = new Map()
-        for (const pair of looks) if (name(pair[1]) === kind && spoils.test(stateText(pair[1])) && !pairs.has(name(pair[0]))) pairs.set(name(pair[0]), pair)
-        // Some hang from a block that isn't here, and are gone on the server too once one is put beside them.
-        const pair = await firstKept(server, [...pairs.values()])
+        for (const pair of looks) if (name(pair[1]) === kind && is.test(stateText(pair[1])) && !pairs.has(name(pair[0]))) pairs.set(name(pair[0]), pair)
+        // Some hang from a block that isn't here, and are gone on the server too once one is put there.
+        const pair = await firstKept(server, [...pairs.values()], on)
         if (!pair) continue
-        const beside = { ...HERE, z: HERE.z + 1 }
-        await server.order(`setblock ${spot(HERE)} minecraft:${stateText(pair[0])} strict`)
-        await ctx.until(() => shows(HERE, pair[1]))
+        const two = from => [next(from, on, 1), next(from, on, 2)]
+        const lent = two(HERE)
+        for (const pos of lent) await server.order(`setblock ${spot(pos)} minecraft:${stateText(pair[0])} strict`)
+        const all = places => places.every(pos => shows(pos, pair[1]))
+        const before = !!await ctx.until(() => all(lent))
         await ctx.give(36, 'cobblestone', 8)
         await client.select(0)
-        const before = shows(HERE, pair[1])
-        await client.place({ ...beside, y: beside.y - 1 }, 1)
-        client.bot._updateBlockState(client.toClient(HERE), 1)
-        const back = await ctx.until(() => shows(HERE, pair[1]), 2000)
-        told.push({ block: name(pair[0]), kind, before, back: !!back })
-        if (!before || !back) ctx.problem(`${stateText(pair[0])} beside a placed block shows as ${readable(client, HERE)} on the client`)
-        for (const pos of [beside, HERE]) await server.setBlock(pos, 'air')
+        for (const pos of lent) client.bot._updateBlockState(client.toClient(pos), 1)
+        await client.place({ ...HERE, y: HERE.y - 1 }, 1)
+        const back = !!await ctx.until(() => all(lent), 2000)
+        told.push({ block: name(pair[0]), kind, before, back })
+        if (!before || !back) ctx.problem(`Two ${stateText(pair[0])} beside a placed block show as ${lent.map(pos => readable(client, pos)).join(' and ')} on the client`)
+        for (const pos of [HERE, ...lent]) await server.setBlock(pos, 'air')
+
+        // So it does beside what a piston moves, also out of reach.
+        const [power, piston, head] = [at(1, 0, 15), at(2, 0, 15), at(3, 0, 15)]
+        const far = two(head)
+        await server.order(`setblock ${spot(piston)} minecraft:piston[facing=east]`)
+        for (const pos of far) await server.order(`setblock ${spot(pos)} minecraft:${stateText(pair[0])} strict`)
+        const there = await ctx.until(() => all(far))
+        for (const pos of far) client.bot._updateBlockState(client.toClient(pos), 1)
+        await server.setBlock(power, 'redstone_block')
+        const again = await ctx.until(() => all(far), 1500)
+        if (!there || !again) ctx.problem(`Two ${stateText(pair[0])} beside a piston out of reach show as ${far.map(pos => readable(client, pos)).join(' and ')} on the client`)
+        for (const pos of [power, piston, head, ...far]) await server.setBlock(pos, 'air')
       }
     }
     const notPlaced = rows.filter(r => !r.placed).map(r => r.block)

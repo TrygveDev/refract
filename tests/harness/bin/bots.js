@@ -127,6 +127,8 @@ async function here (program, rest, clients, own) {
   const logs = `Logs in ${path.relative(repoRoot(), dir)}`
   if (!fs.existsSync(out)) { say(`${one.lines.slice(-30).join('\n')}\nFAILED: no report. ${logs}`); return 1 }
   const report = JSON.parse(fs.readFileSync(out, 'utf8'))
+  // One whose report is of another kind, such as hidden-ores.js, says by itself what came of it.
+  if (report.ok === undefined) { say(`${one.lines.slice(-30).join('\n')}\n${code === 0 ? 'ok' : 'FAILED'} after ${minutes(Date.now() - began)}. ${logs}`); return code }
   return finish([{ ...report, ok: report.ok && code === 0 }], [], logs, began)
 }
 
