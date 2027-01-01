@@ -6,7 +6,7 @@ import std.nbt.{Tag}
 import steps.s777_778.items.{Items}
 import steps.s777_778.maps.{Maps}
 import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, compound, said}
-import types.patch.{ATTRIBUTE_MODIFIERS, GLINT, LORE, TOOLTIP_DISPLAY}
+import types.patch.{ATTRIBUTE_MODIFIERS, CUSTOM_NAME, GLINT, LODESTONE_TRACKER_778, LORE, TOOLTIP_DISPLAY}
 import wire.{Reader, Writer}
 
 // Mending, Density, a data pack's Lumberjack and its Silence, which has one level.
@@ -87,6 +87,35 @@ fn an_enchantment_the_game_lacks_is_a_line_on_the_item() ! Error {
     // 1.8 has neither of the game's two either, and the item shines all the same.
     let (oldest, shines, _) = try shown(server_for(47), stack)
     assert(oldest == ["enchantment.minecraft.mending", "enchantment.minecraft.density enchantment.level.3", "Lumberjack 12", "Silence", "Mine"] and shines, "{oldest}")
+}
+
+@test
+fn the_shine_leaves_a_compass_s_own_name_alone() ! Error {
+    var name = Writer.new()
+    write(mut name, Form.Nameless, some(said("North")))
+    let stack = one_of(1175, [(CUSTOM_NAME, name), (LODESTONE_TRACKER_778, Writer.on([0, 1]))])
+    let (lines, glint, sent) = try shown(server_for(578), stack)
+    var r = Reader.new(sent)
+    var w = Writer.new()
+    try Items.new(Maps.between(777, 778)!).slot(mut r, mut w)
+    assert(lines.is_empty() and glint and w.into_bytes() == stack)
+}
+
+@test
+fn a_stack_that_says_not_to_shine_keeps_its_word() ! Error {
+    var off = Writer.new()
+    off.bool(false)
+    var tracker = Writer.new()
+    tracker.present(false)
+    tracker.bool(true)
+    let up = Items.new(Maps.between(777, 778)!)
+    for stack in [one_of(1484, [(GLINT, off.copy())]), one_of(1175, [(LODESTONE_TRACKER_778, tracker), (GLINT, off)])] {
+        let (lines, _, sent) = try shown(server_for(47), stack)
+        var r = Reader.new(sent)
+        var w = Writer.new()
+        try up.slot(mut r, mut w)
+        assert(lines.is_empty() and w.into_bytes() == stack)
+    }
 }
 
 @test

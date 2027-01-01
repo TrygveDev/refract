@@ -54,6 +54,24 @@ const now = { block: 'stone', props: {}, is: is(), facts: facts(), wet: false }
 
 const TARGET = { class: 'TargetBlock', states: { power: ['0', '1', '2', '3'] } }
 
+test('on 1.13 a short flower leaves the taller cane to a bush with ripe berries', () => {
+  const plant = outline => is({ hard: 0, solid: false, dims: 0, collision: [], outline })
+  const cane = plant([[2, 0, 2, 14, 16, 14]])
+  const wire = plant([[0, 0, 0, 16, 8, 16]])
+  const { spare } = spareOf(game({
+    sugar_cane: { class: 'SugarCaneBlock', states: { age: ['0', '1'] }, is: () => cane },
+    tripwire: { class: 'TripWireBlock', sound: 'wool', states: { powered: ['false', 'true'] }, is: () => wire }
+  }))
+  const flower = block('cornflower', [look({ name: 'flower', is: plant([[5, 0, 5, 11, 10, 11]]), opaque: false })])
+  const chosen = (p, age) => {
+    const bush = block('sweet_berry_bush', [look({ name: 'berries', props: { age }, is: plant(CUBE), opaque: false })])
+    return match([flower, bush], spare, () => now, p).shown.map(s => s.looks[0].carrier.block)
+  }
+  assert.deepEqual(chosen(404, '3'), ['tripwire', 'sugar_cane'])
+  assert.deepEqual(chosen(404, '2'), ['sugar_cane', 'tripwire'])
+  assert.deepEqual(chosen(477, '3'), ['sugar_cane', 'tripwire'])
+})
+
 test('a state that looks and acts like another is spare, and real blocks go as the idle one', () => {
   const { spare } = spareOf(game({ stone: {}, target: TARGET }))
   assert.deepEqual(spare.map(s => [s.id, s.to]), [[2, 1], [3, 1], [4, 1]])

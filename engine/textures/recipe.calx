@@ -59,6 +59,9 @@
 ///              14 a full picture:    a gray where there is nothing (`solid_behind`)
 ///              15 a finer picture:   how many times as wide and high, 4 bytes RGBA of the dot in its corner, and how many more pictures there are, each as where in
 ///                                    the originals and so on, and its pieces as in 9 (`enlarged`)
+///              16 letters for maps: a byte each: how many are beside each other in the picture, how many below, how many
+///                                    rows of them there are, how high the cell of one is, in which of its
+///                                    rows a letter begins, and what it has beside itself (`celled`)
 /// 3 entries:  1 byte zip method, plus 1 if the bytes are in section 6 and not in the source, 3 bytes path, u32 where the bytes are, u32 the next
 ///             entry with the same path plus 1, u32 where in section 10 the files are that it leads to, or 0, and as a zip has it from the
 ///             CRC-32 to the length of the extra field: 16 bytes
@@ -91,7 +94,7 @@ import textures.bones.{AFLOAT, Afloat, FILLED, FROM_BEHIND, ON_A_HEAD, Role, act
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
 import textures.looks.{packs, place_of}
-import textures.picture.{Layout, Piece, Seen, dots_of, enlarged, faint, laid_out, repaint, sheet, solid_behind, squared, tinted}
+import textures.picture.{Layout, Piece, Seen, celled, dots_of, enlarged, faint, laid_out, repaint, sheet, solid_behind, squared, tinted}
 import textures.shapes.{Given, animations, shape}
 import textures.turned.{turn_models}
 import textures.walks.{Pace, Walk, Wave, looks, pace, waving}
@@ -218,6 +221,8 @@ const EDIT: usize = 800
 const EDIT_BYTES: usize = 5
 const MADE: usize = 1500
 const MADE_BYTE: usize = 2
+/// The same for letters in cells, which are read and written as bits.
+const LETTERS_BYTE: usize = 3
 const TURNED_BYTE: usize = 7
 /// A part of a mob: its classes are read, and what they say is gone through. How much that is shows in what comes out, with each byte of it, and that is right for them all
 /// together. The dearest one takes twice as much as it has here, so none is begun unless there is some room left.
@@ -825,6 +830,7 @@ fn change_by(how: own List<u8>, originals: List<u8>, layouts: usize) -> (List<u8
         8 => WHOLE + size * WHOLE_BYTE,
         // How wide and high a PNG is stands at its start.
         13 => MADE + size * MADE_BYTE + (usize(plain[18]) << 8 | usize(plain[19])) * (usize(plain[22]) << 8 | usize(plain[23])) * LAID_DOTS / 2,
+        16 => MADE + size * LETTERS_BYTE,
         _ => MADE + size * MADE_BYTE,
     }
     return (made, turns)
@@ -899,6 +905,11 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>, layout
             parts.push((more, try snippets(mut r)))
         }
         return try enlarged(plain, times, mark, parts)
+    }
+    if kind == 16 {
+        let (across, down, count) = (usize(try r.u8()), usize(try r.u8()), usize(try r.u8()))
+        let (high, top) = (usize(try r.u8()), usize(try r.u8()))
+        return try celled(plain, across, down, count, high, top, try r.u8())
     }
     if kind == 5 {
         let how = u32.wrap(try r.varint())

@@ -27,21 +27,27 @@ import mappings.mobs.{NEWEST}
 import mob_clicks.{Hands}
 import picks.{is_block}
 import refused.{reacts}
+import steps.s777_778.aside.{facing_of}
 import steps.s777_778.items.{Items}
 import steps.s777_778.maps.{Maps}
 import steps.s777_778.values.{next, value}
 import types.parts.{Parts}
 import wire.{Position, Reader, Writer}
 
-/// The first protocol (1.9) whose game starts to use an item when the server says so, and the last (1.20.6) whose click says nothing of where the player looks. Newer games have none of those blocks but in place of an operator's.
+/// The first protocol (1.9) whose game starts to use an item when the server says so, and the last (1.21.8) that has no shelves.
 const FROM: i32 = 107
-const TO: i32 = 766
+const TO: i32 = 772
 
 /// Where the hand is in the client's `block_place`: behind the place and the side up to 1.13.2, and in front from 1.14 on. Where its number is from 1.19 on: behind the hand, the place, the side, three numbers and a flag.
 const HAND_FIRST_FROM: i32 = 477
 const HAND: usize = 9
 const NUMBERED_FROM: i32 = 759
 const NUMBER: usize = 23
+/// From 1.21.2 on it also says whether the click is on the world's border, ahead of the number, and from 1.21 on a use in the air says where the player looks.
+const BORDER_FROM: i32 = 768
+const LOOKS_FROM: i32 = 767
+/// From 1.11 on the side of a shelf is an iron trapdoor's with the pack while the player looks at it, which takes no click (`steps.s777_778.aside`).
+const SIDES_FROM: i32 = 315
 
 /// How many ticks after the server's answer the swing of a click can still come. The two packets leave together, but the server can end a tick between them.
 const BEHIND: i64 = 2
@@ -135,6 +141,8 @@ pub struct Rest {
     pub packets: List<(i32, List<u8>)> = []
     /// The main hand uses what it holds, and `waits` has to hear the number the server gets for that.
     pub waits: bool = false
+    /// The block that was clicked, and the one beside it.
+    pub on: (Position, Position)
 }
 
 impl Taking {
@@ -306,7 +314,8 @@ impl Taken {
             if click.at != at { return none }
             click.told += 1
             click.lent = self.takes(dressed, state) and not answers(state, click.side)
-            if click.lent { return some(at) }
+            // With the pack nobody can tell of a shelf which of the two trapdoors the client had. If it was the iron one, its game did all that the others go by.
+            if click.lent and (self.client < SIDES_FROM or not dressed.on or facing_of(state) == none) { return some(at) }
         }
         return none
     }
@@ -321,14 +330,14 @@ impl Taken {
         return false
     }
 
-    /// What the server gets now of a click at tick `now`, if its time has come.
-    pub fn goes_on(self, t: mut Taking, hands: Hands, now: i64) -> Rest? {
+    /// What the server gets now of a click at tick `now` by a player who looks along `look`, its yaw and pitch, if its time has come.
+    pub fn goes_on(self, t: mut Taking, hands: Hands, look: (f32, f32), now: i64) -> Rest? {
         if let turn = t.turn.copy() {
             if turn.click.over == none { return none }
             t.turn = none
             // The main hand is at work.
             if t.uses or hands.hand() != turn.click.slot { return none }
-            return self.other(hands, turn.click)
+            return self.other(hands, look, turn.click)
         }
         let click = t.click.copy() else return none
         let over = click.over else return none
@@ -340,12 +349,12 @@ impl Taken {
         if not click.lent or t.uses or click.told > click.due or click.told_beside > click.due or hands.hand() != click.slot { return none }
         let main = hands.stack(click.slot)
         if main != click.had { return none }
-        let stack = main else return self.other(hands, click)
+        let stack = main else return self.other(hands, look, click)
         if ends(stack, hands.glides) { return none }
-        var rest = Rest { packets: [self.in_air(click, 0)] }
+        var rest = Rest { packets: [self.in_air(look, click, 0)], on: (click.at, click.beside) }
         let kinds = stack.added.map(|one| one.0)
         if has(IDLE.to_list(), stack.item) and not kinds.any(|kind| USABLE.to_list().contains(kind)) {
-            if let more = self.other(hands, click) { rest.packets.extend(more.packets) }
+            if let more = self.other(hands, look, click) { rest.packets.extend(more.packets) }
         } else if not has(AT_ONCE.to_list(), stack.item) and not kinds.contains(EQUIPPABLE) and not loaded(stack) and hands.stack(OFF_HAND) != none {
             rest.waits = true
             var later = click.copy()
@@ -356,23 +365,27 @@ impl Taken {
     }
 
     // The other hand's part.
-    fn other(self, hands: Hands, click: Click) -> Rest? {
+    fn other(self, hands: Hands, look: (f32, f32), click: Click) -> Rest? {
         let stack = hands.stack(OFF_HAND) else return none
         var on = click.body.copy()
         let at = if self.client < HAND_FIRST_FROM { HAND } else { 0usize }
         if on.len() <= at { return none }
         on[at] = 1
         // A block ends the click, and then the game swings that arm. Behind it the server would leave the use of the same hand out, and tell the client all it has.
-        return some(Rest { packets: [(self.place, on), if ends(stack, hands.glides) { (self.swing, [1u8]) } else { self.in_air(click, 1) }] })
+        return some(Rest { packets: [(self.place, on), if ends(stack, hands.glides) { (self.swing, [1u8]) } else { self.in_air(look, click, 1) }], on: (click.at, click.beside) })
     }
 
     // The use of what is in `hand` by itself.
-    fn in_air(self, click: Click, hand: i32) -> (i32, List<u8>) {
+    fn in_air(self, look: (f32, f32), click: Click, hand: i32) -> (i32, List<u8>) {
         var w = Writer.new()
         w.varint(hand)
         // By the click's own number: the game takes the server's word on a higher one for its next click.
         if self.client >= NUMBERED_FROM {
-            for at in NUMBER..click.body.len() { w.u8(click.body[at]) }
+            for at in (if self.client < BORDER_FROM { NUMBER } else { NUMBER + 1 })..click.body.len() { w.u8(click.body[at]) }
+        }
+        if self.client >= LOOKS_FROM {
+            w.f32(look.0)
+            w.f32(look.1)
         }
         return (self.air, w.into_bytes())
     }
@@ -390,8 +403,9 @@ pub fn opens_with(body: List<u8>, number: i32) -> bool {
     return false
 }
 
-// Whether the server's block `state` does something by itself when it is clicked at `side`. A chiseled bookshelf only does at its front, and a respawn anchor only with a charge.
+// Whether the server's block `state` does something by itself when it is clicked at `side`. A chiseled bookshelf and a shelf only do at their front, and a respawn anchor only with a charge.
 fn answers(state: i32, side: i32) -> bool {
+    if let facing = facing_of(state) { return facing == side - 2 }
     if state >= BOOKSHELF and state < BOOKSHELF + 256 { return (state - BOOKSHELF) / 64 == side - 2 }
     return state != ANCHOR and reacts(state)
 }

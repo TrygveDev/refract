@@ -227,6 +227,7 @@ function madeTable (p) {
       body.varint(f.times).raw(f.mark).varint(f.more.length)
       for (const [i, file] of f.more.entries()) { place(body, file); cut(f.pieces[i]) }
     }
+    if (f.kind === 16) body.raw([...f.letters, f.rows, f.high, f.top, f.how])
     if (f.kind === 9) {
       body.varint(f.width).varint(f.height)
       cut(f.pieces[0])

@@ -529,9 +529,9 @@ pub fn place_of(protocol: i32) -> usize? {
     return if let part = part_for(protocol) { some(part.place) } else { none }
 }
 
-/// What the pack for clients of `protocol` changes: nothing if there is none.
-pub fn looks_for(protocol: i32) -> Looks {
-    match looks_of(protocol) {
+/// What the pack for clients of `protocol` changes, or just what `ItemLooks` needs with `items_only`.
+pub fn looks_for(protocol: i32, items_only: bool = false) -> Looks {
+    match looks_of(protocol, items_only) {
         ok(made) => return made,
         err(e) => panic("gen/looks.bin: {e.message}. Run node tools/textures/build.js"),
     }
@@ -747,22 +747,20 @@ fn all_packs() -> List<Pack> ! WireError {
     return out
 }
 
-fn looks_of(protocol: i32) -> Looks ! WireError {
+fn looks_of(protocol: i32, items_only: bool) -> Looks ! WireError {
     if let part = try part_of(protocol) {
         let (names, _, _) = try open()
         var r = part.reader()
-        var made = try body(mut r, names, protocol == part.pack.protocols[0])
+        var made = try body(mut r, names, protocol == part.pack.protocols[0], items_only)
         made.trims = made.how == How.Number and protocol >= TRIMS_FROM
         return made
     }
     return Looks { how: How.Swap, items: [], states: [], coats: Coats.none_at_all(), mobs: [], worn: [], turns: false, trims: false, full: [], bases: 0 }
 }
 
-fn body(r: mut Reader, names: usize, first: bool) -> Looks ! WireError {
+fn body(r: mut Reader, names: usize, first: bool, items_only: bool) -> Looks ! WireError {
     let turning = try r.count(MOST)
-    for _ in 0usize..turning * 2 {
-        _ = try r.varint()
-    }
+    try r.skip_varints(turning * 2)
     let how = match try r.u8() {
         0 => How.Swap,
         1 => How.Number,
@@ -806,6 +804,10 @@ fn body(r: mut Reader, names: usize, first: bool) -> Looks ! WireError {
         for _ in 0usize..(try r.count(MOST)) {
             worn.push(Base { id: try r.varint(), uses: try r.varint(), looks: try r.varint(), worn: try r.varint() })
         }
+    }
+    // An old hotbar can come from a game with the pack. Only the items matter when it comes back.
+    if items_only {
+        return Looks { how: how, items: items, worn: worn, states: [], coats: Coats.none_at_all(), mobs: [], turns: false, trims: false, full: [], bases: bases }
     }
     let states = try runs_in(mut r)
     var coats = try coats_in(mut r)
@@ -880,6 +882,8 @@ fn the_table_reads_to_its_end() {
         for protocol in p.protocols {
             assert(pack_for(protocol)!.sha1 == p.sha1 and packs()[place_of(protocol)!].sha1 == p.sha1)
             let looks = looks_for(protocol)
+            let saved = looks_for(protocol, items_only: true)
+            assert(saved.items == looks.items and saved.worn == looks.worn and saved.how == looks.how and saved.trims == looks.trims)
             var free = 0
             for run in looks.states {
                 if run.first > free { assert(in_pack(protocol, free) == free and in_pack(protocol, run.first - 1) == run.first - 1) }

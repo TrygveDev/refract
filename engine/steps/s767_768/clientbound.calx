@@ -113,7 +113,10 @@ impl Handler<Store> for Login {
         ctx.store.put.clear()
         ctx.store.sizes.clear()
         ctx.store.lines.clear()
-        try ctx.r.copy_to(mut ctx.w, 5usize)
+        let me = try ctx.r.i32()
+        ctx.store.seats.joins(me)
+        ctx.w.i32(me)
+        try ctx.r.copy_to(mut ctx.w, 1usize)
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(n))
         for _ in 0usize..n {
@@ -137,6 +140,7 @@ impl Handler<Store> for Respawn {
         ctx.store.entities.clear()
         ctx.store.put.clear()
         ctx.store.sizes.clear()
+        ctx.store.seats.leave()
         ctx.store.lectern.forget()
         try spawn_info(mut ctx.r, mut ctx.w)
         let kept = try ctx.r.u8()
@@ -254,6 +258,34 @@ impl Handler<Store> for EntityTeleport {
             if m.x != b.x or m.y != b.y or m.z != b.z { ctx.store.put.insert(id, (m.x, m.y, m.z)) }
         }
         ctx.to_client("entity_teleport", teleport(id, m, ground))
+        if ctx.store.seats.mine() != some(id) { return }
+        // The player is on it (`mounts`). What is relative counts from where their client has it.
+        var there = m
+        if let (wx, wy, wz, turned, tipped) = ctx.store.seats.wheel(id) {
+            if flags & REL_X != 0 { there.x = wx + x }
+            if flags & REL_Y != 0 { there.y = wy + y }
+            if flags & REL_Z != 0 { there.z = wz + z }
+            if flags & REL_YAW != 0 { there.yaw = turned + yaw }
+            if flags & REL_PITCH != 0 { there.pitch = tipped + pitch }
+        }
+        var w = Writer.new()
+        for along in [there.x, there.y, there.z] { w.f64(along) }
+        w.f32(there.yaw)
+        w.f32(there.pitch)
+        ctx.to_client("vehicle_move", w)
+    }
+}
+
+/// `set_passengers`: only watched.
+pub struct Passengers {}
+
+impl Handler<Store> for Passengers {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let mount = try ctx.r.varint()
+        var riders = List<i32>()
+        for _ in 0usize..(try ctx.r.count(MAX_LIST)) { riders.push(try ctx.r.varint()) }
+        ctx.store.seats.seat(mount, riders)
+        ctx.pass()
     }
 }
 
@@ -453,6 +485,7 @@ impl Handler<Store> for RemoveEntities {
             _ = ctx.store.entities.remove(id)
             _ = ctx.store.put.remove(id)
             _ = ctx.store.sizes.remove(id)
+            ctx.store.seats.goes(id)
         }
         ctx.pass()
     }

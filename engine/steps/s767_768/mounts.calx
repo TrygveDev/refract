@@ -1,0 +1,103 @@
+/// A mount that a command or a plugin teleports under the player who steers it.
+///
+/// From 1.21.2 on a game goes along with a teleport of what its player steers, and says at once where that is now. An older one leaves out what the server says of the place of such a
+/// mount, whichever packet says it, and goes on from where it was (`ClientPacketListener.handleTeleportEntity`, 1.16.5, 1.21.1 and 26.4.1 jars). The server believes it, so the mount went
+/// back at once, unless that was more than ten blocks. Then the server corrects the client with a `vehicle_move`, which each game from 1.9 on does go by (`handleMoveVehicle`).
+///
+/// So a teleport of the mount says that too (`clientbound.EntityTeleport`). A game whose player only rides along, or on what it can't steer, leaves that one out and goes by the teleport.
+module steps.s767_768.mounts
+
+/// More than sit on anything around a player.
+const MOST_SEATED: usize = 4096
+
+/// More than ride on each other.
+const DEEPEST: i32 = 16
+
+/// Where a mount is, and how it is turned.
+pub type Wheel = (f64, f64, f64, f32, f32)
+
+/// Who sits on what.
+pub struct Seats {
+    /// The player's number.
+    me: i32 = -1
+    /// What each rider is on.
+    on: Map<i32, i32> = Map<i32, i32>()
+    /// Where the client said last that what it steers is.
+    pub last: Wheel? = none
+}
+
+impl Seats {
+    /// The player is `me` in a world of which nothing is known.
+    pub fn joins(mut self, me: i32) {
+        self.me = me
+        self.leave()
+    }
+
+    /// The client is in another world.
+    pub fn leave(mut self) {
+        self.on.clear()
+        self.last = none
+    }
+
+    // Nobody is on `mount`.
+    fn empty(mut self, mount: i32) {
+        var left = List<i32>()
+        for (rider, on) in self.on { if on == mount { left.push(rider) } }
+        for rider in left { _ = self.on.remove(rider) }
+    }
+
+    /// These and no others are on `mount` now.
+    pub fn seat(mut self, mount: i32, riders: List<i32>) {
+        let before = self.mine()
+        self.empty(mount)
+        if self.on.len() < MOST_SEATED { for one in riders { self.on.insert(one, mount) } }
+        if self.mine() != before { self.last = none }
+    }
+
+    /// Entity `one` is gone.
+    pub fn goes(mut self, one: i32) {
+        if self.on.is_empty() { return }
+        let before = self.mine()
+        _ = self.on.remove(one)
+        self.empty(one)
+        if self.mine() != before { self.last = none }
+    }
+
+    /// What the player rides, and if that rides something, what is below all of them. That one is steered and teleported.
+    pub fn mine(self) -> i32? {
+        var under = self.on.get(self.me) else return none
+        for _ in 0..DEEPEST {
+            let next = self.on.get(under) else break
+            under = next
+        }
+        return some(under)
+    }
+
+    /// Where `mount` is as the client has it, if the player steers it. The server may know of a place a few ticks older.
+    pub fn wheel(self, mount: i32) -> Wheel? { return if self.mine() == some(mount) { self.last } else { none } }
+}
+
+@test
+fn the_player_steers_what_is_below_all_of_them() {
+    var s = Seats {}
+    s.joins(1)
+    assert(s.mine() == none)
+    // The player on a pig in a boat, with somebody else.
+    s.seat(20, [1])
+    s.seat(30, [20, 2])
+    assert(s.mine() == some(30))
+    s.last = some((1.0, 2.0, 3.0, 0.0, 0.0))
+    // Another boat, and one more behind them, are nothing to the player.
+    s.seat(31, [3])
+    s.seat(30, [20, 2])
+    s.goes(31)
+    assert(s.wheel(30) == some((1.0, 2.0, 3.0, 0.0, 0.0)) and s.wheel(20) == none)
+    // The pig gets out. Where it is nobody has said yet.
+    s.seat(30, [2])
+    assert(s.mine() == some(20) and s.wheel(20) == none)
+    s.goes(20)
+    assert(s.mine() == none)
+    s.seat(20, [1])
+    s.seat(20, [])
+    assert(s.mine() == none)
+}

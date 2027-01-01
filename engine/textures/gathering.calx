@@ -674,12 +674,12 @@ pub fn want_again<H: Host>(h: mut H, protocol: i32, tick: i64) {
 /// What Calcite has up for a plugin, all its packs together (its docs, "Resource packs").
 const TOGETHER: usize = 1073741824
 /// More than the packs with nothing but sounds have together.
-const ALONE_TOGETHER: usize = 92000000
+const ALONE_TOGETHER: usize = 84000000
 /// And more than those with the largest discs from 1.20.3 on, and than those with the textures and the sounds, one for each version that holds one, where the server has no pack of its own.
 const DISCS_TOGETHER: usize = 45000000
-const ONES_TOGETHER: usize = 340000000
-// What the lines of the files and the file of the sounds take in one of them is no more than this.
-const LINES_OF_SOUNDS: usize = 1000000
+const ONES_TOGETHER: usize = 335000000
+// What the lines of the files and the file of the sounds take in one of them is no more than this: some 360 bytes for each file (`Pretend.has`).
+const LINES_OF_SOUNDS: usize = 420000
 const LINES_OF_DISCS: usize = 10000
 
 /// A server's own pack that is no larger leaves room for the sounds on every version.
@@ -1502,6 +1502,9 @@ impl Pretend {
             // It begins with all of the pack with the textures.
             let textures = r.whole(place_of(first)!, all_pretended())
             let len = r.before(place_of(first)!, r.batches).bytes
+            var lines = self.files[path].len() - textures.len()
+            for one in recordings_for(first, discs: discs) { lines -= one.size }
+            assert(lines < LINES_OF_SOUNDS, "{protocol}: {lines}")
             assert(self.files[path][..len] == textures[..len] and zip.name(begins - 1) == Reading.open(textures)!.name(begins - 1))
         }
         return true
@@ -2269,7 +2272,7 @@ fn the_packs_with_the_servers_own_leave_room_for_those_without_the_sounds() {
         for pack in packs() { want_with(mut h, pack.protocols[0], String(joining.URL), theirs) }
         let now = recalled(h)
         assert(before == discs.len() and now.jobs.filter(|j| j.onto != none).len() == (if size == 10000000 { fit[1] } else { fit[2] }), "{size}: {now.jobs.len()}")
-        assert((discs_job(now, 765) != none) == (size == 10000000), "{size}")
+        assert(now.jobs.any(|j| j.discs and j.protocol == 765 and j.most > 0) == (size == 10000000), "{size}")
     }
     let all = packs().filter(|p| holds_one(p.protocols[0]) and newer_for(p.protocols[0]) != none).len()
     assert(fit[0] == all and fit[1] == all and fit[2] == 7usize and fit[3] == 0usize, "{fit} of {all}")

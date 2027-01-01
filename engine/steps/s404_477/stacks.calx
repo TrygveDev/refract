@@ -5,6 +5,7 @@ module steps.s404_477.stacks
 import std.json.{Json}
 import steps.s340_393.legacy
 import types.ids.{Ids}
+import types.lore.{Lines, copy_line}
 import types.substitute.{Shape, copy_stack}
 import wire.{Reader, Writer, from_hex, to_hex}
 
@@ -29,10 +30,19 @@ fn lines_at(r: mut Reader, start: usize) -> usize? ! Error {
     return if (try r.u8()) == STRING { some(r.mark()) } else { none }
 }
 
+fn letters(_ids: Ids, r: mut Reader, w: mut Writer) ! Error {
+    w.java_string(legacy.lore(try r.java_string()))
+}
+
 /// Copies an item stack, mapping its item. One 1.13.2 has only a stand-in for is marked and named
 /// (`types.substitute`); not named in entity metadata, where `named` is false. The tag keeps its
 /// bytes when there is no lore to change.
 pub fn slot(ids: Ids, r: mut Reader, w: mut Writer, named: bool = true) ! Error {
+    var lines: Lines<Writer>? = none
+    try in_window(ids, mut r, mut w, mut lines, named)
+}
+
+pub fn in_window(ids: Ids, r: mut Reader, w: mut Writer, known: mut Lines<Writer>?, named: bool = true) ! Error {
     let present = try r.present()
     w.present(present)
     if not present { return }
@@ -53,8 +63,12 @@ pub fn slot(ids: Ids, r: mut Reader, w: mut Writer, named: bool = true) ! Error 
         let lines = try stack.i32()
         stack.copy_since(start, mut w)
         for _ in 0..lines {
-            let line = try stack.java_string()
-            w.java_string(if ids.down() { legacy.lore(line) } else { "{Json.Str(line)}" })
+            if let seen = mut known {
+                try copy_line(mut seen, ids, mut stack, mut w, letters)
+            } else {
+                let line = try stack.java_string()
+                w.java_string(if ids.down() { legacy.lore(line) } else { "{Json.Str(line)}" })
+            }
         }
         copied = stack.mark()
     }

@@ -1,14 +1,17 @@
-/// Which shelf a player looks at from another side than its front.
+/// Which shelf a player looks at from another side than its front, or which shulker box they aim at with a block in hand.
 ///
 /// A shelf takes a click at its front only, and everywhere else the player uses what they hold (`ShelfBlock.useItemOn`, 26.4.1 jar). No block before 1.21.9 does that. Under its coat lies an open
-/// trapdoor of wood that is lent and drawn as nothing (tools/textures/under.js), and that takes every click. One of iron has the same form and takes none (`TrapDoorBlock.useWithoutItem`, read from
-/// 1.14.4 to 1.21.8). So the wooden one is there at rest, which is right for the front, and the one of iron while the player looks at another side.
+/// trapdoor of wood that is lent and drawn as nothing (tools/textures/under.js), and that takes every click. One of iron has the same form and takes none from 1.11 on (the first return in `ark` in 1.11,
+/// `TrapDoorBlock.useWithoutItem` in 1.21.8). So the wooden one is there at rest, which is right for the front, and the one of iron while the player looks at another side.
 ///
 /// Each switch has the game draw a piece of the world anew. So there is none for a look that goes by: the one of iron comes when the player has looked at the side for longer than a tick. The other
 /// one comes back at once, as a click at the front would put down a block that isn't there to anybody else.
 ///
 /// Iron sounds like metal, takes much longer to dig and doesn't burn. So a dig that begins has the wooden one back, and nothing is switched until it ends. The game goes on with a dig when the state
 /// changes under it (`MultiPlayerGameMode.continueDestroyBlock`). What somebody else digs stays as it is, too.
+///
+/// On 1.9 to 1.10.2 a box gets a hopper while the player aims at it. It takes the click that would put a block in front of the box. It is hollow, so the flower
+/// that fills the block comes back even while somebody else digs the box if the player comes close (`Laid.beside`).
 module steps.s777_778.aside
 
 import std.math.{PI, cos, sin}
@@ -84,14 +87,14 @@ pub fn at_front(eye: (f64, f64, f64), yaw: f64, pitch: f64, at: Position, facing
 
 /// What the client is to have now.
 pub enum Turn {
-    /// The one of iron at this key.
+    /// The iron trapdoor or hopper at this key.
     Iron(i64)
     /// What is there at rest.
     Rest(i64)
 }
 
 pub struct Aside {
-    /// Whether there has been any shelf around the player.
+    /// Whether there has been any such shelf or box around the player.
     pub any: bool = false
     /// Where they look, and whether they or what is around them may have changed since that was gone after.
     yaw: f64 = 0.0
@@ -131,14 +134,14 @@ impl Aside {
     pub fn waits(self) -> bool { return self.at != none and self.iron != self.at and self.digs != self.at }
 
     /// The player looks at the side of the shelf at `aimed`, or at none, at tick `now`. Gives the switch that is to be made: one at most, as the one of iron has to go before it comes elsewhere.
-    pub fn looks(mut self, aimed: i64?, now: i64, ended: bool) -> Turn? {
+    pub fn looks(mut self, aimed: i64?, now: i64, ended: bool, keep_cracks: bool = true) -> Turn? {
         let rested = self.at == aimed and (ended or now - self.since >= RESTED)
         if self.at != aimed {
             self.at = aimed
             self.since = now
         }
         if let key = self.iron {
-            if aimed == some(key) or self.is_dug(key, now) { return none }
+            if aimed == some(key) or (keep_cracks and self.is_dug(key, now)) { return none }
             self.iron = none
             return some(Turn.Rest(key))
         }

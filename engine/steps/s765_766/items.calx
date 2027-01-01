@@ -25,6 +25,7 @@ import steps.s765_766.store.{Store, named}
 import steps.s765_766.within.{Within, blind}
 import textures.trims.{PICTURED, UNKNOWN_TRIM, copper_tag, is_copper, off_copper, pictured, worn_tag}
 import types.heads.{give_id}
+import types.lore.{Lines, read_line}
 import types.inside.{Held}
 import types.json_text.{stored_json, stored_page}
 import types.modifiers.{has_word}
@@ -143,7 +144,8 @@ fn parts() -> Parts {
 
 /// Reads a 1.20.6 `Slot` and writes it as a 1.20.4 slot.
 pub fn slot_down(s: Store, r: mut Reader, w: mut Writer, naming: bool = true) ! Error {
-    let stack = try read_stack(s, mut r, 0, naming, written: true)
+    var lines: Lines<String>? = none
+    let stack = try in_window(s, mut r, mut lines, 0, naming, written: true)
     write_slot(mut w, stack)
 }
 
@@ -178,6 +180,11 @@ pub fn write_slot(w: mut Writer, stack: own Stack?) {
 /// named (`types.substitute`); not named in entity metadata, where `naming` is false.
 /// `written` is for one that `write_slot` writes: the pages of a book stay out of the tag.
 pub fn read_stack(s: Store, r: mut Reader, depth: i32, naming: bool = true, written: bool = false) -> Stack? ! Error {
+    var lines: Lines<String>? = none
+    return try in_window(s, mut r, mut lines, depth, naming, written)
+}
+
+pub fn in_window(s: Store, r: mut Reader, saved: mut Lines<String>?, depth: i32, naming: bool = true, written: bool = false) -> Stack? ! Error {
     if depth > MAX_DEPTH {
         fail "item stacks nested more than {MAX_DEPTH} deep"
     }
@@ -193,7 +200,7 @@ pub fn read_stack(s: Store, r: mut Reader, depth: i32, naming: bool = true, writ
     p.written = written
     for _ in 0usize..added {
         let kind = try r.varint()
-        try component(s, kind, mut r, mut p, depth)
+        try component(s, kind, mut r, mut p, depth, mut saved)
     }
     for _ in 0usize..removed {
         // A removed default can only be said for attribute modifiers: an empty list replaces the
@@ -229,7 +236,8 @@ pub fn read_cost(s: Store, r: mut Reader) -> Stack ! Error {
     var p = parts()
     for _ in 0usize..n {
         let kind = try r.varint()
-        try component(s, kind, mut r, mut p, 0)
+        var lines: Lines<String>? = none
+        try component(s, kind, mut r, mut p, 0, mut lines)
     }
     return Stack { item: item, count: count, tag: finish(p) }
 }
@@ -363,7 +371,7 @@ fn compound_of(r: mut Reader) -> LinkedMap<String, Tag> ! Error {
 }
 
 // Reads component `kind` and puts what 1.20.4 keeps of it into `p`.
-fn component(s: Store, kind: i32, r: mut Reader, p: mut Parts, depth: i32) ! Error {
+fn component(s: Store, kind: i32, r: mut Reader, p: mut Parts, depth: i32, seen: mut Lines<String>?) ! Error {
     match kind {
         CUSTOM_DATA => {
             for (k, v) in try compound_of(mut r) {
@@ -384,7 +392,11 @@ fn component(s: Store, kind: i32, r: mut Reader, p: mut Parts, depth: i32) ! Err
             let n = try r.count(MAX_LIST)
             var lines = List<Tag>()
             for _ in 0usize..n {
-                lines.push(Tag.String(try text_of(mut r)))
+                if let known = mut seen {
+                    lines.push(Tag.String(try read_line(mut known, mut r, text_of)))
+                } else {
+                    lines.push(Tag.String(try text_of(mut r)))
+                }
             }
             p.display.insert(String("Lore"), Tag.List(lines))
         },

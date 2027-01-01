@@ -3,7 +3,7 @@ module textures.picture
 
 import std.bytes.{u32_be, put_u16_le, put_u32_be}
 import std.image.png.{Decoded, decode}
-import std.zlib.{adler32, crc32}
+import std.zlib.{Format, adler32, crc32, decompress}
 
 // Nothing Refract touches is larger than the 32 pictures of a fire. A picture it makes is unpacked and has to fit a deflate block (`encode`).
 const MOST_PIXELS: u64 = 8192
@@ -337,7 +337,8 @@ fn listed_sheet(width: usize, height: usize, parts: List<(List<u8>, List<Piece>)
             dots.push(0)
             for x in 0usize..p.width { dots.push(try colors.number(pixel(p, x, y))) }
         }
-        if colors.clear.len() > 16 or width % 2 == 1 { fail "a picture of {width} by {height} is too large" }
+        if colors.clear.len() > 16 { return try colorful_sheet(width, height, parts) }
+        if width % 2 == 1 { fail "a picture of {width} by {height} is too large" }
         let line = p.width / 2 + 1
         let two = halved(dots, p.width + 1)
         for piece in pieces {
@@ -356,6 +357,25 @@ fn listed_sheet(width: usize, height: usize, parts: List<(List<u8>, List<Piece>)
     var all = List<u8>()
     for row in rows { all.extend(row) }
     return try colors.picture(width, height, 4, all, [255, 255, 255, 0])
+}
+
+// The same with up to 256 colors. A dot is a byte here, so it has to be half as large.
+fn colorful_sheet(width: usize, height: usize, parts: List<(List<u8>, List<Piece>)>) -> List<u8> ! String {
+    if (width + 1) * height > BLOCK { fail "a picture of {width} by {height} is too large" }
+    var colors = Colors {}
+    var rows = List<u8>()
+    for _ in 0usize..(width + 1) * height { rows.push(0) }
+    for (png, pieces) in parts {
+        let p = try decode(png, MOST_PIXELS)
+        for piece in pieces {
+            try piece.fits(p, width, height)
+            for y in 0usize..piece.height {
+                let to = (piece.top + y) * (width + 1) + 1 + piece.left
+                for x in 0usize..piece.width { rows[to + x] = try colors.number(pixel(p, piece.x + x, piece.y + y)) }
+            }
+        }
+    }
+    return try colors.picture(width, height, 8, rows, [255, 255, 255, 0])
 }
 
 /// `png` with every dot `times` as wide and high, `mark` in its corner, and pieces of others on it as they are, whatever is there. It gets a list of its colors.
@@ -385,6 +405,113 @@ pub fn enlarged(png: List<u8>, times: usize, mark: (u8, u8, u8, u8), parts: List
     }
     rows[1] = try colors.number(mark)
     return try colors.picture(width, height, 8, rows, [255, 255, 255, 0])
+}
+
+/// How wide the cell of a letter is (`celled`), and what one has beside the letter: 1 a shadow, 2 the strokes of a bold one.
+const CELL: usize = 10
+const SHADOW: u8 = 1
+const BOLD: u8 = 2
+
+/// The letters in the first `count` rows of `png`, a picture with `across` of them beside each other and `down` below, each in a cell `high` dots high whose first row is `top` above the letter's. They are white there. `how` says what else there is: a shadow a dot to
+/// the right and below, a quarter as bright, and a second stroke a dot to the right, as a game draws a bold letter.
+pub fn celled(png: List<u8>, across: usize, down: usize, count: usize, high: usize, top: usize, how: u8) -> List<u8> ! String {
+    let (width, height) = (usize(u32_be(png, 16)), usize(u32_be(png, 20)))
+    if across == 0 or down == 0 or width % across != 0 or height % down != 0 or count > down { fail "a picture of {width} by {height} without {across} by {down} letters" }
+    let (wide, tall) = (width / across, height / down)
+    if wide > CELL or top + tall > high { fail "a letter of {wide} by {tall} in a cell of {CELL} by {high}" }
+    let dots = try inked(png, width, count * tall)
+    let from_line = (width + 7usize) / 8usize
+    // A letter's dots in a row are the bits of a number, the first the highest of `CELL`.
+    let depth = if how & SHADOW != 0 { 2usize } else { 1usize }
+    let line = (across * CELL * depth + 7usize) / 8usize + 1usize
+    if line * count * high > BLOCK { fail "a picture of {count * high} rows of letters is too large" }
+    var rows = List<u8>()
+    var above = List<u32>()
+    for _ in 0usize..across { above.push(0u32) }
+    for y in 0usize..count * high {
+        let in_cell = y % high
+        let there = in_cell >= top and in_cell < top + tall
+        let from = (y / high * tall + in_cell - (if there { top } else { in_cell })) * from_line
+        var bits = 0u64
+        var many = 0usize
+        rows.push(0)
+        for i in 0usize..across {
+            var letter = 0u32
+            if there {
+                let (at, past) = (from + i * wide / 8, u32.wrap(i * wide % 8))
+                let two = u32(dots[at]) << 8 | (if i * wide / 8 + 1 < from_line { u32(dots[at + 1]) } else { 0u32 })
+                // Of the sixteen, what is before the letter goes, and it stands at the front of its cell.
+                letter = (two << past & 0xFFFF) >> u32.wrap(16usize - wide) << u32.wrap(CELL - wide)
+            }
+            if how & BOLD != 0 { letter |= letter >> 1 }
+            let shade = if depth == 2 and in_cell > 0 { above[i] >> 1 & ~letter } else { 0u32 }
+            above[i] = letter
+            bits = bits << u64(CELL * depth) | (if depth == 2 { spread(letter) | spread(shade) << 1 } else { u64(letter) })
+            many += CELL * depth
+            while many >= 8 {
+                many -= 8usize
+                rows.push(u8.wrap(bits >> u64(many)))
+            }
+        }
+        if many > 0 { rows.push(u8.wrap(bits << u64(8usize - many))) }
+    }
+    let (list, clear): (List<u8>, List<u8>) = if depth == 2 { ([0, 0, 0, 255, 255, 255, 63, 63, 63], [0, 255, 255]) } else { ([0, 0, 0, 255, 255, 255], [0, 255]) }
+    return try written(across * CELL, count * high, (u8.wrap(depth), 3), [("PLTE", list), ("tRNS", clear)], rows)
+}
+
+// The bits of `n` with one of nothing before each.
+fn spread(n: u32) -> u64 {
+    var v = u64(n)
+    v = (v | v << 8) & 0x00FF00FF
+    v = (v | v << 4) & 0x0F0F0F0F
+    v = (v | v << 2) & 0x33333333
+    return (v | v << 1) & 0x55555555
+}
+
+// The first `height` rows of `png`, `width` wide, a bit for each dot that is there, as the game has its letters: they have two colors, and one of them is nothing. To unpack such a picture to four bytes a dot takes a step twice as long as it may.
+fn inked(png: List<u8>, width: usize, height: usize) -> List<u8> ! String {
+    if png[24] != 1 or png[25] != 3 { fail "a picture of letters has more than two colors" }
+    var (data, clear) = (List<u8>(), List<u8>())
+    var at = 8usize
+    while at + 12 <= png.len() {
+        let ends = at + 8 + usize(u32_be(png, at))
+        if ends > png.len() { fail "a picture ends too soon" }
+        if png[at + 4..at + 8] == "IDAT".to_bytes() { data.extend(png[at + 8..ends]) }
+        if png[at + 4..at + 8] == "tRNS".to_bytes() { clear = png[at + 8..ends].copy() }
+        at = ends + 4
+    }
+    if clear.is_empty() or (clear[0] > 0) == (clear.len() < 2usize or clear[1] > 0) { fail "a picture of letters has both colors or none" }
+    let line = (width + 7usize) / 8usize
+    let raw = match decompress(data, Format.Zlib, 1usize << 20) {
+        ok(all) => all,
+        err(e) => fail "a picture of letters: {e}",
+    }
+    if raw.len() < (line + 1) * height { fail "a picture ends too soon" }
+    var out = List<u8>()
+    for y in 0usize..height {
+        let filter = raw[y * (line + 1)]
+        for x in 0usize..line {
+            let (left, up, corner) = (if x > 0 { out[y * line + x - 1] } else { 0u8 }, if y > 0 { out[(y - 1) * line + x] } else { 0u8 }, if x > 0 and y > 0 { out[(y - 1) * line + x - 1] } else { 0u8 })
+            let more = match filter {
+                0 => 0u8,
+                1 => left,
+                2 => up,
+                3 => u8.wrap((u32(left) + u32(up)) / 2u32),
+                _ => nearest(left, up, corner),
+            }
+            out.push(raw[y * (line + 1) + 1 + x] + more)
+        }
+    }
+    // The second color is a 1. If that is nothing, all is the other way round.
+    if clear[0] > 0 { for i in 0usize..out.len() { out[i] = ~out[i] } }
+    return out
+}
+
+// Which of the three the filter of Paeth takes.
+fn nearest(left: u8, up: u8, corner: u8) -> u8 {
+    let (a, b, c) = (i32(left), i32(up), i32(corner))
+    let (to_left, to_up, to_corner) = ((b - c).abs(), (a - c).abs(), (a + b - 2 * c).abs())
+    return if to_left <= to_up and to_left <= to_corner { left } else if to_up <= to_corner { up } else { corner }
 }
 
 fn pixel(p: Decoded, x: usize, y: usize) -> (u8, u8, u8, u8) {
@@ -495,6 +622,47 @@ fn a_picture_gets_finer_and_has_others_in_it() ! String {
     if let ok(_) = enlarged(one, 4, (1, 2, 3, 255), [(other, [Piece { x: 0, y: 0, width: 16, height: 16, left: 49, top: 0 }])]) { panic("it reaches over the edge") }
 }
 
+// A picture of 16 by 16 dots in two colors, one of them nothing, which is the second with `other`. Each row is written by `filter`.
+fn lettering(filter: u8, other: bool, at: fn(usize, usize) -> bool) -> List<u8> {
+    var plain = List<u8>()
+    for y in 0usize..16 {
+        for half in 0usize..2 {
+            var bits = 0u32
+            for x in 0usize..8 { bits = bits << 1 | (if at(half * 8 + x, y) != other { 1u32 } else { 0u32 }) }
+            plain.push(u8.wrap(bits))
+        }
+    }
+    var rows = List<u8>()
+    for y in 0usize..16 {
+        rows.push(filter)
+        for x in 0usize..2 {
+            let (left, up, corner) = (if x > 0 { plain[y * 2] } else { 0u8 }, if y > 0 { plain[y * 2 - 2 + x] } else { 0u8 }, if x > 0 and y > 0 { plain[y * 2 - 2] } else { 0u8 })
+            rows.push(plain[y * 2 + x] - (match filter { 0 => 0u8, 1 => left, 2 => up, 3 => u8.wrap((u32(left) + u32(up)) / 2u32), _ => nearest(left, up, corner) }))
+        }
+    }
+    return written(16, 16, (1, 3), [("PLTE", [0, 0, 0, 255, 255, 255]), ("tRNS", if other { [255, 0] } else { [0, 255] })], rows)!
+}
+
+@test
+fn a_letter_is_in_its_cell_with_its_shadow() ! String {
+    // Four letters of eight by eight: a dot in the middle of the first, one in the last corner of the last.
+    let png = lettering(0, false, |x, y| (x == 3 and y == 4) or (x == 15 and y == 15))
+    for filter in 1u8..5 { for other in [false, true] { assert((try celled(lettering(filter, other, |x, y| x * y % 3 == 1 or y == 9), 2, 2, 2, 10, 1, 0)) == try celled(lettering(0, false, |x, y| x * y % 3 == 1 or y == 9), 2, 2, 2, 10, 1, 0), "{filter} {other}") } }
+    let at = |p: Decoded, x: usize, y: usize| pixel(p, x, y)
+    let plain = try decode(try celled(png.copy(), 2, 2, 2, 10, 1, 0), MOST_PIXELS)
+    assert(plain.width == 20 and plain.height == 20)
+    var seen = 0
+    for y in 0usize..20 { for x in 0usize..20 { if at(plain, x, y).3 > 0 { seen += 1 } } }
+    assert(seen == 2 and at(plain, 3, 5) == (255, 255, 255, 255) and at(plain, 17, 18) == (255, 255, 255, 255), "{seen}")
+    let shaded = try decode(try celled(png.copy(), 2, 2, 2, 10, 1, SHADOW), MOST_PIXELS)
+    assert(at(shaded, 3, 5) == (255, 255, 255, 255) and at(shaded, 4, 6) == (63, 63, 63, 255) and at(shaded, 18, 19) == (63, 63, 63, 255) and at(shaded, 4, 5).3 == 0)
+    let bold = try decode(try celled(png.copy(), 2, 2, 2, 14, 0, SHADOW | BOLD), MOST_PIXELS)
+    assert(bold.height == 28 and at(bold, 3, 4).0 == 255 and at(bold, 4, 4).0 == 255 and at(bold, 4, 5).0 == 63 and at(bold, 5, 5).0 == 63 and at(bold, 3, 5).3 == 0)
+    assert((try decode(try celled(png.copy(), 2, 2, 1, 10, 1, 0), MOST_PIXELS)).height == 10)
+    if let ok(_) = celled(png, 3, 2, 2, 10, 1, 0) { panic("letters that aren't as wide as others") }
+    if let ok(_) = celled(drawing(|x, y| x == y), 2, 2, 2, 10, 1, 0) { panic("letters of more than two colors") }
+}
+
 @test
 fn a_picture_is_filled_up_to_a_square() ! String {
     var rows = List<u8>()
@@ -561,13 +729,16 @@ fn a_picture_that_moves_fits() ! String {
     // Two dots are a byte.
     if let ok(_) = sheet(64, 512, [(one.copy(), [Piece { x: 1, y: 0, width: 2, height: 16, left: 0, top: 0 }])]) { panic("a piece can't begin in a byte") }
     if let ok(_) = sheet(64, 512, [(one.copy(), [Piece { x: 0, y: 0, width: 16, height: 16, left: 50, top: 0 }])]) { panic("it is over the edge") }
-    // One of many colors doesn't.
+    // One of many colors has a byte for each.
     var rows = List<u8>()
     for _ in 0usize..16 {
         rows.push(0)
         for x in 0usize..16 { rows.extend([u8.wrap(x * 10), 0, 0, 255]) }
     }
-    if let ok(_) = sheet(64, 512, [(try encode(16, 16, rows), moving(32))]) { panic("so many colors have no room") }
+    let many = try encode(16, 16, rows)
+    let its = try decode(try sheet(64, 512, [(many.copy(), moving(32))]))
+    assert(pixel(its, 0, 0) == (0, 0, 0, 255) and pixel(its, 9, 5) == (90, 0, 0, 255) and pixel(its, 7, 32 + 4) == (90, 0, 0, 255) and pixel(its, 16, 0).3 == 0)
+    if let ok(_) = sheet(128, 1024, [(many, moving(32))]) { panic("a byte for each dot has no room") }
 }
 
 @test

@@ -1,0 +1,106 @@
+/// The lore on several pieces of gear often has the same lines about damage, speed
+/// or enchantments. Keep a few for this packet only. Both a tag and a string have
+/// a definite end, so matching the bytes of a line tells it from every other one.
+module types.lore
+
+import wire.{Reader, Writer}
+
+const LINES: usize = 24
+const SIZE: usize = 512
+// A menu can have hundreds of different lines. If none of the first eight came
+// again, stop looking for the rest of that packet.
+const TRY: usize = 8
+
+pub struct Lines<T> {
+    known: List<(u32, List<u8>, T)> = []
+    repeated: bool = false
+}
+
+impl<T> Lines<T> {
+    fn already(mut self, r: mut Reader) -> usize? {
+        let first = r.next_four()
+        for (i, entry) in self.known.enumerate() {
+            if entry.0 == first and r.pass_same(entry.1) {
+                self.repeated = true
+                return some(i)
+            }
+        }
+        return none
+    }
+
+    fn room(self, r: Reader, start: usize, size: usize) -> bool {
+        return self.known.len() < LINES and size <= SIZE and r.mark() - start <= SIZE
+    }
+
+    fn keep(mut self, r: mut Reader, start: usize, made: own T) {
+        var came = Writer.new()
+        r.copy_since(start, mut came)
+        let end = r.mark()
+        r.seek(start)
+        let first = r.next_four()
+        r.seek(end)
+        self.known.push((first, came.into_bytes(), made))
+    }
+}
+
+/// A line written straight to the packet, in NBT or as letters.
+pub fn copy_line<S>(lines: mut Lines<Writer>, s: S, r: mut Reader, w: mut Writer, write: fn(S, mut Reader, mut Writer) ! Error) ! Error {
+    if not lines.repeated and lines.known.len() >= TRY {
+        try write(s, mut r, mut w)
+        return
+    }
+    if let i = lines.already(mut r) {
+        w.append(lines.known[i].2)
+        return
+    }
+    let start = r.mark()
+    var made = Writer.new()
+    try write(s, mut r, mut made)
+    w.append(made)
+    if lines.room(r, start, made.len()) and made.problem() == none { lines.keep(mut r, start, made) }
+}
+
+/// A line kept as JSON in a stack's tag.
+pub fn read_line(lines: mut Lines<String>, r: mut Reader, read: fn(mut Reader) -> String ! Error) -> String ! Error {
+    if not lines.repeated and lines.known.len() >= TRY { return try read(mut r) }
+    if let i = lines.already(mut r) { return lines.known[i].2.copy() }
+    let start = r.mark()
+    let made = try read(mut r)
+    if lines.room(r, start, made.len()) { lines.keep(mut r, start, made.copy()) }
+    return made
+}
+
+fn read_string(r: mut Reader) -> String ! Error { return try r.java_string() }
+
+@test
+fn lines_with_the_same_start_and_a_different_end() ! Error {
+    var seen = Lines<String> {}
+    let sent = [String("Same start A"), String("Same start B"), String("Same start A"), String("x").repeat(SIZE)]
+    var input = Writer.new()
+    for line in sent { input.java_string(line) }
+    var r = Reader.new(input.into_bytes())
+    for line in sent { assert((try read_line(mut seen, mut r, read_string)) == line) }
+    assert(r.left() == 0 and seen.known.len() == 2)
+}
+
+@test
+fn the_lines_after_the_first_few_are_still_read() ! Error {
+    var seen = Lines<String> {}
+    var input = Writer.new()
+    input.java_string("Line 0")
+    for i in 0usize..LINES + 2usize { input.java_string("Line {i}") }
+    var r = Reader.new(input.into_bytes())
+    assert((try read_line(mut seen, mut r, read_string)) == "Line 0")
+    for i in 0usize..LINES + 2usize { assert((try read_line(mut seen, mut r, read_string)) == "Line {i}") }
+    assert(r.left() == 0 and seen.known.len() == LINES)
+}
+
+@test
+fn a_window_of_different_lines_needs_no_more_lookups() ! Error {
+    var seen = Lines<String> {}
+    var input = Writer.new()
+    for i in 0usize..LINES { input.java_string("Line {i}") }
+    var r = Reader.new(input.into_bytes())
+    for i in 0usize..LINES { assert((try read_line(mut seen, mut r, read_string)) == "Line {i}") }
+    assert(r.left() == 0 and seen.known.len() == TRY)
+}

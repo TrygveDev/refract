@@ -1,6 +1,6 @@
 # What is left of displays before 1.19.4
 
-What the text, block and item displays of commands and plugins still lack before 1.19.4, and how it can be done. The sizes of texts with the pack are done ([#1011](https://github.com/TrygveDev/refract/pull/1011)), and so are what rides beside a mob (part 1) and blocks at their full size (part 2).
+What the text, block and item displays of commands and plugins still lack before 1.19.4, and how it can be done. The sizes of texts with the pack are done ([#1011](https://github.com/TrygveDev/refract/pull/1011)), and so are what rides beside a mob (part 1), blocks at their full size (part 2) and, from 1.16 on, text that hangs still ([how](LEGACY_TEXTURES.md#text-that-hangs-still)).
 
 What can be seen of displays there today is in [ENTITIES](../ENTITIES.md), and how it works in [the notes of the step](../steps/notes/s761_762.md).
 
@@ -18,7 +18,7 @@ What it costs, in microseconds a tick for each player (`mobs-load.js` on GitHub,
 
 1.9.4 gets 806 packets a second there instead of 415, as each stand is told of its own moves. No tick took more than 16 ms. At most `smooth_displays` of them go along for each player.
 
-**Beside a minecart or a boat** they are where they belong too on 1.9 to 1.19.3, also while the player sits in it (`Way` and `Trail` in `mounts.calx`). Those take five and ten ticks to a new place, so their stands are told how far those go in each tick. *Seen* in Mojang's own 1.9.4, 1.12.2, 1.16.5 and 1.19.3 beside 26.4.1 with `beside-a-cart.json`, on a track with curves and a hill and beside a boat somebody else rows. On 1.9.4, 1.12.2 and 1.16.5 a block beside the player's own cart is at most 0.013 blocks from its place, and one beside the boat 0.02, but for one place where it was 0.1 as the boat turned. On a machine of GitHub's it was within 0.01 nearly all the time, at most 0.09 on 1.12.2 and 0.16 on 1.19.3 for some ticks after a word of the server came late (run 53051396911). While the computer had other servers to run it was up to 0.37 off.
+**Beside a minecart or a boat** they are where they belong too on 1.9 to 1.19.3, also while the player sits in it (`Way` and `Trail` in `mounts.calx`). Those take five and ten ticks to a new place, so their stands are told how far those go in each tick. *Seen* in Mojang's own 1.9.4, 1.12.2, 1.16.5 and 1.19.3 beside 26.4.1 with `beside-a-cart.json`, on a track with curves and a hill and beside a boat somebody else rows. So is the block beside a cart and beside an empty boat that a command puts somewhere else in every tick, as plugins with trains and vehicles do (`beside-a-train.json`, 1.12.2 and 1.19.3). On 1.9.4, 1.12.2 and 1.16.5 a block beside the player's own cart is at most 0.013 blocks from its place, and one beside the boat 0.02, but for one place where it was 0.1 as the boat turned. On a machine of GitHub's it was within 0.01 nearly all the time, at most 0.09 on 1.12.2 and 0.16 on 1.19.3 for some ticks after a word of the server came late (run 53051396911). While the computer had other servers to run it was up to 0.37 off.
 
 What that costs, in microseconds a tick for each player (run 53050041399, two rounds each): 20 players among 20 carts or 20 boats that never stand still, each with a block beside it.
 

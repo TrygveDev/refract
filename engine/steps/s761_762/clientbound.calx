@@ -7,10 +7,12 @@ import nbt.tag.{Form, copy}
 import std.bytes.{base64}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through, WAKE}
-import steps.s736_751.store.{THIN_AT_ONCE}
 import steps.s761_762.displays.{board, camera, displayed, enlarges, go_on, is_put, is_turned, leads, metadata, mounted, remove, sits, spawn, step_by, teleport, turned_over}
+import steps.s761_762.frames.{laden}
 import steps.s761_762.mounts.{Mount, PLAYER, newcomer}
 import steps.s761_762.names.{DROWN, FIRE, FREEZE, SWEET_BERRY_BUSH, THORNS}
+import steps.s761_762.printed.{NAMED}
+import steps.s761_762.stands.{RED_CROSS, UNSEEN_MARK}
 import steps.s761_762.store.{BOAT_WOOD, FALLING_BLOCK, KIND_BOAT, KIND_HORSE, KIND_SNIFFER, Store, kind_of, old_menu, old_wood}
 import types.changed.{pass_records}
 import types.json_text.{MAX_JSON}
@@ -34,6 +36,9 @@ const EVENT_RECORD: i32 = 1010
 const EVENT_RECORD_STOP: i32 = 1011
 const EVENT_BREAK: i32 = 2001
 const EVENT_BRUSHED: i32 = 3008
+
+/// 1.18.2, the last that doesn't have the dark of a warden (`steps.s758_759.dark`).
+const LACKS_THE_DARK: i32 = 758
 
 /// 1.13, the first that keeps the entities of a chunk it gets once more as a whole one.
 const KEEPS_ENTITIES: i32 = 393
@@ -396,7 +401,7 @@ impl Quick<Store> for Put {
     }
 }
 
-/// `custom_payload`: the host has come back (`Ctx.come_back`), which ends here unless step s736_751 may have something due too. So does which blocks the pack has at full size (`types.full`).
+/// `custom_payload`: the host has come back (`Ctx.come_back`), which ends here unless step s758_759 or s736_751 may have something due too. So does which blocks the pack has at full size (`types.full`).
 pub struct Payload {}
 
 impl Handler<Store> for Payload {
@@ -412,7 +417,7 @@ impl Handler<Store> for Payload {
             return
         }
         let last = try ctx.r.bool()
-        if ctx.words.client < THIN_AT_ONCE { ctx.pass() }
+        if ctx.words.client <= LACKS_THE_DARK { ctx.pass() }
         try go_on(mut ctx, last)
     }
 }
@@ -494,6 +499,45 @@ impl Handler<Store> for Camera {
     }
 }
 
+/// `map` (vanilla `map_item_data`): the same in both. The pack has nothing in the picture of one mark, which shows texts that hang still (`frames`). So where the server has that mark, a red point no map of the game itself has, it is a red cross.
+pub struct MapData {}
+
+impl Handler<Store> for MapData {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if ctx.words.client < NAMED or not ctx.has_pack() {
+            ctx.pass()
+            return
+        }
+        var w = Writer.new()
+        w.varint(try ctx.r.varint())
+        // Its scale, and whether it is locked.
+        try ctx.r.copy_to(mut w, 2usize)
+        let marks = try ctx.r.present()
+        w.present(marks)
+        var other = false
+        if marks {
+            let n = try ctx.r.count(MAX_LIST)
+            w.count(n)
+            for _ in 0usize..n {
+                let kind = try ctx.r.varint()
+                other = other or kind == UNSEEN_MARK
+                w.varint(if kind == UNSEEN_MARK { RED_CROSS } else { kind })
+                // Where it is and how it is turned.
+                try ctx.r.copy_to(mut w, 3usize)
+                let named = try ctx.r.present()
+                w.present(named)
+                if named { w.string(try ctx.r.string(MAX_STRING), MAX_STRING) }
+            }
+        }
+        if not other {
+            ctx.pass()
+            return
+        }
+        ctx.r.copy_rest_to(mut w)
+        ctx.to_client("map", w)
+    }
+}
+
 /// `set_passengers`: the same in both; the text of a display that rides is one line.
 pub struct Passengers {}
 
@@ -508,8 +552,10 @@ impl Handler<Store> for Passengers {
         let seat = ctx.store.displays.seat
         let steers = ctx.store.displays.steers
         try sits(mut ctx, vehicle, on)
+        if vehicle == ctx.store.displays.player { ctx.store.displays.carries = on.copy() }
         if not (try board(mut ctx, vehicle, on)) {
-            ctx.pass()
+            // Frames with texts may ride the player too.
+            if vehicle == ctx.store.displays.player and not ctx.store.displays.racks.is_empty() { laden(mut ctx) } else { ctx.pass() }
         }
         try mounted(mut ctx, on)
         // What the player sits on goes where their own game says, and nothing can go along with that.

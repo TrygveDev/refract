@@ -532,10 +532,17 @@ export function match (blocks, spare, now, protocol) {
     const on = (those, to) => those.reduce((sum, { block, l }) => sum + (offers(block, l.look, true).known.get(kindOf(to)) ?? Infinity), 0)
     const own = those => those.reduce((sum, { l }) => sum + l.cost, 0)
     let best = null
-    const all = [...held]
+    // On 1.13, two short flowers can give their cane to the ripe bush and the long bare part of grown bamboo.
+    // On the wire a flower loses one click in a hundred. A player picking berries gains sixteen on the cane.
+    const plant = ({ block, l: { look: { props }, carrier } }) => {
+      if (carrier.block === 'sugar_cane') return block.name === 'closed_eyeblossom' || block.name === 'cornflower'
+      if (carrier.block !== 'tripwire') return false
+      return (block.name === 'sweet_berry_bush' && props.age === '3') || (block.name === 'bamboo' && props.age === '1' && props.leaves === 'none')
+    }
+    const all = [...held].filter(([, those]) => protocol < FLAT || those.every(plant))
     for (const [i, [a, those]] of all.entries()) {
       for (const [b, others] of all.slice(i + 1)) {
-        if (kindOf(a) === kindOf(b)) continue
+        if (kindOf(a) === kindOf(b) || (protocol >= FLAT && a.block === b.block)) continue
         const less = own(those) + own(others) - on(those, b) - on(others, a)
         if (less > (best?.less ?? 0.05)) best = { less, moves: [[those, a, b], [others, b, a]] }
       }
@@ -554,7 +561,7 @@ export function match (blocks, spare, now, protocol) {
   // the oldest games what BADLY says.
   for (const block of blocks) give(block, false)
   for (const { block } of later) give(block, true)
-  if (protocol < FLAT) while (traded());
+  if (protocol < OWN) while (traded());
   for (const entry of shown.filter(s => s.fewer)) more(entry)
   return { shown, left, doubles: left.flatMap(({ block }) => doubled(block, shared, now, protocol)), free: [...free.values()].flat() }
 }

@@ -68,7 +68,22 @@ pub fn exact_advance_of(ch: rune) -> i32? {
     // The same as in the table below (`letters_of_the_pack_are_as_wide_as_their_pictures`), and nearly all there are.
     if code >= 32 and code < 127 { return some(i32(NARROW[usize(code)])) }
     let nth = place_of(false, i32.wrap(u32(ch))) else return none
-    return some(i32(WIDTHS[usize.wrap(nth)]))
+    return some(i32(WIDTHS[usize.wrap(nth)] & 15))
+}
+
+/// What the pack's fonts for maps have of a letter: whether it is higher than the usual ones, and whether there is a bold one.
+pub struct OnMap {
+    pub tall: bool = false
+    pub bold: bool = true
+}
+
+/// What they have of `ch`, or none if it isn't there.
+pub fn on_maps(ch: rune) -> OnMap? {
+    let code = u32(ch)
+    if code >= 32 and code < 127 { return some(OnMap {}) }
+    let nth = place_of(false, i32.wrap(code)) else return none
+    let what = WIDTHS[usize.wrap(nth)]
+    return if what & 64 != 0 { none } else { some(OnMap { tall: what & 16 != 0, bold: what & 32 == 0 }) }
 }
 
 @test
@@ -86,7 +101,11 @@ fn letters_of_the_pack_are_as_wide_as_their_pictures() {
     for code in 32u32..127u32 {
         let ch = rune.try_from(code)!
         let nth = place_of(false, i32.wrap(code))!
-        assert(i32(WIDTHS[usize.wrap(nth)]) == advance_of(ch, false) and exact_advance_of(ch) == some(advance_of(ch, false)), "{ch}")
+        assert(i32(WIDTHS[usize.wrap(nth)]) == advance_of(ch, false) and on_maps(ch) == some(OnMap {}) and exact_advance_of(ch) == some(advance_of(ch, false)), "{ch}")
     }
+    // Higher ones, as high ones that aren't of the first picture, a small capital, one in a circle, and one the pack doesn't have.
+    for ch in "éåĚựЙ".runes() { assert(on_maps(ch) == some(OnMap { tall: true }), "{ch}") }
+    for ch in "ΩøßЖ€".runes() { assert(on_maps(ch) == some(OnMap {}), "{ch}") }
+    assert(on_maps('ᴀ') == some(OnMap { bold: false }) and on_maps('⑳') == none and on_maps('漢') == none and exact_advance_of('Ě') == some(6))
     assert(exact_advance_of('é') == some(6) and exact_advance_of('漢') == none and exact_advance_of('\n') == none)
 }

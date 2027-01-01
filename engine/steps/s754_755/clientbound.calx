@@ -12,7 +12,7 @@ import steps.s754_755.store.{FALLING_BLOCK, GOAT, SHULKER, Store, TITLE_TIMES, o
 import steps.s754_755.shift.{remember}
 import steps.s754_755.window.{Kept, Painting, Thing, key}
 import steps.s754_755.world
-import types.map_colors.{copy_colors}
+import types.map_colors.{OWN_MAPS, copy_colors}
 import types.stats
 import types.substitute.{note}
 import types.v116
@@ -674,12 +674,12 @@ impl Handler<Store> for MapData {
                 let named = try ctx.r.bool()
                 d.bool(named)
                 if named {
-                    d.string(try ctx.r.string(MAX_COMPONENT), MAX_COMPONENT)
+                    try ctx.r.pass_string(mut d, MAX_COMPONENT)
                 }
             }
             let bytes = d.into_bytes()
-            ctx.w.raw(bytes.copy())
-            ctx.store.decorations.insert(id, bytes)
+            ctx.w.raw(bytes)
+            if id >= OWN_MAPS { ctx.store.decorations.insert(id, bytes) }
         } else {
             var last: List<u8>? = none
             if let bytes = ctx.store.decorations.find(id) {
