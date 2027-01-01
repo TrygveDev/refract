@@ -14,7 +14,7 @@
 module discs
 
 import back.{say}
-import calcite.{AbiError, CAP_DATA_FOLDER, Connection, GlobalCtx, MESSAGE_TARGET_GLOBAL, NetCtx, RegionCtx, Task}
+import calcite.{AbiError, CAP_DATA_FOLDER, Connection, GlobalCtx, LOG_LEVEL_INFO, MESSAGE_TARGET_GLOBAL, NetCtx, RegionCtx, Task}
 import calcite.kit.{PackInfo, TaskOn, cancel_task, packs, recall as recall_number, remember as remember_number, schedule}
 import kept.{keep_as, kept_as}
 import refract.settings.{Settings}
@@ -162,8 +162,8 @@ pub fn watch(g: GlobalCtx) ! AbiError {
     let protocols = there.map(|p| protocol_of(p.name))
     while let one = q.next(protocols, now) {
         let pack = there.find(|p| protocol_of(p.name) == one.protocol) else continue
-        if not offer(g, one, pack, there) { continue }
-        q.begins(pack.size, now)
+        if not offer(g, one, pack, there, now) { continue }
+        q.again(one, now)
         break
     }
     keep(g, q)
@@ -179,11 +179,13 @@ fn protocol_of(name: String) -> i32 {
 }
 
 // Has the client of `one` fetch `pack`. False if its player has left, or it can't be remembered.
-fn offer(g: GlobalCtx, one: Waits, pack: PackInfo, there: List<PackInfo>) -> bool {
+fn offer(g: GlobalCtx, one: Waits, pack: PackInfo, there: List<PackInfo>, now: i64) -> bool {
     let connection = Connection { raw: one.connection }
     if let err(_) = g.connection_info(connection) { return false }
     let ok(url) = g.resource_pack_url(connection, pack.name) else return false
-    let id = remembered(g, one.player, pack, there) else return false
+    let its = remembered(g, one.player, pack, there) else return false
+    let id = Uuid { most: its.most, least: now }
+    if let err(_) = g.log(LOG_LEVEL_INFO, "OFFER {now}") { return false }
     say(g, one.connection, discs_message(Discs { id: id, url: url, sha1: pack.sha1.copy() }))
     return true
 }

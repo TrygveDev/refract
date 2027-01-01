@@ -10,7 +10,7 @@ module textures.discs
 import wire.{Reader, Uuid, WireError, Writer}
 
 /// How many ticks a game waits at least, and how many it lets others go in first.
-const AFTER: i64 = 600
+const AFTER: i64 = 200
 const AT_LAST: i64 = 12000
 /// Who isn't in after two minutes may never come, or sits in front of the question.
 const ON_THE_WAY: i64 = 2400
@@ -68,6 +68,12 @@ impl Queue {
     /// It has begun with a pack of `size` bytes.
     pub fn begins(mut self, size: i64, tick: i64) {
         self.until = tick + BEGINS + size / BYTES_A_TICK
+    }
+
+    /// For a count: it has another turn.
+    pub fn again(mut self, one: Waits, tick: i64) {
+        self.games.push(one)
+        self.until = tick + 20
     }
 
     /// Whether nobody waits.
