@@ -1753,8 +1753,9 @@ From 1.20.3 to 1.21.5 two to six newer music discs have no room among the 8 MB. 
 | Every visit after that | The discs are offered along with the other packs, and the game has the file already. It loads all of them at once, in the one reload there is anyway |
 
 **How a game fetches a pack without loading it** (*read in the games* from 1.20.4 to 1.21.8, and seen in them). It loads everything again once a pack it was given has arrived and none is on its way any more. If the server takes a pack back
-after the game has said that it accepts it, and before it is there, the download goes on, the file lands in the game's folder of packs, and nothing is loaded. If it is taken back in the same breath, nothing is fetched. So
-`steps.s777_778.packs` waits for that word and takes the pack back then. The game says nothing more about it, so nobody hears whether the file has arrived.
+after the game has begun to fetch it, and before it is there, the download goes on, the file lands in the game's folder of packs, and nothing is loaded. If it is taken back before that, nothing is fetched, and the game says nothing more about it, so nobody hears whether the file has arrived.
+That it accepts the pack isn't enough: it says so first, and only then puts the download among what it has to do (`ServerPackManager.pushNewPack`, 1.20.6 jar). On a busy computer the pack could be taken back in between. So `steps.s777_778.packs` sends a `ping` right behind the
+offer, and takes the pack back once the game has answered that too. It takes in what it is sent in turn, so the download is in front of that by then, and it costs no time.
 
 **Who has them** is remembered in `plugins/refract/discs` (`plugin/discs.calx`): a folder for each pack, with an empty file for each player whose game was told to fetch it. It is written before the game is told, and stays. Were a game that has the file
 to be offered it while its player plays, it would load it at once, behind the loading screen, for some seconds. The other mistake costs little: a game that is offered a pack it doesn't have.
