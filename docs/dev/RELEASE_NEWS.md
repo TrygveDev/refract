@@ -13,6 +13,7 @@ Before the next release, move those details into its release files. Remove each 
 - On 1.9 to 1.21.10 with the pack, someone else's spear no longer hangs down to the ground behind them. While they charge, it comes out of their fist and no longer out of their upper arm.
 - Lodestone compasses keep their shine, even when the lodestone is gone. So do debug sticks through 1.12.2 and end crystals on 1.8.
 - **On 1.14 to 1.21.8 with the pack, you can use what you hold at the sides, the back and the top of a shelf.** You can put a block there, eat and throw, as on 26.4. A click there used to do nothing. On 1.9 to 1.13.2, and without the pack, it works too but takes a moment.
+- **On 1.13 to 1.18.2 with the pack, newer blocks stay what they are when you dig beside them.** Dig the dirt under a pillar of stripped logs, and the logs above could turn into bamboo planks. Dig one wildflower, and a part of the meadow could turn into leaf litter. It was the same beside a moving piston and over a door, and it stayed so until you left and came back.
 - On 1.19.4 to 1.20.2 with the pack, an oxidized copper door opens right at your click, and the block in your hand isn't put down for a moment. It sounds of wood when you hit it, like the other copper doors, and no longer of iron.
 - On 1.17 to 1.20.4 with the pack, wind charges no longer glow purple.
 - On 1.9 to 1.13.2 with the pack you can hold the button to blow a goat horn or empty a bundle. You can use a shield while the horn cools down.
@@ -55,13 +56,17 @@ Before the next release, move those details into its release files. Remove each 
 - **Up to 1.18.2, no hole stays behind when you are teleported while you dig.** The block was still there for the server, and now you see it again after a second or two. A block you put down at that moment no longer stays as a ghost either.
 - **On 1.9 to 1.21.1, a command or a plugin can teleport the horse or boat you steer.** You were put back where you came from at once, on 0.5.0 too. Whoever sits behind you comes along.
 - **In a data pack's or a plugin's world where time stands still, it is as light as on 26.4, up to 1.21.10.** It was midnight on 1.16 to 1.21.10, and day and night came and went on 1.15.2 and older.
+- **On 1.16.2 to 1.19.3, items that a plugin shows right on the ground have their colors.** They were black. They are up to a quarter of a block higher now.
 - **On 1.8 you can stay on top of a shulker.** After at most ten seconds you used to sink into it and be put back again and again, until it moved.
+- **On 1.8 to 1.18.2 you can run from a warden.** Its darkness used to make you blind, and then you couldn't start to sprint. Now it comes and goes every few seconds as on 26.4, and stays away while you walk.
 - **On 1.9 to 26.1 a geyser throws up your boat, your horse and whatever else you steer**, as high as on 26.4. You can steer out of the jet, and the fall hurts as much as it does there.
 - **On 1.14 to 1.21.4, some newer blocks no longer change when an arrow hits them, with the pack.** From 1.16 on planks and logs such as cherry and mangrove could turn into another kind, and up to 1.16.5 a copper grate could vanish, each until you came back to the place.
 - **On 1.14 to 1.21.3, kelp, twisting vines and weeping vines are themselves as soon as you place them, with the pack.** Kelp in particular looked like a dripleaf or another newer plant for a moment.
 - **On 1.13 to 1.19.3 with the pack, what you hold works again while you look at newer blocks.** You couldn't eat, draw a bow, throw a pearl, raise a shield, empty a bucket or place a torch from your other hand on many of them, such as cherry wood and, up to 1.16.5, deepslate. On 0.5.0 too.
 - **On 1.15 to 1.18.2, pale moss blocks take a moment to dig with the pack**, instead of breaking in one click.
 - **On 1.18 to 1.19.3, the outline of a decorated pot is the size of the pot, with the pack.** It used to be a whole block.
+- **On 1.8 to 1.11.2, players whose game takes more than half a minute to load the pack can stay now.** They were told "Timed out" the moment it was loaded. On a slow line the server can still let them go.
+  *For whoever makes the release:* leave the last sentence out once Calcite is out with a longer wait ([Calcite #2715](https://github.com/ellipog/calcite/pull/2715)), and say which version and setting it takes.
 - **In online mode, players on 1.19.2 and older can chat while everyone else still signs**, with `unsigned-chat-for-older-versions=true` in `calcite.properties`. Until now secure chat had to be off for everybody.
   *For whoever makes the release:* only say this once Calcite is out with that setting ([Calcite #2710](https://github.com/ellipog/calcite/pull/2710)), and name the version.
   Then turn the two ways around in "Chat on a server in online mode" in `plugin/README.md` and in the log (`plugin/unsigned.calx`): `enforce-secure-profile=false` comes first there as long as no released Calcite has the setting.
