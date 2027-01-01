@@ -8,19 +8,31 @@
 ///   whole block, and with Refract's pack a newer block takes the place of a state nobody uses, of a block that has nothing to do with it.
 ///   So the step from 26.4 writes in its place all blocks that the client gets for any of its states (`instead_of`). A tag can have a thousand blocks
 ///   with ten thousand states, and up to fifty tables are on the way, so what the mappings make of each block is worked out beforehand (`gen.blocks`).
+///   From 1.20.5 on a rule can say what the properties of a block have to be too, so there it names only those states of an older block that stand for
+///   the newer one (`exactly`). Else a tool for a poplar slab would crack each slab of polished granite as well.
 /// - Up to 1.20.4 a rule is a list of names, which the step from 1.20.5 makes of the numbers (`Names`). Before 1.13 a game takes the number
 ///   of a block too (`Block.getBlockFromName`, 1.8.9 to 1.12.2 jars), and has two blocks for some that are one now.
 module types.rules
 
-import gen.blocks.{ENDS, FIRSTS, INSTEAD, NAMES, NUMBERED, PARTS, RENAMED, SINCE}
+import gen.blocks.{ENDS, FIRSTS, INSTEAD, KIND, KINDS, NAMES, NUMBERED, PARTS, RENAMED, SINCE}
 import mappings.lookup.{IdMap, Registry, load}
 import mappings.mobs.{NEWEST}
 import steps.s777_778.looks.{Look, send_alike}
 import textures.alike.{sent_as}
-import textures.looks.{looks_for}
+import textures.looks.{Run, looks_for}
+import wire.{MAX_STRING, Reader, WireError}
 
 /// The first protocol (1.13) where every block has a name of its own.
 pub const FLAT_FROM: i32 = 393
+
+/// The first protocol (1.20.5) whose rules can say what the properties of a block have to be.
+pub const STATES_FROM: i32 = 766
+
+/// A rule names at most so many states one by one, and whole blocks if it takes more. Each takes some 50 bytes, in every stack with that rule.
+const MOST: usize = 48
+
+/// A rule that asks for more of a block's properties is none.
+const MAX_ASKED: usize = 64
 
 /// The protocol below the newest blocks, which the step from 26.4 writes.
 const BELOW: i32 = 777
@@ -51,7 +63,7 @@ impl Way {
 }
 
 /// The block of 26.4 that has the state `state`.
-fn block_of(state: i32) -> i32 {
+pub fn block_of(state: i32) -> i32 {
     var (low, high) = (0usize, ALL - 1usize)
     while low < high {
         let middle = (low + high + 1usize) / 2usize
@@ -66,11 +78,20 @@ pub struct Redrawn {
     blocks: List<i32> = []
     /// What lies under the models that displays draw over a block: one of its states, and the state there (`textures.looks.Coats.beneath`).
     beneath: List<(i32, i32)> = []
+    /// The states of 26.4 that some of them go as, in order.
+    taken: List<i32> = []
 }
 
 impl Redrawn {
-    /// `states` are of the blocks that go another way, at least one of each, in order.
-    pub fn new(states: List<i32>, beneath: own List<(i32, i32)>) -> Redrawn { return Redrawn { blocks: blocks_with(states), beneath: beneath } }
+    /// `runs` are in order.
+    pub fn new(runs: List<Run>, beneath: own List<(i32, i32)>) -> Redrawn {
+        var all: List<i32> = []
+        for run in runs { for n in 0..run.count { all.push(run.target + n * run.step) } }
+        all.sort()
+        var taken: List<i32> = []
+        for state in all { if taken.is_empty() or taken[taken.len() - 1usize] != state { taken.push(state) } }
+        return Redrawn { blocks: blocks_with(runs.map(|run| run.first)), beneath: beneath, taken: taken }
+    }
 }
 
 // The blocks that have `states`, which are in order.
@@ -87,16 +108,25 @@ fn blocks_with(states: List<i32>) -> List<i32> {
 /// Whether a game of protocol `client` has block `block` of 26.4 itself.
 pub fn has(client: i32, block: i32) -> bool { return block >= 0 and usize.wrap(block) < ALL and i32(SINCE[usize.wrap(block)]) <= client }
 
-/// The blocks a client of protocol `client` has in its world where the server has one of `blocks`, which it doesn't know, by their numbers in
-/// 26.4 and in that order. Before 1.13 a block is a number, and for each of those there is one block that goes down to it. `down` is the table of
-/// states down from 26.4, with all in it that the client gets another way. Those that `said` has are left out.
-pub fn instead_of(client: i32, blocks: List<i32>, down: IdMap, by: Redrawn, said: List<i32> = []) -> List<i32> {
+/// What a client has in its world where the server has some blocks that it doesn't know.
+pub struct Instead {
+    /// Blocks by their numbers in 26.4, in that order. Before 1.13 a block is a number, and for each of those there is one block that goes down to it.
+    pub blocks: List<i32> = []
+    /// For a game whose rules can say more than a block, the states of those that go as one of the client's they have nothing to do with, and which one that is, both as 26.4 has them.
+    pub states: List<(i32, i32)> = []
+}
+
+/// What a client of protocol `client` has where the server has one of `blocks`, which it doesn't know. `down` is the table of
+/// states down from 26.4, with all in it that the client gets another way. The blocks that `said` has are left out.
+pub fn instead_of(client: i32, blocks: List<i32>, down: IdMap, by: Redrawn, said: List<i32> = []) -> Instead {
     var wanted: Each = [false; 1567]
     for block in blocks { if block >= 0 and usize.wrap(block) < ALL { wanted[usize.wrap(block)] = true } }
     // The rows of `gen.blocks` still to look at, and states of the version below 26.4 that are looked up one by one.
     var rows: List<usize> = []
     var states: List<i32> = []
     var redrawn: Each = [false; 1567]
+    // States that go another way, and the client's own in their place.
+    var (from, to): (List<i32>, List<i32>) = ([], [])
     let usual = Way.between(NEWEST, BELOW, Registry.BlockState)
     let on = Way.between(BELOW, client, Registry.BlockState)
     var others = sent_as(client).map(|pair| pair.0)
@@ -109,11 +139,15 @@ pub fn instead_of(client: i32, blocks: List<i32>, down: IdMap, by: Redrawn, said
         redrawn[at] = true
         for state in i32(FIRSTS[at])..i32(FIRSTS[at + 1usize]) {
             let there = down.get(state) else continue
+            let seen = on.end(there)
             // Nobody can hit air.
-            if on.end(there) == some(0) { continue }
+            if seen == some(0) { continue }
             // The rest of its states go the usual way.
             if client >= FLAT_FROM and usual.end(state) == some(there) {
                 if rows.is_empty() or rows[rows.len() - 1usize] != at { rows.push(at) }
+            } else if client >= STATES_FROM and seen != none {
+                from.push(state)
+                to.push(seen!)
             } else if states.is_empty() or states[states.len() - 1usize] != there {
                 states.push(there)
             }
@@ -151,10 +185,140 @@ pub fn instead_of(client: i32, blocks: List<i32>, down: IdMap, by: Redrawn, said
         }
     }
     out.sort()
-    if client >= FLAT_FROM { return out }
+    if client >= STATES_FROM { for table in Way.between(client, NEWEST, Registry.BlockState).tables { _ = table.each(mut to) } }
+    var pairs: List<(i32, i32)> = []
+    for i in 0usize..from.len() { pairs.push((from[i], to[i])) }
+    if client >= FLAT_FROM { return Instead { blocks: out, states: pairs } }
     var older: List<i32> = []
     for number in out { add(usize(NUMBERED[usize.wrap(number) - ALL]), mut got, mut older) }
-    return older
+    return Instead { blocks: older }
+}
+
+/// A block a rule names, by its number in 26.4, and what its properties have to be.
+pub struct Exact {
+    pub block: i32
+    pub is: List<(String, String)> = []
+}
+
+// What the states of a block tell apart.
+struct Apart {
+    // Each property with what it can be. The last one changes from one state to the next.
+    each: List<(String, List<String>)> = []
+    // How many states it is from one value of each to the next.
+    steps: List<usize> = []
+}
+
+impl Apart {
+    // For block `block` of 26.4.
+    fn of(block: usize) -> Apart {
+        var out = Apart {}
+        let kind = KINDS[usize(KIND[block])]
+        if kind.is_empty() { return out }
+        for one in kind.split(";") {
+            let at = one.find("=")!
+            out.each.push((one[0usize..at], one[at + 1usize..].split(",")))
+        }
+        for i in 0usize..out.each.len() {
+            var step = 1usize
+            for (_, values) in out.each[i + 1usize..] { step *= values.len() }
+            out.steps.push(step)
+        }
+        return out
+    }
+
+    // The first state that has the same as the one `n` in those properties that `says` has.
+    fn alike(self, n: usize, says: List<bool>) -> usize {
+        var at = 0usize
+        for i in 0usize..says.len() { if says[i] { at += n / self.steps[i] % self.each[i].1.len() * self.steps[i] } }
+        return at
+    }
+}
+
+/// What a rule asks of a property: one value, or a range whose ends may be left open.
+pub struct Asked {
+    name: String
+    is: String?
+    low: String?
+    high: String?
+}
+
+/// Reads what a rule asks of a block's properties (`StatePropertiesPredicate`).
+pub fn conditions(r: mut Reader) -> List<Asked> ! WireError {
+    var out: List<Asked> = []
+    if not (try r.present()) { return out }
+    for _ in 0usize..(try r.count(MAX_ASKED)) {
+        var one = Asked { name: try r.string(MAX_STRING), is: none, low: none, high: none }
+        if try r.bool() {
+            one.is = some(try r.string(MAX_STRING))
+        } else {
+            if try r.present() { one.low = some(try r.string(MAX_STRING)) }
+            if try r.present() { one.high = some(try r.string(MAX_STRING)) }
+        }
+        out.push(one)
+    }
+    return out
+}
+
+impl Asked {
+    /// Whether state `state` of 26.4 has it, as the game finds out (`StatePropertiesPredicate.PropertyMatcher`). Only numbers are ever asked for by a range.
+    pub fn fits(self, state: i32) -> bool {
+        let block = usize.wrap(block_of(state))
+        let apart = Apart.of(block)
+        let i = apart.each.position(|one| one.0 == self.name) else return false
+        let value = apart.each[i].1[usize.wrap(state - i32(FIRSTS[block])) / apart.steps[i] % apart.each[i].1.len()].copy()
+        if let wanted = self.is { return value == wanted }
+        let n = i32.parse(value) else return false
+        if let low = self.low { if (i32.parse(low) ?? i32.MAX) > n { return false } }
+        if let high = self.high { if (i32.parse(high) ?? i32.MIN) < n { return false } }
+        return true
+    }
+}
+
+fn found(all: List<i32>, one: i32) -> bool {
+    var (low, high) = (0usize, all.len())
+    while low < high {
+        let middle = (low + high) / 2usize
+        if all[middle] < one { low = middle + 1usize } else { high = middle }
+    }
+    return low < all.len() and all[low] == one
+}
+
+/// What a rule names so that it has `states` of older blocks, by their numbers in 26.4, and no other state of them that the client can meet: of each
+/// block only the properties that takes, and none if nobody else has that block there. Whole blocks if the rule would get too long.
+pub fn exactly(states: List<i32>, down: IdMap, by: Redrawn) -> List<Exact> {
+    var all = states.copy()
+    all.sort()
+    let usual = Way.between(NEWEST, BELOW, Registry.BlockState)
+    var out: List<Exact> = []
+    for block in blocks_with(all) {
+        let (first, end) = (i32(FIRSTS[usize.wrap(block)]), i32(FIRSTS[usize.wrap(block) + 1usize]))
+        // Those the client can meet too: the block itself, and what stands for a newer one that the rule doesn't have.
+        var (wanted, others): (List<usize>, List<usize>) = ([], [])
+        for state in first..end {
+            if found(all, state) { wanted.push(usize.wrap(state - first)) } else if down.get(state) == usual.end(state) or found(by.taken, state) { others.push(usize.wrap(state - first)) }
+        }
+        let apart = Apart.of(usize.wrap(block))
+        var says = apart.steps.map(|_| true)
+        for i in 0usize..says.len() {
+            says[i] = false
+            var same: Set<usize> = Set<usize>()
+            for n in wanted { same.insert(apart.alike(n, says)) }
+            for n in others { if same.contains(apart.alike(n, says)) { says[i] = true; break } }
+        }
+        var named: List<usize> = []
+        for n in wanted {
+            let at = apart.alike(n, says)
+            if named.contains(at) { continue }
+            named.push(at)
+            var is: List<(String, String)> = []
+            for i in 0usize..says.len() {
+                if says[i] { is.push((apart.each[i].0.copy(), apart.each[i].1[n / apart.steps[i] % apart.each[i].1.len()].copy())) }
+            }
+            out.push(Exact { block: block, is: is })
+        }
+    }
+    if out.len() > MOST { return blocks_with(all).map(|block| Exact { block: block }) }
+    return out
 }
 
 fn add(block: usize, got: mut Each, out: mut List<i32>) {
@@ -259,7 +423,7 @@ fn a_rule_says_what_a_client_has_for_every_state_of_a_block() {
             var down = maps.table(778, BELOW, Registry.BlockState)!
             send_alike(mut down, sent_as(client))
             if pack { look.dress(mut down, looks.states) }
-            let by = if pack { Redrawn.new(looks.states.map(|run| run.first), looks.coats.beneath()) } else { Redrawn {} }
+            let by = if pack { Redrawn.new(looks.states, looks.coats.beneath()) } else { Redrawn {} }
             for block in 0..i32.wrap(ALL) {
                 if client >= FLAT_FROM and has(client, block) { continue }
                 var states: List<i32> = []
@@ -274,14 +438,16 @@ fn a_rule_says_what_a_client_has_for_every_state_of_a_block() {
                 there.remove(0)
                 var wanted: List<String> = []
                 var says: List<String> = []
-                let one = instead_of(client, [block], down, by)
+                let both = instead_of(client, [block], down, by)
+                var one = both.blocks.copy()
+                for (_, state) in both.states { if not one.contains(block_of(state)) { one.push(block_of(state)) } }
                 if client >= FLAT_FROM {
                     for n in there { wanted.push("{n}") }
                     for n in one { says.push("{n}") }
                 } else {
                     for n in there {
-                        let both = PAIRS.find(|pair| pair.0 == n or pair.1 == n)
-                        let (first, second) = both ?? (n, n)
+                        let two = PAIRS.find(|pair| pair.0 == n or pair.1 == n)
+                        let (first, second) = two ?? (n, n)
                         for number in [first, second] { if not wanted.contains("{number}") { wanted.push("{number}") } }
                     }
                     let names = Names.on(client, NEWEST)
@@ -293,5 +459,57 @@ fn a_rule_says_what_a_client_has_for_every_state_of_a_block() {
                 assert(says == wanted, "{client}, {pack}: for {NAMES[usize.wrap(block)]} the rule says {says}, and there is {wanted}")
             }
         }
+    }
+}
+
+fn asks_for(one: Exact, state: i32) -> bool {
+    return one.is.all(|pair| Asked { name: pair.0.copy(), is: some(pair.1.copy()), low: none, high: none }.fits(state))
+}
+
+// What the client has for each state of each block, through the tables themselves, against what the rule for a block names.
+@test
+fn a_rule_names_no_state_that_stands_for_another_block() {
+    let maps = load()
+    for client in [STATES_FROM, 769, 774, BELOW] {
+        let looks = looks_for(client)
+        var look = Look {}
+        var down = maps.table(778, BELOW, Registry.BlockState)!
+        send_alike(mut down, sent_as(client))
+        look.dress(mut down, looks.states)
+        let by = Redrawn.new(looks.states, looks.coats.beneath())
+        var seen: List<i32> = []
+        for state in 0..i32(FIRSTS[ALL]) { seen.push(down.get(state)!) }
+        if client != BELOW { assert(maps.compose(maps.chain(BELOW, client)!, Registry.BlockState)!.each(mut seen)) }
+        assert(maps.compose(maps.chain(client, NEWEST)!, Registry.BlockState)!.each(mut seen))
+        // Which block each state is there for, or -2 if that is more than one.
+        var meant = seen.map(|_| -1)
+        for block in 0..i32.wrap(ALL) {
+            for state in i32(FIRSTS[usize.wrap(block)])..i32(FIRSTS[usize.wrap(block) + 1usize]) {
+                let at = usize.wrap(seen[usize.wrap(state)])
+                meant[at] = if meant[at] == -1 or meant[at] == block { block } else { -2 }
+            }
+        }
+        var (exact, blocks) = (0, 0)
+        for block in 0..i32.wrap(ALL) {
+            if has(client, block) { continue }
+            let there = instead_of(client, [block], down, by)
+            for (from, to) in there.states { assert(seen[usize.wrap(from)] == to) }
+            let named = exactly(there.states.map(|pair| pair.1), down, by)
+            if there.states.is_empty() { continue }
+            blocks += 1
+            for (_, to) in there.states {
+                let is = named.filter(|one| one.block == block_of(to) and asks_for(one, to))
+                assert(is.len() == 1usize, "{client}: {NAMES[usize.wrap(block)]} at {to}")
+            }
+            if named.all(|one| one.is.is_empty()) { continue }
+            exact += 1
+            for one in named {
+                for state in i32(FIRSTS[usize.wrap(one.block)])..i32(FIRSTS[usize.wrap(one.block) + 1usize]) {
+                    if there.states.any(|pair| pair.1 == state) or meant[usize.wrap(state)] == -1 { continue }
+                    assert(not asks_for(one, state), "{client}: the rule for {NAMES[usize.wrap(block)]} has state {state} of {NAMES[usize.wrap(one.block)]} too")
+                }
+            }
+        }
+        assert(blocks > 10 and exact * 2 > blocks, "{client}: {exact} of {blocks}")
     }
 }

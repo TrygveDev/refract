@@ -1302,7 +1302,7 @@ fn wear(ctx: mut Ctx<Store>) {
     }
     ctx.store.boards.dress(ctx.words.client, ctx.store.coats.coats.under(LENDS).place)
     ctx.store.down.looks = some(ItemLooks.of(looks))
-    ctx.store.down.redrawn = Redrawn.new(looks.states.map(|run| run.first), looks.coats.beneath())
+    ctx.store.down.redrawn = Redrawn.new(looks.states, looks.coats.beneath())
     ctx.store.tools = Tools {}
     ctx.store.up.looks = some(ItemLooks.of(looks))
     tell_full(mut ctx, looks.full)
