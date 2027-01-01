@@ -34,6 +34,7 @@ const trade = protocol => protocol >= 107 && protocol < 210 ? 12 : 13
  */
 const STAND_INS = [
   { type: 'copper_golem', clients: [766, 773], size: 0.363 },
+  { type: 'camel_husk', clients: [47, 107], entry: () => 19, value: 3 },
   { type: 'shulker', clients: [47, 107], entry: () => 16, value: 2 },
   ...['pillager', 'vindicator'].map(type => ({ type, clients: [47, 315], entry: trade, value: p => p < 107 ? 1 : 4 })),
   { type: 'fox', nbt: ',Sitting:1b', clients: [47, 477], entry: p => p < 107 ? 16 : animal(p), value: 1 },

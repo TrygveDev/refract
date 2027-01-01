@@ -1,7 +1,7 @@
 import { listen } from '../entities.js'
 import { HOME } from '../context.js'
 
-// Mobs that ride: a chicken on a pig, a cow in a boat, two in a boat and two on a camel. The client seats a rider only when it has both the
+// Mobs that ride: a chicken on a pig, a cow in a boat, two in a boat and two on a camel or a camel husk. The client seats a rider only when it has both the
 // rider and the mount, so what is told too early counts for nothing. A 1.8 client has room for one on each, and the others sit on a seat
 // beside it, as a boat with two does itself. So it also counts whether everybody goes where the mount goes.
 
@@ -29,7 +29,7 @@ export function seats (packets) {
 }
 
 const STILL = 'NoAI:1b,Silent:1b,PersistenceRequired:1b,DeathLootTable:"minecraft:empty"'
-const GROUPS = [['pig', 'chicken'], ['oak_boat', 'cow'], ['oak_boat', 'cow', 'villager'], ['camel', 'zombie', 'villager']]
+const GROUPS = [['pig', 'chicken'], ['oak_boat', 'cow'], ['oak_boat', 'cow', 'villager'], ['camel', 'zombie', 'villager'], ['camel_husk', 'husk', 'parched']]
 
 export default {
   name: 'riders',

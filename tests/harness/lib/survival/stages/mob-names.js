@@ -8,7 +8,7 @@ const MOBS = [
   ['cow', 'Cow', 0], ['donkey', 'Donkey', 0], ['husk', 'Husk', 210], ['polar_bear', 'Polar Bear', 210], ['parrot', 'Parrot', 335],
   ['pufferfish', 'Pufferfish', 393], ['fox', 'Fox', 477], ['bee', 'Bee', 573], ['hoglin', 'Hoglin', 735], ['axolotl', 'Axolotl', 755],
   ['warden', 'Warden', 759], ['camel', 'Camel', 761], ['sniffer', 'Sniffer', 762], ['breeze', 'Breeze', 765], ['armadillo', 'Armadillo', 766],
-  ['creaking', 'Creaking', 768], ['happy_ghast', 'Happy Ghast', 771], ['copper_golem', 'Copper Golem', 773], ['nautilus', 'Nautilus', 774],
+  ['creaking', 'Creaking', 768], ['happy_ghast', 'Happy Ghast', 771], ['copper_golem', 'Copper Golem', 773], ['nautilus', 'Nautilus', 774], ['camel_husk', 'Camel Husk', 774],
   ['sulfur_cube', 'Sulfur Cube', 776], ['frostbite', 'Frostbite', 778]
 ]
 

@@ -16,7 +16,7 @@ import steps.s767_768.makeable.{COUNTS_TO}
 import steps.s773_774.ridden
 import steps.s773_774.ridden.{BYTE, FLOAT, HEALTH, MOB_FLAGS, NO_AI, SADDLE, sits_on_a_horse}
 import steps.s773_774.spears.{spear_in}
-import steps.s773_774.store.{Anger, Nautilus, PLAYER, Store, ZOMBIE_NAUTILUS, is_anger, keeps, new_mount}
+import steps.s773_774.store.{Anger, Nautilus, PLAYER, Store, ZOMBIE_HORSE, ZOMBIE_NAUTILUS, as_zombie_horse, is_anger, keeps, new_mount}
 import types.item.{SetOf}
 import types.metadata
 import types.particle.{particle}
@@ -159,7 +159,8 @@ impl Handler<Store> for SpawnEntity {
         let kind = try ctx.r.varint()
         ctx.store.entities.insert(id, kind)
         if new_mount(kind) { ctx.store.nautiluses.insert(id, Nautilus {}) }
-        ctx.w.varint(try ctx.store.down.ids.entity(kind))
+        let shown = if as_zombie_horse(kind, ctx.words.client) { ZOMBIE_HORSE } else { kind }
+        ctx.w.varint(try ctx.store.down.ids.entity(shown))
         ctx.r.copy_rest_to(mut ctx.w)
     }
 }
@@ -286,7 +287,7 @@ impl Handler<Store> for EntityMetadata {
                 ctx.w.u8((try ctx.r.u8()) | NO_AI)
                 continue
             }
-            if not keeps(kind, entry.index) {
+            if not keeps(kind, entry.index, ctx.words.client) {
                 var scrap = Writer.new()
                 try metadata.value(ctx.store.down, entry.serializer, mut ctx.r, mut scrap)
                 continue

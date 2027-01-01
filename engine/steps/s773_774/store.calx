@@ -14,6 +14,7 @@ pub const CAMEL_HUSK: i32 = 20
 pub const NAUTILUS: i32 = 88
 pub const PARCHED: i32 = 97
 pub const WOLF: i32 = 148
+pub const ZOMBIE_HORSE: i32 = 151
 pub const ZOMBIE_NAUTILUS: i32 = 152
 pub const PLAYER: i32 = 155
 
@@ -82,13 +83,18 @@ pub fn serve(store: mut Store, client: i32) {
     store.spears.serve(client)
 }
 
+/// A camel and a camel husk would both be cream horses on 1.8. Its zombie horse is a coat of the same horse, saddle and all.
+pub fn as_zombie_horse(kind: i32, client: i32) -> bool { return kind == CAMEL_HUSK and client == 47 }
+
 /// Whether metadata index `index` of an entity of 1.21.11 type `kind` (-1 if unknown) goes to the
-/// client. Three of the four new types show as one that shares less than all their entries (the mapping
+/// client. Three new types show as one that shares less than all their entries (the mapping
 /// data: nautilus and zombie nautilus as a squid, parched as a skeleton), which gets only those
 /// both have (minecraft-data `metadataKeys` of both versions): the base and living entries,
-/// `mob_flags` (15), and the squid's `baby` (16). A camel husk is a camel, which has all of its.
+/// `mob_flags` (15), and the squid's `baby` (16). A camel husk is a camel except on 1.8, where a zombie horse
+/// has the flags (17), but neither dash (18) nor the tick the camel last sat down or got up (19).
 /// Every other entity has the same indexes on both sides.
-pub fn keeps(kind: i32, index: u8) -> bool {
+pub fn keeps(kind: i32, index: u8, client: i32 = 773) -> bool {
+    if as_zombie_horse(kind, client) { return index < 18 }
     let i = i32(index)
     if kind == NAUTILUS or kind == ZOMBIE_NAUTILUS {
         return i < 17
@@ -108,7 +114,8 @@ pub fn is_anger(kind: i32, index: u8) -> bool {
 
 @test
 fn new_entities_keep_only_what_their_fallback_shares() {
-    assert(keeps(CAMEL_HUSK, 19))
+    assert(keeps(CAMEL_HUSK, 19) and keeps(CAMEL_HUSK, 19, 107))
+    assert(keeps(CAMEL_HUSK, 17, 47) and not keeps(CAMEL_HUSK, 18, 47) and not keeps(CAMEL_HUSK, 19, 47))
     assert(keeps(NAUTILUS, 16) and not keeps(ZOMBIE_NAUTILUS, 20))
     assert(keeps(PARCHED, 15) and not keeps(PARCHED, 16))
     assert(keeps(WOLF, 23) and keeps(-1, 30))
