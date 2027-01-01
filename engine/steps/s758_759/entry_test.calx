@@ -882,41 +882,38 @@ fn a_move(at: List<f64>, look: List<f32>, lands: bool) -> Writer {
     return w
 }
 
-// Comes down on a block put under its player at 65, and says no more than that they stand.
-fn lands_untold(t: mut Translator) {
-    let falls = || { a_move([0.5, 65.02442407, 0.5], [], false) }
+@test
+fn who_lands_on_their_tower_is_on_it() {
+    var t = logged_in()
+    // 1.16.5 comes down on a block put under its player, and says no more than that they stand.
+    let falls = || { a_move([0.5, 65.02450409, 0.5], [], false) }
     assert(up(mut t, "position", falls()) == [sb("position", falls())])
-    for _ in 0..2 { assert(up(mut t, "flying", a_move([], [], true)) == [sb("flying", a_move([], [], true))]) }
+    assert(up(mut t, "flying", a_move([], [], true)) == [sb("position", a_move([0.5, 65.0, 0.5], [], true))])
+    assert(up(mut t, "flying", a_move([], [], true)) == [sb("flying", a_move([], [], true))])
+    // And one who looks around in that tick.
+    let turns = || { a_move([0.5, 65.02450409, 0.5], [90.0f32, 80.0f32], false) }
+    assert(up(mut t, "position_look", turns()) == [sb("position_look", turns())])
+    assert(up(mut t, "look", a_move([], [91.0f32, 80.0f32], true)) == [sb("position_look", a_move([0.5, 65.0, 0.5], [91.0f32, 80.0f32], true))])
+    // One who is still in the air goes on.
+    _ = up(mut t, "position", falls())
+    assert(up(mut t, "look", a_move([], [92.0f32, 80.0f32], false)) == [sb("look", a_move([], [92.0f32, 80.0f32], false))])
 }
 
 @test
-fn a_jump_from_a_tower_begins_on_it() {
+fn who_gets_into_a_boat_or_is_teleported_lands_nowhere() {
     var t = logged_in()
-    let stood = || { sb("position", a_move([0.5, 65.0, 0.5], [], true)) }
-    lands_untold(mut t)
-    let leaps = || { a_move([0.5, 65.41999998688698, 0.5], [], false) }
-    assert(up(mut t, "position", leaps()) == [stood(), sb("position", leaps())])
-    // And one who looks around as they jump.
-    lands_untold(mut t)
-    let turns = || { a_move([0.5, 65.41999998688698, 0.5], [90.0f32, 80.0f32], false) }
-    assert(up(mut t, "position_look", turns()) == [stood(), sb("position_look", turns())])
-    // Who walks on is where they say.
-    lands_untold(mut t)
-    let walks = || { a_move([0.6, 65.0, 0.5], [], true) }
-    assert(up(mut t, "position", walks()) == [sb("position", walks())])
-}
-
-@test
-fn a_place_before_a_seat_or_a_teleport_stays_unsaid() {
-    var t = logged_in()
-    // Whoever gets into a boat out of the air only looks around from then on.
-    lands_untold(mut t)
-    for lands in [true, false, true] { assert(up(mut t, "look", a_move([], [91.0f32, 80.0f32], lands)) == [sb("look", a_move([], [91.0f32, 80.0f32], lands))]) }
-    // The server puts them where a jump would have taken them.
-    lands_untold(mut t)
+    let falls = || { a_move([0.5, 65.02450409, 0.5], [], false) }
+    let stood = || { a_move([], [], true) }
+    _ = up(mut t, "position", falls())
+    _ = down(mut t, "set_passengers", seated(12, [7]))
+    assert(up(mut t, "flying", stood()) == [sb("flying", stood())])
+    _ = up(mut t, "position", falls())
     assert(up(mut t, "teleport_confirm", number(7)) == [sb("teleport_confirm", number(7))])
-    let there = || { a_move([0.5, 65.41999998688698, 0.5], [90.0f32, 80.0f32], false) }
-    assert(up(mut t, "position_look", there()) == [sb("position_look", there())])
+    assert(up(mut t, "flying", stood()) == [sb("flying", stood())])
+    // Somebody else's seat changes nothing.
+    _ = up(mut t, "position", falls())
+    _ = down(mut t, "set_passengers", seated(12, [8]))
+    assert(up(mut t, "flying", stood()) == [sb("position", a_move([0.5, 65.0, 0.5], [], true))])
 }
 
 @test

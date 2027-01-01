@@ -93,15 +93,15 @@ impl Handler<Store> for Acts {
     }
 }
 
-/// `position` and `position_look`, unchanged. The step sees by them how far the player is from what they dug (`digs`), whether they walk in the dark, and that a client
-/// no longer digs. A jump that the server can't know the start of is told of with that (`landing`).
+/// `position` and `position_look`, unchanged. The step sees by them how far the player is from what they dug (`digs`), whether they walk in the dark, where they fall (`landing`), and that
+/// a client no longer digs.
 pub struct Walk {}
 
 impl Handler<Store> for Walk {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let (x, y, z) = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
         let stands = try on_ground(mut ctx)
-        let from = ctx.store.landing.goes((x, y, z), stands)
+        ctx.store.landing.goes((x, y, z), stands)
         if not ctx.store.digs.is_empty() or ctx.store.dark.is_here() {
             ctx.store.digs.stands(x, y, z)
             ctx.store.dark.stands(x, z, ctx.now())
@@ -109,12 +109,6 @@ impl Handler<Store> for Walk {
         }
         let left = ctx.store.digs.moved()
         finish(mut ctx, left)
-        if let at = from {
-            var w = Writer.new()
-            for v in [at.0, at.1, at.2] { w.f64(v) }
-            w.bool(true)
-            ctx.to_server("position", w)
-        }
         ctx.pass()
     }
 }
@@ -126,16 +120,24 @@ fn on_ground(ctx: mut Ctx<Store>) -> bool ! Error {
     return (try ctx.r.u8()) != 0
 }
 
-/// `look` and `flying`, unchanged. The step sees by them that a client no longer digs, and that its player stands (`landing`).
+/// `look` and `flying`. The step sees by them that a client no longer digs. One that says that its player has landed gets the place with it (`landing`).
 pub struct Move {}
 
 impl Handler<Store> for Move {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let left = ctx.store.digs.moved()
         finish(mut ctx, left)
+        let (looks, start) = (ctx.r.left() > 1usize, ctx.r.mark())
         let stands = try on_ground(mut ctx)
-        ctx.store.landing.stays(stands)
-        ctx.pass()
+        let (x, y, z) = ctx.store.landing.stays(stands) else {
+            ctx.pass()
+            return
+        }
+        var w = Writer.new()
+        for at in [x, y, z] { w.f64(at) }
+        ctx.r.seek(start)
+        ctx.r.copy_rest_to(mut w)
+        ctx.to_server(if looks { "position_look" } else { "position" }, w)
     }
 }
 
