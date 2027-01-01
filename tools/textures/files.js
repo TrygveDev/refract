@@ -163,9 +163,9 @@ const AT_REST = { right: { rotation: [72, -84.27, 0.84], translation: [-0.85, 5.
 /**
  * How somebody else holds a spear they charge with, in the arm of a game that holds up a shield (`charges` in engine/steps/s773_774/clientbound.calx), so that it is as
  * the newest game has it after a second: along the look and lying flat, with its tip as far out. Worked out from `SpearAnimations` (1.21.11) and `HumanoidModel.poseBlockingArm` (1.21.4 and 1.21.10).
- * This arm is not lifted as high, so right where the newest game has it the shaft would come out above the elbow. It is 2 dots lower and 1.4 farther in, and comes out of the fist.
+ * This arm is not lifted as high, so right where the newest game has it the shaft would come out above the elbow. It is 1.3 dots lower and as much farther in, and comes out of the fist.
  */
-const CHARGED = { right: { rotation: [-50.2, -1.71, -69.21], translation: [5.47, 3.53, -4.87] }, left: { rotation: [129.8, 1.71, -110.79], translation: [5.47, 3.53, -4.87] } }
+const CHARGED = { right: { rotation: [-50.2, -1.71, -69.21], translation: [5.55, 4.11, -4.39] }, left: { rotation: [129.8, 1.71, -110.79], translation: [5.55, 4.11, -4.39] } }
 
 /**
  * And how the player's own is held while they charge on foot. Their arm stays at rest, as their game isn't told that they use anything (`engine/steps/s773_774/spears.calx`).

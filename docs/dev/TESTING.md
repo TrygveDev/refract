@@ -2141,6 +2141,9 @@ Since #1139 the plugin is built with a Calx that has #371, and after a new profi
 
 Nobody was thrown out in the 42 evenings, and no call was over its time.
 
+A step's storage stays where it is while its handlers run, where it was moved there and back for every packet before. *Measured* the same way on Linux x64, with the same Calx and a new profile on both sides (run 53057219339), a call took 92 % with 50 in a village, 92 and 97 % with 20 on the usual evening
+with the pack, on a machine each, and 94 % with 12 among 20 newer mobs. It counts as more loop turns in `small-packets.js`, because `std.memory.swap` copies in small loops, which are counted, and a move isn't.
+
 ### What a profile gives
 
 The plugin is compiled after an evening of play ([BUILDING](BUILDING.md#the-profile)). *Measured* on 28 December 2026 with the files of two release builds of one commit, `main` at `c2c22126f` (run 52241986923). Each cell is a machine of its own that

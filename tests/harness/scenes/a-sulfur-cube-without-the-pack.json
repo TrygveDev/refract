@@ -1,0 +1,64 @@
+{
+  "commands": [
+    "difficulty peaceful",
+    "time set noon",
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "kill @e[type=!player]",
+    "gamemode survival {player}",
+    "clear {player}",
+    "fill -4 -62 -4 30 -61 8 smooth_stone",
+    "setblock 0 -61 2 water",
+    "fill 10 -60 3 14 -58 3 stone_bricks",
+    "summon cow 18.5 -60 2.5 {NoAI:1b}",
+    "setblock 24 -59 3 furnace[facing=north]",
+    "item replace entity {player} hotbar.0 with sulfur_cube_bucket",
+    "item replace entity {player} hotbar.1 with sulfur_cube_bucket",
+    "item replace entity {player} hotbar.2 with sulfur_cube_bucket",
+    "item replace entity {player} hotbar.3 with sulfur_cube_bucket",
+    "item replace entity {player} hotbar.4 with sulfur_cube_bucket[custom_name=\"Fuel\"]"
+  ],
+  "steps": [
+    {"key": "1"}, {"stand": [0.5, 0, 0.5], "look": [0.5, -0.5, 2.65]}, {"wait": 1200},
+    {"record": "on water", "marks": "C>S play use_item"}, {"wait": 1250}, {"right": 75}, {"wait": 1200}, {"cut": 1}, {"shot": "on water"},
+    {"expect": "items entity {player} hotbar.0 bucket"}, {"expect": "entity @e[type=sulfur_cube]"},
+    {"expect": "block 0 -61 2 water"}, {"command": "kill @e[type=sulfur_cube]"},
+
+    {"key": "2"}, {"stand": [6.5, 0, 0.5], "look": [6.5, 0, 2.65]}, {"wait": 1000},
+    {"right": 75}, {"wait": 900}, {"shot": "on dry ground"},
+    {"expect": "items entity {player} hotbar.1 bucket"}, {"expect": "entity @e[type=sulfur_cube]"},
+    {"command": "kill @e[type=sulfur_cube]"},
+
+    {"key": "3"}, {"stand": [12.5, 0, 0.5], "look": [12.5, 1.6, 3]}, {"wait": 1000},
+    {"right": 75}, {"wait": 900}, {"shot": "on the side of a block"},
+    {"expect": "items entity {player} hotbar.2 bucket"}, {"expect": "entity @e[type=sulfur_cube]"},
+    {"command": "kill @e[type=sulfur_cube]"},
+
+    {"key": "4"}, {"stand": [18.5, 0, 0.5], "look": [18.5, 0.9, 2.5]}, {"wait": 1000},
+    {"right": 75}, {"wait": 900}, {"shot": "looking at a cow"},
+    {"expect": "items entity {player} hotbar.3 sulfur_cube_bucket"},
+
+    {"key": "6"}, {"stand": [24.5, 0, 0.5], "look": [24.5, 1.5, 3]}, {"wait": 1000},
+    {"right": 75}, {"wait": 900}, {"shot": "at a furnace"},
+    {"record": "shift click at a furnace"}, {"wait": 900},
+    {"click": "inventory", "slot": {"hotbar": 4}, "held": "shift", "rest": 80}, {"shot": "where it goes first"},
+    {"wait": 900}, {"cut": 1}, {"shot": "after the server answers"},
+    {"expect": "items entity {player} inventory.0 sulfur_cube_bucket[custom_name=\"Fuel\"]"},
+    {"click": "inventory", "slot": {"main": 0}}, {"point": [-24, -22], "rest": 80}, {"shot": "put in the fuel slot"},
+    {"wait": 900}, {"shot": "still on the pointer"}, {"key": "Escape"}, {"wait": 800},
+    {"expect": "items entity {player} container.* sulfur_cube_bucket[custom_name=\"Fuel\"]"},
+
+    {"command": "gamemode creative {player}"}, {"command": "clear {player}"},
+    {"command": "item replace entity {player} inventory.0 with sulfur_cube_bucket[custom_name=\"Gus\",!custom_data]"},
+    {"wait": 1000}, {"key": "e"}, {"wait": 700}, {"point": [83, 84]}, {"wait": 700},
+    {"click": "creative", "slot": {"main": 0}}, {"click": "creative", "slot": {"hotbar": 5}},
+    {"wait": 800}, {"shot": "moved in creative"}, {"expect": "items entity {player} hotbar.5 sulfur_cube_bucket[custom_name=\"Gus\",!custom_data]"},
+    {"click": "creative", "slot": {"hotbar": 5}, "button": 2}, {"click": "creative", "slot": {"hotbar": 6}},
+    {"wait": 800}, {"shot": "middle click in creative"}, {"key": "Escape"},
+    {"expect": "items entity {player} hotbar.6 sulfur_cube_bucket[custom_name=\"Gus\",!custom_data]"},
+    {"command": "clear {player}"}, {"command": "summon item_frame 12 -59 2 {Facing:2b,Item:{id:\"minecraft:sulfur_cube_bucket\",count:1}}"},
+    {"stand": [12.5, 0, 0.5], "look": [12.5, 1.5, 2.96]}, {"wait": 1100},
+    {"middle": 80}, {"wait": 900}, {"shot": "picked from a frame"},
+    {"expect": "items entity {player} container.* sulfur_cube_bucket"}
+  ]
+}

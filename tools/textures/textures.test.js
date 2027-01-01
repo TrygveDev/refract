@@ -665,7 +665,7 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
   assert.deepEqual([older.gui_light, older.parent], [undefined, 'refract:item/spear'])
 
   // The corners of the picture for the hand are where the newest game has them. A game turns the left hand the other way around.
-  const copies = SPEAR.elements.slice(0, -1)
+  const copies = SPEAR.elements.filter(e => e.faces.south)
   const [{ from }, { to }] = [copies[0], copies.at(-1)]
   const upright = ([x, y, z]) => [8 + ((x - 8) + (y - 8)) * Math.SQRT1_2, 8 + ((y - 8) - (x - 8)) * Math.SQRT1_2, z]
   const inLeft = ({ rotation: [x, y, z], translation: [a, ...rest], ...more }) => ({ ...more, rotation: [x, -y, -z], translation: [-a, ...rest] })
@@ -727,7 +727,7 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
     for (const corner of [tip, end, [16, 16, 8]]) {
       near(inArm(placed(held(display), corner), 18 * rad, 0, out), inArm(placed(newest, corner), Math.PI / 2 - 0.8, 0.1, out), `at rest, ${hand}`)
       const [x, y, z] = charges(corner)
-      near(inArm(placed(held(charged), corner), 54 * rad, 30 * rad, out), [x + 1.39 * out, y + 2.05, z], `charging, ${hand}`)
+      near(inArm(placed(held(charged), corner), 54 * rad, 30 * rad, out), [x + 1.3 * out, y + 1.3, z], `charging, ${hand}`)
     }
     // The fist is the last three of an arm of four by four dots, that ends 10 below its shoulder and lies a dot farther out.
     for (const [how, raised, inward] of [[display, 18, 0], [charged, 54, 30]]) {
@@ -759,7 +759,17 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
       for (const [, y, z] of corners) near([y, z], corners[0].slice(1), place)
     }
   }
-  // Between two of them is less than a thirtieth of that, so that nobody looks through from the side.
+  // Down the middle it is filled for who looks along them, from the tip to the end. That is a line from the tip as well, and from the front.
+  const edges = SPEAR.elements.filter(e => e.faces.east)
+  assert.deepEqual([...copies, ...edges, SPEAR.elements.at(-1)].length, SPEAR.elements.length)
+  const [top, bottom] = [[from[0], to[1]], [to[0], from[1]]].map(([x, y]) => upright([x, y, 8])[1])
+  edges.forEach((e, n) => {
+    assert.ok(e.to[0] - e.from[0] < 0.03 && (e.from[0] + e.to[0]) / 2 === 8 && e.from[2] === from[2] && e.to[2] === to[2])
+    near([e.to[1]], [n ? edges[n - 1].from[1] : top], 'an edge')
+    for (const place of ['gui', 'ground', 'fixed', 'head']) near(placed(SPEAR.display[place], e.from).slice(1), placed(SPEAR.display[place], [8, e.to[1], e.from[2]]).slice(1), place)
+  })
+  near([edges.at(-1).from[1]], [bottom], 'the end')
+  // Between two copies is less than a thirtieth of that, so that nobody looks through from the side.
   const at = copies.flatMap(e => [e.from[2], e.to[2]])
   assert.ok(at.every((z, n) => !n || z > at[n - 1] && z - at[n - 1] < (to[2] - from[2]) / 30))
 })

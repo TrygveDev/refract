@@ -240,6 +240,7 @@ const HONEY = {
  *
  * The picture for the hand is as thick as the game makes one of its own, by copies of it that lie one behind another: a real side would face whoever looks at
  * the tip, and be all over the slot. A copy is a line without any width there. In the hand the light on a side is that on the front, so nobody sees a difference.
+ * Who looks along the copies saw right through them, such as somebody three blocks in front of who holds it. So a strip down the middle fills them for that look, which has no width from the tip or the front.
  */
 export const SPEAR = (() => {
   const [DOTS, COPIES] = [32, 24]
@@ -253,6 +254,13 @@ export const SPEAR = (() => {
     const faces = Object.fromEntries(Object.entries({ south: [0, 0, 16, 16], north: [16, 0, 0, 16] }).map(([face, uv]) => [face, { uv, texture: '#hand' }]))
     return { from: [lo, lo, near], to: [hi, hi, far], rotation: { origin: [8, 8, 8], axis: 'z', angle: -HELD.turn }, faces }
   }
+  // The edge of the spear down one side and the other: the head, the shaft, what is wound around it and the shaft again. Each has the color of one dot of the edge there, by how many
+  // dots down from the tip it begins and ends, and which of them that is.
+  const edge = (begin, end, at) => {
+    const [from, to] = [end, begin].map(n => round(8 + (DOTS / 2 - n) * dot * Math.SQRT2))
+    const color = x => ({ uv: [x + 0.25, at + 0.25, x + 0.75, at + 0.75].map(n => n * 16 / DOTS), texture: '#hand' })
+    return { from: [7.99, from, round(8 - thick / 2)], to: [8.01, to, round(8 + thick / 2)], faces: { east: color(at + 1), west: color(at - 1) } }
+  }
   // Where the head is widest, ten dots down from the tip and ten from the side.
   const head = round(8 + 22 * dot * Math.SQRT1_2)
   // So flat that nobody sees the rest from the side.
@@ -260,6 +268,7 @@ export const SPEAR = (() => {
   return {
     elements: [
       ...[...Array(COPIES).keys()].map(copy),
+      edge(0, 6.5, 4), edge(6.5, 15.5, 10), edge(15.5, 22.5, 18), edge(22.5, DOTS, 26),
       { from: [6, head, 6], to: [10, head, 10], faces: { up: { uv: [0, 0, 16, 16], texture: '#slot' }, down: { uv: [0, 16, 16, 0], texture: '#slot' } } }
     ],
     display: {
