@@ -216,7 +216,7 @@ pub fn bones(shape: Shape, names: List<String>, without: List<String>, picture: 
         for i in 1usize..order.len() {
             let bone = out[i].0
             if bone.scale != 1.0 { fail "{names[i - 1usize]} is too large to be on a stand" }
-            for (n, one) in (try panes(shape, boxes[order[i]], picture, seen, how & FROM_BEHIND != 0)).enumerate() {
+            for (n, one) in (try panes(shape, boxes[order[i]], picture, seen, how & FROM_BEHIND != 0, how & LEANING != 0)).enumerate() {
                 if n == 0 { out[i] = (bone, one.copy()) } else { out.push((bone, one.copy())) }
             }
         }
@@ -299,6 +299,12 @@ pub const SHINES: u32 = 16
 pub const AFLOAT: u32 = 32
 /// It stands as the shape has it and not as a mob, which has up and down the other way around, and has no shade on its sides. A display draws it `STRETCH` times as high as it is.
 pub const UNSHADED: u32 = 64
+/// A small stand holds things higher and leans them back by `LEANS` degrees, up to 1.10.2 (`LayerHeldItem`, 1.9 to 1.10.2 jars, which 1.11 mended). Its arms are told to undo that (`charges`), but not where they are then.
+pub const LEANING: u32 = 128
+pub const LEANS: f64 = 20.0
+/// By how much higher and farther back such a stand has it then, in blocks.
+pub const RISES: f64 = 0.1288
+const BACK: f64 = 0.0214
 /// A game takes the light on a side of an item from where it looks in the model. So upright sides lie almost flat there and look up, as the crossed planes of plants do (`STRETCH` in
 /// tools/textures/coats.js, which has more of it). A side that looks down can't be mended so.
 pub const STRETCH: f64 = 2048.0
@@ -342,8 +348,9 @@ const HALF_ROUND: [f64; 9] = [1.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, -1.0]
 const TINTED: str = ",\"tintindex\":0"
 /// How much larger what shines is, so that it isn't in the very place of what it lies on. 1.16.5 draws what is farther away first, and shows either of two in one place.
 const OVER: f64 = 1.01
-// What a model without boxes ends with, before its last bracket.
+// What a model without boxes ends with, before its last bracket. And one that nobody sees, for a game that takes none without.
 const NO_BOXES: str = "[]"
+const A_DOT: str = "\{\"from\":[8,8,8],\"to\":[8.01,8,8.01],\"faces\":\{\"up\":\{\"uv\":[0,0,1,1],\"texture\":\"#0\"\}\}\}"
 
 /// Whether an armor stand without a size wears a bone whose joint is at `at` (`joints`). The crosshair and arrows go through that one, and it has no outline of its own.
 /// But a game draws it only while it sees the place half a block around its feet, so what it wears must not begin far above them. And one that doesn't light it `by_box`
@@ -362,7 +369,7 @@ pub fn is_small(b: Bone, at: Vec, by_box: bool) -> bool {
 /// what has no boxes has a dot instead. Nobody wears that.
 pub fn worn(made: List<(Bone, List<u8>)>, how: u32) -> List<(Bone, List<u8>)> {
     // These say so already.
-    if how & UNSHADED != 0 { return made.copy() }
+    if how & UNSHADED != 0 { return if how & FILLED != 0 { made.map(|m| (m.0, dotted(m.1))) } else { made.copy() } }
     let at = joints(made.map(|m| m.0))
     var out = List<(Bone, List<u8>)>()
     for (i, one) in made.enumerate() {
@@ -372,13 +379,16 @@ pub fn worn(made: List<(Bone, List<u8>)>, how: u32) -> List<(Bone, List<u8>)> {
         var text = one.1[..one.1.len() - 2]
         if how & FILLED != 0 and text[text.len() - 2..] == NO_BOXES.to_bytes()[..] {
             _ = text.pop()
-            text.extend("\{\"from\":[8,8,8],\"to\":[8.01,8,8.01],\"faces\":\{\"up\":\{\"uv\":[0,0,1,1],\"texture\":\"#0\"\}\}\}]".to_bytes())
+            text.extend("{A_DOT}]".to_bytes())
         }
         text.extend(",\"display\":\{\"head\":\{\"translation\":{list([0.0, -RAISED, 0.0])},\"scale\":{list([size, size, size])}\}\}\}\n".to_bytes())
         out.push((one.0, text))
     }
     return out
 }
+
+// The model `made` with something in it.
+fn dotted(made: List<u8>) -> List<u8> { return String.from_utf8(made.copy())!.replace("\"elements\":[]", "\"elements\":[{A_DOT}]").to_bytes() }
 
 /// `models` without a color of the item's own on them, as the games up to 1.13.2 get them, where a hurt mob has a picture of its own. Up to 1.10.2 such a color on a shield is that of its banner
 /// (`ItemColors`), and black without one.
@@ -630,7 +640,7 @@ fn billionth(n: f64) -> f64 { return (n * 1000000000.0 + 0.5).floor() / 10000000
 // south. A side is seen from inside too. `by_card` is for the games that leave the light to the graphics card.
 //
 // What looks down is written upside down and drawn upside down again. That turns the way it looks for its light, and not from where one sees it, so it is lit from above as well.
-fn panes(shape: Shape, boxes: List<(Cube, Placed)>, picture: String, seen: Seen?, by_card: bool) -> List<List<u8>> ! String {
+fn panes(shape: Shape, boxes: List<(Cube, Placed)>, picture: String, seen: Seen?, by_card: bool, leans: bool) -> List<List<u8>> ! String {
     var out = List<List<u8>>()
     let lid = if by_card { LID / FULL } else { LID / (FULL * FULL * FULL).sqrt() }
     for (looks, large) in [(1usize, Vec { x: LID, y: lid, z: LID }), (0, Vec { x: LID, y: -lid, z: LID })] {
@@ -643,7 +653,7 @@ fn panes(shape: Shape, boxes: List<(Cube, Placed)>, picture: String, seen: Seen?
                 all.push("\{\"from\":{finely(unscaled(low, large))},\"to\":{finely(unscaled(high, large))},\"faces\":\{{f.written()}\}\}")
             }
         }
-        out.push(pane(picture, all, Vec(), large, false))
+        out.push(pane(picture, all, Vec(), large, false, leans))
     }
     for (b, there) in boxes {
         for across in [false, true] {
@@ -654,7 +664,7 @@ fn panes(shape: Shape, boxes: List<(Cube, Placed)>, picture: String, seen: Seen?
                 let up = (to.y - from.y) * LOWEST_PER_DOT
                 let large = if by_card { Vec { x: THIN, y: SIDE, z: SIDE * FULL } } else { Vec { x: FULL * FULL * FULL * up * up / LARGEST_WORN, y: up, z: LARGEST_WORN } }
                 let laid = Laid { wider: 1.0 / large.x, longer: 1.0 / large.z, lower: large.y, halfway: true }
-                out.push(pane(picture, faces.filter(|f| f.at == at).map(|f| laid_down(f, less(from, away), less(to, away), laid)), away, large, across))
+                out.push(pane(picture, faces.filter(|f| f.at == at).map(|f| laid_down(f, less(from, away), less(to, away), laid)), away, large, across, leans))
             }
         }
     }
@@ -692,14 +702,15 @@ fn in_slot(name: str, large: Vec, turn: [f64; 3], by: Vec, of: f64) -> String {
 
 // A model with `elements` around its middle, which a small stand shows `large` and with that middle `away` from where it holds it, in dots: on its head, in its right hand and in its left one.
 // One that is written `across` is turned back. The game turns what is in the left hand the other way, and moves it to the other side.
-fn pane(picture: String, elements: List<String>, away: Vec, large: Vec, across: bool) -> List<u8> {
+fn pane(picture: String, elements: List<String>, away: Vec, large: Vec, across: bool, leans: bool) -> List<u8> {
     let at = if across { Vec { x: -away.z, y: away.y, z: away.x } } else { away }
     let back = if across { -90.0 } else { 0.0 }
-    let high = (SMALL_JOINT + LIFTED - HELD_HIGH) * 16.0
+    let high = (SMALL_JOINT + LIFTED - HELD_HIGH - (if leans { RISES } else { 0.0 })) * 16.0
+    let before = (HELD_BEFORE - (if leans { BACK } else { 0.0 })) * 16.0
     let ways = [
         in_slot("head", large, [0.0, back, 0.0], Vec { x: at.x / SMALL_WORN, y: (LIFTED * 16.0 + at.y) / SMALL_WORN - RAISED, z: at.z / SMALL_WORN }, SMALL_WORN),
-        in_slot("thirdperson_righthand", large, [90.0, back, 0.0], Vec { x: (at.x - HELD_BESIDE * 16.0) / HELD, y: (-at.z - HELD_BEFORE * 16.0) / HELD, z: (high + at.y) / HELD }, HELD),
-        in_slot("thirdperson_lefthand", large, [90.0, -back, 0.0], Vec { x: (-at.x - HELD_BESIDE * 16.0) / HELD, y: (-at.z - HELD_BEFORE * 16.0) / HELD, z: (high + at.y) / HELD }, HELD),
+        in_slot("thirdperson_righthand", large, [90.0, back, 0.0], Vec { x: (at.x - HELD_BESIDE * 16.0) / HELD, y: (-at.z - before) / HELD, z: (high + at.y) / HELD }, HELD),
+        in_slot("thirdperson_lefthand", large, [90.0, -back, 0.0], Vec { x: (-at.x - HELD_BESIDE * 16.0) / HELD, y: (-at.z - before) / HELD, z: (high + at.y) / HELD }, HELD),
     ]
     return "\{\"textures\":\{\"0\":\"{picture}\",\"particle\":\"{picture}\"\},\"elements\":[{elements.join(",")}],\"display\":\{{ways.to_list().join(",")}\}\}\n".to_bytes()
 }
@@ -1089,7 +1100,7 @@ fn numbers(of: Json, name: str) -> List<f64> {
 
 // The sides of model `text`, each by its corners in the order that says from where it is seen (`FaceInfo`, `BlockFaceUV` and `FaceBakery`), as a display shows it that draws it `STRETCH` times as high, or as a small
 // stand with its arms down does in `slot` (`ArmorStandModel`, `CustomHeadLayer`, `ItemInHandLayer` and `ItemTransform.apply`, 1.14.4 to 1.19.3 jars). Counted from the middle of the charge.
-fn drawn(text: List<u8>, slot: str) -> List<List<Corner>> {
+fn drawn(text: List<u8>, slot: str, leans: bool = false) -> List<List<Corner>> {
     let whole = parse(String.from_utf8(text.copy())!)!
     let parts = whole.get(String("elements"))!
     let ways: Json? = if slot == "" { none } else { whole.get(String("display"))!.get(String(slot)) }
@@ -1127,7 +1138,13 @@ fn drawn(text: List<u8>, slot: str) -> List<List<Corner>> {
                 } else {
                     // The shoulder is 5 dots beside and 2 below the neck, and what a hand holds 1, 2 and 10 from that. A small stand is half as large, and all of it 12 dots lower.
                     at = Vec { x: -(5.0 * left + at.x + left), y: 2.0 - (at.z - 10.0), z: -(at.y + 2.0) }
-                    at = Vec { x: at.x / 2.0, y: 1.501 * 16.0 - (12.0 + at.y / 2.0), z: -at.z / 2.0 }
+                    if leans {
+                        // Its arms are turned around the shoulder, and all of it around the middle, before it is 10 dots lower.
+                        let by = LEANS * PI / 180.0
+                        let its = turned(around(0, -by), Vec { x: at.x, y: at.y - 2.0, z: at.z })
+                        at = turned(around(0, by), Vec { x: its.x, y: its.y + 2.0, z: its.z })
+                    }
+                    at = Vec { x: at.x / 2.0, y: 1.501 * 16.0 - ((if leans { 10.0 } else { 12.0 }) + at.y / 2.0), z: -at.z / 2.0 }
                 }
                 at.y -= (SMALL_JOINT + LIFTED) * 16.0
             } else { at = Vec { x: -at.x, y: at.y * STRETCH, z: -at.z } }
@@ -1144,18 +1161,22 @@ fn on_a_stand_each_side_is_where_a_display_has_it_and_as_bright() ! String {
     var shape = a_mob()
     shape.parts[3].boxes = [a_box([-2.0, -1.0, -3.0], [5.0, 2.0, 7.0]), a_box([-1.0, -2.0, -2.0], [2.0, 4.0, 5.0])]
     shape.parts[3].pose = Pose {}
+    // There is nothing else to it, as with a wind charge.
+    for i in 0usize..shape.parts.len() { if i != 3 { shape.parts[i].boxes = [] } }
     // Seen through, so that a side is there from inside too.
     let clear = Seen { picture: Decoded { width: 1, height: 1, channels: 2, pixels: [0, 255] } }
     let real = drawn((try bones(shape.copy(), ["right_leg"], [], "it", some(clear.copy()), UNSHADED))[1].1, "")
     assert(real.len() == 24, "{real.len()}")
-    for how in [UNSHADED | ON_A_HEAD, UNSHADED | ON_A_HEAD | FROM_BEHIND] {
+    for how in [UNSHADED | ON_A_HEAD, UNSHADED | ON_A_HEAD | FROM_BEHIND, UNSHADED | ON_A_HEAD | FROM_BEHIND | FILLED, UNSHADED | ON_A_HEAD | FROM_BEHIND | FILLED | LEANING] {
         let made = worn(try bones(shape.copy(), ["right_leg"], [], "it", some(clear.copy()), how), how)
+        // One without a box would be an error in the oldest games.
+        assert(made.any(|m| String.from_utf8(m.1.copy())!.contains("\"elements\":[]")) == (how & FILLED == 0))
         // The first in the place of the bone, and behind that what is below and four for each box.
         assert(made.len() == 2 + 1 + 2 * 4)
         for slot in ["head", "thirdperson_righthand", "thirdperson_lefthand"] {
             var found = List<usize>()
             for one in made[1..] {
-                let sides = drawn(one.1, slot)
+                let sides = drawn(one.1, slot, how & LEANING != 0)
                 assert(sides.len() == 2 or sides.len() == 4, "{sides.len()}")
                 for side in sides {
                     // The same corners in the same order, whichever comes first: it is as large, seen from the same way, and has its picture as it should be.

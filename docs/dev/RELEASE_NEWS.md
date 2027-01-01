@@ -15,6 +15,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.13 to 1.18.2 with the pack, newer blocks stay what they are when you dig beside them.** Dig the dirt under a pillar of stripped logs, and the logs above could turn into bamboo planks. Dig one wildflower, and a part of the meadow could turn into leaf litter. It was the same beside a moving piston and over a door, and it stayed so until you left and came back.
 - On 1.19.4 to 1.20.2 with the pack, an oxidized copper door opens right at your click, and the block in your hand isn't put down for a moment. It sounds of wood when you hit it, like the other copper doors, and no longer of iron.
 - On 1.17 to 1.20.4 with the pack, wind charges no longer glow purple.
+- **On 1.9 to 1.13.2 with the pack, what flies looks like itself:** a thrown trident, a wind charge, an ice ball and a llama's spit. You used to see an arrow, a shulker's bullet or a snowball. On 1.9 to 1.10.2 an evoker's fangs come out of the ground and snap shut, where a skull used to come up.
 - On 1.9 to 1.13.2 with the pack you can hold the button to blow a goat horn or empty a bundle. You can use a shield while the horn cools down.
 - On 1.9 to 1.12.2 with the pack you can see a vine that a plugin puts down without setting any sides. On 1.13 to 1.16.5 you can cut it.
 - On 1.9 to 1.13.2 with the pack you can see how worn your spear is while you charge, on foot and on a mount.
@@ -35,6 +36,7 @@ Before the next release, move those details into its release files. Remove each 
 - **The game downloads its pack again once.** Since 0.5.0, 26 of the 31 packs had changed anyway. Only 1.8 to 1.12.2 get a new download just for the order of the files. From now on, changing one pack leaves the others alone.
 - **On 1.9 to 1.13.2 with the pack, you can aim at carrots, potatoes and nether wart at their full height as they grow.** A click near the top could hit the block behind them.
 - **On 1.16 to 1.19.3, floating text from plugins has its own size with the pack, with its own box and its shadow.** It used to look like a name tag, however large the plugin made it. On 1.19.3 and older, floating text also stands a pixel lower, as on 26.4.
+- **On 1.16 to 1.19.3 with the pack, floating text that is meant to hang still does**, on a wall, a floor or in the air. It used to turn with the player. Those players download 0.3 MB more.
 - **On 1.14 to 1.19.3, blocks that a plugin or a map puts up as displays are as large as they should be, with the pack.** They used to be five eighths of that. Newer blocks look like themselves there now too, such as resin bricks. Those players download 0.3 to 0.4 MB more.
 - **On 1.19.3 and older, blocks, items and texts that a plugin puts beside, behind or low on a mob or a player are where they belong, and go along with them.** So are they on a minecart or a boat, on 1.9 and newer. They used to be over the middle, up to a third of a block too high or too low, and more than eight on one mob were small and spun. On 1.8 a text over somebody was one line inside their head.
 - **On 1.9 to 1.19.3, players are no longer thrown out when a plugin takes away more than 64 moving blocks, items or texts at once.** That could happen on 0.5.0 too.
@@ -51,6 +53,7 @@ Before the next release, move those details into its release files. Remove each 
 - **A server's own pack can be 12 MB**, down from 13, for every version through 1.20.2 to hear newer sounds. The log says which don't.
 - **On 1.14 to 1.16.5, only one spyglass and one bucket of powder snow go in a slot, with the pack**, as it should be. They seemed to stack until the server took them apart again.
 - **On 1.14 to 1.15.2, wolf armor shows how worn it is, with the pack.** The bar hides while you ride.
+- **On 1.9 to 1.19.2 with the pack, you see the saddle on a camel.** A camel husk has its saddle up to 1.21.4. They used to look bare, whether they had one or not.
 - **On 1.8 you can turn the pack on with one click**, if you have used a server's pack in that game before. The chat message has a new button for it, and still tells everybody else to make the folder first.
 - **Up to 1.18.2, no hole stays behind when you are teleported while you dig.** The block was still there for the server, and now you see it again after a second or two. A block you put down at that moment no longer stays as a ghost either.
 - **On 1.9 to 1.21.1, a command or a plugin can teleport the horse or boat you steer.** You were put back where you came from at once, on 0.5.0 too. Whoever sits behind you comes along.

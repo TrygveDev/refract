@@ -159,7 +159,7 @@ export function makePlayer ({ client, server, display, shotsDir, report, log, qu
     /** A block position for a command. */
     at: block,
 
-    /** Puts the player at `from`, looking at `to`, a point. */
+    /** Puts the player at `from`, looking at `to`, a point. Of a whole number east or south `tp` makes the middle of that block, half a block on. */
     async stand (from, to) {
       const [yaw, pitch] = aim(from, to)
       await t.tell(`tp ${name} ${from[0]} ${from[1] + y0} ${from[2]} ${yaw} ${pitch}`, 'Teleported', 500)

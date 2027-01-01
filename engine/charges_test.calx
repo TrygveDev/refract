@@ -1,7 +1,7 @@
 /// Wind charges as they really look: what a client gets for one, how it flies there, and that every step takes it (`charges`).
 module charges_test
 
-import charges.{CHARGE_IDS}
+import charges.{CHARGE_IDS, charges}
 import drawn.{Drawn}
 import gen.packets.{packet_names}
 import likeness.{Likeness, Likenesses, likenesses}
@@ -24,7 +24,10 @@ const MODELS: i32 = MOB_BASE + 700
 /// The games that show them so.
 const GAMES: [i32; 4] = [762, 763, 764, 765]
 /// And those without displays.
-const WITHOUT: [i32; 7] = [477, 498, 578, 754, 758, 759, 761]
+const WITHOUT: [i32; 13] = [107, 110, 210, 316, 340, 404, 477, 498, 578, 754, 758, 759, 761]
+/// The item that has the models up to 1.13.2, and the first number of them there.
+const WEARS: i32 = 951
+const WORN: i32 = 900
 
 /// An entity as such a game has it, and a turn on its way: from what it shows to what it was told, in the ticks that are left.
 struct Thing {
@@ -66,9 +69,9 @@ struct Client {
     all: List<Drawn> = []
 }
 
-fn looks(from: i32) -> List<Mob> {
+fn looks(from: i32, item: i32 = 0) -> List<Mob> {
     var out = List<Mob>()
-    for name in ["wind_charge", "breeze_wind_charge"] { out.push(Mob { kind: kind_of(name), look: 0, shadow: 0.0, high: 0.3125, layers: [Layer { shape: 0, shines: false, number: from }] }) }
+    for name in ["wind_charge", "breeze_wind_charge"] { out.push(Mob { kind: kind_of(name), look: 0, shadow: 0.0, high: 0.3125, layers: [Layer { shape: 0, shines: false, number: from, item: item }] }) }
     return out
 }
 
@@ -85,9 +88,12 @@ fn waiting(protocol: i32) -> Client {
 
 fn joined(protocol: i32) -> Client {
     var c = waiting(protocol)
-    c.has_pack(looks(MODELS))
+    c.gets_pack()
     return c
 }
+
+// What carries a charge there.
+fn carrier(protocol: i32) -> i32 { return kind_of(if protocol < 477 { "item" } else { "snowball" }) }
 
 // The server's packet of one of type `name` that flies so fast.
 fn thrown(name: str, id: i32, speed: [f64; 3]) -> Writer {
@@ -105,8 +111,16 @@ fn thrown(name: str, id: i32, speed: [f64; 3]) -> Writer {
 }
 
 impl Client {
+    // The number of the first model.
+    fn first(self) -> i32 { return if self.protocol < 477 { WORN } else { MODELS } }
+
+    fn gets_pack(mut self) {
+        let all = looks(self.first(), if self.protocol < 477 { WEARS } else { 0 })
+        self.has_pack(all)
+    }
+
     fn has_pack(mut self, all: own List<Mob>) {
-        self.m.wear(all, How.Number, 8)
+        self.m.wear(all, if self.protocol < 477 { How.Worn } else { How.Number }, 8)
         self.m.hear([0])!
         self.beats()
     }
@@ -148,7 +162,7 @@ impl Client {
             let kind = r.varint()!
             let at = [r.f64()!, r.f64()!, r.f64()!]
             for one in self.things.values() { assert(one.uuid != uuid, "{uuid} is there twice") }
-            self.things.insert(id, Thing { kind: kind, uuid: uuid, at: at, base: at, high: if kind == kind_of("snowball") { 0.25 } else { 0.0 } })
+            self.things.insert(id, Thing { kind: kind, uuid: uuid, at: at, base: at, high: if kind == carrier(self.protocol) { 0.25 } else { 0.0 } })
         } else if name == "entity_destroy" {
             for _ in 0..r.varint()! {
                 let id = r.varint()!
@@ -202,7 +216,7 @@ impl Client {
                         if index == 18 { one.cube = n }
                     },
                     3 => one.size.push(r.f32()!),
-                    7 => one.model = model(mut r),
+                    7 => one.model = model(mut r, self.protocol),
                     8 => one.weightless = r.bool()!,
                     9 => one.arms[usize(index) - 18usize] = [r.f32()!, r.f32()!, r.f32()!],
                     20 => {
@@ -226,7 +240,7 @@ impl Client {
             let one = mut self.things.find(id) else panic("{id} gets something and isn't there")
             loop {
                 let slot = r.u8()!
-                one.has.insert(slot & 0x7F, model(mut r))
+                one.has.insert(slot & 0x7F, model(mut r, self.protocol))
                 if slot & 0x80 == 0 { break }
             }
             assert(r.left() == 0usize)
@@ -253,7 +267,8 @@ impl Client {
         let rides = if self.protocol < 764 { 0.75 } else { 1.0 }
         let stand = kind_of("armor_stand")
         for one in mut self.things.values() {
-            if one.kind == kind_of("snowball") {
+            if one.kind == carrier(self.protocol) {
+                if self.protocol < 210 { one.speed[1] -= 0.04 }
                 for i in 0usize..3 {
                     one.at[i] += one.speed[i]
                     one.speed[i] *= if self.wet { 0.8 } else { 0.99 }
@@ -270,7 +285,7 @@ impl Client {
         for flies in [true, false] {
             for (id, mount) in self.on.copy() {
                 let its = self.thing(mount)
-                if (its.kind == kind_of("snowball")) != flies { continue }
+                if (its.kind == carrier(self.protocol)) != flies { continue }
                 if let one = mut self.things.find(id) { one.at = [its.at[0], its.at[1] + its.high * rides + (if one.kind == stand { 0.1 } else { 0.0 }), its.at[2]] }
             }
         }
@@ -291,7 +306,17 @@ impl Client {
 }
 
 // The number of the model a stack looks like: how many, what, how many components of which kind come before it, and its color behind that.
-fn model(r: mut Reader) -> i32 {
+fn model(r: mut Reader, protocol: i32) -> i32 {
+    if protocol < 477 {
+        // One of the item that wears out, which is so worn, for good, and says that it means the wear.
+        assert(r.varint()! == 1 and r.varint()! == WEARS)
+        for _ in 0..3 { _ = r.varint()! }
+        let worn = r.varint()!
+        for _ in 0..3 { _ = r.varint()! }
+        _ = r.f32()!
+        for _ in 0..3 { assert(r.varint()! == 0) }
+        return worn
+    }
     for _ in 0..6 { _ = r.varint()! }
     let out = i32.saturate(r.f32()!)
     for _ in 0..4 { _ = r.varint()! }
@@ -343,18 +368,21 @@ fn without_displays_six_stands_have_it_and_a_slime_takes_the_hits() {
             assert(slime.kind == kind_of("slime") and slime.cube == 4 and slime.flags[0] == 0x20 and c.team.len() == 32 and c.team.contains(slime.uuid))
             assert(is_near([slime.at[0], slime.at[1] + 2.0808 / 2.0, slime.at[2]], [8.5, 64.0 - 0.15 + 0.15625, -2.5]), "{protocol}: {slime.at}")
             let snowball = c.thing(mount)
-            assert(snowball.kind == kind_of("snowball") and snowball.weightless and snowball.model == MODELS)
+            // One that lies there would have a shadow.
+            assert(snowball.kind == carrier(protocol) and snowball.weightless and snowball.model == c.first() and (protocol >= 477 or snowball.flags[0] == 0x20))
             var models = List<i32>()
             for part in 1..7 {
                 let its = c.thing(mount + part)
                 assert(its.kind == kind_of("armor_stand") and its.flags == [0x20, 0x01] and c.on.get(mount + part) == some(mount))
-                // In a hand a model is where it belongs only while the arm hangs straight down.
-                assert(its.arms == [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]])
+                // In a hand a model is where it belongs only while the arm hangs straight down, and an old game leans all of it back.
+                let arm = if protocol < 315 { [-20.0f32, 0.0, 0.0] } else { [0.0f32, 0.0, 0.0] }
+                assert(its.arms == [arm, arm], "{protocol}")
                 for (slot, one) in its.has {
                     assert(slot == 0 or slot == 1 or slot == 5)
-                    models.push(one - MODELS)
+                    models.push(one - c.first())
                     // Which is of the wind: all of it turns one way.
-                    assert((one == MODELS + 1 or (one > MODELS + 2 and one < MODELS + 12)) == (part < 5), "{part} has {one - MODELS}")
+                    let its_number = one - c.first()
+                    assert((its_number == 1 or (its_number > 2 and its_number < 12)) == (part < 5), "{part} has {its_number}")
                 }
             }
             // Every model once.
@@ -402,7 +430,10 @@ fn the_stands_turn_evenly_against_each_other() {
     }
 }
 
-fn snowball_stands(c: mut Client, mount: i32) { if let one = mut c.things.find(mount) { one.speed = [0.0, 0.0, 0.0] } }
+fn snowball_stands(c: mut Client, mount: i32) {
+    let falls = if c.protocol < 210 { 0.04 } else { 0.0 }
+    if let one = mut c.things.find(mount) { one.speed = [0.0, falls, 0.0] }
+}
 
 @test
 fn it_flies_as_fast_as_the_real_one_in_water_too() {
@@ -483,6 +514,7 @@ fn it_goes_where_the_server_says() {
         for _ in 0..3 { w.f32(0.0) }
         w.bool(false)
         c.gets("sync_entity_position", w)
+        snowball_stands(mut c, mount)
         c.ticks()
         assert(is_near(c.drawn(), [10.0, 70.0, 3.0]), "{protocol}: {c.drawn()}")
         // One that is two blocks higher than where it was, and then one that is as it says.
@@ -494,6 +526,7 @@ fn it_goes_where_the_server_says() {
             w.i32(added)
             w.bool(false)
             c.gets("entity_teleport", w)
+            snowball_stands(mut c, mount)
             c.ticks()
             assert(is_near(c.drawn(), [10.0, high, 3.0]), "{protocol}: {c.drawn()}")
         }
@@ -582,8 +615,10 @@ fn many_at_once_are_not_all_shown() {
 }
 
 @test
-fn the_games_that_have_them_or_no_item_for_a_snowball_get_nothing_new() {
-    for protocol in [107, 340, 404, 766, 767] {
+fn the_games_that_have_them_or_no_models_get_nothing_new() {
+    let packets = packet_names(SERVER, State.Play, Bound.Clientbound)
+    assert(charges(47, packets) == none and charges(766, packets) == none and charges(107, packets) != none)
+    for protocol in [766, 767] {
         var c = waiting(protocol)
         c.m.wear(looks(MODELS), How.Number, 8)
         c.throws()

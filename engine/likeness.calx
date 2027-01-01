@@ -24,6 +24,7 @@ import alike.{HEAD, NONE, doubles, floats, half, ids, number, pair, shorts, turn
 import boats.{Boats, Fleet, Model, boats}
 import charges.{Charges, Flights, charges}
 import drawn.{Drawn, ID, told}
+import fangs.{Row, Rows, rows}
 import gen.looks.{MOB_DATA, MOB_STATES}
 import likeness_gear.{Worn}
 import mappings.mobs.{MOBS, NEWEST}
@@ -38,6 +39,7 @@ import steps.s777_778.values.{next, value}
 import textures.bones.{Role, Sheet, Vec, is_small, is_thin, joints, read_sheet}
 import textures.looks.{Fit, How, INSIDE, Layer, MOB_BASE, MOB_IDS, Mob}
 import textures.walks.{Walk}
+import thrown.{Air, Throws, throws}
 import turning.{PI, after, around, turned, way}
 import types.lpvec
 import whereabouts.{Moves, moves, place}
@@ -318,6 +320,10 @@ pub struct Likenesses {
     charges: Charges?
     /// What hangs over ominous trial spawners, or nothing if the client has that itself, or displays for it.
     omens: Omens?
+    /// A trident, a llama's spit and an ice ball in the air, or nothing if the client has them all itself or can't show any.
+    throws: Throws?
+    /// An evoker's fangs, or nothing if the client has them itself or can't show any.
+    rows: Rows?
     /// The server's IDs of the player's own moves, and of those of what they steer.
     pub stands: i32
     pub stands_and_looks: i32
@@ -479,6 +485,8 @@ pub struct Likeness {
     pub fleet: Fleet
     flights: Flights
     hung: Hung
+    tossed: Air
+    row: Row
     /// Those the client knows as another mob behind their parts (`Likenesses.disguise`).
     others: Set<i32>
     /// By the entity type: which look each entry of the server's registry stands for (`Likenesses.lists`).
@@ -537,7 +545,7 @@ fn are_alike(a: List<Shown>, b: List<Shown>) -> bool {
 }
 
 impl Likeness {
-    pub fn new() -> Likeness { return Likeness { mobs: SortedMap<i32, Body>(), others: Set<i32>(), fleet: Fleet.new(), flights: Flights.new(), hung: Hung.new(), entries: SortedMap<i32, List<i32>>(), next: MOB_IDS.0 } }
+    pub fn new() -> Likeness { return Likeness { mobs: SortedMap<i32, Body>(), others: Set<i32>(), fleet: Fleet.new(), flights: Flights.new(), hung: Hung.new(), tossed: Air.new(), row: Row.new(), entries: SortedMap<i32, List<i32>>(), next: MOB_IDS.0 } }
 
     /// The client has a pack with `looks` now, or none, but may get one `later`. At most `most` mobs are shown.
     pub fn wear(mut self, looks: own List<Mob>, how: How, most: usize, later: bool = false) {
@@ -586,6 +594,8 @@ impl Likeness {
         self.fleet.clear()
         self.flights.clear()
         self.hung.clear()
+        self.tossed.clear()
+        self.row.clear()
         self.others.clear()
     }
 
@@ -606,11 +616,13 @@ impl Likeness {
         self.fleet.tick = now
         self.flights.tick = now
         self.hung.tick = now
+        self.tossed.tick = now
+        self.row.tick = now
         if self.mobs.is_empty() { self.now = now }
     }
 
     /// Whether `beat` has something to do at `now`.
-    pub fn due(self, now: i64) -> bool { return self.anew or (now != self.now and not (self.mobs.is_empty() and self.fleet.is_empty() and self.flights.is_empty() and self.hung.is_empty()) and not self.looks.is_empty()) }
+    pub fn due(self, now: i64) -> bool { return self.anew or (now != self.now and not (self.mobs.is_empty() and self.fleet.is_empty() and self.flights.is_empty() and self.hung.is_empty() and not self.tossed.flying and not self.row.bites) and not self.looks.is_empty()) }
 
     /// The player is at the place `r` is at.
     pub fn stands(mut self, r: mut Reader) ! WireError { self.eye = some(Vec { x: try r.f64(), y: try r.f64(), z: try r.f64() }) }
@@ -624,16 +636,32 @@ impl Likeness {
         return self.looks.filter(|l| its.has(l.kind)).map(|l| (l.kind, l.layers.map(|one| Model { number: one.number, item: one.item, bones: self.sheets[one.shape].bones.len() })))
     }
 
-    // The number of the first model of the wind charges, for `charges`. Both kinds have the same.
-    fn air(self, its: Charges) -> i32? {
+    // The number of the first model of the wind charges and the item that has it, for `charges`. Both kinds have the same.
+    fn air(self, its: Charges) -> (i32, i32)? {
         let at = self.looks.position(|l| its.has(l.kind)) else return none
-        return some(self.looks[at].layers[0].number)
+        return some((self.looks[at].layers[0].number, self.looks[at].layers[0].item))
     }
 
     // The number of the first model of what hangs over a spawner, for `omens`.
     fn over(self, its: Omens) -> i32? {
         let at = self.looks.position(|l| its.has(l.kind)) else return none
         return some(self.looks[at].layers[0].number)
+    }
+
+    // The number of the first model of an evoker's fangs and the item that has it, for `fangs`.
+    fn bites(self, its: Rows) -> (i32, i32)? {
+        let at = self.looks.position(|l| its.has(l.kind)) else return none
+        return some((self.looks[at].layers[0].number, self.looks[at].layers[0].item))
+    }
+
+    // The number of the first model of each thing that is thrown and the item that has it, for `thrown`.
+    fn thrown(self, its: Throws) -> List<(i32, i32)?> {
+        var out = List<(i32, i32)?>()
+        for kind in its.types() {
+            let at = self.looks.position(|l| some(l.kind) == kind)
+            out.push(if let i = at { some((self.looks[i].layers[0].number, self.looks[i].layers[0].item)) } else { none })
+        }
+        return out
     }
 
     fn ids(self) -> List<i32> {
@@ -921,6 +949,8 @@ pub fn likenesses(client: i32, server: i32, packets: List<str>, back: List<str>,
         boats: rowed,
         charges: charges(client, packets),
         omens: omens(client, packets),
+        throws: throws(client, packets),
+        rows: rows(client, packets),
         steers: place(back, "vehicle_move"),
         asks: place(packets, "keep_alive"),
         answers: place(back, "keep_alive"),
@@ -974,6 +1004,8 @@ impl Likenesses {
         if id == self.asks { return self.boats != none and not m.is_idle() }
         if m.flights.aloft or id == self.spawn { if let its = self.charges { if its.watches(m.flights, id) { return true } } }
         if m.hung.aloft or id == self.spawn { if let its = self.omens { if its.watches(m.hung, id) { return true } } }
+        if m.tossed.aloft or id == self.spawn { if let its = self.throws { if its.watches(m.tossed, id) { return true } } }
+        if m.row.near or id == self.spawn { if let its = self.rows { if its.watches(m.row, id) { return true } } }
         if m.mobs.is_empty() { return if m.refused { false } else if let its = self.boats { its.watches(m.fleet, id) } else { id == self.spawn or id == self.login } }
         return id == self.look or id == self.head or self.moves.has(id) or id == self.metadata or id == self.equipment or id == self.spawn or id == self.removed or id == self.riders or id == self.event or id == self.hurt or id == self.login or id == self.respawn or (id == self.clock and m.awaits)
     }
@@ -1014,6 +1046,18 @@ impl Likenesses {
             if its.watches(m.hung, id) {
                 if let other = its.follow(self.items, mut m.hung, id, goes, mut behind) { goes = other }
                 if not m.hung.is_empty() { m.restless = true }
+            }
+        }
+        if let its = self.throws {
+            if its.watches(m.tossed, id) {
+                if let other = its.follow(self.items, mut m.tossed, id, goes, mut behind) { goes = other }
+                if m.tossed.flying { m.restless = true }
+            }
+        }
+        if let its = self.rows {
+            if its.watches(m.row, id) {
+                if let other = its.follow(mut m.row, id, goes, mut behind) { goes = other }
+                if m.row.bites { m.restless = true }
             }
         }
         return (goes, behind)
@@ -1640,6 +1684,16 @@ impl Likenesses {
                 m.restless = true
             }
         }
+        if let its = self.throws {
+            if anew { its.renews(mut m.tossed, if m.haunted { [] } else { m.thrown(its) }, m.how, mut out) }
+            its.beat(mut m.tossed, now, m.me, m.eye, mut out)
+            if m.tossed.flying { m.restless = true }
+        }
+        if let its = self.rows {
+            if anew { its.renews(mut m.row, if m.haunted { none } else { m.bites(its) }, m.how, mut out) }
+            its.beat(mut m.row, now, mut out)
+            if m.row.bites { m.restless = true }
+        }
         return out
     }
 
@@ -1799,7 +1853,7 @@ impl Likenesses {
             stand.last = veil == some(p.layer)
             b.puppet.stands.push(stand)
         }
-        for (n, k) in b.hands.enumerate() { b.puppet.stands.push(Stand.holding(m.hand_of(b, n), self.is_like(b, LIKE_AN_ALLAY), which_hand(k))) }
+        for (n, k) in b.hands.enumerate() { b.puppet.stands.push(Stand.holding(m.hand_of(b, n), self.is_like(b, LIKE_AN_ALLAY), which_hand(k), self.client)) }
         if not b.name.is_empty() { b.puppet.stands.push(Stand.bare(number_of(b, 1))) }
         let yaw = degrees_to_angle(f32.nearest(b.body))
         b.placed = self.stance(m, b, TICKS)

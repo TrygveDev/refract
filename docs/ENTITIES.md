@@ -76,6 +76,7 @@ Two cases work differently.
 | Dolphin | 1.9 to 1.12.2 |
 | Drowned | 1.9 to 1.12.2 |
 | Evoker | 1.9 to 1.10.2 |
+| Evoker Fangs | 1.9 to 1.10.2 |
 | Fox | 1.9 to 1.13.2 |
 | Frog | 1.9 to 1.18.2 |
 | Frostbite | 1.9 to 26.3 |
@@ -84,11 +85,12 @@ Two cases work differently.
 | Happy Ghast | 1.9 to 1.21.5 |
 | Hoglin | 1.9 to 1.15.2 |
 | Husk | 1.9 to 1.9.4 |
-| Ice Ball | 1.14 to 26.3 |
+| Ice Ball | 1.9 to 26.3 |
 | Illusioner | 1.9 to 1.11.2 |
 | Interaction | 1.9 to 1.19.3 |
 | Jungle Boat with Chest | 1.9 to 1.18.2 |
 | Llama | 1.9 to 1.10.2 |
+| Llama Spit | 1.9 to 1.10.2 |
 | Mangrove Boat | 1.9 to 1.18.2 |
 | Mangrove Boat with Chest | 1.9 to 1.18.2 |
 | Mannequin | 1.9 to 1.21.8 |
@@ -117,14 +119,15 @@ Two cases work differently.
 | Sulfur Cube | 1.9 to 26.1.2 |
 | Tadpole | 1.9 to 1.18.2 |
 | Trader Llama | 1.9 to 1.13.2 |
+| Trident | 1.9 to 1.12.2 |
 | Tropical Fish | 1.9 to 1.12.2 |
 | Turtle | 1.9 to 1.12.2 |
 | Vex | 1.9 to 1.10.2 |
 | Vindicator | 1.9 to 1.10.2 |
 | Wandering Trader | 1.9 to 1.13.2 |
 | Warden | 1.9 to 1.18.2 |
-| Wind Charge | 1.14 to 1.20.4 |
-| Wind Charge of a breeze | 1.14 to 1.20.4 |
+| Wind Charge | 1.9 to 1.20.4 |
+| Wind Charge of a breeze | 1.9 to 1.20.4 |
 | Zoglin | 1.9 to 1.15.2 |
 | Zombie Nautilus | 1.9 to 1.21.10 |
 

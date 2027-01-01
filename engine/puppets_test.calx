@@ -530,11 +530,14 @@ fn shoulder(s: Thing, left: bool) -> [f64; 3] {
     return [s.at[0] + beside * cos(yaw), s.at[1] + SHOULDER * size, s.at[2] + beside * sin(yaw)]
 }
 
-// Where stand `s`, which faces to the south, has what is in its right hand, with that arm turned up and nothing else.
-fn in_hand(s: Thing) -> [f64; 3] {
+// Where stand `s`, which faces to the south, has what is in its right hand, with that arm turned up and nothing else. A small one of a game that `leans` it back does that around a place of its own.
+fn in_hand(s: Thing, leans: bool = false) -> [f64; 3] {
     let (from, up, size) = (shoulder(s, false), -s.arms[0][0] * PI / 180.0, if s.small { 0.5 } else { 1.0 })
     let (low, ahead) = (0.625 * size, 0.125 * size)
-    return [from[0] - 0.0625 * size, from[1] - low * cos(up) + ahead * sin(up), from[2] + low * sin(up) + ahead * cos(up)]
+    let there = [from[0] - 0.0625 * size, from[1] - low * cos(up) + ahead * sin(up), from[2] + low * sin(up) + ahead * cos(up)]
+    if not leans { return there }
+    let (down, before, by) = (1.501 - 0.75 - (there[1] - s.at[1]), there[2] - s.at[2], PI / 9.0)
+    return [there[0], s.at[1] + 1.501 - 0.625 - (down * cos(by) + before * sin(by)), s.at[2] + before * cos(by) - down * sin(by)]
 }
 
 fn is_at(a: [f64; 3], b: [f64; 3], by: f64) -> bool { return (a[0] - b[0]).abs() < by and (a[1] - b[1]).abs() < by and (a[2] - b[2]).abs() < by }
@@ -695,14 +698,15 @@ fn what_a_mob_holds_goes_with_its_arm() ! Error {
 
 @test
 fn an_allay_holds_what_it_has_out_before_it() ! Error {
-    for client in [107, 404, 736, 761] {
+    for client in [107, 210, 315, 404, 736, 761] {
+        let leans = client < 315
         let (_, g) = try an_armed(client, "allay", GOLD, 0)
         let its = g.stands()
-        assert(its.len() == 4 and its[3].small and its[3].holds == [GOLD, 0] and (its[3].arms[0][0] + 60.0).abs() < 0.5, "{client} {its[3].arms[0]}")
-        // The middle of what it holds is before it and not beside it. The stand's eyes, half as high as it is, are above the ground, or that would be black.
-        let hand = in_hand(its[3])
+        assert(its.len() == 4 and its[3].small and its[3].holds == [GOLD, 0] and (its[3].arms[0][0] + (if leans { 80.0 } else { 60.0 })).abs() < 0.5, "{client} {its[3].arms[0]}")
+        // The middle of what it holds is before it and not beside it. The stand's eyes, half as high as it is, are above the ground, or that would be black. Where it leans, they are so once it flies a tenth of a block up.
+        let hand = in_hand(its[3], leans)
         assert(hand[0].abs() < 0.001 and hand[1] > 64.0 and hand[1] < 64.3 and hand[2] > 0.1 and hand[2] < 0.5, "{client} {hand}")
-        assert(its[3].at[1] + 0.49375 > 64.0, "{client} {its[3].at[1]}")
+        assert(its[3].at[1] + 0.49375 > (if leans { 63.9 } else { 64.0 }), "{client} {its[3].at[1]}")
     }
 }
 

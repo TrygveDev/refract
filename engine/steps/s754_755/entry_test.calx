@@ -216,6 +216,10 @@ fn a_map_keeps_its_decorations() {
     assert(down(mut t, "map", String("0003000000")) == ["{map}:0003010001001020080000"])
     // A map whose decorations the step hasn't seen has none.
     assert(down(mut t, "map", String("0103000000")) == ["{map}:010301000000"])
+    // Nothing is kept of Refract's own maps, that say all their marks each time.
+    let ours = v(-1000001)
+    assert(down(mut t, "map", "{ours}00010101001020080000") == ["{map}:{ours}00010101001020080000"])
+    assert(down(mut t, "map", "{ours}00000000") == ["{map}:{ours}0001000000"])
 }
 
 @test

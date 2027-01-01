@@ -37,7 +37,10 @@ for (const [protocol, rows] of table) {
 }
 // With the pack there is another mob behind some, and parts in front of them. 1.8 has none of that, and 26.4 needs none.
 for (const [protocol, { refused, drawn }] of await dressedTable(xlate)) {
-  for (const { type, text, known } of refused) if (known < 0) fault(protocol, `${type} with the pack`, text)
+  for (const { type, text, known } of refused) {
+    if (known < 0) fault(protocol, `${type} with the pack`, text)
+    else used.add(known)
+  }
   if (!drawn && protocol >= 107 && protocol <= 777) errors.push(`${protocol}: nothing is drawn with the pack, so this looks at nothing`)
 }
 KNOWN.forEach((k, i) => { if (!used.has(i)) errors.push(`${k.about ?? k.type} in KNOWN of lib/entity-looks.js is no longer needed`) })
