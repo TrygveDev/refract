@@ -9,6 +9,7 @@ import steps.s767_768.choices.{Choices}
 import steps.s767_768.cutting.{Cutter}
 import steps.s767_768.lectern.{Lectern}
 import steps.s767_768.makeable.{Makeable}
+import steps.s767_768.mounts.{Seats}
 import steps.s767_768.names.{ATTRIBUTES_767, ATTRIBUTES_768, BLOCK_ENTITIES_767, BLOCK_ENTITIES_768, ITEMS_767}
 import types.ids.{Ids, by_name}
 import types.item.{Items}
@@ -121,6 +122,8 @@ pub struct Store {
     pub held: i16
     /// The window of a smithing table, -1 for none.
     pub smithing: i32
+    /// Who sits on what (`mounts`).
+    pub seats: Seats = Seats {}
     /// The entries of the player list that are no players, by their UUID.
     pub lines: Map<(i64, i64), Line>
 }
