@@ -1154,7 +1154,7 @@ lean nor that displays are seen from as far as the client has chunks. All that w
 a packet that is slow here fails the run, before it throws out a player on a slower machine. A server built from a Calcite with
 [#1465](https://github.com/ellipog/calcite/pull/1465) says which packet it was, for whom and how large, and the harness adds the name of an older client's.
 
-`--settings` adds lines to Refract's `config.toml`. The nightly plays the suite on 1.8.9, 1.12.2 and 1.16.5 with `--settings whole_height=true`, as long as that isn't the default ([WHOLE_HEIGHT](WHOLE_HEIGHT.md)).
+`--settings` adds lines to Refract's `config.toml`. The nightly plays the suite on 1.8.9, 1.12.2 and 1.16.5 with `--settings whole_height=false`, which isn't the default ([WHOLE_HEIGHT](WHOLE_HEIGHT.md)).
 
 `--latency <ms>` puts a relay with that round trip between the client and the server. It is for
 `fast-clicks`, where a late answer can overtake the next click, and `teleport`, where moves are still on
@@ -1946,7 +1946,7 @@ It takes `--at-once` and `--only` as `evening.js` does, and then says when the f
 ### The two evenings of every night
 
 The nightly plays two evenings of four minutes with `--steady 8`, each on a machine of its own for five and a half minutes: 20 players of the seven versions as usual, and four on
-1.16.5, 1.19.3, 1.19.4 and 1.20.1 with `--town`. A third is [at every height](#players-at-every-height), five players with `whole_height = true` and without `--steady`. The line that begins with `KEEPS GROWING` says what was passed. To see the same on this computer:
+1.16.5, 1.19.3, 1.19.4 and 1.20.1 with `--town`. A third is [at every height](#players-at-every-height), five players without `--steady`. The line that begins with `KEEPS GROWING` says what was passed. To see the same on this computer:
 
 ```sh
 node tests/harness/bin/evening.js --task <name> --players 4 --clients 1.16.5,1.19.3,1.19.4,1.20.1 --town --minutes 4 --rest 10 --steady 8
@@ -2187,7 +2187,11 @@ and 2 shorter of 117 at the 99th of 100, give or take 11. It was longer on three
 ### Players at every height
 
 `shaft` and `sky` are played only when `--only` names them. In `shaft` a player up to 1.16.5 goes down a shaft of their own from Y 140 to 12 and is teleported back up, in `sky` they glide from Y 300 to the land, so the [window onto the
-world](WHOLE_HEIGHT.md) moves for many of them at different moments. That is with `whole_height = true`, and `--settings whole_height=false` plays the same evening without it.
+world](WHOLE_HEIGHT.md) moves for many of them at different moments. `--settings whole_height=false` plays the same evening without it.
+
+On 1.12.2 and 1.13.2 the game may first get a position 2,048 blocks away at the right height while the old land goes away.
+Wait for the chunk at the bot's feet before falling and opening the elytra. To check a flight, ask the server for `FallFlying` and `fall_distance` just before the trip home.
+In run 52968403447 all 20 bots that died had `FallFlying:0b` and had fallen at least 97 blocks. All 62 that waited were flying and survived.
 
 Read the lines about what failed before the times: a trip that wasn't there in time, a player who died, and how long it took until a `/tp` reached a game (`a teleport was there after …`). On a server with
 too much to do a player who was put up high has fallen for seconds before they know it, and that isn't the window. In the first such evening, of 24 December 2026, 74 of 143 trips to the sky and 3 of 158 down the shaft failed, all by the bots' own doing
@@ -2198,7 +2202,7 @@ Now they glide until they are home.
 
 ```sh
 evening="evening.js --players 20 --minutes 3 --rest 15 --only shaft,sky --clients 1.8.9,1.12.2,1.13.2,1.14.4,1.16.5"
-gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="$evening --settings whole_height=true;$evening --settings whole_height=false"
+gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="$evening;$evening --settings whole_height=false"
 ```
 
 ### Everybody joins in the same second

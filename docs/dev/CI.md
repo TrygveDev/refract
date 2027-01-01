@@ -25,7 +25,7 @@ To choose a public Calcite yourself: `gh workflow run nightly.yml -f calcite=nig
 - [Every server value](TESTING.md#what-the-games-themselves-read) through the code of 51 older games and [online login](TESTING.md#online-login).
 - A [full bot session](TESTING.md#direct-plugin-sessions) on each version, plus one version of each kind on the latest stable Calcite (`stable`).
 - Two [evenings with many players](TESTING.md#an-evening-with-many-players) that fail if server memory keeps growing.
-- An evening and the survival suite with [`whole_height = true`](WHOLE_HEIGHT.md), plus [bot tests with resource packs](TESTING.md#playing-with-the-resource-packs).
+- An evening [at every height](WHOLE_HEIGHT.md) and the survival suite with `whole_height = false`, plus [bot tests with resource packs](TESTING.md#playing-with-the-resource-packs).
 
 ## How long it takes
 

@@ -936,6 +936,16 @@ fn whole_height() -> Translator {
 const TURN: str = "0000000000000000"
 // The step's first own teleport, -1000000001.
 const OWN: str = "ffeb94a30c"
+const OWN_SECOND: str = "feeb94a30c"
+
+// The `transaction` behind the place where the client waits, and what the client gets when it answers it.
+const LOOK: str = "0083f500"
+
+fn looks(t: mut Translator) -> List<String> {
+    var out = Output.new()
+    _ = t.serverbound(id_of(754, Bound.Serverbound, "transaction"), from_hex("0083f501"), mut out)
+    return sent(out, true)
+}
 
 fn place(x: f64, y: f64, z: f64) -> String {
     var w = Writer.new()
@@ -964,55 +974,169 @@ fn the_window_goes_down_with_the_player() {
     let high = down(mut t, "map_chunk", chunk.copy())
     assert(high == ["{cb("map_chunk")}:{old_chunk(1, old_heights(6i64, 0i64), rows(16, 95), one_state_section(1), [5])}"], high[0][0usize..40])
     // Far away.
+    _ = down(mut t, "map_chunk", "0000004100000000{chunk[16..chunk.len()]}")
     _ = down(mut t, "map_chunk", "0000004000000000{chunk[16..chunk.len()]}")
     // A cow at 4, 60, 4, which then goes one block down.
     let cow = "07{"00".repeat(16)}{v(11)}"
     assert(down(mut t, "spawn_entity_living", "{cow}{place(4.0, 60.0, 4.0)}000000000000000000").len() == 1)
     assert(down(mut t, "rel_entity_move", "070000f000000001") == ["{cb("rel_entity_move")}:070000f000000001"])
-    // Down to where it is time. The move itself arrives as it is.
-    assert(goes(mut t, 40.5) == (["{sb("position")}:{place(1.5, 40.5, 1.5)}01"], false) and not goes(mut t, 40.0).1)
-    assert(goes(mut t, 39.5) == (["{sb("position")}:{place(1.5, 39.5, 1.5)}01"], true))
+    // Down to where it is time and they stand still. The move itself arrives as it is.
+    var y = 41.0
+    while y > 32.5 {
+        y -= 0.5
+        assert(not goes(mut t, y).1)
+    }
+    assert(goes(mut t, 32.5) == (["{sb("position")}:{place(1.5, 32.5, 1.5)}01"], false) and not goes(mut t, 32.0).1 and not goes(mut t, 31.5).1)
+    assert(goes(mut t, 31.5) == (["{sb("position")}:{place(1.5, 31.5, 1.5)}01"], true))
     // Only once, and nothing changes until the chunk is there.
-    assert(not goes(mut t, 39.4).1)
+    assert(not goes(mut t, 31.4).1)
     assert(down(mut t, "block_change", "{block_at(1, 7, 2)}{v(1)}") == ["{cb("block_change")}:{block_at(1, 7, 2)}{v(1)}"])
     assert(down(mut t, "block_change", "{block_at(1, -7, 2)}{v(1)}") == [])
     let went = down(mut t, "map_chunk", chunk.copy())
     var data = String()
     for _ in 0..5 { data.push_str(one_state_section(1)) }
-    // First the player, so that the land is below them until the chunk is there as it will be.
+    // Their chunk without what it was, and they right behind it.
     let want: List<String> = [
-        "{cb("unload_chunk")}:0000004000000000",
-        "{cb("position")}:{place(0.0, 64.0, 0.0)}{TURN}1f{OWN}",
+        "{cb("unload_chunk")}:0000000000000000",
+        "{cb("unload_chunk")}:0000004100000000",
         "{cb("map_chunk")}:{old_chunk(31, old_heights(70i64, 0i64), rows(0, 95), data, [4, 69])}",
+        "{cb("position")}:{place(0.0, 64.0, 0.0)}{TURN}1f{OWN}",
         "{cb("entity_teleport")}:07{place(4.0, 123.0, 4.0)}000001",
     ]
     assert(went == want, "{went.len()} {went.map(|p| p.len())} {want.map(|p| p.len())}")
     // What the client sent before it got there is still at the old height, and what it digs too.
-    assert(goes(mut t, 39.0).0 == ["{sb("position")}:{place(1.5, 39.0, 1.5)}01"])
-    assert(up(mut t, "block_dig", "00{block_at(1, 38, 2)}01") == ["{sb("block_dig")}:00{block_at(1, 38, 2)}01"])
+    assert(goes(mut t, 31.0).0 == ["{sb("position")}:{place(1.5, 31.0, 1.5)}01"])
+    assert(up(mut t, "block_dig", "00{block_at(1, 30, 2)}01") == ["{sb("block_dig")}:00{block_at(1, 30, 2)}01"])
     // Its answer stays here. The dig it breaks off is the one from before.
-    assert(up(mut t, "teleport_confirm", OWN) == [] and up(mut t, "position_look", "{place(1.5, 103.0, 1.5)}{TURN}00") == [])
-    assert(up(mut t, "block_dig", "01{block_at(1, 38, 2)}01") == ["{sb("block_dig")}:01{block_at(1, 38, 2)}01"])
-    assert(up(mut t, "block_dig", "00{block_at(1, 102, 2)}01") == ["{sb("block_dig")}:00{block_at(1, 38, 2)}01"])
-    assert(goes(mut t, 102.0) == (["{sb("position")}:{place(1.5, 38.0, 1.5)}01"], false))
+    assert(up(mut t, "teleport_confirm", OWN) == [] and up(mut t, "position_look", "{place(1.5, 95.0, 1.5)}{TURN}00") == [])
+    assert(up(mut t, "block_dig", "01{block_at(1, 30, 2)}01") == ["{sb("block_dig")}:01{block_at(1, 30, 2)}01"])
+    assert(up(mut t, "block_dig", "00{block_at(1, 94, 2)}01") == ["{sb("block_dig")}:00{block_at(1, 30, 2)}01"])
+    assert(goes(mut t, 94.0) == (["{sb("position")}:{place(1.5, 30.0, 1.5)}01"], false))
     // From now on everything is 64 higher.
     assert(down(mut t, "block_change", "{block_at(1, -7, 2)}{v(1)}") == ["{cb("block_change")}:{block_at(1, 57, 2)}{v(1)}"])
+    // The land far away comes, behind its light. What is left there of the old goes before it.
+    let light = "41000100000000000000"
+    let far = down(mut t, "update_light", light)
+    assert(far.len() == 2 and far[0] == "{cb("unload_chunk")}:0000004000000000" and far[1].starts_with("{cb("update_light")}:4100"), "{far}")
+    assert(down(mut t, "update_light", light).len() == 1)
 }
 
 @test
-fn who_lands_after_a_fall_gets_the_chunk_there_again() {
+fn moves_that_come_at_once_after_the_window_moved_go_up_a_few_a_tick() {
     var t = whole_height()
     let chunk = tall_chunk(24, [1, 1, 1, 1, 1], 70, [])
     _ = down(mut t, "map_chunk", chunk.copy())
-    _ = goes(mut t, 43.0)
-    assert(goes(mut t, 39.5).1 and down(mut t, "map_chunk", chunk.copy()).len() == 2)
-    assert(up(mut t, "teleport_confirm", OWN) == [] and up(mut t, "position_look", "{place(1.5, 103.5, 1.5)}{TURN}00") == [])
-    // Its 100 is the server's 36. Still falling, on the ground, and on from there.
-    for (y, ground, want) in [(100.0, "00", 0usize), (96.0, "01", 1usize), (96.0, "01", 0usize)] {
+    let falls = |y: f64| "{place(1.5, y, 1.5)}00"
+    // As many as come, before it moves.
+    for i in 0..10 { assert(up(mut t, "position", falls(41.0 - f64(i) * 0.1)).len() == 1) }
+    var y = 40.0
+    while not goes(mut t, y).1 { y -= 0.5 }
+    _ = down(mut t, "map_chunk", chunk.copy())
+    t.clock(1)
+    var came: List<usize> = []
+    for i in 0..10 { came.push(up(mut t, "position", falls(20.0 - f64(i) * 3.9)).len()) }
+    assert(came == [1usize, 1usize, 1usize, 1usize, 1usize, 0usize, 0usize, 0usize, 0usize, 0usize], "{came}")
+    // What the player does meanwhile stays behind them. What the server says takes them no further, as that is in the middle of its tick.
+    assert(up(mut t, "held_item_slot", "0003") == [])
+    t.clock(2)
+    var out = Output.new()
+    _ = t.clientbound(id_of(755, Bound.Clientbound, "held_item_slot"), from_hex("02"), mut out)
+    assert(sent(out, false) == [] and sent(out, true).len() == 1)
+    // A server may count two ticks for one, so there is nothing in this one.
+    assert(up(mut t, "position", falls(-20.0)) == [])
+    t.clock(3)
+    let more = up(mut t, "position", falls(-23.9))
+    assert(more.len() == 6 and more[5] == "{sb("held_item_slot")}:0003", "{more}")
+    t.clock(5)
+    assert(up(mut t, "position", falls(-27.8)).len() == 3)
+}
+
+@test
+fn who_lands_after_a_fall_sees_the_land_there_drawn_again() {
+    var t = whole_height()
+    let chunk = tall_chunk(24, [1, 1, 1, 1, 1], 70, [])
+    _ = down(mut t, "map_chunk", chunk.copy())
+    assert(goes(mut t, 37.5).1 and down(mut t, "map_chunk", chunk.copy()).len() == 3)
+    assert(up(mut t, "teleport_confirm", OWN) == [] and up(mut t, "position_look", "{place(1.5, 101.5, 1.5)}{TURN}00") == [])
+    // Its 98 is the server's 34. Still falling, on the ground, and on from there.
+    for (y, ground, want) in [(98.0, "00", 0usize), (94.0, "01", 1usize), (94.0, "01", 0usize)] {
         var out = Output.new()
         _ = t.serverbound(id_of(754, Bound.Serverbound, "position"), from_hex("{place(1.5, y, 1.5)}{ground}"), mut out)
-        assert(out.chunks.len() == want and not out.resend, "{y} {ground}: {out.chunks.len()}")
+        // A part of the chunk with nothing in it.
+        assert(sent(out, true) == (if want == 1usize { ["{cb("map_chunk")}:000000000000000000000a0000000000"] } else { [] }), "{y} {ground}: {sent(out, true)}")
     }
+}
+
+@test
+fn a_shift_moves_sounds_explosions_and_the_servers_answer_to_a_boat() {
+    var t = whole_height()
+    let chunk = tall_chunk(24, [1], 70, [])
+    _ = down(mut t, "map_chunk", chunk.copy())
+    assert(goes(mut t, 23.5).1)
+    var out = Output.new()
+    _ = t.clientbound(id_of(755, Bound.Clientbound, "map_chunk"), from_hex(chunk), mut out)
+    assert(sent(out, false).contains("{sb("custom_payload")}:{s("refract:height")}"))
+    // y 64 becomes 128. Sound is in eighths of a block and the explosion uses floats.
+    let ends = "000000403f8000003f800000"
+    assert(down(mut t, "sound_effect", "{v(399)}000000004000000200{ends}") == ["{cb("sound_effect")}:{v(297)}000000004000000400{ends}"])
+    let push = "00".repeat(12)
+    assert(down(mut t, "explosion", "0000000042800000000000004080000000{push}") == ["{cb("explosion")}:0000000043000000000000004080000000000000{push}"])
+    assert(down(mut t, "vehicle_move", "{place(1.0, 64.0, 2.0)}{TURN}") == ["{cb("vehicle_move")}:{place(1.0, 128.0, 2.0)}{TURN}"])
+}
+
+@test
+fn a_block_edited_through_a_teleport_stays_where_it_was_used() {
+    var t = whole_height()
+    let at = block_at(1, 41, 2)
+    let click = "013f0000003f8000003f00000000"
+    _ = up(mut t, "block_place", "00{at}{click}")
+    _ = down(mut t, "position", "{place(1.5, -20.0, 1.5)}{TURN}000200")
+    _ = up(mut t, "teleport_confirm", "02")
+    _ = up(mut t, "query_block_nbt", "01{block_at(1, 44, 2)}")
+    for name in ["update_command_block", "update_structure_block", "update_jigsaw_block", "generate_structure"] {
+        assert(up(mut t, name, "{at}0100") == ["{sb(name)}:{at}0100"])
+    }
+    _ = up(mut t, "block_place", "00{at}{click}")
+    assert(up(mut t, "update_command_block", "{at}0100") == ["{sb("update_command_block")}:{block_at(1, -23, 2)}0100"])
+}
+
+@test
+fn a_spectator_follows_the_eyes_they_look_through() {
+    var t = whole_height()
+    _ = down(mut t, "entity_teleport", "14{place(1.5, 35.0, 1.5)}000001")
+    let start = down(mut t, "camera", "14")
+    assert(start == ["{cb("camera")}:14"], "{start}")
+    let went = down(mut t, "rel_entity_move", "1400009000000001")
+    assert(went.contains("{cb("position")}:{place(0.0, 64.0, 0.0)}{TURN}1f{OWN}"), "{went}")
+    assert(went.contains("{cb("entity_teleport")}:14{place(1.5, 92.0, 1.5)}000001"))
+    _ = up(mut t, "teleport_confirm", String(OWN))
+    _ = down(mut t, "camera", "00")
+    let high = "14{place(1.5, 90.0, 1.5)}000001"
+    assert(down(mut t, "entity_teleport", high) == ["{cb("entity_teleport")}:14{place(1.5, 154.0, 1.5)}000001"])
+    let back = down(mut t, "camera", "14")
+    assert(back.contains("{cb("entity_teleport")}:{high}"), "{back}")
+}
+
+@test
+fn a_sign_edited_through_a_teleport_stays_where_it_was_opened() {
+    var t = whole_height()
+    let sign = block_at(1, 41, 2)
+    assert(down(mut t, "open_sign_entity", sign.copy()) == ["{cb("open_sign_entity")}:{sign}"])
+    _ = down(mut t, "position", "{place(1.5, -20.0, 1.5)}{TURN}000200")
+    assert(up(mut t, "teleport_confirm", "02") == ["{sb("teleport_confirm")}:02"])
+    let text = "{s("one")}000000"
+    assert(up(mut t, "update_sign", "{sign}{text}") == ["{sb("update_sign")}:{sign}{text}"])
+    assert(up(mut t, "update_sign", "{sign}{text}") == ["{sb("update_sign")}:{block_at(1, -23, 2)}{text}"])
+}
+
+@test
+fn the_window_does_not_wait_forever_for_a_missing_chunk() {
+    var t = whole_height()
+    _ = down(mut t, "map_chunk", tall_chunk(24, [1], 70, []))
+    assert(goes(mut t, 23.5).1)
+    let time = "00".repeat(16)
+    for _ in 0..5 { assert(down(mut t, "update_time", time.copy()).len() == 1) }
+    assert(down(mut t, "update_time", time).contains("{cb("position")}:{place(0.0, 64.0, 0.0)}{TURN}1f{OWN}"))
 }
 
 @test
@@ -1022,12 +1146,18 @@ fn a_block_that_changes_while_the_window_waits_is_in_both() {
     // Two chunks around the player, and only one of them comes at first.
     _ = down(mut t, "map_chunk", chunk.copy())
     _ = down(mut t, "map_chunk", "0000000100000000{chunk[16..chunk.len()]}")
-    assert(goes(mut t, 39.0).1)
+    assert(goes(mut t, 24.0).1)
     assert(down(mut t, "map_chunk", chunk.copy()) == [])
     assert(down(mut t, "block_change", "{block_at(1, 7, 2)}{v(1)}") == ["{cb("block_change")}:{block_at(1, 7, 2)}{v(1)}"])
     assert(down(mut t, "block_change", "{block_at(17, 7, 2)}{v(1)}") == ["{cb("block_change")}:{block_at(17, 7, 2)}{v(1)}"])
+    let record = v((1 << 12) | 0x127)
+    assert(down(mut t, "multi_block_change", "00000000000000000001{record}") == ["{cb("multi_block_change")}:00000000000000000001{record}"])
+    let chest = "{block_at(0, 7, 0)}02{block_entity(7)}"
+    assert(down(mut t, "tile_entity_data", chest.copy()) == ["{cb("tile_entity_data")}:{chest}"])
     let went = down(mut t, "map_chunk", "0000000100000000{chunk[16..chunk.len()]}")
-    assert(went.len() == 4 and went[2] == "{cb("block_change")}:{block_at(1, 71, 2)}{v(1)}", "{went.len()}")
+    assert(went.len() == 8 and went[3] == "{cb("block_change")}:{block_at(1, 71, 2)}{v(1)}", "{went.len()}")
+    assert(went[4] == "{cb("multi_block_change")}:00000000000000040001{record}")
+    assert(went[5] == "{cb("tile_entity_data")}:{block_at(0, 71, 0)}02{block_entity(71)}")
 }
 
 @test
@@ -1038,10 +1168,16 @@ fn the_window_goes_up_with_the_player_last() {
     _ = down(mut t, "map_chunk", chunk.copy())
     _ = down(mut t, "map_chunk", beside.copy())
     _ = down(mut t, "spawn_entity_living", "07{"00".repeat(16)}{v(11)}{place(20.0, 209.0, 4.0)}000000000000000000")
-    // Up to where the window of 64 to 319 is better. The server sends the nearest chunk first.
+    // Over ordinary land nothing moves, however high they go. With a block at y 300 beside them it does. The server sends the nearest chunk first.
     var y = 41.0
-    while y < 230.0 and not goes(mut t, y).1 { y += 0.25 }
-    assert(y > 200.0 and y < 220.0, "{y}")
+    while y < 319.0 {
+        assert(not goes(mut t, y).1, "{y}")
+        y += 0.25
+    }
+    assert(down(mut t, "block_change", "{block_at(17, 300, 2)}{v(1)}") == [])
+    y = 200.0
+    while y < 250.0 and not goes(mut t, y).1 { y += 0.25 }
+    assert(y >= 232.0 and y < 233.0, "{y}")
     assert(down(mut t, "map_chunk", chunk.copy()) == [])
     let went = down(mut t, "map_chunk", beside.copy())
     assert(went.len() == 4 and went[0].starts_with("{cb("map_chunk")}:0000000100000000") and went[1].starts_with("{cb("map_chunk")}:0000000000000000"), "{went.map(|p| p.len())}")
@@ -1056,9 +1192,9 @@ fn a_move_brings_everything_however_much_it_is() {
     // More than one packet may visit steps (`pipeline.MAX_HOPS`).
     let many = MAX_HOPS + 100
     for id in 0..many { _ = down(mut t, "spawn_entity_living", "{v(id + 1000)}{"00".repeat(16)}{v(11)}{place(4.0, 60.0, 4.0)}000000000000000000") }
-    assert(goes(mut t, 39.0).1)
+    assert(goes(mut t, 24.0).1)
     let went = down(mut t, "map_chunk", chunk.copy())
-    assert(went.len() == usize.wrap(many) + 2usize, "{went.len()}")
+    assert(went.len() == usize.wrap(many) + 3usize, "{went.len()}")
 }
 
 @test
@@ -1067,7 +1203,7 @@ fn a_move_sends_no_more_than_the_host_takes_and_asks_for_the_rest() {
     var t = whole_height()
     let chunk = tall_chunk(24, [1, 1, 1, 1, 1], 70, [])
     _ = down(mut t, "map_chunk", chunk.copy())
-    assert(goes(mut t, 39.0).1)
+    assert(goes(mut t, 24.0).1)
     for i in 0..300 {
         var at = Writer.new()
         at.i32(i % 20 - 10)
@@ -1094,7 +1230,7 @@ fn gets(t: mut Translator, name: str, hex: String) -> (List<String>, bool) {
     return (sent(out, true), out.wakes)
 }
 
-// On the way up through y 208 with as many chunks as are set aside, all but the last, which is given back.
+// On the way up a tower with as many chunks as are set aside, all but the last, which is given back.
 fn before_a_large_move(t: mut Translator) -> String {
     let states: List<i32> = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
     let chunk = tall_chunk(24, states, 70, [])
@@ -1123,11 +1259,11 @@ fn a_large_move_goes_a_portion_a_tick() {
     let change = "{block_at(1, 100, 2)}{v(1)}"
     assert(gets(mut t, "block_change", change.copy()) == ([], false))
     var out = Output.new()
-    match t.serverbound(id_of(754, Bound.Serverbound, "position"), from_hex("{place(1.5, 209.0, 1.5)}01"), mut out) {
+    match t.serverbound(id_of(754, Bound.Serverbound, "position"), from_hex("{place(1.5, 233.0, 1.5)}01"), mut out) {
         Routed.Forward(_) => panic("forwarded"),
         Routed.Translated => {},
     }
-    assert(sent(out, true) == [] and sent(out, false) == ["{sb("position")}:{place(1.5, 209.0, 1.5)}01"])
+    assert(sent(out, true) == [] and sent(out, false) == ["{sb("position")}:{place(1.5, 233.0, 1.5)}01"])
     var ticks = 0
     for tick in 101i64..120i64 {
         t.clock(tick)
@@ -1166,6 +1302,9 @@ fn who_dies_below_finds_nothing_of_it_above() {
         _ = down(mut t, "position", "{place(1.5, -50.0, 1.5)}{TURN}000200")
         _ = down(mut t, "map_chunk", chunk.copy())
         _ = down(mut t, "map_chunk", beside.copy())
+        _ = looks(mut t)
+        t.clock(2)
+        _ = looks(mut t)
         assert(up(mut t, "teleport_confirm", "02") == ["{sb("teleport_confirm")}:02"])
         // In the same world the game keeps its chunks, and the server takes none away from a dead player.
         let (r, old_r) = respawn(-64, 384, to)
@@ -1179,24 +1318,118 @@ fn who_dies_below_finds_nothing_of_it_above() {
 }
 
 @test
+fn a_relative_teleport_includes_the_change_of_window_once() {
+    var t = whole_height()
+    let chunk = tall_chunk(24, [1, 1, 1, 1, 1], 70, [])
+    _ = down(mut t, "map_chunk", chunk.copy())
+    _ = goes(mut t, 80.0)
+    // From y 80 to -20 the client's own height goes from 80 to 44, and back the other way.
+    for (id, by, shown) in [("02", -100.0, -36.0), ("03", 100.0, 36.0)] {
+        assert(down(mut t, "position", "{place(0.0, by, 0.0)}{TURN}1f{id}00") == [])
+        let went = down(mut t, "map_chunk", chunk.copy())
+        assert(went.contains("{cb("position")}:{place(0.0, shown, 0.0)}{TURN}1f{id}"))
+        assert(up(mut t, "teleport_confirm", id) == ["{sb("teleport_confirm")}:{id}"])
+    }
+    assert(down(mut t, "position", "{place(0.0, 5.0, 0.0)}{TURN}1f0400")[0] == "{cb("position")}:{place(0.0, 5.0, 0.0)}{TURN}1f04")
+}
+
+@test
+fn a_teleport_that_keeps_the_view_waits_away_and_turns_only_once() {
+    var t = whole_height()
+    let chunk = tall_chunk(24, [1, 1, 1, 1, 1], 70, [])
+    _ = down(mut t, "map_chunk", chunk.copy())
+    let turn = "4120000040a00000"
+    assert(down(mut t, "position", "{place(1.5, -50.0, 1.5)}{turn}180200") == [
+        "{cb("position")}:{place(-2046.5, 14.0, 1.5)}{TURN}18{OWN}",
+        "{cb("transaction")}:{LOOK}",
+    ])
+    _ = down(mut t, "map_chunk", chunk)
+    _ = looks(mut t)
+    t.clock(2)
+    assert(looks(mut t).contains("{cb("position")}:{place(1.5, 14.0, 1.5)}{turn}1802"))
+}
+
+@test
 fn a_teleport_of_the_servers_waits_for_the_chunks_there() {
     var t = whole_height()
     let chunk = tall_chunk(24, [1, 1, 1, 1, 1], 70, [])
     _ = down(mut t, "map_chunk", chunk.copy())
-    // To -50 in the same place: the client goes there when it has the chunk.
-    assert(down(mut t, "position", "{place(1.5, -50.0, 1.5)}{TURN}000200") == [])
-    let went = down(mut t, "map_chunk", chunk.copy())
-    assert(went.len() == 2 and went[0] == "{cb("position")}:{place(1.5, 14.0, 1.5)}{TURN}0002", "{went.len()}")
-    assert(goes(mut t, 41.0).0 == ["{sb("position")}:{place(1.5, 41.0, 1.5)}01"])
-    assert(up(mut t, "teleport_confirm", "02") == ["{sb("teleport_confirm")}:02"])
-    assert(up(mut t, "position_look", "{place(1.5, 14.0, 1.5)}{TURN}00") == ["{sb("position_look")}:{place(1.5, -50.0, 1.5)}{TURN}00"])
-    // To 250 far away, where the client has nothing: at once, and what it has goes.
+    // To -50 in the same place: the client waits far away and goes there when it has the chunk and has drawn a picture where it waits: two answers and two ticks.
+    // Nobody hears of the first of the two places, whenever its answer comes.
+    let away = place(-2046.5, 14.0, 1.5)
+    for late in [false, true] {
+        assert(down(mut t, "position", "{place(1.5, if late { 70.0 } else { -50.0 }, 1.5)}{TURN}000200") == [
+            "{cb("position")}:{if late { place(-2046.5, 70.0, 1.5) } else { away.copy() }}{TURN}00{if late { OWN_SECOND } else { OWN }}",
+            "{cb("transaction")}:{LOOK}",
+        ])
+        if not late { assert(up(mut t, "teleport_confirm", OWN) == [] and up(mut t, "position_look", "{away}{TURN}00") == []) }
+        for tick in 0i64..3 {
+            t.clock(tick)
+            // The chunk comes before the picture, or behind it.
+            if tick == 1 and not late { assert(down(mut t, "map_chunk", chunk.copy()) == []) }
+            if tick < 2 { assert(looks(mut t) == ["{cb("transaction")}:{LOOK}"]) }
+        }
+        let first = looks(mut t)
+        let went = if late { down(mut t, "map_chunk", chunk.copy()) } else { first.copy() }
+        assert(late != (first.len() > 0usize) and looks(mut t) == [])
+        // On the way down what the client has there goes first.
+        assert(went.len() == (if late { 2usize } else { 3usize }) and went[went.len() - 1usize] == "{cb("position")}:{place(1.5, if late { 70.0 } else { 14.0 }, 1.5)}{TURN}0002", "{went.len()}")
+        t.clock(0)
+        if late { assert(up(mut t, "teleport_confirm", OWN_SECOND) == [] and up(mut t, "position_look", "{place(-2046.5, 70.0, 1.5)}{TURN}00") == []) }
+        // What it sent before it got there.
+        if not late { assert(goes(mut t, 41.0).0 == ["{sb("position")}:{place(1.5, 41.0, 1.5)}01"]) }
+        assert(up(mut t, "teleport_confirm", "02") == ["{sb("teleport_confirm")}:02"])
+        let (own_y, there) = if late { (70.0, 70.0) } else { (14.0, -50.0) }
+        assert(up(mut t, "position_look", "{place(1.5, own_y, 1.5)}{TURN}00") == ["{sb("position_look")}:{place(1.5, there, 1.5)}{TURN}00"])
+        // Somebody who really is there is heard.
+        assert(up(mut t, "position", "{place(-2046.5, own_y, 1.5)}00").len() == 1 and up(mut t, "position", "{place(1.5, own_y, 1.5)}00").len() == 1)
+    }
+    // To 250 far away, where the client has nothing and there may be a tower: at once, and what it has goes.
     let far = down(mut t, "position", "{place(9000.0, 250.0, 1.5)}{TURN}000300")
     assert(far == ["{cb("unload_chunk")}:0000000000000000", "{cb("position")}:{place(9000.0, 186.0, 1.5)}{TURN}0003"], "{far}")
 }
 
-// An object of 1.17's type `kind` at `x`, `y`, 1.5, and 1.16.5's form of it with `old_kind`, `up` higher.
-fn object(id: i32, kind: i32, x: f64, y: f64) -> String { return "{v(id)}{"00".repeat(16)}{v(kind)}{place(x, y, 1.5)}0000{"00".repeat(10)}" }
+// An object of type `kind` at `x`, `y`, 1.5.
+fn object(id: i32, kind: i32, x: f64, y: f64, data: str = "00000000") -> String { return "{v(id)}{"00".repeat(16)}{v(kind)}{place(x, y, 1.5)}0000{data}{"00".repeat(6)}" }
+
+@test
+fn a_fishing_line_comes_back_with_its_owner_when_the_window_moves() {
+    var t = whole_height()
+    let chunk = tall_chunk(24, [1], 70, [])
+    _ = down(mut t, "map_chunk", chunk.copy())
+    // Fishing bobber, 112 on 1.17 and 107 on 1.16.5. The data is the angler's entity ID.
+    _ = down(mut t, "spawn_entity", object(20, 112, 3.0, 23.5, "00000007"))
+    _ = goes(mut t, 23.5)
+    let went = down(mut t, "map_chunk", chunk)
+    assert(went[3..went.len()] == [
+        "{cb("entity_destroy")}:0114",
+        "{cb("spawn_entity")}:{object(20, 107, 3.0, 87.5, "00000007")}",
+    ])
+}
+
+@test
+fn objects_below_the_old_window_come_back_with_their_data() {
+    var t = whole_height()
+    let chunk = tall_chunk(24, [1], 70, [])
+    _ = down(mut t, "map_chunk", chunk.copy())
+    // Two arrows, only the first below the client's world, and seven points of experience.
+    _ = down(mut t, "spawn_entity", object(20, 2, 3.0, -24.0))
+    _ = down(mut t, "entity_metadata", "14080001ff")
+    _ = down(mut t, "spawn_entity", object(21, 2, 3.0, 12.0))
+    _ = down(mut t, "rel_entity_move", "1500000000000000")
+    _ = down(mut t, "spawn_entity_experience_orb", "16{place(3.0, -24.0, 1.5)}0007")
+    _ = down(mut t, "spawn_entity_experience_orb", "17{place(3.0, -24.0, 1.5)}0002")
+    _ = down(mut t, "destroy_entity", "17")
+    _ = goes(mut t, 23.5)
+    let went = down(mut t, "map_chunk", chunk)
+    let back = went[3..went.len()]
+    assert(back.contains("{cb("entity_destroy")}:021416") or back.contains("{cb("entity_destroy")}:021614"), "{back}")
+    assert(back.contains("{cb("spawn_entity")}:{object(20, 2, 3.0, 40.0)}"))
+    assert(back.contains("{cb("entity_metadata")}:14070001ff"))
+    assert(back.contains("{cb("spawn_entity_experience_orb")}:16{place(3.0, 40.0, 1.5)}0007"))
+    assert(back.contains("{cb("entity_velocity")}:16000000000000"))
+    assert(back.contains("{cb("entity_teleport")}:15{place(3.0, 76.0, 1.5)}000000"))
+}
 
 @test
 fn what_would_glide_comes_back_anew() {
@@ -1211,7 +1444,7 @@ fn what_would_glide_comes_back_anew() {
     _ = down(mut t, "spawn_entity_painting", "16{"00".repeat(16)}03{block_at(1, 40, 1)}02")
     // A beam that points at a block (8 in 1.17, 7 in 1.16.5).
     _ = down(mut t, "entity_metadata", "17080a01{block_at(5, 41, 6)}ff")
-    _ = goes(mut t, 39.5)
+    _ = goes(mut t, 23.5)
     let went = down(mut t, "map_chunk", chunk)
     let want: List<String> = [
         "{cb("entity_destroy")}:021416",
@@ -1221,7 +1454,7 @@ fn what_would_glide_comes_back_anew() {
         "{cb("entity_metadata")}:17070a01{block_at(5, 105, 6)}ff",
         "{cb("set_passengers")}:140115",
     ]
-    assert(went[2..went.len()] == want, "{went[2..went.len()]}")
+    assert(went[3..went.len()] == want, "{went[3..went.len()]}")
 }
 
 @test
@@ -1234,19 +1467,22 @@ fn who_steers_goes_with_what_they_steer() {
     _ = down(mut t, "set_passengers", "1e0100")
     let turned = "4120000040a00000"
     assert(up(mut t, "vehicle_move", "{place(1.5, 40.5, 1.5)}{turned}") == ["{sb("vehicle_move")}:{place(1.5, 40.5, 1.5)}{turned}"])
-    _ = up(mut t, "vehicle_move", "{place(1.5, 40.0, 1.5)}{turned}")
-    _ = up(mut t, "vehicle_move", "{place(1.5, 39.5, 1.5)}{turned}")
+    var y = 40.5
+    while y > 23.5 {
+        y -= 0.5
+        _ = up(mut t, "vehicle_move", "{place(1.5, y, 1.5)}{turned}")
+    }
     // It waits for the horse to stand, and then for the chunk.
     let early = down(mut t, "map_chunk", chunk.copy())
     assert(early.len() == 1, "{early}")
-    _ = up(mut t, "vehicle_move", "{place(1.5, 39.5, 1.5)}{turned}")
+    _ = up(mut t, "vehicle_move", "{place(1.5, 23.5, 1.5)}{turned}")
     let went = down(mut t, "map_chunk", chunk.copy())
     // The number of the transaction, -31754.
-    let want: List<String> = ["{cb("vehicle_move")}:{place(1.5, 103.5, 1.5)}{turned}", "{cb("transaction")}:0083f600"]
-    assert(went.len() == 3 and went[0..2] == want, "{went[0..2]}")
+    let want: List<String> = ["{cb("vehicle_move")}:{place(1.5, 87.5, 1.5)}{turned}", "{cb("transaction")}:0083f600"]
+    assert(went.len() == 4 and went[2..4] == want, "{went[2..4]}")
     // One that was on its way, from which the horse goes back, the answer, and the next.
-    assert(up(mut t, "vehicle_move", "{place(1.5, 39.4, 1.5)}{turned}") == [])
-    assert(up(mut t, "vehicle_move", "{place(1.5, 103.5, 1.5)}{turned}") == [])
-    assert(up(mut t, "vehicle_move", "{place(1.5, 103.0, 1.5)}{turned}") == ["{sb("vehicle_move")}:{place(1.5, 39.0, 1.5)}{turned}"])
+    assert(up(mut t, "vehicle_move", "{place(1.5, 23.4, 1.5)}{turned}") == [])
+    assert(up(mut t, "vehicle_move", "{place(1.5, 87.5, 1.5)}{turned}") == [])
+    assert(up(mut t, "vehicle_move", "{place(1.5, 87.0, 1.5)}{turned}") == ["{sb("vehicle_move")}:{place(1.5, 23.0, 1.5)}{turned}"])
     assert(up(mut t, "transaction", "0083f600") == [])
 }

@@ -7,18 +7,18 @@
     "time set 6000",
     "weather clear",
     "gamemode creative {player}",
+    "effect give {player} minecraft:resistance infinite 4 true",
+    "scoreboard objectives add dug_and_placed dummy",
     "tp {player} 121.5 60 121.5 0 0",
     "forceload add 96 96 143 143"
   ],
   "steps": [
     { "wait": 3000 },
+    { "command": "fill 96 0 96 143 0 143 minecraft:stone" },
     { "command": "fill 118 -60 118 124 90 124 minecraft:stone outline" },
     { "command": "fill 119 -60 119 123 90 123 minecraft:air" },
     { "command": "fill 118 -60 124 124 90 124 minecraft:stone_bricks" },
-    { "command": "gamemode survival {player}" },
     { "command": "effect give {player} minecraft:slow_falling infinite 0 true" },
-    { "command": "effect give {player} minecraft:resistance infinite 4 true" },
-    { "command": "gamemode creative {player}" },
     { "command": "tp {player} 121.5 62 121.5 0 0" },
     { "record": "digs on the way down", "marks": "(C>S play teleport_confirm 0x00 5B|S>C play window_items)" },
     { "press": "left" },
@@ -27,7 +27,8 @@
     { "cut": 1 },
     { "wait": 1000 },
     { "shot": "after the way down" },
-    { "command": "fill 118 -60 124 124 90 124 minecraft:glass replace minecraft:air" },
+    { "command": "execute store result score dug dug_and_placed run fill 118 -60 124 124 90 124 minecraft:glass replace minecraft:air" },
+    { "expect": "score dug dug_and_placed matches 1.." },
     { "command": "fill 118 -60 124 124 90 124 minecraft:stone_bricks" },
     { "command": "item replace entity {player} weapon.mainhand with minecraft:gold_block 64" },
     { "command": "tp {player} 121.5 62 121.5 0 0" },
@@ -36,7 +37,10 @@
     { "release": "right" },
     { "wait": 1000 },
     { "shot": "after placing" },
-    { "command": "fill 119 -60 119 123 90 123 minecraft:air replace minecraft:gold_block" },
+    { "command": "execute store result score placed dug_and_placed run fill 119 -60 119 123 90 123 minecraft:air replace minecraft:gold_block" },
+    { "expect": "score placed dug_and_placed matches 1.." },
+    { "command": "scoreboard objectives remove dug_and_placed" },
+    { "expect": "entity @a[name={player},nbt={Health:20.0f}]" },
     { "command": "effect clear {player}" }
   ]
 }

@@ -55,9 +55,8 @@ function arrival (protocol, place) {
   const chunkId = packetTable(V, 'play', 'toClient').byName.get('map_chunk')
   const chunk = { ...parsePacket(V, 'play', 'toClient', out.slice(configuration).find(p => p[0] === chunkId)).data, blockEntities: [] }
   server('position', { teleportId: 1, ...place, dx: 0, dy: 0, dz: 0, yaw: 0, pitch: 0, flags: 0 })
-  // Up to 1.16.5 the lowest block of a world, here 64 below 0, is at 0.
-  const lift = protocol < 755 ? 64 : 0
-  const here = () => ({ ...place, y: place.y + lift, onGround: true, flags: { onGround: true, hasHorizontalCollision: false } })
+  // This high above the ground the heights are the server's in every game (docs/dev/WHOLE_HEIGHT.md).
+  const here = () => ({ ...place, onGround: true, flags: { onGround: true, hasHorizontalCollision: false } })
   const step = () => player('position', here())
   // The world is held back from here until the player has said what became of the pack.
   server('chunk_batch_start', {})

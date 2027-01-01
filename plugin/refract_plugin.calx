@@ -457,7 +457,12 @@ fn tell_of_clicks(net: NetCtx) {
 fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, told: mut lost.Told, asking: mut Asking, player: String, protocol: i32, direction: u32, packet: u32) -> u64 ! AbiError {
     let way = if direction == DIRECTION_CLIENTBOUND { Bound.Clientbound } else { Bound.Serverbound }
     let id = i32.wrap(packet)
-    if t.times() { t.clock(tick(net)) }
+    if t.times() {
+        let now = tick(net)
+        var ms: i64? = none
+        if t.times_moves(now) { if let ok(at) = net.server_now_millis() { ms = some(at) } }
+        t.clock(now, millis: ms)
+    }
     if way == Bound.Clientbound and asking.listens(packet) and asking.takes(packet, try net.packet_read()) {
         if asking.waits() { asking.send(net, CURRENT, protocol, tick(net)) }
         try net.packet_cancel()

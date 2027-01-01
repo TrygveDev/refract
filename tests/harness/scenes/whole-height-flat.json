@@ -1,0 +1,31 @@
+{
+  "view": 16,
+  "max_fps": 60,
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "time set 6000",
+    "weather clear",
+    "gamemode creative {player}"
+  ],
+  "steps": [
+    { "wait": 9000 },
+    { "command": "fill 6 -60 6 10 -20 10 minecraft:bricks" },
+    { "command": "fill -10 -60 6 -6 40 10 minecraft:gold_block" },
+    { "command": "fill -1 39 -1 1 39 1 minecraft:glass" },
+    { "command": "fill -1 59 -1 1 59 1 minecraft:glass" },
+    { "command": "fill -1 99 -1 1 99 1 minecraft:glass" },
+    { "wait": 1000 },
+    { "command": "tp {player} 0.5 40 0.5 0 60" },
+    { "wait": 5000 },
+    { "shot": "the plain from y 40" },
+    { "command": "tp {player} 0.5 60 0.5 0 60" },
+    { "wait": 5000 },
+    { "shot": "the plain from y 60" },
+    { "command": "tp {player} 0.5 100 0.5 0 60" },
+    { "wait": 5000 },
+    { "expect": "entity @a[name={player},x=0,y=99,z=0,dx=1,dy=2,dz=1]" },
+    { "shot": "the plain from y 100" }
+  ]
+}

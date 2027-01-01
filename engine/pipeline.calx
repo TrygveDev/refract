@@ -104,6 +104,7 @@ import spyglass.{Eye, Spyglass, flown, spyglass}
 import state.{Bound, Dir, Side, State, bound_name, client_side, state_name, states, table_index}
 import steps.s777_778.marks.{LIGHT, MARKED, holds_message}
 import step.{Action, Hop, Names, Places, Step, Unhandled, listed, mistakes, resolve}
+import strides.{Said, Strides}
 import version.{CONFIGURATION_FROM, describe, index_in, path, step_name}
 import types.column.{Column}
 import types.parts.{Parts}
@@ -1268,6 +1269,15 @@ impl Output {
         return self.bytes[packet.start..packet.end]
     }
 
+    // A keep-alive answers the server's clock, independently of where the player is.
+    fn spread(mut self, moves: mut Strides) {
+        let reply = moves.keep_alive
+        for p in self.to_server { if p.id != reply { moves.add(Said { id: p.id, body: self.body(p) }) } }
+        self.to_server.retain(|p| p.id == reply)
+        if self.to_client.is_empty() and self.to_server.is_empty() { self.bytes.clear() }
+        while let one = moves.next() { self.push(Bound.Serverbound, one.id, one.body) }
+    }
+
     /// Adds a packet to the end of `out` as an uncompressed frame: length, ID, body.
     pub fn frame(self, packet: Packet, out: mut List<u8>) ! WireError {
         try put_packet(mut out, packet.id, self.bytes, packet.start, packet.end)
@@ -1385,6 +1395,9 @@ pub struct Translator {
     portions: Portions = Portions {}
     // Whether there is anything of either: every packet asks, and a flag costs none of them a call.
     portioned: bool = false
+    // What the player's game says at once after the world has moved, and whether it is looked at.
+    strides: Strides = Strides {}
+    strided: bool = false
     late_work: i64? = none
     // Whether the host was asked to come back for what is left of them.
     called: bool = false
@@ -1620,6 +1633,7 @@ impl Translator {
         if way == Bound.Serverbound and self.jets.any() { return none }
         // And the land that goes a portion a tick, which everything for the client is behind.
         if self.portioned { return none }
+        if self.strided and (way == Bound.Serverbound or id == self.strides.corrects) { return none }
         // So can it be about a mob that waits, or take one that is ready along.
         if way == Bound.Clientbound and self.arrivals.waits() {
             return none
@@ -1657,6 +1671,7 @@ impl Translator {
         self.work_left = CLIENT_WORK
         self.busy = 0
         let heard = if way == Bound.Serverbound { self.hear(id, body) } else { Heard.Other }
+        if self.strided and way == Bound.Clientbound and id == self.strides.corrects { self.strides.set_back() }
         let skipped = way == Bound.Serverbound and self.skips(id, body)
         if way == Bound.Serverbound and self.session.state(0usize, way) == State.Handshake {
             self.handshake(id, body, mut out)
@@ -1709,6 +1724,15 @@ impl Translator {
         if self.taking.click != none or self.taking.turn != none { self.go_on_clicking(mut out) }
         self.note_checksums(out)
         if self.portioned { self.portion(mut out) }
+        if self.strided { self.spread_moves(way, mut out) }
+    }
+
+    // Gives the server no more of the player's moves in a tick than it takes (`strides`).
+    fn spread_moves(mut self, way: Bound, out: mut Output) {
+        if way == Bound.Serverbound { self.strides.turn() }
+        if not out.to_server.is_empty() or self.strides.waits() { out.spread(mut self.strides) }
+        if self.strides.asks() { out.wakes = true }
+        self.strided = not self.strides.over()
     }
 
     // Sends the client a tick's portion of what a step has fetched, once it has, and keeps whatever else there is for it behind that (`portions`).
@@ -3132,11 +3156,15 @@ impl Translator {
     /// player an effect again with the time it has left, a mob is near that is heard by the clock, some
     /// mobs are shown as they are, or the client gets something a portion a tick.
     pub fn times(self) -> bool {
-        return self.held != none or self.routes.value.dig_speeds != none or self.voiced.ticks() or not self.likeness.is_idle() or self.portioned
+        return self.held != none or self.routes.value.dig_speeds != none or self.voiced.ticks() or not self.likeness.is_idle() or self.portioned or self.strided
     }
 
-    /// The host's clock, in server ticks. Call it before a packet while `times`.
-    pub fn clock(mut self, tick: i64) {
+    /// Only the first packet of a tick after a shift needs the wall clock as well.
+    pub fn times_moves(self, tick: i64) -> bool { return self.strided and tick != self.digger.now }
+
+    /// The host's clock, in server ticks. Hosts without a wall clock count 50 ms to a tick.
+    pub fn clock(mut self, tick: i64, millis: i64? = none) {
+        if self.times_moves(tick) { self.strides.clock(tick, millis ?? (tick * 50)) }
         self.digger.now = tick
         if let h = mut self.held {
             h.clock(tick)
@@ -3591,7 +3619,7 @@ impl Translator {
         let lo_node = if lo_first { k } else { k + 1usize }
         let hi_node = if lo_first { k + 1usize } else { k }
         let (lo_up, lo_down, hi_up, hi_down) = self.session.around(lo_node, hi_node)
-        let call = Call { handler: usize.wrap(i32(hop.handler)), lo: self.routes.value.steps[k].value.lo, hi: self.routes.value.steps[k].value.hi, dir: dir, bound: way, state: state, lo_serverbound: lo_up, lo_clientbound: lo_down, hi_serverbound: hi_up, hi_clientbound: hi_down, diagnose: self.diagnosing, tick: self.digger.now, dressed: self.digger.dressed.on }
+        let call = Call { handler: usize.wrap(i32(hop.handler)), lo: self.routes.value.steps[k].value.lo, hi: self.routes.value.steps[k].value.hi, dir: dir, bound: way, state: state, lo_serverbound: lo_up, lo_clientbound: lo_down, hi_serverbound: hi_up, hi_clientbound: hi_down, diagnose: self.diagnosing, tick: self.digger.now, dressed: self.digger.dressed.on, shifted: self.strided }
         let out_buffer = if hop.action == Action.Custom { self.buffer() } else { self.room(body.len()) }
         let io = self.session.run(k, Io { call: call, r: Reader.within(body, work), w: Writer.on(out_buffer), effects: [], bytes: self.buffer(), fault: none })
         self.stats.handlers += 1
@@ -3779,6 +3807,7 @@ impl Translator {
                 Effect.Haunts(on) => self.likeness.haunt(on),
                 Effect.Woke => {
                     self.called = false
+                    self.strides.turn()
                     self.likeness.woke(self.digger.now)
                     if self.doings.woken(self.digger.now) { self.moves_at = self.digger.now }
                     // A beat asks by itself, but there may have been one in this tick.
@@ -3854,6 +3883,13 @@ impl Translator {
         self.late_work = left
         self.alike.forget()
         self.likeness.again()
+        let up = table_index(State.Play, Bound.Serverbound)
+        let last = self.session.nodes() - 1usize
+        var moves: List<i32> = []
+        for name in ["position", "position_look", "look", "flying"] { moves.push(id_of(self.routes.value, last, up, name)) }
+        self.strides.begin(moves, id_of(self.routes.value, last, up, "vehicle_move"), id_of(self.routes.value, last, t, "vehicle_move"), self.digger.now)
+        self.strides.keep_alive = id_of(self.routes.value, last, up, "keep_alive")
+        self.strided = true
     }
 
     // Takes out what a step has set aside, for `portion` to send in front of whatever comes from now on in this call.
@@ -3972,6 +4008,22 @@ fn an_output_keeps_packets_in_order_and_clears() {
     out.clear()
     assert(out.bytes.len() == 0usize and out.to_client.len() == 0usize and out.to_server.len() == 0usize)
     assert(out.close == none and out.problems.len() == 0usize)
+}
+
+@test
+fn a_keep_alive_passes_waiting_moves_but_a_click_does_not() {
+    var moves = Strides { keep_alive: 7 }
+    moves.begin([1], 3, 4, 10)
+    var out = Output.new()
+    out.push(Bound.Serverbound, 1, [10])
+    out.push(Bound.Serverbound, 9, [11])
+    out.push(Bound.Serverbound, 7, [12, 13])
+    out.spread(mut moves)
+    assert(out.to_server.len() == 1 and out.to_server[0].id == 7 and out.body(out.to_server[0]) == [12, 13])
+    out.clear()
+    moves.turn()
+    out.spread(mut moves)
+    assert(out.to_server.len() == 2 and out.body(out.to_server[0]) == [10] and out.body(out.to_server[1]) == [11])
 }
 
 @test

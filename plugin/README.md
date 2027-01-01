@@ -55,8 +55,8 @@ You can also look up a specific [item](../docs/ITEMS.md), [block texture](../doc
 ### In the game
 
 - **Chat on 1.19.2 and older.** In online mode, other players cannot see your messages unless the owner [allows unsigned chat](#chat-on-a-server-in-online-mode).
-- **World height on 1.16.5 and older.** You see the bottom 256 blocks of the overworld by default. The owner can [start at y 0](#true-heights)
-  or try [`whole_height = true`](#the-whole-height) to move those 256 blocks with you.
+- **World height on 1.16.5 and older.** You see 256 of the 384 blocks of the overworld at a time, those around you. You can go, dig and build
+  at every height, but in a deep mine, and high up beside a tall building, [the height on F3 is 64 off](#the-whole-height).
 - **Elytra on 1.8.** Press jump twice in the air to open them. Turns lag a little. Hitting a wall hurts more on a slow connection.
 - **Candles on 1.16.5 and older.** One quick click breaks a candle. On 26.4.1 you have to hold the button briefly.
 - **Bundles on 1.17 to 1.20.4.** On a slow connection you may briefly see the previous contents of the window.
@@ -136,8 +136,8 @@ Refract draws new textures over nearby blocks such as stairs, doors and signs. F
 | 1.9 to 1.12.2 | Invisible armor stands hold the textures within 32 blocks. On 1.12.2, a block that changes direction, such as a copper door opening, briefly flickers. |
 | 1.8 | Refract uses one armor stand per face of a full block, up to 256 stands. A wall of planks, concrete, bricks or logs looks right up to about nine blocks away. |
 
-On 1.16.5 and older, the pack also hides clouds that would appear [just above sea level](#true-heights) as white boxes on beaches.
-With `whole_height = true` or `true_heights = true`, clouds appear at the right height and the pack leaves them alone.
+With `whole_height = false`, the pack also hides the clouds on 1.16.5 and older. They would appear [just above sea level](#true-heights) as white boxes on beaches.
+By default, and with `true_heights = true`, clouds are up in the sky and the pack leaves them alone.
 
 ### If a town runs slowly
 
@@ -448,7 +448,7 @@ If you misspell a key or use the wrong type of value, Refract warns you at start
 | `newer_textures_joined_mb` | `25` | Maximum size in MB of [your pack](#a-resource-pack-of-your-own) for combining with Refract's on 1.20.2 and older. Choose 0 to 50. Set 0 to disable combining. |
 | `attack_cooldown_1_8` | `true` | Shows a thin line under the crosshair on 1.8 while a weapon recharges after a hit. The line uses a subtitle and yields to server titles. It never appears if attack speed is high enough to remove the cooldown. |
 | `newer_textures_source` | `""` | Alternate URL for Minecraft 26.4.1's `client.jar` if the server cannot reach Mojang. The host must support range requests. |
-| `whole_height` | `false` | Lets players on 1.16.5 and older reach [the whole height](#the-whole-height) of the world, 256 blocks at a time. |
+| `whole_height` | `true` | Lets players on 1.16.5 and older reach [the whole height](#the-whole-height) of the world, 256 blocks at a time. With `false` they always see the same 256. |
 | `true_heights` | `false` | Chooses [which 256 blocks](#true-heights) those players see when `whole_height = false`. |
 | `debug` | `false` | Enables [debug mode](#debug-mode). |
 | `trace` | `false` | Also logs packets for each connection. Requires `debug = true`. |
@@ -460,30 +460,34 @@ If you misspell a key or use the wrong type of value, Refract warns you at start
 
 The overworld on 26.4.1 is 384 blocks tall, from y -64 to 319. Minecraft 1.16.5 and older can show only 256 blocks, from y 0 to 255.
 
-By default those players always see [the same 256 blocks](#true-heights).
-Set `whole_height = true` to move that view as they travel. They can then explore, dig and build at every height.
-This option is new and stays off by default until it has had more testing.
+Refract moves that view with those players, so they can explore, dig and build at every height.
 
 | Where you go | Server heights you see | Height on F3 |
 |---|---|---|
-| Down below y 40 | y -64 to 191 | 64 too high |
-| Back between y 56 and 176 | y 0 to 255 | Same as the server |
-| Up above y 208 | y 64 to 319 | 64 too low |
+| Nearly everywhere | y 0 to 255 | Same as the server |
+| In a mine, usually below y 32 on the way down and up to y 56 on the way back | y -64 to 191 | 64 too high |
+| High up, usually from y 224 near a tall building and down to y 208 on the way back | y 64 to 319 | 64 too low |
 
-**Use the server height in chat, on signs and in commands.** Check the difference before writing down the coordinates of your base.
-Between y 56 and 176, F3 always agrees with the server. In a command such as `/tp`, Tab fills in `~ ~ ~` for your own position,
+**Use the server height in chat, on signs and in commands.** In a mine, take 64 off what F3 shows before you write down the coordinates of your base.
+A minimap or another client mod shows the same height as F3. `~` in a command is always right, and Tab after `/tp` fills in `~ ~ ~` for your own position,
 even if you are looking at a block.
 
-The view shifts when you cross the outer limits and shifts back between y 56 and 176.
-In a mine the picture may briefly freeze. In the air the ground may disappear for up to a second on a slow connection.
-Mobs disappear for a fifth of a second.
+When the view shifts, the game has to load the land again. The picture can pause, especially on 1.13.2.
+On a slow line the ground can disappear for about a second. If you fall fast, the server can put you back part of the way.
+The view shifts less often if you keep crossing the same height. From the ground a tall tower ends at y 255.
+Over a flat world with the ground below y 0 the low view can stay up to y 160. From higher up, over a deep quarry or where most plots are built up,
+you can see sky below y 0. To keep that ground in sight, set both `whole_height` and `true_heights` to `false`.
+On 1.8 to 1.13.2 the view also shifts when you fly above y 255 over open land.
 
 The Nether, the End and other worlds up to 256 blocks tall never shift. Players on 1.17 and newer always see the whole world.
 
+With `whole_height = false` the view never shifts, and `true_heights` chooses where it is.
+An update keeps that setting if it is already in `plugins/refract/config.toml`. To use the moving view, change it to `whole_height = true` and restart the server.
+
 ## True heights
 
-With `whole_height = false`, the default, `true_heights` chooses which 256 blocks of the overworld players on 1.16.5 and older see.
-With `whole_height = true`, Refract ignores `true_heights`.
+With `whole_height = false`, `true_heights` chooses which 256 blocks of the overworld players on 1.16.5 and older see.
+With `whole_height = true`, the default, Refract ignores `true_heights`.
 
 **Keep `true_heights = false` in flat worlds and anywhere the ground is below y 0.**
 The default flat world lies at y -64 to -61. With `true` these players get stuck under bedrock.

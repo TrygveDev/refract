@@ -17,7 +17,7 @@ module steps.s754_755.world
 import nbt.tag.{Form, copy, read, skip, write}
 import std.nbt.{Tag}
 import steps.s754_755.store.{Store}
-import steps.s754_755.window.{best}
+import steps.s754_755.window.{best, chunk_of}
 import types.chunk.{bits_for}
 import types.tiles.{copy_lifted, number_at}
 import types.v116
@@ -179,7 +179,7 @@ pub fn dimension(store: mut Store, whole: bool, true_heights: bool, r: mut Reade
     store.bottom = shape.bottom
     store.sections = shape.sections
     let moves = whole and shape.sections > OLD_SECTIONS
-    store.first = if moves { best(shape.bottom, shape.sections, SEA, none) } else if true_heights { shape.bottom } else { 0 }
+    store.first = if moves { best(shape.bottom, shape.sections, SEA, none, false) } else if true_heights { shape.bottom } else { 0 }
     store.window.enter(moves, store.first)
     write(mut w, Form.Named, some(Tag.Compound(old_dimension(element))))
 }
@@ -250,12 +250,12 @@ fn bit(words: List<i64>, i: i32) -> bool {
 
 /// `map_chunk` (vanilla `level_chunk`): `groundUp` back in (1.17 sends whole
 /// chunks only), the bit set of sections as a VarInt, the biomes always 1,024, the sections'
-/// block states mapped (`types.v116`). `first` is `Store.first`, or what it will be. Gives the client's sections with blocks in them, and the
-/// biomes.
+/// block states mapped (`types.v116`). `first` is `Store.first`, or what it will be. Gives the client's sections with blocks in them, the
+/// biomes, and the highest of the server's sections with blocks, counted from the lowest, or -1.
 ///
 /// `was` is the chunk as `Store.anew` knows it, if the client may have it already. It gets that as a change of the one it has, so without biomes: up to 1.12.2 it
 /// would make a new one out of a whole one, without the entities that are in it (`Chunk.entityLists`).
-pub fn chunk(store: Store, first: i32, was: i64?, r: mut Reader, w: mut Writer) -> (i32, List<i32>) ! Error {
+pub fn chunk(store: Store, first: i32, was: i64?, r: mut Reader, w: mut Writer) -> (i32, List<i32>, i32) ! Error {
     try r.copy_to(mut w, 8usize)
     let mask = try r.bitset(MAX_LIST)
     let heightmaps = try read(mut r, Form.Named)
@@ -271,6 +271,7 @@ pub fn chunk(store: Store, first: i32, was: i64?, r: mut Reader, w: mut Writer) 
     var out = Writer.room(size)
     var kept = 0
     var emptied = 0
+    var top = -1
     var gone = Writer.new()
     for k in 0..(store.sections) {
         // The client's section.
@@ -288,6 +289,7 @@ pub fn chunk(store: Store, first: i32, was: i64?, r: mut Reader, w: mut Writer) 
             }
             continue
         }
+        top = k
         if floor {
             var above = Writer.new()
             try v116.section(store.down, mut r, mut above)
@@ -320,7 +322,7 @@ pub fn chunk(store: Store, first: i32, was: i64?, r: mut Reader, w: mut Writer) 
         for _ in 0usize..entities {
             try copy(mut r, mut w, Form.Named, Form.Named)
         }
-        return (blocks, biomes)
+        return (blocks, biomes, top)
     }
     let by = lift_in(store, first)
     var shown_entities = Writer.new()
@@ -336,7 +338,19 @@ pub fn chunk(store: Store, first: i32, was: i64?, r: mut Reader, w: mut Writer) 
     }
     w.varint(count)
     w.raw(shown_entities.into_bytes())
-    return (blocks, biomes)
+    return (blocks, biomes, top)
+}
+
+/// `map_chunk` of the chunk `k` that the client has (`window.key`), with nothing in it: a part of it without a section, the heights or a block entity.
+pub fn same_chunk(k: i64, w: mut Writer) {
+    let (x, z) = chunk_of(k)
+    w.i32(x)
+    w.i32(z)
+    w.bool(false)
+    w.varint(0)
+    write(mut w, Form.Named, some(Tag.Compound(LinkedMap<String, Tag>())))
+    w.varint(0)
+    w.varint(0)
 }
 
 // A chunk without blocks gets one empty section, as its lowest: 1.16.5 reads a chunk with no

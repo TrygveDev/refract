@@ -110,6 +110,9 @@ impl Wings {
         if to == none { self.odd = -LANDLESS }
     }
 
+    /// The client's heights are `by` more from now on.
+    pub fn lifts(mut self, by: f64) { if let height = self.height { self.height = some(height + by) } }
+
     /// The player has come to the height `to`, or not moved, and stands on the ground or not.
     pub fn moved(mut self, to: f64?, stands: bool, glides: bool) {
         let from = self.height ?? (to ?? 0.0)

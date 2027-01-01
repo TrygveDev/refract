@@ -1,0 +1,327 @@
+/// What a player's game says when it goes on after it has stood still, as it does while it takes in all of the land again (`Ctx.moves_world`). It does up to ten of the ticks it
+/// has missed in one picture (`Timer.updateTimer`, 1.8.9 to 1.16.5 jars), so ten moves come at once. A server takes that for ten moves of one tick, and puts back a player who has come more
+/// than ten blocks with them (`ServerGamePacketListenerImpl.handleMovePlayer`: more than five in a tick count as one, "moved too quickly!"). Whoever falls has come 39 by then. So for some
+/// seconds after such a move the server gets no more in a tick than it takes, and whatever else the player says stays behind it, in the same order.
+///
+/// The host's clock doesn't go on in the same moment as the server's count of moves begins anew, so one of the server's ticks may have what went up in two of the host's.
+/// So what it takes goes for any two ticks in a row, and moves only go up as the player says something or in the turn the host gives (`turn`), not in the middle of a tick.
+module strides
+
+import wire.{Reader, Writer}
+
+/// How many moves the server gets in two ticks in a row.
+const MOST: i32 = 5
+
+/// How far a mount or a boat goes in two ticks in a row, in blocks, however many moves that is. A server takes ten. The first move of a tick always goes, so there is room for one more
+/// in front of it.
+const REACH: f64 = 9.5
+
+/// A slow computer can stand still several times after a shift. Stop after ten seconds even if moves still arrive together.
+const LASTS_MS: i64 = 10000
+
+/// Five moves in two ticks keep up with a game at 20 moves a second only while a tick takes at most 125 ms.
+const PAIR_MS: i64 = 250
+
+/// So many packets never wait. A player who says more is let go at once.
+const FULL: usize = 400
+
+/// How many ticks the host takes to give the engine a turn it has asked for (`Output.wakes`).
+const TURN: i64 = 3
+
+pub struct Said {
+    pub id: i32
+    pub body: List<u8>
+}
+
+pub struct Strides {
+    // The server's packets that say where the player is, and where what they steer is.
+    moves: List<i32> = []
+    steers: i32 = -1
+    // The server's packet that sets what they steer back.
+    pub corrects: i32 = -1
+    // Where that was as the tick before this one began and as this one did, the last place the server was told of, and whether it was told of one in this tick.
+    from: (f64, f64, f64)? = none
+    start: (f64, f64, f64)? = none
+    last: (f64, f64, f64)? = none
+    steered: bool = false
+    until_ms: i64? = none
+    // When we last counted the waiting packets, how many there were and whether to let them all go.
+    sample: (i64, i64, usize)? = none
+    release: bool = false
+    pub keep_alive: i32 = -1
+    tick: i64 = -1
+    left: i32 = MOST
+    went: i32 = 0
+    waiting: Deque<Said> = Deque<Said>()
+    open: bool = false
+    asked: i64? = none
+}
+
+impl Strides {
+    /// The world has moved in tick `now`.
+    pub fn begin(mut self, moves: own List<i32>, steers: i32, corrects: i32, now: i64) {
+        self.moves = moves
+        self.steers = steers
+        self.corrects = corrects
+        self.budget(now)
+        self.until_ms = none
+        self.sample = none
+        self.release = false
+    }
+
+    /// It is tick `now`.
+    fn budget(mut self, now: i64) {
+        if now == self.tick { return }
+        let follows = now == self.tick + 1
+        self.tick = now
+        self.left = if follows { MOST - self.went } else { MOST }
+        self.went = 0
+        self.from = if follows { self.start } else { self.last }
+        self.start = self.last
+        self.steered = false
+    }
+
+    /// Once per host tick. Compare whole pairs of ticks: one can have five moves and the next none.
+    pub fn clock(mut self, now: i64, ms: i64) {
+        self.budget(now)
+        if let end = self.until_ms {
+            if ms >= end { self.release = true }
+        } else {
+            self.until_ms = some(ms + LASTS_MS)
+        }
+        let count = self.waiting.len()
+        // Count even when nothing waits. On a slow server stop before the first burst of moves at gliding speed.
+        if let (tick, at, before) = self.sample {
+            if now - tick < 4 { return }
+            // Give a burst two pairs to clear. A falling boat can take longer on a healthy server.
+            if count >= before and (ms - at) * 2 >= PAIR_MS * (now - tick) { self.release = true }
+        }
+        self.sample = some((now, ms, count))
+    }
+
+    /// The server has set back what the player steers. Where it was before that is of no use any more, and each such move would set it back once more.
+    pub fn set_back(mut self) {
+        var kept = Deque<Said>()
+        while let one = self.waiting.pop_first() { if one.id != self.steers { kept.push_last(one) } }
+        self.waiting = kept
+        self.from = none
+        self.start = none
+        self.last = none
+    }
+
+    /// Moves may go up in this call.
+    pub fn turn(mut self) { self.open = true }
+
+    pub fn waits(self) -> bool { return not self.waiting.is_empty() }
+
+    /// Whether there is nothing more to do.
+    pub fn over(self) -> bool { return self.waiting.is_empty() and self.release }
+
+    pub fn add(mut self, one: own Said) {
+        self.waiting.push_last(one)
+        if self.waiting.len() >= FULL { self.release = true }
+    }
+
+    /// The next one, if this tick still has room for it.
+    pub fn next(mut self) -> Said? {
+        if self.release { return self.waiting.pop_first() }
+        if self.waiting.is_empty() { return none }
+        let id = self.waiting[0usize].id
+        if id == self.steers {
+            let to = place(self.waiting[0usize].body)
+            if not self.open or (self.steered and far(self.from, to) + far(self.last, to) > REACH) { return none }
+            self.steered = true
+            self.last = to
+        } else if self.moves.contains(id) {
+            if not self.open or self.left == 0 { return none }
+            self.left -= 1
+            self.went += 1
+        }
+        return self.waiting.pop_first()
+    }
+
+    /// Nothing more goes up in this call. Whether to ask the host for a turn, as the player may say nothing by themselves.
+    pub fn asks(mut self) -> bool {
+        self.open = false
+        if self.waiting.is_empty() {
+            self.asked = none
+            return false
+        }
+        if let at = self.asked { if self.tick >= at and self.tick < at + TURN { return false } }
+        self.asked = some(self.tick)
+        return true
+    }
+}
+
+// Where a move says that what the player steers is.
+fn place(body: List<u8>) -> (f64, f64, f64)? {
+    var r = Reader.new(body.copy())
+    let ok(x) = r.f64() else return none
+    let ok(y) = r.f64() else return none
+    let ok(z) = r.f64() else return none
+    return some((x, y, z))
+}
+
+// How far it is from one to the other, and too far if one isn't known.
+fn far(from: (f64, f64, f64)?, to: (f64, f64, f64)?) -> f64 {
+    let (x, y, z) = from else return REACH * 2.0
+    let (a, b, c) = to else return REACH * 2.0
+    return ((a - x) * (a - x) + (b - y) * (b - y) + (c - z) * (c - z)).sqrt()
+}
+
+// What goes to the server in tick `now`.
+fn said_in(all: mut Strides, now: i64) -> List<i32> {
+    var ids: List<i32> = []
+    all.clock(now, now * 50)
+    all.turn()
+    while let one = all.next() { ids.push(one.id) }
+    return ids
+}
+
+@test
+fn ten_moves_at_once_take_three_ticks() {
+    var c = Strides {}
+    c.begin([1, 2], 3, 4, 10)
+    // Moves with a click among them, which stays where it was.
+    for id in [1, 2, 1, 9, 1, 1, 9, 2, 1, 1, 1, 1] { c.add(Said { id: id, body: [] }) }
+    assert(said_in(mut c, 11) == [1, 2, 1, 9, 1, 1, 9] and c.waits() and c.asks() and not c.asks())
+    assert(said_in(mut c, 11) == [] and said_in(mut c, 12) == [])
+    assert(said_in(mut c, 13) == [2, 1, 1, 1, 1] and not c.waits() and not c.asks() and not c.over())
+    // One in each tick, as ever.
+    for tick in 15i64..30 {
+        c.add(Said { id: 1, body: [] })
+        assert(said_in(mut c, tick) == [1])
+    }
+    _ = said_in(mut c, 240)
+    assert(c.over())
+}
+
+// What the player steers is at `y`.
+fn steers_to(all: mut Strides, y: f64) {
+    var w = Writer.new()
+    w.f64(0.5)
+    w.f64(y)
+    w.f64(0.5)
+    all.add(Said { id: 1, body: [] })
+    all.add(Said { id: 3, body: w.into_bytes() })
+}
+
+@test
+fn a_boat_that_falls_goes_no_further_than_the_server_takes() {
+    for step in [1.0, 2.0, 3.0, 4.0] {
+        var c = Strides {}
+        c.begin([1, 2], 3, 4, 10)
+        steers_to(mut c, 100.0)
+        assert(said_in(mut c, 11) == [1, 3])
+        // It stood still for ten ticks, and goes on.
+        var y = 100.0
+        for _ in 0..9 {
+            y -= step
+            steers_to(mut c, y)
+        }
+        var way: List<f64> = []
+        for tick in 20i64..70 {
+            if tick < 50 {
+                y -= step
+                steers_to(mut c, y)
+            }
+            let before = c.last
+            _ = said_in(mut c, tick)
+            way.push(far(before, c.last))
+        }
+        assert(not c.waits(), "{step}: {way}")
+        for i in 1..way.len() { assert(way[i - 1] + way[i] < 10.0, "{step}: {way}") }
+    }
+}
+
+@test
+fn nothing_from_before_a_boat_was_set_back_goes_up() {
+    var c = Strides {}
+    c.begin([1, 2], 3, 4, 10)
+    for i in 0..6 { steers_to(mut c, 100.0 - 5.0 * f64(i)) }
+    assert(said_in(mut c, 11) == [1, 3, 1])
+    c.set_back()
+    steers_to(mut c, 100.0)
+    // The looks that went with them do no harm.
+    assert(said_in(mut c, 20) == [1, 1, 1, 1, 1, 3])
+    assert(c.last == some((0.5, 100.0, 0.5)))
+}
+
+@test
+fn moves_wait_for_the_player_or_the_host_and_nothing_else_does() {
+    var c = Strides {}
+    c.begin([1, 2], 3, 4, 10)
+    c.clock(11, 550)
+    c.add(Said { id: 9, body: [] })
+    c.add(Said { id: 1, body: [] })
+    c.add(Said { id: 9, body: [] })
+    // The server has said something, in the middle of its tick.
+    assert(c.next()!.id == 9 and c.next() == none and c.asks())
+    c.turn()
+    assert(c.next()!.id == 1 and c.next()!.id == 9 and c.next() == none and not c.asks())
+}
+
+@test
+fn a_burst_does_not_renew_the_ten_seconds() {
+    var c = Strides {}
+    c.begin([1, 2], 3, 4, 0)
+    c.clock(1, 1000)
+    for _ in 0..10 { c.add(Said { id: 1, body: [] }) }
+    // At 50 ms a tick only the deadline applies.
+    c.clock(201, 10999)
+    c.turn()
+    while let _ = c.next() {}
+    assert(c.asks() and not c.over())
+    c.clock(202, 11000)
+    while let _ = c.next() {}
+    assert(c.over() and not c.asks())
+}
+
+@test
+fn a_full_queue_goes_in_order_even_without_a_turn() {
+    var c = Strides {}
+    c.begin([1], 3, 4, 0)
+    c.add(Said { id: 1, body: [7] })
+    for _ in 2usize..FULL { c.add(Said { id: 9, body: [] }) }
+    assert(c.next() == none)
+    c.add(Said { id: 9, body: [8] })
+    assert(c.next()!.body == [7])
+    for _ in 2usize..FULL { assert(c.next()!.body.is_empty()) }
+    assert(c.next()!.body == [8] and c.over())
+}
+
+@test
+fn a_slow_server_stops_delaying_moves_before_a_glide_picks_up_speed() {
+    for ms in [50i64, 150i64] {
+        var c = Strides {}
+        c.begin([1], 3, 4, 0)
+        for tick in 1i64..=5 {
+            c.clock(tick, tick * ms)
+            c.turn()
+            c.add(Said { id: 1, body: [] })
+            assert(c.next()!.id == 1 and not c.asks())
+        }
+        assert(c.over() == (ms == 150))
+    }
+}
+
+@test
+fn ticks_of_150_ms_let_everything_through_when_moves_pile_up() {
+    var c = Strides {}
+    c.begin([1, 2], 3, 4, 0)
+    var sent: List<u8> = []
+    var got: List<u8> = []
+    for tick in 1i64..=10 {
+        c.clock(tick, tick * 150)
+        for id in [1, 2, 9, 1] {
+            sent.push(u8.wrap(sent.len()))
+            c.add(Said { id: id, body: [sent[sent.len() - 1]] })
+            c.turn()
+            while let one = c.next() { got.push(one.body[0usize]) }
+            _ = c.asks()
+        }
+        if tick == 4 { assert(c.waits()) }
+        if c.over() { break }
+    }
+    assert(c.over() and sent == got and not c.asks())
+}

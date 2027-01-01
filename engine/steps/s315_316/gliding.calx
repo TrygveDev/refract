@@ -118,12 +118,19 @@ impl Handler<Store> for Answers {
     }
 }
 
-/// `position`: the server puts the player somewhere.
+/// `position`: the server puts the player somewhere, or the client's world lies higher or lower from now on.
 struct Put {}
 impl Handler<Store> for Put {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.pass()
+        let start = ctx.r.mark()
+        if let by = try ctx.store.flight.lifted.told(mut ctx.r) {
+            ctx.store.flight.lifts(by)
+            ctx.store.wings.lifts(by)
+            return
+        }
         if not ctx.store.wings.needed { return }
+        ctx.r.seek(start)
         try ctx.r.skip(8usize)
         let height = try ctx.r.f64()
         try ctx.r.skip(16usize)

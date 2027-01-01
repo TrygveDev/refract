@@ -8,6 +8,7 @@
 module steps.s315_316.flight
 
 import std.math.{PI, cos, sin}
+import types.height.{Lifted}
 
 /// How hard the rocket pulls.
 const TOWARD: f64 = 1.5
@@ -57,6 +58,8 @@ pub struct Flight {
     rockets: List<i32> = []
     // Where the player was last.
     at: Way? = none
+    /// Whether the client's world was lifted and it hasn't heard of that yet.
+    pub lifted: Lifted = Lifted {}
     pub yaw: f64 = 0.0
     pub pitch: f64 = 0.0
     // The speed the client was sent last, and for how many moves it is still good.
@@ -160,6 +163,15 @@ impl Flight {
 }
 
 impl Flight {
+    /// The client's heights are `by` more from now on.
+    pub fn lifts(mut self, by: f64) { if let at = self.at { self.at = some(Way { x: at.x, y: at.y + by, z: at.z }) } }
+
+    /// Where the player is that the client says to be at `to`.
+    pub fn heard(mut self, to: Way) -> Way {
+        let at = self.at else return to
+        return Way { x: to.x, y: self.lifted.height(to.y, at.y), z: to.z }
+    }
+
     /// The server has put the player somewhere, where they stand still.
     pub fn placed(mut self) {
         self.at = none
@@ -313,8 +325,8 @@ fn who_hits_a_wall_or_stands_is_pushed_no_further() {
 }
 
 // A player who falls for `falls` ticks, opens their elytra, looks where `looks` says for each tick after it, and meets a wall in the south at `wall`. In the newest game, or in
-// 1.8, where an answer needs `late` ticks. Gives where they are after each tick of the glide.
-fn flies(late: usize?, falls: i32, turns: fn(i32) -> (f64, f64), ticks: i32, wall: f64 = 1e9) -> List<Way> {
+// 1.8, where an answer needs `late` ticks. In the tick `lifted` the client's world comes to lie 64 blocks lower. Gives where they are after each tick of the glide.
+fn flies(late: usize?, falls: i32, turns: fn(i32) -> (f64, f64), ticks: i32, wall: f64 = 1e9, lifted: i32 = 1000) -> List<Way> {
     var f = Flight { player: 7 }
     var (at, v, out) = (Way { y: 200.0 }, Way { z: 0.2 }, List<Way>())
     // What is on its way to the client.
@@ -345,7 +357,14 @@ fn flies(late: usize?, falls: i32, turns: fn(i32) -> (f64, f64), ticks: i32, wal
                 f.yaw = yaw
                 f.pitch = pitch
             }
-            let told = f.guided(some(at), false)
+            if tick == lifted {
+                f.lifted = Lifted { by: -64.0 }
+                f.lifts(-64.0)
+            }
+            // It has yet to hear of it.
+            let lower = if tick >= lifted + i32.wrap(late ?? 0usize) { 64.0 } else { 0.0 }
+            let place = f.heard(Way { x: at.x, y: at.y - lower, z: at.z })
+            let told = f.guided(some(place), false)
             assert((told != none) == (tick >= 0))
             if tick >= 0 { sent.push(told) }
             // 1.8 as it flies, without a word.
@@ -370,6 +389,15 @@ fn who_is_told_of_the_glide_goes_the_same_way() {
             let off = between(way[199usize], goal[199usize - late])
             assert(off < most + f64.nearest(late), "{late}: {off}, {way[199usize]} instead of {goal[199usize - late]}")
         }
+    }
+}
+
+@test
+fn who_glides_as_the_world_comes_to_lie_lower_goes_on() {
+    let ahead = |_: i32| (0.0, 5.0)
+    for late in [1usize, 2, 4, 6] {
+        let (goal, way) = (flies(some(late), 10, ahead, 120), flies(some(late), 10, ahead, 120, lifted: 40))
+        for tick in 0usize..120 { assert(between(way[tick], goal[tick]) < 0.001, "{late}, tick {tick}: {way[tick]} instead of {goal[tick]}") }
     }
 }
 

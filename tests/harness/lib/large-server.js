@@ -134,7 +134,7 @@ const NONE = { add_player: false, initialize_chat: false, update_game_mode: fals
 /**
  * `{ join, cases }`: the frames of a join up to the game, and `[{ name, often, frames }]`. `often` is for what
  * comes many times a minute; the rest comes with a join, a window or a new place. `stay` is a player who walks on: `rounds` times a
- * new chunk and an animal with it. What lies more than 40 chunks behind the server takes away, as one does. `place` puts the player
+ * new chunk and an animal with it. What lies more than 40 chunks behind the server takes away, as one does. `joinAt` starts the player
  * somewhere, `view` is every chunk they see from there with a view of 10, and `crowd` 400 animals and vehicles.
  */
 export function largeServer () {
@@ -227,11 +227,15 @@ export function largeServer () {
     ...i < 40 ? [] : [send('unload_chunk', { chunkX: 10 + i - 40, chunkZ: 4 }), send('entity_destroy', { entityIds: [5000 + i - 40] })]
   ]).flat()
   const put = (id, type, i) => send('spawn_entity', { entityId: id, objectUUID: uuid(id), type: entities.get(type), x: i % 20, y: 70, z: Math.floor(i / 20), velocity: { x: 0, y: 0, z: 0 }, pitch: 0, yaw: 0, headPitch: 0, objectData: 0 })
-  const place = (x, y, z) => send('position', { teleportId: 2, x, y, z, dx: 0, dy: 0, dz: 0, yaw: 0, pitch: 0, flags: {} })
+  const join = out.map(payload => frame(payload))
+  const joinAt = (x, y, z) => {
+    const at = frames.findIndex((f, i) => i >= configuration && f.id === table.byName.get('position'))
+    return join.with(at, send('position', { ...ofCapture('position'), x, y, z }))
+  }
   const grid = many(441, i => [Math.floor(i / 21) - 10, i % 21 - 10]).sort((a, b) => Math.max(...a.map(Math.abs)) - Math.max(...b.map(Math.abs)))
   const view = () => grid.map(([x, z]) => send('map_chunk', { ...chunk, x, z }))
   const crowd = [...many(300, i => put(7000 + i, 'cow', i)), ...many(50, i => put(7500 + i, 'minecart', i)), ...many(50, i => put(7600 + i, 'oak_boat', i))]
-  return { join: out.map(payload => frame(payload)), cases, stay, view, crowd, place }
+  return { join, cases, stay, view, crowd, joinAt }
 }
 
 const flags = (type, suggests, runs) => ({ unused: 0, allows_restricted: 0, has_custom_suggestions: suggests, has_redirect_node: 0, has_command: runs, command_node_type: type })

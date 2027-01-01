@@ -2537,7 +2537,8 @@ fn who_got_the_servers_alone_gets_the_joined_pack_once_it_is_made() ! Error {
 fn of_another(client: i32, kept: List<u8>) -> List<u8> {
     var out = kept.copy()
     var found = 0
-    for sum in [pack_for(client)!.sha1, String(JOINED_SHA1)] {
+    // The joined pack remembers which of Refract's two packs it was made from, with clouds or without.
+    for sum in [pack_for(client)!.sha1, pack_for(client, true)!.sha1, String(JOINED_SHA1)] {
         let ours = sum.to_bytes()
         for at in 0usize..=kept.len() - ours.len() {
             if kept[at..at + ours.len()] != ours[..] { continue }

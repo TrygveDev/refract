@@ -266,7 +266,7 @@ impl Handler<Store> for UpdateTime {
 }
 
 fn go_on(ctx: mut Ctx<Store>) {
-    let rate = ctx.store.pace.rate()
+    let rate = ctx.store.pace.rate(ctx.words.client, ctx.shifted())
     for _ in 0..ctx.store.pace.due() {
         var answer = Writer.new()
         answer.f32(rate)

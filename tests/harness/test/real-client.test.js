@@ -12,7 +12,7 @@ import { SPOT, off, place, targets } from '../lib/real-client/clicks.js'
 import { toolsReady } from '../lib/real-client/display.js'
 import { meeting, partOf, sceneForAll, shared } from '../lib/real-client/several.js'
 import { PICTURE, galleryOf, pictures, spot } from '../lib/real-client/gallery.js'
-import { startFilm } from '../lib/real-client/film.js'
+import { standstills, startFilm } from '../lib/real-client/film.js'
 import { lineOf, startGate } from '../lib/real-client/gate.js'
 import { asksWhatIsHeard, byMark, hears, judgeOf, playedIn } from '../lib/real-client/heard.js'
 import { errors, inScene, newTroubles, rawKeys, shape, troubles, withoutBroken, withoutUnread, inWords, withoutLateItems, withoutSoundEngine } from '../lib/real-client/logs.js'
@@ -756,6 +756,12 @@ test('a film has every picture once, and a sheet for the time around each mark',
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
 
+test('a film says how long the screen stood still around each mark', () => {
+  // A picture every 20 ms, but for 300 ms from 1,000 on.
+  const times = Array.from({ length: 200 }, (_, n) => n * 20).filter(time => time <= 1000 || time >= 1300)
+  assert.deepEqual(standstills(times, [1100, 3000, 9000]), [300, 20, 0])
+})
+
 test('the screen is read out of the file it is kept in, and what the game draws one after another comes on one sheet', () => {
   const [width, height, colors] = [3, 2, 1]
   const head = Buffer.alloc(100 + colors * 12)
@@ -791,6 +797,17 @@ test('pictures of the same name stand beside each other, from the oldest version
       ['in bed', ['1.8.9', '1.16.5', '26.4.1']]
     ])
   } finally { fs.rmSync(root, { recursive: true, force: true }) }
+})
+
+test('only 1.8 opens the elytra with two presses of jump', async () => {
+  const glide = sceneFrom({ steps: [{ glide: true }] })
+  for (const version of ['1.8.9', '1.9.4', '1.16.5', '26.4.1']) {
+    const keys = []
+    const display = { keyDown: key => keys.push(key), keyUp: key => keys.push('up ' + key) }
+    await glide({ display, client: { version, lines: [] }, check: (_, run) => run(), sleep: () => {} })
+    const press = ['space', 'up space']
+    assert.deepEqual(keys, version === '1.8.9' ? [...press, ...press] : press)
+  }
 })
 
 test('every scene in the folder is one a client can play', () => {
