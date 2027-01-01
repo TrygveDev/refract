@@ -663,6 +663,38 @@ fn told(t: mut Translator, name: str, text: str) -> List<String> {
 }
 
 @test
+fn a_seat_goes_with_either_the_nautilus_or_the_other_player() {
+    var t = translator(State.Play)
+    _ = down(mut t, State.Play, "spawn_entity", spawn(30, 88))
+    _ = down(mut t, State.Play, "spawn_entity", spawn(31, 152))
+    _ = down(mut t, State.Play, "spawn_entity", spawn(8, 155))
+    _ = down(mut t, State.Play, "spawn_entity", spawn(9, 155))
+    let a = "828080c00d"
+    let b = "838080c00d"
+    let on = told(mut t, "set_passengers", "1e0108")
+    assert(on.len() == 4usize and on[0].starts_with("spawn_entity {a}"), "{on}")
+    // Width zero, height 0.3375. A change of scale reaches only the seat on this mount.
+    assert(on[1] == "entity_metadata {a}08030000000009033eaccccd061400ff", "{on}")
+    assert(on[2..] == ["set_passengers 1e01{a}", "set_passengers {a}0108"])
+    assert(told(mut t, "set_passengers", "1e0108").is_empty())
+    assert(told(mut t, "set_passengers", "1f0109")[3] == "set_passengers {b}0109")
+    let larger = told(mut t, "entity_update_attributes", "1e0119400000000000000000")
+    assert(larger.contains("entity_metadata {a}08030000000009033f2ccccd061400ff"), "{larger}")
+    let gone = told(mut t, "entity_destroy", "0108")
+    assert(gone.contains("entity_destroy 01{a}") and gone.len() == 3usize, "{gone}")
+    assert(told(mut t, "set_passengers", "1e00") == ["set_passengers 1e00"])
+    assert(told(mut t, "entity_status", "0000001f03").contains("entity_destroy 01{b}"))
+    assert(told(mut t, "entity_destroy", "011f") == ["entity_destroy 011f"])
+    // Get off, then die in the saddle, then lose the mount without a death or a dismount.
+    assert(told(mut t, "set_passengers", "1e0109").len() == 4usize)
+    assert(told(mut t, "set_passengers", "1e00").contains("entity_destroy 01848080c00d"))
+    assert(told(mut t, "set_passengers", "1e0109").len() == 4usize)
+    assert(told(mut t, "entity_status", "0000000903").contains("entity_destroy 01858080c00d"))
+    assert(told(mut t, "set_passengers", "1e0109").len() == 4usize)
+    assert(told(mut t, "entity_destroy", "011e").contains("entity_destroy 01868080c00d"))
+}
+
+@test
 fn who_rides_a_nautilus_sits_on_a_small_horse() {
     var t = translator(State.Play)
     var login = Writer.new()
@@ -676,7 +708,7 @@ fn who_rides_a_nautilus_sits_on_a_small_horse() {
     assert(told(mut t, "entity_equipment", "1e0701ca060000").len() == 1usize)
     // It is twice as large as others.
     assert(told(mut t, "entity_update_attributes", "1e0119400000000000000000") == ["entity_update_attributes 1e0119400000000000000000"])
-    // Another player on it changes nothing.
+    // Somebody the client hasn't met is left alone.
     assert(told(mut t, "set_passengers", "1e0108") == ["set_passengers 1e0108"])
     let on = told(mut t, "set_passengers", "1e0109")
     let horse = "808080c00d"
