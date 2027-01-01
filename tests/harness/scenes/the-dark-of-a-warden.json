@@ -357,5 +357,27 @@
   { "cut": 1
   },
   { "shot": "alive again"
+  },
+  { "command": "setblock 2 -60 4 barrier"
+  },
+  { "command": "summon villager 2 -59 4 {NoAI:1b,Silent:1b,Tags:[\"beside\"],active_effects:[{id:\"minecraft:darkness\",duration:-1}]}"
+  },
+  { "command": "effect give {player} darkness 60 0"
+  },
+  { "stand": [0.5, 0, 0.5], "look": [1, 1.6, 20]
+  },
+  { "wait": 2000
+  },
+  { "shot": "a villager in the dark"
+  },
+  { "key": "F5"
+  },
+  { "wait": 1500
+  },
+  { "shot": "the player in the dark, from behind"
+  },
+  { "key": "F5"
+  },
+  { "key": "F5"
   } ]
 }
