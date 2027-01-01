@@ -28,8 +28,9 @@ pub const FLAT_FROM: i32 = 393
 /// The first protocol (1.20.5) whose rules can say what the properties of a block have to be.
 pub const STATES_FROM: i32 = 766
 
-/// A rule names at most so many states one by one, and whole blocks if it takes more. Each takes some 50 bytes, in every stack with that rule.
-const MOST: usize = 48
+/// So many entries at most say what stands for the newer blocks of a rule. If it takes more they are whole blocks. Each is some 50 bytes in every stack with that
+/// rule, and some 850 loop turns on the way to 1.20.5.
+const MOST: usize = 16
 
 /// A rule that asks for more of a block's properties is none.
 const MAX_ASKED: usize = 64
@@ -194,9 +195,9 @@ pub fn instead_of(client: i32, blocks: List<i32>, down: IdMap, by: Redrawn, said
     return Instead { blocks: older }
 }
 
-/// A block a rule names, by its number in 26.4, and what its properties have to be.
+/// Blocks a rule names, by their numbers in 26.4, and what their properties have to be.
 pub struct Exact {
-    pub block: i32
+    pub blocks: List<i32>
     pub is: List<(String, String)> = []
 }
 
@@ -314,10 +315,11 @@ pub fn exactly(states: List<i32>, down: IdMap, by: Redrawn) -> List<Exact> {
             for i in 0usize..says.len() {
                 if says[i] { is.push((apart.each[i].0.copy(), apart.each[i].1[n / apart.steps[i] % apart.each[i].1.len()].copy())) }
             }
-            out.push(Exact { block: block, is: is })
+            // Blocks of which it takes the same go together, as two slabs on each other of four kinds do for the logs.
+            if let same = out.position(|one| one.is == is) { out[same].blocks.push(block) } else { out.push(Exact { blocks: [block], is: is }) }
         }
     }
-    if out.len() > MOST { return blocks_with(all).map(|block| Exact { block: block }) }
+    if out.len() > MOST { return [Exact { blocks: blocks_with(all) }] }
     return out
 }
 
@@ -498,15 +500,17 @@ fn a_rule_names_no_state_that_stands_for_another_block() {
             if there.states.is_empty() { continue }
             blocks += 1
             for (_, to) in there.states {
-                let is = named.filter(|one| one.block == block_of(to) and asks_for(one, to))
+                let is = named.filter(|one| one.blocks.contains(block_of(to)) and asks_for(one, to))
                 assert(is.len() == 1usize, "{client}: {NAMES[usize.wrap(block)]} at {to}")
             }
             if named.all(|one| one.is.is_empty()) { continue }
             exact += 1
             for one in named {
-                for state in i32(FIRSTS[usize.wrap(one.block)])..i32(FIRSTS[usize.wrap(one.block) + 1usize]) {
-                    if there.states.any(|pair| pair.1 == state) or meant[usize.wrap(state)] == -1 { continue }
-                    assert(not asks_for(one, state), "{client}: the rule for {NAMES[usize.wrap(block)]} has state {state} of {NAMES[usize.wrap(one.block)]} too")
+                for other in one.blocks {
+                    for state in i32(FIRSTS[usize.wrap(other)])..i32(FIRSTS[usize.wrap(other) + 1usize]) {
+                        if there.states.any(|pair| pair.1 == state) or meant[usize.wrap(state)] == -1 { continue }
+                        assert(not asks_for(one, state), "{client}: the rule for {NAMES[usize.wrap(block)]} has state {state} of {NAMES[usize.wrap(other)]} too")
+                    }
                 }
             }
         }

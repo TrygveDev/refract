@@ -1061,28 +1061,22 @@ impl Items {
             for block in there.blocks { set.push(try self.maps.block(block)) }
             // The states that have what the rule asks for, of blocks it doesn't have whole.
             let meant = there.states.filter(|pair| asked.all(|one| one.fits(pair.0)) and (not asked.is_empty() or not known.contains(block_of(pair.1))))
-            var whole: List<i32> = []
             for one in exactly(meant.map(|pair| pair.1), self.maps.ids.maps.value.states, self.redrawn) {
-                let block = try self.maps.block(one.block)
-                if one.is.is_empty() {
-                    if asked.is_empty() { set.push(block) } else { whole.push(block) }
+                var blocks_there: List<i32> = []
+                for block in one.blocks { blocks_there.push(try self.maps.block(block)) }
+                if one.is.is_empty() and asked.is_empty() {
+                    set.extend(blocks_there)
                     continue
                 }
                 var w = Writer.new()
-                put_set([block], mut w)
-                w.bool(true)
-                w.count(one.is.len())
+                put_set(blocks_there, mut w)
+                w.bool(not one.is.is_empty())
+                if not one.is.is_empty() { w.count(one.is.len()) }
                 for (name, value) in one.is {
                     w.string(name, MAX_STRING)
                     w.bool(true)
                     w.string(value, MAX_STRING)
                 }
-                exact.push(w.into_bytes())
-            }
-            if not whole.is_empty() {
-                var w = Writer.new()
-                put_set(whole, mut w)
-                w.bool(false)
                 exact.push(w.into_bytes())
             }
             // Nothing that can be hit. Then its number has to do.
