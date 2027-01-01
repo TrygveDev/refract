@@ -26,8 +26,8 @@ const SLIME: u8 = 55
 const ANIMALS: [i32; 9] = [90, 91, 92, 93, 95, 96, 98, 100, 101]
 
 /// The ID of the seat that boat 0 is on, of the one of rider 0, and of the one of the first stand in a boat with a chest (`s758_759.chests`). No server gives out
-/// these, and nothing else in Refract does (`fish`, `names`).
-const CARRIERS: i32 = -2147483647
+/// these to anything else, not even to what plugins show (`by_plugins`), and nothing else in Refract has them (`fish`, `names`).
+const CARRIERS: i32 = -2130706432
 const SEATS: i32 = -2013265920
 const STAND_SEATS: i32 = -1744830464
 const LAST: i32 = 0x07000000

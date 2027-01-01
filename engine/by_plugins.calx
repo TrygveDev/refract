@@ -1,0 +1,38 @@
+/// The entities that plugins show players through Calcite, such as an NPC or a hologram. No server has them in its world, and their IDs are negative.
+///
+/// What Refract puts beside an entity by its ID, such as the stand that has a mob's name, has to go by these too, and nothing of Refract's own may have an ID
+/// that one of them can get.
+module by_plugins
+
+/// The first ID Calcite gives them (`FAKE_FIRST` in its `src/plugin/virtual.calx`). It gives one that is free again before a new one, and there are at most some
+/// thousands at once, so they stay among the first `MANY`. Of the IDs below -2^30, which are all set aside for them there, the ones after that are Refract's.
+pub const FIRST: i32 = -2147483647
+pub const MANY: i32 = 0x01000000
+
+/// How many of the things beside entities are for those of plugins. They are the last ones.
+const THEIRS: i32 = 0x00100000
+
+/// Whether entity `id` can have one of `many` things.
+pub fn has(id: i32, many: i32) -> bool { return (id >= 0 and id < many - THEIRS) or (id >= FIRST and id < FIRST + THEIRS) }
+
+/// The ID of the thing of entity `id`, which can have one, if the one of entity 0 has the ID `first`.
+pub fn beside(id: i32, first: i32, many: i32) -> i32 { return first + if id >= 0 { id } else { many - THEIRS + (id - FIRST) } }
+
+/// The entity whose thing has the ID `id`, if it is one of these.
+pub fn whose(id: i32, first: i32, many: i32) -> i32? {
+    if id < first or id >= first + many { return none }
+    let n = id - first
+    return some(if n < many - THEIRS { n } else { FIRST + (n - (many - THEIRS)) })
+}
+
+@test
+fn every_entity_has_a_thing_of_its_own() {
+    let (first, many) = (-1610612736, 0x10000000)
+    for id in [0, 1, 4711, many - THEIRS - 1, FIRST, FIRST + 1, FIRST + THEIRS - 1] {
+        assert(has(id, many), "{id}")
+        let its = beside(id, first, many)
+        assert(its >= first and its < first + many and whose(its, first, many) == some(id), "{id}: {its}")
+    }
+    for id in [-1, many, many - THEIRS, FIRST + THEIRS, i32.MIN] { assert(not has(id, many), "{id}") }
+    assert(whose(first - 1, first, many) == none and whose(first + many, first, many) == none and whose(7, first, many) == none)
+}
