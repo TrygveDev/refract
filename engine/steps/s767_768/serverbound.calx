@@ -78,6 +78,7 @@ impl Handler<Store> for Moved {
             ctx.store.unsure = true
         } else if name != "look" {
             ctx.store.unsure = false
+            ctx.store.passenger.rides = false
             let keys = on_foot(ctx.store)
             hold(mut ctx, keys)
         }
@@ -393,6 +394,21 @@ impl Handler<Store> for TeleportConfirm {
     }
 }
 
+/// `pong`: the answer to a ping of the step's own is one to a teleport (`passenger`).
+pub struct Pong {}
+
+impl Handler<Store> for Pong {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let teleport = ctx.store.passenger.answered(try ctx.r.i32()) else {
+            ctx.pass()
+            return
+        }
+        var w = Writer.new()
+        w.varint(teleport)
+        ctx.to_server("teleport_confirm", w)
+    }
+}
+
 // The keys the step knows of a client on foot.
 fn on_foot(store: Store) -> u8 {
     return (if store.sneaking { SHIFT } else { 0u8 }) | (if store.sprinting { SPRINT } else { 0u8 })
@@ -445,6 +461,7 @@ pub struct SteerVehicle {}
 impl Handler<Store> for SteerVehicle {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.unsure = false
+        ctx.store.passenger.rides = true
         let sideways = try ctx.r.f32()
         let forward = try ctx.r.f32()
         let flags = try ctx.r.u8()

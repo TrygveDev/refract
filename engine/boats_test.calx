@@ -14,7 +14,9 @@ import state.{Bound, State}
 import std.java.math.{cos, sin}
 import textures.looks.{How, Layer, MOB_BASE, Mob}
 import textures.walks.{Walk}
+import textures.bones.{JOINT, Vec}
 import turning.{PI}
+import turning
 import wire.{Reader, Writer}
 
 const SERVER: i32 = 779
@@ -43,6 +45,11 @@ struct Client {
     names: SortedMap<i32, bool>
     // Which way the head of each stand stood when it came.
     stood: SortedMap<i32, f64>
+    // What the displays show that are there while a boat rocks, and where each has it: from what carries it, and turned how.
+    shows: SortedMap<i32, i32>
+    hangs: SortedMap<i32, (Vec, [f64; 4])>
+    // What carries the stands while they lean over themselves.
+    clouds: List<i32> = []
 }
 
 // A hull with two oars, or a chest alone, as far as the engine wants to know.
@@ -75,7 +82,7 @@ fn looks(protocol: i32) -> List<Mob> {
 
 fn waiting(protocol: i32) -> Client {
     let l = likenesses(protocol, SERVER, packet_names(SERVER, State.Play, Bound.Clientbound), packet_names(SERVER, State.Play, Bound.Serverbound), packet_names(SERVER, State.Configuration, Bound.Clientbound), packet_names(protocol, State.Play, Bound.Serverbound)) else panic("{protocol} has every mob")
-    var c = Client { l: l, m: Likeness.new(), wears: SortedMap<i32, i32>(), on: SortedMap<i32, i32>(), heads: SortedMap<i32, u8>(), places: SortedMap<i32, (f64, f64, f64)>(), names: SortedMap<i32, bool>(), stood: SortedMap<i32, f64>() }
+    var c = Client { l: l, m: Likeness.new(), wears: SortedMap<i32, i32>(), on: SortedMap<i32, i32>(), heads: SortedMap<i32, u8>(), places: SortedMap<i32, (f64, f64, f64)>(), names: SortedMap<i32, bool>(), stood: SortedMap<i32, f64>(), shows: SortedMap<i32, i32>(), hangs: SortedMap<i32, (Vec, [f64; 4])>() }
     var login = Writer.new()
     login.i32(ME)
     c.gets("login", login)
@@ -108,6 +115,13 @@ impl Client {
         for one in behind { self.sees(one.copy()) }
     }
 
+    // Nobody is on `mount` anymore.
+    fn gets_off(mut self, mount: i32) {
+        var gone = List<i32>()
+        for (id, on) in self.on { if on == mount { gone.push(id) } }
+        for id in gone { _ = self.on.remove(id) }
+    }
+
     fn waits(mut self, ticks: i64) {
         for _ in 0..ticks {
             self.now += 1
@@ -128,26 +142,39 @@ impl Client {
                 _ = self.wears.remove(id)
                 _ = self.on.remove(id)
                 _ = self.places.remove(id)
+                _ = self.shows.remove(id)
+                _ = self.hangs.remove(id)
+                self.clouds = self.clouds.filter(|one| one != id)
                 self.hidden = self.hidden.filter(|one| one != id)
+                self.gets_off(id)
             }
         } else if name == "spawn_entity" {
             let id = r.varint()!
             _ = r.bytes(16usize)!
-            _ = r.varint()!
+            let kind = r.varint()!
+            if kind == kind_of("item_display") { self.shows.insert(id, 0) } else if kind == kind_of("area_effect_cloud") { self.clouds.push(id) }
             self.places.insert(id, (r.f64()!, r.f64()!, r.f64()!))
+        } else if name == "rel_entity_move" {
+            let id = r.varint()!
+            if not self.clouds.contains(id) { return }
+            assert(r.varint()! == 0)
+            let (x, y, z) = self.places.get(id)!
+            self.places.insert(id, (x + f64(r.i16()!) / 4096.0, y + f64(r.i16()!) / 4096.0, z + f64(r.i16()!) / 4096.0))
         } else if name == "entity_equipment" {
             let id = r.varint()!
             assert(self.places.contains(id), "{id} isn't there")
             // The slot of the head, how many, what, and how many components of which kind come before the model's number.
-            assert(r.u8()! == 5 and r.varint()! == 1)
+            assert(r.u8()! == 5)
+            if r.varint()! == 0 {
+                _ = self.wears.remove(id)
+                return
+            }
             for _ in 0..3 { _ = r.varint()! }
             assert(r.varint()! > 0 and r.varint()! == 1)
             self.wears.insert(id, i32.saturate(r.f32()!))
         } else if name == "set_passengers" {
             let mount = r.varint()!
-            var gone = List<i32>()
-            for (id, on) in self.on { if on == mount { gone.push(id) } }
-            for id in gone { _ = self.on.remove(id) }
+            self.gets_off(mount)
             for _ in 0..r.varint()! { self.on.insert(r.varint()!, mount) }
         } else if name == "entity_head_rotation" {
             self.heads.insert(r.varint()!, r.u8()!)
@@ -157,6 +184,15 @@ impl Client {
             let first = r.rest()[0]
             r.seek(0usize)
             _ = r.varint()!
+            if self.shows.contains(id) {
+                self.learns(id, mut r)
+                return
+            }
+            // An effect cloud without a size, which shows nothing.
+            if self.clouds.contains(id) {
+                assert(r.rest() == [8u8, 3, 0, 0, 0, 0, 0xFF])
+                return
+            }
             if first == 0 and not self.stood.contains(id) {
                 // A stand that came: its two flags, that it doesn't fall, and its head.
                 for _ in 0..3 {
@@ -171,7 +207,8 @@ impl Client {
             // What hides a boat: how long, which way and how far it leans.
             assert(r.u8()! == 8 and r.varint()! == 1)
             _ = r.varint()!
-            for _ in 0..3 { _ = r.u8()! }
+            assert(r.u8()! == 9 and r.varint()! == 1)
+            _ = r.varint()!
             assert(r.u8()! == 10 and r.varint()! == 3)
             let leans = r.f32()!
             self.hidden = self.hidden.filter(|one| one != id)
@@ -181,6 +218,53 @@ impl Client {
                 self.names.insert(id, r.bool()!)
             }
         }
+    }
+
+    // A display is told what it shows once, and then where it has it.
+    fn learns(mut self, id: i32, r: mut Reader) {
+        if r.u8()! == 12 {
+            // As large as a head has it. Then the item: one of a kind without less, and one component more, which is the model's number. And that it is shown as on a head.
+            assert(r.varint()! == 39)
+            for _ in 0..3 { assert(r.f32()! == 0.625) }
+            assert(r.u8()! == 23 and r.varint()! == 7 and r.varint()! == 1)
+            for _ in 0..3 { _ = r.varint()! }
+            assert(r.varint()! > 0 and r.varint()! == 1)
+            self.shows.insert(id, i32.saturate(r.f32()!))
+            let rest = r.rest()
+            assert(rest[rest.len() - 4..] == [24u8, 0, 5, 0xFF], "{rest}")
+            return
+        }
+        // At once, and for one tick.
+        assert(r.bytes(5usize)! == [1u8, 0, 9, 1, 1])
+        assert(r.u8()! == 11 and r.varint()! == 39)
+        let moved = Vec { x: f64(r.f32()!), y: f64(r.f32()!), z: f64(r.f32()!) }
+        assert(r.u8()! == 13 and r.varint()! == 40)
+        let turn = [f64(r.f32()!), f64(r.f32()!), f64(r.f32()!), f64(r.f32()!)]
+        self.hangs.insert(id, (moved, turn))
+    }
+
+    // The boat was hit `ticks` ago as hard as `damage`, as the server says it in each tick.
+    fn hit(mut self, ticks: i64, damage: f32, way: i32 = 1) {
+        var w = Writer.new()
+        w.varint(BOAT)
+        for (index, n) in [(8u8, i32.wrap(10 - ticks)), (9u8, way)] {
+            w.u8(index)
+            w.varint(1)
+            w.varint(n)
+        }
+        w.u8(10)
+        w.varint(3)
+        w.f32(damage - f32.nearest(ticks))
+        w.u8(0xFF)
+        self.gets("entity_metadata", w)
+    }
+
+    // Where the client has the point `it` of the boat that display `id` shows, from the middle of the boat's lower side and as if that faced south.
+    fn has(self, id: i32, lift: f64, ahead: f64, it: Vec) -> Vec {
+        let (moved, turn) = self.hangs.get(id)!
+        // What is in the model: as far down and ahead as its stand is from the boat, and as far as a head has it above its joint.
+        let p = turning.turned(turn, Vec { x: it.x, y: it.y - lift - JOINT - 0.25, z: it.z + ahead })
+        return Vec { x: moved.x + p.x, y: moved.y + p.y + lift, z: moved.z + p.z - ahead }
     }
 
     fn spawns(mut self, name: str, id: i32, x: f64) {
@@ -903,5 +987,200 @@ fn sheets_that_another_refract_left_show_the_stand_ins() {
         c.m.hear(sheets_message([a_sheet(3), a_sheet(1)]))!
         c.waits(1)
         assert(c.m.due(c.now + 1) == false)
+    }
+}
+
+// The bow of a boat and its back, in the model, and a point at its side.
+const BOW: Vec = Vec { x: 0.0, y: 0.375, z: 0.8 }
+const SIDE: Vec = Vec { x: 0.6, y: 0.375, z: 0.0 }
+
+@test
+fn a_boat_that_was_hit_rocks_and_lies_still_again() {
+    for client in [762, 763, 764, 767, 769, 774, 775] {
+        for (rider, lift) in [(0, 0.6f64), (OTHER, if client < 764 { 0.9 } else { 1.3875 }), (ME, if client < 764 { 0.9 } else { 1.3875 })] {
+            var c = joined(client)
+            c.spawns("player", OTHER, 0.0)
+            c.spawns("poplar_boat", BOAT, 4.0)
+            if rider != 0 { c.sit(BOAT, [rider]) }
+            c.waits(4)
+            let before = c.worn()
+            assert(before.len() == 3, "{client} {rider}")
+            var (up, down, last) = (0.0f64, 0.0f64, 0)
+            for ticks in 0i64..10 {
+                c.hit(ticks, 10.0)
+                // A display that has just come isn't drawn yet, so the stands show the boat until the next tick, and it lies as they have it.
+                if ticks == 0 {
+                    assert(c.worn() == before and c.shows.len() == 3, "{client} {rider}")
+                    for (id, _) in c.hangs { assert((c.has(id, lift, 0.0, BOW).y - 0.375).abs() < 0.0001, "{client} {rider}") }
+                }
+                // The stands lend what they wear to as many displays, which are carried by who carries the boat, or by a stand of it.
+                if ticks == 2 {
+                    var shown = List<i32>()
+                    for (_, model) in c.shows { shown.push(model) }
+                    shown.sort()
+                    assert(shown == before and c.wears.is_empty(), "{client} {rider}: {shown} and {c.wears}")
+                    for (id, _) in c.shows { assert((c.on.get(id) == some(ME)) == (rider == ME) and c.on.contains(id), "{client} {rider}") }
+                }
+                for (id, _) in c.hangs {
+                    let (bow, side) = (c.has(id, lift, 0.0, BOW), c.has(id, lift, 0.0, SIDE))
+                    // It turns around a point three eighths above its lowest, so its sides stay where they are and its bow goes up and down.
+                    assert((side.x - SIDE.x).abs() < 0.001 and (side.y - SIDE.y).abs() < 0.001 and side.z.abs() < 0.001, "{client} {rider}: {side.x} {side.y} {side.z}")
+                    up = up.max(bow.y - 0.375)
+                    down = down.min(bow.y - 0.375)
+                    last = i32.wrap(ticks)
+                }
+                c.waits(1)
+            }
+            // By up to 6 degrees one way and 4 the other.
+            assert(up > 0.05 and up < 0.1 and down < -0.03 and down > -0.1, "{client} {rider}: {up} {down}")
+            assert(last >= 7 and c.shows.is_empty() and c.worn() == before and c.hidden == [BOAT], "{client} {rider}: {last} {c.worn()}")
+        }
+    }
+}
+
+@test
+fn bubbles_shake_a_boat_until_it_is_past_them() {
+    var c = joined(767)
+    c.spawns("player", OTHER, 0.0)
+    c.spawns("poplar_boat", BOAT, 4.0)
+    c.sit(BOAT, [OTHER])
+    c.waits(4)
+    let bubbles = |left: u8| {
+        var w = Writer.new()
+        w.varint(BOAT)
+        w.raw([13, 1, left, 0xFF])
+        w
+    }
+    var (early, late) = (0.0f64, 0.0f64)
+    for ticks in 0u8..40 {
+        c.gets("entity_metadata", bubbles(60 - ticks))
+        c.waits(1)
+        // The corner it goes down at, or the one across.
+        for (id, _) in c.hangs {
+            let low = (c.has(id, 1.3875, 0.0, Vec { x: 0.5, y: 0.375, z: -0.5 }).y - 0.375).abs()
+            if ticks < 5 { early = early.max(low) }
+            late = late.max(low)
+        }
+    }
+    // By 14 degrees after a second, and by little at first.
+    assert(early > 0.01 and early < 0.06 and late > 0.16 and late < 0.18, "{early} {late}")
+    assert(c.shows.len() == 3 and c.wears.is_empty())
+    c.gets("entity_metadata", bubbles(0))
+    c.waits(12)
+    assert(c.shows.is_empty() and c.worn().len() == 3, "{c.shows}")
+}
+
+// Their own game has the boat turned farther than the server knows, and a display doesn't turn with who carries it.
+@test
+fn the_players_own_boat_does_not_rock_while_it_turns() {
+    var c = joined(774)
+    c.spawns("poplar_boat", BOAT, 4.0)
+    c.sit(BOAT, [ME])
+    c.waits(4)
+    c.hit(0, 10.0)
+    c.waits(2)
+    assert(c.shows.len() == 3 and c.wears.is_empty())
+    for ticks in 1..4 {
+        c.now += 1
+        c.m.starts(c.now)
+        var w = Writer.new()
+        for v in [4.0f64, 64.0, 0.0] { w.f64(v) }
+        w.f32(f32(i16.wrap(ticks)) * 5.0)
+        w.f32(0.0)
+        w.bool(false)
+        var r = Reader.new(w.into_bytes())
+        c.m.steers(mut r)!
+        c.beats()
+    }
+    assert(c.shows.is_empty() and c.worn() == at(0), "{c.shows} {c.worn()}")
+}
+
+// How far the heads of the stands in `all` were told to lean over, one after the other, in degrees.
+fn leaned(all: List<Drawn>) -> List<f64> {
+    var out = List<f64>()
+    for p in all {
+        if p.id != id_of("entity_metadata") { continue }
+        var r = Reader.new(if p.kind > 0 { p.body[HEAD..] } else { p.body.copy() })
+        _ = r.varint()!
+        if r.u8()! != 16 { continue }
+        assert(r.varint()! == 9)
+        out.push(f64(r.f32()!))
+    }
+    return out
+}
+
+@test
+fn stands_lean_over_where_there_are_no_displays() {
+    for client in [107, 340, 404, 477, 754, 758, 760, 761] {
+        for rider in [0, OTHER, ME] {
+            var c = joined(client)
+            c.spawns("player", OTHER, 0.0)
+            c.spawns("poplar_boat", BOAT, 4.0)
+            if rider != 0 { c.sit(BOAT, [rider]) }
+            c.waits(6)
+            let before = c.worn()
+            c.all.clear()
+            // How far what carries the stands goes there and back, as their heads are two blocks above what the boat rocks around.
+            var (on, far, last) = (0, 0.0f64, 0.0f64)
+            for ticks in 0i64..14 {
+                if ticks < 10 { c.hit(ticks, 10.0) }
+                c.waits(1)
+                for id in c.clouds {
+                    for (stand, _) in c.wears { assert(c.on.get(stand) == some(id)) }
+                    on += 1
+                    let (x, _, z) = c.places.get(id)!
+                    assert((x - 4.0).abs() < 0.001, "{client} {rider}: {x}")
+                    far = far.max(z.abs())
+                    last = z
+                }
+            }
+            assert(c.clouds.is_empty())
+            for (stand, _) in c.wears { assert(c.on.get(stand) == (if rider == ME { some(ME) } else { none }), "{client} {rider}") }
+            if rider == ME { assert(on == 0) } else { assert(on == 8 and far > 0.08 and far < 0.2 and last.abs() < 0.01, "{client} {rider}: {on} {far} {last}") }
+            let heads = leaned(c.all)
+            assert(c.worn() == before and c.hidden == [BOAT] and c.shows.is_empty(), "{client} {rider}")
+            // Those on the player's own head have to stay below the player.
+            if rider == ME {
+                assert(heads.is_empty(), "{client}: {heads}")
+                continue
+            }
+            var (most, least) = (0.0f64, 0.0f64)
+            for n in heads {
+                most = most.max(n)
+                least = least.min(n)
+            }
+            assert(most > 1.0 and most < 7.0 and least < -3.0 and least > -7.5, "{client} {rider}: {heads}")
+            assert(heads[heads.len() - 1].abs() < 0.3, "{client} {rider}: {heads}")
+        }
+    }
+}
+
+// Somebody gets in or out, or the boat breaks, in each tick it rocks, and once after two hits in the same tick. Then the client has the boat's three stands, or nothing.
+@test
+fn nothing_is_left_of_a_boat_that_changes_while_it_rocks() {
+    for client in [107, 340, 477, 754, 761, 762, 764, 767, 775] {
+        for (first, then) in [(0, OTHER), (0, ME), (OTHER, 0), (ME, 0), (OTHER, ME), (0, BOAT), (OTHER, BOAT), (ME, BOAT)] {
+            for when in 0i64..10 {
+                var c = joined(client)
+                c.spawns("player", OTHER, 0.0)
+                c.spawns("poplar_boat", BOAT, 4.0)
+                if first != 0 { c.sit(BOAT, [first]) }
+                c.waits(6)
+                for ticks in 0i64..24 {
+                    if ticks < 10 and (then != BOAT or ticks <= when) { c.hit(ticks, 10.0) }
+                    if ticks == when {
+                        if then == BOAT { c.goes(BOAT) } else if then == 0 { c.sit(BOAT, []) } else {
+                            c.hit(ticks, 20.0, -1)
+                            c.sit(BOAT, [then])
+                        }
+                    }
+                    c.waits(1)
+                }
+                let said = "{client}: {first} then {then} at {when}"
+                assert(c.shows.is_empty() and c.clouds.is_empty(), said)
+                assert(c.wears.len() == (if then == BOAT { 0usize } else { 3 }), "{said}: {c.wears}")
+                for (id, _) in c.places { assert([OTHER, BOAT].contains(id) or c.wears.contains(id), "{said}: {id} is left") }
+            }
+        }
     }
 }

@@ -24,7 +24,7 @@ fn server_for(client: i32, pack: bool) -> Items {
         let looks = looks_for(client)
         var look = Look {}
         look.dress(mut items.maps.ids.maps.value.states, looks.states)
-        items.redrawn = Redrawn.new(looks.states.map(|run| run.first), looks.coats.beneath())
+        items.redrawn = Redrawn.new(looks.states, looks.coats.beneath())
     }
     return items
 }
@@ -153,7 +153,7 @@ fn with_logs(items: own Items, blocks: List<str>) -> Items {
     return its
 }
 
-// The predicates of `can_break` in what the client gets: a tag by its name, or blocks as 26.4 calls them.
+// The predicates of `can_break` in what the client gets: a tag by its name, or blocks as 26.4 calls them, and behind them what their properties have to be.
 fn predicates(items: Items, body: List<u8>) -> List<List<String>> ! Error {
     var r = Reader.new(body.copy())
     var w = Writer.new()
@@ -171,8 +171,15 @@ fn predicates(items: Items, body: List<u8>) -> List<List<String>> ! Error {
             var names: List<String> = []
             if n == 0 { names.push(try one.string(100)) }
             for _ in 1..n { names.push(String(NAMES[usize.wrap(try up.maps.block(try one.varint()))])) }
-            // The rest of a predicate goes with both.
-            assert(try one.bytes(4usize) == [0u8, 0, 0, 0])
+            if try one.bool() {
+                for _ in 0..(try one.varint()) {
+                    let name = try one.string(100)
+                    assert(try one.bool())
+                    names.push("{name}={try one.string(100)}")
+                }
+            }
+            // The rest of a predicate goes with each.
+            assert(try one.bytes(3usize) == [0u8, 0, 0])
             out.push(names)
         }
         assert(one.left() == 0usize)
@@ -219,4 +226,34 @@ fn a_game_without_tags_gets_the_blocks_of_the_tag() ! Error {
     }
     // A tag nobody has is left alone.
     assert(try predicates(server_for(340, false), body) == [["minecraft:logs"]])
+}
+
+// From 1.20.5 on a rule names the states that stand for a newer block, and not every block of that kind.
+@test
+fn a_rule_names_only_the_states_that_stand_for_a_newer_block() ! Error {
+    let slab = tool([(CAN_BREAK, rule(["stone", "poplar_slab"]))])
+    let there = try predicates(server_for(774, true), slab)
+    assert(there.len() == 2usize and there[0] == ["stone", "oak_planks", "oak_slab"], "{there}")
+    // Two on each other are a whole block of a slab, and no game has such a one in its world.
+    assert(there[1].len() == 3usize and there[1][0].ends_with("_slab") and there[1][1..] == ["type=double", "waterlogged=false"], "{there}")
+    // The tooltip has the blocks of the server.
+    assert((try seen(server_for(774, true), slab)).lines == ["", "item.canBreak", "block.minecraft.stone", "block.minecraft.poplar_slab"])
+    // A game that can't read that gets the blocks.
+    assert((try predicates(server_for(765, true), slab)).len() == 1usize)
+}
+
+// What the server asks of a newer block's properties the block in its place doesn't have to have.
+@test
+fn a_rule_for_some_states_names_what_stands_for_those() ! Error {
+    for (kind, names) in [("double", 2usize), ("bottom", 1)] {
+        var body = Writer.new()
+        for n in [1, 1, 2, numbered("poplar_slab"), 1, 1] { body.varint(n) }
+        body.string(String("type"), 100)
+        body.bool(true)
+        body.string(String(kind), 100)
+        for _ in 0..3 { body.u8(0u8) }
+        let there = try predicates(server_for(774, true), tool([(CAN_BREAK, body)]))
+        assert(there.len() == names and there[0] == ["oak_planks", "oak_slab", "type={kind}"], "{there}")
+        if names == 2 { assert(there[1][1..] == ["type=double", "waterlogged=false"], "{there}") }
+    }
 }

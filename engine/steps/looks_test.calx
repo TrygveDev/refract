@@ -999,9 +999,9 @@ fn rig_late(client: i32) -> Rig {
 }
 
 // What a mob stands on, without which it waits.
-fn ground_comes(rig: mut Rig) {
+fn ground_comes(rig: mut Rig, x: i32 = 0) {
     var chunk = Writer.new()
-    chunk.i32(0)
+    chunk.i32(x)
     chunk.i32(0)
     _ = rig.server("map_chunk", chunk)
 }
@@ -1079,6 +1079,10 @@ fn a_mob_from_before_a_late_pack_looks_like_itself_once_it_is_there() {
     }
 }
 
+// How a display turns with the player (`Display.BillboardConstraints`).
+const FIXED: u8 = 0
+const CENTER: u8 = 3
+
 // What the client is told of the parts of a golem that walks: with `turning`, a display has turned its head since the golem came.
 fn walked(client: i32, turning: bool) -> List<List<u8>> {
     var rig = rig_late(client)
@@ -1125,7 +1129,7 @@ fn a_mob_walks_the_same_after_a_display_has_turned() {
 }
 
 // A text twice as large as usual comes to the player, with no box behind it.
-fn text_comes(rig: mut Rig, words: str = "Shop") {
+fn text_comes(rig: mut Rig, words: str = "Shop", turns: u8 = CENTER) {
     var w = Writer.new()
     w.varint(6)
     w.raw([9; 16])
@@ -1139,7 +1143,7 @@ fn text_comes(rig: mut Rig, words: str = "Shop") {
     for _ in 0..3 { w.f32(2.0) }
     w.raw([23, 5, 8, 0, u8.wrap(words.len())])
     w.raw(words.to_bytes())
-    w.raw([25, 1, 0, 0xFF])
+    w.raw([25, 1, 0, 15, 0, turns, 0xFF])
     _ = rig.server("entity_metadata", w)
 }
 
@@ -1289,6 +1293,339 @@ fn a_text_stays_whole_when_the_mob_it_is_on_goes_away() {
                 assert(on > 0usize and off == on, "{client}, {words}, {leaves}: {on} and {off}")
             }
         }
+    }
+}
+
+// It is on a map in a frame that nobody sees, behind the text's place.
+@test
+fn a_text_that_hangs_still_is_on_a_map() ! Error {
+    for client in [735, 754, 755, 758, 761] {
+        var rig = rig_late(client)
+        ground_comes(mut rig)
+        with_sheets(mut rig)
+        rig.t.clock(20)
+        text_comes(mut rig, "Shop", FIXED)
+        let got = rig.names()
+        assert(got.contains("map") and got.contains("spawn_entity"), "{client}: {got.join(" ")}")
+        // The one stand is what the frame rides.
+        assert(got.filter(|name| name == "spawn_entity_living").len() == (if client < 759 { 1usize } else { 0usize }), "{client}: {got.join(" ")}")
+        // Another word is another map, and nothing else.
+        rig.t.clock(40)
+        assert(text_says(mut rig, "Shut") == ["map"], "{client}: {rig.names().join(" ")}")
+        assert(text_says(mut rig, "Shut").is_empty(), "{client}: {rig.names().join(" ")}")
+        // Nobody the server knows of is there for a click.
+        _ = text_says(mut rig, "Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop")
+        var frames = 0
+        for (i, name) in rig.names().enumerate() {
+            if name != "spawn_entity" { continue }
+            frames += 1
+            var hit = Writer.new()
+            var r = Reader.new(rig.out.body(rig.out.to_client[i]))
+            hit.varint(try r.varint())
+            hit.raw([1, 0])
+            _ = rig.does("use_entity", hit)
+            assert(rig.out.to_server.is_empty(), "{client}")
+            break
+        }
+        assert(frames > 0, "{client}")
+        // Without words there is no frame, and one that goes away takes its frame along.
+        assert(text_says(mut rig, "").any(|name| name.starts_with("entity_destroy") or name.starts_with("destroy")), "{client}: {rig.names().join(" ")}")
+        _ = text_says(mut rig, "Shop")
+        let gone = rig.server("entity_destroy", Writer.on([1, 6]))
+        // Its own stand, its frame, and what that rides.
+        assert(gone.len() <= 3usize and gone.all(|name| name.starts_with("entity_destroy") or name.starts_with("destroy")), "{client}: {gone.join(" ")}")
+        // One of more lines hangs too, and so does one that is wider than it may be.
+        for words in ["Shop\nOpen", "Shop\n\nOpen", "Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop"] {
+            rig.t.clock(60)
+            text_comes(mut rig, words, FIXED)
+            assert(rig.names().contains("map") and rig.names().filter(|name| name == "spawn_entity_living").len() <= 1usize, "{client}, {words}: {rig.names().join(" ")}")
+        }
+        // One that turns with the player is a name.
+        rig.t.clock(60)
+        text_comes(mut rig, "Shop", CENTER)
+        assert(not rig.names().contains("map"), "{client}: {rig.names().join(" ")}")
+    }
+}
+
+// Where a text's pieces hang is kept while it says other words. In the end it is as one that never said any other.
+@test
+fn a_text_that_said_other_words_hangs_as_a_new_one() ! Error {
+    let words = ["Shop", "Shut", "Shop\nOpen", "Shop\nOpen\nNow", "A longer line\nOpen\nNow", "Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop Shop", "Shop Shop Shop Shop Shop Shop Shop Shop Shop\nOpen", "Shop\n\n\n\n\n\n\n\n\nOpen", "Open", "1", "2", "12"]
+    for client in [735, 761] {
+        for (n, last) in words.enumerate() {
+            var ends = List<List<String>>()
+            for before in [List<str>(), [words[(n + 1) % words.len()]], [words[(n + 5) % words.len()], words[(n + 3) % words.len()], words[(n + 8) % words.len()]]] {
+                var rig = rig_late(client)
+                ground_comes(mut rig)
+                with_sheets(mut rig)
+                rig.t.clock(20)
+                var here = Walls { client: client }
+                let first = if before.is_empty() { last } else { before[0] }
+                text_comes(mut rig, first, FIXED)
+                try here.gets(rig)
+                for i in 1usize..before.len() {
+                    _ = text_says(mut rig, before[i])
+                    try here.gets(rig)
+                }
+                if not before.is_empty() {
+                    _ = text_says(mut rig, last)
+                    try here.gets(rig)
+                }
+                ends.push(here.hangs())
+            }
+            assert(not ends[0].is_empty() and ends[1] == ends[0] and ends[2] == ends[0], "{client}, {last}: {ends}")
+        }
+    }
+}
+
+// What a client has of texts that hang still: the item frames with the number of their map and where they are, what is on those maps, what rides what, and everything that is there.
+struct Walls {
+    client: i32
+    says: Map<i32, List<u8>> = Map<i32, List<u8>>()
+    maps: Map<i32, i32> = Map<i32, i32>()
+    places: Map<i32, (f64, f64, f64)> = Map<i32, (f64, f64, f64)>()
+    riders: Map<i32, List<i32>> = Map<i32, List<i32>>()
+}
+
+impl Walls {
+    // Where each frame hangs and what is on its map.
+    fn hangs(self) -> List<String> {
+        var out = List<String>()
+        for (id, map) in self.maps { if let on_it = self.says.find(map) { out.push("{self.places.get(id)} {to_hex(on_it)}") } }
+        out.sort()
+        return out
+    }
+
+    // It gets what `rig` has for it now.
+    fn gets(mut self, rig: Rig) ! Error {
+        for one in rig.out.problems { panic("{self.client}, {one.name}: {one.message}") }
+        for (i, name) in rig.names().enumerate() {
+            var r = Reader.new(rig.out.body(rig.out.to_client[i]))
+            if name == "spawn_entity" or name == "spawn_entity_living" {
+                let id = try r.varint()
+                _ = try r.bytes(16usize)
+                _ = try r.varint()
+                assert(not self.places.contains(id), "{self.client}: {id} comes twice")
+                self.places.insert(id, (try r.f64(), try r.f64(), try r.f64()))
+            } else if name == "entity_metadata" {
+                let id = try r.varint()
+                let data = r.rest()
+                // {map: <number>}
+                let mark: List<u8> = [3, 0, 3, 0x6D, 0x61, 0x70]
+                for at in 0usize..data.len().saturating_sub(9usize) {
+                    if data[at..at + 6usize] != mark[..] { continue }
+                    var number = Reader.new(data[at + 6usize..].copy())
+                    self.maps.insert(id, try number.i32())
+                }
+            } else if name == "map" {
+                let id = try r.varint()
+                self.says.insert(id, r.rest())
+            } else if name == "set_passengers" {
+                let id = try r.varint()
+                var on = List<i32>()
+                for _ in 0usize..(try r.count(1000usize)) { on.push(try r.varint()) }
+                self.riders.insert(id, on)
+            } else if name == "entity_destroy" or name == "destroy_entity" {
+                for _ in 0usize..(if name == "destroy_entity" { 1usize } else { try r.count(65536usize) }) {
+                    let id = try r.varint()
+                    _ = self.maps.remove(id)
+                    _ = self.places.remove(id)
+                    _ = self.riders.remove(id)
+                }
+            }
+        }
+    }
+
+    // No two frames have the same map, each rides something that is there, and those within six blocks of who is at `eye` ride the player in the end. So do all while nobody can say where the player is.
+    fn are_right(self, eye: (f64, f64, f64), lost: bool) {
+        var used = List<i32>()
+        for (id, map) in self.maps {
+            assert(not used.contains(map), "{self.client}: two frames have map {map}")
+            used.push(map)
+            var rack = 0
+            for (one, on) in self.riders { if on.contains(id) and self.places.contains(one) { rack = one } }
+            assert(rack != 0, "{self.client}: frame {id} rides nothing")
+            let (x, y, z) = self.places.get(id)!
+            let off = (x - eye.0) * (x - eye.0) + (y - eye.1) * (y - eye.1) + (z - eye.2) * (z - eye.2)
+            let mine = if let on = self.riders.find(1) { on.contains(rack) } else { false }
+            if lost or off < 36.0 { assert(mine, "{self.client}: frame {id} can be clicked on") }
+            if not lost and off > 144.0 { assert(not mine, "{self.client}: the player carries frame {id} from far away") }
+        }
+    }
+}
+
+// Text `id` comes to `at`, says `words` and hangs still.
+fn hangs_at(rig: mut Rig, had: mut Walls, id: i32, at: (f64, f64, f64), words: String) ! Error {
+    var w = Writer.new()
+    w.varint(id)
+    w.raw([u8.wrap(id); 16])
+    w.varint(i32.wrap(MOBS[..].position(|mob| mob.0 == "text_display")!))
+    for v in [at.0, at.1, at.2] { w.f64(v) }
+    w.raw([0; 5])
+    _ = rig.server("spawn_entity", w)
+    try had.gets(rig)
+    try hung_says(mut rig, mut had, id, words)
+}
+
+fn hung_says(rig: mut Rig, had: mut Walls, id: i32, words: String) ! Error {
+    var w = Writer.new()
+    w.varint(id)
+    w.raw([23, 5, 8, 0, u8.wrap(words.len())])
+    w.raw(words.to_bytes())
+    w.raw([15, 0, FIXED, 0xFF])
+    _ = rig.server("entity_metadata", w)
+    try had.gets(rig)
+}
+
+fn walks_to(rig: mut Rig, had: mut Walls, to: (f64, f64, f64)) ! Error {
+    var w = Writer.new()
+    for v in [to.0, to.1, to.2] { w.f64(v) }
+    w.u8(1)
+    _ = rig.does("position", w)
+    try had.gets(rig)
+}
+
+// The player gets on pig 90 or off it, or sees the world as it does or as themself again.
+fn is_elsewhere(rig: mut Rig, had: mut Walls, name: str, there: bool) ! Error {
+    var w = Writer.new()
+    if name == "camera" { w.varint(if there { 90 } else { 1 }) } else {
+        w.varint(90)
+        w.varint(if there { 1 } else { 0 })
+        if there { w.varint(1) }
+    }
+    _ = rig.server(name, w)
+    try had.gets(rig)
+}
+
+// Two hundred go at once, the player walks off and comes back, rides, looks from somewhere else, changes worlds, and has the pack late.
+@test
+fn no_frame_of_a_text_is_left_behind_and_no_map_is_there_twice() ! Error {
+    for client in [735, 754, 755, 758, 761] {
+        var rig = Rig.new(client, ON, url: COMING)
+        has_worlds(mut rig)
+        rig.login()
+        for x in 0..4 { ground_comes(mut rig, x) }
+        _ = rig.server("chunk_batch_start", Writer.new())
+        _ = rig.ready("")
+        var had = Walls { client: client }
+        var now = 20i64
+        var dice = Dice { now: 0x9E3779B97F4A7C15 + u64(u32.wrap(client)) }
+        // One text each on the walls of a long hall.
+        let place = |i: i32| (0.5 + f64(i % 50) * 1.0, 64.0 + f64(i / 50) * 1.0, 8.02)
+        for i in 0..30 { try hangs_at(mut rig, mut had, 100 + i, place(i), String("Shop")) }
+        assert(had.maps.is_empty(), "{client}: maps without the pack")
+        with_sheets(mut rig)
+        var eye = (8.5, 64.0, 8.5)
+        for round in 0..6 {
+            try walks_to(mut rig, mut had, eye)
+            var pig = Writer.new()
+            pig.varint(90)
+            pig.raw([90; 16])
+            pig.varint(i32.wrap(MOBS[..].position(|mob| mob.0 == "pig")!))
+            for v in [8.5, 64.0, 12.5] { pig.f64(v) }
+            pig.raw([0; 5])
+            _ = rig.server("spawn_entity", pig)
+            try had.gets(rig)
+            // Whether the player rides, whether they see as the pig does, and whether they have said nothing of where they are since.
+            var (rides, sees, lost) = (false, false, false)
+            for i in (if round == 0 { 30 } else { 0 })..200 {
+                now += 1
+                rig.t.clock(now)
+                try hangs_at(mut rig, mut had, 100 + i, place(i), "Shop\nOpen {i}")
+            }
+            for _ in 0..200 {
+                now += i64(dice.below(3))
+                rig.t.clock(now)
+                let id = 100 + dice.below(200)
+                match dice.below(8) {
+                    0 => try hung_says(mut rig, mut had, id, "Shut {dice.below(100)}\n\n{dice.below(3)}"),
+                    1 => try hung_says(mut rig, mut had, id, String()),
+                    2 => try hung_says(mut rig, mut had, id, String("One line that is so long that it takes a map or two more")),
+                    3 => {
+                        // The server lets the player go out of sight of it and come back.
+                        var gone = Writer.new()
+                        gone.varint(1)
+                        gone.varint(id)
+                        _ = rig.server("entity_destroy", gone)
+                        try had.gets(rig)
+                        try hangs_at(mut rig, mut had, id, place(id - 100), String("Back"))
+                    },
+                    4 => {
+                        rides = not rides
+                        lost = true
+                        try is_elsewhere(mut rig, mut had, "set_passengers", rides)
+                    },
+                    5 => {
+                        sees = not sees
+                        lost = true
+                        try is_elsewhere(mut rig, mut had, "camera", sees)
+                    },
+                    _ => {
+                        if rides or sees { continue }
+                        lost = false
+                        eye = (f64(dice.below(60)), 64.0, 8.5)
+                        try walks_to(mut rig, mut had, eye)
+                    },
+                }
+                had.are_right(eye, lost)
+            }
+            assert(had.maps.len() > 150usize, "{client}: only {had.maps.len()} maps, {had.places.len()} there, round {round}")
+            if round % 2 == 0 {
+                // The server has the player see as themself again when what they look from goes.
+                if sees { try is_elsewhere(mut rig, mut had, "camera", false) }
+                var gone = Writer.new()
+                gone.varint(201)
+                for i in 0..200 { gone.varint(100 + i) }
+                gone.varint(90)
+                _ = rig.server("entity_destroy", gone)
+                try had.gets(rig)
+                assert(had.places.is_empty() and had.maps.is_empty(), "{client}: {had.places.len()} are left behind")
+            } else {
+                var w = Writer.new()
+                w.varint(0)
+                w.string(String("minecraft:overworld"), MAX_STRING)
+                w.raw([0; 14])
+                w.varint(63)
+                w.u8(0)
+                _ = rig.server("respawn", w)
+                had = Walls { client: client }
+                for x in 0..4 { ground_comes(mut rig, x) }
+            }
+        }
+    }
+}
+
+// A game from before the pack, or one that said no, has names.
+@test
+fn a_text_hangs_on_no_map_without_the_pack() {
+    for client in [340, 578, 735, 761] {
+        var rig = rig_late(client)
+        ground_comes(mut rig)
+        if client < 735 { with_sheets(mut rig) }
+        rig.t.clock(20)
+        text_comes(mut rig, "Shop", FIXED)
+        assert(not rig.names().contains("map"), "{client}: {rig.names().join(" ")}")
+    }
+}
+
+// A map with one mark of `kind`, and what the client gets for it.
+fn map_comes(rig: mut Rig, kind: u8) -> List<u8> {
+    var w = Writer.new()
+    // Its number, its scale and that it isn't locked, then its one mark and no colours.
+    w.raw([3, 1, 0, 1, 1, kind, 5, 6, 7, 0, 0])
+    let got = rig.server("map", w)
+    if got == ["forwarded"] or got.is_empty() { return [] }
+    return rig.out.body(rig.out.to_client[0])
+}
+
+@test
+fn a_mark_the_pack_leaves_empty_is_another_one() {
+    for client in [735, 754, 761] {
+        var rig = rig_late(client)
+        assert(map_comes(mut rig, 5) != map_comes(mut rig, 26), "{client}: without the pack")
+        with_sheets(mut rig)
+        assert(map_comes(mut rig, 5) == map_comes(mut rig, 26), "{client}: with it")
+        assert(map_comes(mut rig, 4) != map_comes(mut rig, 26), "{client}: another")
     }
 }
 
@@ -7024,6 +7361,59 @@ fn a_wind_charge_and_its_cooldown_go_as_an_empty_map_only_where_the_client_leave
                 var r = Reader.new(rig.out.body(rig.out.to_client[0]))
                 assert((try r.varint()) == shown and (try r.varint()) == duration and r.left() == 0, "{client}, {answer}, {duration}")
             }
+        }
+    }
+}
+
+// How high the last entity is that the client was sent by `name`, whose y comes behind so many bytes.
+fn height_in(rig: Rig, name: str, before: usize) -> f64 ! Error {
+    let id = id_of(rig.client, Bound.Clientbound, name)
+    for p in rig.out.to_client {
+        if p.id != id { continue }
+        var r = Reader.new(rig.out.body(p))
+        try r.skip(before)
+        return try r.f64()
+    }
+    fail "{rig.client}: no {name}, but {rig.names()} and {rig.out.problems}"
+}
+
+// An item on mud, which these games have as dirt without the pack, lies on top of that, when the client meets it and when it comes to lie. A cow there and an item beside it stay where they are.
+@test
+fn an_item_on_mud_lies_on_top_of_what_the_client_has_there() ! Error {
+    let (mud, item, cow) = (35889, 74, 30)
+    for (client, pack, lifts) in [(498, false, 1.0), (754, false, 1.0), (754, true, 0.9375), (758, false, 1.0), (761, false, 0.875)] {
+        var rig = Rig.new(client, if pack { ON } else { OFF })
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        if pack { _ = rig.answer(LOADED) }
+        // The chunk they are in, of which only the start is read here (`early`).
+        var chunk = Writer.new()
+        for _ in 0..2 { chunk.i32(0) }
+        _ = rig.server("map_chunk", chunk)
+        var w = Writer.new()
+        w.i64(Position { x: 3, y: 64, z: 4 }.pack_xzy())
+        w.varint(mud)
+        _ = rig.server("block_change", w)
+        for (id, kind, x, there) in [(70, item, 3.25, lifts), (71, cow, 3.5, 0.875), (72, item, 4.25, 0.875)] {
+            var come = Writer.new()
+            come.varint(id)
+            come.uuid(Uuid { most: 1, least: i64(id) })
+            come.varint(kind)
+            for v in [x, 64.875, 4.5] { come.f64(v) }
+            // The speed, three angles and the data.
+            for _ in 0..5 { come.u8(0) }
+            rig.out = Output.new()
+            _ = rig.server("spawn_entity", come)
+            if kind == item { assert((try height_in(rig, "spawn_entity", 26)) == 64.0 + there, "{client}, {pack}: {id} comes") }
+            var lies = Writer.new()
+            lies.varint(id)
+            lies.varint(0)
+            for v in [x, 64.875, 4.5] { lies.f64(v) }
+            for _ in 0..3 { lies.f32(0.0) }
+            lies.bool(true)
+            rig.out = Output.new()
+            _ = rig.server("sync_entity_position", lies)
+            assert((try height_in(rig, "entity_teleport", 9)) == 64.0 + there, "{client}, {pack}: {id} lies")
         }
     }
 }

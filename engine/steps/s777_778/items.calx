@@ -55,7 +55,7 @@ import textures.trims.{LACKS_PATTERNS, PICTURED, off_copper, on_copper}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
 import types.patch.{BLOCKS_ATTACKS_778, BLOCK_STATE_778, CONSUMABLE_778, CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_MODEL, ITEM_NAME, JUKEBOX_PLAYABLE_778, LODESTONE_TRACKER_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778}
-import types.rules.{FLAT_FROM, Redrawn, has, instead_of}
+import types.rules.{Asked, FLAT_FROM, Redrawn, block_of, conditions, exactly, has, instead_of}
 import types.substitute.{checked}
 import types.tags.{tagged}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
@@ -248,18 +248,24 @@ enum Inline {
 
 /// What is known of the tags that the player's tools say, until the server's tags change or what the client's pack shows.
 pub struct Tools {
-    tags: List<Tagged> = []
+    rules: List<Stood> = []
     lines: List<Listed> = []
 }
 
-struct Tagged {
+struct Stood {
+    // The blocks a rule names, as the server has them, by their tag if they have one, and what it asks of their properties.
     tag: String
-    // The server's blocks of it, whether the client lacks some of them, and what the client has in the place of those, as a set of 26.3's blocks.
-    // Before 1.13 it is what it has for any of them. Empty if that is nothing.
     blocks: List<i32>
+    asked: List<Asked>
+    // Whether the client lacks some of them, and what it has in the place of those and of all if they have no tag, as a set of 26.3's blocks. Nothing if that is none.
     newer: bool
     beside: List<u8>
+    // Some more sets, each with what it asks of the properties.
+    exact: List<List<u8>>
 }
+
+/// So many of them are kept. An adventure map has a few kinds of tools.
+const KEPT: usize = 32
 
 /// Copies item stacks from protocol `maps.ids.from` to `maps.ids.to`.
 pub struct Items {
@@ -992,80 +998,95 @@ impl Items {
         var w = Writer.new()
         var all: List<i32> = []
         var (known, listed) = (self.client >= FLAT_FROM, true)
-        let n = try r.count(MAX_LIST)
-        var more = 0usize
-        for _ in 0usize..n {
-            var beside: List<u8> = []
-            if not (try present(mut r, mut w)) {
+        var predicates = 0usize
+        for _ in 0usize..(try r.count(MAX_LIST)) {
+            if not (try r.bool()) {
                 listed = false
-            } else {
-                let size = try r.varint()
-                if size < 0 or (size > 0 and usize.wrap(size - 1) > r.left()) { fail "a set of {size - 1} entries with {r.left()} bytes left" }
-                if size == 0 {
-                    let tag = try r.string(MAX_STRING)
-                    let at = try self.tag(tag, mut tools)
-                    all.extend(tools.tags[at].blocks)
-                    if tools.tags[at].blocks.is_empty() { listed = false }
-                    if tools.tags[at].newer { known = false }
-                    if self.client < FLAT_FROM and not tools.tags[at].beside.is_empty() {
-                        w.raw(tools.tags[at].beside)
-                    } else {
-                        beside = tools.tags[at].beside.copy()
-                        w.varint(0)
-                        w.string(tag, MAX_STRING)
-                    }
-                } else {
-                    var blocks: List<i32> = []
-                    for _ in 1..size { blocks.push(try r.varint()) }
-                    all.extend(blocks)
-                    // Before 1.13 no block has the name it has here.
-                    var (set, newer): (List<i32>, List<i32>) = ([], [])
-                    for block in blocks {
-                        if self.client >= FLAT_FROM and has(self.client, block) { set.push(try self.maps.block(block)) } else { newer.push(block) }
-                    }
-                    if not newer.is_empty() {
-                        known = false
-                        for block in instead_of(self.client, newer, self.maps.ids.maps.value.states, self.redrawn) { set.push(try self.maps.block(block)) }
-                    }
-                    // Nothing that can be hit. Then its number has to do.
-                    if set.is_empty() { for block in newer { set.push(try self.maps.block(block)) } }
-                    put_set(set, mut w)
-                }
-            }
-            let start = r.mark()
-            try self.matchers(mut r, mut w, 0)
-            if not beside.is_empty() {
-                w.bool(true)
-                w.raw(beside)
-                r.seek(start)
+                w.bool(false)
                 try self.matchers(mut r, mut w, 0)
-                more += 1usize
+                predicates += 1usize
+                continue
             }
+            let size = try r.varint()
+            if size < 0 or (size > 0 and usize.wrap(size - 1) > r.left()) { fail "a set of {size - 1} entries with {r.left()} bytes left" }
+            var tag = String("")
+            var blocks: List<i32> = []
+            if size == 0 { tag = try r.string(MAX_STRING) }
+            for _ in 1..size { blocks.push(try r.varint()) }
+            let start = r.mark()
+            let asked = try conditions(mut r)
+            let after = r.mark()
+            let at = try self.stood(tag, blocks, asked, mut tools)
+            all.extend(tools.rules[at].blocks)
+            if size == 0 and tools.rules[at].blocks.is_empty() { listed = false }
+            if tools.rules[at].newer { known = false }
+            // The first stands for the blocks the client has, under all the server asks for.
+            var sets: List<(List<u8>, usize)> = []
+            if size == 0 and (self.client >= FLAT_FROM or tools.rules[at].beside.is_empty()) {
+                var named = Writer.new()
+                named.varint(0)
+                named.string(tag, MAX_STRING)
+                sets.push((named.into_bytes(), start))
+            }
+            if not tools.rules[at].beside.is_empty() { sets.push((tools.rules[at].beside.copy(), start)) }
+            // What their properties have to be is said of these already.
+            for one in tools.rules[at].exact { sets.push((one.copy(), after)) }
+            for (set, from) in sets {
+                w.bool(true)
+                w.raw(set)
+                r.seek(from)
+                if from == start { try self.matchers(mut r, mut w, 0) } else { try self.more(mut r, mut w, 0) }
+            }
+            predicates += sets.len()
         }
         if listed and not known { patch.rules.push((c, all)) }
         var body = Writer.new()
-        body.count(n + more)
+        body.count(predicates)
         body.append(w)
         return body
     }
 
-    // Where in `tools` tag `tag` is, looked up only the first time: a tag like that of all a pickaxe mines has a thousand blocks, and a chest can
-    // be full of pickaxes.
-    fn tag(self, tag: String, tools: mut Tools) -> usize ! Error {
-        for i in 0usize..tools.tags.len() { if tools.tags[i].tag == tag { return i } }
-        let blocks = try tagged(self.block_tags, tag)
-        let newer = blocks.filter(|block| self.client < FLAT_FROM or not has(self.client, block))
-        var beside = Writer.new()
+    // Where in `tools` it says what the client has for tag `tag`, or for `blocks`, looked up only the first time: a tag like that of all a pickaxe mines has a
+    // thousand blocks, and a chest can be full of pickaxes.
+    fn stood(self, tag: String, blocks: List<i32>, asked: List<Asked>, tools: mut Tools) -> usize ! Error {
+        if let at = tools.rules.position(|one| one.tag == tag and (not tag.is_empty() or one.blocks == blocks) and one.asked == asked) { return at }
+        let of = if tag.is_empty() { blocks.copy() } else { try tagged(self.block_tags, tag) }
+        // Before 1.13 no block has the name it has here.
+        let known = of.filter(|block| self.client >= FLAT_FROM and has(self.client, block))
+        let newer = of.filter(|block| self.client < FLAT_FROM or not has(self.client, block))
+        var (set, exact): (List<i32>, List<List<u8>>) = ([], [])
+        if tag.is_empty() { for block in known { set.push(try self.maps.block(block)) } }
         if not newer.is_empty() {
-            let said: List<i32> = if self.client < FLAT_FROM { [] } else { blocks.copy() }
-            let there = instead_of(self.client, newer, self.maps.ids.maps.value.states, self.redrawn, said)
-            if not there.is_empty() {
-                beside.count(there.len() + 1usize)
-                for block in there { beside.varint(try self.maps.block(block)) }
+            let there = instead_of(self.client, newer, self.maps.ids.maps.value.states, self.redrawn, known)
+            for block in there.blocks { set.push(try self.maps.block(block)) }
+            // The states that have what the rule asks for, of blocks it doesn't have whole.
+            let meant = there.states.filter(|pair| asked.all(|one| one.fits(pair.0)) and (not asked.is_empty() or not known.contains(block_of(pair.1))))
+            for one in exactly(meant.map(|pair| pair.1), self.maps.ids.maps.value.states, self.redrawn) {
+                var blocks_there: List<i32> = []
+                for block in one.blocks { blocks_there.push(try self.maps.block(block)) }
+                if one.is.is_empty() and asked.is_empty() {
+                    set.extend(blocks_there)
+                    continue
+                }
+                var w = Writer.new()
+                put_set(blocks_there, mut w)
+                w.bool(not one.is.is_empty())
+                if not one.is.is_empty() { w.count(one.is.len()) }
+                for (name, value) in one.is {
+                    w.string(name, MAX_STRING)
+                    w.bool(true)
+                    w.string(value, MAX_STRING)
+                }
+                exact.push(w.into_bytes())
             }
+            // Nothing that can be hit. Then its number has to do.
+            if tag.is_empty() and set.is_empty() and exact.is_empty() { for block in newer { set.push(try self.maps.block(block)) } }
         }
-        tools.tags.push(Tagged { tag: tag.copy(), newer: not newer.is_empty(), blocks: blocks, beside: beside.into_bytes() })
-        return tools.tags.len() - 1usize
+        var beside = Writer.new()
+        if not set.is_empty() or (tag.is_empty() and exact.is_empty()) { put_set(set, mut beside) }
+        if tools.rules.len() == KEPT { tools.rules.clear() }
+        tools.rules.push(Stood { tag: tag.copy(), asked: asked.copy(), newer: not newer.is_empty(), blocks: of, beside: beside.into_bytes(), exact: exact })
+        return tools.rules.len() - 1usize
     }
 
     // The body of the component whose 26.4 ID is `c`.
@@ -1624,25 +1645,14 @@ impl Items {
 
     // What of a block predicate comes after the blocks.
     fn matchers(self, r: mut Reader, w: mut Writer, depth: i32) ! Error {
-        if try present(mut r, mut w) {
-            let n = try list(mut r, mut w)
-            for _ in 0usize..n {
-                try string(mut r, mut w)
-                // Exact value, or a range whose two ends are optional.
-                if try r.bool() {
-                    w.bool(true)
-                    try string(mut r, mut w)
-                } else {
-                    w.bool(false)
-                    if try present(mut r, mut w) {
-                        try string(mut r, mut w)
-                    }
-                    if try present(mut r, mut w) {
-                        try string(mut r, mut w)
-                    }
-                }
-            }
-        }
+        let start = r.mark()
+        _ = try conditions(mut r)
+        r.copy_since(start, mut w)
+        try self.more(mut r, mut w, depth)
+    }
+
+    // What of it comes after what the properties have to be.
+    fn more(self, r: mut Reader, w: mut Writer, depth: i32) ! Error {
         // `anonOptionalNbt`: an end tag for none, which `nbt.tag.copy` copies as it is.
         try nbt(mut r, mut w)
         try self.exact_at(mut r, mut w, depth + 1)

@@ -14,8 +14,12 @@ Before the next release, move those details into its release files. Remove each 
   Then turn the two ways around in "Chat on a server in online mode" in `plugin/README.md` and in the log (`plugin/unsigned.calx`): `enforce-secure-profile=false` comes first there as long as no released Calcite has the setting.
 - Once Calcite ships [a longer wait for packs](https://github.com/ellipog/calcite/pull/2715), name the version and setting. On a slow connection the server can still time out while the game loads its pack.
 
+- Once a released Calcite has [plugin API 1.181](https://github.com/ellipog/calcite/pull/2712), name the version. The speedup in a village with 50 players in the 0.6.0 notes took a development build. Older builds still send one packet at a time.
+
 ### Out with 0.6.0, but not in its texts
 
+- On 1.13 to 1.13.2 with the pack, you can hit the upper half of a thick bamboo stem below the leaves.
+- Up to 1.12.2, a fish that a plugin shows looks like a fish. It used to look like a silverfish.
 - Lodestone compasses keep their shine, even when the lodestone is gone. So do debug sticks through 1.12.2 and end crystals on 1.8.
 - On 1.19.4 to 1.20.2 with the pack, an oxidized copper door opens right at your click, and the block in your hand isn't put down for a moment. It sounds of wood when you hit it, like the other copper doors, and no longer of iron.
 - On 1.17 to 1.20.4 with the pack, wind charges no longer glow purple.

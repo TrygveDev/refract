@@ -22,7 +22,7 @@ import steps.s777_778.maps.{FALLING_BLOCK, MENU_JUKEBOX, Maps, PLAYER_778, SILEN
 import steps.s777_778.laid.{Coated}
 import steps.s777_778.learned.{Learned}
 import steps.s777_778.lights.{ALONE, CHECKED, Glow, WITH_CHUNKS}
-import steps.s777_778.obstacles.{Found, grown_in, set_in, waxed_in}
+import steps.s777_778.obstacles.{Found, Place, grown_in, set_in, waxed_in}
 import steps.s777_778.packs.{SEVERAL_PACKS, joined, keeps_recipes}
 import steps.s777_778.particles.{particle_for, piece_for, piece_of}
 import steps.s777_778.shelved.{SHELF, states_at}
@@ -192,7 +192,7 @@ impl Handler<Store> for SpawnEntity {
         ctx.w.varint(try ctx.store.down.maps.entity(kind))
         ctx.store.entities.insert(id, kind)
         let at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
-        for v in [at.0, at.1, at.2] { ctx.w.f64(v) }
+        for v in [at.0, higher(ctx, kind, at), at.2] { ctx.w.f64(v) }
         try lpvec.copy(mut ctx.r, mut ctx.w)
         try ctx.r.copy_to(mut ctx.w, 3usize)
         let data = try ctx.r.varint()
@@ -483,7 +483,10 @@ impl Handler<Store> for SyncEntityPosition {
         let kind = try ctx.r.varint()
         ctx.w.varint(kind)
         match kind {
-            0 => try ctx.r.copy_to(mut ctx.w, 24usize),
+            0 => {
+                let at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+                for v in [at.0, higher(ctx, ctx.store.entities.get(mob) ?? -1, at), at.2] { ctx.w.f64(v) }
+            },
             1 => {
                 let n = try ctx.r.count(MAX_LIST)
                 ctx.w.varint(i32.wrap(n))
@@ -507,6 +510,16 @@ impl Handler<Store> for SyncEntityPosition {
             ctx.to_client("entity_head_rotation", w)
         }
     }
+}
+
+// What the client's own game lets fall every tick: an item, an orb of experience and lit TNT (26.4).
+const FALLS: [i32; 3] = [74, 50, 138]
+
+// How high an entity of type `kind` at `at` is for the client. An older game lets a thing that lies inside a block fall through it (`VoxelShape.collide`, 1.14.4 to 1.19.3 jars), and has some lower blocks, as mud, as a whole one.
+// So it lies on top of that there. The server tells where something is as it comes to lie, and from then on only how far it went.
+fn higher(ctx: Ctx<Store>, kind: i32, at: Place) -> f64 {
+    if not FALLS.contains(kind) { return at.1 }
+    return ctx.store.obstacles.on_top(at, ctx.has_pack()) ?? at.1
 }
 
 // Whether the entity type is one of the living (`LivingEntity`, 26.4.1 jar). Only those have a head that turns.

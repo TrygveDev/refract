@@ -14,7 +14,7 @@ import steps.s767_768.clientbound.{Advancements, BlockAction, BlockChange, Block
 import steps.s767_768.lines.{PlayerInfo, PlayerRemove}
 import steps.s767_768.recipes.{ChangeSettings, PlaceGhostRecipe, PlaceRecipe, RecipeBookAdd, RecipeBookRemove, RecipeBookSettings, SeenRecipe}
 import steps.s767_768.registries.{FeatureFlags, RegistryData, UpdateTags}
-import steps.s767_768.serverbound.{ClientInformation, Command, ContainerButtonClick, ContainerClick, ContainerClose as ContainerCloseUp, HeldByClient, Moved, PlayerAction, PlayerCommand, SetCreativeModeSlot, SteerVehicle, Steers, Swing, TeleportConfirm, UseEntity, UseItem, UseItemOn}
+import steps.s767_768.serverbound.{ClientInformation, Command, ContainerButtonClick, ContainerClick, ContainerClose as ContainerCloseUp, HeldByClient, Moved, PlayerAction, PlayerCommand, Pong, SetCreativeModeSlot, SteerVehicle, Steers, Swing, TeleportConfirm, UseEntity, UseItem, UseItemOn}
 import steps.s767_768.store.{Store, new_store, serve}
 
 pub fn step() -> Step { return table().build_serving(new_store, serve) }
@@ -40,7 +40,7 @@ pub fn table() -> Table<Store> {
     t.rewrite<UpdateTime>(down, play, cb, "update_time")
     t.custom<PlayerInfo>(down, play, cb, "player_info")
     t.custom<PlayerRemove>(down, play, cb, "player_remove")
-    t.rewrite<Position>(down, play, cb, "position")
+    t.custom<Position>(down, play, cb, "position")
     t.custom<PlayerRotation>(down, play, cb, "player_rotation")
     t.custom<EntityTeleport>(down, play, cb, "entity_teleport")
     t.custom<SyncEntityPosition>(down, play, cb, "sync_entity_position")
@@ -120,6 +120,7 @@ pub fn table() -> Table<Store> {
     t.custom<ContainerButtonClick>(down, play, sb, "enchant_item")
     t.custom<SetCreativeModeSlot>(down, play, sb, "set_creative_slot")
     t.custom<TeleportConfirm>(down, play, sb, "teleport_confirm")
+    t.custom<Pong>(down, play, sb, "pong")
     t.custom<PlayerCommand>(down, play, sb, "entity_action")
     t.custom<SteerVehicle>(down, play, sb, "steer_vehicle")
     t.custom<Steers>(down, play, sb, "vehicle_move")

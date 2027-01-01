@@ -1,0 +1,308 @@
+/// A line of floating text on a map (`frames`), with its box and its shadow.
+///
+/// It is written like one over a stand (`printed`): the box, back again, and the letters. But all of that lies in one plane there, seen from the side as well as from the front, and of two things in one plane a game draws now this one before the other
+/// and now that one. Only what has the same four corners is exactly as far away, and then the one that is written later is in front. So each letter has its shadow in its own picture, and behind it is a piece of the box as wide as the letter
+/// leads whose picture is just as large. The lines under and through words are such pictures too (`CELLS` in tools/textures/texts.js).
+///
+/// A game draws a bold letter twice, the second time a dot of the map to the right, which is hardly to be seen in letters that are so much larger. So the pack has bold ones too, but for signs and small capitals, which are as thin as they are.
+module steps.s761_762.celled
+
+import std.json.{Json}
+import steps.s761_762.printed.{BOXES, Font, Ink, Look, Press, Print, USUAL, WIDE, blank_line, darker, finished, layers, letter_of, look_of, member, nearest_of, runs_of, text_of, whole, width_of}
+import types.letters.{OnMap, advance_of, exact_advance_of, on_maps}
+
+/// The sizes there are, in eighths of the usual one (`ON_MAPS` in tools/textures/texts.js), those that have shadows, and how many times as large a dot of the usual size is on a display.
+const ON_MAPS: [i32; 9] = [12, 20, 28, 40, 48, 56, 80, 120, 152]
+const DISPLAYS_DOT: f64 = 4.8
+/// How many dots of the map lower the pack has these letters.
+pub const LOWER: i32 = 3
+
+/// The first piece of a box: for each kind of cell, for each of the four that are more or less opaque, and for each width two, the narrower one first where a letter ends in the middle of a dot. Then the first line, for each kind those under
+/// words, through words and for a shadow of the last.
+const PIECES: i32 = 0xE200
+const STROKES: i32 = 0xE300
+const NARROWEST: i32 = 2
+const WIDEST: i32 = 10
+/// How wide a cell is (`CELL` in tools/textures/texts.js). An Æ that is bold and has a shadow is a dot wider, and its picture ends there.
+const CELL: i32 = 10
+const WIDTHS: i32 = WIDEST - NARROWEST + 1
+const UNDER: i32 = 0
+const THROUGH: i32 = 1
+const ITS_SHADOW: i32 = 2
+/// How far a letter is led to by those of its own font.
+const NEARBY: i32 = 24
+
+/// What else the pictures of a font have.
+const SHADED: u8 = 1
+const BOLD: u8 = 2
+
+/// The size there is that is nearest to `scale` times that of a display's.
+pub fn nearest_on_map(scale: f64) -> i32 { return nearest_of(ON_MAPS.to_list(), scale * DISPLAYS_DOT) }
+
+/// Whether there are letters with shadows in this size.
+pub fn has_shadow(size: i32) -> bool { return size > ON_MAPS[0] and size < ON_MAPS[ON_MAPS.len() - 1] }
+
+/// How many dots of a map a dot of letters in this size is.
+pub fn dot_of(size: i32) -> f64 { return f64(size) / f64(USUAL) }
+
+// In which of its dots from the left a letter has the first upright stroke that goes down to its foot, if it has one (`ascii.png`, 26.4.1 jar).
+fn upright(ch: rune) -> i32? {
+    return match ch {
+        '@' | 'A' | 'B' | 'D' | 'E' | 'F' | 'H' | 'K' | 'L' | 'M' | 'N' | 'P' | 'R' | 'W' | 'X' | '[' | 'b' | 'h' | 'i' | 'k' | 'm' | 'n' | 'p' | 'r' | '|' => some(0),
+        '#' | 'I' | 'f' => some(1),
+        '1' | '7' | 'T' | 'Y' => some(2),
+        '4' | 'a' | 'd' | 'g' | 'j' | 'q' | 'u' | 'y' => some(4),
+        _ => none,
+    }
+}
+
+/// How many dots to the right of where the letters `span` begin the middle of such a stroke is, or of their first dot if none has one.
+pub fn stroke(letters: List<(rune, Ink)>, span: (usize, usize)) -> f64 {
+    var at = 0
+    var first: i32? = none
+    for i in span.0..span.1 {
+        let (ch, its) = letters[i]
+        if ch != ' ' and first == none { first = some(at) }
+        if not its.italic and not its.obfuscated { if let nth = upright(ch) { return f64(at + nth) + 0.5 } }
+        at += width_of(ch, its)
+    }
+    return f64(first ?? 0) + 0.5
+}
+
+/// The letters `span`, all of which the pack has, as `line` in `printed` has them, for a mark on a map: it begins where the words of the mark do, and is no dot wide in the end, as a game makes wider ones smaller.
+pub fn on_map(letters: List<(rune, Ink)>, span: (usize, usize), look: Look, how: Print, from: f64, box: (f64, f64)) -> String {
+    if not look.shows() and not how.is_boxed() { return String() }
+    let size = how.size
+    let dot = dot_of(size)
+    var press = blank_line(Font.Cells(size), 0)
+    // Where each letter begins, and where the last one ends.
+    var places: List<i32> = [whole(from * dot)]
+    let start = places[0]
+    var all = 0
+    for i in span.0..span.1 {
+        all += width_of(letters[i].0, letters[i].1)
+        places.push(start + whole(f64(all) * dot))
+    }
+    if how.is_boxed() {
+        let (left, right) = (whole(box.0 * dot), whole(box.1 * dot))
+        let end = places[places.len() - 1usize]
+        for layer in layers((how.box >> 24) & 255) {
+            if layer < 0 { continue }
+            let ink = Ink { color: how.box & 0xFFFFFF }
+            let first = BOXES + layer * i32.wrap(WIDE.len())
+            if left < start { press.fills(first, ink, left, start) }
+            for i in span.0..span.1 {
+                let (ch, its) = letters[i]
+                let (at, to) = (places[i - span.0], places[i - span.0 + 1usize])
+                let wide = width_of(ch, its)
+                if wide < NARROWEST {
+                    press.fills(first, ink, at, to)
+                    continue
+                }
+                let most = wide.min(WIDEST)
+                let more = if wide == most and (to - at) * USUAL > wide * size { 1 } else { 0 }
+                let piece = PIECES + (kind_of(ch) * 4 + layer) * WIDTHS * 2 + (most - NARROWEST) * 2 + more
+                let its_ink = Ink { color: ink.color, italic: its.italic }
+                let long = most * size / USUAL + more
+                press.leads(at, its_ink)
+                press.say(letter_of(piece), Font.Cells(size), its_ink, long + 1)
+                // What is beside the cell of a very wide one has nothing of the letter before it.
+                if wide > most { press.fills(first, ink, at + long, to) }
+            }
+            if end < right { press.fills(first, ink, end, right) }
+        }
+    }
+    if how.shaded and look.has_lines() { lined(mut press, letters, span, places, size, ITS_SHADOW) }
+    let with = if how.shaded { SHADED } else { 0u8 }
+    for i in span.0..span.1 {
+        let (ch, its) = letters[i]
+        let wide = exact_advance_of(ch) ?? advance_of(ch, false)
+        if ch == ' ' or wide < NARROWEST { continue }
+        let strokes = if its.bold and (on_maps(ch) ?? OnMap {}).bold { BOLD } else { 0u8 }
+        let font = Font.OnMap(with | strokes, size)
+        let ink = Ink { color: its.color, italic: its.italic, obfuscated: its.obfuscated }
+        comes(mut press, places[i - span.0], font, ink)
+        let dots = (wide - 1 + (if how.shaded { 1 } else { 0 }) + (if strokes > 0 { 1 } else { 0 })).min(CELL)
+        // As the game works it out from the picture (`BitmapProvider.Glyph.getAdvance`, 1.16.5 jar).
+        press.say(ch, font, ink, (dots * size + USUAL / 2) / USUAL + 1)
+    }
+    if look.has_lines() {
+        lined(mut press, letters, span, places, size, UNDER)
+        lined(mut press, letters, span, places, size, THROUGH)
+    }
+    return finished(press, 0)
+}
+
+// Which kind of cell `ch` is in: 1 for the higher letters.
+fn kind_of(ch: rune) -> i32 { return if (on_maps(ch) ?? OnMap {}).tall { 1 } else { 0 } }
+
+// Goes on or back to `to`, with the letters of `font` if it isn't far.
+fn comes(press: mut Press, to: i32, font: Font, ink: Ink) { if (to - press.at).abs() > NEARBY { press.leads(to, ink) } else { press.nudges(to, font, ink) } }
+
+// The lines of one kind, a piece for each letter that has one.
+fn lined(press: mut Press, letters: List<(rune, Ink)>, span: (usize, usize), places: List<i32>, size: i32, line: i32) {
+    for i in span.0..span.1 {
+        let (ch, its) = letters[i]
+        let wide = width_of(ch, its)
+        if not (if line == UNDER { its.underlined } else { its.strikethrough }) or wide < NARROWEST { continue }
+        let ink = Ink { color: if line == ITS_SHADOW { darker(its).color } else { its.color }, italic: its.italic }
+        // Under one that is wider than any of them there are two, one over the end of the other.
+        let parts = if wide > WIDEST { [(0, WIDEST), (wide - NARROWEST, NARROWEST)].to_list() } else { [(0, wide)].to_list() }
+        for (from, long) in parts {
+            press.leads(places[i - span.0] + from * size / USUAL, ink)
+            press.say(letter_of(STROKES + (kind_of(ch) * 3 + line) * WIDTHS + long - NARROWEST), Font.Cells(size), ink, (long * size + USUAL / 2) / USUAL + 1)
+        }
+    }
+}
+
+// What a game before 1.19.4 draws of such a line: each letter with where it begins, which of its font's pictures it is out of and its color, and where the whole ends.
+struct Drawn {
+    /// The letter, where, 0 for a box, 1 for a line or 2 and more for a letter with what its picture has, and the color.
+    all: List<(rune, i32, i32, i32)> = []
+    end: i32 = 0
+}
+
+fn drawn(component: String, size: i32) -> Drawn {
+    var out = Drawn {}
+    var at = 0
+    for run in runs_of(component) {
+        let font = text_of(run, "font")
+        assert(font.contains("_{size}") and member(run, "bold") == Json.Null, "{font}")
+        let said = text_of(run, "color")
+        let color = if said == "" { -1 } else { i32.parse_radix(said[1usize..7usize], 16)! }
+        let cells = font.contains("cells")
+        let has = if font.contains("bold_shaded") { 3 } else if font.contains("bold") { 2 } else if font.contains("shaded") { 1 } else { 0 }
+        for ch in text_of(run, "text").runes() {
+            let code = i32.wrap(u32(ch))
+            if cells and code >= STROKES {
+                out.all.push((ch, at, 1, color))
+                at += ((code - STROKES) % WIDTHS + NARROWEST) * size / USUAL + (if ((code - STROKES) % WIDTHS + NARROWEST) * size % USUAL >= USUAL / 2 { 1 } else { 0 }) + 1
+            } else if cells and code >= PIECES {
+                out.all.push((ch, at, 0, color))
+                at += piece_wide(code, size) + 1
+            } else if cells and code >= BOXES {
+                out.all.push((ch, at, 0, color))
+                at += WIDE[usize.wrap((code - BOXES) % 6)] + 1
+            } else if cells {
+                let far = 1 << ((code - 0xE000) / 2)
+                at += if code % 2 == 0 { -far } else { far }
+            } else if code >= 0xE000 and code < 0xE00A {
+                at += [-2, -1, 0, 1, 2, 3, 4, 8, 16, size / USUAL - 1][usize.wrap(code - 0xE000)]
+            } else {
+                assert(ch != ' ')
+                out.all.push((ch, at, 2 + has, color))
+                // A cell is ten dots wide, and a picture ends there.
+                at += ((exact_advance_of(ch)! - 1 + has % 2 + has / 2).min(10) * size + USUAL / 2) / USUAL + 1
+            }
+        }
+    }
+    out.end = at
+    return out
+}
+
+// How wide a piece of a box is.
+fn piece_wide(code: i32, size: i32) -> i32 {
+    let nth = (code - PIECES) % (WIDTHS * 2)
+    return (nth / 2 + NARROWEST) * size / USUAL + nth % 2
+}
+
+fn all_of(letters: List<(rune, Ink)>, how: Print, from: f64, box: (f64, f64)) -> String { return on_map(letters, (0usize, letters.len()), look_of(letters, (0usize, letters.len())), how, from, box) }
+
+fn plain_ink(words: str) -> List<(rune, Ink)> {
+    var out = List<(rune, Ink)>()
+    for ch in words.runes() { out.push((ch, Ink {})) }
+    return out
+}
+
+@test
+fn a_letter_and_the_box_behind_it_begin_at_the_same_dot_in_every_size() {
+    for size in ON_MAPS {
+        for (bold, shaded) in [(false, false), (true, false), (false, true), (true, true)] {
+            if shaded and not has_shadow(size) { continue }
+            for text in ["Shop", "ii ll! fk", "The quick brown fox jumps over the lazy dog", "Ěé Ω ᴀa", "Blåbær"] {
+                var letters = plain_ink(text)
+                for i in 0usize..letters.len() { letters[i].1.bold = bold }
+                var most = 0
+                for (ch, ink) in letters { most += width_of(ch, ink) }
+                let (from, box) = (3.5, (0.0, f64(most) + 10.0))
+                let got = drawn(all_of(letters, Print { size: size, shaded: shaded, box: 0x40112233 }, from, box), size)
+                assert(got.end == 0, "a game makes what is wider smaller: {got.end}")
+                let boxes = got.all.filter(|one| one.2 == 0)
+                // One beside the other from one end to the other, with nothing between them and none twice.
+                var at = 0
+                for (ch, begins, _, color) in boxes {
+                    let code = i32.wrap(u32(ch))
+                    assert(begins == at and color == 0x112233, "{size} {text}: a piece is at {begins} and not {at}")
+                    at += if code >= PIECES { piece_wide(code, size) } else { WIDE[usize.wrap((code - BOXES) % 6)] }
+                }
+                assert(at == whole(box.1 * dot_of(size)), "{size} {text}: {at}")
+                let pieces = boxes.filter(|one| i32.wrap(u32(one.0)) >= PIECES)
+                assert(pieces.len() == letters.len())
+                var ideal = f64(whole(from * dot_of(size)))
+                var next = 0usize
+                let shown = got.all.filter(|one| one.2 >= 2)
+                for (i, (ch, ink)) in letters.enumerate() {
+                    assert((f64(pieces[i].1) - ideal).abs() <= 0.5, "{size} {text}: {pieces[i].1} and not {ideal}")
+                    if ch != ' ' {
+                        let (is, begins, how, _) = shown[next]
+                        let wanted = 2 + (if shaded { 1 } else { 0 }) + (if bold and ch != 'ᴀ' { 2 } else { 0 })
+                        assert(is == ch and begins == pieces[i].1 and how == wanted, "{size} {text}: {ch} at {begins} with {how}")
+                        next += 1usize
+                    }
+                    ideal += f64(width_of(ch, ink)) * dot_of(size)
+                }
+                assert(next == shown.len())
+            }
+        }
+    }
+}
+
+@test
+fn a_line_is_before_its_letter_and_its_shadow_behind_it() {
+    var letters = plain_ink("it is")
+    for i in 0usize..2usize { letters[i].1.underlined = true }
+    for i in 3usize..5usize {
+        letters[i].1.strikethrough = true
+        letters[i].1.color = 0xFF8000
+    }
+    let got = drawn(all_of(letters, Print { size: 40, shaded: true, box: 0 }, 0.0, (-1.0, 20.0)), 40)
+    // `it` is 2 and 4 wide, the space 4, and `is` 2 and 6.
+    let wanted = [(1, 50, 0x3F2000), (1, 60, 0x3F2000), (3, 0, -1), (3, 10, -1), (3, 50, 0xFF8000), (3, 60, 0xFF8000), (1, 0, -1), (1, 10, -1), (1, 50, 0xFF8000), (1, 60, 0xFF8000)]
+    assert(got.end == 0 and got.all.map(|one| (one.2, one.1, one.3)) == wanted.to_list(), "{got.all}")
+}
+
+@test
+fn a_line_under_a_very_wide_letter_is_as_long_as_that() {
+    let letters: List<(rune, Ink)> = [('Æ', Ink { bold: true, underlined: true })]
+    let got = drawn(all_of(letters, Print { size: 40, shaded: true, box: 0x40000000 }, 0.0, (0.0, 11.0)), 40)
+    let lines = got.all.filter(|one| one.2 == 1)
+    // Eleven dots of five: ten and then the last two, and as much of the box, whose piece as wide as the cell is behind the letter.
+    assert(got.end == 0 and lines.map(|one| (one.1, i32.wrap(u32(one.0)) % WIDTHS)) == [(0, (STROKES + 8) % WIDTHS), (45, STROKES % WIDTHS)], "{got.all}")
+    assert(got.all[0].1 == 0 and got.all[0].2 == 0 and piece_wide(i32.wrap(u32(got.all[0].0)), 40) == 50 and got.all[1].1 == 50, "{got.all}")
+}
+
+@test
+fn a_box_without_letters_is_there_and_letters_without_a_box_are_alone() {
+    let empty = drawn(all_of([], Print { size: 40 }, 0.0, (-4.0, 5.0)), 40)
+    assert(empty.all.len() > 0 and empty.all.all(|one| one.2 == 0) and empty.end == 0)
+    assert(all_of(plain_ink("  "), Print { size: 40, box: 0 }, 0.0, (-4.0, 5.0)) == "")
+    let words = drawn(all_of(plain_ink("Shop"), Print { size: 48, box: 0 }, 0.0, (-1.0, 24.0)), 48)
+    assert(words.all.len() == 4 and words.all.all(|one| one.2 == 2))
+}
+
+@test
+fn letters_on_a_map_are_as_large_as_those_of_a_display() {
+    // A dot of the usual size is as large as a dot of the map times 2/3 there, 192 to a block, and 40 to a block on a display.
+    for (scale, wanted) in [(1.0, 40), (0.5, 20), (0.75, 28), (1.25, 48), (1.5, 56), (2.0, 80), (3.0, 120), (4.0, 152), (0.1, 12)] {
+        assert(nearest_on_map(scale) == wanted, "{scale}: {nearest_on_map(scale)}")
+        if scale >= 0.5 { assert((dot_of(wanted) / 192.0 * 40.0 / scale - 1.0).abs() < 0.05, "{scale}") }
+    }
+}
+
+@test
+fn a_bar_is_behind_a_stroke_of_a_letter() {
+    for (text, at) in [("Shop", 6.5), ("in", 0.5), ("so To", 18.5), ("so", 0.5), (" so", 4.5), ("", 0.5)] {
+        let letters = plain_ink(text)
+        assert(stroke(letters, (0usize, letters.len())) == at, "{text}: {stroke(letters, (0usize, letters.len()))}")
+    }
+}

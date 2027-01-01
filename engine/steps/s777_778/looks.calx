@@ -122,6 +122,9 @@ pub struct Look {
     /// The pack with the largest music discs, and which one that is once it was offered.
     pub songs: Songs = Songs.Unsaid
     pub discs: Uuid? = none
+    /// Whether the client has accepted the one it was offered by itself, and whether it has answered what came right behind it. Then it is taken back.
+    pub accepted: bool = false
+    pub behind: bool = false
     /// Which of Refract's packs the client couldn't fetch, each as often as that was. What failed twice isn't offered any more.
     pub failed: List<Uuid> = []
     /// Those a client that holds several lacks because one of them couldn't be fetched or is lost, which it is offered once more, and how often that has been done.

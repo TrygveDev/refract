@@ -52,8 +52,12 @@
 /// From 1.20.3 to 1.21.5 the largest music discs come in a third pack, and nobody waits for it. A game fetches a pack while its player goes on playing, and starts to use it,
 /// with the loading screen in front, only when it has all it was offered. If one is taken back by then the game still ends the download and keeps the file, but starts nothing. So
 /// once a client has loaded what it was offered, the host hears that it would take that pack (`Ctx.want_discs`). At a quiet moment the host has it offered
-/// (`fetch_discs`), and it is taken back as soon as the client says that it has begun. From the next visit on (`Settings.discs`) it goes out in front of the others, comes from the client's
+/// (`fetch_discs`), and it is taken back as soon as the client has begun. From the next visit on (`Settings.discs`) it goes out in front of the others, comes from the client's
 /// own files, and is loaded with them.
+///
+/// That the client accepts it doesn't say that it has begun: it says so first and only then puts the download among the things it has to do. Was the pack taken back in between, it never
+/// fetched it, and the host had written down that it has it. So a question goes out right behind the offer (`BEGUN`). The client answers it when it is through with the offer, and takes in what
+/// comes after that in turn.
 ///
 /// A client may have lost it since, as a game keeps the last 20 packs of all servers. So that nobody waits then either, the address it is offered with leads nowhere: the client says at once that
 /// it couldn't fetch it, and gives up the others that came along, as games do. Those it is offered once more, as after any download that failed (see below), or at once while it isn't in the
@@ -135,6 +139,9 @@ pub const HEARD: str = "refract:heard"
 
 /// The channel on which the host says that the client is to fetch the largest music discs now.
 pub const DISCS: str = "refract:discs"
+
+/// The number of the `ping` behind the offer of that pack.
+const BEGUN: i32 = 0x52440000
 
 /// The channel on which the host says that it can't send light by itself (`Ctx.resend_light`).
 pub const UNLIT: str = "refract:unlit"
@@ -817,19 +824,47 @@ fn fetch_discs(ctx: mut Ctx<Store>) ! Error {
     let (id, url, sha1) = (try ctx.r.uuid(), try ctx.r.string(MAX_STRING), try ctx.r.string(40))
     if ctx.store.look.songs != Songs.Wanted { return }
     push(mut ctx, id, url, sha1)
+    var w = Writer.new()
+    w.i32(BEGUN)
+    ctx.to_client("ping", w)
     ctx.store.look.songs = Songs.Fetched
     ctx.store.look.discs = some(id)
+}
+
+// Takes that pack back once the client has said that it accepts it and answered what came behind the offer. It ends the download it has begun. Were it to have the pack still by then, it would
+// load all it has anew.
+fn take_back(ctx: mut Ctx<Store>) {
+    let id = ctx.store.look.discs else return
+    if not ctx.store.look.accepted or not ctx.store.look.behind { return }
+    ctx.store.look.accepted = false
+    ctx.store.look.behind = false
+    var w = Writer.new()
+    w.present(true)
+    w.uuid(id)
+    ctx.to_client("remove_resource_pack", w)
+}
+
+/// `pong`: the client's answer to `BEGUN`, and every other's.
+pub struct Pong {}
+
+impl Handler<Store> for Pong {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if (try ctx.r.i32()) != BEGUN {
+            ctx.pass()
+            return
+        }
+        if ctx.store.look.songs != Songs.Fetched { return }
+        ctx.store.look.behind = true
+        take_back(mut ctx)
+    }
 }
 
 // The client's answer about the pack with the largest music discs.
 fn about_discs(ctx: mut Ctx<Store>, id: Uuid, action: i32) {
     if ctx.store.look.songs == Songs.Fetched {
         if action != ACCEPTED { return }
-        // It has begun, and ends what it has begun. Were it to have the pack still by then, it would load all it has anew.
-        var w = Writer.new()
-        w.present(true)
-        w.uuid(id)
-        ctx.to_client("remove_resource_pack", w)
+        ctx.store.look.accepted = true
+        take_back(mut ctx)
     } else if action == FAILED {
         ctx.store.look.songs = Songs.Gone
     } else if action == DISCARDED {
@@ -1304,7 +1339,7 @@ fn wear(ctx: mut Ctx<Store>) {
     }
     ctx.store.boards.dress(ctx.words.client, ctx.store.coats.coats.under(LENDS).place)
     ctx.store.down.looks = some(ItemLooks.of(looks))
-    ctx.store.down.redrawn = Redrawn.new(looks.states.map(|run| run.first), looks.coats.beneath())
+    ctx.store.down.redrawn = Redrawn.new(looks.states, looks.coats.beneath())
     ctx.store.tools = Tools {}
     ctx.store.up.looks = some(ItemLooks.of(looks))
     tell_full(mut ctx, looks.full)
