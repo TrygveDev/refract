@@ -746,9 +746,10 @@ Seen beside 26.4.1 in Mojang's own 1.9.4, 1.12.2, 1.16.5, 1.21.3, 1.21.4 and 1.2
 What is pressed that flat has the wrong light in a frame and on the ground up to 1.20.4: 1.9.4 and 1.12.2 draw it as bright as its picture is, and 1.16.5 at some 60 % of what it should be. So up to 1.21.1 a spear
 that lies somewhere is an item of its own in the table (`LYING` in `data.js`), with the newest game's flat model for a slot.
 
-The newest game also lifts the arm that holds a spear, by 26 degrees more than with a sword, and older ones don't: there the
-spear is turned by as much, up to 1.21.10. While somebody charges with one, the arm of 1.21.2 to 1.21.10 is that of a raised shield, and from 1.21.4 on the spear has a model for that too, which points along
-the look (`HOLDS` in `files.js`).
+The newest game also lifts the arm that holds a spear, by 26 degrees more than with a sword, and turns it inward by 6. Older ones don't, so up to 1.21.10 the spear itself is where that arm would have it (`AT_REST` in
+`files.js`). Its shaft goes through the lower fist as well. While somebody charges with one, the arm of 1.21.2 to 1.21.10 is that of a raised shield, and from 1.21.4 on the spear has a model for that too, which points along
+the look (`HOLDS`). That arm is 20 degrees lower than the newest game's and 24 farther in. Right where the newest game has it, the shaft would come out above the elbow and pass the fist by 4 dots of a skin. So it
+is 2 dots lower and 1.4 farther in, where it comes out of the fist and still passes beside the chest, with its tip as far out.
 
 Older games know no such model, and up to 1.21.1 no arm either. What they show held up when somebody uses it is a shield, and that has another model while it is. So up to 1.21.3 a spear in somebody else's hand goes as a shield (`GUARD` in `data.js`) that looks like the spear at rest,
 and like the charged one while it is held up. The player's own stays what it was, since a shield in their hand would block and slow them. Three things about it:
