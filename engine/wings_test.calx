@@ -40,15 +40,17 @@ fn mob(t: mut Translator, id: i32, name: str, x: f64 = 2.0) -> List<Got> {
     return down(mut t, CLIENT, State.Play, "spawn_entity", w)
 }
 
-fn hit(t: mut Translator, stand: i32) -> i32 ! Error {
+fn click(t: mut Translator, stand: i32, right: bool = false) -> i32 ! Error {
     var w = Writer.new()
     w.varint(stand)
-    w.varint(1)
+    w.varint(if right { 2 } else { 1 })
+    if right { for at in [0.1f32, 0.4f32, 0.0f32] { w.f32(at) } }
     var out = Output.new()
     _ = t.serverbound(2, w.into_bytes(), mut out)
     for p in out.problems { panic("{p.step}: {p.message}") }
     let names = packet_names(SERVER, State.Play, Bound.Serverbound)
-    let at = out.to_server.position(|p| names[usize.wrap(p.id)] == "attack") else panic("no hit on {stand}")
+    let action = if right { "use_entity" } else { "attack" }
+    let at = out.to_server.position(|p| names[usize.wrap(p.id)] == action) else panic("no {action} on {stand}")
     var what = Reader.new(out.body(out.to_server[at]))
     return try what.varint()
 }
@@ -71,7 +73,9 @@ fn only_the_bee_and_phantom_near_a_player_with_the_pack_get_wings() ! Error {
             var r = Reader.new(holds[0].body.copy())
             let stand = try r.varint()
             assert(stand < 0 and (try r.i16()) == 0 and i32(try r.i16()) == item, "{name} {raw}")
-            assert((try hit(mut t, stand)) == id and (try hit(mut t, id)) == id)
+            for aimed in [stand, id] {
+                assert((try click(mut t, aimed)) == id and (try click(mut t, aimed, right: true)) == id)
+            }
         }
         let far = mob(mut t, 13, "bee", 48.0)
         assert(not far.is_empty() and not far.any(|p| p.name == "entity_equipment"))

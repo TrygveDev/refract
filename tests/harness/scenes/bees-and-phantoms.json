@@ -29,6 +29,7 @@
     {"wait": 1200},
     {"shot": "grown and young"},
     {"command": "kill @e[type=!player]"},
+    {"wait": 1650},
     {"command": "time set midnight"},
     {"command": "effect give {player} night_vision infinite 0 true"},
     {"stand": [0.5, 0, -0.1], "look": [0.5, 1.55, 2.5]},

@@ -225,6 +225,7 @@
   {"up_to": "1.8.9", "what": "nearby campfires, glow berries and glow lichen go dark about once a minute for up to five seconds", "how": "measured"},
   {"up_to": "1.8.9", "what": "with the pack, nearby lanterns look like iron lanterns with a chain and a torch flame on top. Farther away they look like torches", "how": "measured"},
   {"up_to": "1.8.9", "what": "with the pack, bees and phantoms beat their wings in step. They don't turn red when hit. You aim at a bat's hitbox and see the bat from far away", "how": "read in code"},
+  {"up_to": "1.8.9", "what": "you cannot see a happy ghast's harness, even with the pack", "how": "its own game"},
   {"up_to": "1.8.9", "what": "with the pack, a barrier and a structure void in your hand look like red glass panes. A spawner, trial spawner or vault looks like iron bars", "how": "read in code"},
   {"up_to": "1.8.9", "what": "with the pack, campfire flames stay still", "how": "measured"},
   {"up_to": "1.8.9", "what": "with the pack, wearing one of 141 older blocks on your head makes a flat image appear beside you in third person", "how": "measured"},
