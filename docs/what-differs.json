@@ -51,7 +51,7 @@
   {"up_to": "1.20.4", "from": "1.19", "what": "with the pack, water disappears around a submerged heavy core", "how": "measured"},
   {"up_to": "1.20.4", "from": "1.19.4", "what": "with the pack, wind charges look slightly too dark from below", "how": "measured"},
   {"up_to": "1.20.4", "from": "1.19.4", "what": "with the pack, you cannot right click for a fifth of a second while a wind charge is directly in front of you", "how": "read in code"},
-  {"up_to": "1.20.4", "from": "1.17", "what": "with the pack, your wind charge count drops when the server answers. Empty maps show the same timer for half a second. You can still use them", "how": "its own game"},
+  {"up_to": "1.20.4", "from": "1.17", "what": "with the pack, the number of wind charges goes down a moment after you throw one, when the server answers. Empty maps show the same timer for half a second. You can still use them", "how": "its own game"},
   {"up_to": "1.20.4", "from": "1.17", "what": "without the pack, wind charges glow purple like enchanted items", "how": "measured"},
   {"up_to": "1.20.4", "from": "1.13", "what": "all salmon look the same size, although nearly half should be smaller or larger", "how": "read in code"},
   {"up_to": "1.20.4", "from": "1.12", "what": "enchantments above level 255 drop to 255 on items from saved hotbars", "how": "measured"},

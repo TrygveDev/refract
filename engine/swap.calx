@@ -95,8 +95,8 @@ fn what_an_older_one_left_is_thrown_away() {
     assert(h.packs.is_empty() and h.kept.len() == 1usize)
     // And one that did.
     h = played_on()
-    h.remember(String(BUILD), String("0.5.0 1 2 3").to_bytes())
-    assert(begin(mut h, String("0.5.0 1 2 4")))
+    h.remember(String(BUILD), String("0.6.0 1 2 3").to_bytes())
+    assert(begin(mut h, String("0.6.0 1 2 4")))
     assert(h.packs.is_empty() and h.recall(String("sheets")).is_empty() and h.recall(String("theirs 63")).is_empty())
 }
 
