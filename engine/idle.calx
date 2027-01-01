@@ -5,7 +5,7 @@
 ///
 /// The step from the server's version knows where they are near the player (`steps.s777_778.obstacles`) and rolls once a second for all the times a game comes by in one (`Idles.due`). What comes of that the host
 /// looks at (`Output.idles`), as only the server's world has the hour, the weather and what the block stands on or hangs from (`around`). It plays the sound to that player alone and sends the
-/// fireflies. So there is a packet for each sound they hear, and one a second for each bush with fireflies, and no more.
+/// fireflies. So there is a packet for each sound they hear, and one a second for each bush with fireflies. A garden full of them costs no more than eight (`LIT`): those a game comes by most, which are the nearest.
 ///
 /// A firefly is a glowing dot that floats for ten to fifteen seconds. What stands for it is the glow of an end rod, which is larger and is gone after three. Two come for each (`FOR_ONE`), so about half as
 /// many are there at once. Dust is as small, but doesn't glow: nobody sees it at night (1.8.9, 1.16.5 and 1.21.4 beside 26.4.1, run 53064962719).
@@ -34,6 +34,7 @@ struct Kind {
 }
 const IDLES: [Kind; 6] = [
     Kind { first: 2365, count: 1, until: 769, seldom: 130, sound: "minecraft:block.deadbush.idle", source: AMBIENT },
+    // 1.21.5 has the grass without its sound, but plays a wind over the sand by itself.
     Kind { first: 2368, count: 2, until: 769, seldom: 200, sound: "minecraft:block.dry_grass.ambient", source: AMBIENT },
     Kind { first: 5445, count: 18, until: 767, seldom: 16, sound: "minecraft:block.creaking_heart.idle", source: BLOCKS },
     Kind { first: 37833, count: 2, until: 767, seldom: 500, sound: "minecraft:block.pale_hanging_moss.idle", source: AMBIENT },
@@ -84,8 +85,9 @@ const PLACES: f64 = 667.0
 const EYES: f64 = 1.62
 /// How many ticks are made up for at once.
 const SECOND: f64 = 20.0
-/// The most that are told of at once.
+/// The most that are told of at once, and over how many bushes at once fireflies come out.
 const MOST: usize = 24
+pub const LIT: usize = 8
 
 /// How many times in a second a game comes by a block to have it do what it does by itself, for a player so far from it (`ClientLevel.animateTick`, 26.4.1 jar). In each tick it takes 667 places, each up to 16
 /// blocks off along every axis and the more often the nearer. Those it takes from up to 32 blocks off are left out: near the player they are one in nine.
@@ -166,12 +168,20 @@ pub struct Idles {
 impl Idles {
     /// What those `near` the player do in this second, each with which of `IDLES` it is. The player stands at `feet`.
     pub fn due(mut self, near: List<(Position, usize)>, feet: (f64, f64, f64)) -> List<Idle> {
-        var out = List<Idle>()
+        var all = List<(f32, Idle)>()
         for (at, kind) in near {
             let often = comes_by(f64(at.x) + 0.5 - feet.0, f64(at.y) + 0.5 - feet.1 - EYES, f64(at.z) + 0.5 - feet.2)
             let heard = self.chance.roll() * f32.nearest(IDLES[kind].seldom) < often
             let flies = if kind == FIREFLY_BUSH { i32.saturate((often * FLIES * FOR_ONE + self.chance.roll()).floor()) } else { 0 }
-            if (heard or flies > 0) and out.len() < MOST { out.push(Idle { at, kind, heard, flies }) }
+            if heard or flies > 0 { all.push((often, Idle { at, kind, heard, flies })) }
+        }
+        if all.len() > LIT { all.sort_by(|a, b| if a.0 > b.0 { Ordering.Less } else if a.0 < b.0 { Ordering.Greater } else { Ordering.Equal }) }
+        var out = List<Idle>()
+        var lit = 0usize
+        for (_, one) in all {
+            let flies = if lit < LIT { one.flies } else { 0 }
+            if flies > 0 { lit += 1 }
+            if (one.heard or flies > 0) and out.len() < MOST { out.push(Idle { at: one.at, kind: one.kind, heard: one.heard, flies }) }
         }
         return out
     }
@@ -207,6 +217,25 @@ fn they_are_heard_about_as_often_as_in_the_newest_game() {
     // It comes by 2.5 times a second, and by the heart 2.4 times.
     assert(heard > 250 and heard < 350 and hearts > 460 and hearts < 620, "{heard} {hearts}")
     assert(flies > 12300 and flies < 13700, "{flies}")
+}
+
+@test
+fn a_garden_full_of_bushes_costs_no_more_than_eight() {
+    var near = List<(Position, usize)>()
+    // The farthest first.
+    for x in 0..10 { for z in 0..10 { near.push((Position { x: 10 - x, y: 0, z: 10 - z }, FIREFLY_BUSH)) } }
+    var idles = Idles {}
+    var (lit, farthest, heard) = (0usize, 0, 0)
+    for _ in 0..600 {
+        let due = idles.due(near, (0.5, 0.0, 0.5))
+        let flying = due.filter(|one| one.flies > 0)
+        assert(flying.len() <= LIT and due.len() <= MOST)
+        lit += flying.len()
+        for one in flying { farthest = farthest.max(one.at.x + one.at.z) }
+        heard += i32.wrap(due.filter(|one| one.heard).len())
+    }
+    // There are always eight, all of them near, and the whole garden is heard.
+    assert(lit == 600 * LIT and farthest <= 9 and heard > 1500, "{lit} {farthest} {heard}")
 }
 
 @test
