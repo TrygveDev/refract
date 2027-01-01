@@ -92,6 +92,16 @@ fn name_of(n: usize) -> str {
     return if n == 25usize { "position" } else if n == 33usize { "position_look" } else if n == 9usize { "look" } else { "flying" }
 }
 
+/// `vehicle_move`: only watched, for where the mount is that the player steers.
+pub struct Steers {}
+
+impl Handler<Store> for Steers {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.seats.last = some((try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f32(), try ctx.r.f32()))
+        ctx.pass()
+    }
+}
+
 /// `block_place` (vanilla `use_item_on`): 1.21.2 added `worldBorderHit` before the sequence
 /// (1.21.3 jar, `BlockHitResult`); false is what a 1.21.1 client's hits are.
 pub struct UseItemOn {}
