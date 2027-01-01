@@ -227,9 +227,9 @@ const LEATHER_WEAR: [(i32, i32, i32); 8] = [
     (1095, 121, 55), (1096, 176, 80), (1097, 165, 75), (1098, 143, 65), (1115, 407, 55), (1116, 592, 80), (1117, 555, 75), (1118, 481, 65),
 ]
 
-// And for a spear that a rider holds up as a shield (`textures.looks.GUARD`).
-const RAISED_WEAR: [(i32, i32, i32); 7] = [
-    (1472, 59, 336), (1473, 131, 336), (1474, 190, 336), (1475, 250, 336), (1476, 32, 336), (1477, 1561, 336), (1478, 2031, 336),
+// And for a spear that a rider holds up as a shield, and a brush at hand (`textures.looks.GUARD`).
+const RAISED_WEAR: [(i32, i32, i32); 8] = [
+    (1472, 59, 336), (1473, 131, 336), (1474, 190, 336), (1475, 250, 336), (1476, 32, 336), (1477, 1561, 336), (1478, 2031, 336), (1606, 64, 336),
 ]
 
 // And for wolf armor, which goes as a warped fungus on a stick (`usedAs` in tools/textures/items.js). Before 1.16 that is a carrot on one in its turn.

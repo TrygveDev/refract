@@ -6302,6 +6302,10 @@ fn a_brush_is_a_shield_at_hand_but_for_clicks_at_nothing() ! Error {
             assert((try item_in(near, client)) == (if lacks { guard } else { usual }) and usual != guard, "{client}, {answer}: {to_hex(near)}")
             assert(back == untouched(BRUSH, "0000", HELD), "{client}, {answer}: {back}")
             assert(not lacks or to_hex(near).contains("{hex_text("CustomModelData")}{to_hex(number_of(BRUSH + GUARD))}"), "{client}: {to_hex(near)}")
+            // A shield lasts 336 uses and a brush 64, so its bar is as long with 231 gone as that of a brush with 44. 03 is `damage`.
+            let (used, whole) = try there_and_back(mut rig, BRUSH, "0100032C")
+            assert(whole == untouched(BRUSH, "010003012c", HELD), "{client}, {answer}: {whole}")
+            assert(not lacks or to_hex(used).contains("{hex_text("Damage")}000000e7"), "{client}: {to_hex(used)}")
             // Whether each click comes with a block, the tick of it, whether the client hears that it uses nothing, and what it is told that it has at hand then, if anything.
             for (at_a_block, tick, lowers, now) in [(true, 40i64, false, 0), (false, 80, true, 0), (false, 84, true, usual), (false, 88, false, 0), (true, 92, false, guard), (false, 120, true, 0), (false, 124, true, usual)] {
                 rig.t.clock(tick)
