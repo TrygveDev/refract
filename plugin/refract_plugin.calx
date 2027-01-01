@@ -1,7 +1,7 @@
 /// Calcite owns the socket, transport, authentication and admission checks.
 /// Refract claims only known non-native protocols, with one engine per connection.
-import calcite.{ABI_MAJOR, AbiError, CALL_KIND_ASYNC, CALL_KIND_FRAME, CALL_KIND_MESSAGE, CALL_KIND_PACKET, CALL_KIND_TASK, Connection, DIRECTION_CLIENTBOUND, DIRECTION_SERVERBOUND, FRAME_DIRECTION_CLOSED, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, NetCtx, PRIORITY_EARLY, PROTOCOL_STATE_HANDSHAKE, PROTOCOL_STATE_LOGIN, PROTOCOL_STATE_PLAY, PROTOCOL_STATE_STATUS, RegionCtx, STATUS_BAD_ARGUMENT, STATUS_OK, STATUS_UNSUPPORTED, TRANSLATE_FLAG_CONNECTION_HEAP, TRANSLATE_FLAG_LEGACY_LOGIN, TRANSLATE_FLAG_RESUME}
-import calcite.abi.{ConnectionFrames, connection_frame}
+import calcite.{ABI_MAJOR, AbiError, CALL_KIND_ASYNC, CALL_KIND_FRAME, CALL_KIND_MESSAGE, CALL_KIND_PACKET, CALL_KIND_TASK, Connection, DIRECTION_CLIENTBOUND, DIRECTION_SERVERBOUND, FRAME_DIRECTION_CLOSED, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, NetCtx, PRIORITY_EARLY, PROTOCOL_STATE_HANDSHAKE, PROTOCOL_STATE_LOGIN, PROTOCOL_STATE_PLAY, PROTOCOL_STATE_STATUS, RegionCtx, STATUS_BAD_ARGUMENT, STATUS_OK, STATUS_UNSUPPORTED, TRANSLATE_FLAG_BATCH_FRAMES, TRANSLATE_FLAG_CONNECTION_HEAP, TRANSLATE_FLAG_LEGACY_LOGIN, TRANSLATE_FLAG_RESUME}
+import calcite.abi.{ConnectionFrames, connection_frames}
 import asking.{Asking}
 import blocks.{AIMS, AROUND, BLOCKS, DIGS, HALVES, LOOKS, SIGHT, TRIED, answer}
 import calcite.kit.{to_bytes}
@@ -43,6 +43,8 @@ const WHOSE: u8 = 1
 const NEEDS_MINOR: u32 = 26
 /// The first Calcite with that API that isn't a nightly build. Change the two together.
 const NEEDS: str = "1.0.0"
+/// The first plugin API where one call can answer several packets, 1.181. An older Calcite refuses a flag it doesn't know.
+const BATCHES_MINOR: u32 = 181
 
 @export_c("calcite_v1_on_load")
 fn load(ctx: u64) -> i32 {
@@ -80,7 +82,7 @@ fn load(ctx: u64) -> i32 {
 @export_c("calcite_v1_on_call")
 fn call(ctx: u64, kind: u32, target: u64, len: u32) -> i32 {
     if kind == CALL_KIND_FRAME {
-        return connection_frame(ctx, target, len, create)
+        return connection_frames(ctx, target, len, create)
     }
     if kind == CALL_KIND_ASYNC {
         // A fault here costs the textures and never a connection.
@@ -185,7 +187,8 @@ fn claim(net: NetCtx) ! AbiError {
     // RESUME: after a hot restart the new process can take this connection up again, with nothing
     // known of it but its handshake and what the old one kept.
     let login = if legacy_login(h.protocol, h.intention) { TRANSLATE_FLAG_LEGACY_LOGIN } else { 0u32 }
-    try net.connection_translate(CURRENT, h.protocol, TRANSLATE_FLAG_CONNECTION_HEAP | TRANSLATE_FLAG_RESUME | login)
+    let batches = if (try net.abi_version()) >= (ABI_MAJOR << 16 | BATCHES_MINOR) { TRANSLATE_FLAG_BATCH_FRAMES } else { 0u32 }
+    try net.connection_translate(CURRENT, h.protocol, TRANSLATE_FLAG_CONNECTION_HEAP | TRANSLATE_FLAG_RESUME | batches | login)
     // Hand off the protocol to the first frame, and after it what the process before a restart kept
     // for this one. Clear the buffer once consumed.
     var first: List<u8> = [u8.wrap(h.protocol >> 8), u8.wrap(h.protocol)]

@@ -2116,7 +2116,7 @@ What Refract's own time goes to, by the profiles of the same runs (`--perf`):
 
 No single step stands out, so there is no one place left that would make much of a difference. What Calcite does around each call takes another 11 to 12 % of the server's thread with 50 in a village
 (runs 52965339807 and 52967588701). [Calcite #2694](https://github.com/ellipog/calcite/pull/2694) makes that cheaper: a tick takes 5 and 8 % less for each packet in two pairs (run 52970326228). [Calcite #2712](https://github.com/ellipog/calcite/pull/2712)
-gives a player's packets of a tick to the plugin in one call, and a tick with 50 in a village takes 15 to 26 % less (run 52995582593). We don't build with it yet.
+gives a player's packets of a tick to the plugin in one call, and a tick with 50 in a village takes a third less, with 20 in a usual evening with the pack a sixth (run 53047606171).
 
 ### Beside 0.5.0
 
