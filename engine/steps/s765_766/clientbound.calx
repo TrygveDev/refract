@@ -8,6 +8,7 @@ import std.nbt.{Tag}
 import steps.s765_766.blocks.{CHANGED, entity_down}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through, WAKE}
+import steps.s765_766.bundles.{sees}
 import steps.s765_766.items.{Stack, in_window, read_cost, read_stack, slot_down, write_slot}
 import steps.s765_766.sizes
 import steps.s765_766.spawners.{DISPLAYS, Told}
@@ -836,22 +837,30 @@ impl Handler<Store> for HorseWindow {
     }
 }
 
+// The stack of a slot or on the cursor, of which a click on a bundle may want to know (`bundles`).
+fn own_stack(ctx: mut Ctx<Store>, lines: mut Lines<String>?) ! Error {
+    note(mut ctx)
+    let stack = try in_window(ctx.store, mut ctx.r, mut lines, 0, written: true)
+    if let st = stack { sees(mut ctx.store, st.item, st.tag) }
+    write_slot(mut ctx.w, stack)
+}
+
 /// `window_items` (vanilla `container_set_content`): the stacks.
 pub struct ContainerContent {}
 
 impl Handler<Store> for ContainerContent {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try ctx.r.copy_to(mut ctx.w, 1usize)
+        let window = try ctx.r.u8()
+        ctx.w.u8(window)
+        // That of the player's own window is all they have.
+        if window == 0 { ctx.store.unlike_seen = false }
         ctx.w.varint(try ctx.r.varint())
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(n))
         var lines = some(Lines<String> {})
-        for _ in 0usize..n {
-            note(mut ctx)
-            write_slot(mut ctx.w, try in_window(ctx.store, mut ctx.r, mut lines, 0, written: true))
-        }
-        note(mut ctx)
-        try slot_down(ctx.store, mut ctx.r, mut ctx.w)
+        for _ in 0usize..n { try own_stack(mut ctx, mut lines) }
+        var others: Lines<String>? = none
+        try own_stack(mut ctx, mut others)
     }
 }
 
@@ -863,8 +872,8 @@ impl Handler<Store> for ContainerSetSlot {
         try ctx.r.copy_to(mut ctx.w, 1usize)
         ctx.w.varint(try ctx.r.varint())
         try ctx.r.copy_to(mut ctx.w, 2usize)
-        note(mut ctx)
-        try slot_down(ctx.store, mut ctx.r, mut ctx.w)
+        var lines: Lines<String>? = none
+        try own_stack(mut ctx, mut lines)
     }
 }
 

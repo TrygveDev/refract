@@ -55,6 +55,23 @@ export default {
     const moved = (await server.inventory()).findIndex(s => s?.name === 'bundle')
     await step('and into the hotbar with a number key', () => click(moved, 4, 2))
     await expect('moved', 40, '20 stone')
+    // A click that finds no room changes nothing. From 1.17 to 1.20.4 the game works out by itself what fits, so the whole window is asked for, but only
+    // for who has something of which another number fills a slot there, as a goat horn up to 1.18.2 or a pot do.
+    if (ctx.protocol >= 755 && ctx.protocol <= 765) {
+      await ctx.give(42, 'iron_sword')
+      for (const pot of [false, true]) {
+        if (pot) await ctx.give(43, 'decorated_pot')
+        await step('take the bundle', () => click(40))
+        const start = Date.now()
+        // The next click waits for the answer to this one, or the server sends the whole window by itself.
+        await step('click a sword with it', () => click(42, 1))
+        await ctx.until(() => false, 300)
+        const whole = ctx.packets(/^window_items$/, start).length
+        await step('put it back', () => click(40))
+        await expect('no room for a sword', 40, '20 stone', { 42: '1 iron_sword' })
+        if (pot ? !whole : whole) ctx.problem(`the whole window came ${whole} times after a click that found no room, ${pot ? 'with' : 'without'} a pot beside it`, ctx.packets(/window/, start))
+      }
+    }
     if (await server.count('bundle') !== 1) ctx.problem(`the server has ${await server.count('bundle')} bundles, not 1`)
     return { seen }
   }

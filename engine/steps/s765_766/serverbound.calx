@@ -2,8 +2,10 @@
 /// for a 1.20.6 (766) server. Names are minecraft-data's.
 module steps.s765_766.serverbound
 
+import nbt.tag.{Form, read}
+import std.nbt.{Tag}
 import step.{Ctx, Handler}
-import steps.s765_766.bundles.{unsure}
+import steps.s765_766.bundles.{sees, unsure}
 import steps.s765_766.store.{Store}
 import steps.s765_766.up.{slot_up}
 
@@ -39,7 +41,7 @@ impl Handler<Store> for ContainerClick {
         let button = try ctx.r.u8()
         let mode = try ctx.r.varint()
         let start = ctx.r.mark()
-        ctx.w.varint(if try unsure(ctx.store, mut ctx.r, i32(slot), i32(button), mode) { NO_STATE } else { state })
+        ctx.w.varint(if ctx.store.unlike_seen and try unsure(ctx.store, mut ctx.r, i32(slot), i32(button), mode) { NO_STATE } else { state })
         ctx.r.seek(start)
         ctx.w.i16(slot)
         ctx.w.u8(button)
@@ -70,6 +72,16 @@ pub struct SetCreativeModeSlot {}
 impl Handler<Store> for SetCreativeModeSlot {
     fn run(ctx: mut Ctx<Store>) ! Error {
         try ctx.r.copy_to(mut ctx.w, 2usize)
+        let start = ctx.r.mark()
+        if not ctx.store.unlike_seen and try ctx.r.present() {
+            let item = try ctx.r.varint()
+            _ = try ctx.r.i8()
+            let tag = try read(mut ctx.r, Form.Nameless)
+            var fields = LinkedMap<String, Tag>()
+            if let Tag.Compound(some_of_it) = tag ?? Tag.End { fields = some_of_it.copy() }
+            sees(mut ctx.store, item, fields)
+        }
+        ctx.r.seek(start)
         try slot_up(ctx.store, mut ctx.r, mut ctx.w)
     }
 }
