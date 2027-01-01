@@ -99,6 +99,12 @@ const HINGE: f64 = 0.375
 const SHAKES_BY: f64 = 10.0
 const SHAKES_MORE: f64 = 0.05
 const SHAKES_LESS: f64 = 0.1
+/// Up to 1.19.3 an effect cloud without a size carries the stands meanwhile: where its radius is, and how far above its feet who rides it has theirs (`Entity.getPassengersRidingOffset`).
+const RADIUS: u8 = 8
+const CARRIES: f64 = 0.375
+/// In how many parts of a block a step is counted, and how many of them it has at most.
+const PARTS: f64 = 4096.0
+const LONGEST: i64 = 32767
 /// By how many ticks it rocks late on displays, as a game draws one from the tick after the one it came in on. It leans farthest in its first tick, which would be lost.
 const LATE: i64 = 1
 /// The most degrees a boat turns in a tick for which its own player sees it rock. Their game has it turned farther than the server knows, and a display doesn't turn with who carries it.
@@ -146,6 +152,7 @@ pub struct Boats {
     pub plain: List<(i32, i32)>
     player: i32
     display: i32
+    cloud: i32
     moves: Moves
     spawn: i32
     removed: i32
@@ -230,8 +237,9 @@ struct Crew {
     /// Whether the stands still wear it too, until the displays are drawn.
     both: bool = false
     swayed: i64 = 0
-    /// Whether the stands themselves lean over, where there are no displays.
-    leans: bool = false
+    /// Where there are no displays, what carries the stands while they lean over themselves, or 0, and where the client was told that it is, in parts of a block.
+    carrier: i32 = 0
+    at: [i64; 3] = [0, 0, 0]
 }
 
 struct Boat {
@@ -417,6 +425,7 @@ pub fn boats(client: i32, packets: List<str>, strings: Strings) -> Boats? {
         plain: plain,
         player: i32.wrap(player),
         display: i32.wrap(all.position(|m| m.0 == "item_display") ?? 0),
+        cloud: i32.wrap(all.position(|m| m.0 == "area_effect_cloud") ?? 0),
         moves: moves(packets),
         spawn: place(packets, "spawn_entity"),
         removed: place(packets, "entity_destroy"),
@@ -651,7 +660,6 @@ impl Boats {
         for id in f.ids() {
             var b = f.boats.remove(id) else continue
             b.slide.passes(now)
-            if self.client < DISPLAYS { if let c = mut b.crew { c.puppet.passes() } }
             if not f.steers(b) {
                 b.turns = way(b.slide.seen[3] - b.slide.was[3])
                 b.gains = 0.0
@@ -696,7 +704,7 @@ impl Boats {
             crew.poses = poses
             self.dress(f, look, crew, false, mut out)
         }
-        let goes_on = crew.bare != 0 or b.slide.left > 0 or (not crew.worn and f.now - crew.puppet.placed < PACE) or (crew.seat != none and (b.pulls[0] or b.pulls[1])) or not crew.lent.is_empty() or crew.leans
+        let goes_on = crew.bare != 0 or b.slide.left > 0 or (not crew.worn and f.now - crew.puppet.placed < PACE) or (crew.seat != none and (b.pulls[0] or b.pulls[1])) or not crew.lent.is_empty() or crew.carrier != 0
         b.crew = some(crew)
         return goes_on
     }
@@ -813,7 +821,7 @@ impl Boats {
         let look = b.look else return
         var c = b.crew.take() else return
         if self.client < DISPLAYS {
-            self.lean(b, mut c, goes_on, now, mut out)
+            self.lean(mut f, b, mut c, goes_on, now, mut out)
             b.crew = some(c)
             return
         }
@@ -838,7 +846,7 @@ impl Boats {
         if c.lent.is_empty() {
             for _ in c.puppet.stands { c.lent.push(f.next_one(false)) }
             let feet = stood(b.slide.seen, self.lift(c.seat) - JOINT, ahead, 1)[0]
-            for id in c.lent { out.push(self.lands(id, feet)) }
+            for id in c.lent { out.push(self.stays(id, self.display, [feet.x, feet.y, feet.z])) }
             self.dress(f, look, c, true, mut out)
             out.push(self.seated(f, c))
             c.both = true
@@ -850,39 +858,69 @@ impl Boats {
         b.crew = some(c)
     }
 
-    // Has stands that are on nobody lean over as the boat does. They hang far above what it rocks around, so they have to go there and back too. A game takes a tick for that and turns a
-    // head at once, so that is told how it is in the middle of the tick. Those on the player's head can't go anywhere, and stay as they are.
-    fn lean(self, b: Boat, c: mut Crew, goes_on: bool, now: i64, out: mut List<Drawn>) {
+    // Has stands that are on nobody lean over as the boat does. They hang far above what it rocks around, so they have to go there and back too. A game takes three ticks to move a
+    // stand, but moves an effect cloud at once, and who rides one comes along within the tick. It turns a head at once, so that is told how it is in the middle of the tick. Those on the
+    // player's head can't go anywhere, and stay as they are.
+    fn lean(self, f: mut Fleet, b: Boat, c: mut Crew, goes_on: bool, now: i64, out: mut List<Drawn>) {
         let rocks = goes_on and c.whole and c.bare == 0 and not c.worn
-        if (not rocks and not c.leans) or c.swayed == now { return }
+        if (not rocks and c.carrier == 0) or c.swayed == now { return }
         c.swayed = now
-        c.leans = rocks
         let (many, upright) = (c.puppet.stands.len(), around(1, -c.head * PI / 180.0))
+        let half = if rocks { leans(b, f64.nearest(now) - 0.5) } else { around(0, 0.0) }
+        var turns = List<[f64; 4]>()
+        for _ in 0usize..many { turns.push(after(upright, half)) }
+        self.strings.turn(mut c.puppet, turns, mut out)
         if not rocks {
-            var turns = List<[f64; 4]>()
-            for _ in 0usize..many { turns.push(upright) }
-            self.strings.turn(mut c.puppet, turns, mut out)
-            self.leads(mut c, b.slide, now, mut out)
+            self.gone([c.carrier], mut out)
+            c.carrier = 0
             return
         }
         let to = b.slide.after(now)
-        let (high, half) = (turning.turned(after(around(1, -to[3] * PI / 180.0), leans(b, f64.nearest(now))), Vec { x: 0.0, y: self.lift(c.seat) + JOINT - HINGE, z: 0.0 }), leans(b, f64.nearest(now) - 0.5))
-        var (places, turns) = (List<Vec>(), List<[f64; 4]>())
-        for _ in 0usize..many {
-            places.push(Vec { x: to[0] + high.x, y: to[1] + HINGE + high.y, z: to[2] + high.z })
-            turns.push(after(upright, half))
-        }
-        self.strings.turn(mut c.puppet, turns, mut out)
-        self.strings.place(mut c.puppet, places, degrees_to_angle(f32.nearest(way(to[3] - c.head))), true, now, mut out)
+        let high = turning.turned(after(around(1, -to[3] * PI / 180.0), leans(b, f64.nearest(now))), Vec { x: 0.0, y: self.lift(c.seat) + JOINT - HINGE, z: 0.0 })
+        self.carries(mut f, mut c, [to[0] + high.x, to[1] + HINGE + high.y - JOINT - CARRIES, to[2] + high.z], mut out)
     }
 
-    // A display that is there, as large as a head has what it wears.
-    fn lands(self, id: i32, at: Vec) -> Drawn {
+    // Has what carries the stands be at `to`, where nothing does yet or from where it is.
+    fn carries(self, f: mut Fleet, c: mut Crew, to: [f64; 3], out: mut List<Drawn>) {
+        let before = c.at
+        for axis in 0usize..3 { c.at[axis] = i64.saturate((to[axis] * PARTS + 0.5).floor()) }
+        let at = c.at.map(|n| f64.nearest(n) / PARTS)
+        if c.carrier == 0 {
+            c.carrier = f.next_one(false)
+            out.push(self.stays(c.carrier, self.cloud, at))
+            var w = Writer.new()
+            w.varint(c.carrier)
+            w.u8(RADIUS)
+            w.varint(FLOAT)
+            w.f32(0.0)
+            w.u8(END)
+            out.push(Drawn { id: self.metadata, body: w.into_bytes() })
+            out.push(self.seated(f, c))
+            return
+        }
+        let by = [c.at[0] - before[0], c.at[1] - before[1], c.at[2] - before[2]]
+        if by == [0, 0, 0] { return }
+        var w = Writer.new()
+        w.varint(c.carrier)
+        w.varint(0)
+        let far = by.any(|n| n.abs() > LONGEST)
+        if far {
+            for n in at { w.f64(n) }
+            for _ in 0..3 { w.f32(0.0) }
+            w.bool(false)
+        } else {
+            for n in by { w.i16(i16.wrap(n)) }
+        }
+        out.push(Drawn { id: if far { self.moves.path } else { self.moves.step }, body: w.into_bytes() })
+    }
+
+    // Something of the kind `kind` that is there, at `at`.
+    fn stays(self, id: i32, kind: i32, at: [f64; 3]) -> Drawn {
         var w = Writer.new()
         w.varint(id)
         w.uuid(Uuid { most: UUIDS, least: i64(id) })
-        w.varint(self.display)
-        for v in [at.x, at.y, at.z] { w.f64(v) }
+        w.varint(kind)
+        for v in at { w.f64(v) }
         lpvec.write(mut w, 0.0, 0.0, 0.0)
         for _ in 0..3 { w.u8(0) }
         w.varint(0)
@@ -943,17 +981,17 @@ impl Boats {
         }
     }
 
-    // `set_passengers` of the client's own player: what the server has on them, and the stands. Or of the first stand, which has only the displays.
+    // `set_passengers` of the client's own player: what the server has on them, and the stands. Or of the first stand, which has only the displays, or of what carries the stands.
     fn seated(self, f: Fleet, crew: Crew) -> Drawn {
         var all = List<i32>()
         if crew.worn {
             all = f.carries.copy()
             all.extend(crew.before)
-            for s in crew.puppet.stands { all.push(s.id) }
         }
+        if crew.worn or crew.carrier != 0 { for s in crew.puppet.stands { all.push(s.id) } }
         all.extend(crew.lent)
         var w = Writer.new()
-        w.varint(if crew.worn { f.me } else { crew.puppet.stands[0].id })
+        w.varint(if crew.worn { f.me } else if crew.carrier != 0 { crew.carrier } else { crew.puppet.stands[0].id })
         counted(mut w, all)
         return Drawn { id: self.riders, body: w.into_bytes() }
     }
@@ -1047,6 +1085,7 @@ fn all_of(b: Boat) -> List<i32> {
     if let c = b.crew {
         for s in c.puppet.stands { out.push(s.id) }
         out.extend(c.lent)
+        if c.carrier != 0 { out.push(c.carrier) }
     }
     return out
 }

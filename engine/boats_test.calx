@@ -48,6 +48,8 @@ struct Client {
     // What the displays show that are there while a boat rocks, and where each has it: from what carries it, and turned how.
     shows: SortedMap<i32, i32>
     hangs: SortedMap<i32, (Vec, [f64; 4])>
+    // What carries the stands while they lean over themselves.
+    clouds: List<i32> = []
 }
 
 // A hull with two oars, or a chest alone, as far as the engine wants to know.
@@ -113,6 +115,13 @@ impl Client {
         for one in behind { self.sees(one.copy()) }
     }
 
+    // Nobody is on `mount` anymore.
+    fn gets_off(mut self, mount: i32) {
+        var gone = List<i32>()
+        for (id, on) in self.on { if on == mount { gone.push(id) } }
+        for id in gone { _ = self.on.remove(id) }
+    }
+
     fn waits(mut self, ticks: i64) {
         for _ in 0..ticks {
             self.now += 1
@@ -135,13 +144,22 @@ impl Client {
                 _ = self.places.remove(id)
                 _ = self.shows.remove(id)
                 _ = self.hangs.remove(id)
+                self.clouds = self.clouds.filter(|one| one != id)
                 self.hidden = self.hidden.filter(|one| one != id)
+                self.gets_off(id)
             }
         } else if name == "spawn_entity" {
             let id = r.varint()!
             _ = r.bytes(16usize)!
-            if r.varint()! == kind_of("item_display") { self.shows.insert(id, 0) }
+            let kind = r.varint()!
+            if kind == kind_of("item_display") { self.shows.insert(id, 0) } else if kind == kind_of("area_effect_cloud") { self.clouds.push(id) }
             self.places.insert(id, (r.f64()!, r.f64()!, r.f64()!))
+        } else if name == "rel_entity_move" {
+            let id = r.varint()!
+            if not self.clouds.contains(id) { return }
+            assert(r.varint()! == 0)
+            let (x, y, z) = self.places.get(id)!
+            self.places.insert(id, (x + f64(r.i16()!) / 4096.0, y + f64(r.i16()!) / 4096.0, z + f64(r.i16()!) / 4096.0))
         } else if name == "entity_equipment" {
             let id = r.varint()!
             assert(self.places.contains(id), "{id} isn't there")
@@ -156,9 +174,7 @@ impl Client {
             self.wears.insert(id, i32.saturate(r.f32()!))
         } else if name == "set_passengers" {
             let mount = r.varint()!
-            var gone = List<i32>()
-            for (id, on) in self.on { if on == mount { gone.push(id) } }
-            for id in gone { _ = self.on.remove(id) }
+            self.gets_off(mount)
             for _ in 0..r.varint()! { self.on.insert(r.varint()!, mount) }
         } else if name == "entity_head_rotation" {
             self.heads.insert(r.varint()!, r.u8()!)
@@ -170,6 +186,11 @@ impl Client {
             _ = r.varint()!
             if self.shows.contains(id) {
                 self.learns(id, mut r)
+                return
+            }
+            // An effect cloud without a size, which shows nothing.
+            if self.clouds.contains(id) {
+                assert(r.rest() == [8u8, 3, 0, 0, 0, 0, 0xFF])
                 return
             }
             if first == 0 and not self.stood.contains(id) {
@@ -1098,11 +1119,23 @@ fn stands_lean_over_where_there_are_no_displays() {
             c.waits(6)
             let before = c.worn()
             c.all.clear()
-            for ticks in 0i64..10 {
-                c.hit(ticks, 10.0)
+            // How far what carries the stands goes there and back, as their heads are two blocks above what the boat rocks around.
+            var (on, far, last) = (0, 0.0f64, 0.0f64)
+            for ticks in 0i64..14 {
+                if ticks < 10 { c.hit(ticks, 10.0) }
                 c.waits(1)
+                for id in c.clouds {
+                    for (stand, _) in c.wears { assert(c.on.get(stand) == some(id)) }
+                    on += 1
+                    let (x, _, z) = c.places.get(id)!
+                    assert((x - 4.0).abs() < 0.001, "{client} {rider}: {x}")
+                    far = far.max(z.abs())
+                    last = z
+                }
             }
-            c.waits(4)
+            assert(c.clouds.is_empty())
+            for (stand, _) in c.wears { assert(c.on.get(stand) == (if rider == ME { some(ME) } else { none }), "{client} {rider}") }
+            if rider == ME { assert(on == 0) } else { assert(on == 8 and far > 0.08 and far < 0.2 and last.abs() < 0.01, "{client} {rider}: {on} {far} {last}") }
             let heads = leaned(c.all)
             assert(c.worn() == before and c.hidden == [BOAT] and c.shows.is_empty(), "{client} {rider}")
             // Those on the player's own head have to stay below the player.
