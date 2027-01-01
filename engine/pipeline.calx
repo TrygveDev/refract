@@ -3246,9 +3246,10 @@ impl Translator {
         if let h = mut self.held { h.resume() }
     }
 
-    // Once the queue is open: translates the next few of the packets kept back, and more of them as long as they are small.
+    // Once the queue is open: translates the next few of the packets kept back, and up to 1.11.2 more of them as long as they are small.
     fn let_go(mut self, out: mut Output) {
-        for _ in 0..MOST_TAKEN {
+        // Only for a game that `long_load` is for. From 1.12 on it is what came before the pack was there, and the call in which the game says that it has the pack is its heaviest without that.
+        for _ in 0..(if self.routes.value.long_loads == none { 1 } else { MOST_TAKEN }) {
             var next: List<Kept> = []
             if let h = mut self.held {
                 if not h.is_open() { return }
