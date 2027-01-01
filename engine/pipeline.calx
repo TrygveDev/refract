@@ -933,7 +933,7 @@ impl Atlas {
             followed = some(f)
         }
         let (set_up, setting_up) = (table_index(State.Configuration, Bound.Clientbound), table_index(State.Configuration, Bound.Serverbound))
-        let placing = moves_of(nodes[top].value.names[play], nodes[0].value.names[back])
+        let placing = moves_of(nodes[top].value.names[play], nodes[0].value.names[play], nodes[0].value.names[back])
         let packed = pack_packets(client, nodes[0].value.names[play], nodes[0].value.names[back], nodes[0].value.names[set_up], nodes[0].value.names[setting_up], nodes[top].value.names[play], nodes[top].value.names[set_up])
         if packed != none {
             for name in OFFERS {
@@ -3178,8 +3178,10 @@ impl Translator {
         next.reverse()
         while let kept = next.pop() {
             self.hops_left = MAX_HOPS
+            let (before, sent) = (self.placed, out.to_client.len())
             self.routes.value.moves.let_go(kept.id, mut self.placed)
             self.enter(Bound.Clientbound, kept.id, kept.body, mut out)
+            self.routes.value.moves.went(kept.id, out.to_client[sent..].map(|p| p.id), before, mut self.placed)
         }
         let empty = if let h = self.held { h.done() } else { false }
         if empty {

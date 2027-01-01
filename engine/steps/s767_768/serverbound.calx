@@ -393,6 +393,21 @@ impl Handler<Store> for TeleportConfirm {
     }
 }
 
+/// `pong`: the answer to a ping of the step's own is one to a teleport (`passenger`).
+pub struct Pong {}
+
+impl Handler<Store> for Pong {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let teleport = ctx.store.passenger.answered(try ctx.r.i32()) else {
+            ctx.pass()
+            return
+        }
+        var w = Writer.new()
+        w.varint(teleport)
+        ctx.to_server("teleport_confirm", w)
+    }
+}
+
 // The keys the step knows of a client on foot.
 fn on_foot(store: Store) -> u8 {
     return (if store.sneaking { SHIFT } else { 0u8 }) | (if store.sprinting { SPRINT } else { 0u8 })

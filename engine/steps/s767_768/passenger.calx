@@ -1,0 +1,52 @@
+/// What the server says of the place of a player who rides.
+///
+/// Before a command or a plugin teleports a cart, a boat or a mount, the server sends each player on it a `position`, whose turn is the mount's new one (`Entity.calculatePassengerTransition`, 26.4.1 jar).
+/// From 1.21.2 on a game whose player rides only answers that one. An older one goes by it (`ClientPacketListener.handleMovePlayer`, 1.19.3, 1.21.1, 1.21.4 and 26.4.1 jars): the player looks elsewhere, and is
+/// ahead of the cart for a moment. A 1.16 game gets off with it too, and mounts anew. Servers of those versions never send one (`Entity.teleportPassengers`, 1.21.1 jar).
+///
+/// So such a player gets a `ping`, and its answer is the answer to the teleport. Not one of the step's own right away: until the server has it, it leaves out where the client says that the mount is, and
+/// what is on its way was from before the teleport (`ServerGamePacketListenerImpl.handleMoveVehicle`, 26.4.1 jar).
+module steps.s767_768.passenger
+
+/// The IDs of the step's own pings: this and a counter. Up to 1.16.5 a client sees only the last 16 bits.
+const PING: i32 = 0x524A0000
+const PINGS: i32 = 1023
+
+/// More teleports than a client has under way.
+const MOST: usize = 256
+
+/// The teleports that wait for an answer.
+pub struct Passenger {
+    /// Each ping, and the teleport it is for.
+    asked: List<(i32, i32)> = []
+    pings: i32 = 0
+}
+
+impl Passenger {
+    /// The server teleports the player as number `teleport`. Gives the ping to send.
+    pub fn asks(mut self, teleport: i32) -> i32 {
+        self.pings = (self.pings + 1) & PINGS
+        let ping = PING | self.pings
+        if self.asked.len() >= MOST { _ = self.asked.remove(0usize) }
+        self.asked.push((ping, teleport))
+        return ping
+    }
+
+    /// The client has answered `ping`. Gives the teleport that is for, or none if the ping is somebody else's.
+    pub fn answered(mut self, ping: i32) -> i32? {
+        let at = self.asked.position(|one| one.0 == ping) else return none
+        let (_, teleport) = self.asked.remove(at)
+        return some(teleport)
+    }
+}
+
+@test
+fn each_ping_answers_for_its_teleport() {
+    var p = Passenger {}
+    let first = p.asks(7)
+    let second = p.asks(8)
+    assert(first != second and p.answered(5) == none)
+    assert(p.answered(second) == some(8) and p.answered(second) == none and p.answered(first) == some(7))
+    for i in 0..2000 { _ = p.asks(i) }
+    assert(p.asked.len() == MOST and p.asked[MOST - 1usize].1 == 1999)
+}

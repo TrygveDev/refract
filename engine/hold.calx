@@ -35,9 +35,10 @@ pub enum Placed {
     Told
 }
 
-/// The packets in play that say where the player is, by ID: `sent` on the server's side, the others on the client's.
+/// The packets in play that say where the player is, by ID: `sent` on the server's side, the others on the client's. `gets` is what `sent` is to the client.
 pub struct Moves {
     sent: i32
+    gets: i32
     position: i32
     position_look: i32
     look: i32
@@ -49,10 +50,10 @@ fn place(names: List<str>, name: str) -> i32 {
     return if let i = names.position(|n| n == name) { i32.wrap(i) } else { -1 }
 }
 
-/// `clientbound` are the server's names of what goes to the client, `serverbound` the client's of what it sends.
-pub fn moves_of(clientbound: List<str>, serverbound: List<str>) -> Moves {
+/// `clientbound` are the server's names of what goes to the client and `gets` the client's, `serverbound` the client's of what it sends.
+pub fn moves_of(clientbound: List<str>, gets: List<str>, serverbound: List<str>) -> Moves {
     return Moves {
-        sent: place(clientbound, "position"), position: place(serverbound, "position"), position_look: place(serverbound, "position_look"),
+        sent: place(clientbound, "position"), gets: place(gets, "position"), position: place(serverbound, "position"), position_look: place(serverbound, "position_look"),
         look: place(serverbound, "look"), flying: place(serverbound, "flying"), confirm: place(serverbound, "teleport_confirm"),
     }
 }
@@ -66,6 +67,11 @@ impl Moves {
     /// And goes out.
     pub fn let_go(self, id: i32, placed: mut Placed) {
         if id == self.sent { placed = Placed.Told }
+    }
+
+    /// And the client got `told` for it. A step may keep a `position` from a player who rides (`steps/s767_768/passenger.calx`), and then nothing waits for an answer, unless it was so `before`.
+    pub fn went(self, id: i32, told: List<i32>, before: Placed, placed: mut Placed) {
+        if id == self.sent and not told.contains(self.gets) { placed = if before == Placed.Told { before } else { Placed.Yes } }
     }
 
     /// Whether the client's packet `id` stays here. An answer begins with `teleport_confirm`, or with `position_look` on 1.8, 1.21.2 and 1.21.3.
@@ -184,7 +190,7 @@ fn packets_leave_in_order_a_few_at_a_time() {
 
 @test
 fn moves_stay_until_the_client_has_answered_where_it_is() {
-    let m = moves_of(["position"], ["position", "position_look", "look", "flying", "teleport_confirm", "chat"])
+    let m = moves_of(["position"], ["login", "position"], ["position", "position_look", "look", "flying", "teleport_confirm", "chat"])
     for answer in [1, 4] {
         var placed = Placed.Yes
         assert(not m.stays(0, mut placed))
@@ -198,6 +204,21 @@ fn moves_stay_until_the_client_has_answered_where_it_is() {
         assert(not m.stays(5, mut placed) and placed == Placed.Told)
         assert(not m.stays(answer, mut placed) and placed == Placed.Yes)
         for id in 0..4 { assert(not m.stays(id, mut placed)) }
+    }
+}
+
+@test
+fn who_rides_is_not_waited_for() {
+    let m = moves_of(["position"], ["login", "position"], ["position"])
+    for (before, after) in [(Placed.Kept, Placed.Yes), (Placed.Told, Placed.Told)] {
+        var placed = before
+        m.let_go(0, mut placed)
+        m.went(0, [7, 1], before, mut placed)
+        assert(placed == Placed.Told)
+        m.went(3, [7], before, mut placed)
+        assert(placed == Placed.Told)
+        m.went(0, [7], before, mut placed)
+        assert(placed == after)
     }
 }
 

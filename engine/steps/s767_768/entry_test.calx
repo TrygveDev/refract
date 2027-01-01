@@ -106,6 +106,30 @@ fn the_player_position_loses_its_velocity_and_wide_flags() {
 }
 
 @test
+fn who_rides_looks_where_they_looked() {
+    let one = "3ff0000000000000"
+    let two = "4000000000000000"
+    // To (1, 1, 1), turned by 90 degrees.
+    let put = "05{one}{one}{one}{two}{two}{two}42b400000000000000000000"
+    var t = translator(State.Play)
+    // The player is 7, and somebody else sits in the cart.
+    _ = down(mut t, State.Play, "login", String("000000070000000000000000000000000000000000000000000000000000"))
+    _ = down(mut t, State.Play, "set_passengers", String("080109"))
+    let goes: List<String> = ["{cb("position")}:{one}{one}{one}42b40000000000000005"]
+    assert(down(mut t, State.Play, "position", put.copy()) == goes)
+    _ = down(mut t, State.Play, "set_passengers", String("0a0107"))
+    let asked = down(mut t, State.Play, "position", put.copy())
+    assert(asked == ["{cb("ping")}:524a0001"], "{asked}")
+    // What the client says before it has come that far, and another ping's answer.
+    assert(up(mut t, State.Play, "pong", String("00000001")) == ["{sb("pong")}:00000001"])
+    let answer = up(mut t, State.Play, "pong", String("524a0001"))
+    assert(answer == ["{sb("teleport_confirm")}:05"], "{answer}")
+    // They got off.
+    _ = down(mut t, State.Play, "set_passengers", String("0a00"))
+    assert(down(mut t, State.Play, "position", put.copy()) == goes)
+}
+
+@test
 fn a_rotation_is_a_relative_teleport_whose_confirmation_stays() {
     var t = translator(State.Play)
     let zero = "000000000000000000000000000000000000000000000000"
