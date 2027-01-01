@@ -21,7 +21,7 @@ export class PackGame {
     this.report = { parseErrors: [], handlerErrors: [] }
     this.bot = new MineflayerDriver({ port, protocol, username, report: this.report, trace, log })
     Object.assign(this, { username, kept, says, get })
-    /** Every pack it was offered, in that order: `{ uuid, hash, url, said, taken, removed, fetched }`, where `taken` says whether it is loaded now. */
+    /** Every pack it was offered, in that order: `{ uuid, hash, url, said, taken, removed, fetched, past }`, where `taken` says whether it is loaded now and `past` whether it is sure to have begun with it. */
     this.offers = []
     /** When it had loaded all of them, each time. */
     this.loads = []
@@ -34,8 +34,15 @@ export class PackGame {
     const { wire } = this.bot
     wire.on('add_resource_pack', offer => this.offered(offer))
     wire.on('remove_resource_pack', ({ uuid }) => {
-      for (const o of this.offers) if (!uuid || o.uuid === uuid) Object.assign(o, { removed: true, taken: false })
+      for (const o of this.offers) {
+        if (uuid && o.uuid !== uuid) continue
+        Object.assign(o, { removed: true, taken: false })
+        // A game accepts a pack first, and then puts the download among what it has to do. If the pack is taken back in between, it never fetches it.
+        if (!o.past) o.waits = false
+      }
     })
+    // It takes what comes in turn, so by now it is through with each offer before this.
+    wire.on('ping', () => { for (const o of this.offers) o.past = true })
     for (const [packet, name] of Object.entries(soundIn)) wire.on(packet, p => { const sound = name(p); if (sound) this.heard.push(sound) })
     await joined
     return this
@@ -47,7 +54,7 @@ export class PackGame {
   }
 
   async offered ({ uuid, hash, url }) {
-    const offer = { uuid, hash, url, said: [], taken: false, removed: false, fetched: false }
+    const offer = { uuid, hash, url, said: [], taken: false, removed: false, fetched: false, past: false }
     this.offers.push(offer)
     const yes = await this.says
     if (!yes) return this.answer(offer, DECLINED)

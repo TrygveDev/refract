@@ -131,6 +131,15 @@ impl Rig {
         return self.got()
     }
 
+    // The client answers the `ping` with this number.
+    fn answers(mut self, question: i32) -> List<(String, List<u8>)> {
+        var w = Writer.new()
+        w.i32(question)
+        _ = self.t.serverbound(id_of(self.client, Bound.Serverbound, "pong"), w.into_bytes(), mut self.out)
+        is_done(mut self.t, self.client, mut self.out)
+        return self.got()
+    }
+
     // The name of the sound the client is told to play for the server's number `id`, or nothing if it is told a number.
     fn hears(mut self, id: i32, follows: bool = false) -> String? ! Error {
         var w = Writer.new()
@@ -485,6 +494,12 @@ fn told_of(sent: List<(String, List<u8>)>) -> List<String> ! Error {
     return out
 }
 
+// The number of a `ping`.
+fn number_in(body: List<u8>) -> i32 ! Error {
+    var r = Reader.new(body.copy())
+    return try r.i32()
+}
+
 // Whether a jukebox plays the disc with the recording of the last song of `learns_songs`.
 fn plays_it(one: mut Rig, disc: str) -> bool {
     var w = Writer.new()
@@ -516,11 +531,33 @@ fn the_largest_discs_are_fetched_while_the_player_goes_on() ! Error {
         // The host picks the moment. Once the game has begun the pack is taken back, and nothing it says of it after that matters.
         var w = Writer.new()
         w.raw(discs_message(Discs { id: DISCS, url: String(WITH_DISCS), sha1: String(DISCS_SHA1) }))
-        assert((try told_of(one.server("custom_payload", w.copy()))) == [WITH_DISCS] and not one.t.holding(), "{client}")
-        assert((try told_of(one.says(DISCS, ACCEPTED))) == ["-"], "{client}")
+        let offer = one.server("custom_payload", w.copy())
+        assert((try told_of(offer)) == [WITH_DISCS] and not one.t.holding(), "{client}")
+        // It accepts the pack before it puts the download among what it has to do, so it is asked something right behind the offer. Another's question is the server's.
+        assert(offer.len() == 2usize and offer[1].0 == "ping", "{client}")
+        assert((try told_of(one.says(DISCS, ACCEPTED))).is_empty(), "{client}: taken back before it has begun")
+        assert((try told_of(one.answers(7))).is_empty() and one.out.to_server.len() == 1usize, "{client}")
+        let question = try number_in(offer[1].1)
+        assert((try told_of(one.answers(question))) == ["-"] and one.out.to_server.is_empty(), "{client}")
+        assert((try told_of(one.answers(question))).is_empty(), "{client}: twice")
         for action in [DOWNLOADED, FAILED, DISCARDED] { assert(one.says(DISCS, action).is_empty() and one.out.discs == none) }
         assert((try told_of(one.server("custom_payload", w))).is_empty())
         assert(not plays_it(mut one, DISC), "{client}")
+    }
+}
+
+// One whose player is asked about the pack answers that later than what came behind it.
+@test
+fn the_largest_discs_wait_for_a_player_who_is_asked() ! Error {
+    for client in HAVE_THEM {
+        var one = rig(client)
+        _ = try one.offers()
+        for id in [PACK, SOUNDS] { _ = one.says(id, LOADED) }
+        var w = Writer.new()
+        w.raw(discs_message(Discs { id: DISCS, url: String(WITH_DISCS), sha1: String(DISCS_SHA1) }))
+        let offer = one.server("custom_payload", w)
+        assert((try told_of(one.answers(try number_in(offer[1].1)))).is_empty(), "{client}")
+        assert((try told_of(one.says(DISCS, ACCEPTED))) == ["-"], "{client}")
     }
 }
 

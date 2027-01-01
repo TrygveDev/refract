@@ -9,6 +9,7 @@ Check each claim against the release notes or [compatibility report](../COMPATIB
 Record later changes here when the pull request title alone would miss something important.
 Before the next release, move those details into its release files. Remove each line once you have covered it.
 
+- On 1.20.3 to 1.21.5 with the pack, you hear the largest music discs from your second visit on, also when your computer was busy at the first one. Now and then they used to come one visit later.
 - On 1.8 to 1.18.1 you can build a tower under yourself on a server with an anti-cheat plugin. It used to take the jumps for flying and put you back.
 - On 1.9 to 1.21.10 you can charge with a spear while you have a shield in your other hand. Up to 1.21.4 shields are white in their slots until you hold something else.
 - Lodestone compasses keep their shine, even when the lodestone is gone. So do debug sticks through 1.12.2 and end crystals on 1.8.

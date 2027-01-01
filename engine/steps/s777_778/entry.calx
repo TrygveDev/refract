@@ -19,7 +19,7 @@ import step.{Step, Table}
 import steps.s777_778.clientbound.{ActionsDone, AddEntityMotion, AddTransientBlock, Advancements, AwardStats, BlockAction, BlockChange, BlockEntityData, Chunk, ChunkBiomes, ChunksDone, ContainerContent, ContainerSetSlot, Cracks, DebugBlockValue, DebugChunkValue, DebugEntityValue, DebugEvent, Delimiter, EntityMetadata, Explode, GameEvent, LevelEvent, LevelParticles, Login, MerchantOffers, MultiBlockChange, OpenScreen, OpenSign, PlaceGhostRecipe, PlayerChat, Put, RecipeBookAdd, RecipeBookRemove, RemoveEntities, RemoveMobEffect, Respawn, Second, SetCooldown, SetCursorItem, SetData, SetEquipment, SetHeldSlot, SetPassengers, SetPlayerInventory, Sound, SoundEntity, SpawnEntity, StepBy, SyncEntityPosition, Teams, Transfer, UnloadChunk, UpdateMobEffect, UpdateRecipes, VehiclePut, ViewCenter}
 import steps.s777_778.commands.{Commands}
 import steps.s777_778.login.{LoginFinished, ProxyLogin}
-import steps.s777_778.packs.{Answer, Click, Offer, OtherPack, PackGone, Told}
+import steps.s777_778.packs.{Answer, Click, Offer, OtherPack, PackGone, Pong, Told}
 import steps.s777_778.registries.{RegistryData, UpdateTags}
 import steps.s777_778.serverbound.{Arrived, ContainerClick, ContainerClose, Keys, Move, Payload, PlayerAction, SeenRecipe, SetCarriedItem, SetCreativeModeSlot, Settings, Stay, Steer, Swing, TickEnd, Touch, UseItem, UseItemOn, Written}
 import steps.s777_778.store.{Store, new_store, serve}
@@ -124,6 +124,7 @@ pub fn step() -> Step {
     t.custom<PackGone>(down, play, cb, "remove_resource_pack")
     t.custom<Told>(down, play, cb, "custom_payload")
     t.custom<Answer>(down, play, sb, "resource_pack_receive")
+    t.custom<Pong>(down, play, sb, "pong")
     t.custom<Click>(down, play, sb, "chat_command")
     t.custom<Click>(down, play, sb, "chat_command_signed")
 
