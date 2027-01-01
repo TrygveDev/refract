@@ -207,3 +207,28 @@ fn a_flier_and_its_target_get_the_same_steps_turns_and_teleports() ! Error {
         }
     }
 }
+
+// Barriers and spawners hold the models only on our stands. In a player's hotbar or on another mob they must still look like blocks.
+@test
+fn a_barrier_or_a_spawner_never_puts_a_bee_or_a_phantom_in_a_hand() ! Error {
+    var t = join(true)
+    _ = mob(mut t, 8, "zombie")
+    // Barrier, structure void, spawner, trial spawner and vault. A red pane or iron bars on 1.8.
+    for (item, shown) in [(594, 160), (677, 160), (414, 101), (1681, 101), (1684, 101)] {
+        for slot in [-1, 0, 5] {
+            var w = Writer.new()
+            if slot < 0 { w.varint(0) } else {
+                w.varint(8)
+                w.u8(u8.wrap(slot))
+            }
+            for v in [1, item, 0, 0] { w.varint(v) }
+            let sent = down(mut t, CLIENT, State.Play, if slot < 0 { "set_player_inventory" } else { "entity_equipment" }, w)
+            let raw = sent.map(|p| "{p.name} {to_hex(p.body)}")
+            let held = sent.find(|p| p.name == "set_slot" or p.name == "entity_equipment") else panic("{item} {slot} {raw}")
+            var r = Reader.new(held.body.copy())
+            if slot < 0 { _ = try r.u8() } else { _ = try r.varint() }
+            _ = try r.i16()
+            assert(i32(try r.i16()) == shown, "{item} {slot} {raw}")
+        }
+    }
+}
