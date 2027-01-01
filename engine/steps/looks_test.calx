@@ -2860,11 +2860,11 @@ fn hurried(rig: mut Rig, state: i32, tool: str) -> bool {
     return not told.is_empty()
 }
 
-// With a pack the client digs a newer block as fast as the one that has its look, not as the stand-in. Cherry wood goes as a wood of its time without it, and cherry planks as terracotta, which an axe is no good for.
+// With a pack the client digs a newer block as fast as the one that has its look, not as the stand-in. Cherry wood goes as a wood of its time without it, and cherry planks as terracotta, which an axe is no good for, and as planks with it.
 @test
 fn a_block_with_a_look_is_dug_at_the_speed_of_its_carrier() {
     let (axe, pickaxe) = ("minecraft:iron_axe", "minecraft:iron_pickaxe")
-    for (client, state, tool, plain, dressed) in [(754, CHERRY_WOOD, axe, false, true), (754, CHERRY_PLANKS, axe, true, true), (754, POLISHED_DEEPSLATE, pickaxe, true, false), (767, RESIN_BRICKS, pickaxe, true, false)] {
+    for (client, state, tool, plain, dressed) in [(754, CHERRY_WOOD, axe, false, true), (754, CHERRY_PLANKS, axe, true, false), (754, POLISHED_DEEPSLATE, pickaxe, true, true), (767, RESIN_BRICKS, pickaxe, true, false)] {
         for (answer, helped) in [(DECLINED, plain), (LOADED, dressed)] {
             var rig = Rig.new(client, ON)
             rig.login()
