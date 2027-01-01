@@ -25,7 +25,11 @@ import wire.{Uuid, angle_to_degrees}
 /// `Display.BillboardConstraints`: which way a display faces. `FIXED` turns with its own yaw and
 /// pitch, `HORIZONTAL` with its own yaw. The other two face the player.
 pub const FIXED: u8 = 0
+const VERTICAL: u8 = 1
 const HORIZONTAL: u8 = 2
+const CENTER: u8 = 3
+/// A stand that turns to the player does so when it is off by three degrees, which is this cosine.
+const TURNS_BY: f64 = 0.99863
 
 /// Letters whose alpha is from 4 to 25 aren't drawn (`rendertype_text.fsh` leaves out what is under a
 /// tenth), and 0 to 3 count as opaque (`Font.adjustColor`).
@@ -209,6 +213,8 @@ pub struct Shown {
     /// The color of its outline by its number, which is white for that of its team, and in which teams of ours the things are that show it (`outlines`).
     pub glow_color: i32 = 15
     pub teams: List<(Uuid, i32)> = []
+    /// Which way the player's eye is from it, for one on a stand that turns to them (`turns_to_player`), as long as one block.
+    pub toward: Vec3 = (0.0, 0.0, 1.0)
     /// Whether it is as bright as in the light of a torch or more, wherever it is.
     pub bright: bool = false
     pub opacity: u8 = 255
@@ -387,6 +393,9 @@ pub struct Displays {
     pub shining: usize = 0usize
     /// Where the player was when the nearest of them were sought.
     pub sought: Vec3 = (f64.INFINITY, 0.0, 0.0)
+    /// Those whose stands turn to the player (`displays.turns_to_them`), and where the player was when they last did.
+    pub facing: List<i32> = []
+    pub faced: Vec3 = (f64.INFINITY, 0.0, 0.0)
     /// Those on their way, when the host was asked to come back for them, and where the player is.
     pub moving: List<i32> = []
     pub calls: Calls = Calls {}
@@ -423,6 +432,8 @@ impl Displays {
         self.glowing = Map<i32, Glow>()
         self.shining = 0usize
         self.sought = (f64.INFINITY, 0.0, 0.0)
+        self.facing = []
+        self.faced = (f64.INFINITY, 0.0, 0.0)
         self.mounts = Map<i32, Mount>()
         self.lying = Map<i32, u8>()
         self.along = Map<i32, List<i32>>()
@@ -645,7 +656,7 @@ impl Shown {
         if self.is_carried() { return Form.Dropped }
         if not larger and self.kind == Kind.Item and is_least(size, self.worn) { return Form.Dropped }
         // One that turns to the player is there for them in one size.
-        if larger and self.kind == Kind.Item and self.faces_all() and size * size >= 0.5 and size * size < 2.0 { return Form.Thrown(true) }
+        if larger and self.kind == Kind.Item and not self.bright and self.is_as_thrown(scale) { return Form.Thrown(true) }
         return on_a_stand(size, self.worn, larger, self.armor)
     }
 
@@ -672,11 +683,40 @@ impl Shown {
 
     // Whether a flat item can stand above a head, or such a model on it, turned as the display is: if it doesn't face the player, and the client lights it right. On somebody the stand's feet aren't in the ground.
     fn is_upright(self) -> bool {
+        if self.turns_to_player() { return true }
         if self.kind != Kind.Item or not (self.billboard == FIXED or self.billboard == HORIZONTAL) { return false }
         // With the pack's model any item is as upright as it is in the world, and has the light of its place.
         if not self.larger.is_empty() { return true }
         return (self.worn == 'u' or self.worn == 'm') and self.has_light()
     }
+
+    /// Whether its stand has to turn to the player: what the pack has at full size, if it is a block or shines. An item that doesn't shine is a thrown one, which the game turns by itself. On somebody else it goes as they do.
+    pub fn turns_to_player(self) -> bool {
+        if (self.billboard != CENTER and self.billboard != VERTICAL) or self.larger.is_empty() or self.vehicle != none { return false }
+        return self.kind == Kind.Block or (self.kind == Kind.Item and (self.bright or not (self.is_flat() or self.is_as_thrown(self.scale))))
+    }
+
+    // Whether an item that is a block is as large as one that is thrown, which the game turns to the player by itself.
+    fn is_as_thrown(self, scale: Vec3) -> bool {
+        let size = math.cbrt((scale.0 * scale.1 * scale.2).abs()) * self.unit()
+        return self.faces_all() and size * size >= 0.5 and size * size < 2.0
+    }
+
+    // The way from it to `eye`, as long as one block, or none if it is right there.
+    fn way_to(self, eye: Vec3) -> Vec3? {
+        let (x, y, z) = (eye.0 - self.at.0, eye.1 - self.at.1, eye.2 - self.at.2)
+        let far = (x * x + y * y + z * z).sqrt()
+        return if far < 0.01 { none } else { some((x / far, y / far, z / far)) }
+    }
+
+    /// Whether the player at `eye` would see that it hasn't turned to them.
+    pub fn looks_past(self, eye: Vec3) -> bool {
+        let (x, y, z) = self.way_to(eye) ?? self.toward
+        return x * self.toward.0 + y * self.toward.1 + z * self.toward.2 < TURNS_BY
+    }
+
+    /// Turns to an eye at `eye`.
+    pub fn looks_at(mut self, eye: Vec3) { self.toward = self.way_to(eye) ?? self.toward }
 
     // Whether what is on its stand's head has the light it should.
     fn has_light(self) -> bool {
@@ -691,6 +731,7 @@ impl Shown {
 
     /// Whether what is shown moves or turns when the display turns.
     pub fn turns(self) -> bool {
+        if self.turns_to_player() { return self.billboard == VERTICAL }
         if self.kind != Kind.Text and (not self.is_flat() or self.is_upright()) { return self.billboard == FIXED or self.billboard == HORIZONTAL }
         let (x, y, z) = self.translation
         let aside = x != 0.0 or z != 0.0
@@ -899,6 +940,13 @@ impl Shown {
 
     // `DisplayRenderer.calculateOrientation`: about the vertical by the yaw, after the pitch.
     fn facing(self, yaw: u8, pitch: u8) -> Quat {
+        if self.turns_to_player() {
+            // The camera's own turn is what the newest game goes by. Here it is the way to the eye, or each look around would be told anew for all of them.
+            let (x, y, z) = self.toward
+            let side = math.atan2(x, z) / 2.0
+            let up = if self.billboard == VERTICAL { radians(pitch) / 2.0 } else { -math.asin(y.max(-1.0).min(1.0)) / 2.0 }
+            return product((0.0, math.sin(side), 0.0, math.cos(side)), (math.sin(up), 0.0, 0.0, math.cos(up)))
+        }
         let up = if self.billboard == FIXED { radians(pitch) / 2.0 } else { 0.0 }
         let side = if self.billboard == FIXED or self.billboard == HORIZONTAL { -radians(yaw) / 2.0 } else { 0.0 }
         return product((0.0, math.sin(side), 0.0, math.cos(side)), (math.sin(up), 0.0, 0.0, math.cos(up)))
@@ -994,6 +1042,55 @@ fn near(at: Vec3, wanted: Vec3) -> bool {
 
 fn example(kind: Kind) -> Shown {
     return Shown { kind: kind, uuid: Uuid { most: 0, least: 0 }, at: (10.0, 64.0, 20.0), yaw: 0, pitch: 0 }
+}
+
+@test
+fn a_block_that_faces_the_player_turns_to_their_eye() {
+    var block = example(Kind.Block)
+    block.worn = 'b'
+    block.stack = [1]
+    block.billboard = CENTER
+    // Without the pack it stays as it is.
+    assert(not block.turns_to_player() and near(rotated(block.facing(64, 32), (0.0, 0.0, 1.0)), (0.0, 0.0, 1.0)))
+    block.larger = [1]
+    assert(block.turns_to_player() and not block.turns())
+    for (eye, way) in [((10.0, 64.0, 25.0), (0.0, 0.0, 1.0)), ((15.0, 64.0, 20.0), (1.0, 0.0, 0.0)), ((10.0, 64.0, 15.0), (0.0, 0.0, -1.0)), ((13.0, 68.0, 20.0), (0.6, 0.8, 0.0)), ((10.0, 60.0, 17.0), (0.0, -0.8, -0.6))] {
+        assert(block.looks_past(eye) or eye.2 == 25.0)
+        block.looks_at(eye)
+        assert(not block.looks_past(eye) and near(rotated(block.facing(64, 32), (0.0, 0.0, 1.0)), way))
+    }
+    // Nobody can be inside it and have it turn to them.
+    block.looks_at((10.0, 64.0, 20.0))
+    assert(near(block.toward, (0.0, -0.8, -0.6)))
+    // One that only turns about the vertical keeps its own pitch, half a right angle down here.
+    block.billboard = VERTICAL
+    block.looks_at((15.0, 99.0, 20.0))
+    block.looks_at((15.0, 64.0, 20.0))
+    assert(block.turns() and near(rotated(block.facing(0, 32), (0.0, 0.0, 1.0)), (QUARTER, -QUARTER, 0.0)))
+    // An item that is flat is thrown unless it shines, and nothing turns on somebody else.
+    var item = example(Kind.Item)
+    item.worn = 'u'
+    item.stack = [1]
+    item.larger = [1]
+    item.billboard = CENTER
+    assert(not item.turns_to_player() and item.form() == Form.Thrown(true))
+    item.bright = true
+    assert(item.turns_to_player() and item.form().is_worn())
+    // So is an item that is a block, if it is about as large as a thrown one.
+    item.worn = 'b'
+    item.right = HALF
+    for (size, shines, turns) in [(1.0, false, false), (1.0, true, true), (2.0, false, true), (0.5, false, true)] {
+        item.scale = (size, size, size)
+        item.bright = shines
+        assert(item.turns_to_player() == turns and item.form().is_worn() == turns, "{size} {shines}")
+    }
+    item.scale = (1.0, 1.0, 1.0)
+    item.bright = true
+    item.vehicle = some(7)
+    assert(not item.turns_to_player())
+    item.vehicle = none
+    item.billboard = HORIZONTAL
+    assert(not item.turns_to_player())
 }
 
 @test

@@ -6,7 +6,7 @@ module steps.s761_762.serverbound
 
 import step.{Ctx, Handler}
 import steps.s761_762.display.{FIRST_ID, HAT_IDS}
-import steps.s761_762.displays.{sees_from}
+import steps.s761_762.displays.{sees_from, turns_to_them}
 import steps.s761_762.glowing.{nearest}
 import steps.s761_762.heads.{smaller}
 import steps.s761_762.store.{Store}
@@ -176,6 +176,7 @@ impl Handler<Store> for Walk {
         // Who rides says where they are by what they steer, if they do.
         if ctx.store.displays.seat == none { try sees_from(mut ctx, some((at.0, at.1 + EYES, at.2))) }
         try nearest(mut ctx)
+        try turns_to_them(mut ctx)
         ctx.pass()
     }
 }
@@ -188,6 +189,7 @@ impl Handler<Store> for Steer {
         let at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
         try sees_from(mut ctx, some((at.0, at.1 + EYES, at.2)))
         try nearest(mut ctx)
+        try turns_to_them(mut ctx)
         ctx.pass()
     }
 }

@@ -1689,6 +1689,43 @@ fn a_block_that_burns_or_hangs_looks_so_with_the_pack() {
     }
 }
 
+@test
+fn a_block_that_faces_the_player_turns_as_they_walk() {
+    for client in [477, 578, 754, 761] {
+        var rig = rig_late(client)
+        ground_comes(mut rig)
+        _ = rig.ready(URL)
+        _ = rig.answer(LOADED)
+        comes_to(mut rig, 8.5)
+        block_comes(mut rig, 1)
+        // `billboard` of 26.4.1: in every way. The player is ten blocks to the south of it, and so far lower that their eyes are as high as it is.
+        looks_from(mut rig, 8.5, 18.5)
+        _ = rig.server("entity_metadata", Writer.on([6, 15, 0, 3, 0xFF]))
+        // As far to the east as to the south, and a little farther: that is too little to be told of.
+        for (x, z, yaw) in [(18.5, 18.5, some(-45)), (18.6, 18.5, none), (18.5, 8.5, some(-90)), (-1.5, 18.5, some(45))] {
+            looks_from(mut rig, x, z)
+            let told = turns_told(rig)
+            if let wanted = yaw { assert(told.len() == 1usize and told[0] == [0, wanted, 0], "{client}, {x} {z}: {told}") } else { assert(told.is_empty(), "{client}, {x} {z}: {told}") }
+        }
+        // It faces nobody any more, and then it is gone.
+        _ = rig.server("entity_metadata", Writer.on([6, 15, 0, 0, 0xFF]))
+        looks_from(mut rig, 18.5, 18.5)
+        assert(turns_told(rig).is_empty(), "{client}: {turns_told(rig)}")
+        _ = rig.server("entity_metadata", Writer.on([6, 15, 0, 3, 0xFF]))
+        _ = rig.server("entity_destroy", Writer.on([1, 6]))
+        looks_from(mut rig, 8.5, 18.5)
+        assert(rig.names().is_empty(), "{client}: {rig.names()}")
+    }
+}
+
+// The player stands at `x` and `z`, with their eyes 64 blocks up.
+fn looks_from(rig: mut Rig, x: f64, z: f64) {
+    var w = Writer.new()
+    for n in [x, 64.0 - 1.62, z] { w.f64(n) }
+    w.u8(1)
+    _ = rig.does("position", w)
+}
+
 // A glow item frame with an item in it, in the block at 8, 64, 8 and looking north. `more` goes before its end.
 fn frame_told(id: i32, stack: List<u8>, more: List<u8> = []) -> Writer {
     var w = Writer.new()
@@ -1741,7 +1778,10 @@ fn turns_told(rig: Rig) -> List<[i32; 3]> {
     var out = List<[i32; 3]>()
     for (i, name) in rig.names().enumerate() {
         let said = rig.out.body(rig.out.to_client[i])
-        if name != "entity_metadata" or said.len() < 16usize or said[said.len() - 14usize] != 8 { continue }
+        if name != "entity_metadata" or said.len() < 16usize { continue }
+        // The number of a rotation's kind, which is 9 from 1.19.3 on.
+        let kind = said[said.len() - 14usize]
+        if kind != 8 and kind != 9 { continue }
         var r = Reader.new(said[said.len() - 13usize..])
         var all: [i32; 3] = [0; 3]
         for n in 0usize..3usize {

@@ -91,6 +91,8 @@ const FARTHEST: f64 = 64.0
 /// How far off a display of `view_range` 1 is seen (`Display.shouldRenderAtSqrDistance`, 26.4.1 jar), and how far the player goes, squared, until it is asked again which are too far away.
 const SEEN_FROM: f64 = 64.0
 const A_STEP: f64 = 1.0
+/// How far the player goes, squared, until what turns to them is asked whether it has to.
+const A_BIT: f64 = 0.0025
 /// The first client whose things stop where they are when they are only turned (1.15, `ClientPacketListener.handleMoveEntity`).
 const STOPS: i32 = 573
 /// How far off a stand may be, squared, that begins to wear or to say something.
@@ -131,6 +133,33 @@ pub fn sees_from(ctx: mut Ctx<Store>, eye: Vec3?) ! Error {
         ctx.store.displays.known.insert(id, shown)
     }
     nears(mut ctx)
+}
+
+/// The player is somewhere else, so what turns to them does: the nearest ones, and no more at once than may be on their way.
+pub fn turns_to_them(ctx: mut Ctx<Store>) ! Error {
+    if ctx.store.displays.facing.is_empty() or not ctx.store.displays.sees { return }
+    let eye = ctx.store.displays.eye
+    if away(eye, ctx.store.displays.faced) < A_BIT { return }
+    ctx.store.displays.faced = eye
+    var all = List<i32>()
+    var off = List<(f64, i32)>()
+    for id in ctx.store.displays.facing {
+        let it = ctx.store.displays.known.find(id) else continue
+        if not it.turns_to_player() { continue }
+        all.push(id)
+        if not it.far and it.looks_past(eye) { off.push((away(eye, it.at), id)) }
+    }
+    ctx.store.displays.facing = all
+    let most = usize.wrap(i32.wrap(ctx.number(SETTING)))
+    if off.len() > most { off.sort_by(|a, b| a.0.total_cmp(b.0)) }
+    for (i, (_, id)) in off.enumerate() {
+        if i >= most { break }
+        var shown = ctx.store.displays.known.remove(id) else continue
+        shown.looks_at(eye)
+        let form = shown.form_at(ctx.now())
+        if shown.wears and form.is_worn() { try has(mut ctx, id, mut shown, form, false) } else { try show(mut ctx, id, mut shown, false) }
+        ctx.store.displays.known.insert(id, shown)
+    }
 }
 
 // The client has got the pack, or lost it: there are fonts for its texts now, or none.
@@ -744,6 +773,10 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
     let over: Vec3? = if shown.vehicle == none or shown.kind == Kind.Area { none } else { ctx.store.displays.over(shown, usize.wrap(i32.wrap(ctx.number(SETTING)))) }
     if let there = over { shown.at = there }
     shown.far = is_far(ctx, shown)
+    if shown.turns_to_player() {
+        if ctx.store.displays.sees { shown.looks_at(ctx.store.displays.eye) }
+        if not ctx.store.displays.facing.contains(entity) { ctx.store.displays.facing.push(entity) }
+    }
     if shown.kind == Kind.Area {
         let seat = shown.seat()
         _ = go(mut ctx, entity, mut shown, seat, NORTH)
