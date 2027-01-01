@@ -446,12 +446,12 @@ out. All *read in the client's files* unless it says otherwise.
 - **A sound that Refract plays for a mob stays where it began**, on the versions whose game can't have it go along: a bee's hum up to 1.14.4, for the four seconds of its recording. The wind on a happy ghast and the water around a nautilus are told to stop when they do, but 1.8 to 1.9.2
   know no such word, and go on for up to 12 and 6 seconds. Up to 1.16.5 a minecart rolls under water as it does on land. *Read in code.* Start: `engine/voices.calx`.
 - **Newer blocks that make a sound by themselves are silent**, as the newest game does that by chance for the blocks around the player, and no server sends it: a beehive that drips up to 1.14.4, a respawn anchor up to 1.15.2, dripstone that drips up to 1.16.5,
-  a trial spawner up to 1.20.2, a vault up to 1.20.4, a creaking heart, hanging moss, an eyeblossom, fireflies, sand, dead bushes and dry grass up to 1.21.1 to 1.21.5, and poplar leaves and ice after that. The packs have these recordings. *Read in code.* Start: `engine/steps/s777_778/smoke.calx`, which does this for campfires, candles and soul fire, with the pack.
+  a trial spawner up to 1.20.2, a vault up to 1.20.4, a creaking heart, hanging moss, an eyeblossom, fireflies, sand, dead bushes and dry grass up to 1.21.1 to 1.21.5, and poplar leaves and ice after that. No fireflies come out over their bush at night either, up to 1.21.4. The packs have these recordings. *Read in code.* Start: `engine/steps/s777_778/smoke.calx`, which does this for campfires, candles and soul fire, with the pack.
 - **What a player reads and sees, played but not mended.** *Seen in Mojang's own games* on 24 December 2026, with the `read-*` and `see-*` scenes in `tests/harness/scenes`:
   - Honey looks like a bottle of water on 1.9 to 1.10.2, in the player's own hand, and everywhere without the pack. *Seen* on 1.9.4 and 1.10.2 (runs 52259143587 and 52259147057). A stack there only has a color by an effect, and with one it shines purple, which turns honey pink (run 52255794195).
   - A copper torch burns orange up to 1.21.8, and green in 26.4 and from 1.21.9 on. The game makes the flame by itself, for the torch it shows there. *Seen* on 1.21.3 to 1.21.8 (run 52182758217). The torch of the soul burns blue, so it is no nearer.
-  - Darkness makes the screen all black up to 1.16.5.
-  - Up to 1.20.4 a stack without a tooltip leaves a small empty box. *Those games always draw the name.*
+  - Darkness makes the screen all black up to 1.16.5. It is shown as blindness up to 1.18.2, and with that nobody can start to sprint, which darkness doesn't stop (`LocalPlayer.aiStep`, *read in the 1.16.4, 1.18.2 and 26.4.1 jars*). So who meets a warden can't run.
+  - Up to 1.20.4 a stack without a tooltip leaves a small empty box, and it can't get smaller. Those games always draw the name, and count how wide the box is from 0 up, so a font with letters of less than no width doesn't help either (*read in the 1.16.4 and 1.20.3 jars*).
 
 ### Joining and tags
 
