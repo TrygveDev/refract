@@ -97,7 +97,7 @@ test('so does a newer one, by the model the pack has for it, and not what has ot
 test('up to 1.16.5 a frame draws such a thing as next to nothing, and there is a back of a glow item frame to go over its own', () => {
   for (const [protocol, plain] of [[477, true], [754, true], [755, false]]) {
     const { models, pictures, numbers, made } = packed(protocol)
-    assert.equal(models.get('stone').display.fixed?.scale[0], plain ? 0.01 : undefined, `${protocol}`)
+    assert.equal(models.get('stone').display.fixed?.scale[0], 0.01, `${protocol}`)
     assert.deepEqual(pictures, plain ? ['assets/refract/textures/item/glow_frame.png'] : [], `${protocol}`)
     for (const [number, name, edge] of BACKS) {
       assert.deepEqual([made.includes(number), models.has(name), numbers.get('item_frame').some(one => one[0] === BASE + number)], [plain, plain, plain], `${protocol} ${name}`)

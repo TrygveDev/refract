@@ -33,7 +33,7 @@ const TO_SHOULDER = 22
 const IN_HAND = [1, 2, -10]
 /**
  * The last without glow item frames (1.16.5). There a stand over the frame shows what is in it, as bright as it is in one of those (engine/steps/s761_762/glowing.calx). The frame has the same thing with the same number, so that
- * it has its name and can be picked, and draws it as next to nothing.
+ * it has its name and can be picked, and draws it as next to nothing. The newer ones have the same models, or the plugin's recipe would have a thousand of them once more.
  */
 const PLAIN_FRAMES = 754
 const HIDDEN = 0.01
@@ -62,7 +62,7 @@ export function placed (name, turn, protocol) {
     thirdperson_lefthand: { rotation: [90, (360 - turn) % 360, 0], translation: at(1), scale: size(SIZES.left) },
     // A thrown item shows its back to the player, and a display its front.
     ground: { rotation: [0, 180, 0], translation: THROWN, scale: size(SIZES.thrown) },
-    ...protocol <= PLAIN_FRAMES && { fixed: { scale: size(HIDDEN) } }
+    fixed: { scale: size(HIDDEN) }
   }
 }
 
