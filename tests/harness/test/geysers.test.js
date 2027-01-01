@@ -42,3 +42,17 @@ test('geysers know their particles', () => {
   const particles = load('particle').get(779).list.map(p => p.split(':')[0])
   assert.deepEqual(['CLOUD', 'SPLASH', 'GAS', 'BUBBLES'].map(name => particles[constant('geysers.calx', name)]), ['cloud', 'splash', 'noxious_gas', 'sulfur_bubbles'])
 })
+
+test('geysers know what a player steers', () => {
+  const entities = load('entity_type').get(779).list.map(e => e.split(':')[0])
+  const named = names => names.map(name => entities.indexOf(name)).sort((a, b) => a - b)
+  const boats = entities.filter(name => /_(boat|raft)$/.test(name))
+  assert.equal(boats.length, 22)
+  assert.deepEqual(constant('geysers.calx', 'BOATS'), named(boats))
+  const mounts = ['camel', 'camel_husk', 'donkey', 'happy_ghast', 'horse', 'mule', 'nautilus', 'pig', 'skeleton_horse', 'strider', 'zombie_horse', 'zombie_nautilus']
+  const text = fs.readFileSync(new URL('../../../engine/geysers.calx', import.meta.url), 'utf8')
+  const list = /^const MOUNTS: [^=]+= \[\n([^\]]+)\n\]/m.exec(text)?.[1]
+  assert.ok(list, 'geysers.calx has no MOUNTS')
+  assert.deepEqual([...list.matchAll(/\((\d+), /g)].map(m => Number(m[1])), named(mounts))
+  assert.equal(constant('geysers.calx', 'FLIER'), entities.indexOf('happy_ghast'))
+})

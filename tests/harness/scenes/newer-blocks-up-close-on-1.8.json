@@ -95,7 +95,7 @@
     {"stand": [2.5, 2, 1], "look": [3.1, 1, 6.2]},
     {"wait": 900},
     {"shot": "up 1 away 4 turned 2"},
-    {"shone": {"dots": 3825, "patches": 3}},
+    {"shone": {"dots": 4500, "patches": 2}},
     {"shines": {"item": "#dcd4a5", "picture": "#e2b6b0"}},
     {"stand": [-0.7, 0, 5.3], "look": [4, 0.9, 6]},
     {"wait": 900},
@@ -133,7 +133,7 @@
     {"stand": [12.6, 0, 8.3], "look": [14, 0.4, 8.7]},
     {"wait": 900},
     {"shot": "corner of a room 6"},
-    {"shone": {"dots": 0, "patches": 0}},
+    {"shone": {"dots": 200, "patches": 0}},
     {"command": "time set 18000"},
     {"wait": 500},
     {"shines": {"item": "#dcd4a5", "picture": "#e2b6b0"}},
@@ -164,6 +164,6 @@
     {"stand": [22.5, 0, 2.3], "look": [23.1, 0.5, 6.2]},
     {"wait": 900},
     {"shot": "night, away 2_7 turned 2"},
-    {"shone": {"dots": 0, "patches": 0}}
+    {"shone": {"dots": 200, "patches": 0}}
   ]
 }
