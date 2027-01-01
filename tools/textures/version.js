@@ -214,7 +214,10 @@ export async function make (entry, world, minecraftData) {
   // Among those told apart by their wear these have no number: they go as another item, and that is all.
   const stones = chosen && flat ? dressStones(files, chosen.shown, new Set(looks.map(i => i.name))) : []
   looks.push(...stones.map(({ name, as }) => ({ id: itemId(name), name, as, look: 0, uses: 0 })))
-  if (plates) looks.push({ id: itemId(LAMP.name), name: LAMP.name, as: LAMP.as, look: 0, uses: 0 })
+  // The minecart holds the lantern. On 1.8 a barrier holds a bee and a spawner a phantom (inHand in mobs.js).
+  const lent = plates ? [LAMP, ...['barrier', 'structure_void'].map(name => ({ name, as: 'red_stained_glass_pane' })),
+    ...['spawner', 'trial_spawner', 'vault'].map(name => ({ name, as: 'iron_bars' }))] : []
+  for (const { name, as } of lent) looks.push({ id: itemId(name), name, as, look: 0, uses: 0 })
   if (!looks.length && !chosen?.shown.length) return null
   if (protocol < SINCE.sky) files.clearSky()
   if (laid && stands) {
@@ -246,8 +249,8 @@ export async function make (entry, world, minecraftData) {
     lacks,
     // Those that stay their stand-in and look right.
     right: same,
-    // The client's own stones and its minecart with a command block, which go as others to make room and so are in `items` too.
-    swaps: stones.length / 2 + (plates ? 1 : 0),
+    // The client's own stones and the items it lends to stands, which go as others to make room and so are in `items` too.
+    swaps: stones.length / 2 + lent.length,
     list,
     chosen,
     letters: hangs ? fewer(client, newest, protocol) : undefined,

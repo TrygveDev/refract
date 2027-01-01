@@ -1048,11 +1048,34 @@ export function made (name, picture, part, file, worn = 0, protocol) {
 /** The sheets, in the order the engine has the shapes in. */
 export const SHEETS = shapeNames.map(name => ({ name, file: made(name, '', 'sheet') }))
 
+// A 1.8 stand holds the whole mob. Its wings are there three times, each with a picture that goes clear in the other two
+// positions. The client animates them on its own. See flapping in bones.calx and the real items in version.js.
+function inHand (pack, newest) {
+  for (const [name, item, frametime] of [['bee', 'barrier', 1], ['phantom', 'mob_spawner', 5]]) {
+    const file = `textures/entity/${name}/${name}.png`
+    const png = newest.read(file)
+    const [w, h] = [png.readUInt32BE(16), png.readUInt32BE(20)]
+    const side = Math.max(w, h)
+    const path = `assets/refract/textures/item/${name}`
+    const parts = [[file, [0, 0, w, h, 0, 0]]]
+    if (name === 'phantom') parts.push(['textures/entity/phantom/phantom_eyes.png', [0, 0, w, h, 0, 0]])
+    pack.files.set(`${path}.png`, sheet(side, parts))
+    for (let n = 0; n < 3; n++) {
+      const wing = `${path}_${n + 1}.png`
+      pack.files.set(wing, sheet(side, [[file, [0, 0, w, h, 0, n * side]]], side * 3))
+      pack.files.set(`${wing}.mcmeta`, text({ animation: { frametime, frames: [0, 1, 2, 1] } }))
+    }
+    const model = `assets/minecraft/models/item/${item}.json`
+    if (pack.files.has(model)) throw new Error(`${item} already has a model`)
+    pack.files.set(model, made(name, `refract:item/${name}`, 0, file, 128 + 2))
+  }
+}
+
 /** Adds to `pack` what it needs to show the mobs its game lacks, and says which. The jars are its client's and the newest one's. */
 export function dressMobs (pack, client, newest) {
   const protocol = pack.protocols[0]
   pack.mobs = []
-  if (protocol < WORN) return
+  if (protocol < WORN) return inHand(pack, newest)
   const stands = protocol < DISPLAYS
   const how = !stands ? 0 : protocol < NUMBERED ? 7 : protocol < CULLS ? 3 : protocol < LIT_BY_BOX ? 1 : 9
   const wears = protocol < NUMBERED && wearing(pack)
