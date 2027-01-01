@@ -267,7 +267,7 @@ its own branch or `main` has stored**, never another branch's. So `main` stores,
 
 | Cache | Size | Stored by |
 |---|---|---|
-| `calcite-<system>-<arch>-<commit>-<calx>`: the server built at the commit in `plugin/get-sdk.sh` | 35 MB | `stores.yml` on `main`, once for each commit. A branch that moves the commit builds its own until it is merged, unless [it was stored before](#caches). `<arch>` is `x64` or `arm64`, and `<calx>` is the compiler that server is built with, which `.github/scripts/get-calcite.sh` names: Calcite moves to a newer one more often than Refract does |
+| `calcite-<system>-<arch>-<commit>-<calx>-wasm`: the server built at the commit in `plugin/get-sdk.sh`, with the library for WASM plugins beside it, as in a release | 45 MB | `stores.yml` on `main`, once for each commit. A branch that moves the commit builds its own until it is merged, unless [it was stored before](#caches). `<arch>` is `x64` or `arm64`, and `<calx>` is the compiler that server is built with, which `.github/scripts/get-calcite.sh` names: Calcite moves to a newer one more often than Refract does |
 | `calcite-<system>-<arch>-<release>-<sum>`: a public release | 45 MB | The first run that asks for it. The sum is that of the release's `SHA256SUMS`, so a release made again under its old name is fetched again |
 | `display-<machine>-<version>-<script>`: Ubuntu's packages for the hidden display Mojang's client runs on | 60 MB | The same workflow, or the first run on a new version of GitHub's machine. Without it each client fetches them, which mostly takes 10 seconds and has taken 12 minutes |
 | `calx-<system>-<arch>-<calx>`: the compiler | 90 to 140 MB | The first run after `CALX_RELEASE` in `ci.yml` has changed |

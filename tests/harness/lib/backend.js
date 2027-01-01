@@ -12,6 +12,7 @@ import { writeDataPacks } from './data-pack.js'
 import { onCleanup, startProcess, waitForLine } from './proc.js'
 import { assertFree, waitForPort } from './ports.js'
 import { cacheRoot, refRoot, repoRoot } from './paths.js'
+import { fetchPlugin, othersPlugin } from './others.js'
 
 // Install in Calcite's standard folder. Only older hosts need an explicit grant.
 export function installPlugin (dir, bundle, explicit = process.env.REFRACT_EXPLICIT_GRANT === '1') {
@@ -101,7 +102,8 @@ export function unread (asked, lines) {
  * - `forwardingSecret`: turns on Velocity modern forwarding with this secret; `true` makes one;
  * - `gamemode` (default survival), `viewDistance` (default 4), `compressionThreshold`
  *   (default 256; -1 turns compression off), `properties` and `calciteProperties`: more settings;
- * - `beside`: other plugins to install, as .calcite files;
+ * - `beside`: other plugins to install, as .calcite files, or as `<id>@<version>:<SHA-256>` from Calcite's directory (lib/others.js);
+ * - `files`: texts to lay down before it starts, by where they go in the server's folder, such as the settings of such a plugin;
  * - `dataPacks`: names of our own data packs to put into the world (lib/data-pack.js);
  * - `pluginConfig`: the text of plugins/refract/config.toml (docs/dev/DEBUG.md lists what the trace
  *   and debug mode print); without it the plugin writes its defaults;
@@ -173,9 +175,17 @@ export async function startCalcite (opts) {
 
   if (opts.dataPacks) writeDataPacks(path.join(dir, 'world'), opts.dataPacks)
   if (opts.plugin) installPlugin(dir, opts.plugin)
-  for (const other of opts.beside ?? []) {
+  const others = (opts.beside ?? []).map(othersPlugin)
+  for (const [i, given] of (opts.beside ?? []).entries()) {
+    const other = others[i] ? await fetchPlugin(others[i]) : given
     fs.mkdirSync(path.join(dir, 'plugins'), { recursive: true })
     fs.copyFileSync(other, path.join(dir, 'plugins', path.basename(other)), fs.constants.COPYFILE_EXCL)
+  }
+  for (const [name, text] of Object.entries(opts.files ?? {})) {
+    const file = path.join(dir, name)
+    if (path.relative(dir, file).startsWith('..')) throw new Error(`${name} isn't in the server's folder`)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, text)
   }
   if (opts.capabilities) {
     fs.mkdirSync(path.join(dir, 'plugins'), { recursive: true })
@@ -261,6 +271,8 @@ export async function startCalcite (opts) {
     ready = true
     const lost = unread(text ?? '', proc.lines)
     if (lost.length) throw new Error(`Refract hasn't read these settings: ${lost.join(', ')}`)
+    const missing = others.filter(o => o && !proc.lines.some(l => l.includes(`Loaded plugin ${o.id} ${o.version}`)))
+    if (missing.length) throw new Error(`${missing.map(o => `${o.id} ${o.version}`).join(', ')} did not load`)
   } catch (e) {
     const tail = proc.lines.slice(-20).join('\n')
     await handle.stop()

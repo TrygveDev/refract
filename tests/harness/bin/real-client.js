@@ -7,6 +7,7 @@ import path from 'node:path'
 import { cli, need, run } from '../lib/cli.js'
 import { translationFaults, leftCleanly } from '../lib/e2e.js'
 import { NEWEST } from '../lib/entity-table.js'
+import { othersPlugin } from '../lib/others.js'
 import { visit } from '../lib/pack-visitor.js'
 import { withFiles } from '../lib/plugin-pack.js'
 import { portsFor } from '../lib/ports.js'
@@ -734,8 +735,10 @@ run(async () => {
   // What the server is told of its world, by a scene that isn't played on the flat one.
   const world = {}
   let operator = null
-  // The test plugins a scene asks for (tests/harness/plugins), which are built into the folder Refract is in.
+  // The test plugins a scene asks for (tests/harness/plugins), which are built into the folder Refract is in, and those of others by name.
   const beside = []
+  // What those find in the server's folder.
+  const files = {}
   // Our own data packs it asks for (tests/harness/lib/data-pack.js).
   const dataPacks = []
   // The client's own settings, where a scene asks for others.
@@ -759,7 +762,8 @@ run(async () => {
     if (scene.world) Object.assign(world, worldOf(scene.world))
     if (scene.protected) world['spawn-protection'] = scene.protected
     if (scene.operator) operator = NAME
-    for (const id of scene.beside ?? []) beside.push(path.join(path.dirname(path.resolve(values.plugin)), `${id}.calcite`))
+    for (const id of scene.beside ?? []) beside.push(othersPlugin(id) ? id : path.join(path.dirname(path.resolve(values.plugin)), `${id}.calcite`))
+    Object.assign(files, scene.files)
     dataPacks.push(...scene.data_packs ?? [])
     if (scene.subtitles) options.showSubtitles = true
     if (scene.max_fps) options.maxFps = scene.max_fps
@@ -783,8 +787,9 @@ run(async () => {
   const keys = players && !account ? await startKeys(portsFor(values.slot).spare[1]) : null
   if (pack?.answer === 'plugin') {
     const at = beside.findIndex(file => path.basename(file) === 'pack.calcite')
-    if (at < 0) throw new Error('--pack plugin needs a scene with "beside": ["pack"]')
-    beside[at] = withFiles(beside[at], ownFiles(version, pack.changes), path.join(work, 'pack.calcite'))
+    // A plugin of somebody else's brings its own files.
+    if (at < 0 && !beside.some(othersPlugin)) throw new Error('--pack plugin needs a scene with "beside": ["pack"]')
+    if (at >= 0) beside[at] = withFiles(beside[at], ownFiles(version, pack.changes), path.join(work, 'pack.calcite'))
   }
   if (updates && !values.against) throw new Error('the step update needs --against: the older refract.calcite its server begins with')
   // 1.8 is offered the pack only if its player asks for it, or the server's owner turns it on.
@@ -795,7 +800,7 @@ run(async () => {
   // The server's own pack without one of Refract's.
   if (pack?.answer === 'own') pack.alone = /^newer_textures = false\s*$/m.test(settings)
 
-  const startServer = (o) => untouched ? freshServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), feet: FEET, budgetMs: values.budget }) : calciteServer({ ...o, soon: pack && !pack.alone && !['early', 'late'].includes(pack.comes), calcite: values.calcite, plugin: path.resolve(updates ? values.against : values.plugin), beside, dataPacks, settings: o.source ? `${settings}\nnewer_textures_source = "${o.source}"\n` : settings, operator, args: account?.server.args, properties: { ...world, ...account?.server.properties, ...(chat ? { 'enforce-secure-profile': chat.enforced } : {}), ...o.properties }, calciteProperties: chat?.older ? { 'unsigned-chat-for-older-versions': true } : {} })
+  const startServer = (o) => untouched ? freshServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), feet: FEET, budgetMs: values.budget }) : calciteServer({ ...o, soon: pack && !pack.alone && !['early', 'late'].includes(pack.comes), calcite: values.calcite, plugin: path.resolve(updates ? values.against : values.plugin), beside, files, dataPacks, settings: o.source ? `${settings}\nnewer_textures_source = "${o.source}"\n` : settings, operator, args: account?.server.args, properties: { ...world, ...account?.server.properties, ...(chat ? { 'enforce-secure-profile': chat.enforced } : {}), ...o.properties }, calciteProperties: chat?.older ? { 'unsigned-chat-for-older-versions': true } : {} })
   const startBoth = (o) => serversBehindVelocity({ ...o, account, calcite: values.calcite, plugin: path.resolve(values.plugin), settings })
   // The server takes some seconds until it has its packs, and the game is downloaded meanwhile. Not when another server
   // comes first, or when it has to be told of a pack that isn't made yet. The session waits for it and says what went wrong.

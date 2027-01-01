@@ -1179,6 +1179,22 @@ bash tests/harness/plugins/build.sh commands
 npm run survival -- --task <name> --beside ../../build/plugin/shop.calcite --clients 754,774 --stages operator
 ```
 
+### Beside plugins of others
+
+An owner never runs Refract alone. A test can put any plugin of [Calcite's public directory](https://plugins.calcitemc.com) on the server, by its id,
+its version and the SHA-256 the directory's `index.json` has for that version:
+
+```sh
+gh workflow run real-client.yml -f versions=1.8.9,26.4.1 -f sheets=true -f scene='{"beside": ["<id>@<version>:<SHA-256>"], "steps": [...]}'
+```
+
+`survival.js --beside` and the other programs with `--beside` take the same name. Each machine downloads the file when its server starts, and the
+server has to say that it loaded that version. Nobody here has read what is in such a program. So it runs on GitHub's machines only, never on
+somebody's own computer, and it is never put in this repository or in what a run leaves behind. Look at its license before a document names it, and
+take none that wants an account, a key or a payment.
+
+`files` in [a scene](REAL_CLIENTS.md#scenes) lays down its settings.
+
 ### Worlds of other plugins
 
 A plugin can bring kinds of worlds and biomes of its own, and make a world of them while people play. `tests/harness/plugins/halls` does:
