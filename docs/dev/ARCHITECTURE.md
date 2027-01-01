@@ -107,13 +107,13 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   spyglass.calx         The narrow view through a spyglass, for a client that has none.
   brushing.calx         The arm and the sound of the player's own brush at work, for a client that has none.
   riptide.calx          The push of a trident with Riptide, for a client that has no tridents.
-  geysers.calx          The jet of a geyser, the gas over a hot spring and how a jet throws its player up, for a client that has none of it.
+  geysers.calx          The jet of a geyser, the gas over a hot spring and how a jet throws up its player and what they steer, for a client that has none of it.
   world_events.calx     The sound, the smoke and the sparks of what happens in the world and an older game has no word for, and what a block sounds like that breaks (gen/breaks.calx).
   explosions.calx       The sound, the cloud and the smoke of an explosion, for a game that shows them all alike.
   unheard.calx          The thunder, the gear that breaks and, on 1.8, what is picked up, which today's server leaves to the game and an older game to the server.
   played.calx           What an item in use sounds like where today's server tells everybody and an older game has played it already, or the other way round: flint and steel, armor, a saddle, a burp, a goat horn.
   own_hands.calx        What 1.8 doesn't hear of the player's own hands: blocks put down (gen/places.calx), buttons, a hoe; up to 1.12.2 an axe on a log, and up to 1.16.5 an axe or honeycomb on copper. Up to 26.2 a block the game only knows as an item, or thinks can't go there, and the arm that puts it down.
-  taken.calx            Goes on with a click that an older game keeps for a note block, a dispenser or a dropper, where the real block is a newer one that leaves it alone.
+  taken.calx            Goes on with a click that an older game keeps for a note block, a dispenser, a dropper or a trapdoor of wood, where the real block is a newer one that leaves it alone.
   mob_clicks.calx       What an older game does by itself to a stand-in and a mob it is used on, put right.
   early.calx            Keeps a mob back until a client up to 1.21.1 has the chunk it is in.
   moods.calx            Hearts and smoke over a mob whose stand-in can't have them.
@@ -324,7 +324,8 @@ ways, as the two ends are once the logins are over.
   `springs` is the potent sulfur near a player whose game has no geysers, once a second. The region reads how much water is on each and
   how far the jet comes (`plugin/springs.calx`), sends the particles of the next 20 ticks one tick at a time, and tells the engine of the
   jets in a `custom_payload` that goes no further. While a jet is near, the engine looks at each of the player's moves and
-  pushes them for it.
+  pushes them for it. For a boat or a mount they steer it looks at each `vehicle_move` and says in an `entity_velocity` how
+  fast that goes on. Both come a round trip later, so it works out where the player will be by then.
 
   `skins` are the names and UUIDs of players whose skin a mannequin has, if the server knows no more of it. The newest game asks Mojang by itself. For an older one the
   plugin's global part does (`plugin/skins.calx`), with the same two requests, one at a time and no call waiting for them. The answer is a `custom_payload` that goes
@@ -356,7 +357,9 @@ place of their own, and a model, of which there are some dozens. A step sends th
 are (`engine/alike.calx`). The first of a kind goes down the chain with marks there. What comes out at the client's end is kept, and the places
 of all others are filled in there, so 16 steps cost no more than one. If a mark comes out changed or not at all, that kind goes through the steps
 like any packet. A kind is the packet and a number. All that is the same in each packet of it has to follow from those two: a packet that is filled into another's form is one the
-client can't read. Two tests make every kind there is, with all models of every pack (`no_two_forms_are_the_same` and `no_two_kinds_are_the_same`).
+client can't read. Two tests make every kind there is, with all models of every pack (`no_two_forms_are_the_same` and `no_two_kinds_are_the_same`). The steps remember what they
+know of a number, so the mark of one sort of entity can't be that of another. `what_is_alike_comes_out_as_if_each_went_through_the_steps` lets displays, blocks and mobs come and go in any
+order, once this way and once with every packet through the steps, and the client has to get the same.
 
 A step can set packets aside at the client's end, for a change the client has to get as a whole (`Ctx.to_client_aside`, `Ctx.fetch_aside`): all the land around a
 player whose [window](WHOLE_HEIGHT.md) moves, a few MiB. Calcite takes 8 MiB from one call, and all players share one thread. So it leaves in portions of 1 MiB a tick, and everything
@@ -451,8 +454,9 @@ every slot that is told, so there a click on a block that does something by itse
 
 With the pack, many newer blocks go as a state of a note block, a dispenser or a dropper. The player's own game takes a click on one for itself: it swings the arm, tells the server of the main hand on the block, and is through. The real block leaves the click alone, and today's game would use the item in the air
 and then try the other hand. So `engine/taken.calx` goes on with it. The server tells how the clicked block is after each click, and in the tick's end that it is through. If the block is another one than the client has, does nothing by itself (`TAKING` and `REACTING` in `engine/gen/picks.calx`) and nothing came of the click,
-the rest goes to the server as the client's own packets. They go through every step, one tick behind the answer. It waits for the swing right behind the click, which only a game that took it sends there, and drops what waits as soon as the player does something else. 1.9 to 1.20.6: on 1.8 no game is told that it uses an item,
-and from 1.21 on only an operator's test blocks go as one of these.
+the rest goes to the server as the client's own packets. They go through every step, one tick behind the answer. It waits for the swing right behind the click, which only a game that took it sends there, and drops what waits as soon as the player does something else. From 1.9 on, as no 1.8 game is told that it uses an item.
+Up to 1.20.6 a newer block can go as one of these, and up to 1.21.8 a shelf is an open trapdoor of wood to the game, which takes a click at every side where a shelf takes one at its front alone. From 1.14 on the pack puts one of iron there while the player looks at
+another side, and a click on that goes on by itself. So only one right after a turn needs this then, before the game has heard of the iron one. From 1.21 on the use of an item also says where the player looks, which is what they told last.
 
 Up to 1.16.5 a spyglass is a compass that does nothing, though the server knows when the player looks through it. Those games widen and narrow the view by how fast the
 player is: the attribute `movement_speed` over the walking speed in `player_abilities`, which they use for nothing else. So when the server says that the

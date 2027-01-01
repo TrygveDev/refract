@@ -422,8 +422,8 @@ jobs:
     needs: build
     if: needs.build.outputs.bots != '[]'
     runs-on: ubuntu-24.04
-    # An evening of an hour takes 64 minutes.
-    timeout-minutes: ${{ contains(matrix.run, '--minutes 60') && 90 || 45 }}
+    # A pair plays both builds in turn. Leave room for setup and the reports.
+    timeout-minutes: ${{ matrix.program == 'evening.js' && contains(matrix.run, '--minutes 300') && 340 || matrix.program == 'evening-pair.js' && contains(matrix.run, '--minutes 60') && 285 || contains(matrix.run, '--minutes 60') && 90 || 45 }}
     strategy:
       fail-fast: false
       max-parallel: ${{ fromJSON(needs.build.outputs.at_once) }}
@@ -501,6 +501,11 @@ jobs:
           cp "$RUNNER_TEMP"/bundle/*.calcite build/plugin/
           read -ra args <<< "$BOTS"
           [[ "${args[0]}" =~ ^[a-z0-9-]+\.js$ ]] || { echo "::error::bots starts with the name of a program in tests/harness/bin"; exit 1; }
+          # TCP retransmits lost packets. Only the local connections on this runner go over this line.
+          if [[ "${args[0]}" =~ ^evening(-pair)?\.js$ && " $BOTS " == *" --strict "* && " $BOTS " == *" --latency "* ]]; then
+            sudo tc qdisc add dev lo root netem loss 0.2%
+            trap 'sudo tc -s qdisc show dev lo; sudo tc qdisc del dev lo root' EXIT
+          fi
           out="$RUNNER_TEMP/bots"
           mkdir -p "$out"
           # Ports from 31000 on. Linux hands out those from 32768 on to whoever connects, so a server may find one of them taken.

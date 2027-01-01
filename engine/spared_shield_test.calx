@@ -1,0 +1,515 @@
+/// A shield in the other hand of who holds a spear, on a game that lacks spears, through the real steps (`steps.s777_778.hand`): it does nothing there, blocks everywhere else, and the server's own never changes.
+module spared_shield_test
+
+import gen.packets.{packet_names}
+import gen.versions.{protocols}
+import pipeline.{Atlas, Mode, Output, Translator}
+import settings.{Settings}
+import state.{Bound, State}
+import steps.all.{step_between}
+import wire.{MAX_STRING, Reader, Writer, to_hex}
+
+const SERVER: i32 = 779
+const PLAYER: i32 = 7
+
+/// An iron spear, a shield and a diamond sword of 26.4.1, and the component `blocks_attacks` as 1.21.5 to 1.21.10 number it.
+const SPEAR: i32 = 1476
+const SHIELD: i32 = 1471
+const SWORD: i32 = 1073
+const BLOCKS_ATTACKS: u8 = 33
+const GOAT_HORN: i32 = 1530
+/// How many ticks a shield rests beside a spear.
+const REST: i32 = 100000000
+
+/// The other hand in the player's inventory, and in their window.
+const OTHER: i32 = 40
+const OTHER_SLOT: i32 = 45
+
+fn id_of(protocol: i32, bound: Bound, packet: str) -> i32 {
+    let at = packet_names(protocol, State.Play, bound).position(|n| n == packet) else panic("{protocol} has no {packet}")
+    return i32.wrap(at)
+}
+
+struct Player {
+    client: i32
+    t: Translator
+    // How many ticks its shields have to rest, each time it hears of that.
+    rests: List<i32> = []
+    // The same of whatever else rests, and the number of a shield, which is the first to rest here. A group from 1.21.2 on.
+    others: List<i32> = []
+    shield: String = String()
+}
+
+// A plain stack of `item` as the server has it, or an empty slot for 0.
+fn stack(w: mut Writer, item: i32) {
+    if item == 0 { w.varint(0) } else { for v in [1, item, 0, 0] { w.varint(v) } }
+}
+
+// Where a player comes in: survival, nothing before it, no flat world, no death, no portal, and the sea's height.
+fn spawn(w: mut Writer) {
+    w.varint(0)
+    w.string("minecraft:overworld", MAX_STRING)
+    for n in [0, 0, 0, 0, 0, 63, 0] { w.varint(n) }
+}
+
+impl Player {
+    fn new(client: i32, pack: bool = false) -> Player ! Error {
+        var atlas = Atlas.new(protocols(), packet_names, step_between)
+        var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
+        if pack {
+            var settings = Settings.read(String())
+            settings.pack_url = String("http://packs.example/refract.zip")
+            t.configure(settings)
+        }
+        t.set_state(State.Play)
+        return Player { client: client, t: t }
+    }
+
+    // What the client is told of the slot of its other hand, in what `out` has for it: the stacks, each as it comes.
+    fn other_hand(mut self, out: Output, enters: bool = false) -> List<List<u8>> ! Error {
+        // There is no registry behind a world here, which the steps further down miss.
+        if not enters { for p in out.problems { panic("{self.client}, {p.step}: {p.message}") } }
+        let names = packet_names(self.client, State.Play, Bound.Clientbound)
+        var all = List<List<u8>>()
+        for p in out.to_client {
+            var r = Reader.new(out.body(p).copy())
+            let name = names[usize.wrap(p.id)]
+            if name == "set_player_inventory" {
+                if (try r.varint()) != OTHER { continue }
+            } else if name == "set_slot" {
+                // Window -2 is the player's inventory up to 1.21.1. From 1.17.1 on it also says which state of the window it is.
+                let window = if self.client < 768 { i32(try r.i8()) } else { try r.varint() }
+                if self.client >= 756 { _ = try r.varint() }
+                if i32(try r.i16()) != (if window == -2 { OTHER } else { OTHER_SLOT }) { continue }
+            } else {
+                if name == "set_cooldown" {
+                    let item = if self.client >= 768 { try r.string(MAX_STRING) } else { "{try r.varint()}" }
+                    if self.shield == "" { self.shield = item.copy() }
+                    if item == self.shield { self.rests.push(try r.varint()) } else { self.others.push(try r.varint()) }
+                }
+                continue
+            }
+            let left = r.left()
+            all.push(try r.bytes(left))
+        }
+        return all
+    }
+
+    fn server(mut self, packet: str, body: own Writer, enters: bool = false) -> List<List<u8>> ! Error {
+        var out = Output.new()
+        _ = self.t.clientbound(id_of(SERVER, Bound.Clientbound, packet), body.into_bytes(), mut out)
+        return try self.other_hand(out, enters: enters)
+    }
+
+    fn send(mut self, packet: str, body: own Writer) -> Output {
+        var out = Output.new()
+        _ = self.t.serverbound(id_of(self.client, Bound.Serverbound, packet), body.into_bytes(), mut out)
+        return out
+    }
+
+    fn give(mut self, slot: i32, item: i32) -> List<List<u8>> ! Error {
+        var w = Writer.new()
+        w.varint(slot)
+        stack(mut w, item)
+        return try self.server("set_player_inventory", w)
+    }
+
+    // The player takes slot `slot` of the hotbar in the hand.
+    fn takes(mut self, slot: i32) -> List<List<u8>> ! Error {
+        var w = Writer.new()
+        w.i16(i16.wrap(slot))
+        let out = self.send("held_item_slot", w)
+        return try self.other_hand(out)
+    }
+
+    // What it has heard of its shields' rest since the last time.
+    fn rested(mut self) -> List<i32> {
+        let all = self.rests.copy()
+        self.rests = []
+        return all
+    }
+
+    // The server has shields rest for `ticks`, after a hit with an axe.
+    fn tired(mut self, ticks: i32) -> List<i32> ! Error {
+        var w = Writer.new()
+        w.string("minecraft:shield", MAX_STRING)
+        w.varint(ticks)
+        _ = try self.server("set_cooldown", w)
+        return self.rested()
+    }
+
+    // The player is on entity `vehicle`, or nobody is.
+    fn rides(mut self, vehicle: i32, on: bool) -> List<i32> ! Error {
+        var w = Writer.new()
+        w.varint(vehicle)
+        w.varint(if on { 1 } else { 0 })
+        if on { w.varint(PLAYER) }
+        _ = try self.server("set_passengers", w)
+        return self.rested()
+    }
+
+    fn joins(mut self) ! Error {
+        var login = Writer.new()
+        login.i32(PLAYER)
+        login.bool(false)
+        login.varint(1)
+        login.string("minecraft:overworld", MAX_STRING)
+        for n in [20, 10, 10] { login.varint(n) }
+        for _ in 0..3 { login.bool(false) }
+        spawn(mut login)
+        // No online mode.
+        login.varint(0)
+        _ = try self.server("login", login, enters: true)
+    }
+
+    // The server says what the player's hands do.
+    fn hands(mut self, flags: u8) -> List<List<u8>> ! Error {
+        var w = Writer.new()
+        w.varint(PLAYER)
+        for b in [8u8, 0, flags, 255] { w.u8(b) }
+        return try self.server("entity_metadata", w)
+    }
+
+    // A creative player puts `given` in slot `slot`. What the server gets.
+    fn puts(mut self, slot: i32, given: List<u8>) -> String ! Error {
+        var w = Writer.new()
+        w.i16(i16.wrap(slot))
+        w.raw(given)
+        let out = self.send("set_creative_slot", w)
+        for p in out.problems { panic("{self.client}, {p.step}: {p.message}") }
+        let id = id_of(SERVER, Bound.Serverbound, "set_creative_slot")
+        for p in out.to_server { if p.id == id { return to_hex(out.body(p)) } }
+        return ""
+    }
+}
+
+// Whether `shown` is a shield that says that it doesn't block, for a client that has the component.
+fn is_idle(shown: List<u8>) -> bool ! Error {
+    var r = Reader.new(shown.copy())
+    if (try r.varint()) <= 0 { return false }
+    _ = try r.varint()
+    let added = try r.varint()
+    let removed = try r.varint()
+    assert(removed == 0 or (removed == 1 and added == 1 and shown[shown.len() - 1usize] == BLOCKS_ATTACKS), "{to_hex(shown)}")
+    return removed == 1
+}
+
+// The same stack as a creative player's game sends it: with its length in front of the one component.
+fn as_creative(shown: List<u8>) -> List<u8> ! Error {
+    var r = Reader.new(shown.copy())
+    var w = Writer.new()
+    for _ in 0..2 { w.varint(try r.varint()) }
+    let (added, removed) = (try r.varint(), try r.varint())
+    w.varint(added)
+    w.varint(removed)
+    if added > 0 {
+        w.varint(try r.varint())
+        let len = r.left() - usize.wrap(removed)
+        w.varint(i32.wrap(len))
+        w.raw(try r.bytes(len))
+    }
+    r.copy_rest_to(mut w)
+    return w.into_bytes()
+}
+
+@test
+fn a_shield_does_nothing_beside_a_spear_and_blocks_beside_all_else() ! Error {
+    for client in [770, 771, 772, 773] {
+        var p = try Player.new(client)
+        assert((try p.give(0, SPEAR)).is_empty() and (try p.give(1, SWORD)).is_empty())
+        // It comes as it is, and right behind it as what the player can do with it.
+        let first = try p.give(OTHER, SHIELD)
+        assert(first.len() == 2 and not (try is_idle(first[0])) and (try is_idle(first[1])), "{client}")
+        // To the sword: it blocks again before the server has heard of it.
+        for slot in [1, 2] {
+            let back = try p.takes(slot)
+            assert(back.len() == 1 and back[0] == first[0], "{client}: {slot}")
+            assert((try p.takes(0)) == [first[1].copy()], "{client}: back from {slot}")
+        }
+        // The spear is thrown away.
+        var drop = Writer.new()
+        drop.varint(3)
+        drop.i64(0)
+        drop.u8(0)
+        drop.varint(0)
+        let out = p.send("block_dig", drop)
+        assert((try p.other_hand(out)) == [first[0].copy()], "{client}: thrown away")
+        // The key for the other hand: the server sends both slots.
+        assert((try p.give(0, SHIELD)).is_empty() and (try p.give(OTHER, SPEAR)).len() == 1, "{client}")
+        assert((try p.give(0, SPEAR)).is_empty(), "{client}")
+        let again = try p.give(OTHER, SHIELD)
+        assert(again.len() == 2 and again[1] == first[1], "{client}")
+    }
+}
+
+@test
+fn who_blocks_goes_on_until_they_let_go() ! Error {
+    for client in [770, 771, 772, 773] {
+        var p = try Player.new(client)
+        try p.joins()
+        _ = try p.give(0, SPEAR)
+        _ = try p.give(1, SWORD)
+        assert((try p.takes(1)).is_empty())
+        let whole = try p.give(OTHER, SHIELD)
+        // The shield is up, in the other hand, while they take the spear.
+        assert((try p.hands(3)).is_empty() and (try p.takes(0)).is_empty(), "{client}")
+        let idle = try p.hands(0)
+        assert(idle.len() == 1 and (try is_idle(idle[0])), "{client}: let go")
+        // The spear's own use changes nothing, and with the sword the shield blocks again.
+        assert((try p.hands(1)).is_empty() and (try p.hands(0)).is_empty() and (try p.takes(1)) == whole, "{client}")
+    }
+}
+
+@test
+fn the_servers_shield_loses_nothing_in_a_creative_players_hands() ! Error {
+    for client in [770, 771, 772, 773] {
+        var p = try Player.new(client)
+        _ = try p.give(0, SPEAR)
+        let shown = try p.give(OTHER, SHIELD)
+        let idle = try as_creative(shown[1])
+        // Taken to another slot, put back, thrown out of the window (-1).
+        for (slot, wanted) in [(10, "000a"), (45, "002d"), (38, "0026"), (-1, "ffff")] {
+            assert((try p.puts(slot, idle)) == "{wanted}01bf0b0000", "{client}, {slot}: {try p.puts(slot, idle)}")
+        }
+        // The window closes: those in the slots block again, and the one in the other hand doesn't.
+        var close = Writer.new()
+        close.varint(0)
+        let out = p.send("close_window", close)
+        let last = try p.other_hand(out)
+        assert(not last.is_empty() and (try is_idle(last[last.len() - 1usize])), "{client}")
+    }
+}
+
+// A click with button `button` on slot 45 of the player's own window in mode `mode`, which leaves nothing there. The shield that does nothing is in slot `into` now, or on the cursor for -1. What the server hears of it.
+fn clicked(p: mut Player, mode: i32, button: i32, into: i32) -> String ! Error {
+    var shield = Writer.new()
+    shield.present(true)
+    // The item as the client numbers it, one of it, its data, whose hash is any number here, and what it lacks.
+    for n in [try shield_of(p.client), 1, 1, 0] { shield.varint(n) }
+    shield.i32(77)
+    shield.varint(1)
+    shield.u8(BLOCKS_ATTACKS)
+    var w = Writer.new()
+    for n in [0, 5] { w.varint(n) }
+    w.i16(i16.wrap(OTHER_SLOT))
+    w.u8(u8.wrap(button))
+    w.varint(mode)
+    w.varint(if into < 0 { 1 } else { 2 })
+    w.i16(i16.wrap(OTHER_SLOT))
+    w.present(false)
+    if into >= 0 {
+        w.i16(i16.wrap(into))
+        w.append(shield)
+        w.present(false)
+    } else {
+        w.append(shield)
+    }
+    let out = p.send("window_click", w)
+    for one in out.problems { panic("{p.client}, {one.step}: {one.message}") }
+    let id = id_of(SERVER, Bound.Serverbound, "window_click")
+    for one in out.to_server {
+        if one.id == id { return to_hex(out.body(one)) }
+    }
+    return ""
+}
+
+// What a shield's item is for the client.
+fn shield_of(client: i32) -> i32 ! Error {
+    var p = try Player.new(client)
+    var r = Reader.new((try p.give(OTHER, SHIELD))[0].copy())
+    _ = try r.varint()
+    return try r.varint()
+}
+
+@test
+fn a_click_that_moves_it_has_the_server_send_its_own() ! Error {
+    for client in [770, 771, 772, 773] {
+        // Onto the cursor, with a number key into the hotbar, and by a click with shift into the pack.
+        for (mode, button, into) in [(0, 0, -1), (2, 2, 38), (1, 0, 9)] {
+            var p = try Player.new(client)
+            _ = try p.give(0, SPEAR)
+            _ = try p.give(OTHER, SHIELD)
+            // The server can't check a stack with data of its own, so it sends the cursor again. A slot it sends for the count alone.
+            let heard = try clicked(mut p, mode, button, into)
+            assert(heard.contains(if into < 0 { "01bf0b0101000000004d0125" } else { "01bf0b0001000000004d0125" }), "{client}, {mode}: {heard}")
+            // The other hand is empty now, for all anybody knows.
+            assert((try p.takes(1)).is_empty(), "{client}, {mode}")
+        }
+    }
+}
+
+/// The games that raise whatever is a shield.
+fn older() -> List<i32> { return protocols().filter(|client| client >= 107 and client <= 769) }
+
+@test
+fn up_to_1_21_4_shields_rest_beside_a_spear_and_stay_what_they_are() ! Error {
+    assert(older().len() > 30)
+    for client in older() {
+        var p = try Player.new(client)
+        _ = try p.give(0, SPEAR)
+        _ = try p.give(1, SWORD)
+        assert((try p.give(OTHER, SHIELD)).len() == 1 and p.rested() == [REST], "{client}")
+        // To the sword and to an empty hand and back: it blocks again before the server has heard of it. It is told once each time, and the stack never comes again.
+        for slot in [1, 2] {
+            assert((try p.takes(slot)).is_empty() and p.rested() == [0], "{client}: {slot}")
+            assert((try p.takes(0)).is_empty() and p.rested() == [REST], "{client}: back from {slot}")
+        }
+        // The spear is thrown away, breaks, or a plugin takes it.
+        var drop = Writer.new()
+        drop.varint(3)
+        drop.i64(0)
+        drop.u8(0)
+        if client >= 759 { drop.varint(0) }
+        let out = p.send("block_dig", drop)
+        assert((try p.other_hand(out)).is_empty() and p.rested() == [0], "{client}: thrown away")
+        _ = try p.give(0, SPEAR)
+        assert(p.rested() == [REST], "{client}")
+        _ = try p.give(0, 0)
+        assert(p.rested() == [0], "{client}: gone")
+        // So does the shield, and the spear goes to the other hand.
+        _ = try p.give(0, SPEAR)
+        _ = try p.give(OTHER, 0)
+        assert(p.rested() == [REST, 0], "{client}: no shield")
+        _ = try p.give(0, SHIELD)
+        _ = try p.give(OTHER, SPEAR)
+        assert(p.rested().is_empty(), "{client}: the other way round")
+    }
+}
+
+@test
+fn a_rest_after_an_axe_ends_when_the_server_says() ! Error {
+    for client in older() {
+        var p = try Player.new(client)
+        _ = try p.give(0, SPEAR)
+        _ = try p.give(1, SWORD)
+        _ = try p.give(OTHER, SHIELD)
+        assert(p.rested() == [REST], "{client}")
+        // The hit comes while the spear is in the hand.
+        p.t.clock(100)
+        assert((try p.tired(100)) == [REST], "{client}")
+        p.t.clock(130)
+        assert((try p.takes(1)).is_empty() and p.rested() == [70], "{client}: what is left")
+        p.t.clock(150)
+        assert((try p.takes(0)).is_empty() and p.rested() == [REST], "{client}")
+        // The server says when it is over.
+        p.t.clock(200)
+        assert((try p.tired(0)) == [REST] and (try p.takes(1)).is_empty() and p.rested() == [0], "{client}: over")
+        // And one that ran before the spear came.
+        p.t.clock(300)
+        assert((try p.tired(100)) == [100], "{client}: with a sword it is the server's own")
+        p.t.clock(340)
+        assert((try p.takes(0)).is_empty() and p.rested() == [REST], "{client}")
+        p.t.clock(360)
+        assert((try p.takes(1)).is_empty() and p.rested() == [40], "{client}: from before")
+        p.t.clock(1000)
+        assert((try p.takes(0)).is_empty() and (try p.takes(1)).is_empty() and p.rested() == [REST, 0], "{client}: long over")
+    }
+}
+
+@test
+fn nothing_of_a_rest_stays_behind_in_another_world_or_on_a_mount() ! Error {
+    for client in older() {
+        var p = try Player.new(client)
+        try p.joins()
+        for (slot, item) in [(0, SPEAR), (1, SWORD), (OTHER, SHIELD)] { _ = try p.give(slot, item) }
+        assert(p.rested() == [REST], "{client}")
+        // Nobody is slowed there, and the spear can be a shield itself.
+        assert((try p.rides(50, true)) == [0] and (try p.rides(50, true)).is_empty() and (try p.takes(1)).is_empty() and p.rested().is_empty(), "{client}: on a mount")
+        _ = try p.takes(0)
+        assert((try p.rides(50, false)) == [REST], "{client}: off it")
+        // The player's game begins anew there, with no rest of anything, and hears of it again with the stacks.
+        var w = Writer.new()
+        spawn(mut w)
+        w.u8(0)
+        _ = try p.server("respawn", w, enters: true)
+        assert(p.rested().is_empty(), "{client}: another world")
+        for (slot, item) in [(1, SWORD), (OTHER, SHIELD)] { _ = try p.give(slot, item) }
+        assert(p.rested().is_empty(), "{client}: without the spear")
+        _ = try p.give(0, SPEAR)
+        assert(p.rested() == [REST], "{client}: with it")
+        _ = try p.takes(1)
+        assert(p.rested() == [0], "{client}: and with the sword")
+    }
+}
+
+@test
+fn other_games_get_the_shield_as_it_is() ! Error {
+    for client in [774, 775] {
+        var p = try Player.new(client)
+        _ = try p.give(0, SPEAR)
+        assert((try p.give(OTHER, SHIELD)).len() == 1 and (try p.takes(1)).is_empty() and (try p.takes(0)).is_empty() and p.rested().is_empty(), "{client}")
+    }
+    // From 1.21.5 on none has to rest beside a spear, and an axe's rest goes as it comes.
+    for client in [770, 773] {
+        var p = try Player.new(client)
+        _ = try p.give(0, SPEAR)
+        _ = try p.give(OTHER, SHIELD)
+        assert(p.rested().is_empty() and (try p.tired(100)) == [100], "{client}")
+    }
+}
+
+// The packet of the client's own clicks: a left click on the first slot of the hotbar, which picks `shown` up. Up to 1.16.5 it has what the click found, and later what is where after it.
+fn picks_up(client: i32, shown: List<u8>) -> Writer {
+    var w = Writer.new()
+    w.u8(0)
+    if client >= 756 { w.varint(0) }
+    w.i16(36)
+    w.u8(0)
+    if client < 755 { w.i16(1) }
+    w.varint(0)
+    if client >= 755 {
+        w.varint(1)
+        w.i16(36)
+        w.u8(0)
+    }
+    w.raw(shown)
+    return w
+}
+
+@test
+fn a_spear_that_a_click_takes_out_of_the_hand_leaves_no_rest() ! Error {
+    for client in older() {
+        var p = try Player.new(client)
+        var w = Writer.new()
+        w.varint(0)
+        stack(mut w, SPEAR)
+        var out = Output.new()
+        _ = p.t.clientbound(id_of(SERVER, Bound.Clientbound, "set_player_inventory"), w.into_bytes(), mut out)
+        // What the client has for it, behind the window, its state and the slot.
+        let told = out.to_client.position(|one| one.id == id_of(client, Bound.Clientbound, if client >= 768 { "set_player_inventory" } else { "set_slot" })) else panic("{client}: no spear")
+        let body = out.body(out.to_client[told])
+        let shown = body[(if client >= 768 { 1usize } else if client >= 756 { 4usize } else { 3usize })..].copy()
+        _ = try p.give(OTHER, SHIELD)
+        assert(p.rested() == [REST], "{client}")
+        let click = p.send("window_click", picks_up(client, shown))
+        // Up to 1.16.5 a click doesn't say what is where after it, so there it is the server's answer that ends the rest.
+        let says = client >= 755
+        assert((try p.other_hand(click)).is_empty() and p.rested() == (if says { [0] } else { [] }), "{client}")
+        _ = try p.give(0, 0)
+        assert(p.rested() == (if says { [] } else { [0] }), "{client}: the server's answer")
+    }
+}
+
+/// How many ticks a horn rests, and its group for the server.
+const HORN: i32 = 140
+const HORNS: str = "minecraft:goat_horn"
+
+@test
+fn a_horn_and_a_shield_rest_apart() ! Error {
+    for client in older() {
+        var p = try Player.new(client, pack: true)
+        for (slot, item) in [(0, SPEAR), (1, SWORD), (2, GOAT_HORN), (OTHER, SHIELD)] { _ = try p.give(slot, item) }
+        assert(p.rested() == [REST] and (p.shield == "442" or client > 340) and (p.shield == "minecraft:shield" or client < 768), "{client}: {p.shield}")
+        _ = try p.takes(2)
+        assert(p.rested() == [0], "{client}: the horn in the hand")
+        var w = Writer.new()
+        w.string(HORNS, MAX_STRING)
+        w.varint(HORN)
+        _ = try p.server("set_cooldown", w)
+        assert(p.rested().is_empty() and p.others == [HORN], "{client}: {p.others}")
+        // The spear and then the sword: nobody says anything more of the horn, and the shield's rest is over.
+        _ = try p.takes(0)
+        _ = try p.takes(1)
+        assert(p.rested() == [REST, 0] and p.others == [HORN], "{client}")
+    }
+}

@@ -23,6 +23,7 @@ import use from './use.js'
 import fight from './fight.js'
 import blows from './blows.js'
 import shield from './shield.js'
+import besideASpear from './beside-a-spear.js'
 import missiles from './missiles.js'
 import swing from './swing.js'
 import mobNames from './mob-names.js'
@@ -41,6 +42,7 @@ import effects from './effects.js'
 import vitals from './vitals.js'
 import worlds from './worlds.js'
 import ownWorlds from './own-worlds.js'
+import pluginWorlds from './plugin-worlds.js'
 import modes from './modes.js'
 import elytra from './elytra.js'
 import bed from './bed.js'
@@ -147,10 +149,10 @@ export const STAGES = [
   effects,
   vitals,
   worlds, modes, elytra, bed, otherPlayer,
-  ownWorlds,
+  ownWorlds, pluginWorlds,
   fight,
   blows,
-  shield,
+  besideASpear, shield,
   missiles,
   swing,
   mobNames,
