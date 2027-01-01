@@ -55,6 +55,7 @@ Before the next release, move those details into its release files. Remove each 
 - **Up to 1.18.2, no hole stays behind when you are teleported while you dig.** The block was still there for the server, and now you see it again after a second or two. A block you put down at that moment no longer stays as a ghost either.
 - **On 1.9 to 1.21.1, a command or a plugin can teleport the horse or boat you steer.** You were put back where you came from at once, on 0.5.0 too. Whoever sits behind you comes along.
 - **In a data pack's or a plugin's world where time stands still, it is as light as on 26.4, up to 1.21.10.** It was midnight on 1.16 to 1.21.10, and day and night came and went on 1.15.2 and older.
+- **On 1.8 you can click the NPCs and mobs that other plugins show**, such as a shopkeeper in a lobby. Every click used to go to something else. Names that always show do so again over them, and up to 1.12.2 such a fish looks like a fish and no longer like a silverfish.
 - **On 1.16.2 to 1.19.3, items that a plugin shows right on the ground have their colors.** They were black. They are up to a quarter of a block higher now.
 - **On 1.8 you can stay on top of a shulker.** After at most ten seconds you used to sink into it and be put back again and again, until it moved.
 - **On 1.8 to 1.18.2 you can run from a warden.** Its darkness used to make you blind, and then you couldn't start to sprint. Now it comes and goes every few seconds as on 26.4, and stays away while you walk.

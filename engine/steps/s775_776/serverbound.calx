@@ -10,13 +10,13 @@ const MAX_LIST: usize = 65536
 
 /// `spectate_entity` → `spectator_action` (same ID): 26.2 sends an optional VarInt, 0 for none and
 /// otherwise the entity ID plus one (`ByteBufCodecs.OPTIONAL_VAR_INT`, 26.2 jar). A 26.1 client
-/// always names an entity.
+/// always names an entity. One that a plugin shows has an ID below 0 (`by_plugins`).
 pub struct SpectateEntity {}
 
 impl Handler<Store> for SpectateEntity {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let entity = try ctx.r.varint()
-        if entity < 0 or entity == 2147483647 {
+        if entity == -1 or entity == 2147483647 {
             fail "entity ID {entity} has no form in an optional VarInt"
         }
         ctx.w.varint(entity + 1)

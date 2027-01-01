@@ -1,7 +1,7 @@
 /// How 1.8 is shown a fish: as its item, held by an armor stand (`fish`).
 module steps.s047_107.fish
 
-import fish.{ARMOR_STAND, BURNS, LAST, MOST, RAW_FISH, STANDS, UNSEEN, on_1_8}
+import fish.{ARMOR_STAND, BURNS, MOST, RAW_FISH, UNSEEN, has_stand, on_1_8, stand_of}
 import step.{Ctx}
 import steps.s047_107.names.{is_seated}
 import steps.s047_107.store.{Entity, Store}
@@ -25,13 +25,10 @@ pub fn stand(mob: Entity) -> Entity {
     return it
 }
 
-/// The ID of the stand of entity `id`.
-pub fn stand_of(id: i32) -> i32 { return STANDS + id }
-
 /// Puts the stand of entity `id` where it is or takes it away, as its data and what it rides say now.
 pub fn update(ctx: mut Ctx<Store>, id: i32) {
     let mob = ctx.store.entities.get(id) else return
-    if mob.fish == 0 or id < 0 or id >= LAST { return }
+    if mob.fish == 0 or not has_stand(id) { return }
     let shows = mob.flags & UNSEEN == 0 and not is_seated(ctx.store, id) and not ctx.store.solid and (mob.swims or ctx.store.swimming < MOST)
     if shows == mob.swims { return }
     if let there = mut ctx.store.entities.find(id) { there.swims = shows }
@@ -48,7 +45,7 @@ pub fn update(ctx: mut Ctx<Store>, id: i32) {
 fn place(ctx: mut Ctx<Store>, id: i32, mob: Entity) {
     let it = stand(mob)
     var body = Writer.new()
-    body.varint(STANDS + id)
+    body.varint(stand_of(id))
     body.u8(ARMOR_STAND)
     for at in [it.x, it.y, it.z] { body.i32(i32.wrap(at >> 7)) }
     for angle in [it.yaw, 0u8, it.yaw] { body.u8(angle) }
@@ -63,7 +60,7 @@ fn place(ctx: mut Ctx<Store>, id: i32, mob: Entity) {
     body.u8(127)
     ctx.to_client("spawn_entity_living", body)
     var held = Writer.new()
-    held.varint(STANDS + id)
+    held.varint(stand_of(id))
     held.i16(0)
     held.i16(RAW_FISH)
     held.u8(1)
@@ -76,7 +73,7 @@ fn place(ctx: mut Ctx<Store>, id: i32, mob: Entity) {
 pub fn gone(ctx: mut Ctx<Store>, ids: List<i32>) {
     var body = Writer.new()
     body.varint(i32.wrap(ids.len()))
-    for id in ids { body.varint(STANDS + id) }
+    for id in ids { body.varint(stand_of(id)) }
     ctx.to_client("entity_destroy", body)
 }
 
