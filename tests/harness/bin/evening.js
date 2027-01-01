@@ -14,6 +14,7 @@ import { buildFrom } from '../lib/evening/builds.js'
 import { END_PORTAL, FLOOR, PORTAL, homeOf, numbers } from '../lib/evening/player.js'
 import { machineLoad, profiled, sampleProcess, watchProcess } from '../lib/evening/measure.js'
 import { growing, notClean, summarize, told, warnings } from '../lib/evening/summary.js'
+import { countOver } from '../lib/evening/over.js'
 import { against, countInstructions, recordIn, sampleCrowd, weighAll } from '../lib/evening/weigh.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { portsFor, taskFrom } from '../lib/ports.js'
@@ -70,6 +71,8 @@ const USAGE = `usage: node bin/evening.js --task <name> [options]
   --log-dir <dir>     default tests/harness/.cache/evening/<time>
   --out <file>        the report, default report.json in that folder`
 
+const ROWS = ['1.8.9', '1.12.2', '1.16.5', '1.19.3', '1.21.4']
+const OVER = ['v0.5.0', 'f498796398708b81e0bd484c2357da3c565f80c2', 'cc7332273fc493a60714aa0c2892ee7d068811d7', 'd3c02c491becc9a38410b93470989c71adb3ebb9', '39d1a595c15dd33226f52ee6cb97aa04986770f7', 'fc4d6626f58344b42c2ee2c4dc6194e64dd3a08f', '5fdaa66bf306516aba37be085b709109b1997ffd', '5537bba2089f88957b8709853e1e28e3ba7748dd', 'e8441c0da7d6b342cfc61b1b3853e7f30a3c6c24', '14caa4f6dfba8919a2cc5303906d3b803354aff6', '816f0a562329743efed65f22f921370e4a9f3090', '4127758763be35959a2a027ada932ef35a34f9f1', '3083db37a0021be1c1483fb08cdae96717a3f6ad', '674a7709250371a9b49bfd026847fcb916b17d23', 'b860b8b619a9b80ebfc2261356b8b74473121769', '90c579bb4535adf0dedee454c47bd3f9675b39a2', '415efead846ba87ca4f2e17550610cf8d0e7164f', 'fec3e75bfe2d7d1ddcab8586db081dd6c1bd2560', '0880d9b0f1b19a3524cc10f40c249fdfc2451a64', '5546b7cdde2144d57440038b49d1b761365d0e0e', 'f68e75b3cb36d1ced45dc56de938c1e2638349bc', 'd7f28b632316486a91552b55f9c9473218bf34d4', '3a7a054060dc4ed4d1202539449a256b2d5bf6c1', '5a62a5816f5914757d75870ed9ec2b8fd7bd84fa', '7be89bf56f86355cce37b08dfb32ad5ab03d3245', 'e214ba3cc7d08e24dc0eb7444d65e123f8e07dd0', 'b0a459de4f2041cdab80c6cb0cc748a8e21cc514', '79d2628fa34fe65eb80ec757206cac2609f7bce9', '87455d1e6c66ef94b664a41b31f82fcc283082c5', '6d303b6916495a9ce40f4070f6ce86d423355379', 'b054595dcc355e8962c9bedca90870740b5925a4', '855cd32e7dec7da42ccd5f81cd096dceb3e08d8c', '8d741cb2b22889922e890d50b75daede5d6a26be', '493da9c1418d395e73de6ccee068776f983075e1', '788a40e46f3c25a3fc9ea5d1ec62d49cbbd8304c', 'e32d223637703ead02d45475f82782d8bc2dd685', '11dab0a3ebca1f0c7691844c2606e475c55bb15d', 'eddff87c4d210a2d3c1f215186793b888add591e', 'd13f52863a3f426cd9ca6fc52ce237bbc1b12000', '41c40f12c0ffc1defb1b8d29bfa793a6a8469981', 'd6b007c973bfc964dedd89c05b6009c7bf91dca6', 'ebe65ec55cd4ed0f900a0f84daed06d36d8c218e', 'd93945f79a1930682a6bf5448716ad42dfccfa6d', 'bea7b1aa657ed51b578065d33ffd4142c83d2f8e', '8b77da786cf4fd6472ec4963b5080287017350c0', '7e919cf6af20d163b2a5f5d1e418220237acca45', 'fe0e79623fada6dd5cb0c629e5681441ed1e3a03', 'eb05256142011b7435b1f06112591910d11289d6', '036f5f13c7582fb318282b1982131949d69c5d3f', 'ece5f4e16965fba1b439a93cdab1a95bfe229560', '485089e272289a9a62f118d84136a7d58140c968', '2a5b0a9e403de9a79161f221ae580644543783ab', '86f91ae9616226def72012bbdc9cd0d77640fccc', '6889d0814d121fe9efb38fe1ee177edaa8da61fc', 'd139339b2633e7657f527815baf89570f14a64e5', 'ffb3d4122460976ceab32b63d1263f887b779de8', 'ddb6a605b417269bb8ca39b26a87d05ea9c6985d', '4d458322bc9df8847cb74a9ade2122b763f447d1', '0e523b357ad6de7fea49d4bfe78acbd0acdf7f15', '5960eedb4c9c6db66310e0f085595643e1e7dc32', 'f403dbcb88a92bd98086e09f305f23791e981183', 'ff90d4af7cd6831b328c6ef45d722f631078648d', 'f152891abda4fd013c0bd47c9cc588d2f61c2d6e', 'e547d8d688bf9423e7427c2b8ef3aa325c483caf', '1e49ed44801b2c0b75ab5bf0fd89231dbd102144', '47273357eaf745e2677e78d95bbc67f647b76e19', '90f30c4f83eb9c66bb1a39b275b3cee789c685b6', '9133e91cedddacddfdbf705d74377a82ac982b67', '42305fb0d5221a34a67a17dd27dc34295c102f77', 'ad7654e195642be880905dc4b7d0ddbac28d2ae6', '17883a545d8e0bfc12348a60709c36c0375e3b2b', '1174bf7a7ced3b04f502ee242536ab49706bbbe1', '56428413691168be9d3c9a9343d2787c1f3da79f', 'ff61ffb877e0a1b06037d0f9c23a1ac51992ec67']
 const HALF = 47
 const OLDER = ['1.8.9', '1.12.2', '1.16.5', '1.19.3', '1.21.4', '1.21.8']
 /** As many houses as the village has room for, but for the last street, where the portal is. */
@@ -147,7 +150,7 @@ run(async () => {
     seed: { type: 'string' },
     task: { type: 'string' }, slot: { type: 'string' }, players: { type: 'string', default: '10' }, first: { type: 'string', default: '0' }, clients: { type: 'string', default: '1.8.9,1.12.2,1.16.5,1.20.1,1.21.1,1.21.8,26.4.1' },
     minutes: { type: 'string', default: '8' }, stay: { type: 'string', default: '240' }, only: { type: 'string' }, apart: { type: 'string' }, chunks: { type: 'boolean', default: false }, view: { type: 'string', default: '8' }, 'per-process': { type: 'string', default: '6' },
-    rest: { type: 'string', default: '45' }, steady: { type: 'string' }, strict: { type: 'boolean', default: false }, latency: { type: 'string' }, beside: { type: 'string' }, town: { type: 'boolean', default: false }, packs: { type: 'boolean', default: false }, among: { type: 'string', default: '0' }, settings: { type: 'string', default: '' }, record: { type: 'boolean', default: false }, weigh: { type: 'boolean', default: false }, count: { type: 'string' }, against: { type: 'string' }, crowd: { type: 'string', default: '0' }, perf: { type: 'string' }, xlate: { type: 'string' }, 'at-once': { type: 'boolean', default: false }, 'no-plugin': { type: 'boolean', default: false }, out: { type: 'string' }, plugin: { type: 'string' }, calcite: { type: 'string' }, 'log-dir': { type: 'string' }
+    rest: { type: 'string', default: '45' }, steady: { type: 'string' }, 'count-over': { type: 'string' }, strict: { type: 'boolean', default: false }, latency: { type: 'string' }, beside: { type: 'string' }, town: { type: 'boolean', default: false }, packs: { type: 'boolean', default: false }, among: { type: 'string', default: '0' }, settings: { type: 'string', default: '' }, record: { type: 'boolean', default: false }, weigh: { type: 'boolean', default: false }, count: { type: 'string' }, against: { type: 'string' }, crowd: { type: 'string', default: '0' }, perf: { type: 'string' }, xlate: { type: 'string' }, 'at-once': { type: 'boolean', default: false }, 'no-plugin': { type: 'boolean', default: false }, out: { type: 'string' }, plugin: { type: 'string' }, calcite: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const dir = values['log-dir'] || path.join(cacheRoot(), 'evening', String(Date.now()))
   const packs = values.packs || values.town || Number(values.among) > 0
@@ -273,6 +276,13 @@ run(async () => {
     const visits = fs.readdirSync(visitsIn).filter(f => /^Eve\d+-\d+\.bin$/.test(f)).map(f => path.join(visitsIn, f)).sort((a, b) => fs.statSync(b).size - fs.statSync(a).size)
     if (!visits.length) throw new Error('nothing was recorded to weigh')
     const what = { xlate: values.xlate || process.env.REFRACT_XLATE || path.join(repoRoot(), 'build/xlate'), record: visits[0], log }
+    if (values['count-over']) {
+      const [part, parts] = values['count-over'].split('/').map(Number)
+      const at = n => Math.floor(n * (OVER.length - 1) / parts)
+      report.over = await countOver({ record: what.record, log, clients: ROWS.map(toProtocol), commits: [...part > 1 ? [OVER[0]] : [], ...OVER.slice(at(part - 1), at(part) + 1)] })
+      writeJson(values.out || path.join(dir, 'report.json'), report)
+      return 0
+    }
     report.weights = await weighAll({ ...what, clients: OLDER.map(toProtocol), crowd: Number(values.crowd) })
     if (values.perf && Number(values.crowd)) report.sampled = sampleCrowd({ ...what, clients: OLDER.map(toProtocol), crowd: Number(values.crowd) })
     if (values.count) report.counts = countInstructions({ ...what, clients: values.count.split(',').map(v => toProtocol(v.trim())) })
