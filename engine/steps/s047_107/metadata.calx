@@ -3,6 +3,7 @@
 /// already on the client. Sending an integer to a byte watcher breaks rendering.
 module steps.s047_107.metadata
 
+import fish.{BEE}
 import step.{Ctx}
 import steps.s047_107.fish.{WHICH}
 import steps.s047_107.items.{down}
@@ -178,6 +179,12 @@ pub fn convert(store: Store, entity: mut Entity, r: mut Reader, w: mut Writer) -
         let ty = try r.varint()
         if index == WHICH and ty == 1 {
             entity.fish = u8.wrap(try r.varint())
+        } else if index == WHICH and ty == 6 {
+            entity.child = try r.bool()
+        } else if index == 4 and ty == 6 and entity.fish >= BEE {
+            entity.quiet = try r.bool()
+            w.u8(4)
+            w.bool(entity.quiet or entity.swims)
         } else if index == 0 and ty == 0 {
             entity.flags = (try r.u8()) & 0x2F
             flags_changed = true

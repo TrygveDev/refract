@@ -2,6 +2,7 @@
 /// when it arrives several packets after the spawn.
 module steps.s498_573.entities
 
+import fish
 import session.{Seen}
 import step.{Ctx, Handler, Quick}
 import steps.s498_573.forms.{particle_data, value}
@@ -75,11 +76,20 @@ impl Handler<Store> for SpawnEntity {
     }
 }
 
-// The data 1.14.4 has inside a spawn: a new entity's flags, 0, and nothing else, for the next
+// The bee will be a parrot and then a bat. Tell 1.8 which it was, and later whether it is young, as the fish do.
+// 1.14 added two places and 1.10 one, so 202 arrives at 199 (steps.s047_107.fish.WHICH).
+const WHICH: u8 = 202
+
+// The data 1.14.4 has inside a spawn: a new entity's flags, 0, for the next
 // metadata packet has the rest. An empty list would do, but 1.8 to 1.10.2 take one for a list that
 // was never read, look for their own and log a NullPointerException (both spawn packets' getters,
 // 1.8.9 and 1.10.2 jars).
-fn new_data(w: mut Writer) {
+fn new_data(w: mut Writer, bee: bool = false) {
+    if bee {
+        w.u8(WHICH)
+        w.varint(S_INT)
+        w.varint(i32(fish.BEE))
+    }
     w.u8(0)
     w.varint(S_BYTE)
     w.u8(0)
@@ -97,7 +107,7 @@ impl Handler<Store> for SpawnLiving {
         let kind = try ctx.r.varint()
         ctx.w.varint(try ctx.store.down.entity(kind))
         try ctx.r.copy_to(mut ctx.w, 33usize)
-        new_data(mut ctx.w)
+        new_data(mut ctx.w, kind == BEE and ctx.words.client == 47)
         ctx.store.kinds.insert(id, kind)
     }
 }
@@ -174,7 +184,7 @@ impl Handler<Store> for EntityMetadata {
                 try value(ctx.store.down, e.serializer, mut ctx.r, mut gone)
                 continue
             }
-            ctx.w.u8(index)
+            ctx.w.u8(if kind == BEE and e.index == 15 and ctx.words.client == 47 { WHICH } else { index })
             ctx.w.varint(e.serializer)
             if kind == WOLF and index == 8 and e.serializer == S_FLOAT {
                 let health = try ctx.r.f32()

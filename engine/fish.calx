@@ -13,6 +13,10 @@ import std.math.{PI, cos, sin}
 pub const KINDS: [(i32, u8); 4] = [(8, 0), (57, 1), (72, 2), (52, 3)]
 pub const RAW_FISH: i16 = 349
 
+/// After the four fish, which other mobs a 1.8 stand can hold when the client has the pack.
+pub const BEE: u8 = 5
+pub const PHANTOM: u8 = 6
+
 /// The ID of the stand of entity 0. No server gives out these, and nothing else in Refract does (`likeness`, `textures.looks`, `steps.s047_107.names`).
 pub const STANDS: i32 = -1879048192
 pub const LAST: i32 = 0x10000000

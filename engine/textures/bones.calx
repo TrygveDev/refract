@@ -299,6 +299,8 @@ pub const SHINES: u32 = 16
 pub const AFLOAT: u32 = 32
 /// It stands as the shape has it and not as a mob, which has up and down the other way around, and has no shade on its sides. A display draws it `STRETCH` times as high as it is.
 pub const UNSHADED: u32 = 64
+/// In the hand of a stand on 1.8, with all the positions of the wings in one model.
+pub const FLAPS: u32 = 128
 /// A game takes the light on a side of an item from where it looks in the model. So upright sides lie almost flat there and look up, as the crossed planes of plants do (`STRETCH` in
 /// tools/textures/coats.js, which has more of it). A side that looks down can't be mended so.
 pub const STRETCH: f64 = 2048.0
@@ -586,6 +588,43 @@ fn upright(b: Cube, there: Placed, turn: Turn, smaller: f64) -> List<Vec> {
 }
 
 fn model(shape: Shape, boxes: List<(Cube, Placed)>, smaller: f64, picture: String, seen: Seen?, unshaded: bool) -> List<u8> ! String {
+    let out = try elements_of(shape, boxes, smaller, seen, unshaded)
+    return "\{\"textures\":\{\"0\":\"{picture}\",\"particle\":\"{picture}\"\},\"elements\":[{out}]\}\n".to_bytes()
+}
+
+// A 1.8 stand can hold a whole mob. The game's atlas shows the wings in one position at a time. The turns are about the joint at each shoulder,
+// including what hangs on the wing, and the boxes of the body occur only once. Write it at half size to leave room for a phantom's wings.
+pub fn flapping(shape: own Shape, picture: String) -> List<u8> ! String {
+    var parts = List<String>()
+    var pictures: List<String> = ["\"0\":\"{picture}\"", "\"particle\":\"{picture}\""]
+    let side = shape.width.max(shape.height)
+    shape.width = side
+    shape.height = side
+    for n in 0usize..4 {
+        if n > 0 {
+            pictures.push("\"{n}\":\"{picture}_{n}\"")
+            let roll = f32.nearest((f64.nearest(n) - 2.0) * PI / 8.0)
+            for p in mut shape.parts {
+                if not p.name.contains("wing") { continue }
+                p.pose.turn = [0.0, 0.0, if p.name.contains("tip") { 0.0 } else if p.name.starts_with("left") { roll } else { -roll }]
+            }
+        }
+        var boxes = List<(Cube, Placed)>()
+        for (i, p) in shape.parts.enumerate() {
+            if p.name.contains("wing") != (n > 0) { continue }
+            let at = stood(shape, i)
+            for b in p.boxes { boxes.push((b, at)) }
+        }
+        let out = try elements_of(shape, boxes, 2.0, none, false)
+        if out.is_empty() { fail "no boxes of {picture} for position {n}" }
+        parts.push(out.replace("#0", "#{n}").replace(TINTED, ""))
+    }
+    // A straight right arm and the item centred at the stand's feet (lampHand in plates.js), facing along the mob's yaw.
+    let hand = "\{\"rotation\":[180,180,0],\"translation\":[3,7.5625,-0.5],\"scale\":[2,2,2]\}"
+    return "\{\"textures\":\{{pictures.join(",")}\},\"elements\":[{parts.join(",")}],\"display\":\{\"thirdperson\":{hand}\}\}\n".to_bytes()
+}
+
+fn elements_of(shape: Shape, boxes: List<(Cube, Placed)>, smaller: f64, seen: Seen?, unshaded: bool) -> String ! String {
     var out = String("")
     for (b, its) in boxes {
         var there = its
@@ -614,7 +653,7 @@ fn model(shape: Shape, boxes: List<(Cube, Placed)>, smaller: f64, picture: Strin
             out.push_str(if unshaded { ",{laid_down(face, low, high, IN_A_DISPLAY)}" } else { ",\{\"from\":{written(from)},\"to\":{written(to)}{more},\"faces\":\{{face.written()}\}\}" })
         }
     }
-    return "\{\"textures\":\{\"0\":\"{picture}\",\"particle\":\"{picture}\"\},\"elements\":[{out}]\}\n".to_bytes()
+    return out
 }
 
 fn shown(v: Vec, smaller: f64) -> Vec { return Vec { x: 8.0 - v.x / smaller, y: 8.0 - v.y / smaller, z: 8.0 + v.z / smaller } }
@@ -948,6 +987,19 @@ fn a_mob() -> Shape {
 }
 
 fn is_near(a: f64, b: f64) -> bool { return (a - b).abs() < 0.0011 }
+
+@test
+fn the_wings_are_in_three_places_and_the_body_is_in_one() ! String {
+    var s = a_mob()
+    s.parts[3].name = "right_wing"
+    let text = String.from_utf8(try flapping(s, "striped"))!
+    _ = parse(text)!
+    assert(text.split("\"from\"").len() == 6usize, text)
+    for n in 1..4 {
+        assert(text.contains("\"{n}\":\"striped_{n}\"") and text.contains("\"texture\":\"#{n}\""), text)
+    }
+    assert(text.contains("\"angle\":22.5") and text.contains("\"angle\":-22.5") and not text.contains("tintindex"), text)
+}
 
 @test
 fn a_mob_stands_on_the_ground_with_each_part_on_its_joint() ! String {

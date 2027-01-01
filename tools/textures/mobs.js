@@ -1030,7 +1030,7 @@ const times = (a, b) => [16, 8, 0].reduce((all, by) => all * 256 + Math.round((a
  * joined. `worn` is 1 for the head of an armor stand, 2 more in a game that draws what it wears from behind too (up to 1.14.4, whose `LivingEntityRenderer` turns
  * culling off), 4 more in one that takes only square pictures and no color (up to 1.13.2), 8 more in one that lights a stand without a size by the brightest place it would reach
  * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape, and for what is `around` something that a display makes smaller for it (`fits`). 32 more is a boat for the game of `protocol`. 64 more has no shade on
- * its sides (`UNSHADED` in engine/textures/bones.calx), and 64 alone is that in a display.
+ * its sides (`UNSHADED` in engine/textures/bones.calx), and 64 alone is that in a display. 128 is a flier in a hand on 1.8.
  */
 export function made (name, picture, part, file, worn = 0, protocol) {
   const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, over = 0, bones, without = [], turned = {}, walk, acts = [], waves, afloat } = SHAPES[name]
@@ -1048,11 +1048,36 @@ export function made (name, picture, part, file, worn = 0, protocol) {
 /** The sheets, in the order the engine has the shapes in. */
 export const SHEETS = shapeNames.map(name => ({ name, file: made(name, '', 'sheet') }))
 
+// A 1.8 stand holds the whole mob. Its wings are there three times, each with a picture that goes clear in the other two
+// positions. The client animates them on its own. See flapping in bones.calx and the real items in version.js.
+function inHand (pack, newest) {
+  for (const [name, item, frametime] of [['bee', 'barrier', 1], ['phantom', 'mob_spawner', 5]]) {
+    const file = `textures/entity/${name}/${name}.png`
+    const png = newest.read(file)
+    const [w, h] = [png.readUInt32BE(16), png.readUInt32BE(20)]
+    const side = Math.max(w, h)
+    const path = `assets/refract/textures/item/${name}`
+    const parts = [[file, [[0, 0, w, h, 0, 0]]]]
+    if (name === 'phantom') parts.push(['textures/entity/phantom/phantom_eyes.png', [[0, 0, w, h, 0, 0]]])
+    pack.files.set(`${path}.png`, sheet(side, parts))
+    for (let n = 0; n < 3; n++) {
+      const wing = `${path}_${n + 1}.png`
+      // Only two pictures per wing: what it looks like and a clear one. Show the first when it is this wing's turn.
+      const frames = [0, 1, 2, 1].map(place => place === n ? 0 : 1)
+      pack.files.set(wing, sheet(side, parts.slice(0, 1), side * 2))
+      pack.files.set(`${wing}.mcmeta`, text({ animation: { frametime, frames } }))
+    }
+    const model = `assets/minecraft/models/item/${item}.json`
+    if (pack.files.has(model)) throw new Error(`${item} already has a model`)
+    pack.files.set(model, made(name, `refract:item/${name}`, 0, file, 128 + 2))
+  }
+}
+
 /** Adds to `pack` what it needs to show the mobs its game lacks, and says which. The jars are its client's and the newest one's. */
 export function dressMobs (pack, client, newest) {
   const protocol = pack.protocols[0]
   pack.mobs = []
-  if (protocol < WORN) return
+  if (protocol < WORN) return inHand(pack, newest)
   const stands = protocol < DISPLAYS
   const how = !stands ? 0 : protocol < NUMBERED ? 7 : protocol < CULLS ? 3 : protocol < LIT_BY_BOX ? 1 : 9
   const wears = protocol < NUMBERED && wearing(pack)

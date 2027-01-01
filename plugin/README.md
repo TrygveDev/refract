@@ -155,7 +155,11 @@ To turn off the entire pack, set `newer_textures = false` in [settings](#setting
 ### Newer mobs
 
 With the pack, players on 1.9 and newer can see newer mobs with their own models.
-Without it, or on 1.8, they see the closest older mob. [Check a mob by version](../docs/ENTITIES.md).
+Without it they see the closest older mob. [Check a mob by version](../docs/ENTITIES.md).
+
+On 1.8 the pack shows bees and phantoms within 30 blocks. Farther away they look like bats.
+A player can see up to 32 of them by default. Each takes one armor stand away from the farthest blocks.
+The wings move together. Neither mob turns red when hit.
 
 - The pack shows copper golems at each stage of weathering, bogged, armadillos, creakings, breezes, happy ghasts, nautiluses,
   zombie nautiluses, parched, frostbites and sulfur cubes, including the block a cube swallowed. It also shows their young and the camel husk.
@@ -441,7 +445,7 @@ If you misspell a key or use the wrong type of value, Refract warns you at start
 | `newer_textures` | `true` | Offers older games the [resource pack](#newer-textures) for newer blocks and items. |
 | `newer_sounds` | `true` | Adds [newer sounds](#newer-sounds) to the pack. Each player downloads up to 17 MB extra once, and up to 11 MB of music discs while they play on 1.20.3 to 1.21.5. On 1.20.2 and older, players who hear one of those discs download a pack of up to 42 MB the next time they join. Requires `newer_textures`. |
 | `newer_textures_displays` | `1024` | Limits block displays per player on 1.19.4 to 26.3. Choose 0 to 1024. Games on 1.9 to 1.19.3 use half as many armor stands, and 1.8 uses a quarter. At 0 these blocks look like older ones. This can [save up to 0.1 ms per tick per player](#newer-textures) on 1.9 to 1.12.2. |
-| `newer_mobs` | `32` | Limits [new mob models](#newer-mobs) per player on 1.19.4 to 26.3. Choose 0 to 256. Games on 1.9 to 1.19.3 get half as many. Beyond the limit, or for all of them at 0, players see similar older mobs. |
+| `newer_mobs` | `32` | Limits [new mob models](#newer-mobs) per player. Choose 0 to 256. Games on 1.9 to 1.19.3 get half as many. On 1.8 this covers bees and phantoms. They share up to 128 stands with fish. Beyond the limit, or for all of them at 0, players see similar older mobs. |
 | `smooth_displays` | `64` | Limits how many nearby displays may slide, turn or grow smoothly at once per player on 1.9 to 1.19.3. Displays are the blocks, items and text that plugins and commands put up. Choose 0 to 128. Beyond the limit they jump to where they end up. At 0 all of them do, as in earlier releases. It also limits how many displays can stay beside, behind or low on a mob or a player. The rest are over the middle of them. For a player who sees 64 on the move, a tick takes 0.05 to 0.55 ms longer. It costs nothing while they stand still. |
 | `newer_textures_1_8` | `false` | Offers the pack to everyone on 1.8 at login. **[Check the folder first](#newer-textures-on-18).** Accepting the pack without it crashes Minecraft 1.8.7 to 1.8.9. |
 | `newer_textures_1_8_message` | `true` | When `newer_textures_1_8` is `false`, sends players on 1.8 a chat message so they can [turn on the pack](#newer-textures-on-18). |

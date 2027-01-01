@@ -68,6 +68,8 @@ pub enum Effect {
     Release
     /// From here on the client has the blocks of Refract's pack, or no longer, and displays over some (`Ctx.dressed`).
     Dressed(bool, bool)
+    /// How many stands 1.8 has for fliers and has to spare from blocks (Ctx.lend).
+    Lent(usize)
     /// It shows the windows it lacks as Refract's pack has them, or no longer (`Ctx.pictured`).
     Pictured(bool)
     /// It has the recordings of the newer sounds, or no longer, and those of the largest music discs (`Ctx.sounding`).

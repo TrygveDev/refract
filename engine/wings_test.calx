@@ -1,0 +1,238 @@
+/// Bees and phantoms through every step where they become bats on 1.8.
+module wings_test
+
+import gen.packets.{packet_names}
+import gen.versions.{protocols}
+import mappings.mobs.{MOBS}
+import pipeline.{Atlas, Output, Translator}
+import signs_test.{Got, down, joined, walks}
+import state.{Bound, State}
+import steps.all.{step_between}
+import wire.{Reader, Writer, to_hex}
+
+const SERVER: i32 = 779
+const CLIENT: i32 = 47
+
+fn join(pack: bool, options: str = "") -> Translator {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    var t = joined(mut atlas, CLIENT, pack, "newer_textures_1_8 = true\n{options}")
+    // Only the location is needed by early, as in early_test.
+    let chunk = packet_names(SERVER, State.Play, Bound.Clientbound).position(|p| p == "map_chunk")!
+    for x in [0, 3] {
+        var land = Writer.new()
+        land.i32(x)
+        land.i32(0)
+        var ignored = Output.new()
+        _ = t.clientbound(i32.wrap(chunk), land.into_bytes(), mut ignored)
+    }
+    _ = walks(mut t, CLIENT, 2.0, 0.0)
+    return t
+}
+
+fn mob(t: mut Translator, id: i32, name: str, x: f64 = 2.0) -> List<Got> {
+    var w = Writer.new()
+    w.varint(id)
+    w.i64(0)
+    w.i64(i64(id))
+    w.varint(i32.wrap(MOBS.position(|m| m.0 == name)!))
+    for n in [x, -60.0, 2.0] { w.f64(n) }
+    w.raw([0; 5])
+    return down(mut t, CLIENT, State.Play, "spawn_entity", w)
+}
+
+fn click(t: mut Translator, stand: i32, right: bool = false) -> i32 ! Error {
+    var w = Writer.new()
+    w.varint(stand)
+    w.varint(if right { 2 } else { 1 })
+    if right { for at in [0.1f32, 0.4f32, 0.0f32] { w.f32(at) } }
+    var out = Output.new()
+    _ = t.serverbound(2, w.into_bytes(), mut out)
+    for p in out.problems { panic("{p.step}: {p.message}") }
+    let names = packet_names(SERVER, State.Play, Bound.Serverbound)
+    let action = if right { "use_entity" } else { "attack" }
+    let at = out.to_server.position(|p| names[usize.wrap(p.id)] == action) else panic("no {action} on {stand}")
+    var what = Reader.new(out.body(out.to_server[at]))
+    return try what.varint()
+}
+
+@test
+fn only_the_bee_and_phantom_near_a_player_with_the_pack_get_wings() ! Error {
+    for pack in [true, false] {
+        var t = join(pack)
+        for (id, name, item) in [(8, "bee", 166), (9, "phantom", 52), (10, "bat", 0), (11, "parrot", 0), (12, "vex", 0)] {
+            let sent = mob(mut t, id, name)
+            let raw = sent.map(|p| "{p.name} {to_hex(p.body)}")
+            assert(not sent.is_empty(), "no {name} on {pack}")
+            let holds = sent.filter(|p| p.name == "entity_equipment")
+            if not pack or item == 0 {
+                assert(holds.is_empty(), "{name} {pack} {raw}")
+                continue
+            }
+            assert(sent.filter(|p| p.name == "spawn_entity_living").len() == 2usize, "{raw}")
+            assert(holds.len() == 1usize, "{name} {pack} {raw}")
+            var r = Reader.new(holds[0].body.copy())
+            let stand = try r.varint()
+            assert(stand < 0 and (try r.i16()) == 0 and i32(try r.i16()) == item, "{name} {raw}")
+            for aimed in [stand, id] {
+                assert((try click(mut t, aimed)) == id and (try click(mut t, aimed, right: true)) == id)
+            }
+        }
+        let far = mob(mut t, 13, "bee", 48.0)
+        assert(not far.is_empty() and not far.any(|p| p.name == "entity_equipment"))
+    }
+}
+
+@test
+fn a_young_bee_moves_with_its_target_and_is_gone_the_tick_it_dies() ! Error {
+    var t = join(true)
+    let sent = mob(mut t, 8, "bee")
+    let item = sent.find(|p| p.name == "entity_equipment") else panic("no bee")
+    var r = Reader.new(item.body.copy())
+    let stand = try r.varint()
+    for small in [true, false] {
+        var age = Writer.new()
+        age.raw([8, 16, 8])
+        age.bool(small)
+        age.u8(255)
+        let told = down(mut t, CLIENT, State.Play, "entity_metadata", age)
+        var flags = Writer.new()
+        flags.varint(stand)
+        flags.raw([10, if small { 19u8 } else { 18u8 }, 127])
+        let expected = flags.into_bytes()
+        assert(told.any(|p| p.name == "entity_metadata" and p.body == expected), "{told.map(|p| to_hex(p.body))}")
+    }
+    var moved = Writer.new()
+    moved.raw([8, 0, 16, 0, 8, 0, 0, 0])
+    let steps = down(mut t, CLIENT, State.Play, "rel_entity_move", moved)
+    assert(steps.len() == 2usize, "{steps.map(|p| to_hex(p.body))}")
+    for p in steps {
+        var step = Reader.new(p.body.copy())
+        let id = try step.varint()
+        assert(id == 8 or id == stand)
+        assert((try step.i8()) == 32 and (try step.i8()) == 16 and (try step.i8()) == 0, to_hex(p.body))
+    }
+    var dead = Writer.new()
+    dead.i32(8)
+    dead.u8(3)
+    let end = down(mut t, CLIENT, State.Play, "entity_status", dead)
+    let gone = end.find(|p| p.name == "entity_destroy") else panic("the dead bee stays")
+    var who = Reader.new(gone.body.copy())
+    assert((try who.varint()) == 1 and (try who.varint()) == stand)
+    for _ in 0..8 {
+        assert(not walks(mut t, CLIENT, 2.0).any(|p| p.name == "spawn_entity_living"))
+    }
+}
+
+fn passing(t: mut Translator, x: f64) -> List<str> {
+    var sent = List<str>()
+    for _ in 0..4 {
+        for p in walks(mut t, CLIENT, 2.0, x) { sent.push(p.name) }
+    }
+    return sent
+}
+
+@test
+fn a_stand_stays_at_the_edge_and_gives_way_to_a_nearer_mob() {
+    var t = join(true)
+    _ = mob(mut t, 8, "bee", 48.0)
+    assert(not passing(mut t, 17.0).contains("entity_equipment"))
+    assert(passing(mut t, 19.0).contains("entity_equipment"))
+    assert(not passing(mut t, 17.0).contains("entity_destroy"))
+    assert(passing(mut t, 15.0).contains("entity_destroy"))
+    for n in 0..128 {
+        let sent = mob(mut t, n + 20, if n % 4 == 0 { "bee" } else { "cod" }, 3.0)
+        assert(sent.any(|p| p.name == "entity_equipment"), "{n}")
+    }
+    let last = mob(mut t, 201, "bee", 14.0)
+    assert(not last.any(|p| p.name == "entity_equipment"))
+    let now = passing(mut t, 14.0)
+    assert(now.contains("entity_destroy") and now.contains("entity_equipment"), "{now}")
+}
+
+@test
+fn one_stand_for_each_flier_and_none_when_switched_off() {
+    for (options, count) in [("newer_mobs = 0", 0), ("newer_mobs = 2", 2), ("newer_textures_displays = 4", 1)] {
+        var t = join(true, options)
+        var shown = 0
+        for id in 8..12 {
+            let sent = mob(mut t, id, "bee")
+            if sent.any(|p| p.name == "entity_equipment") { shown += 1 }
+            assert(not sent.any(|p| p.name == "custom_payload"))
+        }
+        assert(shown == count, "{options}: {shown}")
+        assert(mob(mut t, 14, "cod").any(|p| p.name == "entity_equipment"))
+    }
+}
+
+// The client smooths a small teleport differently from a step. Both halves must always get the same one, even at an edge of a thirty-second of a block.
+@test
+fn a_flier_and_its_target_get_the_same_steps_turns_and_teleports() ! Error {
+    for name in ["bee", "phantom"] {
+        var t = join(true)
+        let start = mob(mut t, 8, name)
+        let item = start.find(|p| p.name == "entity_equipment") else panic("no {name}")
+        var who = Reader.new(item.body.copy())
+        let stand = try who.varint()
+        for i in 0..120 {
+            var w = Writer.new()
+            w.varint(8)
+            let way = match i % 6 {
+                0 => {
+                    w.varint(0)
+                    for at in [1.99, -59.98, 2.0] { w.f64(at) }
+                    for angle in [90.0f32, 0.0f32, 90.0f32] { w.f32(angle) }
+                    w.bool(false)
+                    "sync_entity_position"
+                },
+                2 => {
+                    w.raw([0, u8.wrap(i), 0])
+                    "entity_look"
+                },
+                _ => {
+                    w.varint(0)
+                    w.i16(if i % 6 == 5 { 18000 } else { -65 })
+                    w.i16(63)
+                    w.i16(-129)
+                    if i % 6 == 4 {
+                        w.raw([u8.wrap(i), 0])
+                        "entity_move_look"
+                    } else { "rel_entity_move" }
+                },
+            }
+            let got = down(mut t, CLIENT, State.Play, way, w)
+            let steps = got.filter(|p| p.name == "rel_entity_move" or p.name == "entity_move_look" or p.name == "entity_look" or p.name == "entity_teleport")
+            let raw = steps.map(|p| "{p.name} {to_hex(p.body)}")
+            assert(steps.len() == 2usize and steps[0].name == steps[1].name, "{name} {i} {raw}")
+            var one = Reader.new(steps[0].body.copy())
+            var two = Reader.new(steps[1].body.copy())
+            let (a, b) = (try one.varint(), try two.varint())
+            assert((a == stand and b == 8) or (b == stand and a == 8))
+            assert(steps[0].body[one.mark()..] == steps[1].body[two.mark()..], "{name} {i} {raw}")
+        }
+    }
+}
+
+// Barriers and spawners hold the models only on our stands. In a player's hotbar or on another mob they must still look like blocks.
+@test
+fn a_barrier_or_a_spawner_never_puts_a_bee_or_a_phantom_in_a_hand() ! Error {
+    var t = join(true)
+    _ = mob(mut t, 8, "zombie")
+    // Barrier, structure void, spawner, trial spawner and vault. A red pane or iron bars on 1.8.
+    for (item, shown) in [(594, 160), (677, 160), (414, 101), (1681, 101), (1684, 101)] {
+        for slot in [-1, 0, 5] {
+            var w = Writer.new()
+            if slot < 0 { w.varint(0) } else {
+                w.varint(8)
+                w.u8(u8.wrap(slot))
+            }
+            for v in [1, item, 0, 0] { w.varint(v) }
+            let sent = down(mut t, CLIENT, State.Play, if slot < 0 { "set_player_inventory" } else { "entity_equipment" }, w)
+            let raw = sent.map(|p| "{p.name} {to_hex(p.body)}")
+            let held = sent.find(|p| p.name == "set_slot" or p.name == "entity_equipment") else panic("{item} {slot} {raw}")
+            var r = Reader.new(held.body.copy())
+            if slot < 0 { _ = try r.u8() } else { _ = try r.varint() }
+            _ = try r.i16()
+            assert(i32(try r.i16()) == shown, "{item} {slot} {raw}")
+        }
+    }
+}

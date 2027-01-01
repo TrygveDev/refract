@@ -100,8 +100,8 @@ pub fn walks(t: mut Translator, client: i32, z: f64, x: f64 = 3.5) -> List<Got> 
 }
 
 /// A client in the world, with the pack if it is to have it.
-pub fn joined(atlas: mut Atlas, client: i32, pack: bool = false) -> Translator {
-    var t = set_up(mut atlas, client, pack)
+pub fn joined(atlas: mut Atlas, client: i32, pack: bool = false, options: String = String()) -> Translator {
+    var t = set_up(mut atlas, client, pack, options)
     _ = down(mut t, client, State.Play, "login", login())
     if pack {
         assert(down(mut t, client, State.Play, "chunk_batch_start", Writer.new()).any(|p| p.name == "resource_pack_send"), "{client}: no pack")
@@ -169,13 +169,13 @@ pub fn login() -> Writer {
 }
 
 /// A client right before `login`.
-pub fn set_up(atlas: mut Atlas, client: i32, pack: bool = false) -> Translator {
+pub fn set_up(atlas: mut Atlas, client: i32, pack: bool = false, options: String = String()) -> Translator {
     var t = match Translator.new(mut atlas, client, SERVER, Mode.Strict) {
         ok(made) => made,
         err(e) => panic(e.message),
     }
     if pack {
-        var settings = Settings.read(String("newer_textures = true"))
+        var settings = Settings.read("newer_textures = true\n{options}")
         settings.pack_url = String("http://packs.example/refract.zip")
         t.configure(settings)
     }

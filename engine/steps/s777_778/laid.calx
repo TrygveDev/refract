@@ -1270,7 +1270,11 @@ impl Laid {
     }
 
     /// Mobs have so many of the armor stands now. The blocks have fewer from the next time on that the nearest are looked for.
-    pub fn lend(mut self, n: usize) { self.lent = n }
+    pub fn lend(mut self, n: usize) {
+        // A bee can arrive while the player stands still. Reconsider the farthest blocks then, not for each step the bee takes.
+        if self.plates and self.lent != n { self.looked = none }
+        self.lent = n
+    }
 
     pub fn is_spectator(self) -> bool { return self.spectates }
 
@@ -2198,9 +2202,13 @@ fn when_mobs_have_all_there_is_room_for_no_block_has_one() {
         _ = laid.look()
         assert(laid.shown.len() == 2, "{client}: {laid.shown.len()}")
         laid.lend(MOST)
+        if client == 47 { assert(laid.due()) }
         _ = laid.look()
+        laid.lend(MOST)
+        assert(not laid.due())
         assert(laid.shown.is_empty(), "{client}: {laid.shown.len()}")
         laid.lend(0)
+        if client == 47 { assert(laid.due()) }
         _ = laid.look()
         assert(laid.shown.len() == 2, "{client}: {laid.shown.len()}")
     }

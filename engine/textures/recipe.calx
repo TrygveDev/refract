@@ -87,7 +87,7 @@ import gen.looks.{RECIPE}
 import std.hash.{sha256}
 import std.zip.{Zip as Reading}
 import std.zlib.{crc32}
-import textures.bones.{AFLOAT, Afloat, FILLED, FROM_BEHIND, ON_A_HEAD, Role, act_of, afloat, bones, from_behind, sheet_of, uncolored, walk_of, worn}
+import textures.bones.{AFLOAT, Afloat, FILLED, FLAPS, FROM_BEHIND, ON_A_HEAD, Role, act_of, afloat, bones, flapping, from_behind, sheet_of, uncolored, walk_of, worn}
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
 import textures.looks.{packs, place_of}
@@ -1000,6 +1000,7 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>, layout
             made_of = from_behind(made_of, dots)
             dots = none
         }
+        if worn_as & FLAPS != 0 { return try flapping(made_of, picture) }
         if worn_as & FILLED != 0 {
             let side = made_of.width.max(made_of.height)
             made_of.width = side

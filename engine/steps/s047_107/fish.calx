@@ -1,21 +1,21 @@
-/// How 1.8 is shown a fish: as its item, held by an armor stand (`fish`).
+/// How 1.8 is shown a fish, bee or phantom: an item in the hand of an armor stand (`fish`).
 module steps.s047_107.fish
 
-import fish.{ARMOR_STAND, BURNS, LAST, MOST, RAW_FISH, STANDS, UNSEEN, on_1_8}
+import fish.{ARMOR_STAND, BEE, BURNS, LAST, MOST, PHANTOM, RAW_FISH, STANDS, UNSEEN, on_1_8}
 import step.{Ctx}
-import steps.s047_107.names.{is_seated}
+import steps.s047_107.names
 import steps.s047_107.store.{Entity, Store}
 import wire.{Writer}
 
-/// Where the data of a silverfish or a squid says which fish it is. `s340_393` writes that, for 1.8 only, and 1.10 has every place one further up.
+/// Where the data of a mob says what the stand holds. Only for 1.8, written in s340_393 and s498_573, before 1.10 takes out place 5.
 pub const WHICH: u8 = 199
 
 /// Bits of an armor stand's own: it doesn't fall and has no size.
 const STAND: u8 = 0x02 | 0x10
 
-/// The stand of fish `mob`, where it is.
+/// Where the stand of `mob` is. A flier is centred at its feet, a fish beside and above it.
 pub fn stand(mob: Entity) -> Entity {
-    let away = on_1_8().away(mob.fish - 1, mob.yaw)
+    let away = if mob.fish >= BEE { [0i64; 3] } else { on_1_8().away(mob.fish - 1, mob.yaw) }
     var it = mob
     it.kind = i32(ARMOR_STAND)
     it.x += away[0]
@@ -28,21 +28,127 @@ pub fn stand(mob: Entity) -> Entity {
 /// The ID of the stand of entity `id`.
 pub fn stand_of(id: i32) -> i32 { return STANDS + id }
 
+// A mob that is already shown keeps its stand two blocks further out, so moving back and forth by one block
+// doesn't keep changing the picture. Once every four client ticks is enough for the ones that go by.
+const NEAR: f64 = 30.0
+const STAYS: f64 = 2.0
+
+fn distance(store: Store, mob: Entity) -> f64 {
+    let (x, y, z) = store.at
+    let (dx, dy, dz) = (f64.nearest(mob.x) / 4096.0 - x, f64.nearest(mob.y) / 4096.0 - y, f64.nearest(mob.z) / 4096.0 - z)
+    return (dx * dx + dy * dy + dz * dz).sqrt() - (if mob.swims { STAYS } else { 0.0 })
+}
+
+fn visible(store: Store, id: i32, mob: Entity) -> bool {
+    return mob.flags & UNSEEN == 0 and not names.is_seated(store, id)
+}
+
 /// Puts the stand of entity `id` where it is or takes it away, as its data and what it rides say now.
 pub fn update(ctx: mut Ctx<Store>, id: i32) {
     let mob = ctx.store.entities.get(id) else return
     if mob.fish == 0 or id < 0 or id >= LAST { return }
-    let shows = mob.flags & UNSEEN == 0 and not is_seated(ctx.store, id) and not ctx.store.solid and (mob.swims or ctx.store.swimming < MOST)
+    ctx.store.pictures.insert(id)
+    let near = if ctx.has_pack() { distance(ctx.store, mob) <= NEAR } else { mob.fish < BEE }
+    let room = mob.swims or (ctx.store.swimming < MOST and (mob.fish < BEE or ctx.store.flying < limit(ctx)))
+    let shows = near and room and visible(ctx.store, id, mob)
+    if shows != mob.swims { change(mut ctx, id, shows) }
+}
+
+// Blocks and fliers share one allowance of stands. A flier takes exactly one, even with its name and its wings moving.
+fn limit(ctx: Ctx<Store>) -> i32 {
+    return i32.wrap(ctx.number("newer_mobs").min(ctx.number("newer_textures_displays") / 4))
+}
+
+/// Which have a stand now that the player or a mob has moved, or the player has taken or lost the pack.
+/// Only a player with the pack has a range and a choice. Without it the fish go on as before.
+pub fn choose(ctx: mut Ctx<Store>) {
+    let pack = ctx.has_pack()
+    if pack == ctx.store.packed_mobs {
+        if not pack or ctx.store.pictures.is_empty() { return }
+        ctx.store.next_choice -= 1
+        if ctx.store.next_choice > 0 { return }
+    }
+    ctx.store.packed_mobs = pack
+    ctx.store.next_choice = 4
+    let allowed = if pack { limit(ctx) } else { 0 }
+    var all = List<(f64, i32, bool)>()
+    var hide = List<i32>()
+    var flying = 0
+    for id in ctx.store.pictures {
+        let mob = ctx.store.entities.get(id) else continue
+        let far = if pack { distance(ctx.store, mob) } else { 0.0 }
+        let flies = mob.fish >= BEE
+        if far <= NEAR and (not flies or allowed > 0) and visible(ctx.store, id, mob) {
+            all.push((far, id, flies))
+            if flies { flying += 1 }
+        } else if mob.swims { hide.push(id) }
+    }
+    if all.len() > usize.wrap(MOST) or flying > allowed {
+        all.sort_by(|a, b| if a.0 < b.0 { Ordering.Less } else if a.0 > b.0 { Ordering.Greater } else { a.1.cmp(b.1) })
+        var (shown, wings) = (0, 0)
+        for (_, id, flies) in all {
+            if shown == MOST or (flies and wings == allowed) { hide.push(id) } else {
+                shown += 1
+                if flies { wings += 1 }
+            }
+        }
+    }
+    for id in hide { change(mut ctx, id, false) }
+    for (_, id, flies) in all {
+        if ctx.store.swimming == MOST { break }
+        if not flies or ctx.store.flying < allowed { change(mut ctx, id, true) }
+    }
+}
+
+fn change(ctx: mut Ctx<Store>, id: i32, shows: bool) {
+    let mob = ctx.store.entities.get(id) else return
     if shows == mob.swims { return }
-    if let there = mut ctx.store.entities.find(id) { there.swims = shows }
+    if let there = mut ctx.store.entities.find(id) {
+        there.swims = shows
+        there.tagged = false
+    }
     ctx.store.swimming += if shows { 1 } else { -1 }
     if shows { place(mut ctx, id, mob) } else { gone(mut ctx, [id]) }
     var body = Writer.new()
     body.varint(id)
     body.u8(0)
     body.u8(if shows { mob.flags | UNSEEN } else { mob.flags })
+    // The server sends the voice. Otherwise the invisible bat answers it on every hit.
+    if mob.fish >= BEE {
+        body.u8(4)
+        body.bool(shows or mob.quiet)
+    }
     body.u8(127)
     ctx.to_client("entity_metadata", body)
+    if mob.fish >= BEE {
+        ctx.store.flying += if shows { 1 } else { -1 }
+        lend(mut ctx)
+        names.update(mut ctx, id)
+    }
+}
+
+/// Tell the step that puts stands over blocks how many are in use here.
+pub fn lend(ctx: mut Ctx<Store>) {
+    let n = usize.wrap(ctx.store.flying)
+    ctx.lend(n)
+}
+
+/// Keep the bat hidden through its death and let it make the puff of smoke at the mob.
+pub fn dead(ctx: mut Ctx<Store>, id: i32) {
+    let mob = ctx.store.entities.get(id) else return
+    if mob.fish < BEE { return }
+    ctx.store.pictures.remove(id)
+    if let there = mut ctx.store.entities.find(id) {
+        there.fish = 0
+        there.swims = false
+        if mob.swims { there.flags |= UNSEEN }
+    }
+    if mob.swims {
+        ctx.store.swimming -= 1
+        ctx.store.flying -= 1
+        lend(mut ctx)
+        gone(mut ctx, [id])
+    }
 }
 
 fn place(ctx: mut Ctx<Store>, id: i32, mob: Entity) {
@@ -55,19 +161,21 @@ fn place(ctx: mut Ctx<Store>, id: i32, mob: Entity) {
     for _ in 0..3 { body.i16(0) }
     // Each entry is its type over 5 bits of its place: the flags, the stand's own, and the right arm.
     body.u8(0)
-    body.u8(BURNS | UNSEEN)
+    let flies = mob.fish >= BEE
+    body.u8(if flies or ctx.store.solid { UNSEEN } else { BURNS | UNSEEN })
     body.u8(10)
-    body.u8(STAND)
+    body.u8(if mob.fish == BEE and mob.child { STAND | 1 } else { STAND })
     body.u8(0xEE)
-    for angle in on_1_8().arm { body.f32(angle) }
+    let arm = if flies { [0.0f32; 3] } else { on_1_8().arm }
+    for angle in arm { body.f32(angle) }
     body.u8(127)
     ctx.to_client("spawn_entity_living", body)
     var held = Writer.new()
     held.varint(STANDS + id)
     held.i16(0)
-    held.i16(RAW_FISH)
+    held.i16(match mob.fish { BEE => 166, PHANTOM => 52, _ => RAW_FISH })
     held.u8(1)
-    held.i16(i16(mob.fish) - 1)
+    held.i16(if flies { 0 } else { i16(mob.fish) - 1 })
     held.u8(0)
     ctx.to_client("entity_equipment", held)
 }
@@ -80,10 +188,25 @@ pub fn gone(ctx: mut Ctx<Store>, ids: List<i32>) {
     ctx.to_client("entity_destroy", body)
 }
 
-/// The player clicked on a stand, which only 1.8.0 can, whose stands all have a size. It gets no more of them, since they would be in the way of all it does.
+/// A young bee is the same model in the hand of a small stand.
+pub fn size(ctx: mut Ctx<Store>, id: i32, small: bool) {
+    var body = Writer.new()
+    body.varint(stand_of(id))
+    body.u8(10)
+    body.u8(if small { STAND | 1 } else { STAND })
+    body.u8(127)
+    ctx.to_client("entity_metadata", body)
+}
+
+/// Only 1.8.0 can click on a stand without a size. Don't light the fish from below there: the flames have a size too.
 pub fn clicked(ctx: mut Ctx<Store>) {
     ctx.store.solid = true
     var ids = List<i32>()
-    for (id, mob) in ctx.store.entities { if mob.swims { ids.push(id) } }
-    for id in ids { update(mut ctx, id) }
+    for (id, mob) in ctx.store.entities { if mob.swims and mob.fish < BEE { ids.push(id) } }
+    for id in ids {
+        var body = Writer.new()
+        body.varint(stand_of(id))
+        body.raw([0, UNSEEN, 127])
+        ctx.to_client("entity_metadata", body)
+    }
 }
