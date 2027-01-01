@@ -11,6 +11,7 @@ import session.{Seen}
 import std.nbt.{Tag}
 import step.{Ctx, Handler, Quick, Through}
 import steps.s777_778.cages.{TRIAL_SPAWNER, caged, has_cage, is_trial}
+import steps.s404_477.hands.{can_aim}
 import steps.s777_778.chunk.{biome_sections, open, sections}
 import steps.s777_778.coats.{BARRIER, falls, lay, lift, plays, pull, push, writes_again}
 import steps.s777_778.hand.{in_own, item_of}
@@ -1485,13 +1486,13 @@ impl Handler<Store> for SetEquipment {
         let id = try ctx.r.varint()
         ctx.w.varint(id)
         // Only another player may raise a bow to their mouth, and only in the games which need a stand-in for a horn.
-        let player = ctx.pictures and ctx.words.client >= 107 and ctx.words.client < 759 and id != ctx.store.me and ctx.store.entities.get(id) == some(PLAYER_778)
+        let player = ctx.pictures and ctx.words.client < 759 and id != ctx.store.me and ctx.store.entities.get(id) == some(PLAYER_778)
         loop {
             let slot = try ctx.r.u8()
             ctx.w.u8(slot)
             note(mut ctx)
             // The two hands come first.
-            try ctx.store.down.on_somebody(mut ctx.r, mut ctx.w, slot & 0x7F < 2, player)
+            try ctx.store.down.on_somebody(mut ctx.r, mut ctx.w, slot & 0x7F < 2, player and can_aim(ctx.words.client, i32(slot & 0x7F)))
             if (slot & 0x80) == 0 {
                 break
             }
