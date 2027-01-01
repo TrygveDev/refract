@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// What 26.4 calls each block, which states it has, what older games called it, and what they have in the place of one they lack, for
+// What 26.4 calls each block, which states it has and what they tell apart, what older games called it, and what they have in the place of one they lack, for
 // `engine/types/rules.calx`: up to 1.20.4 what a tool may break is a list of names.
 //
 //   node tools/blocks/names.mjs
@@ -80,6 +80,16 @@ const ends = ROWS.map(r => (end += r.to.length))
 /** The block of 26.4 that goes down to each of the numbers blocks had before 1.13, or air. */
 export const NUMBERED = Array.from({ length: 256 }, (_, n) => above(VERSIONS[FLAT - 1], 'block')[n] ?? 0)
 
+const valuesOf = p => p.type === 'bool' ? ['true', 'false'] : (p.values ?? Array.from({ length: p.num_values }, (_, i) => i)).map(String)
+/** What the states of blocks tell apart: each property with what it can be, the one that changes from one state to the next last. Then by block which of these it is. */
+export const KINDS = []
+export const KIND = all.map(b => {
+  const text = b.states.map(p => `${p.name}=${valuesOf(p)}`).join(';')
+  if (!KINDS.includes(text)) KINDS.push(text)
+  return KINDS.indexOf(text)
+})
+if (KINDS.length > 0xff) throw new Error('it no longer fits')
+
 const rows = (list, each) => Array.from({ length: Math.ceil(list.length / each) }, (_, i) => `    ${list.slice(i * each, i * each + each).join(', ')},`).join('\n')
 
 /** The whole file. */
@@ -127,6 +137,16 @@ ${rows(ROWS.slice(all.length).map(r => r.block), 20)}
 /// The block that goes down to each of the numbers from before 1.13, or air.
 pub const NUMBERED: [u16; 256] = [
 ${rows(NUMBERED, 20)}
+]
+
+/// What the states of a block tell apart: its properties with what each can be. The last one changes from one state to the next.
+pub const KINDS: [str; ${KINDS.length}] = [
+${KINDS.map(text => `    "${text}",`).join('\n')}
+]
+
+/// Which of these each block is.
+pub const KIND: [u8; ${KIND.length}] = [
+${rows(KIND, 30)}
 ]
 `
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
