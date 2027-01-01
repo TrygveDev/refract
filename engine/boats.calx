@@ -16,23 +16,26 @@
 /// The hull has a plane that keeps the water out of it, and what a game draws after that is cut off at the rim. From 1.15 on it is drawn last by itself, as all that one sees through.
 /// Before that a game draws one thing after the other, so the hull has to be the last of them: after the chest, and after who sits in the boat (`Boats.lines_up`, `BY_HASH`).
 ///
+/// A boat that was hit, or that is over bubbles, rocks. The stand-in can't, so from 1.19.4 on the stands lend what they wear to displays for as long as it does (`Boats.sways`).
+///
 /// `likeness` has all of it done in its own passes.
 module boats
 
 import alike.{NONE}
 import drawn.{Drawn, told}
 import mappings.mobs.{MOBS}
-import puppets.{BY_HASH, Puppet, SORTED, Stand, Strings, hashed}
+import puppets.{BY_HASH, Puppet, SORTED, Stand, Strings, WHITE, hashed, looks_like}
 import stand_ins.{called}
 import std.java.math.{cos, sin}
 import textures.bones.{JOINT, Vec}
 import steps.s777_778.items.{Items}
 import steps.s777_778.values.{next, value}
 import textures.looks.{How}
-import turning.{PI, around, way}
+import turning.{PI, after, around, way}
+import turning
 import types.lpvec
 import whereabouts.{Moves, moves, place}
-import wire.{Reader, WireError, Writer, angle_to_degrees, degrees_to_angle}
+import wire.{Reader, Uuid, WireError, Writer, angle_to_degrees, degrees_to_angle}
 
 /// How far ahead of a boat's middle one sits: alone, first and second of two, and before a chest. And how many poses an oar has, each for as many ticks as `POSE_LASTS`: it goes
 /// round once in 16 (`AbstractBoat.tick`). As in tools/textures/mobs.js.
@@ -63,13 +66,40 @@ const LEANS_TO: u8 = 9
 const DAMAGE: u8 = 10
 const LEFT: u8 = 11
 const RIGHT: u8 = 12
+const BUBBLES: u8 = 13
+const BYTE: i32 = 0
 const INT: i32 = 1
 const FLOAT: i32 = 3
 const OPTIONAL_COMPONENT: i32 = 6
+const STACK: i32 = 7
 const YES: i32 = 8
+const VECTOR: i32 = 39
+const QUATERNION: i32 = 40
 const END: u8 = 0xFF
 /// Ticks for as long as anyone plays.
 const FOREVER: i32 = 1 << 30
+
+/// The first client with displays (1.19.4), and the data of one that is used here: when it starts to go to what it is told, for how many ticks, where that is, how large and which way it is,
+/// what it shows, and the way it shows that.
+const DISPLAYS: i32 = 762
+const STARTS: u8 = 8
+const TAKES: u8 = 9
+const MOVED_BY: u8 = 11
+const SCALE: u8 = 12
+const TURNED: u8 = 13
+const ITEM: u8 = 23
+const SHOWN_AS: u8 = 24
+const ON_A_HEAD: u8 = 5
+/// How large a head has what it wears, and how far above its joint (`CustomHeadLayer`). Everything around it is in the model.
+const WORN_AS: f64 = 0.625
+const RAISED: f64 = 0.25
+/// How high above its lowest point a boat rocks around (`AbstractBoatRenderer.submit`), by how many degrees at most over bubbles, and how fast that comes and goes (`AbstractBoat.tickBubbleColumn`).
+const HINGE: f64 = 0.375
+const SHAKES_BY: f64 = 10.0
+const SHAKES_MORE: f64 = 0.05
+const SHAKES_LESS: f64 = 0.1
+/// The most degrees a boat turns in a tick for which its own player sees it rock. Their game has it turned farther than the server knows, and a display doesn't turn with who carries it.
+const STRAIGHT: f64 = 1.0
 
 /// How many ticks new stands are given to come to the boat's way before they wear anything.
 const TURNS_FOR: i64 = 2
@@ -98,6 +128,10 @@ const MADE_UP: i64 = 10
 const LOOKS_AROUND: i64 = 10
 const STAYS: f64 = 3.0
 const MAX_LIST: usize = 65536
+/// Where a stand wears something.
+const HEAD: u8 = 5
+/// The most significant half of the displays' UUIDs. The other is the ID.
+const UUIDS: i64 = 0x5E7A0C1B6F2D4E85
 /// More than are ever near one player. The list starts over past it.
 const MAX_KNOWN: usize = 4096
 
@@ -108,6 +142,7 @@ pub struct Boats {
     kinds: List<bool>
     pub plain: List<(i32, i32)>
     player: i32
+    display: i32
     moves: Moves
     spawn: i32
     removed: i32
@@ -187,6 +222,9 @@ struct Crew {
     /// The way their heads were told to face, and the poses of the oars they show.
     head: f64
     poses: [usize; 2] = [0, 0]
+    /// While the boat rocks, the display that shows what each of them wore, and the tick they were last told how it stands.
+    lent: List<i32> = []
+    swayed: i64 = 0
 }
 
 struct Boat {
@@ -209,6 +247,14 @@ struct Boat {
     pulls: [bool; 2] = [false, false]
     pulled: [i64; 2] = [0, 0]
     near: bool
+    /// For how many ticks it rocks after a hit, which way and how far, as the server said in tick `hit`.
+    hurt: i64 = 0
+    leans_to: f64 = 1.0
+    damage: f64 = 0.0
+    hit: i64 = 0
+    /// Whether it is over bubbles, and how much they shake it, from 0 to 1.
+    bubbles: bool = false
+    shaken: f64 = 0.0
     /// Whether the server has given it a name of its own.
     named: bool = false
     crew: Crew? = none
@@ -363,6 +409,7 @@ pub fn boats(client: i32, packets: List<str>, strings: Strings) -> Boats? {
         kinds: all.map(|m| client < m.2 and is_boat(m.0)),
         plain: plain,
         player: i32.wrap(player),
+        display: i32.wrap(all.position(|m| m.0 == "item_display") ?? 0),
         moves: moves(packets),
         spawn: place(packets, "spawn_entity"),
         removed: place(packets, "entity_destroy"),
@@ -411,7 +458,7 @@ impl Boats {
         var b = f.boats.remove(boat) else return none
         // What can't be read is reported by the step that reads it, and the boat stays.
         if id == self.metadata {
-            if let err(_) = self.learns(items, boat, mut b, mut r, mut out) {}
+            if let err(_) = self.learns(items, mut f, boat, mut b, mut r, mut out) {}
         } else {
             if let err(_) = self.goes(f, mut b, id, mut r, mut out) {}
         }
@@ -500,14 +547,30 @@ impl Boats {
     }
 
     // `entity_metadata`. The server's word of how the boat rocks takes the place of ours, so that comes again. So it does when the boat loses a name, for which it gets the stand-in's again.
-    fn learns(self, items: Items, id: i32, b: mut Boat, r: mut Reader, out: mut List<Drawn>) ! Error {
+    fn learns(self, items: Items, f: mut Fleet, id: i32, b: mut Boat, r: mut Reader, out: mut List<Drawn>) ! Error {
         var rocks = false
         while let entry = try next(mut r) {
             if (entry.index == LEFT or entry.index == RIGHT) and entry.serializer == YES {
                 b.pulls[usize(entry.index - LEFT)] = try r.bool()
                 continue
             }
-            if entry.index >= HURT and entry.index <= DAMAGE { rocks = true }
+            if entry.index >= HURT and entry.index <= DAMAGE {
+                rocks = true
+                // All three go down by themselves from there.
+                let gone = f.tick - b.hit
+                b.hit = f.tick
+                b.hurt -= gone
+                b.damage -= f64.nearest(gone)
+            }
+            if entry.serializer == INT and (entry.index == HURT or entry.index == LEANS_TO or entry.index == BUBBLES) {
+                let n = try r.varint()
+                if entry.index == HURT { b.hurt = i64(n) } else if entry.index == LEANS_TO { b.leans_to = f64(n) } else { b.bubbles = n > 0 }
+                continue
+            }
+            if entry.serializer == FLOAT and entry.index == DAMAGE {
+                b.damage = f64((try r.f32()))
+                continue
+            }
             var gone_by = Writer.new()
             try value(items, entry.serializer, mut r, mut gone_by)
             if entry.index == NAME and entry.serializer == OPTIONAL_COMPONENT {
@@ -516,6 +579,8 @@ impl Boats {
             }
         }
         if rocks and is_hidden(b) { out.push(self.rocks(id, b, true)) }
+        let now = f.tick
+        self.sways(mut f, mut b, now, mut out)
     }
 
     // A packet that moves the boat. The client moves the one its own player steers by itself (`steered`). What stands there is told of it at once, or it would come behind who sits in it.
@@ -585,6 +650,8 @@ impl Boats {
             }
             for i in 0usize..2 { b.pulled[i] = if b.pulls[i] { b.pulled[i] + ticks } else { 0 } }
             self.settle(mut f, id, mut b, mut out)
+            if b.bubbles or b.shaken > 0.0 { b.shaken = (b.shaken + (if b.bubbles { SHAKES_MORE } else { -SHAKES_LESS })).max(0.0).min(1.0) }
+            self.sways(mut f, mut b, now, mut out)
             if self.client < BY_HASH and self.lines_up(mut f, mut b, mut out) { f.restless = true }
             if self.act(f, mut b, mut out) { f.restless = true }
             f.boats.insert(id, b)
@@ -621,7 +688,7 @@ impl Boats {
             crew.poses = poses
             self.dress(f, look, crew, false, mut out)
         }
-        let goes_on = crew.bare != 0 or b.slide.left > 0 or (not crew.worn and f.now - crew.puppet.placed < PACE) or (crew.seat != none and (b.pulls[0] or b.pulls[1]))
+        let goes_on = crew.bare != 0 or b.slide.left > 0 or (not crew.worn and f.now - crew.puppet.placed < PACE) or (crew.seat != none and (b.pulls[0] or b.pulls[1])) or not crew.lent.is_empty()
         b.crew = some(crew)
         return goes_on
     }
@@ -730,6 +797,96 @@ impl Boats {
         return crew
     }
 
+    // Has a boat rock that was hit in the last ticks, or that is over bubbles: displays show what its stands wear until it lies still again, and each tick they are told how it lies one tick
+    // later. What carries them is where the boat is, so they go where it goes.
+    fn sways(self, f: mut Fleet, b: mut Boat, now: i64, out: mut List<Drawn>) {
+        if self.client < DISPLAYS { return }
+        let left = b.hurt - (now - b.hit)
+        let goes_on = left > 1 or b.bubbles or b.shaken > 0.0
+        let look = b.look else return
+        var c = b.crew.take() else return
+        let rocks = goes_on and c.whole and c.bare == 0 and not (c.worn and b.turns.abs() > STRAIGHT)
+        if (not rocks and c.lent.is_empty()) or c.swayed == now {
+            b.crew = some(c)
+            return
+        }
+        c.swayed = now
+        if not rocks {
+            let old = c.lent.copy()
+            c.lent = []
+            self.dress(f, look, c, true, mut out)
+            self.gone(old, mut out)
+            b.crew = some(c)
+            return
+        }
+        let ahead = if c.worn { SEATS[c.seat ?? 0] } else { 0.0 }
+        let as_now = leans(b, now)
+        let (at, turn) = hung(b.slide.after(now)[3], self.lift(c.seat), ahead, as_now)
+        if c.lent.is_empty() {
+            for _ in c.puppet.stands { c.lent.push(f.next_one(false)) }
+            let feet = stood(b.slide.seen, self.lift(c.seat) - JOINT, ahead, 1)[0]
+            for id in c.lent { out.push(self.lands(id, feet)) }
+            self.dress(f, look, c, true, mut out)
+            for s in c.puppet.stands { out.push(self.strings.gives(s.id, [(HEAD, [])])) }
+            out.push(self.seated(f, c))
+        }
+        for id in c.lent { out.push(self.hangs(id, at, turn)) }
+        b.crew = some(c)
+    }
+
+    // A display that is there, as large as a head has what it wears.
+    fn lands(self, id: i32, at: Vec) -> Drawn {
+        var w = Writer.new()
+        w.varint(id)
+        w.uuid(Uuid { most: UUIDS, least: i64(id) })
+        w.varint(self.display)
+        for v in [at.x, at.y, at.z] { w.f64(v) }
+        lpvec.write(mut w, 0.0, 0.0, 0.0)
+        for _ in 0..3 { w.u8(0) }
+        w.varint(0)
+        return Drawn { id: self.spawn, body: w.into_bytes() }
+    }
+
+    // Has display `id` be at `at` from what carries it, turned by `turn`, in one tick.
+    fn hangs(self, id: i32, at: Vec, turn: [f64; 4]) -> Drawn {
+        var w = Writer.new()
+        w.varint(id)
+        for (index, n) in [(STARTS, 0), (TAKES, 1)] {
+            w.u8(index)
+            w.varint(INT)
+            w.varint(n)
+        }
+        w.u8(MOVED_BY)
+        w.varint(VECTOR)
+        for n in [at.x, at.y, at.z] { w.f32(f32.nearest(n)) }
+        w.u8(TURNED)
+        w.varint(QUATERNION)
+        for n in turn { w.f32(f32.nearest(n)) }
+        w.u8(END)
+        return Drawn { id: self.metadata, body: w.into_bytes() }
+    }
+
+    // Has stand `i` show model `number` of what has the item `item`, or the display that does it for that stand.
+    fn show(self, f: Fleet, crew: Crew, i: usize, item: i32, number: i32, out: mut List<Drawn>) {
+        if crew.lent.is_empty() {
+            self.strings.show(crew.puppet.stands[i].id, f.how, item, number, false, mut out)
+            return
+        }
+        var w = Writer.new()
+        w.varint(crew.lent[i])
+        w.u8(SCALE)
+        w.varint(VECTOR)
+        for _ in 0..3 { w.f32(f32.nearest(WORN_AS)) }
+        w.u8(ITEM)
+        w.varint(STACK)
+        looks_like(mut w, f.how, item, number, WHITE)
+        w.u8(SHOWN_AS)
+        w.varint(BYTE)
+        w.u8(ON_A_HEAD)
+        w.u8(END)
+        out.push(Drawn { id: self.metadata, body: w.into_bytes() })
+    }
+
     // Gives the stands what they show: all of them, or the oars alone. The hull has the last one.
     fn dress(self, f: Fleet, look: usize, crew: Crew, all: bool, out: mut List<Drawn>) {
         var i = crew.puppet.stands.len()
@@ -737,21 +894,24 @@ impl Boats {
             if not crew.whole and m.bones > 1 { continue }
             for bone in 0usize..m.bones {
                 i -= 1
-                let id = crew.puppet.stands[i].id
                 if bone == 0 and not all { continue }
                 let its = if bone == 0 { 0usize } else { crew.poses[bone - 1] }
-                self.strings.show(id, f.how, m.item, m.number + i32.wrap(line(m.bones, bone, crew.seat, its)), false, mut out)
+                self.show(f, crew, i, m.item, m.number + i32.wrap(line(m.bones, bone, crew.seat, its)), mut out)
             }
         }
     }
 
-    // `set_passengers` of the client's own player: what the server has on them, and the stands.
+    // `set_passengers` of the client's own player: what the server has on them, and the stands. Or of the first stand, which has only the displays.
     fn seated(self, f: Fleet, crew: Crew) -> Drawn {
-        var all = f.carries.copy()
-        all.extend(crew.before)
-        for s in crew.puppet.stands { all.push(s.id) }
+        var all = List<i32>()
+        if crew.worn {
+            all = f.carries.copy()
+            all.extend(crew.before)
+            for s in crew.puppet.stands { all.push(s.id) }
+        }
+        all.extend(crew.lent)
         var w = Writer.new()
-        w.varint(f.me)
+        w.varint(if crew.worn { f.me } else { crew.puppet.stands[0].id })
         counted(mut w, all)
         return Drawn { id: self.riders, body: w.into_bytes() }
     }
@@ -842,8 +1002,34 @@ fn is_hidden(b: Boat) -> bool { return if let c = b.crew { c.whole } else { fals
 // All stands of a boat.
 fn all_of(b: Boat) -> List<i32> {
     var out = b.leaving.copy()
-    if let c = b.crew { for s in c.puppet.stands { out.push(s.id) } }
+    if let c = b.crew {
+        for s in c.puppet.stands { out.push(s.id) }
+        out.extend(c.lent)
+    }
     return out
+}
+
+// How a boat leans one tick from now, beside how it lies else: its bow goes up and down after a hit, and bubbles shake it from corner to corner.
+fn leans(b: Boat, now: i64) -> [f64; 4] {
+    // A game counts down in the tick it hears of it, and draws it on its way to the next one.
+    let gone = now - b.hit + 2
+    let (left, far) = ((b.hurt - gone).max(0), (b.damage - f64.nearest(gone)).max(0.0))
+    let rocked = sin(f64.nearest(left)) * f64.nearest(left) * far / 10.0 * b.leans_to
+    let after_a_hit = around(0, -rocked * PI / 180.0)
+    if b.shaken == 0.0 { return after_a_hit }
+    // The game's axis is as long as the corner is far, which makes that much more of the angle.
+    let half = SHAKES_BY * sin(0.5 * f64.nearest(now)) * b.shaken * PI / 360.0
+    let (along, straight) = (-sin(half), cos(half))
+    let long = (2.0 * along * along + straight * straight).sqrt()
+    return after(after_a_hit, [along / long, 0.0, along / long, straight / long])
+}
+
+// Where a display is that shows a boat which faces `yaw` and leans by `as_now`, from who carries it `lift` above the boat and `ahead` of its middle, and how it is turned.
+fn hung(yaw: f64, lift: f64, ahead: f64, as_now: [f64; 4]) -> (Vec, [f64; 4]) {
+    let faces = around(1, -yaw * PI / 180.0)
+    let whole = after(faces, as_now)
+    let (from, to) = (turning.turned(faces, Vec { x: 0.0, y: 0.0, z: ahead }), turning.turned(whole, Vec { x: 0.0, y: lift + JOINT + RAISED - HINGE, z: ahead }))
+    return (Vec { x: to.x - from.x, y: to.y - from.y + HINGE - lift, z: to.z - from.z }, whole)
 }
 
 // Where `many` stands have their heads that are `lift` above a boat at `at`, and `ahead` of its middle.
