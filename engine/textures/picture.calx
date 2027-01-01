@@ -305,6 +305,10 @@ pub fn sheet(width: usize, height: usize, parts: List<(List<u8>, List<Piece>)>) 
         let p = try decode(png, MOST_PIXELS)
         for piece in pieces {
             try piece.fits(p, width, height)
+            // A picture and an empty frame below it (the wings of a bee or a phantom on 1.8). A list of the colors saves three bytes a dot, even in the empty part.
+            if height > width and parts.len() == 1 and pieces.len() == 1 and piece.width == p.width and piece.height == p.height and piece.left == 0 and piece.top == 0 {
+                if let ok(smaller) = listed(p, width, height, [255, 255, 255, 0]) { return smaller }
+            }
             for y in 0usize..piece.height {
                 for x in 0usize..piece.width {
                     let (r, g, b, a) = pixel(p, piece.x + x, piece.y + y)
@@ -519,6 +523,9 @@ fn a_picture_is_filled_up_to_a_square() ! String {
 fn pictures_are_laid_on_one() ! String {
     let one = drawing(|x, y| x == 0 and y == 15)
     let whole = Piece { x: 0, y: 0, width: 16, height: 16, left: 0, top: 0 }
+    let wings = try sheet(16, 32, [(one.copy(), [whole])])
+    let fly = try decode(wings)
+    assert(wings[25] == 3 and pixel(fly, 0, 15) == (200, 100, 50, 255) and pixel(fly, 0, 31).3 == 0)
     // The whole of it, and its last row twice farther down.
     let again = Piece { x: 0, y: 15, width: 16, height: 1, left: 20, top: 48 }
     let p = try decode(try sheet(64, 64, [(one.copy(), [whole, again]), (one.copy(), [Piece { x: 0, y: 15, width: 1, height: 1, left: 63, top: 63 }])]))

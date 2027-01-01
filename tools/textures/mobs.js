@@ -1030,7 +1030,7 @@ const times = (a, b) => [16, 8, 0].reduce((all, by) => all * 256 + Math.round((a
  * joined. `worn` is 1 for the head of an armor stand, 2 more in a game that draws what it wears from behind too (up to 1.14.4, whose `LivingEntityRenderer` turns
  * culling off), 4 more in one that takes only square pictures and no color (up to 1.13.2), 8 more in one that lights a stand without a size by the brightest place it would reach
  * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape, and for what is `around` something that a display makes smaller for it (`fits`). 32 more is a boat for the game of `protocol`. 64 more has no shade on
- * its sides (`UNSHADED` in engine/textures/bones.calx), and 64 alone is that in a display.
+ * its sides (`UNSHADED` in engine/textures/bones.calx), and 64 alone is that in a display. 128 is a flier in a hand on 1.8.
  */
 export function made (name, picture, part, file, worn = 0, protocol) {
   const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, over = 0, bones, without = [], turned = {}, walk, acts = [], waves, afloat } = SHAPES[name]
@@ -1062,8 +1062,10 @@ function inHand (pack, newest) {
     pack.files.set(`${path}.png`, sheet(side, parts))
     for (let n = 0; n < 3; n++) {
       const wing = `${path}_${n + 1}.png`
-      pack.files.set(wing, sheet(side, [[file, [[0, 0, w, h, 0, n * side]]]], side * 3))
-      pack.files.set(`${wing}.mcmeta`, text({ animation: { frametime, frames: [0, 1, 2, 1] } }))
+      // Only two pictures per wing: what it looks like and a clear one. Show the first when it is this wing's turn.
+      const frames = [0, 1, 2, 1].map(place => place === n ? 0 : 1)
+      pack.files.set(wing, sheet(side, parts.slice(0, 1), side * 2))
+      pack.files.set(`${wing}.mcmeta`, text({ animation: { frametime, frames } }))
     }
     const model = `assets/minecraft/models/item/${item}.json`
     if (pack.files.has(model)) throw new Error(`${item} already has a model`)
