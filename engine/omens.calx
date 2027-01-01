@@ -1,4 +1,4 @@
-/// What hangs over an ominous trial spawner, for the games from 1.14 to 1.19.3, which have neither what holds it (an `ominous_item_spawner`) nor displays. `docs/dev/MOB_LOOKS.md` has more of it.
+/// What hangs over an ominous trial spawner, for the games from 1.9 to 1.19.3, which have neither what holds it (an `ominous_item_spawner`) nor displays. `docs/dev/MOB_LOOKS.md` has more of it.
 ///
 /// 1.20.5's game draws the item by itself: as bright as can be, growing for 50 ticks and turning by 40 degrees a tick, with small squares that fly into it. From 1.19.4 on displays do that
 /// (`steps.s765_766.spawners`). Here:
@@ -8,6 +8,9 @@
 /// - **Two or three of an item** are drawn as two. The second is worn by a stand of its own.
 /// - **A square** is worn too, by a stand that rides a snowball, which any game flies by itself. The snowball has no weight and shows nothing. The square looks at the player from where it comes, and
 ///   gets its color from what the stand is told its armor is dyed in.
+///
+/// Up to 1.13.2 a model goes by how worn a tool is. There are fewer numbers then, and a game mixes no color into it. So the item has `WORN_SIZES` sizes there, a potion and a square have models in some colors, and as a
+/// snowball can't be hidden, the stand of a square flies by itself: every third tick it is told where it is three ticks later, and a game goes there evenly.
 ///
 /// Only what a trial spawner has over it is in the pack. For anything else, which takes a command or a plugin, the client gets what it gets without the pack: the item as one that lies there.
 ///
@@ -32,7 +35,8 @@ import whereabouts.{Moves, moves, place}
 import wire.{Reader, Uuid, Writer, degrees_to_angle}
 import world_events.{Chance}
 
-/// The first client whose snowballs carry an item of their own (1.14), and the first with displays (1.19.4).
+/// The first client whose armor stands show the pack's models (1.9), the first whose snowballs carry an item of their own (1.14), and the first with displays (1.19.4).
+const HAS_MODELS: i32 = 107
 const HAS_ITEMS: i32 = 477
 const DISPLAYS: i32 = 762
 
@@ -47,6 +51,12 @@ const NOTHING: i32 = 0
 const SQUARES: i32 = 1
 pub const SQUARE_SIZES: [f64; 5] = [0.02, 0.035, 0.05, 0.065, 0.08]
 pub const SIZES: i32 = 25
+/// The same for a game that goes by how worn a tool is (`hangWorn` in tools/textures/mobs.js), where a square of each size is there in `SHADES` colors from blue to white, and the potion in `BREWS`, those a trial spawner has. Nothing is empty there.
+pub const WORN_SQUARES: [f64; 4] = [0.02, 0.04, 0.06, 0.08]
+pub const SHADES: i32 = 5
+pub const WORN_SIZES: i32 = 13
+pub const BREWS: [i32; 7] = [0xBDC9FF, 0x99FFA3, 0x78695A, 0x8C9B8C, 0xFFC700, 0x33EBFF, 0xF3CFB9]
+const POTION: i32 = 1
 /// The items of 26.4 (registry report) a trial spawner has over it (`items_to_drop_when_ominous`): an arrow, a lingering potion, a fire charge and a wind charge. Of the last two there are up to three.
 const ITEMS: [i32; 4] = [1032, 1470, 1394, 1395]
 const ONLY_ONE: i32 = 2
@@ -57,6 +67,11 @@ const SPARK_SEEN: f64 = 32.0
 /// How often a stand is told how to face, and in how many ticks a game goes there.
 const EVERY: i64 = 2
 const FACES_IN: i64 = 3
+/// How often a stand is told the next of `WORN_SIZES`.
+const GROWS_EVERY: i64 = 4
+/// How often a square that flies by itself is told where to, and in how many ticks it is there.
+const FLIES: i64 = 3
+const PARTS: f64 = 4096.0
 /// How often a square gets a new color.
 const COLORS_EVERY: i64 = 5
 /// The most there are at a time, for a server where a plugin makes many spawners.
@@ -91,10 +106,13 @@ const ANGLES: i32 = 9
 
 /// What a (client, server) pair needs. Made once and shared by its connections.
 pub struct Omens {
+    /// Whether a model goes by how worn a tool is.
+    worn: bool
     kind: i32
     stand: i32
     snowball: i32
     moves: Moves
+    step: i32
     spawn: i32
     removed: i32
     metadata: i32
@@ -131,13 +149,18 @@ struct Spawner {
     sparks: i64
 }
 
-/// A square on its way: the number of its snowball, behind which comes that of its stand.
+/// A square on its way: the numbers of its snowball, or 0 where it flies by itself, and of its stand.
 struct Spark {
-    first: i32
+    ball: i32
+    stand: i32
     came: i64
     takes: i64
     model: i32
     colored: i64
+    /// Where the feet of the stand began, how far they go, and where the client was told they are, in `PARTS` of a block from there, and when.
+    way: Vec
+    told: [i64; 3] = [0, 0, 0]
+    moved: i64
 }
 
 /// The spawners of one connection.
@@ -146,8 +169,9 @@ pub struct Hung {
     sparks: List<Spark> = []
     /// Whether there is anything. To read that costs nothing, and it is asked for every packet.
     pub aloft: bool = false
-    /// The number of the first model, if the client has a pack with them, and how it is told which.
+    /// The number of the first model, if the client has a pack with them, what has it, and how it is told which.
     model: i32? = none
+    item: i32 = 0
     how: How = How.Swap
     next: i32
     /// The tick the server's next packet comes in.
@@ -177,22 +201,28 @@ impl Hung {
     // The numbers of all squares, which are gone then.
     fn sparks_go(mut self) -> List<i32> {
         var out = List<i32>()
-        for s in self.sparks { out.extend([s.first, s.first + 1]) }
+        for s in self.sparks { out.extend(s.numbers()) }
         self.sparks.clear()
         return out
     }
 }
 
+impl Spark {
+    fn numbers(self) -> List<i32> { return if self.ball == 0 { [self.stand] } else { [self.ball, self.stand] } }
+}
+
 /// What a client of protocol `client` needs, whose server has the play packets `packets`. None if its game can't show them, or has displays for that.
 pub fn omens(client: i32, packets: List<str>) -> Omens? {
-    if client < HAS_ITEMS or client >= DISPLAYS { return none }
+    if client < HAS_MODELS or client >= DISPLAYS { return none }
     let kind = |name: str| MOBS.to_list().position(|m| m.0 == name).map(|n| i32.wrap(n))
     let (some(spawner), some(stand), some(snowball)) = (kind("ominous_item_spawner"), kind("armor_stand"), kind("snowball")) else return none
     return some(Omens {
+        worn: client < HAS_ITEMS,
         kind: spawner,
         stand: stand,
         snowball: snowball,
         moves: moves(packets),
+        step: place(packets, "rel_entity_move"),
         spawn: place(packets, "spawn_entity"),
         removed: place(packets, "entity_destroy"),
         metadata: place(packets, "entity_metadata"),
@@ -331,17 +361,34 @@ impl Omens {
     }
 
     // Has the stand `id` wear a model, or nothing.
-    fn wears(self, id: i32, how: How, model: i32?, color: i32) -> Drawn {
+    fn wears(self, id: i32, how: How, item: i32, model: i32?, color: i32) -> Drawn {
         var w = Writer.new()
         w.varint(id)
         w.u8(HEAD)
-        if let number = model { looks_like(mut w, how, 0, number, color) } else { w.varint(0) }
+        if let number = model { looks_like(mut w, how, item, number, color) } else { w.varint(0) }
         return Drawn { id: self.equipment, body: w.into_bytes() }
     }
 
-    /// The pack has models for them now that begin at number `model`, or none.
-    pub fn renews(self, h: mut Hung, model: i32?, how: How, out: mut List<Drawn>) {
+    // What a square wears once it has flown for so long.
+    fn shines(self, h: Hung, s: Spark, done: f64) -> Drawn {
+        let takes = f64.nearest(s.takes)
+        if self.worn { return self.wears(s.stand, h.how, h.item, some(s.model + i32.saturate((done / takes * f64(SHADES)).floor()).min(SHADES - 1)), WHITE) }
+        return self.wears(s.stand, h.how, h.item, some(s.model), between(done, takes))
+    }
+
+    // Which item of the pack one is, in its first size, and how many sizes each has.
+    fn place_of(self, its: Hangs, second: bool) -> i32 {
+        let more = if second { ONLY_ONE } else { 0 }
+        if not self.worn { return SQUARES + i32.wrap(SQUARE_SIZES.len()) + (its.item + more) * SIZES }
+        let at = if its.item < POTION { its.item } else if its.item == POTION { POTION + nearest(its.color) } else { its.item + i32.wrap(BREWS.len()) - 1 + more }
+        return i32.wrap(WORN_SQUARES.len()) * SHADES + at * WORN_SIZES
+    }
+
+    /// The pack has models for them now that begin at the first number in `has`, and what has them is the other, or none.
+    pub fn renews(self, h: mut Hung, has: (i32, i32)?, how: How, out: mut List<Drawn>) {
+        let model = has.map(|m| m.0)
         h.model = model
+        h.item = has.map(|m| m.1) ?? 0
         h.how = how
         if h.is_empty() { return }
         let gone = h.sparks_go()
@@ -366,7 +413,7 @@ impl Omens {
         let model = h.model else return
         let eye = feet.map(|f| Vec { x: f.x, y: f.y + EYES, z: f.z })
         var coming = List<Vec>()
-        let how = h.how
+        let (how, item) = (h.how, h.item)
         var second = h.next_ones()
         for s in mut h.spawners.values() {
             let at = Vec { x: s.at.0, y: s.at.1, z: s.at.2 }
@@ -376,21 +423,21 @@ impl Omens {
                 if far < SPARK_SEEN { coming.push(at) }
             }
             // It goes on growing until it is told of the next size, so it is told the one it has in the middle of that time.
-            let size = if s.has == none or far >= ITEM_SEEN { 0 } else { i32.wrap(((now - s.came + EVERY) / EVERY).max(1).min(i64(SIZES))) }
+            let grown = if self.worn { ((now - s.came) / GROWS_EVERY + 1).min(i64(WORN_SIZES)) } else { ((now - s.came + EVERY) / EVERY).min(i64(SIZES)) }
+            let size = if s.has == none or far >= ITEM_SEEN { 0 } else { i32.wrap(grown.max(1)) }
             let its = s.has ?? Hangs { item: 0, color: WHITE, several: false }
-            let first = model + SQUARES + i32.wrap(SQUARE_SIZES.len())
             // One spawner in a tick gets its second stand, and the next one in the next.
             let lacks = its.several and size > 0 and s.second == 0 and second != 0
             if size != s.size or lacks {
                 s.size = size
-                out.push(self.wears(s.id, how, if size == 0 { none } else { some(first + its.item * SIZES + size - 1) }, its.color))
+                out.push(self.wears(s.id, how, item, if size == 0 { none } else { some(model + self.place_of(its, false) + size - 1) }, its.color))
                 if lacks {
                     s.second = second
                     second = 0
                     out.push(self.spawned(s.second, self.stand, Vec { x: at.x, y: at.y - HIGH, z: at.z }))
                     out.push(self.dressed(s.second, 0.0))
                 }
-                if s.second != 0 { out.push(self.wears(s.second, how, if size == 0 or not its.several { none } else { some(first + (its.item + ONLY_ONE) * SIZES + size - 1) }, its.color)) }
+                if s.second != 0 { out.push(self.wears(s.second, how, item, if size == 0 or not its.several { none } else { some(model + self.place_of(its, true) + size - 1) }, its.color)) }
             }
             if size == 0 or now - s.told < EVERY { continue }
             s.told = now
@@ -411,17 +458,32 @@ impl Omens {
     fn sparks_fly(self, h: mut Hung, now: i64, out: mut List<Drawn>) {
         if h.sparks.is_empty() { return }
         var over = List<i32>()
-        for s in h.sparks { if now - s.came >= s.takes { over.extend([s.first, s.first + 1]) } }
+        for s in h.sparks { if now - s.came >= s.takes { over.extend(s.numbers()) } }
         if not over.is_empty() {
             out.push(self.goes(over))
             h.sparks = h.sparks.filter(|s| now - s.came < s.takes)
         }
-        let how = h.how
-        for s in mut h.sparks {
+        for i in 0usize..h.sparks.len() {
+            let s = h.sparks[i]
+            if self.worn and now - s.moved >= FLIES { out.push(self.goes_on(mut h.sparks[i], now)) }
             if now - s.colored < COLORS_EVERY { continue }
-            s.colored = now
-            out.push(self.wears(s.first + 1, how, some(s.model), between(f64.nearest(now - s.came) + f64.nearest(COLORS_EVERY) / 2.0, f64.nearest(s.takes))))
+            h.sparks[i].colored = now
+            out.push(self.shines(h, s, f64.nearest(now - s.came) + f64.nearest(COLORS_EVERY) / 2.0))
         }
+    }
+
+    // A square without a snowball is told where it is some ticks from now.
+    fn goes_on(self, s: mut Spark, now: i64) -> Drawn {
+        s.moved = now
+        let part = f64.nearest((now - s.came + FLIES).min(s.takes)) / f64.nearest(s.takes) * PARTS
+        let to = [s.way.x, s.way.y, s.way.z].map(|n| i64.saturate((n * part + 0.5).floor()))
+        var w = Writer.new()
+        w.varint(s.stand)
+        w.varint(0)
+        for axis in 0usize..3 { w.i16(i16.wrap(to[axis] - s.told[axis])) }
+        w.bool(false)
+        s.told = to
+        return Drawn { id: self.step, body: w.into_bytes() }
     }
 
     // One to three new squares around `at`, for a player whose eyes are at `eye`.
@@ -431,17 +493,25 @@ impl Omens {
             let (from, large, takes) = begins(mut h.chance)
             let here = Vec { x: at.x + from.x, y: at.y + from.y, z: at.z + from.z }
             let first = h.next_ones()
-            var which = 0
-            for (i, size) in SQUARE_SIZES.enumerate() { if (size - large).abs() < (SQUARE_SIZES[usize.wrap(which)] - large).abs() { which = i32.wrap(i) } }
-            let s = Spark { first: first, came: now, takes: i64(takes), model: model + SQUARES + which, colored: now }
+            let which = if self.worn { closest(WORN_SQUARES.to_list(), large) * SHADES } else { SQUARES + closest(SQUARE_SIZES.to_list(), large) }
+            var s = Spark {
+                ball: if self.worn { 0 } else { first }, stand: first + 1, came: now, takes: i64(takes), model: model + which, colored: now, way: Vec { x: -from.x, y: -from.y, z: -from.z }, moved: now
+            }
             let feet = Vec { x: here.x, y: here.y - SMALL_JOINT, z: here.z }
             let (x, y, z) = (eye.x - here.x, eye.y - here.y, eye.z - here.z)
             let far = (x * x + y * y + z * z).sqrt().max(0.001)
-            out.push(self.spawned(first, self.snowball, Vec { x: feet.x, y: feet.y - SITS, z: feet.z }))
-            out.push(self.emptied(first, h.how, model + NOTHING))
+            if not self.worn {
+                out.push(self.spawned(first, self.snowball, Vec { x: feet.x, y: feet.y - SITS, z: feet.z }))
+                out.push(self.emptied(first, h.how, model + NOTHING))
+            }
             out.push(self.spawned(first + 1, self.stand, feet, atan2(-x, z) * 180.0 / PI))
             out.push(self.dressed(first + 1, -asin(y / far) * 180.0 / PI))
-            out.push(self.wears(first + 1, h.how, some(s.model), between(f64.nearest(COLORS_EVERY) / 2.0, f64(takes))))
+            out.push(self.shines(h, s, f64.nearest(COLORS_EVERY) / 2.0))
+            if self.worn {
+                out.push(self.goes_on(mut s, now))
+                h.sparks.push(s)
+                continue
+            }
             var w = Writer.new()
             w.varint(first)
             w.raw(listed([first + 1]).into_bytes())
@@ -486,6 +556,24 @@ fn hangs(items: Items, r: mut Reader) -> (bool, Hangs?)? ! Error {
         for (kind, body) in stack.added { if i32.wrap(at) == 1 and (try items.maps.canon(kind)) == POTION_CONTENTS_778 { color = try color_of(body.copy()) } }
         return some((true, some(Hangs { item: i32.wrap(at), color: color, several: stack.count > 1 and i32.wrap(at) >= ONLY_ONE })))
     }
+}
+
+// Which of `sizes` is most like `large`.
+fn closest(sizes: List<f64>, large: f64) -> i32 {
+    var which = 0usize
+    for (i, size) in sizes.enumerate() { if (size - large).abs() < (sizes[which] - large).abs() { which = i } }
+    return i32.wrap(which)
+}
+
+// Which of `BREWS` is most like `color`.
+fn nearest(color: i32) -> i32 {
+    var best = (0, i32.MAX)
+    for (i, its) in BREWS.enumerate() {
+        var far = 0
+        for by in [16, 8, 0] { far += ((its >> by & 255) - (color >> by & 255)) * ((its >> by & 255) - (color >> by & 255)) }
+        if far < best.1 { best = (i32.wrap(i), far) }
+    }
+    return best.0
 }
 
 fn away(a: Vec, b: Vec) -> f64 {

@@ -980,6 +980,8 @@ const ON_SMALL = 0.4375
 const UP = 0.125
 const LIES = 0.5
 const SECOND = [0.0233, -0.0101, 0.0468]
+// What is ahead of an item is behind it on a head.
+const BEHIND = [-SECOND[0], SECOND[1], -SECOND[2]]
 // Their joint is so far below what a model without a place of its own has in the middle, in the sixteenths a model counts.
 const RAISED = 6.4
 const TILTED = Math.sin(Math.PI / 8)
@@ -992,10 +994,16 @@ const sixteenths = n => Math.round(n * 1e5) / 1e5
  * The squares for the games from `protocol` on, from the smallest: the plane, and how large it is along each axis. Up to 1.14.4 the graphics card lights a side, and it does as much more as a model is larger along z than along
  * y, until each color is white. There the plane is so wide that what looks up has all of its color and no more. The games after them reckon it out of all three sizes, and with a narrow one they have that.
  */
-export function squares (protocol) {
+export function squares (protocol, sizes = SQUARE_SIZES) {
   const wide = protocol < CULLS ? 24.8 : 1
   // As large as it looks, over how large it is in the model: along x it is only as deep as it must be, and z is how wide it is.
-  return SQUARE_SIZES.map(size => ({ plane: spark(wide), scale: [0.002, size / (LONG * TILTED / 16 * ON_SMALL), size / (wide / 16 * ON_SMALL)].map(sixteenths) }))
+  return sizes.map(size => ({ plane: spark(wide), scale: [0.002, size / (LONG * TILTED / 16 * ON_SMALL), size / (wide / 16 * ON_SMALL)].map(sixteenths) }))
+}
+
+// Where an item that is so `large` of its size is on the head, when it is `off` the middle.
+function over (large, off) {
+  const size = sixteenths(LIES * large / ON_SMALL)
+  return { rotation: [0, 180, 0], translation: [off[0], off[1] + UP, off[2]].map(by => sixteenths(by * large / ON_SMALL * 16)), scale: [size, size, size] }
 }
 
 function hangOver (pack, entries, protocol) {
@@ -1012,16 +1020,45 @@ function hangOver (pack, entries, protocol) {
   const item = (name, off) => {
     const is = name === 'wind_charge' ? { parent: 'minecraft:item/generated', textures: { layer0: 'refract:item/omen/wind_charge' } } : { parent: `minecraft:item/${name}` }
     for (let n = 1; n <= ITEM_SIZES; n++) {
-      const large = n / ITEM_SIZES
-      const size = sixteenths(LIES * large / ON_SMALL)
-      const at = [off[0], off[1] + UP, off[2]].map(by => sixteenths(by * large / ON_SMALL * 16))
-      add({ ...is, display: { head: { rotation: [0, 180, 0], translation: at, scale: [size, size, size] } } })
+      add({ ...is, display: { head: over(n / ITEM_SIZES, off) } })
     }
   }
   for (const name of OVER_IT) item(name, [0, 0, 0])
-  // What is ahead of an item is behind it on a head.
-  for (const name of SEVERAL) item(name, [-SECOND[0], SECOND[1], -SECOND[2]])
+  for (const name of SEVERAL) item(name, BEHIND)
   pack.mobs.push({ type: 'ominous_item_spawner', kind: 0, baby: false, shadow: 0, high: 0.25, layers: [{ shape: shapeNames.indexOf('wind_charge'), number: OMENS }], gear: [] })
+}
+
+/**
+ * The same for the games up to 1.13.2, whose models go by how worn a tool is (`worn` in engine/omens.calx). There are fewer numbers then, so each item has 13 sizes, each for four ticks, and each square 4. They mix no color into
+ * a model, so a square has pictures in 5 colors from blue to white, and the potion one of each that a trial spawner has (`items_to_drop_when_ominous`, 26.4.1 jar): wind charging, oozing, weaving, infestation, strength,
+ * speed and slow falling.
+ */
+export const WORN_SQUARES = [0.02, 0.04, 0.06, 0.08]
+export const SHADES = Array.from({ length: 5 }, (_, n) => [0x45, 0xAE, 0xFE].reduce((all, from) => all * 256 + Math.round(from + (255 - from) * (n + 0.5) / 5), 0))
+export const WORN_SIZES = Array.from({ length: 13 }, (_, n) => (4 * n + 2) / 50)
+export const BREWS = [0xBDC9FF, 0x99FFA3, 0x78695A, 0x8C9B8C, 0xFFC700, 0x33EBFF, 0xF3CFB9]
+export function hangWorn (pack, wears, protocol) {
+  const models = []
+  const add = json => {
+    const name = `item/omen/${models.length}`
+    pack.files.set(`assets/refract/models/${name}.json`, text(json))
+    models.push(`refract:${name}`)
+  }
+  const picture = (name, file, color) => {
+    pack.files.set(`assets/refract/textures/item/omen/${name}.png`, color === undefined ? copy(`textures/${file}.png`) : repaint(`textures/${file}.png`, color))
+    return `refract:item/omen/${name}`
+  }
+  const shades = SHADES.map((color, n) => picture(`square_${n}`, 'particle/ominous_spawning', color))
+  for (const { plane, scale } of squares(protocol, WORN_SQUARES)) {
+    for (const shade of shades) add({ textures: { 0: shade, particle: shade }, elements: [plane], display: { head: { rotation: [0, -90, 0], translation: [0, -RAISED, 0], scale } } })
+  }
+  const bottle = picture('bottle', 'item/lingering_potion')
+  if (!pack.files.has('assets/minecraft/textures/item/wind_charge.png')) throw new Error('there is no wind charge in the pack')
+  const generated = (...layers) => ({ parent: 'minecraft:item/generated', textures: Object.fromEntries(layers.map((name, n) => [`layer${n}`, name])) })
+  const [arrow, fire, wind] = [{ parent: 'minecraft:item/arrow' }, { parent: 'minecraft:item/fire_charge' }, generated('minecraft:item/wind_charge')]
+  const potions = BREWS.map((color, n) => generated(picture(`brew_${n}`, 'item/potion_overlay', color), bottle))
+  for (const [is, off] of [...[arrow, ...potions, fire, wind].map(is => [is, [0, 0, 0]]), [fire, BEHIND], [wind, BEHIND]]) for (const large of WORN_SIZES) add({ ...is, display: { head: over(large, off) } })
+  pack.mobs.push({ type: 'ominous_item_spawner', kind: 0, baby: false, shadow: 0, high: 0.25, layers: [{ shape: shapeNames.indexOf('wind_charge'), ...wears.add(models) }], gear: [] })
 }
 
 /**
@@ -1243,6 +1280,7 @@ export function dressMobs (pack, client, newest) {
   if (wears) {
     fling(pack, wears, protocol)
     bite(pack, wears, protocol)
+    hangWorn(pack, wears, protocol)
     for (const { named, uses, models, worn } of pack.bases) pack.files.set(`assets/minecraft/models/item/${named}.json`, wornModel({ newest, client }, named, uses, models, worn))
     return
   }

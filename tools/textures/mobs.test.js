@@ -1,6 +1,7 @@
+import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { FLUNG, JAWS, SMALLER, TILTS, flying, grounded, jaw, squares, wearing } from './mobs.js'
+import { BREWS, FLUNG, JAWS, SHADES, SMALLER, TILTS, WORN_SIZES, WORN_SQUARES, flying, grounded, hangWorn, jaw, squares, wearing } from './mobs.js'
 
 const base = (name, uses, looks) => ({ name, uses, looks, models: [] })
 
@@ -31,6 +32,25 @@ test('a square over an ominous spawner has its own color in each game, and its o
       assert.ok(plane.from.every(n => n >= -16) && plane.to.every(n => n <= 32))
     }
   }
+})
+
+test('what hangs over an ominous spawner up to 1.13.2 is in the order the engine counts in', () => {
+  const engine = fs.readFileSync(new URL('../../engine/omens.calx', import.meta.url), 'utf8')
+  const list = name => new RegExp(`const ${name}: \\[\\w+; \\d+\\] = \\[(.*)\\]`).exec(engine)[1].split(', ').map(Number)
+  const one = name => Number(new RegExp(`const ${name}: i32 = (\\d+)`).exec(engine)[1])
+  assert.deepEqual([list('WORN_SQUARES'), list('BREWS'), one('SHADES'), one('WORN_SIZES')], [WORN_SQUARES, BREWS, SHADES.length, WORN_SIZES.length])
+  const pack = { files: new Map([['assets/minecraft/textures/item/wind_charge.png', {}]]), mobs: [] }
+  let models
+  hangWorn(pack, { add: all => { models = all; return { number: 7, item: 1 } } }, 404)
+  const is = n => pack.files.get(`assets/refract/models/${models[n].slice(8)}.json`).json
+  const first = WORN_SQUARES.length * SHADES.length
+  assert.equal(models.length, first + 12 * WORN_SIZES.length)
+  assert.deepEqual([is(0).textures[0], is(4).textures[0], is(5).textures[0]], ['square_0', 'square_4', 'square_0'].map(name => `refract:item/omen/${name}`))
+  const shown = Array.from({ length: 12 }, (_, n) => is(first + n * WORN_SIZES.length)).map(({ parent, textures }) => (textures?.layer0 ?? parent).split('/').at(-1))
+  assert.deepEqual(shown, ['arrow', ...BREWS.map((_, n) => `brew_${n}`), 'fire_charge', 'wind_charge', 'fire_charge', 'wind_charge'])
+  // Grown it is half a block large, as one that lies there is.
+  assert.ok(Math.abs(is(first + WORN_SIZES.length - 1).display.head.scale[0] * 0.4375 - 0.5) < 1e-4)
+  for (const { scale } of squares(404, WORN_SQUARES)) assert.ok(light(404, scale) > 0.9 && light(404, scale) < 1.25)
 })
 
 // Where a dot of a model is in the world, in sixteenths from the feet of the small stand that wears it and looks to the south (`CustomHeadLayer` and `ItemTransform`, 1.9.4 to 1.13.2 jars): moved, then turned around x after y, and as large as said.

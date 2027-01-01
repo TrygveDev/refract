@@ -5,7 +5,7 @@ import drawn.{Drawn}
 import gen.packets.{packet_names}
 import likeness.{Likeness, Likenesses, likenesses}
 import likeness_test.{id_of, kind_of}
-import omens.{OMEN_IDS, SIZES, SQUARE_SIZES}
+import omens.{BREWS, OMEN_IDS, SHADES, SIZES, SQUARE_SIZES, WORN_SIZES, WORN_SQUARES}
 import pipeline.{Mode, Output, Translator}
 import refract.{atlas}
 import state.{Bound, State}
@@ -22,9 +22,15 @@ const SPAWNER: i32 = 5
 const MODELS: i32 = MOB_BASE + 900
 const FIRST: i32 = MODELS + 6
 const GAMES: [i32; 7] = [477, 498, 578, 754, 758, 759, 761]
+/// Those that go by how worn a tool is, the tool, and the same there.
+const OLD: [i32; 6] = [107, 110, 210, 316, 340, 404]
+const TOOL: i32 = 939
+const WORN_MODELS: i32 = 300
+const WORN_FIRST: i32 = WORN_MODELS + 20
 const ARROW: i32 = 1032
 const LINGERING: i32 = 1470
 const FIRE_CHARGE: i32 = 1394
+const WIND_CHARGE: i32 = 1395
 const STONE: i32 = 1
 /// Where the server has it, and where the middle of what a small stand wears is above its feet.
 const AT: [f64; 3] = [8.5, 64.0, -2.5]
@@ -57,7 +63,7 @@ struct Client {
     all: List<Drawn> = []
 }
 
-fn looks(from: i32) -> List<Mob> { return [Mob { kind: kind_of("ominous_item_spawner"), look: 0, shadow: 0.0, high: 0.25, layers: [Layer { shape: 0, shines: false, number: from }] }] }
+fn looks(from: i32, item: i32 = 0) -> List<Mob> { return [Mob { kind: kind_of("ominous_item_spawner"), look: 0, shadow: 0.0, high: 0.25, layers: [Layer { shape: 0, shines: false, number: from, item: item }] }] }
 
 fn waiting(protocol: i32) -> Client {
     let l = likenesses(protocol, SERVER, packet_names(SERVER, State.Play, Bound.Clientbound), packet_names(SERVER, State.Play, Bound.Serverbound), packet_names(SERVER, State.Configuration, Bound.Clientbound), packet_names(protocol, State.Play, Bound.Serverbound))!
@@ -67,7 +73,7 @@ fn waiting(protocol: i32) -> Client {
 fn joined(protocol: i32 = 761) -> Client {
     var c = waiting(protocol)
     c.stands(8.5, 62.0, 2.5)
-    c.m.wear(looks(MODELS), How.Number, 8)
+    if protocol < 477 { c.m.wear(looks(WORN_MODELS, TOOL), How.Worn, 8) } else { c.m.wear(looks(MODELS), How.Number, 8) }
     c.m.hear([0])!
     c.beats()
     return c
@@ -262,7 +268,15 @@ impl Client {
 // The number of the model of a stack, and its color.
 fn worn(r: mut Reader) -> (i32, i32) {
     if r.varint()! == 0 { return (0, 0) }
-    for _ in 0..5 { _ = r.varint()! }
+    if r.varint()! == TOOL {
+        for _ in 0..3 { _ = r.varint()! }
+        let model = r.varint()!
+        for _ in 0..3 { _ = r.varint()! }
+        assert(i32.saturate(r.f32()!) == MOB_BASE)
+        for _ in 0..3 { assert(r.varint()! == 0) }
+        return (model, 0xFFFFFF)
+    }
+    for _ in 0..4 { _ = r.varint()! }
     let model = i32.saturate(r.f32()!)
     for _ in 0..4 { _ = r.varint()! }
     return (model, r.i32()!)
@@ -449,13 +463,82 @@ fn what_the_pack_has_not_goes_as_without_it() {
     c.m.wear([], How.Number, 8)
     c.passes()
     assert(c.things.len() == 1 and c.thing(SPAWNER).kind == kind_of("ominous_item_spawner") and is_near(c.thing(SPAWNER).at, AT))
-    // Games that have it, or displays for it, get nothing new, and neither do those whose snowballs carry no item.
-    for protocol in [340, 404, 762, 765, 766] {
+    // Games that have it, or displays for it, get nothing new.
+    for protocol in [762, 765, 766] {
         var other = waiting(protocol)
         other.m.wear(looks(MODELS), How.Number, 8)
         other.comes()
         assert(other.thing(SPAWNER).kind == kind_of("ominous_item_spawner"), "{protocol}")
     }
+}
+
+@test
+fn a_game_that_goes_by_how_worn_a_tool_is_has_fewer_of_them() {
+    for protocol in OLD {
+        // A potion has a model in each color of a trial spawner, and one of another color has that which is most like it.
+        for (item, potion, at) in [(ARROW, -1, 0), (LINGERING, 42, 1), (LINGERING, 44, 2), (LINGERING, 43, 3), (LINGERING, 45, 4), (LINGERING, 34, 5), (LINGERING, 13, 6), (LINGERING, 40, 7), (LINGERING, 16, 1), (FIRE_CHARGE, -1, 8), (WIND_CHARGE, -1, 9)] {
+            var c = joined(protocol)
+            c.comes()
+            c.holds(stack(item, 2, potion))
+            for tick in 1i64..70 {
+                c.passes()
+                let its = c.thing(SPAWNER)
+                assert(its.kind == kind_of("armor_stand") and its.flags == [0x21, 0x11])
+                let size = its.model - WORN_FIRST - at * WORN_SIZES
+                assert(size >= 0 and size < WORN_SIZES, "{protocol}: {its.model} for {potion}")
+                let (large, real) = (f64(4 * size + 2) / 50.0, (f64.nearest(tick) / 50.0).min(1.0))
+                assert((large - real).abs() < 0.061, "{large} and not {real} in tick {tick}")
+                // The second of two comes behind all others.
+                let more = c.items().filter(|id| id != SPAWNER and c.thing(id).model >= WORN_FIRST)
+                assert(more.len() == (if at < 8 { 0 } else { 1 }), "{protocol}: {more}")
+                for id in more { assert(c.thing(id).model == its.model + 2 * WORN_SIZES) }
+            }
+        }
+    }
+    assert(SHADES * i32.wrap(WORN_SQUARES.len()) == WORN_FIRST - WORN_MODELS and BREWS.len() == 7)
+}
+
+@test
+fn squares_fly_there_by_themselves() {
+    var c = joined(404)
+    c.comes()
+    c.holds(stack(ARROW))
+    var (came, last, far, step) = (SortedMap<i32, i64>(), SortedMap<i32, i32>(), SortedMap<i32, f64>(), SortedMap<i32, f64>())
+    var all = 0
+    for _ in 0..200 {
+        let before = c.things.copy()
+        c.passes()
+        assert(c.on.is_empty())
+        for (id, its) in c.things.copy() {
+            assert(its.kind == kind_of("armor_stand"))
+            if id == SPAWNER { continue }
+            let to = [AT[0] - its.at[0], AT[1] - its.at[1] - SMALL_JOINT, AT[2] - its.at[2]]
+            let left = (to[0] * to[0] + to[1] * to[1] + to[2] * to[2]).sqrt()
+            let shade = (its.model - WORN_MODELS) % SHADES
+            assert(its.model >= WORN_MODELS and its.model < WORN_FIRST)
+            if let t = came.get(id) {
+                assert(shade >= last.get(id)!, "it gets no whiter")
+                // Every third tick it is told of three more, so what is left gets less by as much each time.
+                let age = c.now - t
+                let less = far.get(id)! - left
+                if age == 3 { step.insert(id, less) }
+                if age % 3 == 0 and age < 22 { assert((less - step.get(id)!).abs() < 0.001, "{less} and not {step.get(id)!}") }
+                if age % 3 != 0 { assert(before.get(id)!.at == its.at) }
+            } else {
+                came.insert(id, c.now)
+                all += 1
+                assert(shade == 0 and id >= OMEN_IDS.0 and id < OMEN_IDS.1 and its.flags == [0x21, 0x11])
+            }
+            last.insert(id, shade)
+            far.insert(id, left)
+        }
+        for (id, _) in before {
+            if c.things.contains(id) { continue }
+            let took = c.now - came.get(id)!
+            assert(took >= 25 and took <= 29 and far.get(id)! < 0.001 and last.get(id)! == SHADES - 1, "{took} ticks, {far.get(id)!} away")
+        }
+    }
+    assert(all > 50 and all < 110, "{all}")
 }
 
 @test
@@ -488,7 +571,9 @@ fn it_goes_where_the_server_puts_it() {
 @test
 fn every_step_takes_it() ! Error {
     var all = atlas()
-    for client in GAMES {
+    var games = GAMES.to_list()
+    games.extend(OLD)
+    for client in games {
         var c = joined(client)
         c.comes()
         c.holds(stack(LINGERING, 1, 13))

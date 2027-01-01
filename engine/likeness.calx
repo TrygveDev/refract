@@ -642,10 +642,10 @@ impl Likeness {
         return some((self.looks[at].layers[0].number, self.looks[at].layers[0].item))
     }
 
-    // The number of the first model of what hangs over a spawner, for `omens`.
-    fn over(self, its: Omens) -> i32? {
+    // The number of the first model of what hangs over a spawner and the item that has it, for `omens`.
+    fn over(self, its: Omens) -> (i32, i32)? {
         let at = self.looks.position(|l| its.has(l.kind)) else return none
-        return some(self.looks[at].layers[0].number)
+        return some((self.looks[at].layers[0].number, self.looks[at].layers[0].item))
     }
 
     // The number of the first model of an evoker's fangs and the item that has it, for `fangs`.
