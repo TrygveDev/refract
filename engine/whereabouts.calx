@@ -120,6 +120,51 @@ impl Moves {
         return w.into_bytes()
     }
 
+    /// The server's packet `id` that moves something for `other`, which it leaves at `x`, `y` and `z`, where that was told to go last, and lets it look to the south. So nothing changes for the client.
+    pub fn stays(self, id: i32, other: i32, x: f64, y: f64, z: f64) -> List<u8> {
+        var w = Writer.new()
+        w.varint(other)
+        if id == self.path {
+            w.varint(0)
+            for n in [x, y, z] { w.f64(n) }
+            for _ in 0..3 { w.f32(0.0) }
+        } else if id == self.teleport {
+            for n in [x, y, z] { w.f64(n) }
+            // The speed and the angles, and that nothing is added to what was.
+            for _ in 0..4 { w.i64(0) }
+            w.i32(0)
+        } else if id == self.look {
+            w.bool(false)
+            for _ in 0..2 { w.u8(0) }
+            return w.into_bytes()
+        } else {
+            w.varint(0)
+            for _ in 0..3 { w.i16(0) }
+            if id == self.step_and_look { for _ in 0..2 { w.u8(0) } }
+            return w.into_bytes()
+        }
+        w.bool(false)
+        return w.into_bytes()
+    }
+
+    /// The packet that takes `other` up by so many parts of a block, of which there are 4096.
+    pub fn rises(self, other: i32, by: i16) -> (i32, List<u8>) {
+        var w = Writer.new()
+        w.varint(other)
+        w.varint(0)
+        for n in [0i16, by, 0i16] { w.i16(n) }
+        return (self.step, w.into_bytes())
+    }
+
+    /// The one that turns it, in parts of a turn of which there are 256.
+    pub fn faces(self, other: i32, yaw: u8) -> (i32, List<u8>) {
+        var w = Writer.new()
+        w.varint(other)
+        w.bool(false)
+        w.raw([yaw, 0])
+        return (self.look, w.into_bytes())
+    }
+
     /// The yaw and the pitch, as angles of a byte, that packet `id` gives a mob, or none if it says neither. They are at the end of each packet.
     pub fn turned(self, id: i32, body: List<u8>) -> (u8, u8)? ! WireError {
         // How far they are from the end. A minecart's weight is behind them.

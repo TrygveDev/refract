@@ -38,6 +38,8 @@ const FLAGS: u8 = 0
 const BURNING: u8 = 0x01
 const STAND_FLAGS: u8 = 14
 const MARKER: u8 = 0x10
+/// Ours, by step s761_762: what the stand has is at its feet, and has the light of its place.
+const AT_ITS_FEET: u8 = 0x40
 /// How many ticks later a marker burns before `THIN_AT_ONCE`.
 const THIN_AFTER: i64 = 2
 
@@ -168,9 +170,9 @@ fn stand(ctx: mut Ctx<Store>, id: i32, had: u8, was: bool) ! Error {
         ctx.w.varint(entry.serializer)
         if entry.index == STAND_FLAGS and entry.serializer == S_BYTE {
             let stand_flags = try ctx.r.u8()
-            marker = stand_flags & MARKER != 0
+            marker = stand_flags & MARKER != 0 and stand_flags & AT_ITS_FEET == 0
             changed = changed or marker != was
-            ctx.w.u8(stand_flags)
+            ctx.w.u8(stand_flags & ~AT_ITS_FEET)
         } else {
             try entry_value(ctx.store.down, entry, mut ctx.r, mut ctx.w)
         }

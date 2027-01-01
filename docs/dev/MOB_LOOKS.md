@@ -12,7 +12,9 @@ To support another mob, start with [Adding a mob](#adding-a-mob). Check [known d
 | The model the server builds for all versions | [What a mob looks like](#what-a-mob-looks-like) |
 | How players see the model | [Item displays from 1.19.4](#how-it-is-shown) or [armor stands on 1.9 to 1.19.3](#on-armor-stands) |
 | [Boats from 1.9](#boats) | On the rider's head for the rider and on a stand for everyone else |
-| [Wind charges on 1.14 to 1.20.4](#wind-charges) | On an invisible snowball |
+| [Wind charges on 1.9 to 1.20.4](#wind-charges) | On an invisible snowball, or on an item nobody sees up to 1.13.2 |
+| [Tridents, spit and ice balls in the air](#tridents-spit-and-ice-balls-in-the-air) on 1.9 to 1.13.2 | On the head of a small stand that flies |
+| [An evoker's fangs](#an-evokers-fangs) on 1.9 to 1.10.2 | On the head and in both hands of a small stand |
 | [What hangs over an ominous trial spawner](#over-an-ominous-trial-spawner) on 1.14 to 1.19.3 | On the head of a stand that turns |
 
 ## What is where
@@ -30,7 +32,9 @@ The model code handles boxes and textures. The code that shows the model handles
 | | `engine/likeness_gear.calx` | What a mob wears that is drawn over it: which of it the pack has |
 | | `engine/puppets.calx` | Shows the parts on the heads of armor stands, for the games without displays |
 | | `engine/boats.calx` | Shows the boats of newer woods, and the chest in a boat where the game knows none |
-| | `engine/charges.calx` | Shows wind charges, from 1.14 to 1.20.4 |
+| | `engine/charges.calx` | Shows wind charges, from 1.9 to 1.20.4 |
+| | `engine/thrown.calx` | Shows a trident, a llama's spit and an ice ball in the air, from 1.9 to 1.13.2 |
+| | `engine/fangs.calx` | Shows an evoker's fangs, from 1.9 to 1.10.2 |
 | | `engine/omens.calx` | Shows what hangs over an ominous trial spawner, from 1.14 to 1.19.3 |
 | | `plugin/wakes.calx` | Has the engine go on when no packet comes |
 | | `plugin/sheets.calx` | Reads the sheets from the server's disk when the first player needs them |
@@ -325,7 +329,7 @@ As for mobs, the shapes and textures come from Minecraft's own client.
 ## Wind charges
 
 A wind charge is no mob either. It is told once how fast it flies, and the game flies it from there. A display can't fly, and one that is moved by the server comes three ticks late and stands still at a wall it has long hit. So [`charges.calx`](../../engine/charges.calx) has a way of its own from
-1.14 to 1.20.4. Without the pack it is a shulker bullet up to 1.20.2, and up to 1.20.4 the game's own wind charge, which was an experiment then and looks different.
+1.9 to 1.20.4. Without the pack it is a shulker bullet up to 1.20.2, and up to 1.20.4 the game's own wind charge, which was an experiment then and looks different.
 
 - **A snowball carries it.** Any game flies one by itself, straight on when it has no weight. Its item has a model without anything in it. In the air it would lose a hundredth of its speed in each tick and in water a fifth, where a charge loses none, so it is told its speed anew in each tick.
 - **Its box is an *interaction*** from 1.19.4 on, with the number the server gave the charge. So who hits it hits the charge, which then flies where they look, as the server says. A charge is 0.3125 large and begins 0.15 below its place, but the crosshair of 26.4 hits it a whole block farther on each side
@@ -335,7 +339,7 @@ A wind charge is no mob either. It is told once how fast it flies, and the game 
   crossed planes of plants). What looks down stays darker.
 - The box rides the snowball. Displays ride a second *interaction* beside it, which has a height and no width, so that nothing hits it. It lifts them to where the charge is, since a display has the light of the place it is at. Up to 1.20.1 a rider sits at three quarters of a mount's height, and
   from 1.20.2 on top of it.
-- **1.14 to 1.19.3 have neither.** There the snowball carries six small armor stands and a slime, none of which is seen.
+- **1.9 to 1.19.3 have neither.** There the snowball carries six small armor stands and a slime, none of which is seen.
   - The slime takes the hits. One of the size 4 is 2.08 each way, and nothing that a game keeps out of sight is nearer to 2.3125. Mobs push who comes near, so the slimes are in a team that pushes nobody (`rf.wind`). It is told once, with the UUIDs of all 32 there can be. A right click goes through a slime
     to whatever the player does with their item, so here nothing is lost by it.
   - A game draws nothing on a stand more than four times as large as its model, so the trick of the displays leaves a side that leans by 20° there. So each side of the wind and of the core is a model of its own (`panes` in `bones.calx`), as far from the middle as its translation says, and drawn with nearly no
@@ -343,9 +347,31 @@ A wind charge is no mob either. It is told once how fast it flies, and the game 
   - Those games make the light of a side stronger or weaker when a model is drawn larger one way than another (`PoseStack.scale` up to 1.19.3, `GL_RESCALE_NORMAL` up to 1.14.4). The three sizes of each model are chosen so that it comes out at all of the light and no more. What looks down is written upside
     down and drawn upside down again. A game sees it from below then, and lights it as if it looked up.
   - A stand turns by the way it faces, over three ticks. It is told every two ticks where it is three ticks later, so it always has some of its way left. From 26.3 on a server says first whether somebody stands on the ground, and only then how they look (`facing` in `charges.calx`).
+- **Up to 1.13.2 a snowball always looks like a snowball.** So an item that lies on the ground flies in its place, as such a one can have any model and is as high. It is told that nobody sees it, or it would have a shadow. Up to 1.9.4 nothing can be without weight,
+  so there it is told to go up by as much more as it falls in a tick.
 - **The wind blows in the picture**: 32 pictures one after the other, in each of which it is two dots further. The game moves it by 1.92 dots in a tick.
 - 32 at a time are shown so for each player. More of them are their stand-ins, and so are those that fly already when the pack comes.
 - `tests/harness/scenes/wind-charges-near.json` has them near, from above and below, at night, beside a light, up to 55 blocks away, in water, hit away, hit and missed by who aims beside them, and thrown, beside `wind-charges.json` and `wind-charges-thrown.json`.
+
+## Tridents, spit and ice balls in the air
+
+A trident is an arrow up to 1.12.2, a llama's spit a snowball up to 1.10.2, and an ice ball a snowball up to 1.13.2. An arrow has one of three pictures and a snowball none of its own there. So with the pack [`thrown.calx`](../../engine/thrown.calx) makes each of them one small armor stand nobody sees,
+with the model on its head. It keeps the number of the real one, so a trident flies to whoever picks it up.
+
+- **How it flies** is reckoned in the engine, as 26.4.1 does by itself between two words of the server. A game takes a stand to where it is told in three ticks, a third of the way in each. So a stand is told a place three times as far as it goes in the next tick, and is where it belongs in each of them.
+- **How it is turned** goes by the head, which is seen at once. The pack has each model tilted in 19 steps of ten degrees with its place at the stand's feet, and the head only turns by the few degrees that are left. If the head did all of it, a trident in the ground would have the light of a place inside it.
+- A trident that comes back, with loyalty, does so on the engine's reckoning too. One that is enchanted shines. An ice ball faces the player.
+- 64 at a time are shown so for each player. More of them are their stand-ins, and so are those that fly already when the pack comes.
+- `tests/harness/scenes/tridents-spit-and-ice-balls.json` has them in the ground, in a wall and in the air.
+
+## An evoker's fangs
+
+Up to 1.10.2 a skull comes out of the ground in their place. With the pack [`fangs.calx`](../../engine/fangs.calx) shows the real ones, on one small armor stand for each: what is in the ground on its head, and a jaw in each hand.
+
+- **They come up and go down** as the newest game reckons it (`EvokerFangsModel.setupAnim`), told as a thrown thing is. The feet of the stand are always above the ground, as it has the light of where those are.
+- **The jaws close** by nine models that are tilted more and more. An arm would take them away from where they belong. At the end all of it is there in two smaller sizes, and gone after 20 ticks.
+- Nothing is on the stand until the server says that they bite. The sparks eight ticks later come from the engine too.
+- `tests/harness/scenes/fangs-of-an-evoker.json` has them from near and in an evoker's row.
 
 ## Over an ominous trial spawner
 
