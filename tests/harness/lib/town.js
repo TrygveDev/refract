@@ -6,10 +6,10 @@ import { encodeVarInt as varint } from './framing.js'
 import { parsePacket, packetTable, serializePacket } from './protocol.js'
 import { capture } from './semantic-prelude.js'
 import { rng } from './synth.js'
+import { takesPack } from './takes-pack.js'
 import { loadVersion } from './versions.js'
 
 const V = loadVersion(779)
-const [ACCEPTED, LOADED] = [3, 0]
 // `oak_hanging_sign[attached=false,rotation=0,waterlogged=false]` of 26.4 (minecraft-data), and what is in it in `block_entity_type` (registry report).
 const [HANGS, HANGING] = [7536, 8]
 // `light[level=15,waterlogged=true]`, and behind it the same without water. As an item it has a number of its own.
@@ -61,7 +61,7 @@ function arrival (protocol, place) {
   const step = () => player('position', here())
   // The world is held back from here until the player has said what became of the pack.
   server('chunk_batch_start', {})
-  for (const result of [ACCEPTED, LOADED]) player('resource_pack_receive', { hash: '0'.repeat(40), uuid: PACK, result })
+  for (const said of takesPack(protocol, PACK)) player(...said)
   // And with the world comes where they stand, which a game answers before it moves (`engine/hold.calx`). 1.8 has no word for it but the move and the
   // `transaction` behind it (`engine/steps/s047_107/teleports.calx`), and from 26.3 on the place is in the answer.
   const there = { ...here(), yaw: 0, pitch: 0 }

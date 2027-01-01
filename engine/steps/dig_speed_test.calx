@@ -9,6 +9,7 @@ import gen.packets.{packet_names}
 import gen.versions.{protocols}
 import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import settings.{Settings}
+import signs_test.{is_done}
 import state.{Bound, State}
 import steps.all.{step_between}
 import steps.s777_778.packs.{PACK}
@@ -148,6 +149,7 @@ impl Player {
         loaded.varint(0)
         var out = Output.new()
         _ = p.t.serverbound(id_of(client, Bound.Serverbound, "resource_pack_receive"), loaded.into_bytes(), mut out)
+        is_done(mut p.t, client, mut out)
         p.got = 0
         return p
     }

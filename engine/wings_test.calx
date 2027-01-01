@@ -15,7 +15,7 @@ const CLIENT: i32 = 47
 
 fn join(pack: bool, options: str = "") -> Translator {
     var atlas = Atlas.new(protocols(), packet_names, step_between)
-    var t = joined(mut atlas, CLIENT, pack, options)
+    var t = joined(mut atlas, CLIENT, pack, "newer_textures_1_8 = true\n{options}")
     // Only the location is needed by early, as in early_test.
     let chunk = packet_names(SERVER, State.Play, Bound.Clientbound).position(|p| p == "map_chunk")!
     for x in [0, 3] {

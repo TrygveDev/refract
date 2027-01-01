@@ -308,6 +308,9 @@ fn may_move(ctx: Ctx<Store>, shown: Shown) -> bool {
 fn sets_out(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown) {
     shown.sets_out(ctx.now())
     if not shown.is_moving() { return }
+    let (at, up) = (shown.at.1, shown.translation.1)
+    if let s = shown.slide { shown.rises(at + s.from.translation.1, at + s.to.translation.1) }
+    if let g = shown.glide { shown.rises(g.from.at.1 + up, g.to.at.1 + up) }
     shown.told = ctx.now()
     if not ctx.store.displays.moving.contains(entity) { ctx.store.displays.moving.push(entity) }
     if ctx.store.displays.calls.asks(true, ctx.now(), false) { ctx.come_back() }
@@ -324,6 +327,8 @@ fn goes_to(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, to: Spot) {
     if shown.glides > MOST_BY_ITSELF and now > shown.came and shown.vehicle == none and away(from.at, to.at) <= FARTHEST * FARTHEST and may_move(ctx, shown) {
         shown.glide = some(Glide { from: from, to: to, starts: now, takes: shown.glides })
     } else {
+        let (at, up) = (shown.at.1, shown.translation.1)
+        shown.rises(at + up, to.at.1 + up)
         shown.is_put(to)
     }
     sets_out(mut ctx, entity, mut shown)
@@ -747,7 +752,7 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
     if let Form.Worn(small, full) = form {
         let whose = shown.uuid
         colored(mut ctx, mut shown, whose)
-        let at = shown.wearer(small).0
+        let at = shown.worn_at(small)
         if (if shown.wears { small != shown.stance.small } else { is_off(shown, at) }) and shown.vehicle == none and shown.riders.is_empty() { try another(mut ctx, entity, mut shown, at) }
         let had = shown.stance
         var stance = shown.to_stand(had, small, ctx.now())
