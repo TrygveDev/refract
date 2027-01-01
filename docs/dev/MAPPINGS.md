@@ -302,6 +302,10 @@ behind it as a second entry with the same conditions. The server's own tags are 
 kept until the tags or the pack change: `#minecraft:mineable/pickaxe` has a thousand blocks, and a chest can be full of pickaxes.
 What the mappings make of each block is worked out beforehand, as a thousand blocks have ten thousand states and up to fifty tables are
 on the way (`SINCE` to `PARTS` in `engine/gen/blocks.calx`). Only the blocks a pack or the client's own look sends another way are looked up state by state.
+From 1.20.5 on an entry can also say which states of a block it means. There the step names only those a client sees the newer block as: poplar planks are two slabs of cherry
+with the pack, and a tool for them no longer cracks a single slab. What a rule says of the newer block's own states, `axis=y` for a log, is asked of the newer block
+first, as what stands for it may have none of them (`exactly` in `engine/types/rules.calx`, with `KINDS` and `KIND` in `engine/gen/blocks.calx`, which `tools/blocks/names.mjs` writes).
+With the pack that goes for 65 newer blocks on 1.20.5, 41 on 1.21.11 and 17 on 26.3 (*counted*). Slabs, stairs, walls, signs and others that stand in the very states of an older block still share them, and without the pack all do.
 Where the client's own list would then name the wrong blocks, the step hides it and writes the real names below the item, 20 at most.
 The step that writes NBT, `s765_766`, writes the names of the client at the end of the chain (`engine/gen/blocks.calx`), and numbers before 1.13.
 

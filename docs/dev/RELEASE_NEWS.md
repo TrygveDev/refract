@@ -64,6 +64,7 @@ Before the next release, move those details into its release files. Remove each 
 - **In online mode, players on 1.19.2 and older can chat while everyone else still signs**, with `unsigned-chat-for-older-versions=true` in `calcite.properties`. Until now secure chat had to be off for everybody.
   *For whoever makes the release:* only say this once Calcite is out with that setting ([Calcite #2710](https://github.com/ellipog/calcite/pull/2710)), and name the version.
   Then turn the two ways around in "Chat on a server in online mode" in `plugin/README.md` and in the log (`plugin/unsigned.calx`): `enforce-secure-profile=false` comes first there as long as no released Calcite has the setting.
+- On 1.20.5 to 26.3 with the pack, a tool that may break only some newer blocks in adventure mode cracks just those, such as poplar planks and not a jungle slab too. If it is for poplar logs that stand up, it works now.
 - **On 1.8 to 1.16.5, taking wax off copper with an axe sounds and looks like that.** It used to be the same as scraping, except on copper that had turned all green.
 - **On 1.9 to 1.12.2 with the pack, you hear and see kelp, seagrass and sea pickles break when you pick them.** Nothing was heard before. When somebody else picks them you hear grass or slime up to 1.12.2, and no longer stone.
 - **On 1.17 to 1.19.3, you can click and bump into a sulfur spike where it is, with the pack.** The outline was thinner than the spike.
@@ -104,7 +105,7 @@ Players and owners have these already. Use a line when it fits, such as in an an
 - **On 1.16 to 1.16.5, dripstone, sulfur spikes, icicles, spore blossoms and hanging roots are there as soon as you place them, with the pack.** They used to appear after the server responded, and a torch in your off hand swung first.
 - **On 1.19.3 to 1.20.2, an oxidized copper trapdoor opens as soon as you click it, with the pack.**
 - **On 1.19.4 to 1.21.5, a copper golem statue shows cracks as you mine it, with the pack.**
-- **You hear a sulfur cube leave its bucket on 1.8 to 26.1.2.** With the pack your arm moves as you click the ground, and the bucket no longer takes up water it is clicked on. On 1.14 to 1.20.4 only one goes in a slot, as it should.
+- **You hear a sulfur cube leave its bucket on 1.8 to 26.1.2.** With the pack from 1.9 the bucket no longer takes up water when you click it. On 1.21.2 to 26.1.2 this works without the pack too. On 1.14 to 1.20.4 with the pack only one goes in a slot, as it should.
 - **On 1.13 to 26.2, you lie the right way in a straw bed with the pack.** You used to lie across it with your head on the ground, and always looked south. While somebody sleeps in one, the half under their head is a yellow bed.
 - **On 1.20.3 to 26.2, a click on a straw bed no longer opens and shuts a trapdoor for a moment with the pack.** You also break the bed as fast as you should.
 - **You hear and see it when you break a dried ghast through 1.21.5, resin through 1.21.3, a decorated pot through 1.19.3 or an azalea through 1.16.5.** They used to vanish without a sound or a crumb. A pot you break by hand no longer sounds like one a tool smashes.
