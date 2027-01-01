@@ -65,6 +65,7 @@ struct Respawn {}
 impl Handler<Store> for Respawn {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let dimension = try ctx.r.i32()
+        if ctx.store.flying > 0 { ctx.lend(0) }
         world(mut ctx.store, dimension)
         ctx.pass()
     }
