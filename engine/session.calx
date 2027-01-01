@@ -21,6 +21,7 @@ module session
 
 import std.nbt.{Tag}
 import geysers.{Near}
+import idle.{Idle}
 import in_the_way.{Aim}
 import mappings.lookup.{Registry}
 import nbt.tag.{Form, read, write}
@@ -99,6 +100,8 @@ pub enum Effect {
     AskAim(Aim)
     /// Have the host look at the potent sulfur near the player (`Ctx.ask_springs`).
     AskSprings(Near)
+    /// Have the host look at blocks that are heard by themselves near the player (`Ctx.ask_idles`).
+    AskIdles(List<Idle>)
     /// Have the host look into the server's own resource pack at an address (`textures.theirs`).
     AskPack(String)
     /// The host has a pack for this client by now that is made of the server's own and Refract's (`Ctx.joined_since`).

@@ -79,6 +79,7 @@ import refused.{Clicked, Refusals, refusals}
 import hold.{ANSWER_TICKS, Held, Kept, Moves, Placed, moves_of}
 import jump_strength.{Jumper, Jumps, jumps}
 import kept_packs.{ANSWER, OFFERS, PackPackets, Packs, pack_packets}
+import idle.{Idle}
 import in_the_way.{Aim, InTheWay, in_the_way}
 import later.{FORGET, Late, Later, WORK}
 import likeness.{Likeness, Likenesses, clicked, likenesses, stands_message}
@@ -1174,6 +1175,9 @@ pub struct Output {
     /// `geysers.ABOVE` blocks over it): with `shows` send the client what `Spring.shows` gives, in each of the next 20 ticks, and with `loud` `geysers.sound` for those that erupt.
     /// And always send it `geysers.jets_message` of all that erupt, as a packet of the server's. A host without a world leaves it.
     pub springs: Near?
+    /// Blocks near the player that do something by themselves in this second, which their own game doesn't have them do (`idle`). Each that is there still (`idle.idle_of`): if the blocks `Idle.around` it
+    /// are as they have to be (`Idle.sounds`), play that player `Idle.sound`, and send them the fireflies over a bush, if it is the hour (`idle.at_night`). A host without a world leaves them.
+    pub idles: List<Idle>
     /// Clicks that the player's own game made nothing of, as a stand of ours was in the way (`in_the_way`): find the first block that a look from the player's eyes above
     /// `feet` meets (`in_the_way.meets`), within their reach. If a block put on that side goes to one of `places`, send the client `in_the_way.message` of it, as a packet of
     /// the server's. A host without a world leaves them.
@@ -1229,7 +1233,7 @@ impl Output {
     pub fn new() -> Output {
         return Output {
             bytes: [], to_client: [], to_server: [], close: none, asks: [], recall: false, remember: none, around: [],
-            digs: [], picks: [], looks: [], halves: [], springs: none, aims: [], tried: [], packs: [], awaits: false, discs: none, larger: none, sheets: false, skins: [], wakes: false, wakes_each: false, resend: false, chunks: [], lights: [], chat_refused: false, steers: none,
+            digs: [], picks: [], looks: [], halves: [], springs: none, idles: [], aims: [], tried: [], packs: [], awaits: false, discs: none, larger: none, sheets: false, skins: [], wakes: false, wakes_each: false, resend: false, chunks: [], lights: [], chat_refused: false, steers: none,
             problems: [],
         }
     }
@@ -1249,6 +1253,7 @@ impl Output {
         self.looks.clear()
         self.halves.clear()
         self.springs = none
+        self.idles.clear()
         self.aims.clear()
         self.tried.clear()
         self.packs.clear()
@@ -3773,6 +3778,7 @@ impl Translator {
                 Effect.AskSprings(near) => if near.places.is_empty() { self.jets.clear() } else {
                     out.springs = some(if let before = out.springs { near.after(before) } else { near.copy() })
                 },
+                Effect.AskIdles(due) => out.idles = due.copy(),
                 Effect.AskPack(url) => out.packs.push(url.copy()),
                 Effect.Joined(made) => {
                     var settings = self.session.settings.value.copy()

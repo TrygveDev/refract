@@ -36,6 +36,7 @@ module step
 import alike.{Place, put}
 import gen.packets.{packet_names}
 import geysers.{Near}
+import idle.{Idle}
 import in_the_way.{Aim}
 import mappings.lookup.{Registry}
 import session.{Call, Codec, Effect, Factory, Instance, Io, Nothing, Seen, Substitution, nothing}
@@ -359,6 +360,11 @@ impl<S> Ctx<S> {
     /// Asks the host to look at the potent sulfur near the player, for the geysers their own game doesn't have (`geysers`).
     pub fn ask_springs(mut self, near: Near) {
         self.effects.push(Effect.AskSprings(near.copy()))
+    }
+
+    /// Asks the host to look at blocks near the player that do something by themselves in this second, which their own game doesn't have them do (`idle`).
+    pub fn ask_idles(mut self, due: own List<Idle>) {
+        self.effects.push(Effect.AskIdles(due))
     }
 
     /// Asks the host which files the server's own resource pack at `url` has. What that means for

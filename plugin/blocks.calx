@@ -17,13 +17,14 @@
 ///
 /// Where the upper half of a door can be (`Output.halves`) goes the way of the first ones.
 ///
-/// The potent sulfur near a player without geysers (`Output.springs`) is looked at in a module of its own (`springs`).
+/// The potent sulfur near a player without geysers (`Output.springs`) is looked at in a module of its own (`springs`), and so is what blocks do by themselves (`Output.idles`, `idles`).
 ///
 /// What a click was meant for that a stand of ours was in the way of (`Output.aims`) is found on that line too, and the translator makes the click of the answer (`in_the_way`).
 ///
 /// What a player placed, or dug in creative (`Output.tried`), is looked at once the server is through with it. Where it refused, the client
 /// is told the blocks around, which it has turned by itself. So it is with a block that comes back after a dig (`Ctx.ask_block`).
 import calcite.{BlockPos, Connection, GAME_MODE_ADVENTURE, GAME_MODE_CREATIVE, GAME_MODE_SURVIVAL, Location, MESSAGE_TARGET_PLAYER, NetCtx, PROTOCOL_STATE_PLAY, Player, RegionCtx, World}
+import idles.{IDLES, tell_idles}
 import memory.{custom_payload}
 import refract.dig_speed.{CHANNEL}
 import refract.gen.packets.{packet_names}
@@ -166,7 +167,7 @@ pub fn ask_aims(net: NetCtx, current: Connection, protocol: i32, aims: List<Aim>
 /// A message on `channel` that arrived in a region. The player may have left or moved since, so
 /// what can't be answered is left out: an error here would count as a fault of the plugin. The connection is told when it is through (`asking`).
 pub fn answer(region: RegionCtx, channel: u64) {
-    if channel != BLOCKS and channel != AROUND and channel != DIGS and channel != SIGHT and channel != LOOKS and channel != HALVES and channel != TRIED and channel != AIMS and channel != SPRINGS {
+    if channel != BLOCKS and channel != AROUND and channel != DIGS and channel != SIGHT and channel != LOOKS and channel != HALVES and channel != TRIED and channel != AIMS and channel != SPRINGS and channel != IDLES {
         return
     }
     let ok(input) = region.invocation_input() else return
@@ -197,6 +198,10 @@ fn tell_what_was_asked(region: RegionCtx, channel: u64, player: Player, connecti
     }
     if channel == SPRINGS {
         tell_springs(region, player, connection, place, mut r)
+        return
+    }
+    if channel == IDLES {
+        tell_idles(region, player, connection, place, mut r)
         return
     }
     if channel == AIMS {
