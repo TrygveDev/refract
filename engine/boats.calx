@@ -16,7 +16,8 @@
 /// The hull has a plane that keeps the water out of it, and what a game draws after that is cut off at the rim. From 1.15 on it is drawn last by itself, as all that one sees through.
 /// Before that a game draws one thing after the other, so the hull has to be the last of them: after the chest, and after who sits in the boat (`Boats.lines_up`, `BY_HASH`).
 ///
-/// A boat that was hit, or that is over bubbles, rocks. The stand-in can't, so from 1.19.4 on the stands lend what they wear to displays for as long as it does (`Boats.sways`).
+/// A boat that was hit, or that is over bubbles, rocks. The stand-in can't, so what shows the boat does (`Boats.sways`). From 1.19.4 on the stands lend what they wear to displays for as
+/// long as it takes, and before that they lean over themselves.
 ///
 /// `likeness` has all of it done in its own passes.
 module boats
@@ -225,6 +226,8 @@ struct Crew {
     /// While the boat rocks, the display that shows what each of them wore, and the tick they were last told how it stands.
     lent: List<i32> = []
     swayed: i64 = 0
+    /// Whether the stands themselves lean over, where there are no displays.
+    leans: bool = false
 }
 
 struct Boat {
@@ -644,6 +647,7 @@ impl Boats {
         for id in f.ids() {
             var b = f.boats.remove(id) else continue
             b.slide.passes(now)
+            if self.client < DISPLAYS { if let c = mut b.crew { c.puppet.passes() } }
             if not f.steers(b) {
                 b.turns = way(b.slide.seen[3] - b.slide.was[3])
                 b.gains = 0.0
@@ -688,7 +692,7 @@ impl Boats {
             crew.poses = poses
             self.dress(f, look, crew, false, mut out)
         }
-        let goes_on = crew.bare != 0 or b.slide.left > 0 or (not crew.worn and f.now - crew.puppet.placed < PACE) or (crew.seat != none and (b.pulls[0] or b.pulls[1])) or not crew.lent.is_empty()
+        let goes_on = crew.bare != 0 or b.slide.left > 0 or (not crew.worn and f.now - crew.puppet.placed < PACE) or (crew.seat != none and (b.pulls[0] or b.pulls[1])) or not crew.lent.is_empty() or crew.leans
         b.crew = some(crew)
         return goes_on
     }
@@ -800,11 +804,15 @@ impl Boats {
     // Has a boat rock that was hit in the last ticks, or that is over bubbles: displays show what its stands wear until it lies still again, and each tick they are told how it lies one tick
     // later. What carries them is where the boat is, so they go where it goes.
     fn sways(self, f: mut Fleet, b: mut Boat, now: i64, out: mut List<Drawn>) {
-        if self.client < DISPLAYS { return }
         let left = b.hurt - (now - b.hit)
         let goes_on = left > 1 or b.bubbles or b.shaken > 0.0
         let look = b.look else return
         var c = b.crew.take() else return
+        if self.client < DISPLAYS {
+            self.lean(b, mut c, goes_on, now, mut out)
+            b.crew = some(c)
+            return
+        }
         let rocks = goes_on and c.whole and c.bare == 0 and not (c.worn and b.turns.abs() > STRAIGHT)
         if (not rocks and c.lent.is_empty()) or c.swayed == now {
             b.crew = some(c)
@@ -820,7 +828,7 @@ impl Boats {
             return
         }
         let ahead = if c.worn { SEATS[c.seat ?? 0] } else { 0.0 }
-        let as_now = leans(b, now)
+        let as_now = leans(b, f64.nearest(now))
         let (at, turn) = hung(b.slide.after(now)[3], self.lift(c.seat), ahead, as_now)
         if c.lent.is_empty() {
             for _ in c.puppet.stands { c.lent.push(f.next_one(false)) }
@@ -832,6 +840,32 @@ impl Boats {
         }
         for id in c.lent { out.push(self.hangs(id, at, turn)) }
         b.crew = some(c)
+    }
+
+    // Has stands that are on nobody lean over as the boat does. They hang far above what it rocks around, so they have to go there and back too. A game takes a tick for that and turns a
+    // head at once, so that is told how it is in the middle of the tick. Those on the player's head can't go anywhere, and stay as they are.
+    fn lean(self, b: Boat, c: mut Crew, goes_on: bool, now: i64, out: mut List<Drawn>) {
+        let rocks = goes_on and c.whole and c.bare == 0 and not c.worn
+        if (not rocks and not c.leans) or c.swayed == now { return }
+        c.swayed = now
+        c.leans = rocks
+        let (many, upright) = (c.puppet.stands.len(), around(1, -c.head * PI / 180.0))
+        if not rocks {
+            var turns = List<[f64; 4]>()
+            for _ in 0usize..many { turns.push(upright) }
+            self.strings.turn(mut c.puppet, turns, mut out)
+            self.leads(mut c, b.slide, now, mut out)
+            return
+        }
+        let to = b.slide.after(now)
+        let (high, half) = (turning.turned(after(around(1, -to[3] * PI / 180.0), leans(b, f64.nearest(now))), Vec { x: 0.0, y: self.lift(c.seat) + JOINT - HINGE, z: 0.0 }), leans(b, f64.nearest(now) - 0.5))
+        var (places, turns) = (List<Vec>(), List<[f64; 4]>())
+        for _ in 0usize..many {
+            places.push(Vec { x: to[0] + high.x, y: to[1] + HINGE + high.y, z: to[2] + high.z })
+            turns.push(after(upright, half))
+        }
+        self.strings.turn(mut c.puppet, turns, mut out)
+        self.strings.place(mut c.puppet, places, degrees_to_angle(f32.nearest(way(to[3] - c.head))), true, now, mut out)
     }
 
     // A display that is there, as large as a head has what it wears.
@@ -1010,15 +1044,15 @@ fn all_of(b: Boat) -> List<i32> {
 }
 
 // How a boat leans one tick from now, beside how it lies else: its bow goes up and down after a hit, and bubbles shake it from corner to corner.
-fn leans(b: Boat, now: i64) -> [f64; 4] {
+fn leans(b: Boat, now: f64) -> [f64; 4] {
     // A game counts down in the tick it hears of it, and draws it on its way to the next one.
-    let gone = now - b.hit + 2
-    let (left, far) = ((b.hurt - gone).max(0), (b.damage - f64.nearest(gone)).max(0.0))
-    let rocked = sin(f64.nearest(left)) * f64.nearest(left) * far / 10.0 * b.leans_to
+    let gone = now - f64.nearest(b.hit) + 2.0
+    let (left, far) = ((f64.nearest(b.hurt) - gone).max(0.0), (b.damage - gone).max(0.0))
+    let rocked = sin(left) * left * far / 10.0 * b.leans_to
     let after_a_hit = around(0, -rocked * PI / 180.0)
     if b.shaken == 0.0 { return after_a_hit }
     // The game's axis is as long as the corner is far, which makes that much more of the angle.
-    let half = SHAKES_BY * sin(0.5 * f64.nearest(now)) * b.shaken * PI / 360.0
+    let half = SHAKES_BY * sin(0.5 * now) * b.shaken * PI / 360.0
     let (along, straight) = (-sin(half), cos(half))
     let long = (2.0 * along * along + straight * straight).sqrt()
     return after(after_a_hit, [along / long, 0.0, along / long, straight / long])

@@ -1067,3 +1067,51 @@ fn the_players_own_boat_does_not_rock_while_it_turns() {
     }
     assert(c.shows.is_empty() and c.worn() == at(0), "{c.shows} {c.worn()}")
 }
+
+// How far the heads of the stands in `all` were told to lean over, one after the other, in degrees.
+fn leaned(all: List<Drawn>) -> List<f64> {
+    var out = List<f64>()
+    for p in all {
+        if p.id != id_of("entity_metadata") { continue }
+        var r = Reader.new(if p.kind > 0 { p.body[HEAD..] } else { p.body.copy() })
+        _ = r.varint()!
+        if r.u8()! != 16 { continue }
+        assert(r.varint()! == 9)
+        out.push(f64(r.f32()!))
+    }
+    return out
+}
+
+@test
+fn stands_lean_over_where_there_are_no_displays() {
+    for client in [107, 340, 404, 477, 754, 758, 760, 761] {
+        for rider in [0, OTHER, ME] {
+            var c = joined(client)
+            c.spawns("player", OTHER, 0.0)
+            c.spawns("poplar_boat", BOAT, 4.0)
+            if rider != 0 { c.sit(BOAT, [rider]) }
+            c.waits(6)
+            let before = c.worn()
+            c.all.clear()
+            for ticks in 0i64..10 {
+                c.hit(ticks, 10.0)
+                c.waits(1)
+            }
+            c.waits(4)
+            let heads = leaned(c.all)
+            assert(c.worn() == before and c.hidden == [BOAT] and c.shows.is_empty(), "{client} {rider}")
+            // Those on the player's own head have to stay below the player.
+            if rider == ME {
+                assert(heads.is_empty(), "{client}: {heads}")
+                continue
+            }
+            var (most, least) = (0.0f64, 0.0f64)
+            for n in heads {
+                most = most.max(n)
+                least = least.min(n)
+            }
+            assert(most > 1.0 and most < 7.0 and least < -3.0 and least > -7.5, "{client} {rider}: {heads}")
+            assert(heads[heads.len() - 1].abs() < 0.3, "{client} {rider}: {heads}")
+        }
+    }
+}
