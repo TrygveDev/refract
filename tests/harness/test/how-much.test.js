@@ -317,14 +317,15 @@ test('only items that no item of their game does the work of leave its count', (
   down([759, 760, 761], [], [], [])
   down([755, 756, 757, 758], ['frogspawn', 'sculk_vein'], [], [])
   const seventeen = what => Object.keys(FACTS).filter(name => name === what || name.endsWith(`_${what}`))
-  const caves = ['amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud', 'small_amethyst_bud', 'big_dripleaf', 'small_dripleaf', 'glow_berries', 'light',
-    'ice_crystal', ...seventeen('candle')]
-  down([735, 736, 751, 753, 754], ['frogspawn', 'sculk_vein', 'glow_lichen'], [], caves)
-  // Below 1.16 no vine is to spare for what is put down once, though other blocks are.
+  // What turns to the side that is clicked, goes several times in one place, is eaten and hangs, or is two blocks high.
+  const gone = ['frogspawn', 'sculk_vein', 'glow_lichen', 'amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud', 'small_amethyst_bud', 'small_dripleaf', 'glow_berries', 'ice_crystal', ...seventeen('candle')]
+  const caves = ['big_dripleaf', 'light']
+  down([735, 736, 751, 753, 754], gone, [], caves)
+  // Below 1.16 there are no vines to spare, and leaves take their place.
   const plants = ['cactus_flower', 'firefly_bush', 'pale_hanging_moss', 'short_dry_grass', 'tall_dry_grass', 'spore_blossom', 'hanging_roots', 'icicle', 'pointed_dripstone', 'sulfur_spike']
   const hot = [...caves, ...plants, 'crimson_roots', 'nether_sprouts', 'twisting_vines', 'warped_fungus', 'warped_roots', 'weeping_vines']
-  down([573, 575, 578], ['frogspawn', 'sculk_vein', 'glow_lichen'], [], hot)
-  down([477, 480, 485, 490, 498], ['frogspawn', 'sculk_vein', 'glow_lichen'], ['honey_bottle'], hot)
+  down([573, 575, 578], gone, [], hot)
+  down([477, 480, 485, 490, 498], gone, ['honey_bottle'], hot)
   for (const id of [393, 401, 404]) {
     const { gone, part, missing } = on(id)
     const { left } = except.get(id).items
@@ -431,7 +432,11 @@ test('the list says what left the count of each version, and why', () => {
     ['`pink_petals`', '1.14 to 1.19.3', 'All of it'],
     ['`sculk_vein`', '1.14 to 1.18.2', 'All of it'],
     ['`frogspawn`', '1.14 to 1.18.2', 'All of it'],
+    ['`small_dripleaf`', '1.14 to 1.16.5', 'All of it'],
     ['`glow_lichen`', '1.14 to 1.16.5', 'All of it'],
+    ['`candle`, `*_candle` (16)', '1.14 to 1.16.5', 'All of it'],
+    ['`small_amethyst_bud`, `medium_amethyst_bud`, `large_amethyst_bud`, `amethyst_cluster`, `ice_crystal`', '1.14 to 1.16.5', 'All of it'],
+    ['`glow_berries`', '1.14 to 1.16.5', 'All of it'],
     ['`honey_bottle`', '1.14 to 1.14.4', 'How many go in a slot']
   ])
   // Each name is there with a reason, and for just the versions it goes for.

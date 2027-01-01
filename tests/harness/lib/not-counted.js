@@ -16,7 +16,7 @@ import path from 'node:path'
 import { allItCan, hiddenBest } from './block-acts.js'
 import { grouped } from './block-acts-page.js'
 import { allTheyCan } from './display-acts.js'
-import { beyond, looksAtTheClick } from './item-acts.js'
+import { beyond, blockOf, looksAtTheClick, onlyHangs, turnsToSide, twoHigh } from './item-acts.js'
 import { kind, use } from './item-kinds.js'
 import { leftIn, versions } from './item-report.js'
 import { repoRoot } from './paths.js'
@@ -94,6 +94,11 @@ function saidOf (name, what, part, protocol) {
   }
   if (part) return [what.map(w => COUNTED[w]).join('. '), 'In this version that belongs to the item your game shows, and no item that works the same has it right. Its use counts.']
   const looks = looksAtTheClick(name)
+  const block = blockOf(name)
+  if (twoHigh(block)) return ['All of it', 'It is two blocks high. In this version only doors and tall flowers go down like that. A tall flower has no look to spare, and every door that has one already shows a newer door.']
+  if (turnsToSide(block)) return ['All of it', `It points away from the side you click. A pack needs a spare look for each of the ${looks} sides, of a block that turns the same way, and no such block in this version has any.`]
+  if (use(name) === 'eat' && onlyHangs(block)) return ['All of it', 'You can eat it, and it hangs from a ceiling. What you can both eat and put down in this version only goes in the ground.']
+  if (/candle$/.test(name)) return ['All of it', 'You can put several in one place. In this version only slabs with a look to spare go down like that. Your game adds the second one only to a slab, and a slab in place of a candle would be in your way.']
   if (looks === 1) return ['All of it', 'What goes down the same way in this version has no look to spare, and nothing else does the same when you click.']
   return ['All of it', `You can put several in one place. For the first two alone a pack needs ${looks} spare looks of a block that also goes down like that, and no block in this version has them.`]
 }
@@ -155,7 +160,8 @@ export function listOf (all) {
     '### Items', '',
     'These you can use, and the server gets it right. Your game does something else until the server answers.',
     'A resource pack changes how an item looks, not what it does. So Refract sends you an item your game has, one that does the same when you click.',
-    'What it puts down at the click must look right too. A pack can only change the look of a block your game has twice.', '',
+    'What it puts down at the click must look right too. A pack can only change the look of a block your game has twice.',
+    'If a newer block already has that look for good, it can\'t show another one for the moment after a click.', '',
     'On 1.13 to 1.13.2 a pack can tell two stacks of the same item apart by wear. The hand you use, the time, the compass direction and a cooldown cannot give each stack its own picture.',
     'We still count a missing action, such as placing a block, even when the stack size cannot match.', '',
     'From 1.14 on we ask every item in your version (`tests/harness/lib/item-acts.js`), and [the games themselves](dev/TESTING.md#what-isnt-counted) which of their blocks go several times in one place.',

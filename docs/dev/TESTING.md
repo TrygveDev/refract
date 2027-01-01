@@ -2664,7 +2664,8 @@ all three games showed the titles, slots, flames and arrows, took iron and steak
 The [same run](#the-same-bytes-as-before) compared all 37 later protocols against the branch point. All 135,544 packets matched.
 
 A block that an item puts down has to look right at the click too, so its item only helps if a pack can draw on enough of its states. What goes several times in one place, as petals do, needs the looks of the first and of the second from the same
-stack, as the next click can come before the server has answered the last. `node tools/blocks/again.mjs` asks the games which blocks go like that, and writes `again.json`.
+stack, as the next click can come before the server has answered the last. `node tools/blocks/again.mjs` asks the games which blocks go like that, and writes `again.json`. It asks too which blocks turn to the side that is clicked, as amethyst does, which hang from a ceiling and which fall off one, and how many states of each are to spare.
+What is two blocks high needs a block that goes down two high as well, with a state that no newer block has for good (`twoHigh`, `lentOut`): room that is used up for what stands there isn't there for the moment after a click.
 
 For [displays](../ENTITIES.md) `display-acts.js` is that program, down to 1.9. It has every value of those games' entities that text, an item, a block or a turn can go into, and what a player would see of each. A value nobody has looked at stops its test. Of each part of a display it says how much
 such a game can show, and what of that isn't done. Take out what you have done there. Once nothing is left, the display counts among the mobs by itself, and the page names what it goes without.

@@ -79,6 +79,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.14 to 1.18.2, you can aim at carrots, potatoes and nether wart of every age where they are, with the pack.** The outline of some was a few pixels too low. Through 1.15.2 the same goes for a vine on every side of its place, and through 1.16.1 for a straight branch of a chorus plant.
 - **On 1.14 to 1.19.3, you stand on a carpet of pale moss and can aim at it, with the pack.** The same goes for a carpet of moss through 1.16.5.
 - **On 1.14 to 1.19.2, a shelf mushroom is there as soon as you place it, with the pack.** From 1.17 on you can also aim at it and stand on it.
+- **On 1.14 to 1.15.2, newer plants, dripstone, sulfur spikes and icicles are there as soon as you place them, with the pack.** Through 1.16.5 the same goes for a big dripleaf and a light.
 - **On 1.13 to 1.18.2, what you hold works at once in front of more newer blocks, with the pack**, such as planks, logs, deepslate and copper. In front of some others it still waits for the server.
 
 ### Out with 0.5.0, but not in its texts

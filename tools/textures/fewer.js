@@ -1,6 +1,8 @@
 // Blocks that lie on any of six sides, or climb any of four: each set of sides is a look of its own, 64 for a lichen, and
 // no older game has so many states to lend. Most of them in the world lie on one side or two. So where there is no room
 // for all looks, a state shows fewer of its sides than it has, and is aimed at as what it is.
+//
+// A vault opens for two seconds or so, and while it throws out what is in it its lid is open as well as its front. That is all that is different then, and only seen from above, so where there is no room it opens its front alone.
 
 const SIDES = ['down', 'north', 'south', 'west', 'east', 'up']
 
@@ -19,12 +21,15 @@ const climbing = props => {
   return { ...props, bottom, ...Object.fromEntries(['north', 'south', 'west', 'east'].map(s => [s, on.includes(s) ? props[s] : 'none'])) }
 }
 
+const lidded = props => props.vault_state === 'ejecting' ? { ...props, vault_state: 'unlocking' } : props
+
 /** By the name of the block's class: how each state may be shown as another one of the block, from the best way to the last. */
 const FEWER = {
   MultifaceBlock: [lying(2), lying(1)],
   GlowLichenBlock: [lying(2), lying(1)],
   SculkVeinBlock: [lying(2), lying(1)],
-  MossyCarpetBlock: [climbing]
+  MossyCarpetBlock: [climbing],
+  VaultBlock: [lidded]
 }
 
 /** `block` of wanted.js with fewer looks (`fewer`), once for each way there is, from the best to the last. `as` of a look is the

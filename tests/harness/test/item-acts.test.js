@@ -12,9 +12,9 @@ test('what is put down as an item of an older game at the click is found by the 
   for (const id of [736, 754, 756, 758, 759, 761, 762, 765, 767, 769]) {
     const plants = clicksOf(id)
     assert.equal(new Set(plants.map(c => c.name)).size, plants.length)
-    for (const { name, as } of plants) {
+    for (const { name, as, held = as } of plants) {
       if (load('item').get(id).list.includes(name)) continue
-      assert.ok(usedLike(id, name).includes(as), `${name} on ${id}`)
+      assert.ok(usedLike(id, name).includes(held), `${name} on ${id}`)
     }
   }
 })
