@@ -5,12 +5,14 @@ import { NUMBERED } from './coats.js'
 import { itemId, items } from './data.js'
 import { DEFINED, NAMED } from './items.js'
 import { SINCE, addNumbers, copy, faint, isSquare, misread, mobPart, repaint, sheet, square, text } from './files.js'
+import { paced, running } from './packing.js'
 import { WORN } from './version.js'
 import { wornModel } from './worn.js'
 
 /** The first protocol with displays: 1.19.4. */
 export const DISPLAYS = 762
-// The first (1.14) whose thrown snowballs carry an item, which may be another one (`ThrowableItemProjectile`), and the first (1.15) that draws an item on a head from the front only.
+// The first (1.11) whose small stands hold things as large ones do (`STRAIGHT` in engine/puppets.calx), the first (1.14) whose thrown snowballs carry an item, which may be another one (`ThrowableItemProjectile`), and the first (1.15) that draws an item on a head from the front only.
+const STRAIGHT = 315
 const ITEMS_THROWN = 477
 const CULLS = 573
 const LIT_BY_BOX = 751
@@ -223,6 +225,8 @@ const SITTING_SMALL_CAMEL = {
   right_hind_leg: [-Math.PI / 2, degrees(11.89), degrees(0.54), -1.33, 11, 1.95],
   left_hind_leg: [-Math.PI / 2, degrees(-11.88), degrees(-0.54), 1.4, 10.95, 1.95]
 }
+// Its saddle lies on its hump, and its bridle is a part of its head. The reins are there only while somebody holds them.
+const CAMEL_SADDLE = { classes: ['animal/camel/CamelSaddleModel', 'animal/camel/AdultCamelModel', 'animal/camel/CamelModel'], method: 'createSaddleLayer', bones: ['head'], without: ['body', 'hump', 'head', 'reins', 'tail', ...EARS, ...PAWS] }
 const LAMB = { ...FOUR_LEGS, classes: ['animal/sheep/BabySheepModel', 'animal/sheep/SheepModel', 'QuadrupedModel'] }
 // It hops, and the game says when only by an event. Here its front and its back come forward in turn.
 const KIT = { classes: ['animal/rabbit/BabyRabbitModel', 'animal/rabbit/RabbitModel'], method: 'createBodyLayer', bones: ['head', 'frontlegs', 'backlegs'], waves: walking({ frontlegs: [[0, 0.6]], backlegs: [[0, -0.6]] }) }
@@ -406,6 +410,8 @@ export const SHAPES = {
   camel_baby: { ...CAMEL, classes: ['animal/camel/BabyCamelModel', 'animal/camel/CamelModel'], walk: ['CamelBabyAnimation', 'CAMEL_BABY_WALK', 'root', 'body', 'tail', ...EARS] },
   camel_sitting: { ...CAMEL, posed: 'camel', own: ['', ...LOWER], classes: ['animal/camel/AdultCamelModel', 'animal/camel/CamelModel'], turned: SITTING_CAMEL },
   camel_sitting_baby: { ...CAMEL, posed: 'camel_baby', own: ['', ...LOWER], classes: ['animal/camel/BabyCamelModel', 'animal/camel/CamelModel'], turned: SITTING_SMALL_CAMEL },
+  camel_saddle: { ...CAMEL_SADDLE, walk: ['CamelAnimation', 'CAMEL_WALK', 'root', 'tail', ...EARS] },
+  camel_saddle_sitting: { ...CAMEL_SADDLE, posed: 'camel_saddle', own: ['', 'head'], turned: { body: SITTING_CAMEL.body } },
   sniffer: { ...SNIFFER, classes: ['animal/sniffer/SnifferModel'] },
   sniffer_baby: { ...SNIFFER, classes: ['animal/sniffer/SniffletModel', 'animal/sniffer/SnifferModel'] },
   // The young ones games before 26.1 have as small grown ones. A part that a layer over it hides isn't there, and neither is one of such a layer that shows nothing.
@@ -547,8 +553,8 @@ export const TYPES = {
   vex: { says: 'flags' },
   tadpole: {},
   // `Pose.SITTING` has the number 10.
-  camel: { baby: true, strides: [6, 1], also: [['pose', 'is', 10, 1]] },
-  camel_husk: { strides: [6, 1], also: [['pose', 'is', 10, 1]] },
+  camel: { baby: true, like: 'mount', strides: [6, 1], also: [['pose', 'is', 10, 1]] },
+  camel_husk: { like: 'mount', strides: [6, 1], also: [['pose', 'is', 10, 1]] },
   sniffer: { baby: true },
   tropical_fish: { says: 'type_variant' },
   sheep: { baby: true, also: [['wool', 'bit', 16, 1]], dye: ['wool', 0] },
@@ -851,7 +857,6 @@ export const LOOKS = [
     type,
     kinds: [0],
     since: 766,
-    from: ITEMS_THROWN,
     shadow: 0,
     high: 0.3125,
     layers: [{ shape: 'wind_charge', picture: 'projectiles/wind_charge', runs: 2, unshaded: true }]
@@ -881,6 +886,15 @@ const GEAR = [
   })),
   { types: NAUTILI, slot: SADDLE, item: 'saddle', layers: [{ shape: 'nautilus_saddle', picture: 'equipment/nautilus_saddle/saddle' }] },
   { types: ['strider'], slot: SADDLE, item: 'saddle', layers: [{ shape: 'strider_saddle', picture: 'equipment/strider_saddle/saddle' }] },
+  ...['camel', 'camel_husk'].flatMap(type => ['', '_sitting'].map((how, sits) => ({
+    types: [type],
+    // An invisible camel of those games still has its saddle on.
+    until: 770,
+    of: kind => kind === sits,
+    slot: SADDLE,
+    item: 'saddle',
+    layers: [{ shape: `camel_saddle${how}`, picture: `equipment/${type}_saddle/saddle` }]
+  }))),
   ...['wolf_armor', 'wolf_armor_sitting'].map((shape, sits) => ({
     types: ['wolf'],
     of: kind => (kind >= SITS) === !!sits,
@@ -1010,6 +1024,100 @@ function hangOver (pack, entries, protocol) {
   pack.mobs.push({ type: 'ominous_item_spawner', kind: 0, baby: false, shadow: 0, high: 0.25, layers: [{ shape: shapeNames.indexOf('wind_charge'), number: OMENS }], gear: [] })
 }
 
+/**
+ * What somebody has thrown or spat, for engine/thrown.calx, which has the same numbers: on the games up to `until`, tilted by each of `TILTS` degrees, from straight down to straight up, as the head of a small armor stand
+ * wears it. The place it is at is at the feet of that stand, whose neck is `NECK` sixteenths higher. `from` is how far that is from the middle of the model, up and to the back of a stand that looks up by the angle.
+ */
+export const TILTS = Array.from({ length: 19 }, (_, n) => n * 10 - 90)
+const NECK = 0.72575 * 16
+const FULL = 1 / ON_SMALL
+// The spit is seven cubes, each two sixteenths large and with these places in the model of 1.11 and newer (`LlamaSpitModel`, 26.4.1 jar). All of their picture has one colour, but its corner, which is clear.
+const SPAT = [[-4, 0, 0], [0, -4, 0], [0, 0, -4], [0, 0, 0], [2, 0, 0], [0, 2, 0], [0, 0, 2]]
+const spat = ([x, y, z]) => ({ from: [8 + z, 8 + y, 6 - x], to: [10 + z, 10 + y, 8 - x], faces: Object.fromEntries(['down', 'up', 'north', 'south', 'west', 'east'].map(side => [side, { uv: [2, 2, 4, 4], texture: '#0' }])) })
+export const FLUNG = [
+  // Its boxes are nine times as thick as they are (`TRIDENT` in shapes.js), with the place it is at in their row 20. The tips of a model that stands upright are up.
+  { type: 'trident', until: 340, turn: up => [up - 90, -90, 0], scale: [FULL / 9, FULL, FULL / 9], from: up => [-12 * Math.sin(up), 12 * Math.cos(up)], model: () => ({ parent: 'refract:item/trident_held' }) },
+  {
+    type: 'llama_spit', until: 210, turn: up => [up, 0, 0], scale: [FULL, FULL, FULL], from: () => [2.4, 0],
+    model: files => {
+      files.set('assets/refract/textures/item/spit.png', sheet(16, [['textures/entity/llama/llama_spit.png', [[0, 0, 8, 4, 0, 0]]]]))
+      return { textures: { 0: 'refract:item/spit', particle: 'refract:item/spit' }, elements: SPAT.map(spat) }
+    }
+  },
+  // It faces the player, half as large as it is and two sixteenths higher, as on the ground (`item/generated`).
+  {
+    type: 'ice_ball', until: 404, turn: up => [up, 180, 0], scale: [FULL / 2, FULL / 2, FULL / 2], from: up => [2 * Math.cos(up), 2 * Math.sin(up)],
+    model: files => {
+      if (!files.has('assets/minecraft/textures/item/ice_ball.png')) throw new Error('there is no ice ball in the pack')
+      return { parent: 'minecraft:item/generated', textures: { layer0: 'minecraft:item/ice_ball' } }
+    }
+  }
+]
+/** Where such a model is on the head that looks up by `degrees`. */
+export function flying ({ turn, scale, from }, degrees) {
+  const [up, back] = from(degrees * Math.PI / 180)
+  return { rotation: turn(degrees), translation: [0, (up - NECK) / ON_SMALL - RAISED, back / ON_SMALL].map(sixteenths), scale: scale.map(sixteenths) }
+}
+
+function fling (pack, wears, protocol) {
+  for (const thing of FLUNG) {
+    if (protocol > thing.until) continue
+    const is = thing.model(pack.files)
+    const models = TILTS.map((degrees, n) => {
+      const name = `item/${thing.type}/${n}`
+      // The first has what is the same in all.
+      const same = n ? { parent: `refract:item/${thing.type}/0` } : is
+      pack.files.set(`assets/refract/models/${name}.json`, text({ ...same, display: { head: flying(thing, degrees) } }))
+      return `refract:${name}`
+    })
+    pack.mobs.push({ type: thing.type, kind: 0, baby: false, shadow: 0, high: 0, layers: [{ shape: shapeNames.indexOf('wind_charge'), ...wears.add(models) }], gear: [] })
+  }
+}
+
+/**
+ * An evoker's fangs for engine/fangs.calx, which has the same numbers: on the games up to 1.10.2 a small armor stand wears what is in the ground and holds a jaw in each hand. First are those in their own size, with the jaws from
+ * open to closed, and then all of it in the two sizes it gets small by. Their place is so many sixteenths below the feet of the stand as `TOP` says, where the jaws are joined to the rest (`EvokerFangsModel`, 26.4.1 jar).
+ */
+const TOP = -6.4
+const LAST_FANGS = 210
+// By how many degrees the jaws are open in the middle of each tick, but for the first two, in which they hardly move.
+export const JAWS = [1.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10].map(tick => 63 * (1 - (tick / 10) ** 3))
+export const SMALLER = [0.75, 0.25]
+// How high above its feet such a stand holds something, how far to its side and how far before it, in sixteenths, and how large it is there (`LEANING` in engine/textures/bones.calx).
+const HAND = [3, 8.0768, 0.6576]
+const IN_A_HAND = 0.5
+// The box of a model that begins at `u` in its picture and is `wide`, `high` and `deep`, with one of its corners at `from`. The picture is square.
+const boxed = ([x, y, z], [wide, high, deep], u) => {
+  const [a, b, c, d] = [u + deep, u + deep + wide, u + 2 * deep + wide, u + 2 * deep + 2 * wide]
+  const uv = (...at) => ({ uv: at.map(n => n / 4), texture: '#0' })
+  return {
+    from: [x, y, z],
+    to: [x + wide, y + high, z + deep],
+    faces: { north: uv(a, deep, b, deep + high), south: uv(c, deep, d, deep + high), east: uv(u, deep, a, deep + high), west: uv(b, deep, c, deep + high), up: uv(b, deep, a, 0), down: uv(b + wide, 0, b, deep) }
+  }
+}
+/** Where what is in the ground is on the head when it is `large`, and where a jaw that is open by `degrees` is in each hand. */
+export const grounded = large => ({ head: { rotation: [0, 0, 0], translation: [0, (TOP - 6 * large - NECK) / ON_SMALL - RAISED, 0].map(sixteenths), scale: Array(3).fill(sixteenths(FULL * large)) } })
+export const jaw = (degrees, large) => {
+  // The other hand has everything the other way around, and the lower jaw is the upper one turned by half.
+  const held = (turn, ahead) => ({ rotation: turn.map(sixteenths), translation: [-1.5 * large - HAND[0], ahead * large - HAND[2], TOP - HAND[1]].map(n => sixteenths(n / IN_A_HAND)), scale: Array(3).fill(sixteenths(large / IN_A_HAND)) })
+  return { thirdperson_righthand: held([90, 0, 180 - degrees], 4), thirdperson_lefthand: held([90, -180, degrees - 180], -4) }
+}
+
+function bite (pack, wears, protocol) {
+  if (protocol > LAST_FANGS) return
+  pack.files.set('assets/refract/textures/item/fangs.png', sheet(64, [['textures/entity/illager/evoker_fangs.png', [[0, 0, 64, 32, 0, 0]]]]))
+  const textures = { 0: 'refract:item/fangs', particle: 'refract:item/fangs' }
+  const shapes = [{ textures, elements: [boxed([3, 2, 3], [10, 12, 10], 0)] }, { textures, elements: [boxed([4, -6, 8], [4, 14, 8], 40)] }]
+  const all = [[0, grounded(1)], ...JAWS.map(degrees => [1, jaw(degrees, 1)]), ...SMALLER.flatMap(large => [[0, grounded(large)], [1, jaw(0, large)]])]
+  const models = all.map(([shape, display], n) => {
+    // The first two have the boxes.
+    pack.files.set(`assets/refract/models/item/fangs/${n}.json`, text({ ...n > 1 ? { parent: `refract:item/fangs/${shape}` } : shapes[shape], display }))
+    return `refract:item/fangs/${n}`
+  })
+  pack.mobs.push({ type: 'evoker_fangs', kind: 0, baby: false, shadow: 0, high: 0, layers: [{ shape: shapeNames.indexOf('wind_charge'), ...wears.add(models) }], gear: [] })
+}
+
 /** Where the models of a layer are that don't just follow each other: how many its family has, and which of them each of its bones has, four bits for one, the first in the lowest. */
 export const PLACES = []
 for (const layer of [...looks, ...gear].flatMap(look => look.layers)) {
@@ -1030,7 +1138,7 @@ const times = (a, b) => [16, 8, 0].reduce((all, by) => all * 256 + Math.round((a
  * joined. `worn` is 1 for the head of an armor stand, 2 more in a game that draws what it wears from behind too (up to 1.14.4, whose `LivingEntityRenderer` turns
  * culling off), 4 more in one that takes only square pictures and no color (up to 1.13.2), 8 more in one that lights a stand without a size by the brightest place it would reach
  * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape, and for what is `around` something that a display makes smaller for it (`fits`). 32 more is a boat for the game of `protocol`. 64 more has no shade on
- * its sides (`UNSHADED` in engine/textures/bones.calx), and 64 alone is that in a display.
+ * its sides (`UNSHADED` in engine/textures/bones.calx), and 64 alone is that in a display. 128 more is for a game whose small stands lean back what they hold (`LEANING`).
  */
 export function made (name, picture, part, file, worn = 0, protocol) {
   const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, over = 0, bones, without = [], turned = {}, walk, acts = [], waves, afloat } = SHAPES[name]
@@ -1054,18 +1162,19 @@ export function dressMobs (pack, client, newest) {
   pack.mobs = []
   if (protocol < WORN) return
   const stands = protocol < DISPLAYS
-  const how = !stands ? 0 : protocol < NUMBERED ? 7 : protocol < CULLS ? 3 : protocol < LIT_BY_BOX ? 1 : 9
+  const how = !stands ? 0 : protocol < STRAIGHT ? 135 : protocol < NUMBERED ? 7 : protocol < CULLS ? 3 : protocol < LIT_BY_BOX ? 1 : 9
   const wears = protocol < NUMBERED && wearing(pack)
   const entries = []
   const own = pack.protocols.at(-1)
-  // A picture that runs is one of a block that moves: as many of it below each other as it takes until it is where it was, each a little further.
-  const running = (name, file, by) => {
+  // The pictures that run, by the shape that has one: `layOut` makes them again with only what is shown.
+  pack.runs = new Map()
+  const runningAs = (shape, name, file, by) => {
     const png = newest.read(file)
-    const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)]
-    const pieces = Array.from({ length: width / by }, (_, i) => [[i * by, 0, width - i * by, height, 0, i * height], ...i ? [[0, 0, i * by, height, width - i * by, i * height]] : []])
+    const [wide, high] = [png.readUInt32BE(16), png.readUInt32BE(20)]
     const path = `assets/refract/textures/${name.slice(8)}.png`
-    pack.files.set(path, sheet(width, [[file, pieces.flat()]], height * pieces.length))
-    pack.files.set(`${path}.mcmeta`, text({ animation: { width, height } }))
+    pack.files.set(path, running(file, wide, by, [wide, high], [[0, 0, wide, high, 0, 0]]))
+    pack.files.set(`${path}.mcmeta`, paced(wide, high))
+    pack.runs.set(shape, { path, file, wide, by })
   }
   const painted = (name, file, color, redder) => {
     const made = wears && !isSquare(newest.read(file)) ? square(file, color ?? 0xFFFFFF, redder) : color === undefined ? copy(file) : repaint(file, color, redder)
@@ -1091,7 +1200,7 @@ export function dressMobs (pack, client, newest) {
     const pictures = boxes.get(shape)
     if (!pictures.includes(called)) pictures.push(called)
     const name = `refract:item/mob/${called}`
-    if (runs) running(name, file, runs)
+    if (runs) runningAs(shape, name, file, runs)
     else if (red) painted(name, file, color === undefined ? HURT[0] : times(HURT[0], color), HURT[1])
     else painted(name, file, protocol < SINCE.plainPictures && misread(newest.read(file)) ? color ?? 0xFFFFFF : color)
     const n = pictures.indexOf(called)
@@ -1107,9 +1216,9 @@ export function dressMobs (pack, client, newest) {
   }).filter(Boolean)
   // Puts those of some layers into it, and gives the layers as the engine has them. What a mob wears isn't red with it, and eyes that shine stay as they are.
   const drawn = (layers, isWorn = false) => layers.map(layer => {
-    const { shape, picture, color, shines, dyed, family, placed } = layer
+    const { shape, picture, color, shines, unshaded, dyed, family, placed } = layer
     const stays = dyed === 'collar'
-    const reddens = (DARK.includes(picture) || (wears && !shines)) && !stays && !isWorn && !SHAPES[shape].afloat
+    const reddens = (DARK.includes(picture) || (wears && !shines && !unshaded)) && !stays && !isWorn && !SHAPES[shape].afloat
     const as = { shape: shapeNames.indexOf(shape), shines, dyed: !!dyed, reddens, stays, placed }
     if (!family) return as
     if (!known.has(family)) {
@@ -1132,6 +1241,8 @@ export function dressMobs (pack, client, newest) {
     for (const m of wearers) m.gear.push(worn)
   }
   if (wears) {
+    fling(pack, wears, protocol)
+    bite(pack, wears, protocol)
     for (const { named, uses, models, worn } of pack.bases) pack.files.set(`assets/minecraft/models/item/${named}.json`, wornModel({ newest, client }, named, uses, models, worn))
     return
   }

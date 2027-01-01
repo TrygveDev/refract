@@ -703,10 +703,11 @@ pub fn shut(ctx: mut Ctx<Store>) ! Error {
     try change(mut ctx, said)
 }
 
-/// A tick of the client is over (`ended`), or it has been silent for as long as one takes: the shelf whose side the player looks at has something under it that takes no click (`aside`), and one they
-/// no longer look at from there has it no longer.
+/// As the player aims, give a shelf a block that leaves the click alone, or a shulker box one that takes it (`aside`).
+/// `ended` says whether a tick of the client is over. A silent client is heard from by `come_back`.
 pub fn look_aside(ctx: mut Ctx<Store>, ended: bool) ! Error {
     let now = ctx.now()
+    if ctx.store.coats.hopper > 0 and ctx.store.coats.aside.any { ctx.store.coats.holds(ctx.store.hand.held()) }
     if let said = ctx.store.coats.looks_aside(now, ended) { try change(mut ctx, [said]) }
     if ended and ctx.words.client < SAYS_TICKS and ctx.store.coats.aside.waits() { ctx.come_back() }
 }

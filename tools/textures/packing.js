@@ -2,6 +2,7 @@
 //
 // Those put each picture that a model has on one large picture, make four smaller copies of it dot by dot, whether there is something in a dot or not, and stand still until that is done. A mob's
 // models show a quarter of its picture, which is also filled up to a square there. So such a game gets a picture with only the sides that some model shows, and models that say where those are now.
+import { sheet, text } from './files.js'
 import { keyOf } from './recipe.js'
 import { alpha, alphaOf } from './states.js'
 
@@ -99,6 +100,22 @@ export function atlas (pack, client) {
 const SHAPE = /^assets\/refract\/models\/item\/mob\/(\w+)\/[\w/]+\.json$/
 const PICTURE = /^assets\/refract\/textures\/item\/mob\/\w+\.png$/
 
+/**
+ * A picture that runs, as one of a block that moves: `pieces` of `file` ([x, y, width, height, left, top]) on `width` by `height` dots, below each other as often as it takes until they are where they were, each time `by` dots further along
+ * the picture, which is `wide`.
+ */
+export function running (file, wide, by, [width, height], pieces) {
+  const all = Array.from({ length: wide / by }, (_, i) => pieces.flatMap(([x, y, w, h, left, top]) => {
+    const from = (x + i * by) % wide
+    const first = Math.min(w, wide - from)
+    return [[from, y, first, h, left, i * height + top], ...first < w ? [[0, y, w - first, h, left + first, i * height + top]] : []]
+  }))
+  return sheet(width, [[file, all.flat()]], height * all.length)
+}
+
+/** What a game has to know of one. */
+export const paced = (width, height) => text({ animation: { width, height } })
+
 /** Whether `f` of files.js makes the parts of a mob for a game that takes only square pictures. */
 export const isSquare = f => f.kind === 7 && !!(f.how.worn & FILLED)
 
@@ -121,6 +138,7 @@ export function layOut (packs, newest, made) {
     for (const [shape, pictures] of p.drawn) {
       const its = shapes.get(shape) ?? { pictures: new Set(), rects: [] }
       shapes.set(shape, its)
+      its.runs = p.runs.has(shape)
       for (const file of pictures) {
         its.pictures.add(file)
         const [a, b] = [groupOf(shape), groupOf(file)]
@@ -138,15 +156,15 @@ export function layOut (packs, newest, made) {
   const sides = new Map()
   const numbers = new Map()
   const seen = new Map()
-  for (const [shape, { pictures, changes }] of shapes) {
+  for (const [shape, { pictures, changes, runs }] of shapes) {
     const all = [...pictures].map(file => alphaOf(newest, file.slice('textures/'.length, -'.png'.length)))
     const [side, ...others] = new Set(all.map(p => Math.max(p.width, p.height)))
     if (others.length) throw new Error(`${shape} has pictures of ${[side, ...others].join(' and ')} dots`)
     const rects = apart([...changes.values()].flat().flatMap(line => shown(line, side)))
     if (rects.some(([a, b]) => a < 0 || b < 0)) throw new Error(`${shape} shows something beside its picture`)
-    // What is beyond its edge begins again at the other one, as for the mob's own model.
+    // What is beyond its edge begins again at the other one, as for the mob's own model. And all of a line comes by where the picture runs.
     const isSeen = ([a, b, c, d]) => all.some(({ width, height, at }) => {
-      for (let y = b; y < d; y++) for (let x = a; x < c; x++) if (at[(y % height) * width + x % width] > UNSEEN) return true
+      for (let y = b; y < d; y++) for (let x = runs ? 0 : a; x < (runs ? width : c); x++) if (at[(y % height) * width + x % width] > UNSEEN) return true
       return false
     })
     const its = rects.filter(isSeen)
@@ -163,13 +181,18 @@ export function layOut (packs, newest, made) {
   const paints = new Map()
   const paintOf = ({ color = 0xFFFFFF, redder }) => ({ color, ...redder && { redder } })
   const alike = (a, b) => a.color === b.color && a.redder === b.redder
-  const pictures = p => [...p.files].filter(([path, f]) => PICTURE.test(path) && groups.has(f.file))
+  const pictures = p => [...p.files].filter(([path, f]) => PICTURE.test(path) && groups.has(f.file) && f.kind !== 9)
   for (const [, f] of mine.flatMap(pictures)) {
     const its = paints.get(f.file) ?? []
     paints.set(f.file, its)
     if (!its.some(paint => alike(paint, paintOf(f)))) its.push(paintOf(f))
   }
   for (const p of mine) {
+    for (const { path, file, wide, by } of p.runs.values()) {
+      const { side, pieces } = layouts[numbers.get(groupOf(file))]
+      p.files.set(path, running(file, wide, by, [side, side], pieces))
+      p.files.set(`${path}.mcmeta`, paced(side, side))
+    }
     for (const [path, f] of pictures(p)) {
       const all = paints.get(f.file)
       p.files.set(path, { kind: 13, file: f.file, laid: numbers.get(groupOf(f.file)), paints: all, part: all.findIndex(paint => alike(paint, paintOf(f))) })

@@ -99,8 +99,8 @@ struct Caption {
 pub struct Sight {
     captions: List<Caption> = List<Caption>()
     feet: (f64, f64, f64)? = none
-    yaw: f32 = 0.0f32
-    pitch: f32 = 0.0f32
+    pub yaw: f32 = 0.0f32
+    pub pitch: f32 = 0.0f32
     sneaks: bool = false
     creative: bool = false
 }

@@ -25,6 +25,7 @@ import { hit, listen } from '../lib/survival/entities.js'
 import { StageContext } from '../lib/survival/context.js'
 import { hurried, packsMade } from '../lib/survival/packs.js'
 import { isSwing, moves } from '../lib/survival/stages/swing.js'
+import { seeCritical } from '../lib/survival/stages/blows.js'
 import { nameOf, says } from '../lib/survival/stages/mob-names.js'
 import { bow, woodOf, woods } from '../lib/survival/stages/mob-looks.js'
 import { Sight } from '../lib/survival/stages/other-player.js'
@@ -35,6 +36,29 @@ import { OwnScreen, Screen, menuNames, menuOf, predictIn } from '../lib/survival
 import { translationFaults } from '../lib/e2e.js'
 
 const stack = (name, count = 1, components = {}) => ({ name, count, components })
+
+test('the second player can see a critical hit after the server has counted the damage', async () => {
+  const problems = []
+  const packets = []
+  const theirs = { since: (at, re) => packets.filter(p => p.at >= at && re.test(p.name)) }
+  const ctx = {
+    protocol: 47,
+    problem: reason => problems.push(reason),
+    async until (ready) {
+      packets.push({ at: 11, name: 'animation', data: { entityId: 7, animation: 4 } })
+      if (!ready()) packets.push({ at: 12, name: 'entity_status', data: { entityId: 7, entityStatus: 2 } })
+      return ready()
+    }
+  }
+  await seeCritical(ctx, theirs, 10, 7)
+  assert.deepEqual(problems, [])
+  // An earlier hit and one on the wrong animal do not count.
+  await seeCritical(ctx, theirs, 13, 7)
+  assert.equal(problems.length, 2)
+  problems.length = 0
+  await seeCritical(ctx, theirs, 10, 8)
+  assert.equal(problems.length, 2)
+})
 
 test('the console\'s item data is read as Calcite prints it', () => {
   assert.deepEqual(parseSnbt('[{count: 5, Slot: 0b, id: "minecraft:birch_log"}, {components: {"minecraft:lore": ["a \\"b\\"", {text: \'c\'}], "minecraft:damage": 7}, count: 1, Slot: 20b, id: "minecraft:iron_sword"}]'), [

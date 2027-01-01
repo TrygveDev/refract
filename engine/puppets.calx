@@ -20,11 +20,11 @@ module puppets
 
 import alike.{NONE, doubles, floats, half, pair, shorts, stand}
 import drawn.{Drawn, ID, told}
-import textures.bones.{JOINT, SMALL_JOINT, Vec}
+import textures.bones.{JOINT, LEANS, RISES, SMALL_JOINT, Vec}
 import textures.looks.{How, MOB_BASE}
-import turning.{as_head, way}
+import turning.{PI, after, around, as_head, way}
 import types.lpvec
-import types.patch.{CUSTOM_MODEL_DATA, DAMAGE, DYED_COLOR_778, ITEM_MODEL, UNBREAKABLE}
+import types.patch.{CUSTOM_MODEL_DATA, DAMAGE, DYED_COLOR_778, GLINT, ITEM_MODEL, UNBREAKABLE}
 import wire.{MAX_STRING, Uuid, Writer, angle_to_degrees}
 
 /// How many ticks a game takes for a move.
@@ -34,6 +34,8 @@ pub const TICKS: i32 = 3
 /// for last. That one also forgets where a boat was to go once its own player steers it (`Boats.lets_go`). Read in the jars of 1.9.4, 1.12.2, 1.13.2, 1.14.4 and 1.15.2.
 pub const BY_HASH: i32 = 477
 pub const SORTED: i32 = 573
+/// The first (1.11) whose small stands hold things as large ones do. Before that all of it leans back and is higher (`textures.bones.LEANING`).
+pub const STRAIGHT: i32 = 315
 /// The bits of a hash that say where in the client's table a number is, for as many entities as it ever has. The table is read from its end, and has 32 places or twice, four times and
 /// so on as many, of which up to three quarters are taken. What finds its place taken gets the next free one, and behind the last place comes the first.
 const IN_TABLE: u32 = 0xFFF
@@ -176,6 +178,8 @@ pub struct Stand {
     high: f64
     /// The hand it holds something in, or nothing if it is there for its head.
     hand: Hand? = none
+    /// Whether the game leans it back there.
+    leans: bool = false
     /// Where the client was told that it is, in parts of a block, and where the client has it on its way there.
     at: [i64; 3] = [0, 0, 0]
     seen: [f64; 3] = [0.0, 0.0, 0.0]
@@ -192,8 +196,9 @@ impl Stand {
     pub fn bare(id: i32) -> Stand { return Stand { id: id, small: true, lit: true, thin: true, told_thin: true, known: true, high: 0.0 } }
 
     /// One that holds something in `hand`. It has a size, which is in the mob's own box, or it would be black up to 1.16.1 and gone as soon as its feet are out of sight.
-    pub fn holding(id: i32, small: bool, hand: Hand) -> Stand {
-        return Stand { id: id, small: small, lit: false, thin: false, told_thin: false, known: true, high: if small { SHOULDER / 2.0 } else { SHOULDER }, hand: some(hand) }
+    pub fn holding(id: i32, small: bool, hand: Hand, client: i32) -> Stand {
+        let leans = small and client < STRAIGHT
+        return Stand { id: id, small: small, lit: false, thin: false, told_thin: false, known: true, high: if leans { SHOULDER / 2.0 + RISES } else if small { SHOULDER / 2.0 } else { SHOULDER }, hand: some(hand), leans: leans }
     }
 
     /// One that wears a block. Its middle is so far above the joint, as a game holds it.
@@ -290,7 +295,7 @@ impl Strings {
                     s.at[axis] = parts(to[axis])
                     s.seen[axis] = f64.nearest(s.at[axis]) / PARTS
                 }
-                s.turn = as_head(turns[i - 1])
+                s.turn = held(s, turns[i - 1])
                 var w = Writer.new()
                 w.varint(s.id)
                 w.uuid(Uuid { most: UUIDS, least: i64(s.id) })
@@ -454,7 +459,7 @@ impl Strings {
         for s in mut p.stands {
             i += 1
             if s.high == 0.0 { continue }
-            let to = as_head(turns[i - 1])
+            let to = held(s, turns[i - 1])
             var same = true
             for axis in 0usize..3 { if way(to[axis] - s.turn[axis]).abs() > SEEN { same = false } }
             if same { continue }
@@ -469,19 +474,21 @@ impl Strings {
     }
 }
 
-/// The stack that looks like model `model`: of `kind` where that is how worn it is, and in `color` where it isn't.
-pub fn looks_like(w: mut Writer, how: How, kind: i32, model: i32, color: i32) {
+/// The stack that looks like model `model`: of `kind` where that is how worn it is, and in `color` where it isn't. If it `shines`, it does as what is enchanted.
+pub fn looks_like(w: mut Writer, how: How, kind: i32, model: i32, color: i32, shines: bool = false) {
     w.varint(1)
+    let more = if shines { 1 } else { 0 }
     if how == How.Worn {
         w.varint(kind)
-        for n in [3, 0, DAMAGE, model, UNBREAKABLE, CUSTOM_MODEL_DATA, 1] { w.varint(n) }
+        for n in [3 + more, 0, DAMAGE, model, UNBREAKABLE, CUSTOM_MODEL_DATA, 1] { w.varint(n) }
         // Says that the wear is meant as it is (`steps.s777_778.looks`).
         w.f32(f32.nearest(MOB_BASE))
         for _ in 0..3 { w.varint(0) }
+        if shines { glints(mut w) }
         return
     }
     w.varint(CARRIER)
-    w.varint(if how == How.Model { 3 } else { 2 })
+    w.varint((if how == How.Model { 3 } else { 2 }) + more)
     w.varint(0)
     w.varint(CUSTOM_MODEL_DATA)
     w.varint(1)
@@ -493,6 +500,12 @@ pub fn looks_like(w: mut Writer, how: How, kind: i32, model: i32, color: i32) {
         w.varint(ITEM_MODEL)
         w.string(String("refract:mob"), MAX_STRING)
     }
+    if shines { glints(mut w) }
+}
+
+fn glints(w: mut Writer) {
+    w.varint(GLINT)
+    w.bool(true)
 }
 
 /// Where in its table a client of 1.14 has the entity `id`: `HashCommon.mix` of the library it uses, but for the bits a small table leaves out.
@@ -515,6 +528,9 @@ pub fn drawn_early(id: i32) -> bool {
     for bit in 0u32..7 { if (at >> bit) & 15 == 15 { return false } }
     return true
 }
+
+// The turn of what a stand has, as it is told.
+fn held(s: Stand, turn: [f64; 4]) -> [f64; 3] { return as_head(if s.leans { after(around(0, -LEANS * PI / 180.0), turn) } else { turn }) }
 
 // What a stand is told of its size.
 fn looks(s: Stand) -> u8 { return (if s.small { SMALL } else { 0 }) | (if s.told_thin { NO_SIZE } else { 0 }) }
