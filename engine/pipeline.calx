@@ -2477,7 +2477,8 @@ impl Translator {
         let routes = self.routes.copy()
         let watch = routes.value.taken else return
         if self.server_state(Bound.Serverbound) != State.Play or self.client_state(Bound.Serverbound) != State.Play { return }
-        let rest = watch.goes_on(mut self.taking, self.hands, self.digger.now) else return
+        let rest = watch.goes_on(mut self.taking, self.hands, (self.sight.yaw, self.sight.pitch), self.digger.now) else return
+        self.doings.goes_on_from(rest.on)
         let first = out.to_server.len()
         for (id, body) in rest.packets {
             self.hops_left = MAX_HOPS
@@ -2823,7 +2824,7 @@ impl Translator {
                 if let one = push { self.send_all([one], mut out) }
                 return
             }
-            if watch.watched().contains(id) {
+            if watch.watches(id) {
                 var r = Reader.new(body.copy())
                 // One that can't be read is reported by the step that reads it.
                 if let err(_) = watch.sits(mut self.jets, id, mut r, self.digger.now) {}

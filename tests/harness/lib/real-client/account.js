@@ -35,7 +35,7 @@ const pem = (key, type, name) => `-----BEGIN RSA ${name} KEY-----\n${key.export(
 /**
  * The service for the player `name`, on `port`, or on a free one with 0. `client` is what the game is started with and `server` what Calcite is.
  * `asked` has the paths they asked for, without what was in the questions. Without `chatKey` the player gets none. `another` adds a player
- * who is no game of Mojang's, and gets no chat key.
+ * who is no game of Mojang's. They get no chat key but with `certify`, by their UUID.
  */
 export async function startAccount (port, name, { chatKey = true } = {}) {
   const players = []
@@ -110,6 +110,7 @@ export async function startAccount (port, name, { chatKey = true } = {}) {
     asked,
     origin,
     another,
+    certify: keys.certify,
     client: { origin, id, token },
     server: { args: [`-Dminecraft.api.discovery.host=${origin}/discovery`], properties: { 'online-mode': true } },
     close: () => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)) }

@@ -410,6 +410,11 @@ impl Geysers {
     /// The server's packets that are looked at.
     pub fn watched(self) -> List<i32> { return [self.payload, self.login, self.respawn, self.spawn, self.removed, self.riders, self.asks] }
 
+    /// Whether packet `id` is one of them.
+    pub fn watches(self, id: i32) -> bool {
+        return id == self.spawn or id == self.removed or id == self.riders or id == self.asks or id == self.login or id == self.respawn
+    }
+
     /// Follows what the player sits on, and how late the client hears, through the server's packet `id`, which `r` is at the start of. It comes in tick `now`.
     pub fn sits(self, t: mut Jets, id: i32, r: mut Reader, now: i64) ! Error {
         if id == self.asks { t.asked = some(now) } else if id == self.spawn {
