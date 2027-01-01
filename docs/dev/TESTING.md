@@ -1021,7 +1021,7 @@ with the thirteen stages from `storage` on.
 | `shield` | A shield in the main hand, and one in the off hand, stops a blow from the front while the button is down and none afterwards. A second player sees it raised. An axe knocks it aside for five seconds, and the client is told. On 1.8 the button of the sword does it. |
 | `beside-a-spear` | From 1.9 to 1.21.10: a client can't raise the shield in the other hand while it holds a spear, and it can again, and the shield stops a blow, once the spear is in another slot, thrown away, in the other hand, moved by a click, taken by a command or broken, and after a death and in another world. Up to 1.21.4 an axe that hits meanwhile still has the shield rest for what is left of its five seconds (`engine/steps/s777_778/hand.calx`). `from-a-spear-to-the-shield.json` and `what-becomes-of-a-spear.json` in `tests/harness/scenes/` show it in Mojang's own games. |
 | `missiles` | An arrow from a drawn bow, one picked up again, a snowball, an egg, an ender pearl, a bottle of experience, a wind charge, a splash and a lingering potion fly for the client and a second player, do what they should and leave the hand. A fishing line hangs on the player, takes hold of a cow and pulls it. |
-| `effects` | Every lasting effect, one at a time, shows under its own name with its strength and time and goes when it is cleared. An effect the client lacks doesn't become one that changes how it moves, sees or digs; Darkness as Blindness is meant. An effect without an end doesn't run out. |
+| `effects` | Every lasting effect, one at a time, shows under its own name with its strength and time and goes when it is cleared. An effect the client lacks doesn't become one that changes how it moves, sees or digs; Darkness as Blindness is meant, which comes and goes. An effect without an end doesn't run out. |
 | `mob-looks` | Thirteen boats and rafts have their own wood, and one of a wood the client lacks has the wood its boat item gets. 1.8 has only the oak boat. Each points the way it does on the server. On 1.20.6 and 1.21.1 a young dolphin, squid and glow squid and a small and a large salmon have their size, and the young ones grow up. What stands in for a copper golem (1.20.5 to 1.21.8), a shulker (1.8), a resting fox (up to 1.13.2) and a frog of each kind (up to 1.18.2) has its size, seat or colour. Up to 1.12.2 cod, salmon, tropical fish and pufferfish are their items, which go where the fish go and are gone with them. With `--packs` 1.9 to 1.12.2 have models of them instead, on armor stands nobody sees, others for each kind, which do the same. |
 | `joins-by-mobs` | With `--packs`: three players join at once beside a copper golem and a fox that get another thing into their hand in every tick. One says no to the pack, one yes, and one yes after three seconds. Nobody is thrown out, and in the end each mob has in its hand what the server says, or its stand-in has nothing where Refract draws the mob itself. Such mobs also stand where the bot comes in as the first player of the server, for whom Refract still has to read how their parts are joined. |
 | `mannequin` | A mannequin with a name, a skin, a sword and a helmet is a player for a client before 1.21.9: with the skin, both things and the name, and a new name when it gets one. From 1.9 on the name is over the line, on an armor stand, and the line is on one too or on a potion cloud, or is the figure's own name on 1.15 to 1.19.3. It crouches when it is told to. It is hit and loses health. It isn't in the list of players: from 1.19.3 on never, and before that not once the player has looked at it for some seconds. Nothing is left of it when it is gone, and one without a name shows none. What it looks like is in `tests/harness/scenes/mannequins.json`, and with the skins of real players in `mannequin-skins.json`, for [Mojang's own client](REAL_CLIENTS.md). |
@@ -1337,6 +1337,17 @@ silence each bot met is measured.
 `--standstill 1.8.9,1.9.4,1.11,1.12.2` is about [games that read nothing while they load a pack](LEGACY_TEXTURES.md#2-other-packs-refusals-and-failures). Four bots of each version neither read nor send from 3 seconds before the server's next question on. Three wake up, two after 25 seconds
 and one after 10, answer what they were asked, and must still be there 35 seconds later. The fourth never does, and the server must let it go within 33 seconds. One of the three stands still from its yes on, as a game that has the pack already, and the others
 once they have said that it is fetched. Without `standstill.calx` those who stood still for 25 seconds from there on, and those never heard of again, were gone after 18 seconds, and with it only the latter are let go, after 30 (28 December, Calcite 1.0.2, on Windows). The nightly plays it on 1.9.4 and 1.12.2.
+
+`long-load.js` is about what such a player sees once their game goes on, up to 1.11.2, where Refract [keeps back](LEGACY_TEXTURES.md#2-other-packs-refusals-and-failures) what the server sends meanwhile. The pack comes in the world, each bot has a line of its own with 100 ms each way, and reads and sends nothing from its word that it has the pack on.
+In the fight that lasts 8 seconds, with a zombie beside them. One walks, one is moved by a `/tp` and one dies in the middle of it. The server says a number and changes a block every 250 ms: all must come in that order and within a round trip and half a second, and in the end the server and the game must have the player in the same place. 1.12.2 shows how it is without anything kept back.
+`--crowd 20` has so many players on 1.8.9 stand still for 20 seconds in a natural world. One of them is where 32,768 blocks change ten times a second. That one must reach the 4 MiB that are kept at most, get what comes after that at once and stay. The others must get nothing but the question. `--against <refract.calcite>` plays another build after this one. The nightly plays all of it on 1.8.9 and 1.11.2.
+
+| 1 January 2027, on Windows | `main` before it | With it |
+|---|---|---|
+| Everything from before is there, 1.8.9 and 1.11.2 | after 182 to 183 ms | after 262 to 367 |
+| The player sees that they died | after 71 to 117 ms | after 259 to 365 |
+| Kept for one of twenty in 20 seconds | nothing | 0.6 MB |
+| Kept for the one with too much | nothing | 4.0 MiB, then they got it at once and stayed |
 
 With `--velocity` they come through a [Velocity](#behind-velocity) that forwards nothing, and the answer also says what the proxy and the server wrote about who was let go, and when. That is no setup anybody is told to have: one that signs what it forwards refuses these versions.
 *Verified end to end* with 1.9.4 and 1.12.2 on 28 December 2026, Velocity 4.4.1, on Windows. The other two rows are from a `velocity.toml` changed by hand:
@@ -2132,8 +2143,20 @@ gives a player's packets of a tick to the plugin in one call, and a tick with 50
 | 50 in a village | 26.8 to 31.3, 107 % | 18.2 to 17.8, 100 % |
 | 20 in a town, without the pack | 7.0 to 7.2, 102 % | 9.3 to 9.2, 99 % |
 
-So `main` costs a little more than 0.5.0, and nearly all of it is the compiler: the Calx we build with since #1027 looks its thread variables up more than three times as often ([ROADMAP](ROADMAP.md)). Everything that came in since 0.5.0 costs next to nothing by itself.
+So `main` of that day cost a little more than 0.5.0, and nearly all of it was the compiler: the Calx of #1027 had each function look the thread variables up by itself, 27,929 lookups in the plugin where the one of 0.5.0 has 8,586. Everything that came in since 0.5.0 costs next to nothing by itself.
 Nobody was thrown out and no call was over its time.
+
+Since #1139 the plugin is built with a Calx that has #371, and after a new profile. *Measured* in turn with `main` just before it (`d139339b2`), three evenings with each on one machine for each pair (runs 53053609575 and 53054368164). What a call takes of what it took:
+
+| | In a village | 20, the usual evening, with the pack | 20, the same without the pack | 12 among 20 newer mobs |
+|---|---|---|---|---|
+| Linux x64 | 50 players, 78 % | 79 % | | 79 % |
+| Windows | 30 players, 94 % | 91 % | 89 % | 92 % |
+
+Nobody was thrown out in the 42 evenings, and no call was over its time.
+
+A step's storage stays where it is while its handlers run, where it was moved there and back for every packet before. *Measured* the same way on Linux x64, with the same Calx and a new profile on both sides (run 53057219339), a call took 92 % with 50 in a village, 92 and 97 % with 20 on the usual evening
+with the pack, on a machine each, and 94 % with 12 among 20 newer mobs. It counts as more loop turns in `small-packets.js`, because `std.memory.swap` copies in small loops, which are counted, and a move isn't.
 
 ### What a profile gives
 

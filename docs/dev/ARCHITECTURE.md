@@ -127,6 +127,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   guess.calx            What such a client shows after a click, by the rules of its own game.
   checksums.calx        What a client from 1.21.5 on means by the checksum of a stand-in it clicks on.
   kept_packs.calx       Which resource packs a client has, so that it keeps them when the server restarts under it.
+  long_load.calx        Lets a game up to 1.11.2 take longer than half a minute to load a pack: sends it nothing meanwhile but a question that it answers when it is done.
   session.calx          Per-connection storage and per-side protocol states.
   settings.calx         The operator's settings: the catalog, and one connection's values.
   diag.calx             What one connection lost, consumed or substituted, for debug mode.
