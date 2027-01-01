@@ -16,10 +16,11 @@ const FROM: i32 = 107
 /// The last protocol (1.19.3) where the pack lends a block that takes every click to one that takes none.
 const LENT_TO: i32 = 761
 
-/// Block states of 26.4.1: cherry wood and chiseled soulshale, which go as a note block or a dispenser with the pack, the one up to 1.19.2 and the other on 1.19.3. A sculk sensor goes as a daylight detector without the pack on 1.9 to 1.16.5.
+/// Block states of 26.4.1: cherry wood and stripped poplar wood, which go as a note block with the pack, the one up to 1.19.2 and the other on 1.19.3, and chiseled soulshale, which takes no click on 1.19.3. A sculk sensor goes as a daylight detector without the pack on 1.9 to 1.16.5.
 const WOOD: i32 = 226
 const STRIPPED: i32 = 253
 const SOULSHALE: i32 = 33215
+const POPLAR: i32 = 265
 const STONE: i32 = 1
 const TUNED: i32 = 681
 /// A bookshelf that faces north, and a respawn anchor without a charge and with one.
@@ -227,7 +228,7 @@ impl Player {
 }
 
 // The client's block for it takes every click, and the server's does nothing.
-fn lent(client: i32) -> i32 { return if client < 761 { WOOD } else { SOULSHALE } }
+fn lent(client: i32) -> i32 { return if client < 761 { WOOD } else { POPLAR } }
 
 @test
 fn a_click_on_a_lent_block_goes_on() ! Error {

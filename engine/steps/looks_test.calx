@@ -57,7 +57,7 @@ const CLIENTS: [i32; 2] = [47, 754]
 // 26.4 states and items.
 const LITTER: i32 = 35813
 const CHERRY_PLANKS: i32 = 20
-const BAMBOO_PLANKS: i32 = 28
+const CHERRY_WOOD: i32 = 226
 const POLISHED_DEEPSLATE: i32 = 36304
 const RESIN_BRICKS: i32 = 11069
 const DEAD_BUSH_ITEM: i32 = 256
@@ -2860,11 +2860,11 @@ fn hurried(rig: mut Rig, state: i32, tool: str) -> bool {
     return not told.is_empty()
 }
 
-// With a pack the client digs a newer block as fast as the one that has its look, not as the stand-in. Bamboo planks go as oak planks, and cherry planks as terracotta, which an axe is no good for.
+// With a pack the client digs a newer block as fast as the one that has its look, not as the stand-in. Cherry wood goes as a wood of its time without it, and cherry planks as terracotta, which an axe is no good for.
 @test
 fn a_block_with_a_look_is_dug_at_the_speed_of_its_carrier() {
     let (axe, pickaxe) = ("minecraft:iron_axe", "minecraft:iron_pickaxe")
-    for (client, state, tool, plain, dressed) in [(754, BAMBOO_PLANKS, axe, false, true), (754, CHERRY_PLANKS, axe, true, true), (754, POLISHED_DEEPSLATE, pickaxe, true, false), (767, RESIN_BRICKS, pickaxe, true, false)] {
+    for (client, state, tool, plain, dressed) in [(754, CHERRY_WOOD, axe, false, true), (754, CHERRY_PLANKS, axe, true, true), (754, POLISHED_DEEPSLATE, pickaxe, true, false), (767, RESIN_BRICKS, pickaxe, true, false)] {
         for (answer, helped) in [(DECLINED, plain), (LOADED, dressed)] {
             var rig = Rig.new(client, ON)
             rig.login()
@@ -3226,7 +3226,7 @@ fn every_item_there_and_back(client: i32) ! Error {
         if look.rests {
             let (usual, _) = try there_and_back(mut without, item)
             assert(looks.how == How.Worn and held == usual, "{client}: {item} is {to_hex(held)} in the hand, and {to_hex(usual)} without the pack")
-        } else if (item == GOAT_HORN or (item >= BUNDLE and item <= LAST_BUNDLE)) and looks.items.any(|i| i.id == item + GUARD) {
+        } else if (item == GOAT_HORN or item == BRUSH or (item >= BUNDLE and item <= LAST_BUNDLE)) and looks.items.any(|i| i.id == item + GUARD) {
             // What is held up there is a shield.
             let mark = if client < 393 { looks.items[looks.items.position(|i| i.id == item + GUARD)!].look } else { 0 }
             assert((try item_in(held, client)) == plain[usize.wrap(SHIELD)] + mark, "{client}: {item} is {to_hex(held)} in the hand")
