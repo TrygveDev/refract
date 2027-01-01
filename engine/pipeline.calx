@@ -1162,9 +1162,6 @@ pub struct Output {
     /// remember from now on (`Ctx.remember`).
     pub recall: bool
     pub remember: String?
-    /// Places a handler asked for the blocks around (`Ctx.ask_around`): of the six beside each, send
-    /// the client those `textures.looks.turns` names, in the same way.
-    pub around: List<Position>
     /// The blocks the player has started to dig and the engine wants to know of (`dig_speed`): send the
     /// client a `custom_payload` on `dig_speed.CHANNEL`, as a packet of the server's, with the place as
     /// it was packed, the block state there (varint) and the name of the item in the player's hand. A
@@ -1240,7 +1237,7 @@ pub struct Output {
 impl Output {
     pub fn new() -> Output {
         return Output {
-            bytes: [], to_client: [], to_server: [], close: none, asks: [], recall: false, remember: none, around: [],
+            bytes: [], to_client: [], to_server: [], close: none, asks: [], recall: false, remember: none,
             digs: [], picks: [], looks: [], halves: [], springs: none, aims: [], tried: [], packs: [], awaits: false, discs: none, larger: none, sheets: false, skins: [], wakes: false, wakes_each: false, resend: false, chunks: [], lights: [], chat_refused: false, steers: none,
             problems: [],
         }
@@ -1255,7 +1252,6 @@ impl Output {
         self.asks.clear()
         self.recall = false
         self.remember = none
-        self.around.clear()
         self.digs.clear()
         self.picks.clear()
         self.looks.clear()
@@ -3836,7 +3832,6 @@ impl Translator {
                 },
                 Effect.HoldOn(ticks) => if let h = mut self.held { h.wait(ticks) },
                 Effect.Remember(what) => out.remember = some(what.copy()),
-                Effect.AskAround(place) => out.around.push(place),
                 Effect.AskAim(aim) => {
                     // Any other item tells what it was used on, also there.
                     let slot = self.hands.hand()

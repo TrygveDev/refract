@@ -1,0 +1,370 @@
+{
+ "commands": [
+  "time set noon",
+  "gamerule advance_time false",
+  "gamerule spawn_mobs false",
+  "gamerule random_tick_speed 0",
+  "kill @e[type=!player]",
+  "gamemode survival {player}",
+  "clear {player}",
+  "fill -2 -61 -12 68 -61 14 grass_block",
+  "fill -2 -60 -12 68 -56 14 air",
+  "setblock 2 -60 6 sticky_piston[facing=east]",
+  "setblock 3 -60 6 dirt",
+  "fill 2 -59 6 6 -59 6 stripped_poplar_log",
+  "fill 2 -60 5 6 -60 5 poplar_wood",
+  "fill 12 -61 6 15 -61 6 obsidian",
+  "setblock 12 -60 6 sticky_piston[facing=east]",
+  "setblock 13 -60 6 slime_block",
+  "setblock 13 -59 6 dirt",
+  "fill 12 -58 6 16 -58 6 stripped_poplar_log",
+  "fill 21 -60 6 23 -58 6 stripped_poplar_log",
+  "setblock 22 -60 6 oak_door[facing=north,half=lower]",
+  "setblock 22 -59 6 oak_door[facing=north,half=upper]",
+  "setblock 32 -60 6 sunflower[half=lower]",
+  "setblock 32 -59 6 sunflower[half=upper]",
+  "fill 31 -58 6 33 -58 6 stripped_poplar_log",
+  "fill 41 -60 6 43 -58 6 stripped_poplar_log",
+  "fill 42 -60 6 42 -59 6 air",
+  "item replace entity {player} hotbar.1 with oak_door 2",
+  "fill 2 -60 -10 6 -60 -10 stripped_poplar_log",
+  "setblock 2 -60 -9 sticky_piston[facing=east]",
+  "setblock 3 -60 -9 dirt",
+  "fill 2 -59 -9 6 -59 -9 stripped_poplar_log",
+  "fill 51 -60 6 54 -60 6 stone",
+  "fill 51 -58 6 54 -58 6 stripped_poplar_log",
+  "fill 51 -59 6 54 -59 6 air",
+  "fill 61 -60 6 64 -60 6 stone",
+  "fill 61 -59 6 64 -59 6 glass",
+  "fill 61 -58 6 64 -58 6 sand",
+  "fill 61 -57 6 64 -57 6 stripped_poplar_log",
+  "item replace entity {player} hotbar.2 with water_bucket"
+ ],
+ "steps": [
+  {
+   "key": "1"
+  },
+  {
+   "stand": [
+    4.5,
+    0,
+    10.5
+   ],
+   "look": [
+    4.5,
+    1,
+    6.5
+   ]
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "logs over a piston"
+  },
+  {
+   "record": "a piston pushes below logs",
+   "marks": "S>C play (block_change|multi_block_change|block_action)"
+  },
+  {
+   "command": "setblock 1 -60 6 redstone_block"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "cut": 1
+  },
+  {
+   "expect": "block 4 -60 6 minecraft:dirt"
+  },
+  {
+   "shot": "the piston is out"
+  },
+  {
+   "command": "setblock 1 -60 6 air"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": "block 3 -60 6 minecraft:dirt"
+  },
+  {
+   "shot": "the piston is in"
+  },
+  {
+   "stand": [
+    14.5,
+    0,
+    10.5
+   ],
+   "look": [
+    14.5,
+    1.5,
+    6.5
+   ]
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "shot": "logs over slime"
+  },
+  {
+   "command": "setblock 11 -60 6 redstone_block"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": "block 14 -59 6 minecraft:dirt"
+  },
+  {
+   "shot": "the slime has moved"
+  },
+  {
+   "stand": [
+    22.5,
+    0,
+    9.5
+   ],
+   "look": [
+    22.5,
+    0.5,
+    6.5
+   ]
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "shot": "a door below a log"
+  },
+  {
+   "record": "a door opens below a log",
+   "marks": "S>C play (block_change|multi_block_change|block_action)"
+  },
+  {
+   "right": 80
+  },
+  {
+   "wait": 900
+  },
+  {
+   "cut": 1
+  },
+  {
+   "expect": "block 22 -59 6 minecraft:oak_door[open=true]"
+  },
+  {
+   "shot": "the door is open"
+  },
+  {
+   "stand": [
+    22.5,
+    0,
+    9.5
+   ],
+   "look": [
+    22.09,
+    0.7,
+    7.0
+   ]
+  },
+  {
+   "wait": 600
+  },
+  {
+   "right": 40
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": "block 22 -59 6 minecraft:oak_door[open=false]"
+  },
+  {
+   "shot": "the door is shut"
+  },
+  {
+   "stand": [
+    32.5,
+    0,
+    9.0
+   ],
+   "look": [
+    32.5,
+    0.3,
+    6.5
+   ]
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "shot": "a sunflower below a log"
+  },
+  {
+   "left": 80
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": "block 32 -59 6 minecraft:air"
+  },
+  {
+   "shot": "the sunflower is gone"
+  },
+  {
+   "key": "2"
+  },
+  {
+   "stand": [
+    42.5,
+    0,
+    9.0
+   ],
+   "look": [
+    42.5,
+    0,
+    6.5
+   ]
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "shot": "room for a door"
+  },
+  {
+   "right": 80
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": "block 42 -59 6 minecraft:oak_door"
+  },
+  {
+   "shot": "a door is put in"
+  },
+  {
+   "key": "3"
+  },
+  {
+   "stand": [
+    52.5,
+    0,
+    9.0
+   ],
+   "look": [
+    52.5,
+    1.0,
+    6
+   ]
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "shot": "room for water below logs"
+  },
+  {
+   "record": "water is poured out below logs",
+   "marks": "S>C play (block_change|multi_block_change)|C>S play use_item"
+  },
+  {
+   "right": 80
+  },
+  {
+   "wait": 900
+  },
+  {
+   "cut": 1
+  },
+  {
+   "expect": "block 52 -59 6 minecraft:water"
+  },
+  {
+   "shot": "water below logs"
+  },
+  {
+   "stand": [
+    62.5,
+    0,
+    10.5
+   ],
+   "look": [
+    62.5,
+    2,
+    6.5
+   ]
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "shot": "sand below logs"
+  },
+  {
+   "record": "sand falls away below logs",
+   "marks": "S>C play (block_change|multi_block_change|spawn_entity)"
+  },
+  {
+   "command": "fill 61 -59 6 64 -59 6 air"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "cut": 1
+  },
+  {
+   "expect": "block 62 -59 6 minecraft:sand"
+  },
+  {
+   "shot": "the sand has fallen"
+  },
+  {
+   "stand": [
+    4.5,
+    0,
+    3.5
+   ],
+   "look": [
+    4.5,
+    0.5,
+    -8.5
+   ]
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "shot": "logs over a piston out of reach"
+  },
+  {
+   "command": "setblock 1 -60 -9 redstone_block"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": "block 4 -60 -9 minecraft:dirt"
+  },
+  {
+   "shot": "the piston out of reach is out"
+  },
+  {
+   "command": "setblock 1 -60 -9 air"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "the piston out of reach is in"
+  }
+ ]
+}
