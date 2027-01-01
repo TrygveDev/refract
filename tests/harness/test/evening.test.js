@@ -10,7 +10,10 @@ import { callerMoves } from '../lib/survival/driver-mineflayer.js'
 import { noteChunks, sameChunks, toldChunks } from '../lib/evening/chunks.js'
 import { callersIn, pluginsOwn } from '../lib/evening/measure.js'
 import { averages, joinsOf, orderOf } from '../lib/evening/pair.js'
-import { growing, readMspt, readProfile, readThreads, readTicks, summarize, told, wrong } from '../lib/evening/summary.js'
+import { ghosts } from '../lib/evening/more.js'
+import { WINDOWS } from '../lib/evening/visits.js'
+import { menuNames } from '../lib/survival/menu.js'
+import { growing, notClean, readMspt, readProfile, readThreads, readTicks, summarize, told, warnings, wrong } from '../lib/evening/summary.js'
 import { byName, recordIn, sizeOf } from '../lib/evening/weigh.js'
 
 /** A clock that is there as soon as somebody waits for it. */
@@ -226,6 +229,9 @@ test('the ticks of a profile are told whole, and Refract in them', () => {
   const ticks = Array.from({ length: 100 }, (_, n) => [(n + 1) * 1e6, n * 1e5])
   assert.deepEqual(readTicks({ ticks }), { ticks: 100, late: 50, whole: { mean: 50.5, middle: 51, p95: 96, p99: 100, most: 100 }, refract: { mean: 4.95, middle: 5, p95: 9.5, p99: 9.9, most: 9.9 } })
   assert.equal(readTicks(null), null)
+  const long = readTicks({ ticks, count: 12000, summary: { total_work_ns: 360e9, plugin_ns: 24e9 } })
+  assert.deepEqual(long.all, { ticks: 12000, whole: 30, plugins: 2 })
+  assert.equal(long.ticks, 100)
 })
 
 test('what a thread ran and waited is told for each tick', () => {
@@ -244,6 +250,14 @@ test('an evening comes down to memory a player, and what stayed after they left'
   assert.match(growing({ memory: { quarters: [180, null, 220, 240], grew: 24 } }, 30), /isn't known/)
   assert.deepEqual([s.done, s.failed, s.refract], [{ build: 3 }, { chest: ['47: never opened'] }, null])
   assert.ok(told(s).some(l => l.includes('chest failed 1x: 47: never opened')))
+})
+
+test('the heap is a peak and a slow join belongs to the whole session, outside the profile of play', () => {
+  const profiles = [2, 3, 4, 5, 6, 7].map((heap, i) => ({ at: 10000 * i, text: [`  refract (native)  1 ms  20 calls  5.0 µs a call  max ${i === 0 ? 9 : 1} ms  heap ${heap} MB`], mspt: [] }))
+  const s = summarize({ players: 1, samples: [], profiles, late: [], stray: [], marks: { empty: 0, coming: 0, playing: 0, leaving: 40000, left: 41000, end: 50000 }, people: [] })
+  assert.deepEqual(s.refract.peakHeap, [3, 4, 5, 6])
+  assert.equal(s.refract.longest, 1)
+  assert.equal(s.refract.longestIncludingJoins, 9)
 })
 
 test('two builds play in turn, so that a machine that slows down does so for both', () => {
@@ -372,4 +386,77 @@ test('what goes over the line counts large packets as a server packs them', () =
   const { bytes, packed } = sizeOf([{ payload: Buffer.alloc(100000) }, { payload: Buffer.alloc(3) }])
   assert.equal(bytes, 100003)
   assert.ok(packed < 300, String(packed))
+})
+
+test('a block only the game of a player has before their house is found, and one that is gone by the second look is not', async () => {
+  const wall = { x: -40, y: 141, z: -38 }
+  const shown = new Set()
+  let looks = 0
+  const player = new EveningPlayer({
+    n: 0, protocol: 758, port: 0, log () {}, strict: true,
+    // The server has nothing there.
+    ask: async command => { looks += /if blocks/.test(command) ? 1 : 0; if (looks === 3) shown.delete('late'); return ['Test passed'] }
+  })
+  assert.deepEqual([player.home.x, player.home.z], [wall.x, wall.z - 2])
+  player.client = {
+    block: p => p.y === 140 || (shown.has('ghost') && p.x === wall.x && p.y === wall.y && p.z === wall.z) || (shown.has('late') && p.y === 142) ? { air: false, name: p.y === 140 ? 'stone_bricks' : 'stone' } : { air: true, name: 'air' }
+  }
+  assert.deepEqual([await ghosts(player), looks], [[], 1])
+  shown.add('late')
+  assert.deepEqual([await ghosts(player), looks], [[], 3])
+  shown.add('ghost')
+  assert.deepEqual(await ghosts(player), [{ at: '-40 141 -38', problem: 'server has air, client shows stone' }])
+  // It is told once, however often they look.
+  player.told = new Set()
+  await player.lookAround('mine')
+  await player.lookAround('build')
+  assert.deepEqual(player.report.ghosts.map(g => [g.at, g.after]), [['-40 141 -38', 'mine']])
+})
+
+test('an evening that has to be clean says who was thrown out, what was shown wrong and what the log has', () => {
+  assert.match(notClean({ lost: [], ghosts: [], items: [], errors: ['340: bad pose'] }, [])[0], /bad pose/)
+  assert.match(notClean({ lost: [], ghosts: [], items: [], stray: ['missing player'] }, [])[0], /missing player/)
+  assert.deepEqual(notClean({ lost: [], ghosts: [], items: [] }, []), [])
+  assert.deepEqual(notClean({ lost: ['47 in build: kicked'], ghosts: [], items: ['47 after chest: slot 9'] }, ['Plugin refract stopped']), [
+    'thrown out 1x, such as 47 in build: kicked', 'left with wrong items 1x, such as 47 after chest: slot 9', 'faults of Refract in the log 1x, such as Plugin refract stopped'
+  ])
+  assert.deepEqual(warnings(['[12:00:00] [Server thread/INFO]: Eve1 joined', '[12:00:01] [Server thread/WARN]: Eve1 moved too quickly! 1.5,0.0,2', '[12:00:02] [Server thread/WARN]: Eve12 moved too quickly! 11.5,-3.0,2']), [['Eve moved too quickly! N,N,N', 2]])
+})
+
+test('the windows and the trade cover every menu the server opens, and a player can visit town between them', () => {
+  assert.deepEqual([...Object.keys(WINDOWS), 'merchant'].sort(), menuNames(779).sort())
+  const player = seed => new EveningPlayer({ n: 0, protocol: 340, only: ['town', 'windows', 'trade', 'bed', 'ride'], seed })
+  assert.deepEqual([...new Set(player(11).plan)].sort(), ['bed', 'ride', 'town', 'trade', 'windows'])
+  assert.equal(player(11).random(), player(11).random())
+  assert.notEqual(player(11).random(), player(12).random())
+})
+
+test('a lost connection during the last action is not an inventory mismatch or a success', async () => {
+  const player = new EveningPlayer({ n: 0, protocol: 340, only: ['build'], strict: true })
+  player.client = { quit: async () => {} }
+  player.build = async () => { player.client.ended = 'kicked' }
+  player.lookAround = async () => {}
+  let rounds = 0
+  const { lost, failed, items, did } = await player.play(() => rounds++ > 0)
+  assert.deepEqual(lost.map(l => l.why), ['kicked'])
+  assert.deepEqual([items, did, failed.build], [[], {}, ['kicked']])
+})
+
+test('an evening checks the inventory even on the last visit', async () => {
+  const player = new EveningPlayer({ n: 0, protocol: 340, ask: async () => [], strict: true })
+  player.client = { slots: () => [], cursor: () => ({}), quit: async () => {} }
+  const { items } = await player.play(() => true)
+  assert.deepEqual(items.map(i => i.problem), ['the game still holds something on its cursor'])
+})
+
+test('what a player could not do is in the report, and a village to go to is no way to play', async () => {
+  const player = new EveningPlayer({ n: 0, protocol: 758, port: 0, log () {}, ask: async () => ['Could not spread 1 entity'], only: ['village', 'die'], village: { x: 100, z: -40 } })
+  assert.deepEqual(player.plan, ['die', 'village'])
+  const client = { alive () {}, position: () => ({ x: 0, y: 141, z: 0 }), block: () => null, quit: async () => {} }
+  Object.assign(player, { join: async () => { player.client = client }, goHome: async () => {}, until: async () => false, random: () => 0.9 })
+  let rounds = 0
+  const { did, failed, lost } = await player.play(() => rounds++ > 0)
+  assert.deepEqual([did, lost], [{}, []])
+  assert.deepEqual(Object.keys(failed), ['village'])
+  assert.match(failed.village[0], /never came down on land: Could not spread/)
 })

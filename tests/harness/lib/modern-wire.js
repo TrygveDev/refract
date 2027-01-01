@@ -92,10 +92,12 @@ export class ModernClient {
     const payload = serializePacket(this.version, this.state, 'toServer', name, fields)
     const packet = checkedPacket(this.version, this.state, 'toServer', payload)
     if (packet.name !== name) throw new Error('serialized the wrong packet for ' + name)
-    this.socket.write(encodeFrame(payload, this.threshold))
+    this.write(encodeFrame(payload, this.threshold))
     if (name === 'set_protocol') this.report.client.announced = packet.data.protocolVersion
     this.log('C>S', name, packet.data)
   }
+
+  write (bytes) { this.socket.write(bytes) }
 
   read (chunk) {
     this.buffer = Buffer.concat([this.buffer, chunk])

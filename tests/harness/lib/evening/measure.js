@@ -154,8 +154,8 @@ export async function profiled (dir) {
     const file = fs.existsSync(folder) && fs.readdirSync(folder).find(f => f.endsWith('.calcite-profile.json'))
     if (!file) continue
     try {
-      const { summary, ticks } = JSON.parse(fs.readFileSync(path.join(folder, file), 'utf8'))
-      return { summary, ticks: ticks.map(t => [t.ns, t.plugin_ns]) }
+      const { summary, ticks, tick_count: count } = JSON.parse(fs.readFileSync(path.join(folder, file), 'utf8'))
+      return { summary, count, ticks: ticks.map(t => [t.ns, t.plugin_ns]) }
     } catch {}
   }
   return null

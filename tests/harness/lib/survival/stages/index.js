@@ -23,6 +23,7 @@ import use from './use.js'
 import fight from './fight.js'
 import blows from './blows.js'
 import shield from './shield.js'
+import besideASpear from './beside-a-spear.js'
 import missiles from './missiles.js'
 import swing from './swing.js'
 import mobNames from './mob-names.js'
@@ -41,6 +42,7 @@ import effects from './effects.js'
 import vitals from './vitals.js'
 import worlds from './worlds.js'
 import ownWorlds from './own-worlds.js'
+import pluginWorlds from './plugin-worlds.js'
 import modes from './modes.js'
 import elytra from './elytra.js'
 import bed from './bed.js'
@@ -94,6 +96,7 @@ import pockets from './pockets.js'
 import wearing from './wearing.js'
 import bundle from './bundle.js'
 import shelves from './shelves.js'
+import shelfSides from './shelf-sides.js'
 import usedOnce from './used-once.js'
 import stacks from './stacks.js'
 import hidden from './hidden.js'
@@ -146,10 +149,10 @@ export const STAGES = [
   effects,
   vitals,
   worlds, modes, elytra, bed, otherPlayer,
-  ownWorlds,
+  ownWorlds, pluginWorlds,
   fight,
   blows,
-  shield,
+  besideASpear, shield,
   missiles,
   swing,
   mobNames,
@@ -187,7 +190,7 @@ export const STAGES = [
   pockets,
   wearing,
   bundle,
-  shelves,
+  shelves, shelfSides,
   usedOnce,
   lateClick,
   lentClicks,

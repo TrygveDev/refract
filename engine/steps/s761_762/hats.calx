@@ -107,10 +107,11 @@ pub fn hat(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool, pi
         // A stand becomes a small one where it is.
         if had.rung == rung and (had.form == form or (had.form.is_worn() and form.is_worn())) {
             poses(mut ctx, had.id, had.stance, stance)
-            // One on its way is told every other tick.
-            let goes = rung.loose and elsewhere(had.at, at) and not (shown.is_moving() and ctx.now() - shown.went < EVERY)
+            // One on its way is told every other tick. A stand that is only turned stops where it is from 1.15 on, so it is told its place with that.
+            let goes = rung.loose and (elsewhere(had.at, at) or had.stance.faces != stance.faces) and not (shown.is_moving() and ctx.now() - shown.went < EVERY)
             if goes {
-                goes_on(mut ctx, shown.pile[0], had.at, at, if form.is_worn() { some(stance.faces) } else { none })
+                let (before, ahead) = shown.is_told(ctx.now())
+                goes_on(mut ctx, shown.pile[0], add(had.at, before), add(at, ahead), if form.is_worn() { some(stance.faces) } else { none })
                 shown.went = ctx.now()
                 where = at
             } else if had.stance.faces != stance.faces { turned(mut ctx, had.id, stance.faces) }

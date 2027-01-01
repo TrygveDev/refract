@@ -5,7 +5,7 @@ import { deflateSync } from 'node:zlib'
 import { dressBlocks, pairs, stateFile } from './blocks.js'
 import { blocks, stateOf, states, statesOf } from './data.js'
 import { Files } from './files.js'
-import { beneath, emptied, lain, owners, setAside, under, undrawn } from './under.js'
+import { asides, beneath, emptied, lain, owners, setAside, under, undrawn } from './under.js'
 import { oldStrangers, strangers } from './verify.js'
 
 const SLAB = [[0, 0, 0, 16, 8, 16]]
@@ -405,6 +405,41 @@ test('a shelf lies over a trapdoor that is lent, and so is what a click makes of
   assert.deepEqual(first.map(b => JSON.parse(b)), [{ from: [0, 0, 13], to: [16, 16, 16] }, { from: [0, 0, 11], to: [16, 4, 13] }])
   assert.ok(first === again && first !== other)
   assert.equal(lie(below, ['oak_shelf'], 498)[0].cracks, undefined)
+})
+
+test('a shelf has an open trapdoor of iron too, for a click at its side', () => {
+  const doors = ['north', 'south', 'west', 'east'].flatMap(facing => ['top', 'bottom'].flatMap(half => ['true', 'false'].flatMap(open => ['true', 'false'].flatMap(powered => ['true', 'false'].map(waterlogged => ({ facing, half, open, powered, waterlogged }))))))
+    .map((props, id) => ({ id, block: 'iron_trapdoor', props, wet: props.waterlogged === 'true', facts: { class: 'TrapDoorBlock', sound: 'iron' }, is: { key: props.open === 'true' ? props.facing : props.half } }))
+  const at = props => doors.find(d => Object.entries(props).every(([k, v]) => d.props[k] === v))
+  // What carriers.js says is spare: those with a signal.
+  const spare = () => doors.filter(d => d.props.powered === 'true').map(d => ({ ...d, to: at({ ...d.props, powered: 'false' }).id, only: true }))
+  const set = (protocol, more = []) => { const all = spare(); return { all, ...setAside(all, [...doors, ...more], id => id + 1000, protocol) } }
+  const { all, spare: left, empty } = set(772)
+  const iron = empty.filter(e => e.aside)
+  assert.deepEqual(iron.map(({ carrier: { props } }) => [props.facing, props.waterlogged]).sort(), ['east', 'north', 'south', 'west'].flatMap(f => ['false', 'true'].map(w => [f, w])))
+  for (const { carrier } of iron) {
+    assert.deepEqual([carrier.props.half, carrier.props.open, carrier.props.powered, carrier.as], ['top', 'true', 'false', carrier.id + 1000])
+    // A real one goes as the same from below, with a signal or without.
+    const twin = at({ ...carrier.props, half: 'bottom' }).id
+    assert.equal(carrier.to, twin)
+    assert.equal(all.find(c => c.props.half === 'top' && c.props.open === 'true' && c.props.facing === carrier.props.facing && c.wet === carrier.wet).to, twin)
+  }
+  // All that was spare still is, a shut one goes as before, and none of these lies under anything else.
+  assert.equal(left.length, 32)
+  assert.ok(all.filter(c => c.props.open === 'false').every(c => c.to === at({ ...c.props, powered: 'false' }).id))
+  assert.deepEqual(owners(empty.filter(e => e.aside)), [])
+  // The same for all shelves that face one way, with their boxes for the cracks somebody else makes. Up to 1.14.4 those would show nothing.
+  const outline = [[0, 0, 13, 16, 16, 16]]
+  const shelf = kind => ({ block: { facts: { class: kind }, looks: iron.map(({ carrier: { props, wet } }) => ({ props: { ...props }, wet, is: { outline } })) } })
+  const under = asides([shelf('ShelfBlock'), shelf('ShelfBlock')], empty, 772)
+  assert.deepEqual([...under.values()].map(one => one.as), iron.map(e => e.carrier.as))
+  assert.deepEqual([...under.values()][0].cracks.map(b => JSON.parse(b)), [{ from: [0, 0, 13], to: [16, 16, 16] }])
+  assert.equal([...asides([shelf('ShelfBlock')], empty, 498).values()][0].cracks, undefined)
+  assert.equal(emptied([{ unders: under }]).length, 8)
+  assert.deepEqual([asides([shelf('ChestBlock')], empty, 772).size, asides([], [], 772).size], [0, 0])
+  // Before 1.14 there is so little to spare that nothing is lent, and a game with shelves of its own needs none.
+  assert.deepEqual([set(404).empty.filter(e => e.aside), set(477).empty.filter(e => e.aside).length], [[], 8])
+  assert.deepEqual(set(773, [{ block: 'oak_shelf', props: {}, facts: { class: 'ShelfBlock' }, is: {} }]).empty.filter(e => e.aside), [])
 })
 
 test('each way a golem statue stands has its own state below, with the boxes its cracks are drawn on', () => {
