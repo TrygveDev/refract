@@ -31,6 +31,10 @@ const BEGINS = /Reloading ResourceManager: Default, /
 
 const CHAT = /\[CHAT\]/
 
+/** How many programs a slow game shares its processor with while it loads a pack, and for how long: a little more than a game may be silent without `long_load`. */
+const OTHERS = 4
+const SLOWED = 35000
+
 /**
  * Games that can stop at the click that joins, until the mouse or a key does something more. They draw a frame in the middle of the click and
  * read there what else was waiting, and the window library they come with then waits, on Linux, for what is taken already. The first bytes to
@@ -77,7 +81,7 @@ export function serverList (name, address) {
  * Starts the client `installed` describes and lets it join `server` ("host", "port") by itself.
  * Returns a handle with its log lines and the player's hands. With `sounds` its log says what it plays (heard.js).
  * With `byMenu` it isn't told of the server, and joins once it has loaded and `joinByMenu` is called.
- * A `slow` one has a single processor, and shares it with another program while it loads a server's pack.
+ * A `slow` one has a single processor, and shares it with others for the first 35 seconds in which it loads a server's pack.
  */
 export function startClient (installed, { display, dir, logFile, name, server, account, keys, options = {}, memory = '2G', sounds = false, byMenu = false, slow = false }) {
   // 1.17, told to join at start, draws the connect screen before it has the shaders for it and
@@ -145,14 +149,19 @@ export function startClient (installed, { display, dir, logFile, name, server, a
   if (slow) {
     waitForLine(proc, BEGINS, 300000).then(async () => {
       const [began, from] = [Date.now(), proc.lines.findIndex(l => BEGINS.test(l))]
-      const other = spawn('taskset', ['-c', '0', 'sh', '-c', 'while :; do :; done'], { stdio: 'ignore' })
+      const others = Array.from({ length: OTHERS }, () => spawn('taskset', ['-c', '0', 'sh', '-c', 'while :; do :; done'], { stdio: 'ignore' }))
+      const rest = () => { for (const other of others) other.kill('SIGKILL') }
+      const enough = setTimeout(rest, SLOWED)
       const loaded = () => {
         const made = proc.lines.findIndex((l, i) => i >= from && LOADED.test(l))
         return made >= 0 && proc.lines.slice(made).some(l => CHAT.test(l))
       }
       try {
         if (await within(300000, () => loaded() || !proc.alive()) && loaded()) loadedFor = Date.now() - began
-      } finally { other.kill('SIGKILL') }
+      } finally {
+        clearTimeout(enough)
+        rest()
+      }
     }).catch(() => {})
   }
 
