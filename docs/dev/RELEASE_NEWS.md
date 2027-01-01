@@ -10,8 +10,6 @@ Record later changes here when the pull request title alone would miss something
 Before the next release, move those details into its release files. Remove each line once you have covered it.
 
 - On 1.9 to 1.21.10 you can charge with a spear while you have a shield in your other hand. Up to 1.21.4 shields are white in their slots until you hold something else.
-- **On 1.8 to 1.11.2, players whose game takes more than half a minute to load the pack can stay now.** They were told "Timed out" the moment it was loaded. On a slow line the server can still let them go.
-  *For whoever makes the release:* leave the last sentence out once Calcite is out with a longer wait ([Calcite #2715](https://github.com/ellipog/calcite/pull/2715)), and say which version and setting it takes.
 - **On 1.14 to 1.21.8 with the pack, you can use what you hold at the sides, the back and the top of a shelf.** You can put a block there, eat and throw, as on 26.4. A click there used to do nothing. On 1.9 to 1.13.2, and without the pack, it works too but takes a moment.
 - On 1.19.4 to 1.20.2 with the pack, an oxidized copper door opens right at your click, and the block in your hand isn't put down for a moment. It sounds of wood when you hit it, like the other copper doors, and no longer of iron.
 - On 1.9 to 1.13.2 with the pack you can hold the button to blow a goat horn or empty a bundle. You can use a shield while the horn cools down.
@@ -58,6 +56,8 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.13 to 1.19.3 with the pack, what you hold works again while you look at newer blocks.** You couldn't eat, draw a bow, throw a pearl, raise a shield, empty a bucket or place a torch from your other hand on many of them, such as cherry wood and, up to 1.16.5, deepslate. On 0.5.0 too.
 - **On 1.15 to 1.18.2, pale moss blocks take a moment to dig with the pack**, instead of breaking in one click.
 - **On 1.18 to 1.19.3, the outline of a decorated pot is the size of the pot, with the pack.** It used to be a whole block.
+- **On 1.8 to 1.11.2, players whose game takes more than half a minute to load the pack can stay now.** They were told "Timed out" the moment it was loaded. On a slow line the server can still let them go.
+  *For whoever makes the release:* leave the last sentence out once Calcite is out with a longer wait ([Calcite #2715](https://github.com/ellipog/calcite/pull/2715)), and say which version and setting it takes.
 - **In online mode, players on 1.19.2 and older can chat while everyone else still signs**, with `unsigned-chat-for-older-versions=true` in `calcite.properties`. Until now secure chat had to be off for everybody.
   *For whoever makes the release:* only say this once Calcite is out with that setting ([Calcite #2710](https://github.com/ellipog/calcite/pull/2710)), and name the version.
   Then turn the two ways around in "Chat on a server in online mode" in `plugin/README.md` and in the log (`plugin/unsigned.calx`): `enforce-secure-profile=false` comes first there as long as no released Calcite has the setting.
