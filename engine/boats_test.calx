@@ -207,7 +207,8 @@ impl Client {
             // What hides a boat: how long, which way and how far it leans.
             assert(r.u8()! == 8 and r.varint()! == 1)
             _ = r.varint()!
-            for _ in 0..3 { _ = r.u8()! }
+            assert(r.u8()! == 9 and r.varint()! == 1)
+            _ = r.varint()!
             assert(r.u8()! == 10 and r.varint()! == 3)
             let leans = r.f32()!
             self.hidden = self.hidden.filter(|one| one != id)
@@ -1150,6 +1151,36 @@ fn stands_lean_over_where_there_are_no_displays() {
             }
             assert(most > 1.0 and most < 7.0 and least < -3.0 and least > -7.5, "{client} {rider}: {heads}")
             assert(heads[heads.len() - 1].abs() < 0.3, "{client} {rider}: {heads}")
+        }
+    }
+}
+
+// Somebody gets in or out, or the boat breaks, in each tick it rocks, and once after two hits in the same tick. Then the client has the boat's three stands, or nothing.
+@test
+fn nothing_is_left_of_a_boat_that_changes_while_it_rocks() {
+    for client in [107, 340, 477, 754, 761, 762, 764, 767, 775] {
+        for (first, then) in [(0, OTHER), (0, ME), (OTHER, 0), (ME, 0), (OTHER, ME), (0, BOAT), (OTHER, BOAT), (ME, BOAT)] {
+            for when in 0i64..10 {
+                var c = joined(client)
+                c.spawns("player", OTHER, 0.0)
+                c.spawns("poplar_boat", BOAT, 4.0)
+                if first != 0 { c.sit(BOAT, [first]) }
+                c.waits(6)
+                for ticks in 0i64..24 {
+                    if ticks < 10 and (then != BOAT or ticks <= when) { c.hit(ticks, 10.0) }
+                    if ticks == when {
+                        if then == BOAT { c.goes(BOAT) } else if then == 0 { c.sit(BOAT, []) } else {
+                            c.hit(ticks, 20.0, -1)
+                            c.sit(BOAT, [then])
+                        }
+                    }
+                    c.waits(1)
+                }
+                let said = "{client}: {first} then {then} at {when}"
+                assert(c.shows.is_empty() and c.clouds.is_empty(), said)
+                assert(c.wears.len() == (if then == BOAT { 0usize } else { 3 }), "{said}: {c.wears}")
+                for (id, _) in c.places { assert([OTHER, BOAT].contains(id) or c.wears.contains(id), "{said}: {id} is left") }
+            }
         }
     }
 }
