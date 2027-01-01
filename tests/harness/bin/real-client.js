@@ -742,6 +742,7 @@ run(async () => {
     if (s === 'join') return (t) => SCENARIOS.join(t, { stayMs: Number(values.stay) })
     if (Object.hasOwn(SCENARIOS, s)) return SCENARIOS[s]
     const scene = JSON.parse(fs.readFileSync(s, 'utf8'))
+    if (scene.more) Object.assign(scene, JSON.parse(fs.readFileSync(scene.more, 'utf8')))
     if (scene.items) scene.items = itemsOf(scene.items, version)
     for (const part of ['gallery', 'clicks']) if (scene[part]) scene[part] = galleryOf(scene[part], version)
     if (scene.world) Object.assign(world, worldOf(scene.world))
