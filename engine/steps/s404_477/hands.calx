@@ -86,7 +86,7 @@ impl Hands {
     pub fn aim(self, entity: i32, flags: u8) -> u8 {
         if flags & IN_USE != 0 or self.loaded.is_empty() { return flags }
         let hands = self.loaded.get(entity) else return flags
-        return flags | IN_USE | (if hands & 1 == 0 { IN_OFF_HAND } else { 0u8 })
+        return (flags & ~IN_OFF_HAND) | IN_USE | (if hands & 1 == 0 { IN_OFF_HAND } else { 0u8 })
     }
 
     /// Up to 1.13.2 a player takes up what is in the other hand only if they have put down what they were using (EntityLivingBase, 1.9.4 and 1.12.2 jars).
@@ -106,6 +106,7 @@ impl Hands {
         if now == 0 { _ = self.loaded.remove(entity) } else { self.loaded.insert(entity, now) }
         if self.others.contains(entity) { return none }
         let after = self.aim(entity, 0)
+        // A new stack in the hand that is up needs the word again, even when the pose stays the same.
         if before == after and (not charged or (slot == OFF and now & 1 != 0)) { return none }
         return some((before, after))
     }

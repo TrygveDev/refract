@@ -426,6 +426,7 @@ fn somebody_elses_crossbow_stays_up_until_it_is_fired_or_put_away() {
         assert(on[1..] == [up.copy()], "{on}")
         // Let go after loading, eat with the other hand, then aim again.
         check(mut t, "entity_metadata", "06 070000 ff", "06 060001 ff")
+        check(mut t, "entity_metadata", "06 070002 ff", "06 060001 ff")
         assert(shown(mut t, "entity_metadata", "06 070003 ff") == [down.copy(), other.copy()])
         assert(shown(mut t, "entity_metadata", "06 070000 ff") == [down.copy(), up.copy()])
         assert(shown(mut t, "entity_equipment", "06 00 {tag} 00 00")[1..] == [down.copy()])

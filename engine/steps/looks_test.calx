@@ -6766,6 +6766,9 @@ fn a_horn_and_a_bundle_are_a_shield_in_the_players_own_hands() ! Error {
             other.varint(i32.wrap(MOBS[..].position(|mob| mob.0 == "player")!))
             other.raw([0; 29])
             _ = rig.server("spawn_entity", other)
+            var chunk = Writer.new()
+            chunk.raw([0; 8])
+            _ = rig.server("map_chunk", chunk)
             for (item, up, usual) in [(GOAT_HORN, blows, resting), (RED_BUNDLE, empties, red)] {
                 for (slot, in_hand) in [(20, false), (OTHER_HAND, true), (HELD, true)] {
                     let (stack, back) = try there_and_back(mut rig, item, "0000", slot)
@@ -6780,7 +6783,8 @@ fn a_horn_and_a_bundle_are_a_shield_in_the_players_own_hands() ! Error {
                     w.u8(u8.wrap(slot))
                     for v in [1, item, 0, 0] { w.varint(v) }
                     rig.out = Output.new()
-                    _ = rig.server("entity_equipment", w)
+                    let got = rig.server("entity_equipment", w)
+                    assert(got == ["entity_equipment"], "{client}, {answer}: {id} has {item} in {slot}, {got} {rig.out.problems}")
                     let seen = if item == GOAT_HORN and blows and id == 78 and (slot == 0 or (slot == 1 and client >= 401)) { plain[usize.wrap(BOW)] } else { usual }
                     assert((try item_in(rig.out.body(rig.out.to_client[0])[2..].copy(), client)) == seen, "{client}, {answer}: {id} has {item} in {slot}")
                 }

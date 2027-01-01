@@ -120,7 +120,8 @@ impl Handler<Store> for Equipment {
         let where = try ctx.r.varint()
         var w = Writer.new()
         w.varint(id)
-        if ctx.store.kinds.get(id) == some(31) and where == 4 {
+        let kind = ctx.store.kinds.get(id)
+        if kind == some(31) and where == 4 {
             // Horse chest equipment used to be an integer metadata field: iron, gold or diamond. Leather is new, and iron as an item.
             let item = if try ctx.r.present() { try ctx.r.varint() } else { 0 }
             w.u8(16)
@@ -135,7 +136,7 @@ impl Handler<Store> for Equipment {
         let at = ctx.r.mark()
         try slot(ctx.store.down, mut ctx.r, mut w)
         ctx.to_client("entity_equipment", w)
-        if can_aim(ctx.words.client, where) and ctx.store.player != some(id) and ctx.store.kinds.get(id) == some(PLAYER) {
+        if can_aim(ctx.words.client, where) and ctx.store.player != some(id) and kind == some(PLAYER) {
             let end = ctx.r.mark()
             ctx.r.seek(at)
             let charged = try loaded(mut ctx.r)
@@ -156,7 +157,8 @@ fn loaded(r: mut Reader) -> bool ! Error {
     if item != 856 and item != 525 { return false }
     _ = try r.i8()
     if (try r.u8()) != 10 { return false }
-    _ = try r.u16()
+    let name = try r.u16()
+    try r.skip(usize(name))
     let (kind, start) = r.field_at("Charged") else return false
     if kind != 1 { return false }
     r.seek(start)
