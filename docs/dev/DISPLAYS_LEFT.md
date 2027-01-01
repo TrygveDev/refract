@@ -61,7 +61,7 @@ The rounds of one pack lie up to 1.8 s apart. The most it may take was half a se
 
 - Blocks that face the player, flat items that do and shine, and the small shadow a display can have.
 - Tridents, spyglasses, compasses, clocks, crossbows, bundles, lights, beds, banners and shields have the two sizes of a head, and up to 1.16.1 the flat ones among them face the player.
-- A glow item frame shines on 1.14 to 1.16.5 only with a stand over it that wears its look. Not begun.
+- A map in a glow item frame is as dark as its place is on 1.14 to 1.16.5. The rest of it glows with the pack ([how](LEGACY_TEXTURES.md#a-frame-that-glows)).
 - Who sits on a happy ghast sees an ordinary ghast up to 1.19.3. Several riders on one ghast weren't tried.
 - The red of a hurt glow squid is a little pale.
 - On 1.9.4 the pack has no room for another mob before some is made.

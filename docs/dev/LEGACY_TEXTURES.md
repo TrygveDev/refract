@@ -520,6 +520,19 @@ So from 1.16 on such a text is on empty maps, a mark for each line, with the pac
 - **They make the pack 0.31 MB larger**, of 3.7 to 4.8 MB. A game takes up to 0.4 seconds longer to load it (GitHub, 31 December 2026, six rounds each on 1.16.5, 1.18.2 and 1.19.3, run 53022233331). Each font has its pictures in memory, 20 MB for all of them. After four loads the whole game took 75 to 130 MB more there than with the pack before, and where the rest of that is wasn't looked for.
 - **A text that doesn't change costs nothing.** With 50 that all change every second, 20 players took 91 to 101 µs of a tick each on 1.16.5 to 1.19.3, where names took 66 to 75. The slowest of a hundred ticks went from 21 to 24 ms to 31 to 34, and none was over 50 (same run). All lines of a map are in one packet, so one that changes brings the others with it.
 
+#### A frame that glows
+
+1.14 to 1.16.5 have the plain item frame alone. A glow item frame is one of those there, and with the pack there are two displays of the engine's own over it (`engine/steps/s761_762/glowing.calx`), which the server doesn't know of:
+
+- **The item**, on a stand that burns, so that it is as bright as by a torch wherever it hangs. It has the model of its half size that displays have, in the same place.
+- **The glowing back**, a hair before that of the plain frame. A frame with a map has one that goes out to the edge of its block. The rest of the two frames is alike.
+
+The plain frame stays and is what the player clicks. The item in it has the number of the same model, which is next to nothing in a frame (`fixed` in `tools/textures/full.js`). So it still has its name for who aims at it, and a middle click finds it. The server and the player's slot get it without that number.
+
+- **A map stays as dark as its place is**, as only a frame shows one. So does what has no model of half its size: a compass, a clock, a crossbow, a trident, a bed, a banner and a shield.
+- **Only the nearest 48 frames within 32 blocks glow.** Each is two stands to draw. They are sought again once the player has gone a block, and one that glows does so until it is 36 blocks away.
+- **They make the pack 22 kB larger**, of 5.5 to 5.7 MB.
+
 #### The mark of a light block
 
 A light block is drawn as nothing. Who holds one in creative sees a picture in the place of each around them, with how bright it is. No game before 1.17 has that, and the block is air there. From 1.14 on a game draws a snowball

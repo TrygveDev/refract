@@ -125,6 +125,7 @@
   {"up_to": "1.16.5", "what": "a quick click breaks a candle. On 26.4.1 you have to hold the button briefly", "how": "measured", "while": "touch candle"},
   {"up_to": "1.16.5", "from": "1.9", "what": "with the pack, candle flames are as large as torch flames and appear within a second of lighting. Only the nearest 16 blocks with candles show flames", "how": "measured"},
   {"up_to": "1.16.5", "what": "with the default height settings, the pack hides clouds. Without the pack, clouds sit just above sea level", "how": "measured"},
+  {"up_to": "1.16.5", "what": "glow item frames are plain item frames. With the pack, the nearest 48 glow from 1.14 on, but for maps in them", "how": "its own game"},
   {"up_to": "1.16.5", "what": "a spyglass zooms in without showing its rim", "how": "measured"},
   {"up_to": "1.16.5", "from": "1.14", "what": "powder snow appears only after the server responds when you empty a bucket of it. If you click a wall, or play without the pack, your arm moves then too", "how": "read in code"},
   {"up_to": "1.16.5", "what": "without the pack, a lava cauldron looks like a lit furnace. Standing on it still burns you", "how": "measured"},
