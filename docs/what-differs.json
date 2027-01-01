@@ -222,6 +222,7 @@
   {"up_to": "1.8.9", "what": "with the pack, some newer blocks have their own textures, most only within about nine blocks. The rest look like similar blocks from 1.8", "how": "measured"},
   {"up_to": "1.8.9", "what": "you cannot place blocks where your game normally forbids them, such as a chest beside a matching double chest, a gate over empty space or a sapling on moss", "how": "measured"},
   {"up_to": "1.8.9", "what": "with the pack, a solid block placed directly under some newer full blocks or beside a horizontal log appears only after the server responds", "how": "measured"},
+  {"up_to": "1.8.9", "what": "a camel husk looks like a zombie horse and a camel like a cream horse", "how": "read in code"},
   {"up_to": "1.8.9", "what": "you cannot climb cave vines", "how": "measured"},
   {"up_to": "1.8.9", "what": "nearby campfires, glow berries and glow lichen go dark about once a minute for up to five seconds", "how": "measured"},
   {"up_to": "1.8.9", "what": "with the pack, nearby lanterns look like iron lanterns with a chain and a torch flame on top. Farther away they look like torches", "how": "measured"},
