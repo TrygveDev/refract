@@ -7,7 +7,7 @@ import step.{Ctx, Handler}
 import steps.s777_778.clientbound.{BYTE, LIVING_FLAGS, settle, show}
 import steps.s777_778.coats.{dig, hand_out, lay, look_aside, shut, smoke, touches, writes_again}
 import steps.s777_778.hand.{as_sent, item_of}
-import steps.s777_778.items.{BRUSH, SHIELD, Turns, own_only, turns}
+import steps.s777_778.items.{BRUSH, SHIELD, own_only, turns}
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.obstacles.{Place}
 import steps.s777_778.stonecutter.{INPUT}
