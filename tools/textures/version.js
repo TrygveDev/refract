@@ -27,9 +27,8 @@ import { LAST } from './wanted.js'
 // The first protocol (1.17) whose client learns from the server which tools dig a block.
 const TAGGED = 755
 // What has a look without a picture over it too, and lies over a block of its own form for who can reach it, on an armor stand. The first two are only where players put them. Of moss there can be a whole
-// floor, so only the nearest have one (`AT_HAND` in engine/steps/s777_778/laid.calx). Up to 1.16.5 a flower on a stand has three quarters of the light it has in the ground, and one would see it change 8 blocks
-// away, so there the dandelion keeps its look alone.
-const few = protocol => protocol < SHADERS ? /^(heavy_core|(pale_)?moss_carpet)$/ : /^(golden_dandelion|heavy_core|(pale_)?moss_carpet|shelf_mushroom)$/
+// floor, so only the nearest have one (`AT_HAND` in engine/steps/s777_778/laid.calx).
+const few = protocol => protocol < SHADERS ? /^(golden_dandelion|heavy_core|(pale_)?moss_carpet)$/ : /^(golden_dandelion|heavy_core|(pale_)?moss_carpet|shelf_mushroom)$/
 
 /** The first protocol whose models can go by how worn an item is. */
 export const WORN = 107

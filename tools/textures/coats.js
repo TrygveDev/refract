@@ -12,6 +12,7 @@ import { gray, paint } from './blocks.js'
 import { itemId } from './data.js'
 import { leans as offBy } from './facts.js'
 import { BRIGHT, FLAT_X, LEANS_BACK, ONE_SIDE, bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
+import { bloom, brightens, wilted } from './flowers.js'
 import { DEFINED, NAMED } from './items.js'
 import { SHADERS } from './shaders.js'
 import { dressMark, isMark, wrongMark } from './marks.js'
@@ -698,7 +699,28 @@ function bright (files, part) {
 // Where the lid of a chest that code.js made is joined, or nothing for all else.
 const hingeOf = (newest, part) => ours(part) ? newest.json(`models/${part.model}.json`).hinge : undefined
 
+// Whether a part is a flower over one of the game's own on a stand of 1.14 to 1.16.5, whose planes would lose some of their light there, and what flowers.js needs of it.
+const blooms = (protocol, newest, part, close) => close && brightens(protocol) && !ours(part) && isCross(newest, part)
+function planesOf (newest, part) {
+  const { elements, textures } = resolve(newest, part.model)
+  const faces = facesOf(newest, part, elements)
+  return { textures, faces, shows: (name, c, r) => alphaOf(newest, texture(textures, `#${name}`)).at[r * 16 + c] > 0 }
+}
+
+function dressBloom (files, part) {
+  const { textures, faces, shows } = planesOf(files.newest, part)
+  const { head } = onHead(files).display
+  const pictures = Object.fromEntries(faces.map(({ name }) => [name, textures[name]]))
+  Object.values(pictures).forEach(picture => files.texture(picture))
+  return bloom(files.protocol, faces, shows, GROW / 1000, WORN).map(({ elements, display }, i) => {
+    const name = `coat/bloom${i ? `_${i + 1}` : ''}/${bare(part.model).replace(/^block\//, '')}`
+    files.put(`assets/refract/models/${name}.json`, text({ textures: { particle: `#${faces[0].name}`, ...pictures }, elements, display: { head: { ...head, ...display, scale: display.scale.map(round) } } }))
+    return [`refract:${name}`, 0]
+  })
+}
+
 function dress (files, part) {
+  if (blooms(files.protocol, files.newest, part, part.near)) return dressBloom(files, part)
   if (isMark(part)) return [[dressMark(files, part, onHead(files).display?.head), part.wet ? MARK + 1 : MARK]]
   const out = []
   const { newest } = files
@@ -984,7 +1006,7 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
   const hinges = new Map()
   const shut = { has: file => files.has(file), json: file => hinges.has(file) ? { ...files.json(file), elements: shifted(hinges.get(file).map(n => n - 8), files.json(file).elements) } : files.json(file) }
   for (const [from, pattern, base, item] of blocks) {
-    const { block, bare: none, overs, unders, fills, pots } = coats.find(c => c.block.looks.some(l => l.states.includes(from)))
+    const { block, bare: none, overs, unders, fills, pots, close } = coats.find(c => c.block.looks.some(l => l.states.includes(from)))
     for (const look of block.looks) {
       for (const id of look.states) {
         const its = patterns[pattern][id - from].slice(1)
@@ -993,6 +1015,12 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
           const wrong = wrongMark(files, look.parts, given)
           if (wrong) out.push(`${block.name} ${JSON.stringify(look.props)}: ${wrong}`)
           break
+        }
+        if (given.length && blooms(protocol, newest, first(look.parts[0]), close)) {
+          const { faces, shows } = planesOf(newest, first(look.parts[0]))
+          const wrong = wilted(protocol, given.map(m => { const { elements, display } = files.json(`models/${m}.json`); return { elements, display: display.head } }), faces, shows, WORN)
+          if (wrong) { out.push(`${block.name} ${JSON.stringify(look.props)}: ${wrong}`); break }
+          continue
         }
         const upright = its.map(turnsOf)
         const stands = upright.some(Boolean)

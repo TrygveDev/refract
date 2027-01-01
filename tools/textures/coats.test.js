@@ -481,6 +481,54 @@ test('an armor stand has crossed planes as they are, as nothing stretches what i
   assert.ok(laid.patterns[0].every(([, n]) => wayOf(n) === 0))
 })
 
+/** What is made for a flower that leans to one side and lies over one of the game's own for who is near. */
+function flower (protocol) {
+  const shows = (c, r) => r > 7 && c > 4 && c < 11 && c < r
+  const [newest, client] = [crosses({ flower: shows }), crosses({ dandelion: shows })]
+  const look = { parts: parts('flower'), shape: shaped(), states: [0], is: { collision: [] } }
+  const coats = [{ block: { name: 'flower', facts: {}, looks: [look] }, bare: [], unders: new Map([[look, { as: 0 }]]), close: true }]
+  const files = new Files(newest, client, protocol)
+  const laid = dressCoats(files, coats)
+  const own = file => files.files.get(file.replace(/^(\w+)\/refract:/, 'assets/refract/$1/'))?.json
+  // The items' own models are made later, with the numbers of all else that goes as one.
+  const json = file => own(file) ?? { overrides: laid.numbers.get(file.slice('models/item/'.length, -5)).map(([n, model]) => ({ predicate: { custom_model_data: n }, model })) }
+  const pack = { client, has: file => !!json(file), json }
+  return { laid, models: laid.models.map(name => json(`models/${name}.json`)), pictures: [...files.files.keys()].filter(name => name.endsWith('.png')), faults: () => torn(pack, newest, coats, laid, protocol) }
+}
+
+test('a flower near by is as bright on a stand as in the ground from 1.14 to 1.16.5, and its picture is as it was', () => {
+  for (const [protocol, stands] of [[477, 1], [498, 1], [573, 2], [754, 2]]) {
+    const { laid, models, pictures, faults } = flower(protocol)
+    assert.equal(laid.patterns[0][0].length - 1, stands, `${protocol}`)
+    assert.deepEqual(pictures, ['assets/minecraft/textures/block/flower.png'])
+    assert.deepEqual(faults(), [])
+    for (const { elements, display: { head } } of models) {
+      // What the game takes: no point of a model farther out than that, no larger scale and no other angle.
+      for (const { from, to, rotation: r } of elements) assert.ok([...from, ...to].every(n => n >= -16 && n <= 32) && (!r || Math.abs(r.angle) === 22.5))
+      assert.ok(head.scale.every(n => Math.abs(n) <= 4))
+      assert.deepEqual(head.translation, onHead({ protocol }).display.head.translation)
+    }
+    // Eight rows, each seen from four sides. From 1.15 on each stand has the two sides that are bright on it.
+    assert.deepEqual(models.map(m => m.elements.length), stands === 1 ? [32] : [2, 2])
+  }
+  assert.equal(flower(755).models[0].display.head.rotation[1], 180)
+})
+
+test('the check of a pack sees when a flower on a stand is darker, or its picture lies otherwise', () => {
+  for (const [protocol, spoil, says] of [
+    [498, ({ display: { head } }) => { head.scale = [2, 2, 2] }, /looks nowhere/],
+    [498, ({ display: { head } }) => { head.rotation = [0, 180, 0] }, /dark/],
+    [498, ({ elements: [e] }) => { e.faces.south.uv = e.faces.south.uv.map((n, i) => i % 2 ? n + 1 : n) }, /somewhere else/],
+    [498, ({ elements }) => { elements.pop() }, /not all/],
+    [754, ({ display: { head } }) => { head.scale = head.scale.map(Math.abs) }, /dark/],
+    [754, ({ display: { head } }) => { head.rotation = [-head.rotation[0], ...head.rotation.slice(1)] }, /dark/]
+  ]) {
+    const { models, faults } = flower(protocol)
+    spoil(models[0])
+    assert.match(faults()[0] ?? 'nothing', says)
+  }
+})
+
 test('a head lies in front of the skull under it, which the game draws nearer than it is from 1.15 on', () => {
   const width = protocol => {
     const model = 'refract:code/piglin_piglin'
