@@ -1,0 +1,132 @@
+{
+ "commands": [
+  "difficulty normal",
+  "gamerule spawn_mobs false",
+  "gamerule mob_drops false",
+  "gamerule advance_time false",
+  "time set noon",
+  "kill @e[type=!player]"
+ ],
+ "steps": [
+  {
+   "key": "F1"
+  },
+  {
+   "stand": [
+    0.45,
+    0,
+    0.55
+   ],
+   "look": [
+    0.5,
+    1.2,
+    6
+   ]
+  },
+  {
+   "command": "summon camel -3.5 -60 6.5 {Tags:[\"a\"],Silent:1b,PersistenceRequired:1b,Tame:1b,Rotation:[130f,0f],NoAI:1b,equipment:{saddle:{id:\"minecraft:saddle\",count:1}}}"
+  },
+  {
+   "command": "summon camel 0.5 -60 7.5 {Tags:[\"a\"],Silent:1b,PersistenceRequired:1b,Tame:1b,Rotation:[180f,0f],NoAI:1b,equipment:{saddle:{id:\"minecraft:saddle\",count:1}},LastPoseTick:-1L}"
+  },
+  {
+   "command": "summon camel 4.5 -60 6.5 {Tags:[\"a\"],Silent:1b,PersistenceRequired:1b,Tame:1b,Rotation:[230f,0f],NoAI:1b}"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "shot": "camels"
+  },
+  {
+   "command": "kill @e[tag=a]"
+  },
+  {
+   "command": "summon camel_husk -3.5 -60 6.5 {Tags:[\"b\"],Silent:1b,PersistenceRequired:1b,Tame:1b,Rotation:[130f,0f],NoAI:1b,equipment:{saddle:{id:\"minecraft:saddle\",count:1}}}"
+  },
+  {
+   "command": "summon camel_husk 0.5 -60 7.5 {Tags:[\"b\"],Silent:1b,PersistenceRequired:1b,Tame:1b,Rotation:[90f,0f],NoAI:1b,equipment:{saddle:{id:\"minecraft:saddle\",count:1}},LastPoseTick:-1L}"
+  },
+  {
+   "command": "summon camel_husk 4.5 -60 6.5 {Tags:[\"b\"],Silent:1b,PersistenceRequired:1b,Tame:1b,Rotation:[230f,0f],NoAI:1b,equipment:{saddle:{id:\"minecraft:saddle\",count:1}}}"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "shot": "husks"
+  },
+  {
+   "command": "kill @e[tag=b]"
+  },
+  {
+   "command": "summon camel 0.5 -60 6.5 {Tags:[\"c\"],Silent:1b,PersistenceRequired:1b,Tame:1b,Rotation:[90f,0f],NoAI:1b,equipment:{saddle:{id:\"minecraft:saddle\",count:1}}}"
+  },
+  {
+   "command": "summon villager 0.5 -60 3 {Tags:[\"d\"],Silent:1b,NoAI:1b}"
+  },
+  {
+   "command": "ride @e[tag=d,limit=1] mount @e[tag=c,limit=1]"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "shot": "ridden"
+  },
+  {
+   "command": "ride @e[tag=d,limit=1] dismount"
+  },
+  {
+   "command": "item replace entity @e[tag=c] saddle with air"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "shot": "taken-off"
+  },
+  {
+   "command": "item replace entity @e[tag=c] saddle with saddle"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "shot": "put-on"
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "command": "fill -6 -60 11 6 -58 11 oak_fence"
+  },
+  {
+   "command": "fill -6 -60 3 6 -58 3 air"
+  },
+  {
+   "command": "summon camel -4 -60 7 {Tags:[\"w\"],Silent:1b,PersistenceRequired:1b,Tame:1b,Rotation:[270f,0f],equipment:{saddle:{id:\"minecraft:saddle\",count:1}},attributes:[{id:\"minecraft:movement_speed\",base:0.2}]}"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "walks-1"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "walks-2"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "walks-3"
+  },
+  {
+   "command": "kill @e[type=!player]"
+  }
+ ]
+}

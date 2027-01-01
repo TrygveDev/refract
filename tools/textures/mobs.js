@@ -223,6 +223,8 @@ const SITTING_SMALL_CAMEL = {
   right_hind_leg: [-Math.PI / 2, degrees(11.89), degrees(0.54), -1.33, 11, 1.95],
   left_hind_leg: [-Math.PI / 2, degrees(-11.88), degrees(-0.54), 1.4, 10.95, 1.95]
 }
+// Its saddle lies on its hump, and its bridle is a part of its head. The reins are there only while somebody holds them.
+const CAMEL_SADDLE = { classes: ['animal/camel/CamelSaddleModel', 'animal/camel/AdultCamelModel', 'animal/camel/CamelModel'], method: 'createSaddleLayer', bones: ['head'], without: ['body', 'hump', 'head', 'reins', 'tail', ...EARS, ...PAWS] }
 const LAMB = { ...FOUR_LEGS, classes: ['animal/sheep/BabySheepModel', 'animal/sheep/SheepModel', 'QuadrupedModel'] }
 // It hops, and the game says when only by an event. Here its front and its back come forward in turn.
 const KIT = { classes: ['animal/rabbit/BabyRabbitModel', 'animal/rabbit/RabbitModel'], method: 'createBodyLayer', bones: ['head', 'frontlegs', 'backlegs'], waves: walking({ frontlegs: [[0, 0.6]], backlegs: [[0, -0.6]] }) }
@@ -406,6 +408,8 @@ export const SHAPES = {
   camel_baby: { ...CAMEL, classes: ['animal/camel/BabyCamelModel', 'animal/camel/CamelModel'], walk: ['CamelBabyAnimation', 'CAMEL_BABY_WALK', 'root', 'body', 'tail', ...EARS] },
   camel_sitting: { ...CAMEL, posed: 'camel', own: ['', ...LOWER], classes: ['animal/camel/AdultCamelModel', 'animal/camel/CamelModel'], turned: SITTING_CAMEL },
   camel_sitting_baby: { ...CAMEL, posed: 'camel_baby', own: ['', ...LOWER], classes: ['animal/camel/BabyCamelModel', 'animal/camel/CamelModel'], turned: SITTING_SMALL_CAMEL },
+  camel_saddle: { ...CAMEL_SADDLE, walk: ['CamelAnimation', 'CAMEL_WALK', 'root', 'tail', ...EARS] },
+  camel_saddle_sitting: { ...CAMEL_SADDLE, posed: 'camel_saddle', own: ['', 'head'], turned: { body: SITTING_CAMEL.body } },
   sniffer: { ...SNIFFER, classes: ['animal/sniffer/SnifferModel'] },
   sniffer_baby: { ...SNIFFER, classes: ['animal/sniffer/SniffletModel', 'animal/sniffer/SnifferModel'] },
   // The young ones games before 26.1 have as small grown ones. A part that a layer over it hides isn't there, and neither is one of such a layer that shows nothing.
@@ -547,8 +551,8 @@ export const TYPES = {
   vex: { says: 'flags' },
   tadpole: {},
   // `Pose.SITTING` has the number 10.
-  camel: { baby: true, strides: [6, 1], also: [['pose', 'is', 10, 1]] },
-  camel_husk: { strides: [6, 1], also: [['pose', 'is', 10, 1]] },
+  camel: { baby: true, like: 'mount', strides: [6, 1], also: [['pose', 'is', 10, 1]] },
+  camel_husk: { like: 'mount', strides: [6, 1], also: [['pose', 'is', 10, 1]] },
   sniffer: { baby: true },
   tropical_fish: { says: 'type_variant' },
   sheep: { baby: true, also: [['wool', 'bit', 16, 1]], dye: ['wool', 0] },
@@ -881,6 +885,15 @@ const GEAR = [
   })),
   { types: NAUTILI, slot: SADDLE, item: 'saddle', layers: [{ shape: 'nautilus_saddle', picture: 'equipment/nautilus_saddle/saddle' }] },
   { types: ['strider'], slot: SADDLE, item: 'saddle', layers: [{ shape: 'strider_saddle', picture: 'equipment/strider_saddle/saddle' }] },
+  ...['camel', 'camel_husk'].flatMap(type => ['', '_sitting'].map((how, sits) => ({
+    types: [type],
+    // An invisible camel of those games still has its saddle on.
+    until: 770,
+    of: kind => kind === sits,
+    slot: SADDLE,
+    item: 'saddle',
+    layers: [{ shape: `camel_saddle${how}`, picture: `equipment/${type}_saddle/saddle` }]
+  }))),
   ...['wolf_armor', 'wolf_armor_sitting'].map((shape, sits) => ({
     types: ['wolf'],
     of: kind => (kind >= SITS) === !!sits,
