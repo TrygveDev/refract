@@ -7,6 +7,7 @@ import std.json.{Json}
 import std.nbt.{Tag}
 import steps.s758_759.dark.{Dark}
 import steps.s758_759.digs.{Digs}
+import steps.s758_759.landing.{Landing}
 import steps.s758_759.loom.{Loom}
 import types.ids.{Ids}
 
@@ -188,6 +189,8 @@ pub struct Store {
     pub sequence: i32
     /// The blocks the client is digging.
     pub digs: Digs
+    /// Where the player lands.
+    pub landing: Landing
     /// The last chat timestamp given to the server or seen from it, in milliseconds.
     pub clock: i64
 }
@@ -238,7 +241,7 @@ pub fn new_store() -> Store {
     down.maps.value.enchantments = maps.table(759, 758, Registry.Enchantment)
     var up = Ids.between(758, 759)!
     up.maps.value.effects = maps.table(758, 759, Registry.Effect)
-    return Store { down: down, up: up, dimensions: Map<String, Tag>(), sections: -1, chat: Map<i32, ChatKind>(), kinds: Map<i32, Kind>(), chests: Map<i32, Chest>(), next: FIRST_ID, enchanting: -1, loom: Loom {}, player: -1, endless: Map<i32, (u8, u8)>(), dark: Dark {}, beats: 0, sequence: 0, digs: Digs.new(), clock: 0i64 }
+    return Store { down: down, up: up, dimensions: Map<String, Tag>(), sections: -1, chat: Map<i32, ChatKind>(), kinds: Map<i32, Kind>(), chests: Map<i32, Chest>(), next: FIRST_ID, enchanting: -1, loom: Loom {}, player: -1, endless: Map<i32, (u8, u8)>(), dark: Dark {}, beats: 0, sequence: 0, digs: Digs.new(), landing: Landing {}, clock: 0i64 }
 }
 
 @test

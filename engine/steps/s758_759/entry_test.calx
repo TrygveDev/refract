@@ -873,6 +873,32 @@ fn number(n: i32) -> Writer {
     return w
 }
 
+// A move of the client's player: where to, which way they look, and whether they stand on the ground.
+fn a_move(at: List<f64>, look: List<f32>, lands: bool) -> Writer {
+    var w = Writer.new()
+    for v in at { w.f64(v) }
+    for v in look { w.f32(v) }
+    w.bool(lands)
+    return w
+}
+
+@test
+fn who_lands_on_their_tower_is_on_it() {
+    var t = logged_in()
+    // 1.16.5 comes down on a block put under its player, and says no more than that they stand.
+    let falls = || { a_move([0.5, 65.02450409, 0.5], [], false) }
+    assert(up(mut t, "position", falls()) == [sb("position", falls())])
+    assert(up(mut t, "flying", a_move([], [], true)) == [sb("position", a_move([0.5, 65.0, 0.5], [], true))])
+    assert(up(mut t, "flying", a_move([], [], true)) == [sb("flying", a_move([], [], true))])
+    // And one who looks around in that tick.
+    let turns = || { a_move([0.5, 65.02450409, 0.5], [90.0f32, 80.0f32], false) }
+    assert(up(mut t, "position_look", turns()) == [sb("position_look", turns())])
+    assert(up(mut t, "look", a_move([], [91.0f32, 80.0f32], true)) == [sb("position_look", a_move([0.5, 65.0, 0.5], [91.0f32, 80.0f32], true))])
+    // One who is still in the air goes on.
+    _ = up(mut t, "position", falls())
+    assert(up(mut t, "look", a_move([], [92.0f32, 80.0f32], false)) == [sb("look", a_move([], [92.0f32, 80.0f32], false))])
+}
+
 @test
 fn a_refused_dig_gets_its_block_back() {
     var t = logged_in()
