@@ -159,3 +159,51 @@ fn one_stand_for_each_flier_and_none_when_switched_off() {
         assert(mob(mut t, 14, "cod").any(|p| p.name == "entity_equipment"))
     }
 }
+
+// The client smooths a small teleport differently from a step. Both halves must always get the same one, even at an edge of a thirty-second of a block.
+@test
+fn a_flier_and_its_target_get_the_same_steps_turns_and_teleports() ! Error {
+    for name in ["bee", "phantom"] {
+        var t = join(true)
+        let start = mob(mut t, 8, name)
+        let item = start.find(|p| p.name == "entity_equipment") else panic("no {name}")
+        var who = Reader.new(item.body.copy())
+        let stand = try who.varint()
+        for i in 0..120 {
+            var w = Writer.new()
+            w.varint(8)
+            let way = match i % 6 {
+                0 => {
+                    w.varint(0)
+                    for at in [1.99, -59.98, 2.0] { w.f64(at) }
+                    for angle in [90.0f32, 0.0f32, 90.0f32] { w.f32(angle) }
+                    w.bool(false)
+                    "sync_entity_position"
+                },
+                2 => {
+                    w.raw([0, u8.wrap(i), 0])
+                    "entity_look"
+                },
+                _ => {
+                    w.varint(0)
+                    w.i16(if i % 6 == 5 { 18000 } else { -65 })
+                    w.i16(63)
+                    w.i16(-129)
+                    if i % 6 == 4 {
+                        w.raw([u8.wrap(i), 0])
+                        "entity_move_look"
+                    } else { "rel_entity_move" }
+                },
+            }
+            let got = down(mut t, CLIENT, State.Play, way, w)
+            let steps = got.filter(|p| p.name == "rel_entity_move" or p.name == "entity_move_look" or p.name == "entity_look" or p.name == "entity_teleport")
+            let raw = steps.map(|p| "{p.name} {to_hex(p.body)}")
+            assert(steps.len() == 2usize and steps[0].name == steps[1].name, "{name} {i} {raw}")
+            var one = Reader.new(steps[0].body.copy())
+            var two = Reader.new(steps[1].body.copy())
+            let (a, b) = (try one.varint(), try two.varint())
+            assert((a == stand and b == 8) or (b == stand and a == 8))
+            assert(steps[0].body[one.mark()..] == steps[1].body[two.mark()..], "{name} {i} {raw}")
+        }
+    }
+}

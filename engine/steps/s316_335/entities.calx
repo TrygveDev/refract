@@ -25,7 +25,7 @@ pub fn combined(s: Store, value: i32) -> i32 ! Error {
 
 fn index(hi: i32, kind: i32, key: u8) -> u8? {
     // The bee and phantom keep the place that tells 1.8 which they are when the parrot and vex become bats.
-    if key == 200 and (hi == 335 or hi == 315) { return some(key) }
+    if key == 200 and ((hi == 335 and kind == 105) or (hi == 315 and kind == 35)) { return some(key) }
     if hi == 335 {
         if kind == 105 and key >= 12 { return none }
         if kind == 34 or kind == 37 {

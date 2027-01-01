@@ -341,7 +341,7 @@ impl Handler<Store> for Teleport {
 }
 
 // The stand over a mob goes where the mob goes, and so do the seats on it.
-fn lead(ctx: mut Ctx<Store>, id: i32, before: Entity, after: Entity) {
+fn lead(ctx: mut Ctx<Store>, id: i32, before: Entity, after: Entity, how: str = "entity_teleport") {
     if after.carries {
         let (from, to) = (seats.places(ctx.store, id, before), seats.places(ctx.store, id, after))
         for i in 0usize..to.len() {
@@ -353,7 +353,10 @@ fn lead(ctx: mut Ctx<Store>, id: i32, before: Entity, after: Entity) {
     }
     if after.swims {
         let (from, to) = (fish.stand(before), fish.stand(after))
-        if near(from, to) { relative(mut ctx, fish.stand_of(id), from, to, false) } else { absolute(mut ctx, fish.stand_of(id), to, false) }
+        // A flier and its bat have the same centre. Send both the same kind of move, even a very short teleport:
+        // 1.8 smooths that differently. A fish turns around its stand, so even a turn alone can move it.
+        let way = if after.fish >= BEE { how } else { "entity_move_look" }
+        if way == "entity_teleport" or not near(from, to) { absolute(mut ctx, fish.stand_of(id), to, false) } else { relative(mut ctx, fish.stand_of(id), from, to, false, way) }
     }
     if not after.titled { return }
     let (from, to) = (over(before), over(after))
@@ -383,14 +386,16 @@ fn near(before: Entity, after: Entity) -> bool {
     return true
 }
 
-fn relative(ctx: mut Ctx<Store>, id: i32, before: Entity, after: Entity, ground: bool) {
+fn relative(ctx: mut Ctx<Store>, id: i32, before: Entity, after: Entity, ground: bool, how: str = "entity_move_look") {
     var w = Writer.new()
     w.varint(id)
-    for delta in moved(before, after) { w.i8(i8.wrap(delta)) }
-    w.u8(heading(after))
-    w.u8(after.pitch)
+    if how != "entity_look" { for delta in moved(before, after) { w.i8(i8.wrap(delta)) } }
+    if how != "rel_entity_move" {
+        w.u8(heading(after))
+        w.u8(after.pitch)
+    }
     w.bool(ground)
-    ctx.to_client("entity_move_look", w)
+    ctx.to_client(how, w)
 }
 
 fn absolute(ctx: mut Ctx<Store>, id: i32, entity: Entity, ground: bool) {
@@ -444,7 +449,7 @@ fn movement(ctx: mut Ctx<Store>, look: bool) ! Error {
     if known != none {
         ctx.store.entities.insert(id, entity)
         if tied(before, entity) { return }
-        lead(mut ctx, id, before, entity)
+        lead(mut ctx, id, before, entity, if look { "entity_move_look" } else { "rel_entity_move" })
         shells.update(mut ctx, id)
         if not near(before, entity) {
             absolute(mut ctx, id, entity, ground)
@@ -512,7 +517,7 @@ impl Handler<Store> for Look {
         body.u8(pitch)
         ctx.r.copy_rest_to(mut body)
         ctx.forward("entity_look", body)
-        if let (before, after) = turned { if after.swims or after.carries { lead(mut ctx, id, before, after) } }
+        if let (before, after) = turned { if after.swims or after.carries { lead(mut ctx, id, before, after, "entity_look") } }
     }
 }
 
