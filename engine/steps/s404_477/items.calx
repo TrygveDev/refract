@@ -134,14 +134,11 @@ impl Handler<Store> for Equipment {
         let at = ctx.r.mark()
         try slot(ctx.store.down, mut ctx.r, mut w)
         ctx.to_client("entity_equipment", w)
-        if where < 2 and ctx.store.player != some(id) and ctx.store.kinds.get(id) == some(PLAYER) {
+        if where < 2 and ctx.words.client >= 107 and ctx.store.player != some(id) and ctx.store.kinds.get(id) == some(PLAYER) {
             let end = ctx.r.mark()
-            var charged = false
-            if ctx.r.had_all(at, "Charged") {
-                ctx.r.seek(at)
-                charged = try loaded(mut ctx.r)
-                ctx.r.seek(end)
-            }
+            ctx.r.seek(at)
+            let charged = try loaded(mut ctx.r)
+            ctx.r.seek(end)
             if let (before, after) = ctx.store.hands.crossbow(id, where, charged) {
                 if before != 0 { say(mut ctx, id, 0) }
                 if after != 0 { say(mut ctx, id, after) }
