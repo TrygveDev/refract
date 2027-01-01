@@ -54,7 +54,7 @@ export const pluginsOwn = text => [...text.matchAll(/^\s+[\d.]+%\s+Server thread
  * waited for one it had called, and who had libc, the system or what Calx puts in every program copy, clear, allocate, give back or read a
  * clock, by the three functions that led there.
  */
-export async function callersIn (lines, top = 200) {
+export async function callersIn (lines, top = 700) {
   const [within, asked] = [new Map(), new Map()]
   const more = (map, key) => map.set(key, (map.get(key) ?? 0) + 1)
   let samples = 0
@@ -64,7 +64,7 @@ export async function callersIn (lines, top = 200) {
     samples++
     for (const name of new Set(frames.map(f => f.libc ? `libc ${f.name}` : f.name))) more(within, name)
     const caller = frames.findIndex(f => !f.system)
-    if (caller > 0) more(asked, `${frames[caller - 1].name} for ${frames.slice(caller, caller + 3).map(f => f.name).join(' < ')}`)
+    if (caller > 0) more(asked, `${frames[caller - 1].name} for ${frames.slice(caller, caller + 4).map(f => f.name).join(' < ')}`)
   }
   let sample = ''
   for await (const line of lines) {

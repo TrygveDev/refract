@@ -64,7 +64,7 @@ fi
 case "$mode" in
   key)
     if [ -n "$release" ]; then echo "calcite-$os-$arch-$release-${sum:0:16}"
-    else echo "calcite-$os-$arch-$commit-$calx"; fi
+    else echo "calcite-$os-$arch-$commit-$calx-fp"; fi
     ;;
   get)
     mkdir -p "${2:?usage: get-calcite.sh get <dir>}"
@@ -75,7 +75,7 @@ case "$mode" in
       git -C "$work/src" checkout -q FETCH_HEAD
       # Beside the runner's own Calx, which finds its library in the home folder. So this one gets a home of its own.
       CALX_RELEASE="$calx" CALX_DEST="$work/home/.calx" bash "$here/install-calx.sh"
-      (cd "$work/src" && HOME="$work/home" CALX_CACHE="$work/cache" "$work/home/.calx/bin/calx" build --release src/calcite.calx -o "$dir/calcite$([ "$os" = linux ] || echo .exe)")
+      (cd "$work/src" && HOME="$work/home" CALX_CACHE="$work/cache" CALX_PROFILE=1 "$work/home/.calx/bin/calx" build --release src/calcite.calx -o "$dir/calcite$([ "$os" = linux ] || echo .exe)")
       exit 0
     fi
     fetch "$asset"
