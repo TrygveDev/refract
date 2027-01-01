@@ -13,6 +13,7 @@ Before the next release, move those details into its release files. Remove each 
 - Lodestone compasses keep their shine, even when the lodestone is gone. So do debug sticks through 1.12.2 and end crystals on 1.8.
 - **On 1.14 to 1.21.8 with the pack, you can use what you hold at the sides, the back and the top of a shelf.** You can put a block there, eat and throw, as on 26.4. A click there used to do nothing. On 1.9 to 1.13.2, and without the pack, it works too but takes a moment.
 - **On 1.13 to 1.18.2 with the pack, newer blocks stay what they are when you dig beside them.** Dig the dirt under a pillar of stripped logs, and the logs above could turn into bamboo planks. Dig one wildflower, and a part of the meadow could turn into leaf litter. It was the same beside a moving piston and over a door, and it stayed so until you left and came back.
+- Items stay on top of a straw bed, a copper golem statue, a dried ghast and mud. On older versions they sank into the block, as those games have a taller one there.
 - On 1.19.4 to 1.20.2 with the pack, an oxidized copper door opens right at your click, and the block in your hand isn't put down for a moment. It sounds of wood when you hit it, like the other copper doors, and no longer of iron.
 - On 1.17 to 1.20.4 with the pack, wind charges no longer glow purple.
 - On 1.9 to 1.13.2 with the pack you can hold the button to blow a goat horn or empty a bundle. You can use a shield while the horn cools down.
