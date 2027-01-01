@@ -262,9 +262,10 @@ export const SPEAR = (() => {
     const color = (x, y) => ({ uv: [x + 0.25, y + 0.25, x + 0.75, y + 0.75].map(n => n * 16 / DOTS), texture: '#hand' })
     return { from: [left, from, round(8 - thick / 2)], to: [right, to, round(8 + thick / 2)], faces: { east: color(x, y), west: color(y, x) } }
   }
-  const head = [[0.5, 1, 1, 1, 0], [1, 2.5, 2, 2, 0], [2.5, 4, 3, 4, 1], [4, 5.5, 4, 6, 2], [5.5, 6.5, 5, 8, 3]]
+  // The head gets wider in steps, and its narrower parts go on inside of the wider ones: a spear leans, and who looks over the edge of one sees the next.
+  const head = [[0, 0, 0, 0], [0.5, 1, 1, 0], [1, 2, 2, 0], [2.5, 3, 4, 1], [4, 4, 6, 2], [5.5, 5, 8, 3]].map(([begin, ...part]) => [begin, 6.5, ...part])
   // The wood, what is wound around it, the wood again and the iron at the end.
-  const shaft = [[6.5, 15.5, 1, 11, 10], [15.5, 22.5, 1, 19, 18], [22.5, 30, 1, 27, 26], [30, 31.5, 1, 31, 30]]
+  const shaft = [[6.5, 15.5, 1, 11, 10], [15.5, 22.5, 1, 19, 18], [22.5, 30, 1, 27, 26], [30, 31.5, 1, 31, 30], [30, 32, 0, 31, 31]]
   // Where the head is widest, ten dots down from the tip and ten from the side.
   const widest = round(8 + 22 * dot * Math.SQRT1_2)
   // So flat that nobody sees the rest from the side.

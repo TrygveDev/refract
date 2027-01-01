@@ -759,19 +759,23 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
       for (const [, y, z] of corners) near([y, z], corners[0].slice(1), place)
     }
   }
-  // Who looks along them sees its sides, from half a dot below the tip to half a dot above the end: the head, which gets wider downward, and the shaft.
+  // Who looks along them sees its sides, from the tip to the end: those of the head, each farther out and inside of the next up to where the head is widest, and those of the shaft.
   // From the tip they are a line as well, and so they are from the front.
   const sides = SPEAR.elements.filter(e => e.faces.east)
   assert.equal(copies.length + sides.length + 1, SPEAR.elements.length)
   const [top, bottom] = [[from[0], to[1]], [to[0], from[1]]].map(([x, y]) => upright([x, y, 8])[1])
-  const half = (to[0] - from[0]) / 32 * Math.SQRT1_2
-  sides.forEach((e, n) => {
+  const step = (to[0] - from[0]) / 32 * Math.SQRT1_2
+  for (const e of sides) {
     assert.deepEqual([Object.keys(e.faces), e.from[2], e.to[2]], [['east', 'west'], from[2], to[2]])
-    near([e.from[0], e.to[0]], [8 - half * (n < 5 ? n + 1 : 1), 8 + half * (n < 5 ? n + 1 : 1)], 'how wide')
-    near([e.to[1]], [n ? sides[n - 1].from[1] : top - half], 'without a gap')
+    near([e.from[0] + e.to[0]], [16], 'as far on both sides')
     for (const place of ['gui', 'ground', 'fixed', 'head']) near(placed(SPEAR.display[place], e.from).slice(1), placed(SPEAR.display[place], [e.from[0], e.to[1], e.from[2]]).slice(1), place)
-  })
-  near([sides.at(-1).from[1]], [bottom + half], 'the end')
+  }
+  const wide = sides.map(e => Math.round((e.to[0] - 8) / step))
+  assert.deepEqual(wide, [0, 1, 2, 3, 4, 5, 1, 1, 1, 1, 0])
+  const [head, shaft] = [sides.slice(0, 6), sides.slice(6)]
+  near([head[0].to[1], shaft.at(-1).from[1]], [top, bottom], 'from the tip to the end')
+  head.forEach((e, n) => { near([e.from[1]], [shaft[0].to[1]], 'down to the shaft'); assert.ok(!n || e.to[1] < head[n - 1].to[1]) })
+  for (const n of [1, 2, 3]) near([shaft[n].to[1]], [shaft[n - 1].from[1]], 'without a gap')
   // Between two copies is less than a thirtieth of that, so that nobody looks through from the side.
   const at = copies.flatMap(e => [e.from[2], e.to[2]])
   assert.ok(at.every((z, n) => !n || z > at[n - 1] && z - at[n - 1] < (to[2] - from[2]) / 30))
