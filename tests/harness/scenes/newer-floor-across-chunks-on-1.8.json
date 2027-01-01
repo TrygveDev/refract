@@ -1,0 +1,39 @@
+{
+  "max_fps": 30,
+  "commands": [
+    "difficulty peaceful",
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "time set 6000",
+    "kill @e[type=!player]",
+    "gamemode creative {player}",
+    "fill -20 -60 -20 20 -58 20 cherry_planks",
+    "fill -20 -57 -20 20 -54 -20 cherry_planks"
+  ],
+  "steps": [
+    {"command": "tp {player} 800 -60 800"},
+    {"wait": 8000},
+    {"key": "F1"},
+    {"command": "tp {player} 0.5 -57 0.5"},
+    {"wait": 9000},
+    {"stand": [0.5, 3, 0.5], "look": [0.5, 2.5, 8]},
+    {"wait": 1500},
+    {"shot": "a floor of three layers where four chunks meet"},
+    {"stand": [0.5, 3, 0.5], "look": [8, 2.5, 8]},
+    {"wait": 1500},
+    {"shot": "across the corner"},
+    {"stand": [0.5, 3, -12.5], "look": [0.5, 4.5, -20]},
+    {"wait": 1500},
+    {"shot": "a wall on it"},
+    {"command": "fill -20 -57 -20 20 -54 20 cherry_planks"},
+    {"command": "fill -1 -57 -19 1 -55 19 air"},
+    {"command": "fill -19 -57 -1 19 -55 1 air"},
+    {"command": "tp {player} 800 -60 800"},
+    {"wait": 8000},
+    {"command": "tp {player} 0.5 -57 0.5"},
+    {"wait": 9000},
+    {"stand": [0.5, 3, 0.5], "look": [0.5, 4, 16]},
+    {"wait": 1500},
+    {"shot": "in a tunnel"}
+  ]
+}
