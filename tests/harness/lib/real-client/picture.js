@@ -83,6 +83,34 @@ export function pixels ({ width, at }, x, y, w, h) {
   return Array.from({ length: h }, (_, row) => at.toString('latin1', ((y + row) * width + x) * 3, ((y + row) * width + x + w) * 3)).join('')
 }
 
+/** How large a patch is that somebody sees at once, in dots along each side. */
+const PATCH = 24
+/** How far apart two colors may be to count as one, by what they have of each part for one of the brightest. A picture's own dots are that far from their middle. */
+const ALIKE = 0.12
+
+/**
+ * How much of a picture has the color `wrong` and not `right`, each as `#rrggbb`, whatever light they are in: `{ dots, patch }`, all of it, and the largest part of a square of 24 by 24 dots, in percent.
+ * For what shines through where the other one should be seen. The two have to differ by more than how bright they are.
+ */
+export function shining ({ width, height, at }, wrong, right) {
+  const parts = (r, g, b) => { const most = Math.max(r, g, b, 1); return [r / most, g / most, b / most] }
+  const [no, yes] = [wrong, right].map(c => parts(...[1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))))
+  const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  const across = Math.ceil(width / PATCH)
+  const squares = new Uint16Array(across * Math.ceil(height / PATCH))
+  let dots = 0
+  for (let i = 0; i < width * height; i++) {
+    const [r, g, b] = [at[i * 3], at[i * 3 + 1], at[i * 3 + 2]]
+    // Too dark to tell what color it is.
+    if (Math.max(r, g, b) < 50) continue
+    const color = parts(r, g, b)
+    if (far(color, no) > ALIKE || far(color, no) > far(color, yes)) continue
+    dots++
+    squares[Math.floor(i / width / PATCH) * across + Math.floor(i % width / PATCH)]++
+  }
+  return { dots, patch: Math.round(100 * squares.reduce((a, b) => Math.max(a, b), 0) / PATCH ** 2) }
+}
+
 /** The PNG of a picture as `readPng` gives it. */
 export function writePng ({ width, height, at }) {
   const chunk = (type, data) => {
