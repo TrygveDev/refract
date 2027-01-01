@@ -7,6 +7,7 @@ import gen.versions.{protocols}
 import nbt.tag.{Form, read, write}
 import pipeline.{Atlas, Mode, Output, Translator}
 import settings.{Settings}
+import signs_test.{is_done}
 import state.{Bound, State}
 import std.nbt.{Tag}
 import steps.all.{step_between}
@@ -126,6 +127,7 @@ impl Rig {
         w.varint(action)
         _ = self.t.serverbound(id_of(self.client, Bound.Serverbound, "resource_pack_receive"), w.into_bytes(), mut self.out)
         assert(self.out.to_server.is_empty())
+        is_done(mut self.t, self.client, mut self.out)
         return self.got()
     }
 
