@@ -82,12 +82,12 @@ const large = n => Math.round((8 + (n - 8) * LARGE) * 1e4) / 1e4
 // The shape of each item in 1.8, by the model it has in the pack: what of its north side the picture covers, as [left, lower, right, upper], which has to be all of the item, or else one sees the rest
 // beside it on a head. `behind` has the sides that look the other way, each as [how deep in the model, left, right, and if it isn't as high as the picture, lower, upper]: on a head they are as near as the picture.
 // The first is the nearest behind the north side. `fronts` are what else looks north, the same way. `near` is how deep the north side itself is.
-// `flat` are those whose model lies in 1.8, and so stands here (`upright`). `inset`, `copies` and `thick` are `INSET`, `COPIES` and `THICK` for that shape alone, and `turn` is when it is its turn for a picture (`alike`). `small` has the same for a quarter of a side. `own` has the boxes of the game's own item, and `large` has them larger (`LARGE`).
+// `flat` are those whose model lies in 1.8, and so stands here (`upright`). `inset`, `copies` and `thick` are `INSET`, `COPIES` and `THICK` for that shape alone, and `turn` is when it is its turn for a picture (`alike`). `small` has the same for a quarter of a side, and with it in how many of 100 near views a patch of the item `shines` through it (`paintOf`). `own` has the boxes of the game's own item, and `large` has them larger (`LARGE`).
 // Most blocks go on what is as deep as a block or half of one, so those are cheaper to draw. They can be thicker on a head than a carpet before one sees the item itself, and then need fewer smaller pictures.
 const WHOLE = { copies: 8, thick: 1.6e-5, turn: 0 }
 const HALF = { copies: 8, thick: 1.2e-5, turn: 1 }
 const SHAPES = {
-  cube: { ...WHOLE, over: [0, 0, 16, 16], near: 0, behind: [[16, 0, 16]], small: { thick: 1e-5, turn: 0 } },
+  cube: { ...WHOLE, over: [0, 0, 16, 16], near: 0, behind: [[16, 0, 16]], small: { thick: 1e-5, shines: 1 } },
   enchanting_table: { over: [0, 0, 16, 12], near: 0, behind: [[16, 0, 16]] },
   end_portal_frame: { ...WHOLE, over: [0, 0, 16, 13], near: 0, behind: [[16, 0, 16]] },
   stairs: { ...HALF, flat: true, over: [0, 0, 16, 16], near: 0, behind: [[8, 0, 16], [16, 8, 16]] },
@@ -97,15 +97,15 @@ const SHAPES = {
   snow: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[2, 0, 16]], inset: 0.0025 },
   carpet: { flat: true, over: [0, 0, 16, 16], near: 0, behind: [[1, 0, 16]], inset: 0.0025 },
   dragon_egg: {
-    small: { turn: 1 }, flat: true, over: [1, 1, 15, 15], near: 3, fronts: [[0, 3, 13, 3, 13], [1, 2, 14, 2, 14]],
+    small: { shines: 10 }, flat: true, over: [1, 1, 15, 15], near: 3, fronts: [[0, 3, 13, 3, 13], [1, 2, 14, 2, 14]],
     behind: [[8, 1, 15], [11, 2, 14, 2, 14], [13, 3, 13, 3, 13], [14, 5, 11, 5, 11], [15, 5, 11, 5, 11], [16, 6, 10, 6, 10]]
   },
-  wall: { small: { turn: 1 }, own: true, over: [4, 0, 12, 16], near: 4, fronts: [[0, 5, 11, 0, 13]], behind: [[12, 4, 12], [16, 5, 11, 0, 13]] },
+  wall: { small: { shines: 8 }, own: true, over: [4, 0, 12, 16], near: 4, fronts: [[0, 5, 11, 0, 13]], behind: [[12, 4, 12], [16, 5, 11, 0, 13]] },
   fence: {
-    small: { thick: 6e-6 }, own: true, large: true, over: [6, 0, 10, 16].map(large), near: large(0), fronts: [[12, 6, 10, 0, 16], [-2, 7, 9, 13, 15], [-2, 7, 9, 5, 7]].map(a => a.map(large)),
+    small: { thick: 6e-6, shines: 11 }, own: true, large: true, over: [6, 0, 10, 16].map(large), near: large(0), fronts: [[12, 6, 10, 0, 16], [-2, 7, 9, 13, 15], [-2, 7, 9, 5, 7]].map(a => a.map(large)),
     behind: [[4, 6, 10, 0, 16], [16, 6, 10, 0, 16], [18, 7, 9, 13, 15], [18, 7, 9, 5, 7]].map(a => a.map(large))
   },
-  button: { own: true, large: true, over: [5, 6, 11, 10].map(large), near: large(6), behind: [[10, 5, 11, 6, 10].map(large)] }
+  button: { small: { shines: 13 }, own: true, large: true, over: [5, 6, 11, 10].map(large), near: large(6), behind: [[10, 5, 11, 6, 10].map(large)] }
 }
 export const shapeOf = name => SHAPES[name] ? name : /_(stairs|slab|pressure_plate|carpet|wall|fence|button)$/.exec(name)?.[1] ?? 'cube'
 
@@ -573,7 +573,8 @@ export function inTurn (costs, turns) {
 }
 
 // Which item carries which of `pictures`, as [{ name, hat, picture }]: each is on the one that looks most like it, so that what is seen of the item for once (`COPIES`) is hardly seen as such.
-// `choose` and `chooseParts` have first what a player meets most. Those go on whole blocks, which are cheap to paint and show the item least, then on stairs and slabs, and the last on what still takes `COPIES` (`turn` in `SHAPES`).
+// `choose` has first what a player meets most. Those go on whole blocks, which are cheap to paint and show the item least, then on stairs and slabs, and the last on what still takes `COPIES` (`turn` in `SHAPES`).
+// Quarters of a side all cost the same to paint. What they are on shines through more often the thinner it is, so a fence gets a picture of nearly its own color, and what has none goes on an infested stone: pale oak, purpur and warped planks.
 function alike ({ newest, client }, pictures, carriers, part = 1) {
   const ofItem = ({ name }) => {
     const { elements, textures } = resolve(client, `item/${fileOf(name)}`)
@@ -583,7 +584,9 @@ function alike ({ newest, client }, pictures, carriers, part = 1) {
   const far = (a, b) => a.reduce((sum, n, i) => sum + (n - b[i]) ** 2, 0)
   const colors = carriers.map(ofItem)
   const costs = pictures.map(picture => { const wants = meanOf(newest, picture.split(' over')[0]); return colors.map(own => Math.max(...own.map(color => far(color, wants)))) })
-  return cheapest(inTurn(costs, carriers.map(({ name }) => (part < 1 ? SHAPES[shapeOf(name)].small : SHAPES[shapeOf(name)])?.turn ?? 2))).map((to, i) => ({ ...carriers[to], picture: pictures[i] }))
+  const shapes = carriers.map(({ name }) => SHAPES[shapeOf(name)])
+  const dealt = part < 1 ? costs.map(line => line.map((cost, i) => cost * shapes[i].small.shines)) : inTurn(costs, shapes.map(({ turn = 2 }) => turn))
+  return cheapest(dealt).map((to, i) => ({ ...carriers[to], picture: pictures[i] }))
 }
 
 // The names of an item's pictures as the newest game's model of its shape has them. The two have the same faces, but that the newer one leaves out some that lie against others.
