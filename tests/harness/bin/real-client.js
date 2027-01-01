@@ -774,8 +774,9 @@ run(async () => {
   const keys = players && !account ? await startKeys(portsFor(values.slot).spare[1]) : null
   if (pack?.answer === 'plugin') {
     const at = beside.findIndex(file => path.basename(file) === 'pack.calcite')
-    if (at < 0) throw new Error('--pack plugin needs a scene with "beside": ["pack"]')
-    beside[at] = withFiles(beside[at], ownFiles(version, pack.changes), path.join(work, 'pack.calcite'))
+    // A plugin of somebody else's brings its own files.
+    if (at < 0 && !beside.some(othersPlugin)) throw new Error('--pack plugin needs a scene with "beside": ["pack"]')
+    if (at >= 0) beside[at] = withFiles(beside[at], ownFiles(version, pack.changes), path.join(work, 'pack.calcite'))
   }
   if (updates && !values.against) throw new Error('the step update needs --against: the older refract.calcite its server begins with')
   // 1.8 is offered the pack only if its player asks for it, or the server's owner turns it on.
