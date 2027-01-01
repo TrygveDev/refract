@@ -15,6 +15,7 @@ import { load, parse } from '../../../tools/registries/lists.mjs'
 import { packetTable, parsePacket, protoFor, serializePacket, withoutPings, written } from './protocol.js'
 import { capture } from './semantic-prelude.js'
 import { clientStack, itemRegistry } from './survival/items.js'
+import { takesPack } from './takes-pack.js'
 import { loadVersion } from './versions.js'
 
 const nbt = createRequire(import.meta.url)('prismarine-nbt')
@@ -189,7 +190,7 @@ export function taken (protocol) {
     down('position', { teleportId: 1, ...at, dx: 0, dy: 0, dz: 0, yaw: 0, pitch: 0, flags: 0 }),
     up('position', { ...at, onGround: true, flags: { onGround: true, hasHorizontalCollision: false } }),
     down('chunk_batch_start', {}),
-    ...[3, 0].map(result => up('resource_pack_receive', { hash: '0'.repeat(40), uuid: PACK, result })),
+    ...takesPack(protocol, PACK).map(said => up(...said)),
     down('chunk_batch_finished', { batchSize: 0 })
   ]
 }

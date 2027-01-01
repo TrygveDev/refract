@@ -1,0 +1,383 @@
+{
+ "commands": [
+  "difficulty normal",
+  "gamerule spawn_mobs false",
+  "gamerule advance_time false",
+  "gamerule advance_weather false",
+  "weather clear",
+  "time set midnight",
+  "gamerule keep_inventory true",
+  "gamerule immediate_respawn true",
+  "forceload add -2 -32 2 200",
+  "fill -2 -60 5 -2 -58 5 white_concrete",
+  "setblock -2 -57 5 sea_lantern",
+  "fill 3 -60 10 3 -58 10 white_concrete",
+  "setblock 3 -57 10 sea_lantern",
+  "fill -4 -60 15 -4 -58 15 white_concrete",
+  "setblock -4 -57 15 sea_lantern",
+  "fill 5 -60 20 5 -58 20 white_concrete",
+  "setblock 5 -57 20 sea_lantern",
+  "fill -7 -60 30 -7 -58 30 white_concrete",
+  "setblock -7 -57 30 sea_lantern" ],
+ "steps": [
+  { "stand": [ 0.5, 0, 0.5 ], "look": [ 0.5, 1.6, 20 ]
+  },
+  { "wait": 1500
+  },
+  { "shot": "with no dark"
+  },
+  { "command": "effect give {player} darkness 120 0 true"
+  },
+  { "record": "who stands in the dark"
+  },
+  { "wait": 9000
+  },
+  { "cut": 1
+  },
+  { "command": "time set noon"
+  },
+  { "wait": 1000
+  },
+  { "record": "the same at noon"
+  },
+  { "wait": 5000
+  },
+  { "cut": 1
+  },
+  { "command": "time set midnight"
+  },
+  { "stand": [ 0.5, 0, 0.5 ], "look": [ 0.5, 1.6, 20 ]
+  },
+  { "wait": 4600
+  },
+  { "press": "Control_L"
+  },
+  { "press": "w"
+  },
+  { "wait": 900
+  },
+  { "command": "execute as {player} if predicate {type:\"minecraft:entity_properties\",entity:\"this\",predicate:{\"minecraft:flags\":{is_sprinting:true}}} run tag @s add sprints"
+  },
+  { "release": "w"
+  },
+  { "release": "Control_L"
+  },
+  { "wait": 300
+  },
+  { "expect": "entity @a[tag=sprints]"
+  },
+  { "command": "tag {player} remove sprints"
+  },
+  { "stand": [ 0.5, 0, 0.5 ], "look": [ 0.5, 1.6, 20 ]
+  },
+  { "wait": 5100
+  },
+  { "press": "Control_L"
+  },
+  { "press": "w"
+  },
+  { "wait": 900
+  },
+  { "command": "execute as {player} if predicate {type:\"minecraft:entity_properties\",entity:\"this\",predicate:{\"minecraft:flags\":{is_sprinting:true}}} run tag @s add sprints"
+  },
+  { "release": "w"
+  },
+  { "release": "Control_L"
+  },
+  { "wait": 300
+  },
+  { "expect": "entity @a[tag=sprints]"
+  },
+  { "command": "tag {player} remove sprints"
+  },
+  { "stand": [ 0.5, 0, 0.5 ], "look": [ 0.5, 1.6, 20 ]
+  },
+  { "wait": 5600
+  },
+  { "press": "Control_L"
+  },
+  { "press": "w"
+  },
+  { "wait": 900
+  },
+  { "command": "execute as {player} if predicate {type:\"minecraft:entity_properties\",entity:\"this\",predicate:{\"minecraft:flags\":{is_sprinting:true}}} run tag @s add sprints"
+  },
+  { "release": "w"
+  },
+  { "release": "Control_L"
+  },
+  { "wait": 300
+  },
+  { "expect": "entity @a[tag=sprints]"
+  },
+  { "command": "tag {player} remove sprints"
+  },
+  { "stand": [ 0.5, 0, 0.5 ], "look": [ 0.5, 1.6, 20 ]
+  },
+  { "wait": 6100
+  },
+  { "press": "Control_L"
+  },
+  { "press": "w"
+  },
+  { "wait": 900
+  },
+  { "command": "execute as {player} if predicate {type:\"minecraft:entity_properties\",entity:\"this\",predicate:{\"minecraft:flags\":{is_sprinting:true}}} run tag @s add sprints"
+  },
+  { "release": "w"
+  },
+  { "release": "Control_L"
+  },
+  { "wait": 300
+  },
+  { "expect": "entity @a[tag=sprints]"
+  },
+  { "command": "tag {player} remove sprints"
+  },
+  { "stand": [ 0.5, 0, 0.5 ], "look": [ 0.5, 1.6, 20 ]
+  },
+  { "wait": 6600
+  },
+  { "press": "Control_L"
+  },
+  { "press": "w"
+  },
+  { "wait": 900
+  },
+  { "command": "execute as {player} if predicate {type:\"minecraft:entity_properties\",entity:\"this\",predicate:{\"minecraft:flags\":{is_sprinting:true}}} run tag @s add sprints"
+  },
+  { "release": "w"
+  },
+  { "release": "Control_L"
+  },
+  { "wait": 300
+  },
+  { "expect": "entity @a[tag=sprints]"
+  },
+  { "command": "tag {player} remove sprints"
+  },
+  { "stand": [ 0.5, 0, 0.5 ], "look": [ 0.5, 1.6, 20 ]
+  },
+  { "wait": 7100
+  },
+  { "press": "Control_L"
+  },
+  { "press": "w"
+  },
+  { "wait": 900
+  },
+  { "command": "execute as {player} if predicate {type:\"minecraft:entity_properties\",entity:\"this\",predicate:{\"minecraft:flags\":{is_sprinting:true}}} run tag @s add sprints"
+  },
+  { "release": "w"
+  },
+  { "release": "Control_L"
+  },
+  { "wait": 300
+  },
+  { "expect": "entity @a[tag=sprints]"
+  },
+  { "command": "tag {player} remove sprints"
+  },
+  { "stand": [ 0.5, 0, 0.5 ], "look": [ 0.5, 1.6, 20 ]
+  },
+  { "wait": 7600
+  },
+  { "press": "Control_L"
+  },
+  { "press": "w"
+  },
+  { "wait": 900
+  },
+  { "command": "execute as {player} if predicate {type:\"minecraft:entity_properties\",entity:\"this\",predicate:{\"minecraft:flags\":{is_sprinting:true}}} run tag @s add sprints"
+  },
+  { "release": "w"
+  },
+  { "release": "Control_L"
+  },
+  { "wait": 300
+  },
+  { "expect": "entity @a[tag=sprints]"
+  },
+  { "command": "tag {player} remove sprints"
+  },
+  { "stand": [ 0.5, 0, 0.5 ], "look": [ 0.5, 1.6, 20 ]
+  },
+  { "wait": 8100
+  },
+  { "press": "Control_L"
+  },
+  { "press": "w"
+  },
+  { "wait": 900
+  },
+  { "command": "execute as {player} if predicate {type:\"minecraft:entity_properties\",entity:\"this\",predicate:{\"minecraft:flags\":{is_sprinting:true}}} run tag @s add sprints"
+  },
+  { "release": "w"
+  },
+  { "release": "Control_L"
+  },
+  { "wait": 300
+  },
+  { "expect": "entity @a[tag=sprints]"
+  },
+  { "command": "tag {player} remove sprints"
+  },
+  { "command": "effect give {player} darkness 120 0 true"
+  },
+  { "stand": [ 0.5, 0, 0.5 ], "look": [ 0.5, 1.6, 60 ]
+  },
+  { "wait": 4700
+  },
+  { "press": "Control_L"
+  },
+  { "press": "w"
+  },
+  { "wait": 900
+  },
+  { "record": "who runs in the dark"
+  },
+  { "wait": 900
+  },
+  { "command": "execute as {player} unless predicate {type:\"minecraft:entity_properties\",entity:\"this\",predicate:{\"minecraft:flags\":{is_sprinting:true}}} run tag @s add stopped"
+  },
+  { "wait": 900
+  },
+  { "command": "execute as {player} unless predicate {type:\"minecraft:entity_properties\",entity:\"this\",predicate:{\"minecraft:flags\":{is_sprinting:true}}} run tag @s add stopped"
+  },
+  { "wait": 900
+  },
+  { "command": "execute as {player} unless predicate {type:\"minecraft:entity_properties\",entity:\"this\",predicate:{\"minecraft:flags\":{is_sprinting:true}}} run tag @s add stopped"
+  },
+  { "wait": 900
+  },
+  { "command": "execute as {player} unless predicate {type:\"minecraft:entity_properties\",entity:\"this\",predicate:{\"minecraft:flags\":{is_sprinting:true}}} run tag @s add stopped"
+  },
+  { "wait": 900
+  },
+  { "command": "execute as {player} unless predicate {type:\"minecraft:entity_properties\",entity:\"this\",predicate:{\"minecraft:flags\":{is_sprinting:true}}} run tag @s add stopped"
+  },
+  { "wait": 900
+  },
+  { "command": "execute as {player} unless predicate {type:\"minecraft:entity_properties\",entity:\"this\",predicate:{\"minecraft:flags\":{is_sprinting:true}}} run tag @s add stopped"
+  },
+  { "wait": 900
+  },
+  { "command": "execute as {player} unless predicate {type:\"minecraft:entity_properties\",entity:\"this\",predicate:{\"minecraft:flags\":{is_sprinting:true}}} run tag @s add stopped"
+  },
+  { "wait": 900
+  },
+  { "command": "execute as {player} unless predicate {type:\"minecraft:entity_properties\",entity:\"this\",predicate:{\"minecraft:flags\":{is_sprinting:true}}} run tag @s add stopped"
+  },
+  { "cut": 1
+  },
+  { "release": "w"
+  },
+  { "release": "Control_L"
+  },
+  { "wait": 300
+  },
+  { "expect": "entity @a[tag=!stopped]"
+  },
+  { "command": "tag {player} remove stopped"
+  },
+  { "stand": [ 0.5, 0, 0.5 ], "look": [ 0.5, 1.6, 20 ]
+  },
+  { "press": "shift"
+  },
+  { "wait": 600
+  },
+  { "record": "who sneaks in the dark"
+  },
+  { "hold": "w", "ms": 5000
+  },
+  { "cut": 1
+  },
+  { "release": "shift"
+  },
+  { "stand": [ 0.5, 0, 0.5 ], "look": [ 0.5, 1.6, 20 ]
+  },
+  { "command": "effect give {player} blindness 6 0 true"
+  },
+  { "record": "blind for six seconds, and dark after it"
+  },
+  { "wait": 11000
+  },
+  { "cut": 1
+  },
+  { "command": "effect give {player} night_vision 20 0 true"
+  },
+  { "record": "with night vision"
+  },
+  { "wait": 5000
+  },
+  { "cut": 1
+  },
+  { "command": "effect clear {player} night_vision"
+  },
+  { "command": "item replace entity {player} hotbar.0 with minecraft:milk_bucket"
+  },
+  { "wait": 700
+  },
+  { "right": 2200
+  },
+  { "wait": 700
+  },
+  { "record": "after milk"
+  },
+  { "wait": 5000
+  },
+  { "cut": 1
+  },
+  { "command": "clear {player}"
+  },
+  { "command": "effect give {player} darkness 60 0"
+  },
+  { "wait": 600
+  },
+  { "shot": "with its icon"
+  },
+  { "key": "e"
+  },
+  { "wait": 900
+  },
+  { "shot": "in the inventory"
+  },
+  { "key": "Escape"
+  },
+  { "wait": 400
+  },
+  { "command": "kill {player}"
+  },
+  { "wait": 2500
+  },
+  { "record": "after death"
+  },
+  { "wait": 5000
+  },
+  { "cut": 1
+  },
+  { "shot": "alive again"
+  },
+  { "command": "setblock 2 -60 4 barrier"
+  },
+  { "command": "summon villager 2 -59 4 {NoAI:1b,Silent:1b,Tags:[\"beside\"],active_effects:[{id:\"minecraft:darkness\",duration:-1}]}"
+  },
+  { "command": "effect give {player} darkness 60 0"
+  },
+  { "stand": [0.5, 0, 0.5], "look": [1, 1.6, 20]
+  },
+  { "wait": 2000
+  },
+  { "shot": "a villager in the dark"
+  },
+  { "key": "F5"
+  },
+  { "wait": 1500
+  },
+  { "shot": "the player in the dark, from behind"
+  },
+  { "key": "F5"
+  },
+  { "key": "F5"
+  } ]
+}

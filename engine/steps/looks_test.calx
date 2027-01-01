@@ -10,12 +10,14 @@ import geysers.{DRY}
 import hold.{ANSWER_TICKS, HOLD_TICKS}
 import in_the_way
 import likeness_test.{a_sheet, a_sheet_of}
+import long_load.{LAST, NUMBER}
 import mappings.lookup.{Registry, load}
 import mappings.mobs.{MOBS}
 import nbt.tag.{Form, read, write}
 import picks
 import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import settings.{Settings}
+import signs_test.{is_done}
 import state.{Bound, State}
 import step.{MEMORY, NO_MEMORY}
 import steps.all.{step_between}
@@ -128,6 +130,13 @@ impl Rig {
 
     // The client's answer about a pack. Nothing about it may reach the server.
     fn answer(mut self, action: i32) -> List<String> {
+        self.says_only(action)
+        is_done(mut self.t, self.client, mut self.out)
+        return self.names()
+    }
+
+    // The same, and a game up to 1.11.2 loads it from there on.
+    fn says_only(mut self, action: i32) {
         var w = Writer.new()
         if self.client < 210 {
             w.string(String("0123456789012345678901234567890123456789"), 40)
@@ -138,7 +147,16 @@ impl Rig {
         w.varint(action)
         _ = self.t.serverbound(id_of(self.client, Bound.Serverbound, "resource_pack_receive"), w.into_bytes(), mut self.out)
         assert(self.out.to_server.is_empty() and self.out.problems.is_empty())
-        return self.names()
+    }
+
+    // And then it has.
+    fn done(mut self) {
+        var w = Writer.new()
+        w.i8(0)
+        w.i16(NUMBER)
+        w.bool(true)
+        _ = self.t.serverbound(id_of(self.client, Bound.Serverbound, "transaction"), w.into_bytes(), mut self.out)
+        assert(self.out.to_server.is_empty() and self.out.problems.is_empty())
     }
 
     // The host has come back, for the last time it was asked to or for one before that.
@@ -248,6 +266,7 @@ impl Rig {
         w.bool(false)
         w.bool(false)
         _ = self.server("login", w)
+        is_done(mut self.t, self.client, mut self.out)
     }
 
     // The state the client gets for a block change.
@@ -711,6 +730,28 @@ fn a_client_that_never_answers_is_let_in_after_a_while() ! Error {
         assert(rig.answer(LOADED).is_empty() and rig.out.resend)
         _ = rig.block(LITTER)
         assert((try rig.shown()) != plain[usize.wrap(LITTER)])
+    }
+}
+
+// All chunks are more than is kept for one player, and up to 1.11.2 everything is kept while the game loads the pack (`long_load`).
+@test
+fn the_world_comes_once_more_when_the_game_is_done_loading() ! Error {
+    for client in CLIENTS {
+        if client > LAST { continue }
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        rig.t.clock(50)
+        assert(rig.block(LITTER).is_empty())
+        rig.t.clock(50 + HOLD_TICKS)
+        assert(rig.block(LITTER) == ["block_change", "block_change"])
+        rig.says_only(LOADED)
+        assert(rig.names()[0] == "transaction" and not rig.out.resend, "{client}")
+        rig.t.clock(60 + HOLD_TICKS)
+        assert(rig.block(LITTER).is_empty() and not rig.out.resend, "{client}")
+        rig.done()
+        assert(rig.names() == ["block_change"] and rig.out.resend and not rig.t.holding(), "{client}: {rig.names()}")
+        assert(rig.block(LITTER) == ["block_change"] and not rig.out.resend, "{client}: once is enough")
     }
 }
 
@@ -2163,7 +2204,9 @@ fn says_there(rig: mut Rig, action: i32) -> usize {
     if rig.client < 210 { w.string(String(JOINED_SHA1), 40) }
     w.varint(action)
     _ = rig.t.serverbound(id_of(rig.client, Bound.Serverbound, "resource_pack_receive"), w.into_bytes(), mut rig.out)
-    return rig.out.to_server.len()
+    let told = rig.out.to_server.len()
+    is_done(mut rig.t, rig.client, mut rig.out)
+    return told
 }
 
 // What the client says about it, and how many answers reach the server.
@@ -2175,7 +2218,9 @@ fn says_of_it(rig: mut Rig, action: i32) -> usize {
     w.varint(action)
     _ = rig.t.serverbound(i32.wrap(id), w.into_bytes(), mut rig.out)
     assert(rig.out.problems.is_empty(), "{rig.client}: {rig.out.problems}")
-    return rig.out.to_server.len()
+    let told = rig.out.to_server.len()
+    is_done(mut rig.t, rig.client, mut rig.out)
+    return told
 }
 
 const EITHER: str = "newer_textures_1_8 = true"
@@ -3016,7 +3061,9 @@ fn says_in_world(rig: mut Rig, action: i32) -> usize {
     w.varint(action)
     _ = rig.t.serverbound(id_of(rig.client, Bound.Serverbound, "resource_pack_receive"), w.into_bytes(), mut rig.out)
     assert(rig.out.problems.is_empty(), "{rig.client}: {rig.out.problems}")
-    return rig.out.to_server.len()
+    let told = rig.out.to_server.len()
+    is_done(mut rig.t, rig.client, mut rig.out)
+    return told
 }
 
 // Another pack beside the server's own, and all of the server's taken away: Refract's isn't one of them.
