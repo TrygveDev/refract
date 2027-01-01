@@ -6,10 +6,12 @@ module steps.s758_759.clientbound
 
 import nbt.tag.{Form, copy, skip}
 import session.{Seen}
-import step.{Ctx, Handler, Quick, Through}
+import step.{Ctx, Handler, Quick, Through, WAKE}
+import steps.s736_751.store.{THIN_AT_ONCE}
 import steps.s758_759.chests
+import steps.s758_759.dark.{BLINDNESS, DARKNESS, put_effect}
 import steps.s758_759.loom.{CHOSEN, LOOM_MENU, OFFERED, told}
-import steps.s758_759.serverbound.{finish}
+import steps.s758_759.serverbound.{darkens, finish, is_blinded}
 import steps.s758_759.store.{ALLAY, BOAT, BOAT_WOOD, CHEST_BOAT, ENCHANTMENT_MENU, FALLING_BLOCK, FROG, GOAT, JUNGLE_WOOD, Kind, MANGROVE_WOOD, PAINTING, Painting, RABBIT_COLOUR, Store, TADPOLE, WARDEN, not_living, old_block_entity, old_game_event, old_painting, rabbit}
 import types.changed.{pass_records}
 import types.chunk.{sections_counted}
@@ -406,15 +408,16 @@ const LONGEST: i32 = 32767
 const RENEW: i32 = 40
 
 /// `entity_effect` (vanilla `update_mob_effect`): the effect mapped (darkness, new in 1.19, is
-/// the effect the mapping data gives), and the factor data 1.19 added for darkness dropped. An effect
-/// of the player's own without an end, which `s761_762` gives the longest time there is, is kept for
+/// the effect the mapping data gives), and the factor data 1.19 added for darkness dropped. The player's own darkness comes and
+/// goes (`dark`). An effect of theirs without an end, which `s761_762` gives the longest time there is, is kept for
 /// `KeepAlive`.
 pub struct EntityEffect {}
 
 impl Handler<Store> for EntityEffect {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let entity = try ctx.r.varint()
-        let effect = try ctx.store.down.effect(try ctx.r.varint())
+        let given = try ctx.r.varint()
+        let effect = try ctx.store.down.effect(given)
         let amplifier = try ctx.r.u8()
         let duration = try ctx.r.varint()
         let flags = try ctx.r.u8()
@@ -422,22 +425,37 @@ impl Handler<Store> for EntityEffect {
             try skip(mut ctx.r, Form.Named)
         }
         if entity == ctx.store.player {
+            if given == DARKNESS {
+                ctx.store.dark.comes(flags, ctx.now())
+                darkens(mut ctx, false)
+                return
+            }
+            if given == BLINDNESS { ctx.store.dark.is_blind(true) }
             if duration == i32.MAX {
                 ctx.store.endless.insert(effect, (amplifier, flags))
             } else {
                 _ = ctx.store.endless.remove(effect)
             }
         }
-        put_effect(mut ctx.w, entity, effect, amplifier, if duration > LONGEST { LONGEST } else { duration }, flags)
+        var w = Writer.new()
+        put_effect(mut w, entity, effect, amplifier, if duration > LONGEST { LONGEST } else { duration }, flags)
+        ctx.to_client("entity_effect", w)
     }
 }
 
-fn put_effect(w: mut Writer, entity: i32, effect: i32, amplifier: u8, duration: i32, flags: u8) {
-    w.varint(entity)
-    w.varint(effect)
-    w.u8(amplifier)
-    w.varint(duration)
-    w.u8(flags)
+/// `custom_payload`: the host has come back (`Ctx.come_back`), which ends here unless step s736_751 may have something due too.
+pub struct Payload {}
+
+impl Handler<Store> for Payload {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if (try ctx.r.string(MAX_STRING)) != WAKE {
+            ctx.pass()
+            return
+        }
+        let last = try ctx.r.bool()
+        if ctx.words.client < THIN_AT_ONCE { ctx.pass() }
+        darkens(mut ctx, last)
+    }
 }
 
 /// `remove_entity_effect` (vanilla `remove_mob_effect`): the effect mapped.
@@ -446,12 +464,21 @@ pub struct RemoveEntityEffect {}
 impl Handler<Store> for RemoveEntityEffect {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let entity = try ctx.r.varint()
-        let effect = try ctx.store.down.effect(try ctx.r.varint())
+        let given = try ctx.r.varint()
+        let effect = try ctx.store.down.effect(given)
         if entity == ctx.store.player {
+            if given == DARKNESS {
+                let rest = ctx.store.dark.goes()
+                is_blinded(mut ctx, rest)
+                return
+            }
+            if given == BLINDNESS { ctx.store.dark.is_blind(false) }
             _ = ctx.store.endless.remove(effect)
         }
-        ctx.w.varint(entity)
-        ctx.w.varint(effect)
+        var w = Writer.new()
+        w.varint(entity)
+        w.varint(effect)
+        ctx.to_client("remove_entity_effect", w)
     }
 }
 
@@ -533,6 +560,7 @@ pub struct Clock {}
 impl Handler<Store> for Clock {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.pass()
+        darkens(mut ctx, false)
         if not ctx.store.digs.is_empty() {
             let left = ctx.store.digs.rested()
             finish(mut ctx, left)
