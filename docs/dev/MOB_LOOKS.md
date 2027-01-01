@@ -15,7 +15,7 @@ To support another mob, start with [Adding a mob](#adding-a-mob). Check [known d
 | [Wind charges on 1.9 to 1.20.4](#wind-charges) | On an invisible snowball, or on an item nobody sees up to 1.13.2 |
 | [Tridents, spit and ice balls in the air](#tridents-spit-and-ice-balls-in-the-air) on 1.9 to 1.13.2 | On the head of a small stand that flies |
 | [An evoker's fangs](#an-evokers-fangs) on 1.9 to 1.10.2 | On the head and in both hands of a small stand |
-| [What hangs over an ominous trial spawner](#over-an-ominous-trial-spawner) on 1.14 to 1.19.3 | On the head of a stand that turns |
+| [What hangs over an ominous trial spawner](#over-an-ominous-trial-spawner) on 1.9 to 1.19.3 | On the head of a stand that turns |
 
 ## What is where
 
@@ -35,7 +35,7 @@ The model code handles boxes and textures. The code that shows the model handles
 | | `engine/charges.calx` | Shows wind charges, from 1.9 to 1.20.4 |
 | | `engine/thrown.calx` | Shows a trident, a llama's spit and an ice ball in the air, from 1.9 to 1.13.2 |
 | | `engine/fangs.calx` | Shows an evoker's fangs, from 1.9 to 1.10.2 |
-| | `engine/omens.calx` | Shows what hangs over an ominous trial spawner, from 1.14 to 1.19.3 |
+| | `engine/omens.calx` | Shows what hangs over an ominous trial spawner, from 1.9 to 1.19.3 |
 | | `plugin/wakes.calx` | Has the engine go on when no packet comes |
 | | `plugin/sheets.calx` | Reads the sheets from the server's disk when the first player needs them |
 | | `engine/alike.calx` | Has only the first of many packets that are alike go through all steps |
@@ -376,13 +376,15 @@ Up to 1.10.2 a skull comes out of the ground in their place. With the pack [`fan
 ## Over an ominous trial spawner
 
 An ominous trial spawner drops arrows, lingering potions, fire charges and wind charges on the players. For three to six seconds before that the item hangs in the air, and 1.20.5's game draws it by itself: it grows for 50 ticks, turns by 40° a tick, is as bright as can be, and small squares
-fly into it. From 1.19.4 on displays do that ([notes](../steps/notes/s765_766.md)), without the pack too. [`omens.calx`](../../engine/omens.calx) does it with stands for 1.14 to 1.19.3, with the pack. Without it, the item lies on an unseen stand, as large as any other.
+fly into it. From 1.19.4 on displays do that ([notes](../steps/notes/s765_766.md)), without the pack too. [`omens.calx`](../../engine/omens.calx) does it with stands for 1.9 to 1.19.3, with the pack. Without it, the item lies on an unseen stand, as large as any other.
 
 - **The item** is on the head of a small armor stand. No game before 1.19.4 can be told how large it draws that, only the model says it. So the pack has each of the four items in 25 sizes, and the stand gets the next one every other tick. It turns as the stand does, evenly over three ticks.
 - **The stand burns**, and so the item is as bright as can be. It has no size, or one would see the flames.
 - **Two or three wind charges or fire charges** are drawn as two of them, as in 26.4, with a stand for the second.
 - **A square** is worn by a stand that rides a snowball without weight, which any game flies by itself. A stand is told its color as that of the armor it wears, every five ticks from blue to white. It faces the player from where it begins, and lies nearly flat in the model, so that it has all of its light.
   Up to 1.14.4 the graphics card lights a model, by how much larger it is along one axis than along another. A square as narrow as in the other packs was white there, so it is written wide (`squares` in `mobs.js`).
+- **Up to 1.13.2** a model goes by how worn a tool is, which leaves far fewer numbers, and the game mixes no color into it. There the item has 13 sizes, each for four ticks. A lingering potion has models in the seven colors a trial spawner
+  drops, and one of another color gets the nearest. A square has four sizes, each in five colors. A snowball always shows there, so a square has none: its stand is told every third tick where it is three ticks later, and a game takes it there evenly.
 - The item is there up to 16 blocks away and its squares up to 32, as in 26.4. At most 48 squares are in the air for a player. Anything but those four items takes a command or a plugin, and looks as without the pack.
 - `tests/harness/scenes/ominous-items.json` has it from near, afar and below, in the dark, and as it comes and goes. `ominous-trial-spawner.json` is a real trial.
 
