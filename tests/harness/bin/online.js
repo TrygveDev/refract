@@ -4,9 +4,11 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pluginProfile } from '../lib/backend.js'
+import { chatTogether } from '../lib/chat-together.js'
 import { cli, run, writeJson } from '../lib/cli.js'
 import { repoRoot } from '../lib/paths.js'
 import { PROTOCOLS, toProtocol } from '../lib/versions.js'
+import { slotFor, taskFrom } from '../lib/ports.js'
 
 const USAGE = `usage: node bin/online.js [options]
 
@@ -14,14 +16,17 @@ Joins a server in online mode with every version from 1.8 to 26.3, once with a s
 is, against a stand-in for Mojang's session service (upstream/check-online.mjs --legacy-online). No account is needed.
 With --secure-chat the server asks for signed chat, as it does by default, and every version below 26.2 joins and says something.
 With --any-chat it does the same on a server that doesn't ask for it, and with --older-unsigned on one that lets those through 1.19.2 chat unsigned.
+With --together a player on 1.12.2, 1.16.5, 1.19.2 and 26.4.1 are on one server that asks for signed chat, once as it comes and once with
+unsigned-chat-for-older-versions=true, and it looks at who reads whom.
 
   --plugin <path>      default build/plugin/refract.calcite
   --calcite <exe>      default $REFRACT_CALCITE
   --clients <a,b,...>  client versions, default all of them
   --secure-chat        with signed chat
   --any-chat           with enforce-secure-profile=false
-  --older-unsigned     with signed chat and unsigned-chat-for-older-versions=true, for a Calcite that has it
-  --every-way          the login and the first two, one after the other
+  --older-unsigned     with signed chat and unsigned-chat-for-older-versions=true, which Calcite 1.0.2 and older don't know
+  --together           players of several versions who read each other, on 26.4.1 too
+  --every-way          the login and all of these, one after the other. The setting is left out for a Calcite that doesn't know it
   --task <name>        name for the ports (default online)
   --slot <n>           port slot, instead of --task
   --log-dir <dir>      what the check said (default build/online)
@@ -35,22 +40,37 @@ run(async () => {
     'secure-chat': { type: 'boolean', default: false },
     'any-chat': { type: 'boolean', default: false },
     'older-unsigned': { type: 'boolean', default: false },
+    together: { type: 'boolean', default: false },
     'every-way': { type: 'boolean', default: false },
     task: { type: 'string', default: 'online' },
     slot: { type: 'string' },
     'log-dir': { type: 'string', default: path.join(repoRoot(), 'build', 'online') },
     out: { type: 'string' }
   })
-  const ways = values['every-way'] ? [null, 'secure-chat', 'any-chat'] : [['secure-chat', 'any-chat', 'older-unsigned'].find(way => values[way]) ?? null]
+  const knows = fs.readFileSync(values.calcite).includes('unsigned-chat-for-older-versions')
+  const ways = values['every-way']
+    ? [null, 'secure-chat', 'any-chat', ...knows ? ['older-unsigned'] : [], 'together', ...knows ? ['together-unsigned'] : []]
+    : values.together ? ['together', 'together-unsigned'] : [['secure-chat', 'any-chat', 'older-unsigned'].find(way => values[way]) ?? null]
   fs.mkdirSync(values['log-dir'], { recursive: true })
   // Not side by side: with four servers on one machine a login once took longer than Calcite allows.
   const reports = []
-  for (const mode of ways) reports.push(await online(mode, values))
+  for (const mode of ways) reports.push(await (mode?.startsWith('together') ? together(mode, values) : online(mode, values)))
   writeJson(values.out, reports.length === 1
     ? reports[0]
     : { ok: reports.every(r => r.ok), passed: reports.reduce((sum, r) => sum + r.passed, 0), failed: reports.flatMap(r => r.failed), ways: reports })
   return reports.every(r => r.ok) ? 0 : 1
 })
+
+/** One server and several players who read each other. */
+async function together (mode, values) {
+  const began = Date.now()
+  const { lines, log } = await chatTogether({ plugin: path.resolve(values.plugin), calcite: values.calcite, slot: slotFor(taskFrom({ task: values.task, slot: values.slot })), logDir: values['log-dir'], unsigned: mode === 'together-unsigned' })
+  fs.writeFileSync(path.join(values['log-dir'], `online-${mode}.txt`), [...lines, '', ...log, ''].join('\n'))
+  const failed = lines.filter(l => l.startsWith('FAIL'))
+  for (const line of [...failed, ...log]) process.stderr.write(`${line}\n`)
+  process.stderr.write(`players of several versions${mode === 'together' ? '' : ' with unsigned-chat-for-older-versions=true'}: ${lines.length - failed.length} of ${lines.length} checks passed, after ${Math.round((Date.now() - began) / 1000)} s\n`)
+  return { way: mode, ok: !failed.length, passed: lines.length - failed.length, failed: failed.map(f => `${f} (${mode})`), profile: null, log }
+}
 
 /** One server and every version that can join it that way. */
 async function online (mode, values) {
