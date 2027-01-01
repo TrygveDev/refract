@@ -6,6 +6,10 @@
 ///
 /// So such a player gets a `ping`, and its answer is the answer to the teleport. Not one of the step's own right away: until the server has it, it leaves out where the client says that the mount is, and
 /// what is on its way was from before the teleport (`ServerGamePacketListenerImpl.handleMoveVehicle`, 26.4.1 jar).
+///
+/// A player who doesn't ride needs the `position`. What the server says of riders (`mounts`) isn't enough to know: a game leaves that out for a mount it has never heard of, and a step below may not show one. So the client's own word
+/// counts too. One that rides sends its keys every tick and never where it is (`LocalPlayer.tick`, 1.14.4, 1.16.5, 1.19.3 and 1.21.1 jars), and one on foot says where it is at least once a second. Someone who has just got on gets
+/// the `position` until the first of those keys is here.
 module steps.s767_768.passenger
 
 /// The IDs of the step's own pings: this and a counter. Up to 1.16.5 a client sees only the last 16 bits.
@@ -17,6 +21,8 @@ const MOST: usize = 256
 
 /// The teleports that wait for an answer.
 pub struct Passenger {
+    /// Whether the client rides, by what it said last.
+    pub rides: bool = false
     /// Each ping, and the teleport it is for.
     asked: List<(i32, i32)> = []
     pings: i32 = 0

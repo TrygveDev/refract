@@ -118,15 +118,46 @@ fn who_rides_looks_where_they_looked() {
     let goes: List<String> = ["{cb("position")}:{one}{one}{one}42b40000000000000005"]
     assert(down(mut t, State.Play, "position", put.copy()) == goes)
     _ = down(mut t, State.Play, "set_passengers", String("0a0107"))
+    // The client has said nothing since, and then that it sits.
+    assert(down(mut t, State.Play, "position", put.copy()) == goes)
+    _ = up(mut t, State.Play, "look", String("000000000000000001"))
+    _ = up(mut t, State.Play, "steer_vehicle", String("000000000000000000"))
     let asked = down(mut t, State.Play, "position", put.copy())
     assert(asked == ["{cb("ping")}:524a0001"], "{asked}")
     // What the client says before it has come that far, and another ping's answer.
     assert(up(mut t, State.Play, "pong", String("00000001")) == ["{sb("pong")}:00000001"])
     let answer = up(mut t, State.Play, "pong", String("524a0001"))
     assert(answer == ["{sb("teleport_confirm")}:05"], "{answer}")
-    // They got off.
+    // They got off. That comes before the place of who is teleported out of a cart (`ServerPlayer.teleport`, 26.4.1 jar), and the client still says that it sits.
     _ = down(mut t, State.Play, "set_passengers", String("0a00"))
     assert(down(mut t, State.Play, "position", put.copy()) == goes)
+}
+
+@test
+fn who_is_off_their_mount_is_put_where_they_should_be() {
+    let one = "3ff0000000000000"
+    let put = "05{one}{one}{one}{one}{one}{one}42b400000000000000000000"
+    let login = "000000070000000000000000000000000000000000000000000000000000"
+    let goes: List<String> = ["{cb("position")}:{one}{one}{one}42b40000000000000005"]
+    let asks = |sent: List<String>| sent.len() == 1usize and sent[0].starts_with("{cb("ping")}:")
+    // What the server says after the player sat in cart 10: it breaks, they die, another server behind the same proxy, and a cart that this game has never heard of.
+    let after: [(str, String); 4] = [("entity_destroy", String("010a")), ("respawn", String("000000000000000000000000000000000000")), ("login", String(login)), ("set_passengers", String("0b0107"))]
+    for (name, hex) in after {
+        var t = translator(State.Play)
+        _ = down(mut t, State.Play, "login", String(login))
+        _ = down(mut t, State.Play, "set_passengers", String("0a0107"))
+        _ = up(mut t, State.Play, "steer_vehicle", String("000000000000000000"))
+        assert(asks(down(mut t, State.Play, "position", put.copy())), name)
+        if name == "set_passengers" { _ = down(mut t, State.Play, "set_passengers", String("0a00")) }
+        _ = down(mut t, State.Play, name, hex.copy())
+        // The client is on foot, and says so within a second.
+        if name == "set_passengers" { _ = up(mut t, State.Play, "position", "{one}{one}{one}01") }
+        assert(down(mut t, State.Play, "position", put.copy()) == goes, name)
+        // And it sits in the next one.
+        _ = down(mut t, State.Play, "set_passengers", String("0c0107"))
+        _ = up(mut t, State.Play, "steer_vehicle", String("000000000000000000"))
+        assert(asks(down(mut t, State.Play, "position", put.copy())), name)
+    }
 }
 
 @test

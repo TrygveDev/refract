@@ -115,6 +115,7 @@ impl Handler<Store> for Login {
         ctx.store.lines.clear()
         let me = try ctx.r.i32()
         ctx.store.seats.joins(me)
+        ctx.store.passenger.rides = false
         ctx.w.i32(me)
         try ctx.r.copy_to(mut ctx.w, 1usize)
         let n = try ctx.r.count(MAX_LIST)
@@ -179,7 +180,7 @@ impl Handler<Store> for Position {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let id = try ctx.r.varint()
         var w = Writer.new()
-        if ctx.store.seats.mine() != none {
+        if ctx.store.passenger.rides and ctx.store.seats.mine() != none {
             w.i32(ctx.store.passenger.asks(id))
             ctx.to_client("ping", w)
             return

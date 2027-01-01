@@ -78,6 +78,7 @@ impl Handler<Store> for Moved {
             ctx.store.unsure = true
         } else if name != "look" {
             ctx.store.unsure = false
+            ctx.store.passenger.rides = false
             let keys = on_foot(ctx.store)
             hold(mut ctx, keys)
         }
@@ -460,6 +461,7 @@ pub struct SteerVehicle {}
 impl Handler<Store> for SteerVehicle {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.unsure = false
+        ctx.store.passenger.rides = true
         let sideways = try ctx.r.f32()
         let forward = try ctx.r.f32()
         let flags = try ctx.r.u8()
