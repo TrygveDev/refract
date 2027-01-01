@@ -6,6 +6,10 @@
 ///
 /// The server doesn't compare what is in a bundle (`types.hashed`). So where such a stack and a bundle are in one click,
 /// and where a click with a bundle that isn't surely full changed nothing for the client, it is asked for the whole window.
+/// For a player who has no such stack (`sees`) the two games work out the same, and nothing is asked.
+///
+/// A stand-in that fills a slot with the same number would spare that too, but there is none that one uses the same way: nothing else
+/// to drink goes sixty-four to a slot, and nothing that lies flat on the ground goes sixteen.
 module steps.s765_766.bundles
 
 import nbt.tag.{Form, read, write}
@@ -31,6 +35,15 @@ const NOTE: str = "Refract|whole"
 
 const PICKUP: i32 = 0
 const DRAG: i32 = 5
+
+/// The first game with a bundle.
+const BUNDLE_FROM: i32 = 755
+
+/// Takes note of a stack the client has now, `item` of 1.20.4 with `tag`, if the games think of different numbers for it or for something in it.
+pub fn sees(s: mut Store, item: i32, tag: LinkedMap<String, Tag>) {
+    if s.unlike_seen or s.client < BUNDLE_FROM { return }
+    s.unlike_seen = unlike_with(plain(named(s.items_765, item) ?? String()), tag, 0)
+}
 
 /// Whether the server may have something else in a bundle after the click on `slot` with `button` and `mode`. Reads
 /// what the click changed and what is on the cursor.
@@ -72,8 +85,12 @@ fn items_in(tag: Tag) -> i32 {
 
 // Whether the client may think of another number of the item `name` to a slot, or of something in it, if it is a bundle.
 fn unlike(name: String, tag: Tag, depth: i32) -> bool {
+    if let Tag.Compound(fields) = tag { return unlike_with(name, fields, depth) }
+    return depth > MAX_DEPTH or OTHERS.any(|n| n == name)
+}
+
+fn unlike_with(name: String, fields: LinkedMap<String, Tag>, depth: i32) -> bool {
     if OTHERS.any(|n| n == name) or depth > MAX_DEPTH { return true }
-    let Tag.Compound(fields) = tag else return false
     if fields.contains(NOTE) { return true }
     for (hi, item) in marks(fields) {
         if hi == THIS_STEP or limit(hi, item) != none { return true }
@@ -136,5 +153,22 @@ fn a_bundle_is_asked_for_only_where_the_games_differ() ! Error {
         var r = told(s, slot, cursor)
         assert((try unsure(s, mut r, at, button, mode)) == want, what)
         assert(r.left() == 0usize, what)
+    }
+}
+
+@test
+fn what_fills_a_slot_otherwise_is_noted_from_the_first_game_with_a_bundle() {
+    // A carpet that is 26.3's white cushion (1170), and honey that is the ominous bottle of 1.20.5.
+    let cases: [(str, str, i32, bool); 6] = [("stone", "", 0, false), ("ender_pearl", "", 0, false), ("decorated_pot", "", 0, true), ("white_carpet", "Refract|777", 2340, true), ("honey_bottle", "Refract|766", 2, true), ("stone", "RepairCost", 1, false)]
+    for (name, key, value, want) in cases {
+        for client in [754, 755, 765] {
+            var s = new_store()
+            s.client = client
+            let item = index_of(s.items_765, String(name))!
+            var tag = LinkedMap<String, Tag>()
+            if key != "" { tag.insert(String(key), Tag.Int(value)) }
+            sees(mut s, item, tag)
+            assert(s.unlike_seen == (want and client >= 755), "{name} {client}")
+        }
     }
 }

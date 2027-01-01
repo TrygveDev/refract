@@ -374,8 +374,9 @@ packets. What is left:
   (`engine/steps/s773_774/ridden.calx`). In a boat that isn't possible, since the player's own game steers it. *Seen in Mojang's own game* on 1.16.5 and 1.18.2.
 - **The bar in the saddle of a nautilus** doesn't turn dark for the two seconds until it can dash again, from 1.9 to 1.21.10: only a camel's does, and that one waits longer. *Seen in Mojang's own games.* On 1.8 a nautilus doesn't dash and shows no hearts, as nothing is done there yet.
 - **A dialog's long text is typed in the chat** up to 1.21.5, because the line of the anvil that shorter ones are written in has room for 30 to 50 letters. Start: `engine/steps/s770_771/dialogs.calx`.
-- **Some clicks with a bundle are answered with the whole window** from 1.17 to 1.20.4: one that finds no room though the bundle has fewer than 64 items, and one on a stand-in that fills a slot with another number of items.
-  The game may think of another number than the server, and then something else fits. On a slow connection the player sees an older picture for a moment. *Read in the code* (`engine/steps/s765_766/bundles.calx`).
+- **Some clicks with a bundle are answered with the whole window** from 1.17 to 1.20.4, for who has something that fills a slot with another number of items in their game, as a decorated pot, an ominous bottle, a white cushion or, up to 1.18.2, a goat
+  horn: one that finds no room though the bundle has fewer than 64 items, and one on such a thing. The game works out by itself what fits, and a stand-in with the right number would spare that, but none of those is used the same way. On a slow
+  connection the player sees an older picture for a moment. *Read in the code* (`engine/steps/s765_766/bundles.calx`), *tested with bots* (stage `bundle`).
 
 ### Entities
 

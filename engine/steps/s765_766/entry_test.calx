@@ -9,8 +9,9 @@ import state.{Bound, State}
 import std.nbt.{Tag, parse_snbt}
 import step.{Step, expect_complete}
 import steps.s765_766.entry.{step}
+import steps.s765_766.store.{index_of, new_store}
 import steps.s777_778.packs.{wake_message}
-import wire.{Writer, from_hex, to_hex}
+import wire.{Reader, Writer, from_hex, to_hex}
 
 @test
 fn covers_every_packet() ! Error {
@@ -1109,6 +1110,48 @@ fn creative_and_container_stacks_go_up() {
     click_766.varint(0)
     named_stack(mut click_766, 837, "Hi")
     assert(up(mut t, State.Play, "window_click", click) == [to_server(State.Play, "window_click", click_766)])
+}
+
+// A right click on slot 3 with a bundle that changes nothing, and the state of the window it goes to the server with.
+fn state_of_a_click(t: mut Translator, bundle: i32) -> i32 {
+    var w = Writer.new()
+    w.u8(0)
+    w.varint(5)
+    w.i16(3)
+    w.i8(1)
+    w.varint(0)
+    w.varint(0)
+    w.present(true)
+    w.varint(bundle)
+    w.i8(1)
+    w.u8(0)
+    let sent = up(mut t, State.Play, "window_click", w)[0].split(":")
+    var r = Reader.new(from_hex(sent[1]))
+    _ = r.u8()!
+    return r.varint()!
+}
+
+@test
+fn a_bundle_is_checked_only_beside_what_fills_a_slot_otherwise() {
+    let s = new_store()
+    let (bundle, pot) = (index_of(s.items_765, String("bundle"))!, s.up.item(index_of(s.items_765, String("decorated_pot"))!)!)
+    var t = translator(State.Play)
+    assert(state_of_a_click(mut t, bundle) == 5)
+    var slot = Writer.new()
+    slot.u8(0)
+    slot.varint(6)
+    slot.i16(9)
+    for n in [1, pot, 0, 0] { slot.varint(n) }
+    _ = down(mut t, State.Play, "set_slot", slot)
+    assert(state_of_a_click(mut t, bundle) == -1)
+    // The whole of another window doesn't say that the pot is gone. That of their own does.
+    for (window, want) in [(1, -1), (0, 5)] {
+        var all = Writer.new()
+        all.u8(u8.wrap(window))
+        for n in [7, 1, 0, 0] { all.varint(n) }
+        _ = down(mut t, State.Play, "window_items", all)
+        assert(state_of_a_click(mut t, bundle) == want, "{window}")
+    }
 }
 
 @test

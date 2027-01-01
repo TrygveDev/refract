@@ -50,6 +50,7 @@ Before the next release, move those details into its release files. Remove each 
 - **Your own brush sounds like a brush on 1.9 to 1.19.3, with the pack.** You used to hear steps in sand. A newer block you put down also has its own sound every time. It could sound like stone when your machine or line stuttered in the middle of the click.
 - **A server's own pack can be 12 MB**, down from 13, for every version through 1.20.2 to hear newer sounds. The log says which don't.
 - **On 1.14 to 1.16.5, only one spyglass and one bucket of powder snow go in a slot, with the pack**, as it should be. They seemed to stack until the server took them apart again.
+- **On 1.17 to 1.20.4, clicking with a bundle that has no room no longer makes your inventory jump back on a slow connection.** It can still happen while you carry something that stacks differently in your game, such as a decorated pot.
 - **On 1.14 to 1.15.2, wolf armor shows how worn it is, with the pack.** The bar hides while you ride.
 - **On 1.8 you can turn the pack on with one click**, if you have used a server's pack in that game before. The chat message has a new button for it, and still tells everybody else to make the folder first.
 - **Up to 1.18.2, no hole stays behind when you are teleported while you dig.** The block was still there for the server, and now you see it again after a second or two. A block you put down at that moment no longer stays as a ghost either.

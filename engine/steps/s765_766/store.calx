@@ -73,6 +73,8 @@ pub struct Store {
     /// The version at the end of the chain, and what it shows 1.20.4's items as inside another stack. Known from `login` on.
     pub client: i32
     pub inside: Inside
+    /// Whether the client was sent a stack that fills a slot with another number in its game than on the server, since it last got its whole inventory (`bundles`).
+    pub unlike_seen: bool
 }
 
 pub fn new_store() -> Store {
@@ -111,6 +113,7 @@ pub fn new_store() -> Store {
         block_tags: [],
         client: 765,
         inside: Inside.same(765),
+        unlike_seen: false,
     }
 }
 
