@@ -89,13 +89,21 @@ export const tradeAtDeath = {
       const before = mine.respawns
       await server.order(`kill ${username}`)
       if (!await ctx.until(() => mine.respawns > before, 6000)) throw new Error('the player never respawned')
-      const uses = await entityData(server, villager, 'Offers.Recipes[0].uses')
+      const recipe = await entityData(server, villager, 'Offers.Recipes[0]')
+      if (!recipe) throw new Error('the offer was gone after the player died')
+      const uses = recipe.uses ?? 0
       const floor = await entityData(server, emeralds, 'Item.count') ?? 0
       const kept = await server.count('emerald')
       const bread = await server.count('bread')
       if (uses || bread || kept + floor !== 6) ctx.problem(`after death, ${uses} trades, ${bread} bread, ${kept} emeralds kept and ${floor} on the ground`)
-      const where = await entityData(server, emeralds, 'Pos')
-      if (where) await server.order(`tp ${username} ${where.join(' ')}`)
+      // The emeralds are still flying when a player nearby respawns quickly.
+      if (floor) {
+        const landed = await ctx.until(async () => {
+          const where = await entityData(server, emeralds, 'Pos')
+          return where?.[1] <= pos.y + 0.05 && where
+        })
+        if (landed) await server.order(`tp ${username} ${landed.join(' ')}`)
+      }
       if (!await ctx.until(async () => await server.count('emerald') === 6, 5000)) ctx.problem('the player never got the six emeralds back')
       await ctx.compare(500)
       return { offered, uses, floor, kept, bread, recovered: await server.count('emerald') }
