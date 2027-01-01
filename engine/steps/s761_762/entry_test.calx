@@ -671,7 +671,10 @@ fn an_item_on_the_ground_is_lit_until_it_floats() {
     // Put two blocks up it is just as far over the ground of that block.
     let higher = down(mut t, "rel_entity_move", String("080000200000000100"))
     assert(higher == [went(8, 10.0, 72.01 - 1.975, 5.2734375)], "{higher}")
-    // It floats down a tenth of a block and up again, and is where it is then.
+    // A tenth of a block up from there it is still black without that, so its stand stays.
+    assert(down(mut t, "rel_entity_move", String("080000019a00000100")).is_empty())
+    _ = down(mut t, "rel_entity_move", String("080000fe6600000100"))
+    // It floats down a tenth of a block into the next one and up again, and is where it is then.
     _ = down(mut t, "rel_entity_move", String("080000fe6600000100"))
     let back = down(mut t, "rel_entity_move", String("080000019a00000100"))
     assert(back == [went(8, 10.0, feet + 2.0, 5.2734375)], "{back}")

@@ -76,6 +76,8 @@ const SMALL_HIGH: f64 = 0.9875
 /// How far into the block that gives its light it goes at least, and how far up it may go for that.
 const INTO: f64 = 0.01
 const LIFTED: f64 = 0.35
+/// What goes no farther than this into the next block above or below floats, and what goes farther is put somewhere else.
+const FLOATS: f64 = 0.5
 
 /// A block display smaller than this isn't shown. Many small ones together make one thing, and as blocks of
 /// the size a stand can wear they would hide it.
@@ -236,7 +238,7 @@ pub struct Shown {
     pub glide: Glide? = none
     /// Whether it does nothing but turn about the vertical, or turns some other way.
     pub spins: bool = false
-    /// Whether it has gone up or down a little since it came or was put somewhere else, as one does that floats.
+    /// Whether it has gone a little up or down into another block since it came or was put somewhere else, as one does that floats there.
     pub stirs: bool = false
     pub tilts: bool = false
     /// When the client was last told of it, and of its place.
@@ -665,10 +667,10 @@ impl Shown {
     }
 
     /// The same place, but so far up that the client lights it right. A flat item that stands on the ground, as where a player made it, would be lit from inside the ground, and black.
-    /// One that floats up and down stays as it is, since it would jump each time it gets to another block.
+    /// One that floats from one block to another or is on its way there stays as it is, since it would jump at the border.
     pub fn worn_at(self, small: bool) -> Vec3 {
         let (x, y, z) = self.wearer(small).0
-        if self.kind != Kind.Item or self.client < LIGHTS_ALL or self.bright or self.stirs { return (x, y, z) }
+        if self.kind != Kind.Item or self.client < LIGHTS_ALL or self.bright or self.stirs or self.climbs() { return (x, y, z) }
         let (_, middle, _) = self.moved(self.middle())
         for from in [self.at.1, middle] {
             let up = from.floor() + INTO - y - if small { SMALL_HIGH } else { HIGH }
@@ -676,6 +678,16 @@ impl Shown {
         }
         return (x, y, z)
     }
+
+    // Whether it is on its way into a block above or below.
+    fn climbs(self) -> bool {
+        let ((_, at, _), (_, up, _)) = (self.at, self.translation)
+        if let g = self.glide { if (g.from.at.1 + up).floor() != (g.to.at.1 + up).floor() { return true } }
+        return if let s = self.slide { (at + s.from.translation.1).floor() != (at + s.to.translation.1).floor() } else { false }
+    }
+
+    /// It goes, or is put, from a height of `from` to one of `to`.
+    pub fn rises(mut self, from: f64, to: f64) { if from.floor() != to.floor() { self.stirs = (to - from).abs() <= FLOATS } }
 
     // How the head of a stand that looks north is turned for what it wears to be as the display is with these two turns and this yaw and pitch.
     fn turned_by(self, left: Quat, right: Quat, yaw: u8, pitch: u8) -> Quat {

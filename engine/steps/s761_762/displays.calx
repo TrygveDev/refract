@@ -91,8 +91,6 @@ const SEEN_FROM: f64 = 64.0
 const A_STEP: f64 = 1.0
 /// The first client whose things stop where they are when they are only turned (1.15, `ClientPacketListener.handleMoveEntity`).
 const STOPS: i32 = 573
-/// What goes up or down by less than this at once floats, and what goes farther is put somewhere else.
-const LITTLE: f64 = 0.25
 /// How far off a stand may be, squared, that begins to wear or to say something.
 const NEAR: f64 = 0.01
 
@@ -310,8 +308,9 @@ fn may_move(ctx: Ctx<Store>, shown: Shown) -> bool {
 fn sets_out(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown) {
     shown.sets_out(ctx.now())
     if not shown.is_moving() { return }
-    if let s = shown.slide { if s.from.translation.1 != s.to.translation.1 { shown.stirs = true } }
-    if let g = shown.glide { if g.from.at.1 != g.to.at.1 { shown.stirs = true } }
+    let (at, up) = (shown.at.1, shown.translation.1)
+    if let s = shown.slide { shown.rises(at + s.from.translation.1, at + s.to.translation.1) }
+    if let g = shown.glide { shown.rises(g.from.at.1 + up, g.to.at.1 + up) }
     shown.told = ctx.now()
     if not ctx.store.displays.moving.contains(entity) { ctx.store.displays.moving.push(entity) }
     if ctx.store.displays.calls.asks(true, ctx.now(), false) { ctx.come_back() }
@@ -328,7 +327,8 @@ fn goes_to(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, to: Spot) {
     if shown.glides > MOST_BY_ITSELF and now > shown.came and shown.vehicle == none and away(from.at, to.at) <= FARTHEST * FARTHEST and may_move(ctx, shown) {
         shown.glide = some(Glide { from: from, to: to, starts: now, takes: shown.glides })
     } else {
-        if to.at != shown.at { shown.stirs = (to.at.1 - shown.at.1).abs() < LITTLE and (shown.stirs or to.at.1 != shown.at.1) }
+        let (at, up) = (shown.at.1, shown.translation.1)
+        shown.rises(at + up, to.at.1 + up)
         shown.is_put(to)
     }
     sets_out(mut ctx, entity, mut shown)

@@ -33,6 +33,9 @@
     {"command": "execute as @e[tag=floats] at @s run tp @s ~ ~0.2 ~"},
     {"wait": 1000},
     {"shot": "one that floats, a little up"},
+    {"command": "execute as @e[tag=floats] at @s run tp @s ~ ~-0.2 ~"},
+    {"wait": 1000},
+    {"shot": "one that floats, on the ground again"},
     {"command": "execute as @e[tag=floats] at @s run tp @s ~ ~2 ~"},
     {"wait": 1000},
     {"shot": "two blocks higher"}
