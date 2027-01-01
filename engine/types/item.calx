@@ -40,6 +40,7 @@ import nbt.tag.{Form, copy, read, write}
 import mappings.lookup.{IdMap}
 import std.nbt.{Tag}
 import types.hashed.{Hashed}
+import types.lore.{Lines, copy_line}
 import types.map_marks.{older_marks}
 import types.ids.{Ids, by_name}
 import types.parts.{Parts}
@@ -391,6 +392,10 @@ fn component_names(protocol: i32) -> List<String> ! Error {
     return out
 }
 
+fn lore_line(items: Items, r: mut Reader, w: mut Writer) ! Error {
+    try items.text(mut r, mut w, 477)
+}
+
 impl Items {
     pub fn new(ids: own Ids) -> Items ! Error {
         let canon = canonical()
@@ -456,10 +461,11 @@ impl Items {
     /// side has only a stand-in for is marked and named (`types.substitute`); not named in entity
     /// metadata, where `named` is false.
     pub fn slot(self, r: mut Reader, w: mut Writer, named: bool = true) ! Error {
-        try self.slot_at(mut r, mut w, 0, named)
+        var lines: Lines<Writer>? = none
+        try self.slot_at(mut r, mut w, mut lines, 0, named)
     }
 
-    fn slot_at(self, r: mut Reader, w: mut Writer, depth: i32, named: bool = true, in_box: bool = false) ! Error {
+    pub fn slot_at(self, r: mut Reader, w: mut Writer, lines: mut Lines<Writer>?, depth: i32, named: bool = true, in_box: bool = false) ! Error {
         let count = try r.varint()
         if count <= 0 {
             w.varint(0)
@@ -474,7 +480,7 @@ impl Items {
             whole.write(mut w)
             return
         }
-        var patch = try self.patch(mut r, depth)
+        var patch = try self.patch_in(mut r, depth, mut lines)
         patch.in_box = in_box
         w.varint(try self.stand_in(item, mut patch, named))
         patch.write(mut w)
@@ -625,7 +631,8 @@ impl Items {
             }
             return
         }
-        try self.slot_at(mut r, mut w, depth + 1, in_box: true)
+        var lines: Lines<Writer>? = none
+        try self.slot_at(mut r, mut w, mut lines, depth + 1, in_box: true)
     }
 
     /// `HashedSlot` from `container_click`: item, count, then component types with the hash of
@@ -743,7 +750,8 @@ impl Items {
         }
         w.varint(count)
         let item = try r.varint()
-        var patch = try self.patch_across_tooltips(mut r, 0, true)
+        var lines: Lines<Writer>? = none
+        var patch = try self.patch_across_tooltips(mut r, 0, true, mut lines)
         w.varint(try self.stand_in(item, mut patch, false))
         patch.write(mut w)
     }
@@ -800,8 +808,13 @@ impl Items {
     }
 
     fn patch(self, r: mut Reader, depth: i32) -> Patch ! Error {
+        var lines: Lines<Writer>? = none
+        return try self.patch_in(mut r, depth, mut lines)
+    }
+
+    fn patch_in(self, r: mut Reader, depth: i32, lines: mut Lines<Writer>?) -> Patch ! Error {
         if self.tooltips {
-            return try self.patch_across_tooltips(mut r, depth, false)
+            return try self.patch_across_tooltips(mut r, depth, false, mut lines)
         }
         if before_1_21_2(self.ids.from) != before_1_21_2(self.ids.to) {
             return try self.patch_across_1_21_2(mut r, depth)
@@ -831,7 +844,7 @@ impl Items {
     //
     // With `prefixed`, each component body written gets its length in front, as in an
     // `UntrustedSlot` (only going up: 1.21.4's creative slot sends a plain `Slot`).
-    fn patch_across_tooltips(self, r: mut Reader, depth: i32, prefixed: bool) -> Patch ! Error {
+    fn patch_across_tooltips(self, r: mut Reader, depth: i32, prefixed: bool, lines: mut Lines<Writer>?) -> Patch ! Error {
         var tips = Tooltips { hide: false, hidden: List<i32>() }
         let going_down = self.ids.from == 770
         let added = try r.count(MAX_LIST)
@@ -842,8 +855,16 @@ impl Items {
         for _ in 0usize..added {
             let c = try self.canon(try r.varint())
             var one = Writer.new()
-            let wrote = try self.tooltip_component(c, mut r, mut one, depth, mut tips)
             let to = self.kinds_out[usize.wrap(c)]
+            if c == LORE and going_down and to >= 0 {
+                if let seen = mut lines {
+                    let n = try list(mut r, mut one)
+                    for _ in 0usize..n { try copy_line(mut seen, self, mut r, mut one, lore_line) }
+                    patch.add(c, to, one)
+                    continue
+                }
+            }
+            let wrote = try self.tooltip_component(c, mut r, mut one, depth, mut tips)
             if not wrote or to < 0 {
                 continue
             }
