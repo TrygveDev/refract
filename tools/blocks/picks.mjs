@@ -77,7 +77,7 @@ export const REACTING = [...blocks.keys()].filter(name => !/^(?:iron|metal)_/.te
  * Those that take every click in the player's own game, whatever is in the hand, and stand for newer blocks (`clicks` in tools/textures/carriers.js, and a daylight detector for a sculk sensor without the pack). The game swings the arm
  * and sends nothing more, from 1.8 on (`Minecraft.startUseItem`).
  */
-export const TAKING = ['note_block', 'dispenser', 'dropper', 'crafter', 'hopper', 'daylight_detector']
+export const TAKING = ['note_block', 'dispenser', 'dropper', 'crafter', 'hopper', 'daylight_detector', ...[...blocks.keys()].filter(name => name.endsWith('_trapdoor') && !/iron|copper/.test(name))]
 
 /**
  * The items that end a click on a block, done or not: 26.4.1's `Item.useOn` gives `SUCCESS` or `FAIL` for them and never `PASS`, so its game goes on to nothing else. Every block does too, but for what is laid on water.

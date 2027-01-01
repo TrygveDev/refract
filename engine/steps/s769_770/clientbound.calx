@@ -13,6 +13,7 @@ import types.changed.{pass_records}
 import types.chunk.{biomes_counted, sections_counted}
 import types.column.{Column}
 import types.ids.{Ids}
+import types.lore.{Lines}
 import types.item.{SetOf}
 import types.sound.{sound_held}
 import types.stats
@@ -787,9 +788,10 @@ impl Handler<Store> for ContainerContent {
         ctx.w.varint(try ctx.r.varint())
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(n))
+        var lines = some(Lines<Writer> {})
         for _ in 0usize..n {
             note(mut ctx)
-            try ctx.store.down.slot(mut ctx.r, mut ctx.w)
+            try ctx.store.down.slot_at(mut ctx.r, mut ctx.w, mut lines, 0)
         }
         note(mut ctx)
         try ctx.store.down.slot(mut ctx.r, mut ctx.w)

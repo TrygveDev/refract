@@ -143,7 +143,7 @@ pub const REACTING: [(i32, i32); 38] = [
 ]
 
 /// Those of the blocks that take every click in the player's own game and stand for newer ones there, just as `REACTING`.
-pub const TAKING: [(i32, i32); 6] = [(665, 676), (680, 2029), (13459, 13490), (13493, 13502), (13612, 13623), (37576, 37623)]
+pub const TAKING: [(i32, i32); 8] = [(665, 676), (680, 2029), (9197, 9900), (13459, 13490), (13493, 13502), (13612, 13623), (25300, 25427), (37576, 37623)]
 
 /// The first state of a chiseled bookshelf, whose front alone reacts: 64 for each way it faces, north, south, west and east. And of a respawn anchor, which has one for each charge.
 pub const BOOKSHELF: i32 = 3836

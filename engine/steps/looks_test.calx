@@ -3422,6 +3422,37 @@ fn hex_text(text: str) -> String {
     return to_hex(String(text).to_bytes())
 }
 
+@test
+fn a_glint_the_game_lacks_has_no_line_and_comes_off_in_creative() ! Error {
+    // lodestone_tracker (70) with and without a target. A creative player sends the length too.
+    let target = "01136d696e6563726166743a6f766572776f726c64000000000000000001"
+    for client in [47, 107, 340, 393, 578, 735, 765, 766] {
+        for answer in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            _ = rig.answer(answer)
+            let ench = hex_text(if client < 393 { "ench" } else { "Enchantments" })
+            for (item, down, up, shines) in [
+                (1175, "010046{target}", "0100461e{target}", client < 735),
+                (1484, "0000", "0000", client <= 340),
+                (1458, "0000", "0000", client == 47),
+                (1175, "0000", "0000", false),
+                (1175, "0100460001", "010046020001", client <= 765),
+            ] {
+                let (shown, back) = try there_and_back(mut rig, item, down)
+                let sent = to_hex(shown)
+                assert(sent.contains(ench) == shines and not sent.contains(hex_text("Lore")), "{client}, {item}, {answer}: {sent}")
+                if item == COMPASS and shines {
+                    let name = if client < 735 { "Lodestone Compass" } else { "item.minecraft.lodestone_compass" }
+                    assert(sent.contains(hex_text(name)), "{client}, {item}, {answer}: {sent}")
+                }
+                assert(back == untouched(item, up), "{client}, {item}, {answer}: {back}, wanted {untouched(item, up)}")
+            }
+        }
+    }
+}
+
 // The item a client reads in a stack: numeric `id * 16 + damage` before 1.13.
 fn item_in(stack: List<u8>, client: i32) -> i32 ! Error {
     var r = Reader.new(stack.copy())
@@ -6678,6 +6709,39 @@ fn sent_at_hand(rig: Rig) -> List<(i32, i32)> ! Error {
         out.push((if body[0] == 0xFE { in_own(slot) } else { slot }, try item_in(body[start..].copy(), rig.client)))
     }
     return out
+}
+
+@test
+fn a_wind_charge_and_its_cooldown_go_as_an_empty_map_only_where_the_client_leaves_it_to_the_server() ! Error {
+    let (charge, empty) = (1395, 1407)
+    for client in [754, 755, 756, 757, 758, 759, 760, 761, 762, 763, 764, 765, 766] {
+        let plain = below(client, Registry.Item)
+        for answer in [LOADED, DECLINED] {
+            let map = answer == LOADED and client >= 755 and client <= 765
+            let shown = plain[usize.wrap(if map { empty } else { charge })]
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(answer).is_empty())
+            for slot in [HELD, OTHER_HAND, 20] {
+                let (stack, back) = try there_and_back(mut rig, charge, "0000", slot)
+                assert((try item_in(stack, client)) == shown and back == untouched(charge, "0000", slot), "{client}, {answer}, {slot}: {back}")
+                if map { assert(to_hex(stack).contains("{hex_text("CustomModelData")}{to_hex(number_of(charge))}")) }
+            }
+            let (real, back) = try there_and_back(mut rig, empty)
+            assert((try item_in(real, client)) == plain[usize.wrap(empty)] and not to_hex(real).contains(hex_text("CustomModelData")) and back == untouched(empty))
+            for duration in [10, 0] {
+                var w = Writer.new()
+                w.string("minecraft:wind_charge", MAX_STRING)
+                w.varint(duration)
+                rig.out = Output.new()
+                let got = rig.server("set_cooldown", w)
+                assert(got == ["set_cooldown"] and rig.out.problems.is_empty(), "{client}: {got}")
+                var r = Reader.new(rig.out.body(rig.out.to_client[0]))
+                assert((try r.varint()) == shown and (try r.varint()) == duration and r.left() == 0, "{client}, {answer}, {duration}")
+            }
+        }
+    }
 }
 
 // What a game holds up as long as the button is down is a shield. So a horn and a bundle are one in the player's own hands, where the game lacks them. A real shield in the other hand comes first, a horn that rests is

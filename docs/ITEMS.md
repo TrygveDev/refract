@@ -48,17 +48,17 @@ This tells us what reaches the game. It cannot tell us what happens on screen. S
 | 1.16.2 | 710 | 1595 | 1641 | 7 | 0 | 79 | 58 | 0 | 28 | 22 | 1 | 121 | 2 | 0 of 31102 |
 | 1.16.3 | 710 | 1595 | 1641 | 7 | 0 | 79 | 58 | 0 | 28 | 22 | 1 | 121 | 2 | 0 of 31102 |
 | 1.16.4 to 1.16.5 | 710 | 1595 | 1641 | 7 | 0 | 79 | 58 | 0 | 28 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.17 | 586 | 1646 | 1668 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
-| 1.17.1 | 586 | 1646 | 1668 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
-| 1.18 to 1.18.1 | 585 | 1646 | 1668 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
-| 1.18.2 | 585 | 1646 | 1668 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
-| 1.19 | 534 | 1648 | 1670 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
-| 1.19.1 to 1.19.2 | 534 | 1648 | 1670 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
-| 1.19.3 | 500 | 1648 | 1671 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
-| 1.19.4 | 458 | 1650 | 1673 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 92 | 9 | 0 of 31102 |
-| 1.20 to 1.20.1 | 431 | 1650 | 1673 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 90 | 4 | 0 of 31102 |
-| 1.20.2 | 431 | 1650 | 1673 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 90 | 4 | 0 of 31102 |
-| 1.20.3 to 1.20.4 | 374 | 1650 | 1673 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 65 | 4 | 0 of 31102 |
+| 1.17 | 586 | 1646 | 1667 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
+| 1.17.1 | 586 | 1646 | 1667 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
+| 1.18 to 1.18.1 | 585 | 1646 | 1667 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
+| 1.18.2 | 585 | 1646 | 1667 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
+| 1.19 | 534 | 1648 | 1669 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
+| 1.19.1 to 1.19.2 | 534 | 1648 | 1669 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
+| 1.19.3 | 500 | 1648 | 1670 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
+| 1.19.4 | 458 | 1650 | 1672 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 92 | 9 | 0 of 31102 |
+| 1.20 to 1.20.1 | 431 | 1650 | 1672 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 90 | 4 | 0 of 31102 |
+| 1.20.2 | 431 | 1650 | 1672 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 90 | 4 | 0 of 31102 |
+| 1.20.3 to 1.20.4 | 374 | 1650 | 1672 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 65 | 4 | 0 of 31102 |
 | 1.20.5 to 1.20.6 | 356 | 1653 | 1675 | 7 | 0 | 26 | 24 | 0 | 8 | 0 | 0 | 64 | 0 | 0 of 31102 |
 | 1.21 to 1.21.1 | 353 | 1653 | 1675 | 7 | 0 | 26 | 24 | 0 | 8 | 0 | 0 | 64 | 0 | 0 of 31102 |
 | 1.21.2 to 1.21.3 | 311 | 1655 | 1675 | 7 | 0 | 26 | 23 | 0 | 7 | 0 | 0 | 57 | 0 | 0 of 31102 |
@@ -426,6 +426,7 @@ These items work like the original only without the pack.
 | `axolotl_bucket`, `tadpole_bucket` | pour or fill as nothing | 1.9 to 1.13.2 |
 | `frogspawn` | a block as an item, put on water as nothing | 1.14 to 1.18.2 |
 | `frogspawn` | a block as an item, put on water as nothing, 64 as 1 | 1.9 to 1.13.2 |
+| `wind_charge` | throw as fill | 1.17 to 1.20.4 |
 | `firefly_bush` | a block as an item | 1.14 to 1.15.2 |
 | `parrot_spawn_egg` | spawn as nothing, 64 as 1 | 1.9 to 1.11.2 |
 | `iron_nugget` | 64 as 1 | 1.9 to 1.11 |
@@ -503,6 +504,7 @@ Some of these are the best your version can do. [What isn't counted](COMPATIBILI
 | `frogspawn` | A block for an item, or an item for a block, Used another way | a block as an item, put on water as nothing | 1.14 to 1.18.2 |
 | `sweet_berries` | A block for an item, or an item for a block | a block as an item | 1.9 to 1.13.2 |
 | `frogspawn` | A block for an item, or an item for a block, Used another way, Another stack size | a block as an item, put on water as nothing, 64 as 1 | 1.9 to 1.13.2 |
+| `wind_charge` | Used another way | throw as fill | 1.17 to 1.20.4 |
 | `trident` | Used another way | can't aim | 1.9 to 1.12.2 |
 | `knowledge_book` | Used another way | read as nothing | 1.9 to 1.11.2 |
 | `parrot_spawn_egg` | Used another way, Another stack size | spawn as nothing, 64 as 1 | 1.9 to 1.11.2 |
