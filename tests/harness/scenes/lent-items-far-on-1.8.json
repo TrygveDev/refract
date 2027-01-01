@@ -1,0 +1,308 @@
+{
+ "max_fps": 60,
+ "commands": [
+  "difficulty peaceful",
+  "gamerule advance_time false",
+  "gamerule spawn_mobs false",
+  "gamerule random_tick_speed 0",
+  "time set 6000",
+  "kill @e[type=!player]",
+  "gamemode creative {player}",
+  "fill -1 -60 9 8 -56 9 white_concrete",
+  "summon item 0.3 -59.9 8 {Item:{id:\"minecraft:infested_stone\",count:1},PickupDelay:32767,Age:-32768,NoGravity:1b}",
+  "summon item 1.1 -59.9 8 {Item:{id:\"minecraft:infested_stone_bricks\",count:1},PickupDelay:32767,Age:-32768,NoGravity:1b}",
+  "summon item 1.9000000000000001 -59.9 8 {Item:{id:\"minecraft:infested_mossy_stone_bricks\",count:1},PickupDelay:32767,Age:-32768,NoGravity:1b}",
+  "summon item 2.7 -59.9 8 {Item:{id:\"minecraft:infested_cracked_stone_bricks\",count:1},PickupDelay:32767,Age:-32768,NoGravity:1b}",
+  "summon item 3.5 -59.9 8 {Item:{id:\"minecraft:infested_chiseled_stone_bricks\",count:1},PickupDelay:32767,Age:-32768,NoGravity:1b}",
+  "summon item 4.3 -59.9 8 {Item:{id:\"minecraft:dragon_egg\",count:1},PickupDelay:32767,Age:-32768,NoGravity:1b}",
+  "summon item 5.1000000000000005 -59.9 8 {Item:{id:\"minecraft:cobblestone_wall\",count:1},PickupDelay:32767,Age:-32768,NoGravity:1b}",
+  "summon item 5.9 -59.9 8 {Item:{id:\"minecraft:mossy_cobblestone_wall\",count:1},PickupDelay:32767,Age:-32768,NoGravity:1b}",
+  "summon item 6.7 -59.9 8 {Item:{id:\"minecraft:stone_button\",count:1},PickupDelay:32767,Age:-32768,NoGravity:1b}",
+  "summon item 0.3 -58.6 8 {Item:{id:\"minecraft:oak_button\",count:1},PickupDelay:32767,Age:-32768,NoGravity:1b}",
+  "summon item 1.1 -58.6 8 {Item:{id:\"minecraft:oak_fence\",count:1},PickupDelay:32767,Age:-32768,NoGravity:1b}",
+  "summon item 1.9000000000000001 -58.6 8 {Item:{id:\"minecraft:spruce_fence\",count:1},PickupDelay:32767,Age:-32768,NoGravity:1b}",
+  "summon item 2.7 -58.6 8 {Item:{id:\"minecraft:birch_fence\",count:1},PickupDelay:32767,Age:-32768,NoGravity:1b}",
+  "summon item 3.5 -58.6 8 {Item:{id:\"minecraft:jungle_fence\",count:1},PickupDelay:32767,Age:-32768,NoGravity:1b}",
+  "summon item 4.3 -58.6 8 {Item:{id:\"minecraft:acacia_fence\",count:1},PickupDelay:32767,Age:-32768,NoGravity:1b}",
+  "summon item 5.1000000000000005 -58.6 8 {Item:{id:\"minecraft:dark_oak_fence\",count:1},PickupDelay:32767,Age:-32768,NoGravity:1b}",
+  "summon item 5.9 -58.6 8 {Item:{id:\"minecraft:nether_brick_fence\",count:1},PickupDelay:32767,Age:-32768,NoGravity:1b}"
+ ],
+ "steps": [
+  {
+   "key": "F1"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "stand": [
+    1.2,
+    0,
+    6
+   ],
+   "look": [
+    1.2,
+    1,
+    8
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "items, 2 blocks, x 1_2"
+  },
+  {
+   "stand": [
+    3.5,
+    0,
+    6
+   ],
+   "look": [
+    3.5,
+    1,
+    8
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "items, 2 blocks, x 3_5"
+  },
+  {
+   "stand": [
+    5.8,
+    0,
+    6
+   ],
+   "look": [
+    5.8,
+    1,
+    8
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "items, 2 blocks, x 5_8"
+  },
+  {
+   "stand": [
+    1.2,
+    0,
+    4
+   ],
+   "look": [
+    1.2,
+    1,
+    8
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "items, 4 blocks, x 1_2"
+  },
+  {
+   "stand": [
+    3.5,
+    0,
+    4
+   ],
+   "look": [
+    3.5,
+    1,
+    8
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "items, 4 blocks, x 3_5"
+  },
+  {
+   "stand": [
+    5.8,
+    0,
+    4
+   ],
+   "look": [
+    5.8,
+    1,
+    8
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "items, 4 blocks, x 5_8"
+  },
+  {
+   "stand": [
+    1.2,
+    0,
+    2
+   ],
+   "look": [
+    1.2,
+    1,
+    8
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "items, 6 blocks, x 1_2"
+  },
+  {
+   "stand": [
+    3.5,
+    0,
+    2
+   ],
+   "look": [
+    3.5,
+    1,
+    8
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "items, 6 blocks, x 3_5"
+  },
+  {
+   "stand": [
+    5.8,
+    0,
+    2
+   ],
+   "look": [
+    5.8,
+    1,
+    8
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "items, 6 blocks, x 5_8"
+  },
+  {
+   "stand": [
+    1.2,
+    0,
+    0
+   ],
+   "look": [
+    1.2,
+    1,
+    8
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "items, 8 blocks, x 1_2"
+  },
+  {
+   "stand": [
+    3.5,
+    0,
+    0
+   ],
+   "look": [
+    3.5,
+    1,
+    8
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "items, 8 blocks, x 3_5"
+  },
+  {
+   "stand": [
+    5.8,
+    0,
+    0
+   ],
+   "look": [
+    5.8,
+    1,
+    8
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "items, 8 blocks, x 5_8"
+  },
+  {
+   "stand": [
+    1.2,
+    0,
+    -2
+   ],
+   "look": [
+    1.2,
+    1,
+    8
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "items, 10 blocks, x 1_2"
+  },
+  {
+   "stand": [
+    3.5,
+    0,
+    -2
+   ],
+   "look": [
+    3.5,
+    1,
+    8
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "items, 10 blocks, x 3_5"
+  },
+  {
+   "stand": [
+    5.8,
+    0,
+    -2
+   ],
+   "look": [
+    5.8,
+    1,
+    8
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "items, 10 blocks, x 5_8"
+  }
+ ]
+}
