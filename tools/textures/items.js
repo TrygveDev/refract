@@ -55,7 +55,9 @@ function uncolored (base, definition, flat) {
 // A spyglass goes one to a slot too, so up to 1.16.5 it is armor for a horse. The game hears from the server that the player looks through it (engine/spyglass.calx).
 // A sulfur cube is let out of its bucket by a click on any block, which swings the arm (`MobBucketItem.emptyContents`, 26.4.1 jar). An empty bucket would take up water there, and every other one pours something out. A boat
 // swings the arm, and leaves the rest to the server (`BoatItem.use`, 1.14.4 to 1.20.4 jars). So it does for powder snow, which a click on any block puts there (`SolidBucketItem.useOn`, 26.4.1 jar).
-const usedAs = (name, protocol) => name.endsWith('_cushion') ? 'armor_stand' : name === 'shelf_mushroom' && protocol >= HUNG ? 'iron_trapdoor' : /^(sulfur_cube|powder_snow)_bucket$/.test(name) ? 'oak_boat' : name === 'goat_horn' ? 'golden_horse_armor' :
+// From 1.17 an empty map swings the arm and leaves the sound, stack and map to the server (EmptyMapItem.use). It stacks to 64 like a wind charge. A bottle o' enchanting always glints.
+const usedAs = (name, protocol) => name === 'wind_charge' && protocol >= 755 && protocol <= 765 ? 'map' :
+  name.endsWith('_cushion') ? 'armor_stand' : name === 'shelf_mushroom' && protocol >= HUNG ? 'iron_trapdoor' : /^(sulfur_cube|powder_snow)_bucket$/.test(name) ? 'oak_boat' : name === 'goat_horn' ? 'golden_horse_armor' :
   name === 'spyglass' ? 'iron_horse_armor' : wearsAsStick(name, protocol) ? 'warped_fungus_on_a_stick' : clickedAs(name, protocol)
 
 /** The last protocol whose stacks can't say that they wear out. */

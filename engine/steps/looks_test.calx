@@ -6670,6 +6670,39 @@ fn sent_at_hand(rig: Rig) -> List<(i32, i32)> ! Error {
     return out
 }
 
+@test
+fn a_wind_charge_and_its_cooldown_go_as_an_empty_map_only_where_the_client_leaves_it_to_the_server() ! Error {
+    let (charge, empty) = (1395, 1407)
+    for client in [754, 755, 756, 757, 758, 759, 760, 761, 762, 763, 764, 765, 766] {
+        let plain = below(client, Registry.Item)
+        for answer in [LOADED, DECLINED] {
+            let map = answer == LOADED and client >= 755 and client <= 765
+            let shown = plain[usize.wrap(if map { empty } else { charge })]
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(answer).is_empty())
+            for slot in [HELD, OTHER_HAND, 20] {
+                let (stack, back) = try there_and_back(mut rig, charge, "0000", slot)
+                assert((try item_in(stack, client)) == shown and back == untouched(charge, "0000", slot), "{client}, {answer}, {slot}: {back}")
+                if map { assert(to_hex(stack).contains("{hex_text("CustomModelData")}{to_hex(number_of(charge))}")) }
+            }
+            let (real, back) = try there_and_back(mut rig, empty)
+            assert((try item_in(real, client)) == plain[usize.wrap(empty)] and not to_hex(real).contains(hex_text("CustomModelData")) and back == untouched(empty))
+            for duration in [10, 0] {
+                var w = Writer.new()
+                w.string("minecraft:wind_charge", MAX_STRING)
+                w.varint(duration)
+                rig.out = Output.new()
+                let got = rig.server("set_cooldown", w)
+                assert(got == ["set_cooldown"] and rig.out.problems.is_empty(), "{client}: {got}")
+                var r = Reader.new(rig.out.body(rig.out.to_client[0]))
+                assert((try r.varint()) == shown and (try r.varint()) == duration and r.left() == 0, "{client}, {answer}, {duration}")
+            }
+        }
+    }
+}
+
 // What a game holds up as long as the button is down is a shield. So a horn and a bundle are one in the player's own hands, where the game lacks them. A real shield in the other hand comes first, a horn that rests is
 // what its cooldown is sent for, and nobody else seems to hold a shield up.
 @test
