@@ -2129,8 +2129,17 @@ gives a player's packets of a tick to the plugin in one call, and a tick with 50
 | 50 in a village | 26.8 to 31.3, 107 % | 18.2 to 17.8, 100 % |
 | 20 in a town, without the pack | 7.0 to 7.2, 102 % | 9.3 to 9.2, 99 % |
 
-So `main` costs a little more than 0.5.0, and nearly all of it is the compiler: the Calx we build with since #1027 looks its thread variables up more than three times as often ([ROADMAP](ROADMAP.md)). Everything that came in since 0.5.0 costs next to nothing by itself.
+So `main` of that day cost a little more than 0.5.0, and nearly all of it was the compiler: the Calx of #1027 had each function look the thread variables up by itself, 27,929 lookups in the plugin where the one of 0.5.0 has 8,586. Everything that came in since 0.5.0 costs next to nothing by itself.
 Nobody was thrown out and no call was over its time.
+
+Since #1139 the plugin is built with a Calx that has #371, and after a new profile. *Measured* in turn with `main` just before it (`d139339b2`), three evenings with each on one machine for each pair (runs 53053609575 and 53054368164). What a call takes of what it took:
+
+| | In a village | 20, the usual evening, with the pack | 20, the same without the pack | 12 among 20 newer mobs |
+|---|---|---|---|---|
+| Linux x64 | 50 players, 78 % | 79 % | | 79 % |
+| Windows | 30 players, 94 % | 91 % | 89 % | 92 % |
+
+Nobody was thrown out in the 42 evenings, and no call was over its time.
 
 ### What a profile gives
 
