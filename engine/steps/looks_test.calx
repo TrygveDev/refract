@@ -6689,6 +6689,7 @@ fn on_1_8_nobody_holds_a_lantern() ! Error {
 }
 
 const GOAT_HORN: i32 = 1530
+const BOW: i32 = 1031
 const BUNDLE: i32 = 1177
 const RED_BUNDLE: i32 = 1192
 const LAST_BUNDLE: i32 = 1193
@@ -6773,7 +6774,8 @@ fn a_horn_and_a_bundle_are_a_shield_in_the_players_own_hands() ! Error {
                 for v in [1, item, 0, 0] { w.varint(v) }
                 rig.out = Output.new()
                 _ = rig.server("entity_equipment", w)
-                assert((try item_in(rig.out.body(rig.out.to_client[0])[2..].copy(), client)) == usual, "{client}, {answer}: somebody has {item}")
+                let seen = if item == GOAT_HORN and blows { plain[usize.wrap(BOW)] } else { usual }
+                assert((try item_in(rig.out.body(rig.out.to_client[0])[2..].copy(), client)) == seen, "{client}, {answer}: somebody has {item}")
             }
             // A shield in the other hand, and none there again.
             _ = try there_and_back(mut rig, GOAT_HORN)

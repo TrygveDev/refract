@@ -6,7 +6,7 @@
 // to 1.13.2 there is only how worn an item is (worn.js).
 import { places, use } from '../../tests/harness/lib/item-kinds.js'
 import { clickedAs } from './clicks.js'
-import { GUARD, LYING, OWN, blocks } from './data.js'
+import { GUARD, LYING, OWN, RAISED, blocks } from './data.js'
 import { HELD, SINCE, SPEARS, asOlder, bare, copy, edit, resolve, text, tint } from './files.js'
 import { placed, shape, SPEAR, TRIDENT } from './shapes.js'
 import { same } from './states.js'
@@ -77,7 +77,13 @@ function heldUp (files, name, model) {
   const shield = look => files.protocol < 315 ? overDye(files, look.slice('item/'.length), look) : look
   if (name === 'goat_horn') {
     files.model(TOOTING)
-    return [[GUARD, [shield(model), shield(TOOTING)]]]
+    return [[GUARD, [shield(model), shield(TOOTING)]], [RAISED, [model, TOOTING]]]
+  }
+  if (name === 'spyglass') {
+    const parent = files.named('item/spyglass_in_hand')
+    const thirdperson_righthand = { rotation: [90, 0, 0], translation: [-1, 4, -2] }
+    files.put('assets/refract/models/item/looking.json', text({ parent, display: { thirdperson_righthand, thirdperson_lefthand: thirdperson_righthand } }))
+    return [[RAISED, [model, 'refract:item/looking']]]
   }
   return /(^|_)bundle$/.test(name) && files.protocol < BUNDLES ? [[GUARD, shield(model)]] : []
 }
@@ -256,7 +262,7 @@ export function dressItems (files, missing, named, more = new Map(), last = () =
     }
     const shows = [[shownAs, model], ...trims.map(([look, more]) => [shownAs, look, more])]
     for (const [add, look] of spares) {
-      const as = add !== GUARD ? other : long || held.length ? 'shield' : null
+      const as = add === RAISED ? 'bow' : add !== GUARD ? other : long || held.length ? 'shield' : null
       out.push({ id: id + add, name, ...(as && { as }) })
       number(as ? named(as) : base, id + add, look)
     }
@@ -365,7 +371,7 @@ export function dressWorn (files, missing, named, uses, items) {
     const look = picture.startsWith('refract:') ? picture : bare(files.named(picture))
     const own = { id, name, as, look, uses: maxDurability, carried: as !== base, rests: resting.includes(item) }
     const other = long ? further(files, name, long) : pronged ? aimed(files, name, pronged) : heldUp(files, name, look)
-    const more = other.map(([add, look]) => ({ ...own, id: id + add, uses: add === OWN || (long && add === GUARD) ? maxDurability : 0, look, ...add === GUARD && { as: 'shield', carried: true } }))
+    const more = other.map(([add, look]) => ({ ...own, id: id + add, uses: add === OWN || (long && add === GUARD) ? maxDurability : 0, look, ...(add === GUARD || add === RAISED) && { as: add === RAISED ? 'bow' : 'shield', carried: true } }))
     for (const one of [own, ...more]) {
       if (!groups.has(one.as)) groups.set(one.as, [])
       groups.get(one.as).push(one)
@@ -420,7 +426,7 @@ const withOverrides = (newest, file, overrides) => edit(file, [[newest.read(file
  */
 function withNumbers ({ newest, client }, base, list) {
   const file = `models/item/${base}.json`
-  const ours = [...list, [list.at(-1)[0] + 1, `item/${base}`]].flatMap(([n, look, by]) => held(look).map(([model, more]) => ({ predicate: { custom_model_data: n, ...by, ...more }, model })))
+  const ours = [...list, [list.at(-1)[0] + 1, `item/${base}`]].flatMap(([n, look, by]) => held(look, base).map(([model, more]) => ({ predicate: { custom_model_data: n, ...by, ...more }, model })))
   const own = client.json(file)
   const overrides = [...theirs(base, own.overrides ?? []), ...ours]
   // The newest client mostly still has the file, but for the overrides.
@@ -449,6 +455,8 @@ function theirs (base, wanted) {
     const at = i => i === 0 ? 0 : (2 * i - 1) / 64
     const frame = i => `item/compass${(16 + i) % 32 === 16 ? '' : `_${String((16 + i) % 32).padStart(2, '0')}`}`
     made = Array.from({ length: 33 }, (_, i) => ({ predicate: { angle: at(i) }, model: frame(i) }))
+  } else if (base === 'bow') {
+    made = [0, 0.65, 0.9].map((pull, i) => ({ predicate: { pulling: 1, ...pull && { pull } }, model: `item/bow_pulling_${i}` }))
   } else if (base === 'shield') {
     made = [{ predicate: { blocking: 1 }, model: 'item/shield_blocking' }]
   } else if (base === 'bundle') {

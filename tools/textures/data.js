@@ -30,6 +30,8 @@ export function itemId (name) {
 export const LYING = 10000
 export const GUARD = 20000
 export const OWN = 30000
+// A bow that another player raises when they use it (engine/textures/looks.calx).
+export const RAISED = 40000
 
 const entities = new Map(load(path.join(NEWEST, 'entities.json')).map(e => [e.name, e]))
 

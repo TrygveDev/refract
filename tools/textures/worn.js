@@ -25,8 +25,8 @@ export function stretches (uses, looks, wide = WIDE) {
   return { count, long: Math.floor(uses / count) }
 }
 
-/** `look` as [model, what else it takes], or both of them where there is another for one that is held up like a shield. */
-export const held = look => [look].flat().map((model, i) => [model, i ? { blocking: 1 } : {}])
+/** `look` as [model, what else it takes], or two where the second is for a raised shield or a drawn bow. */
+export const held = (look, base) => [look].flat().map((model, i) => [model, i ? base === 'bow' ? { pulling: 1 } : { blocking: 1 } : {}])
 
 /**
  * The model of `base`, which lasts `uses`, with `looks`, a model for each number from 1 on, of which the
@@ -38,7 +38,7 @@ export function wornModel ({ newest, client }, base, uses, looks, worn) {
   // The first match from the end counts, and "damaged" at 0 holds for a worn stack too.
   const from = (n, damaged) => ({ ...(damaged && { damaged: 1 }), ...(n && { damage: Number(((n - 0.5) / uses).toFixed(6)) }) })
   const itself = predicate => [{ predicate, model: `item/${base}` }, ...(own.overrides ?? []).map(o => ({ predicate: { ...predicate, ...o.predicate }, model: o.model }))]
-  const overrides = [...(own.overrides ?? []), ...looks.flatMap((look, i) => held(look).map(([model, more]) => ({ predicate: { ...from(i + 1), ...more }, model }))), ...itself(from(looks.length + 1)), ...itself(from(0, true))]
+  const overrides = [...(own.overrides ?? []), ...looks.flatMap((look, i) => held(look, base).map(([model, more]) => ({ predicate: { ...from(i + 1), ...more }, model }))), ...itself(from(looks.length + 1)), ...itself(from(0, true))]
   if (base === 'carrot_on_a_stick' && worn === 2) {
     // A pig takes seven uses at a time. The same picture must come round again seven uses later.
     const after = [0, 1, 2, 1, 0, 2, 0]
@@ -53,7 +53,7 @@ export function wornModel ({ newest, client }, base, uses, looks, worn) {
     for (let i = 0; i < count; i++) {
       for (let k = 1; k <= worn; k++) {
         const when = from(i * long + wide * k, true)
-        for (const [model, more] of held(looks[k - 1])) overrides.push({ predicate: { ...when, ...more }, model })
+        for (const [model, more] of held(looks[k - 1], base)) overrides.push({ predicate: { ...when, ...more }, model })
       }
       overrides.push(...itself(from(i * long + wide * (worn + 1), true)))
     }

@@ -55,6 +55,9 @@ pub const GUARD: i32 = 20000
 /// And for the player's own hand while they charge, up to 1.21.3 (`steps.s777_778.hand`). From 1.21.4 on the spear's own definition asks for the button.
 pub const OWN: i32 = 30000
 
+/// A bow in somebody else's hand, whose pulling predicate follows the word on which hand they use.
+pub const RAISED: i32 = 40000
+
 /// What is added to the number of a newer item for a model of it that a stand's head shows as large as a block, from 1.14 to 1.19.3, and where those of the client's own items begin,
 /// each at the ID it has in 1.19.4 (tools/textures/full.js).
 pub const FULLER: i32 = 500000
