@@ -1,6 +1,6 @@
 // A shelf takes a click at its front, and at its other sides the player uses what they hold. A game that has no shelves has an open trapdoor of wood under the
 // one it is shown, which takes every click, and one of iron, which takes none, while the player looks at a side (engine/steps/s777_778/aside.calx). A click that comes before the one of iron
-// does, and up to 1.13.2 each, goes on once the server has answered (engine/taken.calx).
+// does, and up to 1.10.2 each, goes on once the server has answered (engine/taken.calx).
 import { below } from '../../../../../tools/textures/mappings.js'
 import { shownOn, stateText } from '../../../../../tools/textures/shown.js'
 import { at, spot } from '../context.js'

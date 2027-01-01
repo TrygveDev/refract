@@ -7,7 +7,7 @@ import { blocks, statesOf } from './data.js'
 import { apart, atRest, missed } from './facts.js'
 import { apartBy, meanOf } from './far.js'
 import { resolve } from './files.js'
-import { OWN, opened, posts } from './match.js'
+import { opened, posts } from './match.js'
 import { FLAT, partsOfLine, PARTS } from './old.js'
 import { partsOf } from './states.js'
 import { looked } from './wanted.js'
@@ -70,16 +70,19 @@ function struckRod (states, newest) {
 
 /**
  * An open trapdoor of iron for each way a shelf can face, dry and in water. It has the form of the open one of wood that lies under a shelf, and the game leaves a click on it alone
- * (`TrapDoorBlock.useWithoutItem`, read from 1.14.4 to 1.21.8). A shelf takes one at its front only, so the engine puts this one there while the player looks at another side
+ * from 1.11 on. Before then even one of iron takes the click (the first return in the client jars, apg and apv through 1.10.2, ark in 1.11).
+ * A shelf takes one at its front only, so the engine puts this one there while the player looks at another side
  * (engine/steps/s777_778/aside.calx). An open one is the same whether it hangs from above or from below, so a real one from above goes as one from below.
  */
 function lentIron (states, newest, protocol) {
-  if (protocol < OWN || states.some(s => s?.facts.class === 'ShelfBlock')) return []
+  if (protocol < 315 || states.some(s => s?.facts.class === 'ShelfBlock')) return []
   const open = half => states.filter(s => s?.block === 'iron_trapdoor' && s.props.open === 'true' && s.props.powered === 'false' && s.props.half === half)
   const below = open('bottom')
   return open('top').flatMap(s => {
     const twin = below.find(b => b.props.facing === s.props.facing && b.wet === s.wet && b.is.key === s.is.key)
-    return twin ? [{ carrier: { ...s, to: twin.id, as: newest(s.id), by: 'iron' }, bits: 'block/oak_planks', of: /^$/, same: true, aside: true }] : []
+    if (!twin) return []
+    const back = s.line ? { ids: [s.id], twins: new Map([[s.id, twin.id]]) } : { to: twin.id }
+    return [{ carrier: { ...s, ...back, as: newest(s.id), by: 'iron' }, bits: 'block/oak_planks', of: /^$/, same: true, aside: true }]
   })
 }
 

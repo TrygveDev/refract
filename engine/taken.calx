@@ -46,8 +46,8 @@ const NUMBER: usize = 23
 /// From 1.21.2 on it also says whether the click is on the world's border, ahead of the number, and from 1.21 on a use in the air says where the player looks.
 const BORDER_FROM: i32 = 768
 const LOOKS_FROM: i32 = 767
-/// From 1.14 on the side of a shelf is an iron trapdoor's with the pack while the player looks at it, which takes no click (`steps.s777_778.aside`).
-const SIDES_FROM: i32 = 477
+/// From 1.11 on the side of a shelf is an iron trapdoor's with the pack while the player looks at it, which takes no click (`steps.s777_778.aside`).
+const SIDES_FROM: i32 = 315
 
 /// How many ticks after the server's answer the swing of a click can still come. The two packets leave together, but the server can end a tick between them.
 const BEHIND: i64 = 2

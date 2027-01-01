@@ -13,7 +13,7 @@ Before the next release, move those details into its release files. Remove each 
 - On 1.8 to 1.18.1 you can build a tower under yourself on a server with an anti-cheat plugin. It used to take the jumps for flying and put you back.
 - On 1.9 to 1.21.10 you can charge with a spear while you have a shield in your other hand. Up to 1.21.4 shields are white in their slots until you hold something else.
 - Lodestone compasses keep their shine, even when the lodestone is gone. So do debug sticks through 1.12.2 and end crystals on 1.8.
-- **On 1.14 to 1.21.8 with the pack, you can use what you hold at the sides, the back and the top of a shelf.** You can put a block there, eat and throw, as on 26.4. A click there used to do nothing. On 1.9 to 1.13.2, and without the pack, it works too but takes a moment.
+- **On 1.11 to 1.21.8 with the pack, you can use what you hold at the sides, the back and the top of a shelf.** You can put a block there, eat and throw, as on 26.4. A click there used to do nothing. On 1.9 to 1.10.2, and without the pack, it works too but takes a moment.
 - **On 1.13 to 1.18.2 with the pack, newer blocks stay what they are when you dig beside them.** Dig the dirt under a pillar of stripped logs, and the logs above could turn into bamboo planks. Dig one wildflower, and a part of the meadow could turn into leaf litter. It was the same beside a moving piston and over a door, and it stayed so until you left and came back.
 - Items stay on top of a straw bed, a copper golem statue, a dried ghast and mud. On older versions they sank into the block, as those games have a taller one there.
 - On 1.19.4 to 1.20.2 with the pack, an oxidized copper door opens right at your click, and the block in your hand isn't put down for a moment. It sounds of wood when you hit it, like the other copper doors, and no longer of iron.
@@ -29,6 +29,7 @@ Before the next release, move those details into its release files. Remove each 
 - On 1.17 to 1.21.8 with the pack, the middle of a tall icicle is as thick to aim at and bump into as it looks, and fewer clicks go past the thin piece next to its tip.
 - On 1.9 to 1.13.2 with the pack, the durability bar of copper and netherite armor is now within one pixel of the right length.
 - On 1.9 to 1.13.2 with the pack, you can now aim under the leaves of both kinds of azalea.
+- On 1.13 to 1.13.2 with the pack, you can pick sweet berries near the top of the bush and hit the upper half of a thick bamboo stem below the leaves.
 - On 1.13 to 1.13.2 with the pack, you can aim at the ceiling of a vine on all four walls and reach under a straight chorus branch.
 - On 1.9 to 1.13.2 with the pack, you stand two pixels down in mud and can aim at its full height.
 - On 1.13 to 1.13.2 with the pack, you can see whether a lectern has a book on it.

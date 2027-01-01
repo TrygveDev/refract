@@ -1,8 +1,8 @@
 /// Which shelf a player looks at from another side than its front, or which shulker box they aim at with a block in hand.
 ///
 /// A shelf takes a click at its front only, and everywhere else the player uses what they hold (`ShelfBlock.useItemOn`, 26.4.1 jar). No block before 1.21.9 does that. Under its coat lies an open
-/// trapdoor of wood that is lent and drawn as nothing (tools/textures/under.js), and that takes every click. One of iron has the same form and takes none (`TrapDoorBlock.useWithoutItem`, read from
-/// 1.14.4 to 1.21.8). So the wooden one is there at rest, which is right for the front, and the one of iron while the player looks at another side.
+/// trapdoor of wood that is lent and drawn as nothing (tools/textures/under.js), and that takes every click. One of iron has the same form and takes none from 1.11 on (the first return in `ark` in 1.11,
+/// `TrapDoorBlock.useWithoutItem` in 1.21.8). So the wooden one is there at rest, which is right for the front, and the one of iron while the player looks at another side.
 ///
 /// Each switch has the game draw a piece of the world anew. So there is none for a look that goes by: the one of iron comes when the player has looked at the side for longer than a tick. The other
 /// one comes back at once, as a click at the front would put down a block that isn't there to anybody else.
