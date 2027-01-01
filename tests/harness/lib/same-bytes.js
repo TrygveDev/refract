@@ -62,7 +62,14 @@ function texts () {
   const newest = loadVersion(NEWEST)
   const inside = text => [['a', text, 'b'], { text: '', extra: ['a', text], bold: true }, { translate: 'chat.type.text', with: ['a', text] }, Array.from({ length: 6 }).reduce(of => ({ extra: [of, { text: 'c' }], text: '' }), text)]
   const parts = SENT.flatMap(([, text]) => inside(text)).map(content => serializePacket(newest, 'play', 'toClient', 'system_chat', { content: tag(content), isActionBar: false }))
-  return [...everyText(newest).map(p => p.payload), ...parts].map(payload => [CLIENT, payload])
+  // A plugin puts the same lines on several items of a menu. Each kind of text comes twice, with a different line between them.
+  const menu = SENT.map(([, text], i) => {
+    const item = (a, b) => ({ itemCount: 1, itemId: 1, addedComponentCount: 1, removedComponentCount: 0, components: [{ type: 'lore', data: [tag(a), tag(b)] }], removeComponents: [] })
+    const other = SENT[(i + 1) % SENT.length][1]
+    const items = [item(text, other), item(other, text), ...Array(44).fill({ itemCount: 0 })]
+    return serializePacket(newest, 'play', 'toClient', 'window_items', { windowId: 0, stateId: i + 1, items, carriedItem: { itemCount: 0 } })
+  })
+  return [...everyText(newest).map(p => p.payload), ...parts, ...menu].map(payload => [CLIENT, payload])
 }
 
 let big
