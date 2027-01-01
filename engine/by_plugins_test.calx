@@ -8,7 +8,7 @@ import mappings.mobs.{MOBS}
 import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import state.{Bound, State}
 import steps.all.{step_between}
-import wire.{Writer, from_hex, to_hex}
+import wire.{Reader, Writer, from_hex, to_hex}
 
 const SERVER: i32 = 779
 
@@ -63,6 +63,27 @@ fn number(id: i32) -> String {
     return to_hex(w.into_bytes())
 }
 
+// The player clicks on entity `id`, with the left button or the right one, and what the server gets of it: each packet's name and its body.
+fn click(t: mut Translator, client: i32, id: i32, left: bool) -> List<String> {
+    var w = Writer.new()
+    w.varint(id)
+    if client < 775 { w.varint(if left { 1 } else { 0 }) }
+    if not left and client >= 107 { w.varint(0) }
+    if not left and client >= 775 { w.raw([0]) }
+    if client >= 735 and (not left or client < 775) { w.bool(false) }
+    return up(mut t, client, if left and client >= 775 { "attack" } else { "use_entity" }, w)
+}
+
+fn up(t: mut Translator, client: i32, packet: str, body: own Writer) -> List<String> {
+    var out = Output.new()
+    let bytes = body.into_bytes()
+    let routed = t.serverbound(id_of(client, Bound.Serverbound, packet), bytes, mut out)
+    for p in out.problems { panic("{client}: {p.step}: {p.message}") }
+    let names = packet_names(SERVER, State.Play, Bound.Serverbound)
+    if let Routed.Forward(far) = routed { return ["{names[usize.wrap(far)]} {to_hex(bytes)}"] }
+    return out.to_server.map(|p| "{names[usize.wrap(p.id)]} {to_hex(out.body(p))}")
+}
+
 @test
 fn a_click_on_what_a_plugin_shows_is_one_on_that() ! Error {
     for client in protocols() {
@@ -71,24 +92,54 @@ fn a_click_on_what_a_plugin_shows_is_one_on_that() ! Error {
         for (n, mob) in ["villager", "copper_golem", "zombie", "cod", "warden", "happy_ghast"].enumerate() {
             let id = FIRST + i32.wrap(n) * 1000
             _ = show(mut t, client, id, mob)
-            for hits in [false, true] {
-                var w = Writer.new()
-                w.varint(id)
-                if client < 775 { w.varint(if hits { 1 } else { 0 }) }
-                if not hits and client >= 107 { w.varint(0) }
-                if not hits and client >= 775 { w.raw([0]) }
-                if client >= 735 and (not hits or client < 775) { w.bool(false) }
-                var out = Output.new()
-                let packet = if hits and client >= 775 { "attack" } else { "use_entity" }
-                let bytes = w.into_bytes()
-                let routed = t.serverbound(id_of(client, Bound.Serverbound, packet), bytes, mut out)
-                for p in out.problems { panic("{client}: {p.step}: {p.message}") }
-                let names = packet_names(SERVER, State.Play, Bound.Serverbound)
-                var got = out.to_server.map(|p| "{names[usize.wrap(p.id)]} {to_hex(out.body(p))}")
-                if let Routed.Forward(far) = routed { got = ["{names[usize.wrap(far)]} {to_hex(bytes)}"] }
-                let wanted = "{if hits { "attack" } else { "use_entity" }} {number(id)}"
+            for left in [false, true] {
+                let got = click(mut t, client, id, left)
+                let wanted = "{if left { "attack" } else { "use_entity" }} {number(id)}"
                 assert(got.any(|one| one.starts_with(wanted)), "{client}, {mob}: {got.join(", ")} and not {wanted}")
             }
+        }
+    }
+}
+
+@test
+fn who_spectates_can_look_through_its_eyes() ! Error {
+    for client in protocols() {
+        if client > 775 { continue }
+        var t = try session(client)
+        _ = show(mut t, client, FIRST + 4, "villager")
+        var mode = Writer.new()
+        mode.u8(3)
+        mode.f32(3.0f32)
+        _ = down(mut t, client, "game_state_change", mode)
+        var w = Writer.new()
+        w.varint(FIRST + 4)
+        let got = if client == 775 { up(mut t, client, "spectate_entity", w) } else { click(mut t, client, FIRST + 4, true) }
+        assert(got.contains("spectator_action {number(FIRST + 5)}"), "{client}: {got.join(", ")}")
+    }
+}
+
+@test
+fn two_of_them_in_a_boat_have_a_seat_each() ! Error {
+    for boat in [9, FIRST + 9] {
+        var t = try session(47)
+        _ = show(mut t, 47, boat, "oak_boat", named: false)
+        for rider in [FIRST, FIRST + 1] { _ = show(mut t, 47, rider, "villager") }
+        var w = Writer.new()
+        for n in [boat, 2, FIRST, FIRST + 1] { w.varint(n) }
+        // An entity rides another one: both IDs in 4 bytes, and that it isn't on a lead.
+        let on = down(mut t, 47, "set_passengers", w).filter(|p| p.starts_with("attach_entity")).map(|p| p["attach_entity ".len()..].copy())
+        var seats = Set<String>()
+        for rider in [boat, FIRST, FIRST + 1] {
+            var its = Writer.new()
+            its.i32(rider)
+            let whose = to_hex(its.into_bytes())
+            let sits = on.filter(|p| p.starts_with(whose))
+            assert(sits.len() == 1usize and not seats.contains(sits[0][8..16]), "{boat}, {rider}: {on.join(", ")}")
+            seats.insert(sits[0][8..16].copy())
+            // A click that hits the seat is one on who sits there.
+            var r = Reader.new(from_hex(sits[0][8..16]))
+            let got = click(mut t, 47, try r.i32(), true)
+            assert(got.any(|p| p == "attack {number(rider)}"), "{boat}, {rider}: {got.join(", ")}")
         }
     }
 }
