@@ -21,6 +21,17 @@ export function placeOf (client, id) {
 const hurts = id => p => p.data.entityId === id && (p.name === 'damage_event' || p.name === 'hurt_animation' || (p.name === 'entity_status' && p.data.entityStatus === 2))
 const HURT = /^(entity_status|damage_event|hurt_animation)$/
 
+/** The stars around a critical hit and the animal taking damage, as another player sees them. */
+export async function seeCritical (ctx, theirs, jumped, id) {
+  // 26.3 has fewer animations.
+  const stars = () => theirs.since(jumped, /^animation$/).some(p => p.data.entityId === id && p.data.animation === (ctx.protocol >= 777 ? 1 : 4))
+  const hurt = () => theirs.since(jumped, HURT).some(hurts(id))
+  // The server can answer the health check before the observer hears of the hit.
+  await ctx.until(() => stars() && hurt(), 1500)
+  if (!stars()) ctx.problem("another player doesn't see that the hit out of a jump was a critical one")
+  if (!hurt()) ctx.problem("another player doesn't see that the animal was hurt")
+}
+
 /** Whether a packet tells that `id` has no health left, which is what has a client play the death. 1.8 numbers its types otherwise. */
 const dies = (id, protocol) => p => p.data.entityId === id && p.data.metadata?.some(m => m.value === 0 && (protocol === 47 ? [3] : [2, 3, 'float']).includes(m.type))
 
@@ -66,9 +77,7 @@ export default {
       await client.jump(height => { if (!struck && height < 0.8) { struck = true; hit(client, falling.id) } })
       seen.critical = await lost(falling)
       if (seen.critical !== CRITICAL) ctx.problem(`an iron sword out of a jump did ${seen.critical} damage, not ${CRITICAL}`, ctx.packets(/position|use_entity|attack|flying/, jumped, 12))
-      // The stars around a critical hit. 26.3 has fewer animations.
-      if (!theirs.since(jumped, /^animation$/).some(p => p.data.entityId === falling.id && p.data.animation === (ctx.protocol >= 777 ? 1 : 4))) ctx.problem('another player doesn\'t see that the hit out of a jump was a critical one')
-      if (!theirs.since(jumped, HURT).some(p => hurts(falling.id)(p))) ctx.problem('another player doesn\'t see that the animal was hurt')
+      await seeCritical(ctx, theirs, jumped, falling.id)
 
       const still = await target('a hit', 2, ',NoAI:0b')
       hit(client, still.id)
