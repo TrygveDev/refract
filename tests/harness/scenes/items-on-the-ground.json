@@ -1,0 +1,40 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule advance_time false",
+    "gamerule spawn_mobs false",
+    "summon item_display 0.5 -60 5.5 {item:{id:\"diamond_sword\",count:1},Rotation:[180f,0f]}",
+    "summon item_display 0.5 -60 9.5 {item:{id:\"golden_apple\",count:1},item_display:\"fixed\",Rotation:[180f,0f]}",
+    "summon item_display 2.0 -59.95 5.5 {item:{id:\"diamond_sword\",count:1},Rotation:[180f,0f]}",
+    "summon item_display 2.0 -59.95 9.5 {item:{id:\"golden_apple\",count:1},item_display:\"fixed\",Rotation:[180f,0f]}",
+    "summon item_display 3.5 -59.9 5.5 {item:{id:\"diamond_sword\",count:1},Rotation:[180f,0f]}",
+    "summon item_display 3.5 -59.9 9.5 {item:{id:\"golden_apple\",count:1},item_display:\"fixed\",Rotation:[180f,0f]}",
+    "summon item_display 5.0 -59.75 5.5 {item:{id:\"diamond_sword\",count:1},Rotation:[180f,0f]}",
+    "summon item_display 5.0 -59.75 9.5 {item:{id:\"golden_apple\",count:1},item_display:\"fixed\",Rotation:[180f,0f]}",
+    "summon item_display 6.5 -59.5 5.5 {item:{id:\"diamond_sword\",count:1},Rotation:[180f,0f]}",
+    "summon item_display 6.5 -59.5 9.5 {item:{id:\"golden_apple\",count:1},item_display:\"fixed\",Rotation:[180f,0f]}",
+    "summon item_display 8.0 -59 5.5 {item:{id:\"diamond_sword\",count:1},Rotation:[180f,0f]}",
+    "summon item_display 8.0 -59 9.5 {item:{id:\"golden_apple\",count:1},item_display:\"fixed\",Rotation:[180f,0f]}",
+    "summon item_display 9.5 -58 5.5 {item:{id:\"diamond_sword\",count:1},Rotation:[180f,0f]}",
+    "summon item_display 9.5 -58 9.5 {item:{id:\"golden_apple\",count:1},item_display:\"fixed\",Rotation:[180f,0f]}",
+    "summon item_display 12.5 -60 5.5 {item:{id:\"diamond_sword\",count:1},Rotation:[180f,0f],transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[0.5f,0.5f,0.5f]}}",
+    "summon item_display -1.5 -60 5.5 {item:{id:\"diamond_sword\",count:1},Tags:[\"floats\"],teleport_duration:10,Rotation:[180f,0f]}"
+  ],
+  "steps": [
+    {"key": "F1"},
+    {"stand": [5.5, 0, -1], "look": [5.5, 0.6, 5.5]},
+    {"wait": 2500},
+    {"shot": "swords and apples from the ground up"},
+    {"stand": [0.5, 0, 3], "look": [0.5, 0, 5.5]},
+    {"wait": 1000},
+    {"shot": "the one on the ground"},
+    {"stand": [-1.5, 0, 2], "look": [-1.5, 0.5, 5.5]},
+    {"wait": 800},
+    {"command": "execute as @e[tag=floats] at @s run tp @s ~ ~0.2 ~"},
+    {"wait": 1000},
+    {"shot": "one that floats, a little up"},
+    {"command": "execute as @e[tag=floats] at @s run tp @s ~ ~2 ~"},
+    {"wait": 1000},
+    {"shot": "two blocks higher"}
+  ]
+}

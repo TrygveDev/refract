@@ -616,10 +616,10 @@ fn an_item_display_is_worn_and_one_that_faces_the_player_is_a_snowball() {
     var t = translator()
     let same = "11".repeat(16usize)
     let second = "1111111111111110eeeeeeeeeeeeeeee"
-    _ = down(mut t, "spawn_entity", spawned(8, same, "37", 70.0))
+    _ = down(mut t, "spawn_entity", spawned(8, same, "37", 70.5))
     // A diamond (760, 739 in 1.19.3) stands above the head, which is turned by half: 0.7578 above the head's joint and 0.2734 in front of it.
     let shown = down(mut t, "entity_metadata", data_of(8, "160701{varint(760)}0100"))
-    var wanted = again(10.0, 70.0 - 0.7578125 - 1.4385, 5.2734375)
+    var wanted = again(10.0, 70.5 - 0.7578125 - 1.4385, 5.2734375)
     wanted.extend([posture(8, "10", -180.0, 0.0, 180.0), worn(8, 739)])
     assert(shown == wanted, "{shown}")
     // One that shines by itself burns, and one that doesn't any more has gone out.
@@ -627,9 +627,9 @@ fn an_item_display_is_worn_and_one_that_faces_the_player_is_a_snowball() {
     assert(down(mut t, "entity_metadata", data_of(8, "0f01{varint(-1)}")) == [cb("entity_metadata", "08000020ff")])
     // It faces the player: a snowball with the item, whose picture is an eighth of a block above its feet. But the stand isn't so low that the item is lit from the block under it.
     let faces = down(mut t, "entity_metadata", data_of(8, "0e0003"))
-    let ball = spawned(FURTHER, second, "57", 69.875)
+    let ball = spawned(FURTHER, second, "57", 70.375)
     let stack = "000000080701{varint(739)}0100"
-    assert(faces.len() == 5usize and faces[0] == worn(8, 0) and faces[1] == moved_to(8, 69.875), "{faces}")
+    assert(faces.len() == 5usize and faces[0] == worn(8, 0) and faces[1] == moved_to(8, 70.375), "{faces}")
     assert(faces[2] == cb("spawn_entity", "{ball[0usize..(ball.len() - 20usize)]}00808000000000000000"), "{faces[2]}")
     assert(faces[3] == cb("entity_metadata", "{varint(FURTHER)}{stack}ff"), "{faces[3]}")
     assert(faces[4] == cb("set_passengers", "0801{varint(FURTHER)}"))
@@ -643,21 +643,38 @@ fn an_item_display_is_worn_and_one_that_faces_the_player_is_a_snowball() {
     assert(off.contains(cb("entity_destroy", "02{cloud}{thrown}")) and off.contains(cb("entity_metadata", "{varint(FURTHER + 3)}{stack}ff")), "{off}")
     // It goes with the display, and when there is no item left.
     let none_left = down(mut t, "entity_metadata", data_of(8, "160700"))
-    assert(none_left.contains(moved_to(8, 70.0)) and none_left.contains(cb("entity_destroy", "01{varint(FURTHER + 3)}")), "{none_left}")
+    assert(none_left.contains(moved_to(8, 70.5)) and none_left.contains(cb("entity_destroy", "01{varint(FURTHER + 3)}")), "{none_left}")
     _ = down(mut t, "entity_metadata", data_of(8, "160701{varint(760)}0100"))
     assert(down(mut t, "entity_destroy", String("0108")) == [cb("entity_destroy", "0208{varint(FURTHER + 4)}")])
     // A model of the server's own, by the number 1001, is on the head and not above it: its middle is a quarter of a block over the joint, and nothing is turned.
-    _ = down(mut t, "spawn_entity", spawned(8, same, "37", 70.0))
+    _ = down(mut t, "spawn_entity", spawned(8, same, "37", 70.5))
     let number = "0a000003000f437573746f6d4d6f64656c44617461000003e900"
     let chair = down(mut t, "entity_metadata", data_of(8, "160701{varint(760)}01{number}"))
-    var unturned = again(10.0, 70.0 - 0.25 - 1.4385, 5.0)
+    var unturned = again(10.0, 70.5 - 0.25 - 1.4385, 5.0)
     unturned.extend([posture(8, "10", 0.0, 0.0, 0.0), cb("entity_equipment", "080501{varint(739)}01{number}")])
     assert(chair == unturned, "{chair}")
     _ = down(mut t, "entity_destroy", String("0108"))
     // A mob's head is worn (1055, 1031 in 1.19.3).
-    _ = down(mut t, "spawn_entity", spawned(8, same, "37", 70.0))
+    _ = down(mut t, "spawn_entity", spawned(8, same, "37", 70.5))
     let head = down(mut t, "entity_metadata", data_of(8, "160701{varint(1055)}0100"))
     assert(head.len() == 5usize and head[4] == worn(8, 1031), "{head}")
+}
+
+@test
+fn an_item_on_the_ground_is_lit_until_it_floats() {
+    var t = translator()
+    let feet = 70.0 - 0.7578125 - 1.4385
+    _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "37", 70.0))
+    // The stand is 1.975 high, and its head has to get into the block the item is in.
+    let shown = down(mut t, "entity_metadata", data_of(8, "160701{varint(760)}0100"))
+    assert(again(10.0, 70.01 - 1.975, 5.2734375).all(|p| shown.contains(p)), "{shown}")
+    // Put two blocks up it is just as far over the ground of that block.
+    let higher = down(mut t, "rel_entity_move", String("080000200000000100"))
+    assert(higher == [went(8, 10.0, 72.01 - 1.975, 5.2734375)], "{higher}")
+    // It floats down a tenth of a block and up again, and is where it is then.
+    _ = down(mut t, "rel_entity_move", String("080000fe6600000100"))
+    let back = down(mut t, "rel_entity_move", String("080000019a00000100"))
+    assert(back == [went(8, 10.0, feet + 2.0, 5.2734375)], "{back}")
 }
 
 @test
