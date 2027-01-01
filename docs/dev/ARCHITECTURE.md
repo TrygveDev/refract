@@ -106,6 +106,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   second_hand.calx      The blocks 1.9 to 1.12.2 don't put down by their own rules, such as a chest beside a double one. The other hand's click behind it says where.
   spyglass.calx         The narrow view through a spyglass, for a client that has none.
   brushing.calx         The arm and the sound of the player's own brush at work, for a client that has none.
+  jabs.calx             Somebody else's jab with a spear, which the pack's spear makes by being held ahead for a while.
   riptide.calx          The push of a trident with Riptide, for a client that has no tridents.
   geysers.calx          The jet of a geyser, the gas over a hot spring and how a jet throws up its player and what they steer, for a client that has none of it.
   world_events.calx     The sound, the smoke and the sparks of what happens in the world and an older game has no word for, and what a block sounds like that breaks (gen/breaks.calx).
@@ -467,6 +468,9 @@ just what a spyglass does in the newer games. When it is let go the client gets 
 A brush is much the same up to 1.19.3: the server knows that the player brushes and tells the others what they hear, and leaves the player's own strokes to a game that knows
 of none. So `engine/brushing.calx` tells the client of each when the server makes it, five ticks after the beginning and then every ten, by a swing of the arm
 and the sound. Refract has no clock that wakes it. It goes by the first packet either way that comes at that time or later.
+
+The same goes for a jab with a spear up to 1.21.10. Those games have one swing for everything, a blow from above. So with the pack `engine/jabs.calx` tells them instead that whoever jabs uses what is in that
+hand, which holds the spear ahead, and that they don't any more when the newest game takes it back: after seven tenths of the ticks the server says the jab takes.
 
 Up to 1.13.2 the game goes on using only the very stack it began with, and takes each slot the server sends for another one: it stops without a word, and begins anew while the button
 is down. The server changes a stack in use and goes on: a crossbow is loaded with the button down, a bundle gets emptier. So the two counted from different moments. From 1.9 to 1.13.2

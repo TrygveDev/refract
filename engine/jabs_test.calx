@@ -1,0 +1,205 @@
+/// How somebody else jabs with a spear, through the real steps (`jabs`).
+module jabs_test
+
+import gen.packets.{packet_names}
+import mappings.mobs.{MOBS, NEWEST}
+import pipeline.{Mode, Output, Translator}
+import refract.{atlas}
+import settings.{Settings}
+import signs_test.{is_done}
+import state.{Bound, State}
+import steps.s777_778.packs.{PACK}
+import wire.{Writer}
+
+const ME: i32 = 7
+const SOMEBODY: i32 = 20
+const ZOMBIE: i32 = 21
+
+// Types of a swing, and an iron spear's ticks.
+const WHACK: i32 = 1
+const STAB: i32 = 2
+const TICKS: i32 = 19
+
+struct Client {
+    protocol: i32
+    t: Translator
+}
+
+fn place(names: List<str>, name: str) -> i32 {
+    let at = names.position(|n| n == name) else panic("no {name}")
+    return i32.wrap(at)
+}
+
+fn joined(protocol: i32, pack: bool = true) -> Client {
+    var catalog = atlas()
+    var t = match Translator.new(mut catalog, protocol, NEWEST, Mode.Lenient) {
+        ok(made) => made,
+        err(e) => panic(e.message),
+    }
+    if pack {
+        var settings = Settings.read(String())
+        settings.pack_url = String("http://packs.example/refract.zip")
+        t.configure(settings)
+    }
+    t.set_state(State.Play)
+    var c = Client { protocol: protocol, t: t }
+    var login = Writer.new()
+    login.i32(ME)
+    login.bool(false)
+    for _ in 0..4 { login.varint(0) }
+    for _ in 0..3 { login.bool(false) }
+    login.varint(0)
+    login.string(String("minecraft:overworld"), 32767)
+    for _ in 0..2 { login.varint(0) }
+    for _ in 0..2 { login.bool(false) }
+    for n in [0, 63] { login.varint(n) }
+    for _ in 0..2 { login.bool(false) }
+    _ = c.gets("login", login)
+    _ = c.gets("chunk_batch_start", Writer.new())
+    if pack {
+        var loaded = Writer.new()
+        if protocol < 210 { loaded.string("", 32767) }
+        if protocol >= 765 { loaded.uuid(PACK) }
+        loaded.varint(0)
+        var out = Output.new()
+        _ = c.t.serverbound(place(packet_names(protocol, State.Play, Bound.Serverbound), "resource_pack_receive"), loaded.into_bytes(), mut out)
+        is_done(mut c.t, protocol, mut out)
+    }
+    // The game has to have some land before it gets anything else (`early`). The step says that there is more to a chunk.
+    for x in 0..3 {
+        var chunk = Writer.new()
+        chunk.i32(x)
+        chunk.i32(0)
+        _ = c.gets("map_chunk", chunk)
+    }
+    c.meets(SOMEBODY, "player")
+    c.meets(ZOMBIE, "zombie")
+    return c
+}
+
+impl Client {
+    // What the client gets with the server's packet `name`, of arms: who swings one, and who uses what is in one, or nothing any more.
+    fn gets(mut self, name: str, body: own Writer) -> List<String> {
+        let id = place(packet_names(NEWEST, State.Play, Bound.Clientbound), name)
+        var out = Output.new()
+        if self.t.begin_packet(Bound.Clientbound, id, mut out) != none { return [] }
+        self.t.translate_body(Bound.Clientbound, id, body.into_bytes(), mut out)
+        for p in out.problems { if name != "login" and name != "map_chunk" { panic("{self.protocol} {name} {p.step}: {p.message}") } }
+        let names = packet_names(self.protocol, State.Play, Bound.Clientbound)
+        // Where the game has the byte that says so.
+        let flags = if self.protocol < 210 { 5u8 } else if self.protocol < 477 { 6u8 } else if self.protocol < 755 { 7u8 } else { 8u8 }
+        var said = List<String>()
+        for p in out.to_client {
+            let bytes = out.body(p)
+            match names[usize.wrap(p.id)] {
+                "animation" => said.push("{bytes[0]} swings {bytes[1]}"),
+                "entity_metadata" => if bytes.len() == 5usize and bytes[1] == flags and bytes[2] == 0 { said.push("{bytes[0]} uses {bytes[3]}") },
+                _ => {},
+            }
+        }
+        return said
+    }
+
+    fn meets(mut self, mob: i32, kind: str) {
+        var w = Writer.new()
+        w.varint(mob)
+        w.raw([0; 16])
+        w.varint(i32.wrap(MOBS.position(|m| m.0 == kind)!))
+        for v in [10.0, 64.0, 5.0] { w.f64(v) }
+        w.raw([0; 5])
+        _ = self.gets("spawn_entity", w)
+    }
+
+    fn swings(mut self, who: i32, hand: i32, how: i32) -> List<String> {
+        var w = Writer.new()
+        for n in [who, hand, how, TICKS] { w.varint(n) }
+        return self.gets("swing_animation", w)
+    }
+
+    // The server says itself that somebody uses something, or doesn't.
+    fn uses(mut self, who: i32, flags: u8) -> List<String> {
+        var w = Writer.new()
+        w.varint(who)
+        for n in [8u8, 0u8, flags, 0xFFu8] { w.u8(n) }
+        return self.gets("entity_metadata", w)
+    }
+
+    // Nothing but a packet that has nothing to do with it, in tick `now`.
+    fn waits(mut self, now: i64) -> List<String> {
+        self.t.clock(now)
+        var w = Writer.new()
+        w.varint(99)
+        w.raw([0; 1])
+        return self.gets("entity_head_rotation", w)
+    }
+}
+
+const GAMES: [i32; 9] = [107, 210, 340, 404, 498, 754, 765, 769, 773]
+
+@test
+fn a_jab_of_somebody_else_holds_the_spear_ahead_for_a_while() {
+    for protocol in GAMES {
+        var c = joined(protocol)
+        for hand in [0, 1] {
+            let (now, flags) = (i64(hand) * 100 + 50, if hand == 0 { 1 } else { 3 })
+            assert(c.waits(now).is_empty())
+            assert(c.swings(SOMEBODY, hand, STAB) == ["20 uses {flags}"], "{protocol} {hand}")
+            assert(c.waits(now + 12).is_empty(), "{protocol} {hand}")
+            assert(c.waits(now + 13) == [String("20 uses 0")], "{protocol} {hand}")
+            assert(c.waits(now + 14).is_empty(), "{protocol} {hand}")
+        }
+    }
+}
+
+@test
+fn all_others_swing_as_they_did() {
+    for protocol in GAMES {
+        var c = joined(protocol)
+        let (main, off) = ("swings 0", "swings 3")
+        // Somebody with something else, a mob, and the player.
+        assert(c.swings(SOMEBODY, 0, WHACK) == ["20 {main}"] and c.swings(SOMEBODY, 1, WHACK) == ["20 {off}"], "{protocol}")
+        assert(c.swings(ZOMBIE, 0, STAB) == ["21 {main}"] and c.swings(ME, 0, STAB) == ["7 {main}"], "{protocol}")
+        // One who has gone, whose number a mob has now.
+        c.meets(SOMEBODY, "zombie")
+        assert(c.swings(SOMEBODY, 0, STAB) == ["20 {main}"], "{protocol}")
+        // Without the pack a spear is a sword.
+        var bare = joined(protocol, pack: false)
+        assert(bare.swings(SOMEBODY, 0, STAB) == ["20 {main}"], "{protocol}")
+    }
+    // These have the pack and spears of their own.
+    var newer = joined(774)
+    assert(newer.swings(SOMEBODY, 0, STAB) == [String("20 swings 0")])
+}
+
+@test
+fn what_the_server_says_of_their_hands_counts() {
+    for protocol in GAMES {
+        var c = joined(protocol)
+        _ = c.waits(50)
+        _ = c.swings(SOMEBODY, 0, STAB)
+        // They charge right after it.
+        assert(c.uses(SOMEBODY, 1) == [String("20 uses 1")], "{protocol}")
+        assert(c.waits(100).is_empty(), "{protocol}")
+        // One who has gone takes nothing back.
+        _ = c.swings(SOMEBODY, 0, STAB)
+        var gone = Writer.new()
+        for n in [1, SOMEBODY] { gone.varint(n) }
+        _ = c.gets("entity_destroy", gone)
+        assert(c.waits(200).is_empty(), "{protocol}")
+    }
+}
+
+@test
+fn a_game_that_may_be_silent_has_the_host_come_back() {
+    for (protocol, asks) in [(340, true), (767, true), (768, false), (773, false)] {
+        var c = joined(protocol)
+        _ = c.waits(50)
+        var w = Writer.new()
+        for n in [SOMEBODY, 0, STAB, TICKS] { w.varint(n) }
+        var out = Output.new()
+        let id = place(packet_names(NEWEST, State.Play, Bound.Clientbound), "swing_animation")
+        assert(c.t.begin_packet(Bound.Clientbound, id, mut out) == none)
+        c.t.translate_body(Bound.Clientbound, id, w.into_bytes(), mut out)
+        assert(out.wakes == asks, "{protocol}")
+    }
+}

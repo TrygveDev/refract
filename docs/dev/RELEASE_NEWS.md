@@ -11,6 +11,7 @@ Before the next release, move those details into its release files. Remove each 
 
 - On 1.9 to 1.21.10 you can charge with a spear while you have a shield in your other hand. Up to 1.21.4 shields are white in their slots until you hold something else.
 - On 1.9 to 1.21.10 with the pack, someone else's spear no longer hangs down to the ground behind them. While they charge, it comes out of their fist and no longer out of their upper arm.
+- **On 1.9 to 1.21.10 with the pack, when someone else jabs with a spear, you see them hold it straight out for a moment.** The spear used to stand upright over their head.
 - Lodestone compasses keep their shine, even when the lodestone is gone. So do debug sticks through 1.12.2 and end crystals on 1.8.
 - **On 1.14 to 1.21.8 with the pack, you can use what you hold at the sides, the back and the top of a shelf.** You can put a block there, eat and throw, as on 26.4. A click there used to do nothing. On 1.9 to 1.13.2, and without the pack, it works too but takes a moment.
 - **On 1.13 to 1.18.2 with the pack, newer blocks stay what they are when you dig beside them.** Dig the dirt under a pillar of stripped logs, and the logs above could turn into bamboo planks. Dig one wildflower, and a part of the meadow could turn into leaf litter. It was the same beside a moving piston and over a door, and it stayed so until you left and came back.

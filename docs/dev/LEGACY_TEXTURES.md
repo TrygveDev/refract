@@ -764,6 +764,10 @@ The newest game also lifts the arm that holds a spear, by 26 degrees more than w
 the look (`HOLDS`). That arm is 20 degrees lower than the newest game's and 24 farther in. Right where the newest game has it, the shaft would come out above the elbow and pass the fist by 4 dots of a skin. So it
 is 1.3 dots lower and as much farther in, where it comes out of the fist and still passes beside the chest, with its tip as far out.
 
+Who jabs with a spear in the newest game pulls it back for a tenth of a second and then holds it straight ahead, until two thirds of a second have gone for an iron one. That looks like a charge. So somebody else's
+jab is shown as one up to 1.21.10 (`engine/jabs.calx`). The swing of those games had the spear stand upright over the head. *Seen* beside 26.4.1 in Mojang's own
+1.12.2, 1.16.5, 1.21.1 and 1.21.10 (films of scene `a-jab-with-a-spear.json`): it is ahead for as long as there, and at rest right after.
+
 Older games know no such model, and up to 1.21.1 no arm either. What they show held up when somebody uses it is a shield, and that has another model while it is. So up to 1.21.3 a spear in somebody else's hand goes as a shield (`GUARD` in `data.js`) that looks like the spear at rest,
 and like the charged one while it is held up. The player's own stays what it was, since a shield in their hand would block and slow them. Three things about it:
 
